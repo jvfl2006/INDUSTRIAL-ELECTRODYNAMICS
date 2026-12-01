@@ -1,0 +1,38 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved (project license pending)"
+[[mods]]
+modId="industrialelectrodynamics"
+version="${mod_version}"
+displayName="Industrial Electrodynamics"
+description='''Experimental electrical laboratory and future industrial simulation addon. Foundation release: no new playable blocks yet.'''
+[[dependencies.industrialelectrodynamics]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,48)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.industrialelectrodynamics]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.industrialelectrodynamics]]
+modId="create"
+mandatory=true
+versionRange="[6.0.8,6.1.0)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.industrialelectrodynamics]]
+modId="architectury"
+mandatory=true
+versionRange="[9.2.14,10)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.industrialelectrodynamics]]
+modId="powergrid"
+mandatory=true
+versionRange="[0.6.2,0.6.3)"
+ordering="AFTER"
+side="BOTH"
