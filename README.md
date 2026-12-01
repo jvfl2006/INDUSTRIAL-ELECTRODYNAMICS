@@ -4,7 +4,7 @@ Laboratório elétrico e eletromecânico para Minecraft 1.20.1 Forge, integrado 
 
 ## Estado
 
-0.0.1 — infraestrutura de desenvolvimento. Ainda não contém novos blocos jogáveis. A primeira versão funcional será 0.1.0 (fontes criativas CA/CC e instrumentação).
+0.1.0 — fonte programável CA/CC experimental com leitura RMS e disparo por sobrecorrente. [Instalação, comandos e checklist](docs/ALPHA-0.1.0.md). Build e testes no jogo pendentes.
 
 Objetivos: conservação de energia, unidades SI, distinção física CA/CC, circuitos fechados, compatibilidade Forge Energy. HBM fora do escopo inicial.
 

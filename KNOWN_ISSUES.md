@@ -1,6 +1,9 @@
 # Limitações atuais
-- A integração com o solver Power Grid ainda não foi implementada.
-- A fonte matemática não é uma fonte no Minecraft; nenhuma GUI ou bloco registrado.
-- Dependências ForgeGradle e execução do jogo ainda não validadas.
-- O backend nativo do Power Grid falhou em log anterior do ambiente de testes; validar com fallback Java.
-- Não alterar saves existentes durante a fase experimental.
+
+- 0.1.0 experimental: integração por acoplamento público do Power Grid, ainda não validada no Minecraft.
+- Fonte configurada via comandos; GUI, osciloscópio e regulação CV/CC ainda pendentes.
+- AC requer multiTicks adequado. Fase inicial local, sem sincronização de alternadores.
+- OFF/TRIPPED com impedância alta, não circuito aberto ideal; disparo é reativo.
+- Sem FE, IE ou HBM nesta versão.
+- Backend nativo falhou em log anterior; fallback Java disponível.
+- Não usar saves principais. Ver [protocolo](docs/ALPHA-0.1.0.md).

@@ -1,15 +1,22 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import com.mojang.logging.LogUtils;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 
 @Mod(IndustrialElectrodynamics.MOD_ID)
 public final class IndustrialElectrodynamics {
     public static final String MOD_ID = "industrialelectrodynamics";
     private static final Logger LOGGER = LogUtils.getLogger();
-
     public IndustrialElectrodynamics() {
-        LOGGER.info("Industrial Electrodynamics 0.0.1: foundation loaded; no electrical network modifications active");
+        var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        LabRegistry.BLOCKS.register(bus);
+        LabRegistry.ITEMS.register(bus);
+        LabRegistry.ENTITIES.register(bus);
+        LabRegistry.TABS.register(bus);
+        MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
+        LOGGER.info("Industrial Electrodynamics 0.1.0: programmable source laboratory");
     }
 }

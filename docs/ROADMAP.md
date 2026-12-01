@@ -1,7 +1,7 @@
 # Roadmap
 
 0.0.1 — Forge, dependências, CI, matemática de referência (esta versão).
-0.1.0 — Fontes criativas CC/CA com configuração persistente; integração com rede existente e leitura RMS. Priorizar circuito resistivo e limites da fonte.
+0.1.0 — Fonte criativa CC/CA programável via comandos, configuração persistente, integração com solver e leitura RMS; disparo por corrente de pico. GUI e regulação CV/CC ficam para atualização posterior.
 0.1.1 — Osciloscópio, medição de fase e potência; distinguir amostra de reconstrução.
 0.1.2 — Banco de cargas.
 0.1.3 — Transformador experimental (sem migração automática de mundos).

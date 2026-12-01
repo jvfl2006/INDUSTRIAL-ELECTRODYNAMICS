@@ -5,7 +5,7 @@ license="All Rights Reserved (project license pending)"
 modId="industrialelectrodynamics"
 version="${mod_version}"
 displayName="Industrial Electrodynamics"
-description='''Experimental electrical laboratory and future industrial simulation addon. Foundation release: no new playable blocks yet.'''
+description='''Experimental electrical laboratory and future industrial simulation addon. Experimental programmable AC/DC laboratory source.'''
 [[dependencies.industrialelectrodynamics]]
 modId="forge"
 mandatory=true
