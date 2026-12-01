@@ -19,3 +19,12 @@ Base: alpha.5 b0a77af5d96d76c21245ce518ad5e03302b9d120. The modular transformer 
 - Final validation: resource JSON/model references, actual collision/selection and terminal alignment in all orientations, save/reload and breaking/placement, server TPS and client rendering, and electrical regressions. No standalone compact-only release.
 
 No new device is considered implemented merely because its design target is listed here.
+
+
+## Three-phase connection boards and transformer bank
+- STAR: terminals A/U1, B/V1, C/W1, N, U2, V2, W2; the internal links connect U2/V2/W2 to N. The neutral may be wired back to source or left floating. Never connect phase directly to N.
+- DELTA: six terminals A/U1, B/V1, C/W1, U2, V2, W2. Internal links U2-B, V2-C, W2-A; no N terminal. Connect one external winding between each U1-U2, V1-V2, W1-W2. Fixed boards have no live switching mechanism.
+- A physical transformer bank consists of three existing independent transformers (compact or modular), one board for each side, and actual cables. Follow each winding polarity. For a 220 V phase-to-neutral source and N2/N1=.5, ideal line output is about 190.5 V (Y-Y or delta-delta), 330 V (delta-Y), 110 V (Y-delta). Copper/leakage/loads reduce actual voltage.
+- Dedicated shared-core transformer cabinet is separate work: three-leg magnetic coupling, physical structure, and high-detail model are not yet implemented.
+- Diagnostics: total active power, arithmetic sum of apparent powers, measured neutral current, line voltage magnitude deviation, sequence indication, synchronous waveform and estimated fundamental phasors. Sequence is unreliable for severely distorted or missing signals. Optional breaker phase-loss protection detects severe input voltage asymmetry over two measured windows, not all downstream open conductors or total blackout.
+- Reference solver tests for all four bank configurations use idealized finite-resistance couplings, not a full common-core machine. In-world placement, wiring, actual compact/modular bank and GUI performance are still acceptance tests.
