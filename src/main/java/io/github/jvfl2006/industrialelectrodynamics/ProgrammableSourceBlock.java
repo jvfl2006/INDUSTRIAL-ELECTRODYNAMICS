@@ -18,6 +18,10 @@ import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 public final class ProgrammableSourceBlock extends HorizontalElectricBlock implements IBE<ProgrammableSourceEntity> {
     public ProgrammableSourceBlock(BlockBehaviour.Properties properties) {
         super(properties);
+    }
+
+    // Power Grid terminal geometry uses Create/Catnip classes; initialize after registries are ready.
+    public void initializeTerminals() {
         var positive = new TerminalBoundingBox(Component.literal("+ / A"), 10, 12, 6, 14, 16, 10).withColor(0xff4444);
         var negative = new TerminalBoundingBox(Component.literal("- / B"), 2, 12, 6, 6, 16, 10).withColor(0x4444ff);
         setTerminalCollection(horizontalNorthTerminals(this, new TerminalBoundingBox[]{positive, negative},
