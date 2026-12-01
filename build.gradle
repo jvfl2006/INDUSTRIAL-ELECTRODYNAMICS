@@ -44,10 +44,18 @@ dependencies {
     implementation fg.deobf('maven.modrinth:lhGA9TYQ:1MKTLiiG')
     implementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    // Power Grid bundles EJML for Forge; plain JUnit does not load nested mod libraries.
+    testImplementation 'org.ejml:ejml-core:0.44.0'
+    testImplementation 'org.ejml:ejml-simple:0.44.0'
+    testImplementation 'org.ejml:ejml-ddense:0.44.0'
+    testImplementation 'org.ejml:ejml-dsparse:0.44.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-tasks.named('test', Test) { useJUnitPlatform() }
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    testLogging { events 'failed'; exceptionFormat 'full'; showCauses = true; showStackTraces = true }
+}
 tasks.named('processResources') {
     inputs.property 'mod_version', mod_version
     filesMatching('META-INF/mods.toml') { expand(mod_version: mod_version) }
