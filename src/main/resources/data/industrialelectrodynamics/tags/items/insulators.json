@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#forge:glass",
+      "required": false
+    },
+    "#minecraft:planks",
+    "#minecraft:wool",
+    {
+      "id": "#forge:rubber",
+      "required": false
+    }
+  ]
+}

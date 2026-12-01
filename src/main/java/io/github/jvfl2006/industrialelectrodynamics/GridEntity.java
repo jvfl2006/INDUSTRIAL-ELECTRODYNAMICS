@@ -178,6 +178,8 @@ public final class GridEntity extends ElectricBlockEntity {
    }
    var it=neighbors.entrySet().iterator();while(it.hasNext()){var entry=it.next();if(!wanted.contains(entry.getKey())||!entry.getValue().valid(level)){entry.getValue().close();it.remove();}}
  }
+ /** Explicit active rod only; mesh and ordinary metal do not imply earth. */
+ boolean groundedElectrode(){return kind()==GridKind.GROUND&&groundValid;}
  private Vec3 terminal(int j){return IElectric.getTerminalPos(level,worldPosition,j);}
  private boolean clearGap(Vec3 a,Vec3 b){
    var hit=level.clip(new net.minecraft.world.level.ClipContext(a,b,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,null));

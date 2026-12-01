@@ -1,0 +1,321 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:iron_block",
+    "minecraft:gold_block",
+    "minecraft:netherite_block",
+    "minecraft:iron_bars",
+    "minecraft:chain",
+    "minecraft:iron_door",
+    "minecraft:iron_trapdoor",
+    "minecraft:lightning_rod",
+    "minecraft:copper_block",
+    "minecraft:waxed_copper_block",
+    "minecraft:exposed_copper",
+    "minecraft:waxed_exposed_copper",
+    "minecraft:weathered_copper",
+    "minecraft:waxed_weathered_copper",
+    "minecraft:oxidized_copper",
+    "minecraft:waxed_oxidized_copper",
+    "minecraft:cut_copper",
+    "minecraft:waxed_cut_copper",
+    "minecraft:exposed_cut_copper",
+    "minecraft:waxed_exposed_cut_copper",
+    "minecraft:weathered_cut_copper",
+    "minecraft:waxed_weathered_cut_copper",
+    "minecraft:oxidized_cut_copper",
+    "minecraft:waxed_oxidized_cut_copper",
+    "minecraft:cut_copper_slab",
+    "minecraft:cut_copper_stairs",
+    "minecraft:waxed_cut_copper_slab",
+    "minecraft:waxed_cut_copper_stairs",
+    "minecraft:exposed_cut_copper_slab",
+    "minecraft:exposed_cut_copper_stairs",
+    "minecraft:waxed_exposed_cut_copper_slab",
+    "minecraft:waxed_exposed_cut_copper_stairs",
+    "minecraft:weathered_cut_copper_slab",
+    "minecraft:weathered_cut_copper_stairs",
+    "minecraft:waxed_weathered_cut_copper_slab",
+    "minecraft:waxed_weathered_cut_copper_stairs",
+    "minecraft:oxidized_cut_copper_slab",
+    "minecraft:oxidized_cut_copper_stairs",
+    "minecraft:waxed_oxidized_cut_copper_slab",
+    "minecraft:waxed_oxidized_cut_copper_stairs",
+    {
+      "id": "#forge:storage_blocks/copper",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/copper",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/copper",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/iron",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/iron",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/iron",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/gold",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/gold",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/gold",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/silver",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/silver",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/silver",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/aluminum",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/aluminum",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/aluminum",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/aluminium",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/aluminium",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/aluminium",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/steel",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/steel",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/steel",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/lead",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/lead",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/lead",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/tin",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/tin",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/tin",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/nickel",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/nickel",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/nickel",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/zinc",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/zinc",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/zinc",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/bronze",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/bronze",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/bronze",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/brass",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/brass",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/brass",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/electrum",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/electrum",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/electrum",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/constantan",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/constantan",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/constantan",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/invar",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/invar",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/invar",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/osmium",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/osmium",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/osmium",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/platinum",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/platinum",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/platinum",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/tungsten",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/tungsten",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/tungsten",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/uranium",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/uranium",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/uranium",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/netherite",
+      "required": false
+    },
+    {
+      "id": "#forge:plates/netherite",
+      "required": false
+    },
+    {
+      "id": "#forge:rods/netherite",
+      "required": false
+    },
+    {
+      "id": "#forge:fences/steel",
+      "required": false
+    },
+    {
+      "id": "#forge:sheetmetals",
+      "required": false
+    },
+    {
+      "id": "immersiveengineering:steel_fence",
+      "required": false
+    },
+    {
+      "id": "immersiveengineering:alu_fence",
+      "required": false
+    },
+    {
+      "id": "immersiveengineering:steel_scaffolding_standard",
+      "required": false
+    },
+    {
+      "id": "immersiveengineering:alu_scaffolding_standard",
+      "required": false
+    }
+  ]
+}

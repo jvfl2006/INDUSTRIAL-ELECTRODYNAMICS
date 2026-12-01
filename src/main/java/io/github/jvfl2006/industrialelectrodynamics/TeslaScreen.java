@@ -41,7 +41,7 @@ final class TeslaScreen extends Screen {
   t(g,"Heat "+String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("heat")/Math.max(1,data.getDouble("heatLimit")))+" | "+f("heat")+" J",12,111,muted);
   g.fill(x+12,y+126,x+338,y+133,0xff101e23);g.fill(x+12,y+126,x+12+(int)(326*Math.max(0,Math.min(1,data.getDouble("amplitude")))),y+133,green);
   t(g,"RF amplitude "+String.format(Locale.ROOT,"%.1f%%",data.getDouble("amplitude")*100)+" | "+data.getString("arcMode")+" | Reach "+f("reach")+" b",12,139,muted);
-  t(g,"Target distance "+f("distance")+" b | Last arc "+f("discharge")+" J/tick",12,152,muted);
+  t(g,"Target "+f("distance")+" b | Return "+data.getString("targetReturn")+" | "+f("discharge")+" J/tick",12,152,muted);
   t(g,"RF allocated "+f("arcAvg")+" W | Internal loss "+f("lossAvg")+" W",12,165,muted);
   t(g,"Emitted "+f("emittedW")+" W (20 ticks) | dE/dt "+f("reserveAvg")+" W",12,178,muted);
   t(g,"Solver energy residual "+f("residual")+" W | 1 s window",12,191,muted);

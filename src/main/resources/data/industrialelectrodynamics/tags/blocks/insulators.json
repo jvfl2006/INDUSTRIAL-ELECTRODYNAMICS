@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#forge:glass",
+      "required": false
+    },
+    {
+      "id": "#forge:glass_panes",
+      "required": false
+    },
+    "#minecraft:planks",
+    "#minecraft:wool",
+    {
+      "id": "#forge:rubber",
+      "required": false
+    },
+    "minecraft:glass",
+    "minecraft:terracotta"
+  ]
+}
