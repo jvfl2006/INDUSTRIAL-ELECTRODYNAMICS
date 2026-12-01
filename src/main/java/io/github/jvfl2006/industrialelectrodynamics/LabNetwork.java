@@ -84,7 +84,7 @@ public final class LabNetwork {
                     else if(be instanceof ProtectionEntity protection)protection.configure(t);
                     else if(be instanceof SupervisorEntity s){if(t.getBoolean("select"))s.selectCore(t);else s.configure(t.getDouble("p"),t.getDouble("s"));}
                     else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
-                }catch(IllegalArgumentException e){p.sendSystemMessage(Component.translatable("ied.ui.invalid")); }
+                }catch(IllegalArgumentException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
             }
             send(p,m.pos,false);
         });c.setPacketHandled(true);

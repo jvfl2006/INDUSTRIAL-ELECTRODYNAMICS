@@ -8,6 +8,7 @@ class AveragedInverterPortTest {
             for(int v=-1000;v<=1000;v++){
                 double i=p.current(v);var t=p.tangent(v);
                 assertEquals(i,t.g()*v+t.intercept(),1e-8);
+                var chord=p.chord(v);assertEquals(i,chord.g()*v+chord.intercept(),1e-8);
                 assertTrue(-v*i<=Math.abs(target)*10+1e-8);
             }
         }

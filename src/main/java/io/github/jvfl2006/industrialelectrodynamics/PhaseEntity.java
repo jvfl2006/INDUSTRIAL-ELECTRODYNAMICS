@@ -21,6 +21,9 @@ public final class PhaseEntity extends ElectricBlockEntity{
  private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT,false,false);
  private volatile Config config;
  private volatile boolean requested,tripped,cabinetReady;
+ private volatile String tripCause;
+ private volatile double tripValue,tripLimit;
+ private void trip(String cause,double value,double limit){if(!tripped){tripCause=cause;tripValue=value;tripLimit=limit;}tripped=true;requested=false;}
  private volatile int motion; private volatile boolean sourceLive; private final MotionTrack visual=new MotionTrack();
  private volatile SignalSampler.Snapshot[] readings;
  private IElectricNode[] inputPhases;
@@ -51,9 +54,9 @@ public final class PhaseEntity extends ElectricBlockEntity{
       config=new Config(c.volts,c.hz,c.resistance,c.trip,line,c.reverse,c.phaseGuard);rebuildPending=true;
    }else{
       if(kind()==PhaseKind.SOURCE)new SourceSettings(false,0,v,hz,0,r,trip);
-      else if(!Double.isFinite(trip)||trip<1||trip>10000)throw new IllegalArgumentException();
+      else if(!Double.isFinite(trip)||trip<1||trip>10000)throw new IllegalArgumentException("Breaker trip setting must be 1-10000 A");
       if(kind()==PhaseKind.SOURCE)config=new Config(v,hz,r,trip,c.line,t.getBoolean("reverse"),false);else config=new Config(c.volts,c.hz,c.resistance,trip,c.line,false,t.getBoolean("phaseGuard"));
-      if(t.getBoolean("reset")){tripped=false;requested=false;missingWindows=0;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
+      if(t.getBoolean("reset")){tripped=false;tripCause="";tripValue=tripLimit=0;requested=false;missingWindows=0;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
    }setChanged();
  }
  @Override public boolean isNoisy(){return false;}
@@ -98,7 +101,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    if(d==null)return;diagnostic=d;
    if(kind()==PhaseKind.BREAKER&&cfg().phaseGuard&&requested&&!tripped&&motion>=MotionProfile.STEPS){
       missingWindows=d.phaseLoss()?missingWindows+1:0;
-      if(missingWindows>=2){tripped=true;requested=false;}
+      if(missingWindows>=2)trip("PHASE LOSS",missingWindows,2);
    }else missingWindows=0;
  }
  private void sample(int j,SignalSampler sampler,double v,double i,double dt){var s=sampler.add(v,i,dt);if(s!=null&&readings!=null)readings[j]=s;}
@@ -113,7 +116,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
       angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
    }
-   @Override public void postUpperSolve(){if(getNetwork()==null||!getNetwork().isConverged())return;if(phase==0)sampleDiagnostics(dt);double i=-getCurrent();if(on&&(!Double.isFinite(i)||Math.abs(i)>cfg().trip)){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
+   @Override public void postUpperSolve(){if(getNetwork()==null||!getNetwork().isConverged())return;if(phase==0)sampleDiagnostics(dt);double i=-getCurrent();if(on&&!Double.isFinite(i)){trip("INVALID CURRENT SAMPLE",0,0);return;}if(on&&Math.abs(i)>cfg().trip){trip("OVERCURRENT "+(char)('A'+phase),Math.abs(i),cfg().trip);return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
  }
  private final class LineSeries extends TrapezoidalReactiveWire{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();
@@ -133,7 +136,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    @Override public void postUpperSolve(){
       if(getNetwork()==null||!isConverged())return;double i=current(),dt=getNetwork().getDeltaTime();if(!Double.isFinite(i)||dt<=0)return;
       if(phase==0)sampleDiagnostics(dt);older=previous;previous=i;voltage=potentialDifference();if(arcing){age+=dt;arc[phase]+=GridProtection.dissipated(voltage,i,dt);}
-      if(closed){var s=GridProtection.overload(stresses[phase],i,cfg().trip,dt);stresses[phase]=s.stress();if(s.trip()){tripped=true;requested=false;}}
+      if(closed){var s=GridProtection.overload(stresses[phase],i,cfg().trip,dt);stresses[phase]=s.stress();if(s.trip())trip(Math.abs(i)>=8*cfg().trip?"SHORT CIRCUIT "+(char)('A'+phase):"OVERLOAD "+(char)('A'+phase),Math.abs(i),cfg().trip);}
       sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);
    }
  }
@@ -152,9 +155,9 @@ public final class PhaseEntity extends ElectricBlockEntity{
  }
  @Override protected void read(CompoundTag t,boolean client){
    var n=t.getCompound("IEDPhase");try{config=new Config(n.getDouble("volts"),n.getDouble("hz"),n.getDouble("resistance"),n.getDouble("trip"),new LineParameters(n.getDouble("length"),n.getDouble("rp"),n.getDouble("lp"),n.getDouble("cp")),n.getBoolean("reverse"),n.getBoolean("phaseGuard"));new SourceSettings(false,0,config.volts,config.hz,0,config.resistance,config.trip);}catch(IllegalArgumentException ex){config=null;}
-   requested=n.getBoolean("enabled");tripped=n.getBoolean("tripped");if(!client)rebuildPending=true;super.read(t,client);
+   requested=n.getBoolean("enabled");tripped=n.getBoolean("tripped");tripCause=n.getString("tripCause");tripValue=n.getDouble("tripValue");tripLimit=n.getDouble("tripLimit");if(!client)rebuildPending=true;super.read(t,client);
  }
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.put("IEDPhase",settings());}
- private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
+ private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);n.putString("tripCause",tripCause==null?"":tripCause);n.putDouble("tripValue",tripValue);n.putDouble("tripLimit",tripLimit);return n;}
  public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("board",kind().board());n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var d=diagnostic;if(d!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",d.ab());n.putDouble("vbc",d.bc());n.putDouble("vca",d.ca());n.putDouble("neutral",d.neutral());n.putDouble("totalW",d.watts());n.putDouble("totalVA",d.va());n.putDouble("totalPF",d.pf());n.putDouble("unbalance",d.unbalance());n.putString("sequence",d.sequence());n.putBoolean("phaseLoss",d.phaseLoss());var ph=d.phasors();if(ph!=null){n.putBoolean("phasors",true);n.putDouble("phasorHz",ph.hz());n.putDouble("phasorA",ph.a());n.putDouble("phasorB",ph.b());n.putDouble("phasorC",ph.c());n.putDouble("angleB",ph.angleB());n.putDouble("angleC",ph.angleC());}double[][] traces={d.traceA(),d.traceB(),d.traceC()};for(int j=0;j<3;j++){int[] q=new int[traces[j].length];for(int k=0;k<q.length;k++)q[k]=Float.floatToIntBits((float)traces[j][k]);n.putIntArray("trace"+j,q);}}return n;}
 }

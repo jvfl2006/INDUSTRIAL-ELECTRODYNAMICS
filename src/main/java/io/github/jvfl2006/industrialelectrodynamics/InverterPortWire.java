@@ -18,7 +18,7 @@ class InverterPortWire extends AbstractElectricWire implements ISolverHook {
     double orientedCurrent(){return getNode1()==referencePositive?current():-current();}
     @Override public void startIteration(int iteration){
         if(network==null)return;double s=reversed?-1:1;
-        var t=model.tangent(s*potentialDifference());double old=g;g=t.g();intercept=s*t.intercept();
+        var t=model.chord(s*potentialDifference());double old=g;g=t.g();intercept=s*t.intercept();
         if(g!=old)network.updateConductance(this,g-old);
     }
     @Override public void addResidual(IResidualAdder r){

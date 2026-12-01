@@ -15,6 +15,14 @@ public record AveragedInverterPort(double target,double resistance,double limit)
         if(limit==0)return new Tangent(LEAK,0);
         return new Tangent(LEAK+1/resistance,-target/resistance);
     }
+    /** Chord linearization anchored at the desired voltage. Unlike the
+     * nearly-zero derivative in saturation, it does not predict huge open-circuit
+     * voltages. It has exactly the same residual at the current iterate. */
+    public Tangent chord(double v){
+        double delta=v-target;
+        double slope=limit==0?0:Math.min(1/resistance,limit/Math.max(1e-30,Math.abs(delta)));
+        return new Tangent(LEAK+slope,-target*slope);
+    }
     public double current(double v){
         return Math.max(-limit,Math.min(limit,(v-target)/resistance))+LEAK*v;
     }
