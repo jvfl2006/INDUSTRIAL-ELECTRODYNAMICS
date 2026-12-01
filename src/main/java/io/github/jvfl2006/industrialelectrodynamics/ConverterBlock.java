@@ -35,10 +35,10 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
     void initializeTerminals(){
         var t=new TerminalBoundingBox[kind.terminals()];
         var shape=box(0,0,3,16,16,16);
-        int[] colors={0xbd6650,0xd7b958,0x6f96c3};
+        int[] colors={0xbd6650,0xd7b958,0x6f96c3,0x999a8c};
         for(int j=0;j<kind.ac;j++){
-            int x=3+5*j;
-            t[j]=new TerminalBoundingBox(Component.literal(kind.ac==2?"AC "+(j+1):"AC "+(char)('A'+j)),x-1.5,9,0,x+1.5,13,3).withColor(colors[j]);
+            int x=kind.ac==4?2+4*j:3+5*j;
+            t[j]=new TerminalBoundingBox(Component.literal(kind.ac==2?"AC "+(j+1):j==3?"N":"AC "+(char)('A'+j)),x-1.5,9,0,x+1.5,13,3).withColor(colors[j]);
             shape=Shapes.or(shape,box(x-1.5,9,0,x+1.5,13,3));
         }
         t[kind.ac]=new TerminalBoundingBox(Component.literal("DC +"),3,2,0,7,6,3).withColor(0xc54e43);

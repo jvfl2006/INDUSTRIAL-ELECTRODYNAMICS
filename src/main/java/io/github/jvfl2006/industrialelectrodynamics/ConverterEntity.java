@@ -14,13 +14,22 @@ import java.util.List;
 /** Passive real diode bridge. DC output is unsmoothed; external capacitors
  * may be wired by the player. Thermal state is a game-scale lumped model. */
 public final class ConverterEntity extends ElectricBlockEntity {
-    private volatile boolean formed,fault;
+    private volatile boolean formed,fault,enabled,reverse;
+    private volatile double requestedRms,frequency,storedJ;
+    private volatile boolean inverterLive;
+    private static final double EFFICIENCY=.94;
+    private double rms(){return requestedRms>0?requestedRms:24;}
+    private double hz(){return frequency>0?frequency:60;}
+    private double capacity(){return kind().ac==4?5000:2000;}
     private volatile double heat,lossJ,load;
     private volatile Snapshot snapshot;
     private volatile int ticks;
     private List<PowerDiodeWire> diodes;
     private IElectricNode[] ac;
     private IElectricNode positive,negative;
+    private InverterPortWire[] outputs;
+    private PowerDiodeWire inputDiode;
+    private volatile double outputWatts;
     private record Snapshot(MeasurementWindow.Reading dc,double ac1,double ac2,double ac3,double lossW,double inputW){}
     public ConverterEntity(BlockPos p,BlockState s){super(LabRegistry.CONVERTER_ENTITY.get(),p,s);}
     ConverterKind kind(){return ((ConverterBlock)getBlockState().getBlock()).kind;}
@@ -30,12 +39,26 @@ public final class ConverterEntity extends ElectricBlockEntity {
         ac=new IElectricNode[k.ac];for(int j=0;j<k.ac;j++)ac[j]=b.terminalNode(j);
         positive=b.terminalNode(k.ac);negative=b.terminalNode(k.ac+1);
         var internal=b.addInternalNode();
+        if(k.inverter){
+            inputDiode=new PowerDiodeWire(RectifierCircuit.INDUSTRIAL_DIODE,positive,internal);b.add(inputDiode);
+            outputs=new InverterPortWire[k.ac-1];
+            var neutral=ac[k.ac-1];
+            for(int j=0;j<outputs.length;j++){outputs[j]=new InverterPortWire(ac[j],neutral);b.add(outputs[j]);}
+            // High resistance numerical reference link, not PE or a galvanic isolation claim.
+            b.connect(1e8f,negative,neutral);
+            b.add(new InverterInput(internal,negative));return;
+        }
         diodes=RectifierCircuit.bridge(RectifierCircuit.INDUSTRIAL_DIODE,internal,negative,ac);
         for(var d:diodes)b.add(d);
         b.add(new OutputMeter(internal,positive));
     }
     public void configure(CompoundTag t){
-        if(t.getBoolean("reset")&&heat<25){fault=false;setChanged();}
+        if(t.getBoolean("reset")&&heat<25){fault=false;enabled=false;setChanged();return;}
+        if(kind().inverter){
+            double v=t.getDouble("volts"),f=t.getDouble("hz");
+            if(!Double.isFinite(v)||v<1||v>1000||!Double.isFinite(f)||f<1||f>200)throw new IllegalArgumentException("Inverter settings");
+            requestedRms=v;frequency=f;reverse=t.getBoolean("reverse");enabled=t.getBoolean("enabled")&&!fault;setChanged();
+        }
     }
     private final class OutputMeter extends MonitoredResistance implements IOuterHook {
         final IElectricNode internal;final SignalSampler dc=new SignalSampler();
@@ -69,6 +92,68 @@ public final class ConverterEntity extends ElectricBlockEntity {
             }
         }
     }
+    private final class InverterInput extends InverterPortWire implements IOuterHook {
+        private final SignalSampler dc=new SignalSampler();
+        private double angle,lastBus,stepBudget,elapsed,ab2,bc2,ca2,lossEnergy,outEnergy;
+        InverterInput(IElectricNode p,IElectricNode n){super(p,n);}
+        @Override public void preSolve(){
+            if(getNetwork()==null)return;
+            double dt=getNetwork().getDeltaTime();
+            if(!Double.isFinite(dt)||dt<=0)return;
+            boolean on=formed&&enabled&&!fault&&hz()*dt<=.050000001;
+            double peak=AveragedInverterPort.peak(lastBus,rms(),outputs.length==3);
+            stepBudget=Math.max(0,storedJ);
+            double limit=on?AveragedInverterPort.limit(stepBudget,EFFICIENCY,dt,outputs.length,peak,kind().amps):0;
+            inverterLive=on&&peak>.01&&limit>.001;
+            for(int j=0;j<outputs.length;j++){
+                double offset=(reverse?1:-1)*j*2*Math.PI/3;
+                outputs[j].configure(on?peak*Math.sin(angle+offset):0,.05,limit);
+            }
+            angle=Math.IEEEremainder(angle+2*Math.PI*hz()*dt,2*Math.PI);
+            double charge=on?Math.min(Math.max(0,(capacity()-stepBudget)/dt),Math.max(10,lastBus)*kind().amps):0;
+            double resistance=charge>0?Math.max(.05,lastBus*lastBus/charge):1e9;
+            configure(0,resistance,charge>0?kind().amps:0);
+        }
+        @Override public void postUpperSolve(){
+            if(getNetwork()==null)return;
+            double dt=getNetwork().getDeltaTime();
+            if(!isConverged()){
+                if(inverterLive){lossJ=Math.min(1e15,lossJ+storedJ);storedJ=0;inverterLive=false;fault=true;enabled=false;}
+                return;
+            }
+            if(!Double.isFinite(dt)||dt<=0)return;
+            double bus=positive.getVoltage()-negative.getVoltage(),i=orientedCurrent();
+            if(!Double.isFinite(bus)||!Double.isFinite(i))return;
+            lastBus=Math.max(0,bus);
+            double delivered=0,absorbed=0;
+            for(var w:outputs){
+                double power=w.internalPower();
+                if(!Double.isFinite(power)){fault=true;enabled=false;return;}
+                delivered+=Math.max(0,-power)*dt;absorbed+=Math.max(0,power)*dt;
+            }
+            double input=Math.max(0,internalPower())*dt,dumped=0;
+            if(!formed||!enabled||fault){dumped=input;input=0;}
+            var step=ConverterEnergy.step(stepBudget,capacity(),input,delivered,EFFICIENCY);
+            storedJ=step.storedJ();
+            if(delivered>step.deliveredJ()+1e-5){fault=true;enabled=false;storedJ=0;}
+            double losses=step.dissipatedJ()+absorbed+dumped+Math.max(0,inputDiode.internalPower())*dt;
+            lossJ=Math.min(1e15,lossJ+losses);
+            double maxI=0;for(var w:outputs)maxI=Math.max(maxI,Math.abs(w.current()));
+            load=Math.max(0,Math.min(1,load+(Math.min(1,maxI/kind().amps)-load)*Math.min(1,dt*3)));
+            heat=Math.max(0,Math.min(500,heat+losses/250-heat*(.03+.10*load)*dt));
+            if(heat>=100){fault=true;enabled=false;}
+            double ab=ac[0].getVoltage()-ac[1].getVoltage();
+            double bc=ac.length==4?ac[1].getVoltage()-ac[2].getVoltage():0;
+            double ca=ac.length==4?ac[2].getVoltage()-ac[0].getVoltage():0;
+            elapsed+=dt;ab2+=ab*ab*dt;bc2+=bc*bc*dt;ca2+=ca*ca*dt;lossEnergy+=losses;outEnergy+=delivered-absorbed;
+            var s=dc.add(bus,i,dt);
+            if(s!=null&&elapsed>0){
+                outputWatts=outEnergy/elapsed;
+                snapshot=new Snapshot(s.reading(),Math.sqrt(ab2/elapsed),Math.sqrt(bc2/elapsed),Math.sqrt(ca2/elapsed),lossEnergy/elapsed,s.reading().activeWatts());
+                elapsed=ab2=bc2=ca2=lossEnergy=outEnergy=0;
+            }
+        }
+    }
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
         var s=getBlockState();formed=((ConverterBlock)s.getBlock()).complete(l,worldPosition,s);
@@ -80,14 +165,15 @@ public final class ConverterEntity extends ElectricBlockEntity {
         if(ticks%20==0)setChanged();
     }
     @Override protected void read(CompoundTag t,boolean client){
-        super.read(t,client);var n=t.getCompound("IEDConverter");fault=n.getBoolean("fault");
+        super.read(t,client);var n=t.getCompound("IEDConverter");fault=n.getBoolean("fault");enabled=n.getBoolean("enabled")&&!fault;reverse=n.getBoolean("reverse");
+        double v=n.getDouble("volts"),f=n.getDouble("hz"),j0=n.getDouble("storedJ");requestedRms=Double.isFinite(v)&&v>=1&&v<=1000?v:24;frequency=Double.isFinite(f)&&f>=1&&f<=200?f:60;storedJ=Double.isFinite(j0)?Math.max(0,Math.min(capacity(),j0)):0;
         double h=n.getDouble("heat"),j=n.getDouble("lossJ");heat=Double.isFinite(h)?Math.max(0,Math.min(500,h)):0;lossJ=Double.isFinite(j)?Math.max(0,j):0;
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);var n=new CompoundTag();n.putBoolean("fault",fault);n.putDouble("heat",heat);n.putDouble("lossJ",lossJ);t.put("IEDConverter",n);
+        super.write(t,client);var n=new CompoundTag();n.putBoolean("fault",fault);n.putBoolean("enabled",enabled);n.putBoolean("reverse",reverse);n.putDouble("volts",rms());n.putDouble("hz",hz());n.putDouble("storedJ",storedJ);n.putDouble("heat",heat);n.putDouble("lossJ",lossJ);t.put("IEDConverter",n);
     }
     public CompoundTag panelData(){
-        var t=new CompoundTag();t.putString("kind","converter");t.putString("device",kind().id);t.putBoolean("formed",formed);t.putBoolean("fault",fault);t.putDouble("heat",heat);t.putDouble("load",load);t.putDouble("rating",kind().amps);t.putDouble("lossJ",lossJ);t.putInt("phases",kind().ac);
+        var t=new CompoundTag();t.putString("kind","converter");t.putString("device",kind().id);t.putBoolean("formed",formed);t.putBoolean("fault",fault);t.putDouble("heat",heat);t.putDouble("load",load);t.putDouble("rating",kind().amps);t.putDouble("lossJ",lossJ);t.putInt("phases",kind().inverter?(kind().ac==4?3:1):kind().ac);t.putBoolean("inverter",kind().inverter);t.putBoolean("enabled",enabled);t.putBoolean("live",inverterLive);t.putBoolean("reverse",reverse);t.putDouble("volts",rms());t.putDouble("hz",hz());t.putDouble("storedJ",storedJ);t.putDouble("capacityJ",capacity());t.putDouble("outputW",outputWatts);
         var s=snapshot;if(s!=null){PanelData.putReading(t,s.dc());t.putDouble("ab",s.ac1());t.putDouble("bc",s.ac2());t.putDouble("ca",s.ac3());t.putDouble("lossW",s.lossW());t.putDouble("inputW",s.inputW());}return t;
     }
 }
