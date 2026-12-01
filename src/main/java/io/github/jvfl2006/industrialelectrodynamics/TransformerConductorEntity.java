@@ -14,7 +14,7 @@ public final class TransformerConductorEntity extends ElectricBlockEntity {
  private int age;
  public TransformerConductorEntity(BlockPos p,BlockState s){super(LabRegistry.TRANSFORMER_CONDUCTOR_ENTITY.get(),p,s);}
  private TransformerConductorBlock part(){return (TransformerConductorBlock)getBlockState().getBlock();}
- @Override public void buildCircuit(CircuitBuilder b){b.setTerminalCount(2);b.add(new ElectricWire(part().resistance(),b.terminalNode(0),b.terminalNode(1)));}
+ @Override public void buildCircuit(CircuitBuilder b){b.setTerminalCount(2);b.add(new ElectricWire(part().conductorResistance(),b.terminalNode(0),b.terminalNode(1)));}
  @Override public boolean isNoisy(){return false;}
  private void clearJoints(){if(joints!=null){joints.values().forEach(NativeLink::close);joints.clear();}}
  @Override public void paused(){clearJoints();}
@@ -41,5 +41,5 @@ public final class TransformerConductorEntity extends ElectricBlockEntity {
    var it=joints.entrySet().iterator();
    while(it.hasNext()){var e=it.next();if(!wanted.contains(e.getKey())||!e.getValue().valid(level)){e.getValue().close();it.remove();}}
  }
- String description(){return (part().bushing?"Feedthrough | inner / outer":"Single-pole busbar | A / B")+" | R = "+part().resistance()+" ohm | wire either end";}
+ String description(){return (part().bushing?"Feedthrough | inner / outer":"Single-pole busbar | A / B")+" | R = "+part().conductorResistance()+" ohm | wire either end";}
 }

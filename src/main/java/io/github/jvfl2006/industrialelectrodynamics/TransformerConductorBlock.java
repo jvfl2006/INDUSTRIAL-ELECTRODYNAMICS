@@ -35,7 +35,7 @@ public final class TransformerConductorBlock extends ElectricBlock implements IB
  @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
  @Override public BlockState mirror(BlockState s,Mirror m){return s.setValue(FACING,m.mirror(s.getValue(FACING)));}
  int terminalTowards(BlockState s,Direction d){Direction axis=s.getValue(FACING);return d==axis?1:d==axis.getOpposite()?0:-1;}
- double resistance(){return bushing?.0004:.00015;}
+ double conductorResistance(){return bushing?.0004:.00015;}
  void initializeTerminals(){
    setTerminalCollection(BlockStateTerminalCollection.builder(this)
     .forAllStates(s->{Direction axis=s.getValue(FACING);return new TerminalBoundingBox[]{
