@@ -1,0 +1,11 @@
+package io.github.jvfl2006.industrialelectrodynamics.physics;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class TeslaFoundationTest {
+ @Test void arcEnergyAndExtinction(){var c=new ArcPhysics.Channel();var g=new ArcPhysics.Gap(100,1,false,false,1);assertFalse(ArcPhysics.canStrike(90,g));assertTrue(ArcPhysics.canStrike(110,g));assertEquals(0,c.sample(100,2,.001,g));c.strike();double e=0;for(int i=0;i<100;i++)e+=c.sample(100,10,.001,g);assertEquals(100,e,1e-8);assertEquals(e,c.energy(),1e-8);for(int i=0;i<400;i++)c.sample(0,0,.001,g);assertFalse(c.active());assertEquals(GridProtection.OPEN_R,c.resistance(g));}
+ @Test void enclosedArcReversal(){var c=new ArcPhysics.Channel();var g=new ArcPhysics.Gap(100,1,false,true,1);c.strike();c.sample(100,10,.003,g);assertTrue(c.active());c.sample(-100,-10,.001,g);assertFalse(c.active());}
+ @Test void insulationWear(){double w=InsulationPhysics.advanceWear(0,1e6,100);assertTrue(w>0&&w<=1);assertTrue(InsulationPhysics.coronaResistance(90,100,true,w)<InsulationPhysics.coronaResistance(90,100,false,0));}
+ @Test void groundGradient(){assertEquals(0,GroundField.stepCoupling(1,1,1,false));double x=GroundField.stepCoupling(.5,1.5,1,false);assertTrue(x>GroundField.stepCoupling(5,6,1,false));assertTrue(x>GroundField.stepCoupling(.5,1.5,1,true));}
+ @Test void conductiveSuit(){var n=new ContactPhysics.Gear(false,false,false,0);var f=new ContactPhysics.Gear(false,false,false,1);assertEquals(GridProtection.OPEN_R,ContactPhysics.suitResistance(n,1));assertTrue(ContactPhysics.suitResistance(f,1)<ContactPhysics.bodyResistance(false,ContactPhysics.Path.HAND_HAND,f,1));assertEquals(0,ContactPhysics.damage(0,60,false,ContactPhysics.Path.HAND_HAND));}
+ @Test void resonatorLedger(){var s=new TeslaResonator.Settings(100,.9,1,.1,1);double stored=0;for(int k=0;k<1000;k++){double input=k<500?1:0;var a=TeslaResonator.advance(s,stored,input,.2,.01,k<500);assertEquals(stored+input,a.storedJ()+a.dischargeJ()+a.lossJ(),1e-9);assertTrue(a.storedJ()<=100);stored=a.storedJ();}assertTrue(stored<1e-5);assertEquals(0,TeslaResonator.advance(s,0,0,100,.01,true).dischargeJ());var d=new TeslaResonator.Settings(100,.9,1.5,.1,1);assertTrue(TeslaResonator.advance(d,0,50,0,.01,true).storedJ()<TeslaResonator.advance(s,0,50,0,.01,true).storedJ());}
+}
