@@ -61,6 +61,10 @@ public final class LabRegistry {
     public static final RegistryObject<Item> ARC_HELMET=ITEMS.register("arc_helmet",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.HELMET));
     public static final RegistryObject<Item> ARC_JACKET=ITEMS.register("arc_jacket",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE));
     public static final RegistryObject<Item> ARC_LEGGINGS=ITEMS.register("arc_leggings",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.LEGGINGS));
+    public static final RegistryObject<Item> FARADAY_HELMET=ITEMS.register("faraday_helmet",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.HELMET));
+    public static final RegistryObject<Item> FARADAY_JACKET=ITEMS.register("faraday_jacket",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE));
+    public static final RegistryObject<Item> FARADAY_LEGGINGS=ITEMS.register("faraday_leggings",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.LEGGINGS));
+    public static final RegistryObject<Item> FARADAY_BOOTS=ITEMS.register("faraday_boots",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.BOOTS));
     public static final RegistryObject<Item> PROTECTION_LINK=ITEMS.register("protection_link",()->new ProtectionLinkItem(new Item.Properties().stacksTo(1)));
     static {
         for(GridKind k:GridKind.values()){
@@ -110,7 +114,7 @@ public final class LabRegistry {
     static {for(var k:CabinetLayout.values())CABINET_SECTIONS.put(k,BLOCKS.register(k.id+"_industrial_section",()->new IndustrialCabinetSection(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));}
     public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
        .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
-       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(PROTECTION_LINK.get());}).build());
+       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(FARADAY_HELMET.get());out.accept(FARADAY_JACKET.get());out.accept(FARADAY_LEGGINGS.get());out.accept(FARADAY_BOOTS.get());out.accept(PROTECTION_LINK.get());}).build());
     public static final RegistryObject<CreativeModeTab> LAB_TAB = TABS.register("laboratory", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.industrialelectrodynamics.laboratory"))
             .icon(() -> new ItemStack(SOURCE_ITEM.get()))

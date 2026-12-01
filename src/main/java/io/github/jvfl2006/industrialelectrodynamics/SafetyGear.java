@@ -9,6 +9,7 @@ final class SafetyGear{
  static boolean gloves(Player p){return p.getOffhandItem().is(LabRegistry.INSULATING_GLOVES.get())||p.getMainHandItem().is(LabRegistry.INSULATING_GLOVES.get())||p.getOffhandItem().is(LabRegistry.INSULATING_SHIELD.get());}
  static boolean boots(Player p){return p.getItemBySlot(EquipmentSlot.FEET).is(LabRegistry.INSULATING_BOOTS.get());}
  static boolean suit(Player p){return p.getItemBySlot(EquipmentSlot.CHEST).is(LabRegistry.ARC_JACKET.get())&&p.getItemBySlot(EquipmentSlot.HEAD).is(LabRegistry.ARC_HELMET.get())&&p.getItemBySlot(EquipmentSlot.LEGS).is(LabRegistry.ARC_LEGGINGS.get());}
+ static double continuity(Player p){var items=new Item[]{LabRegistry.FARADAY_HELMET.get(),LabRegistry.FARADAY_JACKET.get(),LabRegistry.FARADAY_LEGGINGS.get(),LabRegistry.FARADAY_BOOTS.get()};var slots=new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};double c=1;for(int j=0;j<slots.length;j++){var s=p.getItemBySlot(slots[j]);if(!s.is(items[j]))return 0;c=Math.min(c,1-s.getDamageValue()/(double)Math.max(1,s.getMaxDamage()));}return Math.max(0,c);}
  static boolean wet(Player p){return p.isInWaterOrRain();}
  static final class Armor extends ArmorItem{
    Armor(Type type){super(ArmorMaterials.LEATHER,type,new Item.Properties().durability(240));}
