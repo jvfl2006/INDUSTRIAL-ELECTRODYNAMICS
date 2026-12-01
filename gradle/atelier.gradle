@@ -101,8 +101,10 @@ tasks.register('generateAtelier') {
             }
             saveJson("assets/${ns}/models/block/${id}.json",[parent:'minecraft:block/block',ambientocclusion:true,textures:textures,elements:elements])
         }
+        // Functional conductor assets are authored under src/main/resources.
+        models.remove('module_bushing');models.remove('module_busbar')
         models.each{id,cubes->exportModel(id,cubes)}
-        def newBlocks=['transformer_compact','transformer_controller','module_core_straight','module_winding','module_secondary_winding','module_tank_panel','module_radiator','module_bushing','module_base','module_stator','module_rotor','module_bearing','module_busbar','module_frame']
+        def newBlocks=['transformer_compact','transformer_controller','module_core_straight','module_winding','module_secondary_winding','module_tank_panel','module_radiator','module_base','module_stator','module_rotor','module_bearing','module_frame']
         def arms=[north:[[4,4,0],[12,12,4]],south:[[4,4,12],[12,12,16]],west:[[0,4,4],[4,12,12]],east:[[12,4,4],[16,12,12]],up:[[4,12,4],[12,16,12]],down:[[4,0,4],[12,4,12]]]
         exportModel('core_center',[[[4,4,4],[12,12,12],'laminated']])
         def multipart=[[apply:[model:ns+':block/core_center']]]

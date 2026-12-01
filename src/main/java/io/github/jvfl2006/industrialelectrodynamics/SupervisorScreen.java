@@ -40,7 +40,7 @@ final class SupervisorScreen extends Screen{
   txt(g,"Phi "+String.format(Locale.ROOT,"%.5f Wb",data.getDouble("flux"))+" | "+String.format(Locale.ROOT,"%.2f J",data.getDouble("energy")),12,154,0xffdce6e3);
   if(data.getBoolean("saturated"))txt(g,"SATURATION",12,167,0xffff8364);
   txt(g,"P turns",12,181,0xffc2b1a0);txt(g,"S turns",80,181,0xffc2b1a0);
-  txt(g,"Wire each winding in series/parallel externally.",12,220,0xffb7c6c9);
+  txt(g,"Wire coil pads via bushings or busbars.",12,220,0xffb7c6c9);
   super.render(g,mx,my,pt);
  }
 }
