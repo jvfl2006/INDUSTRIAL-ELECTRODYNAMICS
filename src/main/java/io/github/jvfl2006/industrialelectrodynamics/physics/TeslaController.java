@@ -1,0 +1,29 @@
+package io.github.jvfl2006.industrialelectrodynamics.physics;
+/** Headless controller for a game RF resonator. Faults latch and disable input;
+ * residual stored energy decays even when the machine is off. No actual RF source. */
+public final class TeslaController {
+ public enum Fault { NONE, OVERHEAT, INVALID_SAMPLE }
+ public record Config(TeslaResonator.Settings resonator,double inputLimitW,double coolingSeconds,double heatLimitJ){
+  public Config{if(resonator==null||!Double.isFinite(inputLimitW)||inputLimitW<=0||inputLimitW>1e8||!Double.isFinite(coolingSeconds)||coolingSeconds<=0||!Double.isFinite(heatLimitJ)||heatLimitJ<=0)throw new IllegalArgumentException("TESLA controller config");}
+ }
+ public record State(double storedJ,double heatJ,double inputW,double dischargeJ,double lossJ,double amplitude,Fault fault){}
+ private final Config config;private boolean enabled;private Fault fault=Fault.NONE;
+ private double stored,heat,inputW,loss;
+ public TeslaController(Config config){this.config=config;}
+ public void enable(boolean value){enabled=value&&fault==Fault.NONE;}
+ public boolean enabled(){return enabled;}
+ public Fault fault(){return fault;}
+ public boolean reset(){if(heat>config.heatLimitJ()*.25)return false;fault=Fault.NONE;enabled=false;return true;}
+ public double resistance(double previousV){if(!enabled||!Double.isFinite(previousV))return GridProtection.OPEN_R;return Math.max(.1,Math.min(GridProtection.OPEN_R,previousV*previousV/config.inputLimitW()));}
+ public State sample(double v,double i,double dt,double demandJ){
+  if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||!Double.isFinite(demandJ)||demandJ<0){fault=Fault.INVALID_SAMPLE;enabled=false;return new State(stored,heat,0,0,loss,Math.sqrt(stored/config.resonator().capacityJ()),fault);}
+  double input=GridProtection.dissipated(v,i,dt);
+  // Input can exceed the command in transients. Never erase actual input energy.
+  double accepted=enabled?Math.min(input,config.inputLimitW()*dt):0;
+  var s=TeslaResonator.advance(config.resonator(),stored,accepted,enabled?demandJ:0,dt,enabled);
+  double lost=s.lossJ()+input-accepted;
+  stored=s.storedJ();heat=heat*Math.exp(-dt/config.coolingSeconds())+lost;inputW=input/dt;loss+=lost;
+  if(heat>=config.heatLimitJ()){fault=Fault.OVERHEAT;enabled=false;}
+  return new State(stored,heat,inputW,s.dischargeJ(),loss,s.amplitude(),fault);
+ }
+}

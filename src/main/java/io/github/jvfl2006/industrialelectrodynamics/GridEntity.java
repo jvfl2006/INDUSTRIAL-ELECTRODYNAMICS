@@ -36,7 +36,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private volatile ContactPhysics.Path contactPath=ContactPhysics.Path.HAND_GROUND;
  private volatile double[] terminalPeak;
  private Map<BlockPos,NativeLink> neighbors;
- private NativeLink gapArc;private Vec3 gapFrom,gapTo;private int gapTicks;
+ private NativeArcLink gapArc;private Vec3 gapFrom,gapTo;private int gapTicks;private double gapRating,gapCondition;
  private BlockPos pilotTarget;
  private boolean flashFailure,flashLatched; private volatile int motionFrame; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
  private volatile double limit;
@@ -200,17 +200,19 @@ public final class GridEntity extends ElectricBlockEntity {
        Vec3 b=best[0];if(b==null||dist[0]<.09||!clearGap(a,b))continue;
        var endpoint=b.distanceToSqr(cable.terminalPos1)<b.distanceToSqr(cable.terminalPos2)?e1:e2;
        var m=endpoint.getNode(level);if(m==null||m==node||m.getNetwork()!=node.getNetwork())continue;
-       if(!GridProtection.flashover(node.getVoltage()-m.getVoltage(),kind().voltage,Math.sqrt(dist[0]),weatherWet))continue;
-       gapArc=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),endpoint,.5f);
-       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;return;}
+       var gap=new ArcPhysics.Gap(kind().voltage,Math.sqrt(dist[0]),weatherWet,false,InsulationPhysics.condition(insulationWear));if(!ArcPhysics.canStrike(node.getVoltage()-m.getVoltage(),gap))continue;
+       gapArc=NativeArcLink.create(level,new BlockWireEndpoint(worldPosition,i),endpoint,gap);
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();return;}
      }
    }
  }
  private void gap(ServerLevel server){
    if(gapArc!=null){
-     if(!gapArc.valid(level)||gapTicks++>16){gapArc.close();gapArc=null;return;}
-     double energy=gapArc.joules(.05);if(energy>0)ArcEffects.emit(server,worldPosition,gapFrom,gapTo,energy,ticks,true);
-     if(energy<.03&&gapTicks>3){gapArc.close();gapArc=null;return;}gapArc.wire.setResistance(Math.min(2000,gapArc.wire.getResistance()*1.35));return;
+     if(!gapArc.valid(level)){gapArc.close();gapArc=null;return;}
+      double energy=gapArc.wire.drainJ();if(energy>0){ArcEffects.emit(server,worldPosition,gapFrom,gapTo,energy,ticks,true);insulationWear=InsulationPhysics.advanceWear(insulationWear,energy,kind().voltage);totalLoss=Math.min(1e15,totalLoss+energy);}
+      gapTicks++;
+      if(!gapArc.wire.live()||!gapArc.wire.isConverged()&&gapTicks>16){gapArc.close();gapArc=null;return;}
+      gapArc.wire.gap(new ArcPhysics.Gap(gapRating,gapFrom.distanceTo(gapTo),weatherWet,false,Math.min(gapCondition,InsulationPhysics.condition(insulationWear))));return;
    }
    if(!kind().exposed()||ticks%8!=0||potentialPeak<kind().voltage*.18)return;
    var own=getElectricBehaviour();
@@ -222,9 +224,9 @@ public final class GridEntity extends ElectricBlockEntity {
      for(int i=0;i<kind().terminals;i++)for(int j=0;j<other.kind().terminals;j++){
        var n=own.getTerminal(i);var m=ob.getTerminal(j);if(n==null||m==null||n==m||n.getNetwork()==null||n.getNetwork()!=m.getNetwork()||!n.getNetwork().isConverged())continue;
        var a=terminal(i);var b=other.terminal(j);double distance=a.distanceTo(b);
-       if(distance<.3||distance>2.5||!clearGap(a,b)||!GridProtection.flashover(n.getVoltage()-m.getVoltage(),Math.min(kind().voltage,other.kind().voltage),distance,weatherWet))continue;
-       gapArc=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),.5f);
-       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;return;}
+       if(distance<.3||distance>2.5||!clearGap(a,b))continue;var gap=new ArcPhysics.Gap(Math.min(kind().voltage,other.kind().voltage),distance,weatherWet,false,Math.min(InsulationPhysics.condition(insulationWear),InsulationPhysics.condition(other.insulationWear)));if(!ArcPhysics.canStrike(n.getVoltage()-m.getVoltage(),gap))continue;
+       gapArc=NativeArcLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),gap);
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();return;}
      }
    }
    cableGap(server);
