@@ -14,7 +14,7 @@ public final class TeslaController {
  public boolean enabled(){return enabled;}
  public Fault fault(){return fault;}
  public boolean reset(){if(heat>config.heatLimitJ()*.25)return false;fault=Fault.NONE;enabled=false;return true;}
- public double resistance(double previousV){if(!enabled||!Double.isFinite(previousV))return GridProtection.OPEN_R;return Math.max(.1,Math.min(GridProtection.OPEN_R,previousV*previousV/config.inputLimitW()));}
+ public double resistance(double previousV){if(!enabled||!Double.isFinite(previousV)||Math.abs(previousV)<1)return GridProtection.OPEN_R;return Math.max(.1,Math.min(GridProtection.OPEN_R,previousV*previousV/config.inputLimitW()));}
  public State sample(double v,double i,double dt,double demandJ){
   if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||!Double.isFinite(demandJ)||demandJ<0){fault=Fault.INVALID_SAMPLE;enabled=false;return new State(stored,heat,0,0,loss,Math.sqrt(stored/config.resonator().capacityJ()),fault);}
   double input=GridProtection.dissipated(v,i,dt);
