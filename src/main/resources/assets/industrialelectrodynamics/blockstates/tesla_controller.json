@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"industrialelectrodynamics:block/tesla_controller"}}}
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/tesla_controller","y":0},"facing=east":{"model":"industrialelectrodynamics:block/tesla_controller","y":90},"facing=south":{"model":"industrialelectrodynamics:block/tesla_controller","y":180},"facing=west":{"model":"industrialelectrodynamics:block/tesla_controller","y":270}}}

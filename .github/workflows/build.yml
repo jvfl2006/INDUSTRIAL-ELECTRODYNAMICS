@@ -77,6 +77,25 @@ jobs:
                           domain,resource = texture.split(':',1)
                           assert 'assets/'+domain+'/textures/'+resource+'.png' in names, (path,texture)
                   assert json.loads(z.read(prefix+'models/item/'+name+'.json'))['parent'].endswith(name+'_inventory'), name
+              if 'alpha.7-tesla' in version:
+                  for name in ('TeslaBlock','TeslaEntity','TeslaModuleBlock','TeslaStructure','physics/TeslaWindingVisual'):
+                      assert root+name+'.class' in names, name
+                  for name in ('tesla_controller','tesla_base','tesla_top','tesla_primary','tesla_secondary'):
+                      state=json.loads(z.read(prefix+'blockstates/'+name+'.json'))['variants']
+                      assert 'assets/'+ 'industrialelectrodynamics/models/item/'+name+'.json' in names
+                      for v in state.values():
+                          model=v['model'].split(':')[1]
+                          data=json.loads(z.read(prefix+'models/'+model+'.json'))
+                          assert data['elements'], model
+                          for e in data['elements']:
+                              assert all(0<=a<b<=16 for a,b in zip(e['from'],e['to'])), model
+                          for texture in data['textures'].values():
+                              domain,resource=texture.split(':',1)
+                              assert domain=='industrialelectrodynamics', texture
+                              assert 'assets/'+domain+'/textures/'+resource+'.png' in names, texture
+                      if name in ('tesla_primary','tesla_secondary'):
+                          assert len(state)==17, name
+                  print('Verified Tesla custom geometry, winding variants, controller rotations and own texture references.')
               print('Verified eight complete industrial cabinet families, section models, rotations, legacy states and texture references.')
               print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')
           PY

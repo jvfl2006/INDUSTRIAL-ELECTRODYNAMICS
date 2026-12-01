@@ -43,29 +43,35 @@ final class TeslaEntity extends ElectricBlockEntity {
   requested=t.getBoolean("enabled")&&c.fault()==TeslaController.Fault.NONE;
   if(!requested)c.enable(false);setChanged();
  }
+ @Override public void remove(){if(level instanceof ServerLevel l&&layout!=null){var owner=TeslaStructure.owner(l,layout.center());if(owner==null||owner.equals(worldPosition))TeslaStructure.clearVisuals(l,layout);}super.remove();}
  @Override public void paused(){requested=false;control().enable(false);if(input!=null)input.demandW(0);}
  @Override public void electricalTick(){
   if(!(level instanceof ServerLevel l))return;
   var c=control();ticks++;
   if(input==null||!input.takeSampled())c.sample(0,0,.05,0);
+  // Disable before emitting any pending discharge if a part was removed.
+  if(layout!=null&&!TeslaStructure.valid(l,layout)){
+   TeslaStructure.clearVisuals(l,layout);layout=null;design=null;ready=false;requested=false;target=null;c.enable(false);if(input!=null)input.demandW(0);diagnosis="STRUCTURE BROKEN";setChanged();
+  }
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
    if(j>0){if(layout!=null&&target!=null&&validTarget(l,layout.top(),target)){
       ArcEffects.emit(l,worldPosition,origin(layout.top()),Vec3.atCenterOf(target),j,ticks,true);lastDischarge=j;
     }else c.rejectDischarge(j);}
   }
-  if(ready||ticks%5==1){
+  if(ticks%10==1){
    var scan=TeslaStructure.scan(l,worldPosition,getBlockState().getValue(HorizontalElectricBlock.HORIZONTAL_FACING));
-   if(!Objects.equals(layout,scan.layout())){layout=scan.layout();design=null;ready=false;requested=false;c.enable(false);target=null;setChanged();}
+   if(!Objects.equals(layout,scan.layout())){if(layout!=null){var owner=TeslaStructure.owner(l,layout.center());if(owner==null||owner.equals(worldPosition))TeslaStructure.clearVisuals(l,layout);}layout=scan.layout();design=null;ready=false;requested=false;c.enable(false);target=null;setChanged();}
    diagnosis=scan.reason();
   }
   if(layout!=null&&design==null){
    if(!validTurns(layout,primaryTurns,secondaryTurns,trim)){diagnosis="WINDING CAPACITY EXCEEDED";}
    else {
     var next=new TeslaDesign(layout.radius(),layout.secondary(),primaryTurns,secondaryTurns,trim);
-    if(c.config().equals(next.config(power))||c.reconfigure(next.config(power))){design=next;ready=true;}
+    if(c.config().equals(next.config(power))||c.reconfigure(next.config(power))){design=next;ready=true;TeslaStructure.syncVisuals(l,layout,design);}
     else diagnosis="DISCHARGING BEFORE RECONFIGURATION";
    }
   }
+  if(ready&&design!=null&&ticks%10==1)TeslaStructure.syncVisuals(l,layout,design);
   if(!ready||c.fault()!=TeslaController.Fault.NONE){c.enable(false);if(c.fault()!=TeslaController.Fault.NONE)requested=false;}
   else c.enable(requested);
   if(input!=null){
