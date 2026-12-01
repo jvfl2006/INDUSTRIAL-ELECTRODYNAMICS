@@ -23,6 +23,9 @@ public final class PhaseEntity extends ElectricBlockEntity{
  private volatile boolean requested,tripped;
  private volatile int motion; private volatile boolean sourceLive; private final MotionTrack visual=new MotionTrack();
  private volatile SignalSampler.Snapshot[] readings;
+ private IElectricNode[] inputPhases;
+ private ThreePhaseVoltageMeter lineMeter;
+ private volatile ThreePhaseVoltageMeter.Reading lineReading;
  private volatile double[] arc;
  private double[] stresses;
  private int ticks;
@@ -47,6 +50,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  @Override public boolean isNoisy(){return false;}
  @Override public void buildCircuit(CircuitBuilder b){
    var k=kind();b.setTerminalCount(k.count);readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
+   inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};lineMeter=new ThreePhaseVoltageMeter();lineReading=null;
    if(k==PhaseKind.SOURCE){for(int j=0;j<3;j++)b.add(new SourcePhase(j,b.terminalNode(j),b.terminalNode(3)));return;}
    var n1=b.terminalNode(3);var n2=b.terminalNode(7);
    var l=cfg().line;
@@ -60,6 +64,11 @@ public final class PhaseEntity extends ElectricBlockEntity{
      }else b.add(new BreakerPhase(j,a,z,n1));
    }
  }
+ private void sampleLineVoltages(double dt){
+   if(lineMeter==null||inputPhases==null)return;
+   var m=lineMeter.add(inputPhases[0].getVoltage(),inputPhases[1].getVoltage(),inputPhases[2].getVoltage(),dt);
+   if(m!=null)lineReading=m;
+ }
  private void sample(int j,SignalSampler sampler,double v,double i,double dt){var s=sampler.add(v,i,dt);if(s!=null&&readings!=null)readings[j]=s;}
  private final class SourcePhase extends ProvidedVoltageSourceCoupling{
    final int phase;final SignalSampler sampler=new SignalSampler();
@@ -72,12 +81,12 @@ public final class PhaseEntity extends ElectricBlockEntity{
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
       angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
    }
-   @Override public void postUpperSolve(){if(!on||getNetwork()==null||!getNetwork().isConverged())return;double i=-getCurrent();if(!Double.isFinite(i)||Math.abs(i)>cfg().trip){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
+   @Override public void postUpperSolve(){if(getNetwork()==null||!getNetwork().isConverged())return;if(phase==0)sampleLineVoltages(dt);if(!on)return;double i=-getCurrent();if(!Double.isFinite(i)||Math.abs(i)>cfg().trip){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
  }
  private final class LineSeries extends TrapezoidalReactiveWire{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();
    LineSeries(int j,LineParameters l,IElectricNode a,IElectricNode z,IElectricNode n){super(Kind.INDUCTOR,l.inductance(),l.resistance(),State.ZERO,a,z);phase=j;positive=a;neutral=n;}
-   @Override protected void onSolved(double v,double i,double dt,State s){sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);}
+   @Override protected void onSolved(double v,double i,double dt,State s){if(phase==0)sampleLineVoltages(dt);sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);}
  }
  private final class BreakerPhase extends MonitoredResistance implements IOuterHook{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();boolean closed,arcing;double age,previous,older,voltage;
@@ -91,7 +100,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    }
    @Override public void postUpperSolve(){
       if(getNetwork()==null||!isConverged())return;double i=current(),dt=getNetwork().getDeltaTime();if(!Double.isFinite(i)||dt<=0)return;
-      older=previous;previous=i;voltage=potentialDifference();if(arcing){age+=dt;arc[phase]+=GridProtection.dissipated(voltage,i,dt);}
+      if(phase==0)sampleLineVoltages(dt);older=previous;previous=i;voltage=potentialDifference();if(arcing){age+=dt;arc[phase]+=GridProtection.dissipated(voltage,i,dt);}
       if(closed){var s=GridProtection.overload(stresses[phase],i,cfg().trip,dt);stresses[phase]=s.stress();if(s.trip()){tripped=true;requested=false;}}
       sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);
    }
@@ -113,5 +122,5 @@ public final class PhaseEntity extends ElectricBlockEntity{
  }
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.put("IEDPhase",settings());}
  private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
- public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);return n;}
+ public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var ll=lineReading;if(ll!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",ll.ab());n.putDouble("vbc",ll.bc());n.putDouble("vca",ll.ca());}return n;}
 }
