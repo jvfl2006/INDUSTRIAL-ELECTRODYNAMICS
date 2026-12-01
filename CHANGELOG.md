@@ -1,3 +1,9 @@
+# 0.2.1 — Reactive physics correction
+- Replace Power Grid CR/LR series models in IED industrial blocks with local trapezoidal Norton companions; no global solver patch.
+- Remove per-substep artificial state leakage. Persist both history variables; migrate existing saved charge/current.
+- Add discrete energy balance, ideal LC, frequency response and step-size-change regression tests.
+- Existing block IDs, instruments, menus and commands unchanged. Validation in Minecraft pending.
+
 # Changelog
 
 ## 0.2.0 — Industrial laboratory

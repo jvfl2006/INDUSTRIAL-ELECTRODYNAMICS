@@ -1,5 +1,8 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.State;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.Kind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
@@ -7,15 +10,13 @@ import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
-import org.patryk3211.powergrid.electricity.sim.special.CRSeriesWire;
-import org.patryk3211.powergrid.electricity.sim.special.LRSeriesWire;
 import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 
 public final class LabDeviceEntity extends ElectricBlockEntity {
     private record Settings(double value,double resistance){}
     private volatile Settings config;
     private volatile SignalSampler.Snapshot snapshot;
-    private volatile double stored;
+    private volatile State history=State.ZERO;
     private volatile boolean dirty;
     public LabDeviceEntity(BlockPos pos,BlockState state){super(LabRegistry.DEVICE_ENTITY.get(),pos,state);}
     private LabKind kind(){return ((LabDeviceBlock)getBlockState().getBlock()).kind;}
@@ -29,8 +30,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
     @Override public void buildCircuit(CircuitBuilder b){
         b.setTerminalCount(2);var a=b.terminalNode(0);var z=b.terminalNode(1);var s=settings();
         switch(kind()){
-            case CAPACITOR -> {var w=new Capacitor(s,a,z);w.setVoltage((float)stored);b.add(w);}
-            case REACTOR -> {var w=new Reactor(s,a,z);w.setCurrent((float)stored);b.add(w);}
+            case CAPACITOR -> b.add(new Reactive(Kind.CAPACITOR,s,a,z));
+            case REACTOR -> b.add(new Reactive(Kind.INDUCTOR,s,a,z));
             default -> b.add(new Meter(s.resistance(),a,z));
         }
     }
@@ -41,18 +42,27 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
         if(t.contains("IEDDevice")){
             var n=t.getCompound("IEDDevice");double v=n.getDouble("value"),r=n.getDouble("resistance");
             if(kind().passive()&&Double.isFinite(v)&&v>=1e-6&&v<=10&&Double.isFinite(r)&&r>=0.001&&r<=1000)config=new Settings(v,r);
-            double e=n.getDouble("stored");stored=Double.isFinite(e)?e:0;
+            double e=n.getDouble("stored");e=Double.isFinite(e)?e:0;
+            // Migrate alpha 0.2.0's single stored value without inventing derivative history.
+            if(n.contains("reactiveVoltage")&&n.contains("reactiveCurrent")){
+                var restored=new State(n.getDouble("reactiveVoltage"),n.getDouble("reactiveCurrent"));
+                history=restored.finite()?restored:State.ZERO;
+            }else history=kind()==LabKind.REACTOR?new State(0,e):new State(e,0);
         }
     }
     @Override protected void write(CompoundTag t,boolean clientPacket){
         super.write(t,clientPacket);var s=settings();var n=new CompoundTag();
-        n.putDouble("value",s.value());n.putDouble("resistance",s.resistance());n.putDouble("stored",stored);t.put("IEDDevice",n);
+        var h=history;
+        n.putDouble("value",s.value());n.putDouble("resistance",s.resistance());
+        n.putDouble("stored",kind()==LabKind.REACTOR?h.current():h.voltage());
+        n.putDouble("reactiveVoltage",h.voltage());n.putDouble("reactiveCurrent",h.current());t.put("IEDDevice",n);
     }
     public CompoundTag panelData(){
         var t=new CompoundTag();var s=settings();var k=kind();
         t.putString("kind",k.id);t.putDouble("value",s.value());t.putDouble("resistance",s.resistance());
-        t.putDouble("stored",stored);
-        if(k.passive())t.putDouble("energy",0.5*s.value()*stored*stored);
+        var h=history;
+        t.putDouble("stored",k==LabKind.REACTOR?h.current():h.voltage());
+        if(k.passive())t.putDouble("energy",ReactiveCompanion.energy(k==LabKind.REACTOR?Kind.INDUCTOR:Kind.CAPACITOR,s.value(),h));
         var m=snapshot;
         t.putString("state",m==null?"PENDING":"ON");
         if(m!=null){
@@ -73,20 +83,19 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
             if(getNetwork()!=null&&isConverged())sample(sampler,potentialDifference(),current(),getNetwork().getDeltaTime());
         }
     }
-    private final class Capacitor extends CRSeriesWire {
+    private final class Reactive extends TrapezoidalReactiveWire {
         Settings last; SignalSampler sampler=new SignalSampler();
-        Capacitor(Settings s,IElectricNode a,IElectricNode b){super(s.value(),s.resistance(),a,b);last=s;}
-        @Override public void preSolve(){var s=settings();if(last!=s&&!last.equals(s)){setCR(s.value(),s.resistance());last=s;sampler=new SignalSampler();snapshot=null;}}
-        @Override public void postUpperSolve(){super.postUpperSolve();if(getNetwork()!=null&&isConverged()){
-            double v=capacitorVoltage();if(Double.isFinite(v)){stored=v;dirty=true;}
-            sample(sampler,potentialDifference(),current(),getNetwork().getDeltaTime());}}
-    }
-    private final class Reactor extends LRSeriesWire {
-        Settings last; SignalSampler sampler=new SignalSampler();
-        Reactor(Settings s,IElectricNode a,IElectricNode b){super(s.value(),s.resistance(),a,b);last=s;}
-        @Override public void preSolve(){var s=settings();if(last!=s&&!last.equals(s)){setLR(s.value(),s.resistance());last=s;sampler=new SignalSampler();snapshot=null;}}
-        @Override public void postUpperSolve(){double i=current();super.postUpperSolve();if(getNetwork()!=null&&isConverged()){
-            if(Double.isFinite(i)){stored=i;dirty=true;}
-            sample(sampler,potentialDifference(),i,getNetwork().getDeltaTime());}}
+        Reactive(Kind kind,Settings s,IElectricNode a,IElectricNode b){
+            super(kind,s.value(),s.resistance(),LabDeviceEntity.this.history,a,b);last=s;
+        }
+        @Override public void preSolve(){
+            var s=settings();if(!last.equals(s)){
+                configureBranch(s.value(),s.resistance());last=s;sampler=new SignalSampler();snapshot=null;
+            }
+        }
+        @Override protected void onSolved(double v,double i,double dt,State state){
+            history=state;dirty=true;sample(sampler,v,i,dt);
+        }
+        @Override protected void onInvalid(){snapshot=null;sampler=new SignalSampler();}
     }
 }

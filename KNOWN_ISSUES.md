@@ -1,4 +1,6 @@
 # Limitações
+- 0.2.1 substitutes local trapezoidal reactive models; in-game validation still pending. Abrupt switching can produce numerical ringing; no parasitic/arc model. Upstream Power Grid components retain their original integrators.
+- Ideal companion conservation tests do not establish conservation across topology changes, configuration edits or other mods.
 - 0.2.0 experimental; compilação não equivale a teste de inicialização.
 - Fonte CA requer subpassos adequados; manter multiTicks=64 para 60 Hz. CV/CC e sincronização global pendentes.
 - Instrumentos independentes são blocos de tensão/frequência e corrente separados, não multímetro portátil completo.

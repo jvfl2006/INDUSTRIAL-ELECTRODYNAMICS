@@ -20,7 +20,7 @@ public final class IndustrialElectrodynamics {
         LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
-        LOGGER.info("Industrial Electrodynamics 0.2.0: industrial laboratory");
+        LOGGER.info("Industrial Electrodynamics 0.2.1: trapezoidal industrial reactive models");
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
