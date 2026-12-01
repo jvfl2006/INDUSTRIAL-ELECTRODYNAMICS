@@ -82,7 +82,7 @@ jobs:
                           assert 'assets/'+domain+'/textures/'+resource+'.png' in names, (path,texture)
                   assert json.loads(z.read(prefix+'models/item/'+name+'.json'))['parent'].endswith(name+'_inventory'), name
               if 'alpha.7-tesla' in version:
-                  for name in ('TeslaBlock','TeslaEntity','TeslaModuleBlock','TeslaStructure','physics/TeslaWindingVisual'):
+                  for name in ('TeslaBlock','TeslaEntity','TeslaModuleBlock','TeslaStructure','physics/TeslaWindingVisual','ClientArcRenderer','ArcRenderType'):
                       assert root+name+'.class' in names, name
                   for name in ('tesla_controller','tesla_base','tesla_top','tesla_primary','tesla_secondary'):
                       state=json.loads(z.read(prefix+'blockstates/'+name+'.json'))['variants']
