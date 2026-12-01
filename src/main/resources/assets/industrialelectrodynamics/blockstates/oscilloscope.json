@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/oscilloscope"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/oscilloscope",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/oscilloscope",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/oscilloscope",
+      "y": 270
+    }
+  }
+}

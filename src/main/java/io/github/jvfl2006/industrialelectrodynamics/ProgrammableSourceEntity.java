@@ -73,6 +73,23 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         tag.put("IEDSource", cfg);
     }
 
+    public CompoundTag panelData() {
+        SourceSettings s = settings;
+        CompoundTag t = new CompoundTag();
+        t.putString("kind", "source");
+        t.putBoolean("enabled", s.enabled() && !tripped);
+        t.putBoolean("ac", s.hz() > 0);
+        t.putDouble("volts", s.hz() > 0 ? s.rms() : s.dc());
+        t.putDouble("hz", s.hz() > 0 ? s.hz() : 60);
+        t.putDouble("phase", s.phaseDegrees());
+        t.putDouble("resistance", s.resistance());
+        t.putDouble("trip", s.tripAmps());
+        t.putString("state", tripped ? "TRIPPED" : state);
+        t.putDouble("dt", actualStep);
+        PanelData.putReading(t, reading);
+        return t;
+    }
+
     public Component report() {
         var s = settings;
         String text = String.format(Locale.ROOT, "IED [%s] %s | %.3f V %s | %.2f Hz | phase %.1f deg | R %.4f ohm | trip %.2f A peak",

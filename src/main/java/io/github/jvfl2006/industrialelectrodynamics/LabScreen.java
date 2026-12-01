@@ -1,0 +1,151 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+
+public final class LabScreen extends Screen {
+    private static final int W=310,H=224;
+    private static final int TEXT=0xffdce8ec,MUTED=0xff91a7ae,ACCENT=0xff70e0b2;
+    private final BlockPos pos;
+    private CompoundTag data;
+    private final String kind;
+    private final Map<String,EditBox> fields=new LinkedHashMap<>();
+    private boolean ac,enabled;
+    private int x,y,ticks;
+    private String error="";
+    private Button mode,power;
+    private LabScreen(BlockPos pos,CompoundTag data){
+        super(Component.translatable("block.industrialelectrodynamics."+("source".equals(data.getString("kind"))?"programmable_source":data.getString("kind"))));
+        this.pos=pos;this.data=data;kind=data.getString("kind");ac=data.getBoolean("ac");enabled=data.getBoolean("enabled");
+    }
+    static void receive(LabNetwork.Panel p){
+        if(p.data()==null)return;
+        var mc=Minecraft.getInstance();
+        if(p.open())mc.setScreen(new LabScreen(p.pos(),p.data()));
+        else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos()))s.data=p.data();
+    }
+    private static Component tr(String k){return Component.translatable("ied.ui."+k);}
+    private boolean source(){return "source".equals(kind);}
+    private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
+    private boolean scope(){return "oscilloscope".equals(kind);}
+    private boolean ammeter(){return "ammeter".equals(kind);}
+    @Override protected void init(){
+        x=(width-W)/2;y=(height-H)/2;fields.clear();
+        if(source()){
+            mode=addRenderableWidget(Button.builder(Component.literal(ac?"AC / CA":"DC / CC"),b->{ac=!ac;b.setMessage(Component.literal(ac?"AC / CA":"DC / CC"));updateFields();}).bounds(x+12,y+29,78,20).build());
+            power=addRenderableWidget(Button.builder(tr(enabled?"output_on":"output_off"),b->{enabled=!enabled;b.setMessage(tr(enabled?"output_on":"output_off"));}).bounds(x+96,y+29,88,20).build());
+            field("volts",12,68,87);field("hz",111,68,87);field("phase",210,68,87);
+            field("resistance",12,103,137);field("trip",160,103,137);
+            addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+133,140,20).build()).active=data.getBoolean("editable");
+            addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+133,137,20).build());
+            updateFields();
+        }else if(passive()){
+            field("value",12,65,137);field("resistance",160,65,137);
+            addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+97,140,20).build()).active=data.getBoolean("editable");
+            addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+97,137,20).build());
+        }
+        addRenderableWidget(Button.builder(tr("close"),b->onClose()).bounds(x+232,y+H-24,65,18).build());
+    }
+    private void field(String key,int dx,int dy,int w){
+        EditBox e=new EditBox(font,x+dx,y+dy,w,19,tr(key));
+        e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(key)));e.setEditable(data.getBoolean("editable"));
+        e.setTextColor(0xffc5f5dc);fields.put(key,e);addRenderableWidget(e);
+    }
+    private void updateFields(){
+        if(!source())return;
+        boolean editable=data.getBoolean("editable");
+        mode.active=editable;power.active=editable;
+        fields.get("hz").setEditable(ac&&editable);fields.get("phase").setEditable(ac&&editable);
+        fields.get("hz").setTextColor(ac?0xffc5f5dc:0xff777777);fields.get("phase").setTextColor(ac?0xffc5f5dc:0xff777777);
+    }
+    private void reset(){
+        fields.forEach((k,e)->e.setValue(Double.toString(data.getDouble(k))));
+        ac=data.getBoolean("ac");enabled=data.getBoolean("enabled");
+        if(source()){mode.setMessage(Component.literal(ac?"AC / CA":"DC / CC"));power.setMessage(tr(enabled?"output_on":"output_off"));updateFields();}
+        error="";
+    }
+    private void apply(){
+        try{
+            CompoundTag t=new CompoundTag();
+            for(var e:fields.entrySet()){double v=Double.parseDouble(e.getValue().getValue().replace(',','.'));if(!Double.isFinite(v))throw new IllegalArgumentException();t.putDouble(e.getKey(),v);}
+            t.putBoolean("ac",ac);t.putBoolean("enabled",enabled);
+            if(source())new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(enabled,ac?0:t.getDouble("volts"),ac?t.getDouble("volts"):0,ac?t.getDouble("hz"):0,ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip"));
+            if(passive()&&(t.getDouble("value")<1e-6||t.getDouble("value")>10||t.getDouble("resistance")<0.001||t.getDouble("resistance")>1000))throw new IllegalArgumentException();
+            LabNetwork.request(pos,true,t);error="";
+        }catch(IllegalArgumentException e){error=tr("invalid").getString();}
+    }
+    @Override public void tick(){super.tick();if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
+    @Override public boolean isPauseScreen(){return false;}
+    private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
+    private String num(String key,String suffix){return data.getBoolean("measured")?String.format(Locale.ROOT,"%.3f %s",data.getDouble(key),suffix):"--";}
+    private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
+    @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        renderBackground(g);
+        g.fill(x-2,y-2,x+W+2,y+H+2,0xff52656d);
+        g.fill(x,y,x+W,y+H,0xff17262e);
+        g.fill(x,y,x+W,y+24,0xff263c46);
+        g.fill(x,y+23,x+W,y+24,ACCENT);
+        g.drawString(font,title,x+10,y+8,TEXT,false);
+        String state=data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")?0xffff9275:0xffe4c77d;
+        g.drawString(font,state,x+W-9-font.width(state),y+8,stateColor,false);
+        if(source()){
+            label(g,ac?"vrms_label":"vdc_label",12,57);label(g,"hz",111,57);label(g,"phase",210,57);
+            label(g,"resistance",12,92);label(g,"trip",160,92);
+            g.fill(x+10,y+158,x+300,y+199,0xff102027);
+            row(g,163,"V RMS  "+num("vrms","V"),"I RMS  "+num("irms","A"));
+            row(g,175,"P  "+num("watts","W"),"S  "+num("va","VA"));
+            row(g,187,"PF  "+num("pf",""),String.format(Locale.ROOT,"dt %.4f ms",data.getDouble("dt")*1000));
+        }else if(passive()){
+            label(g,"industrial_capacitor".equals(kind)?"capacitance":"inductance",12,54);label(g,"resistance",160,54);
+            label(g,"deenergize",12,35);
+            g.fill(x+10,y+124,x+300,y+198,0xff102027);
+            row(g,132,"V RMS  "+num("vrms","V"),"I RMS  "+num("irms","A"));
+            row(g,146,"P  "+num("watts","W"),"S  "+num("va","VA"));
+            row(g,160,"PF  "+num("pf",""),String.format(Locale.ROOT,"E = %.4f J",data.getDouble("energy")));
+            row(g,174,String.format(Locale.ROOT,"%s %.4f", "industrial_capacitor".equals(kind)?"Vc (V)":"IL (A)",data.getDouble("stored")),"");
+        }else if(scope()){
+            label(g,"parallel",12,30);drawTrace(g);
+            row(g,159,"V RMS  "+num("vrms","V"),"V DC  "+num("vdc","V"));
+            row(g,173,"f  "+frequency(),String.format(Locale.ROOT,"dt %.4f ms",data.getDouble("dt")*1000));
+        }else{
+            label(g,ammeter()?"series":"parallel",12,32);
+            g.fill(x+10,y+48,x+300,y+108,0xff081b17);
+            String val=num(ammeter()?"irms":"vrms",ammeter()?"A RMS":"V RMS");
+            g.pose().pushPose();g.pose().translate(x+20,y+65,0);g.pose().scale(2,2,1);g.drawString(font,val,0,0,ACCENT,false);g.pose().popPose();
+            row(g,121, (ammeter()?"I DC  ":"V DC  ")+num(ammeter()?"idc":"vdc",ammeter()?"A":"V"),"f  "+frequency());
+            row(g,137,(ammeter()?"I inst  ":"V inst  ")+num(ammeter()?"instantI":"instantV",ammeter()?"A":"V"),"");
+            label(g,ammeter()?"shunt":"input_impedance",12,160);
+        }
+        if(!error.isEmpty())g.drawString(font,error,x+12,y+204,0xffff9275,false);
+        super.render(g,mx,my,pt);
+    }
+    private String frequency(){double f=data.getDouble("frequency");return data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
+    private void drawTrace(GuiGraphics g){
+        int l=x+12,t=y+45,w=286,h=104;
+        g.fill(l,t,l+w,t+h,0xff071b18);
+        for(int i=0;i<=8;i++)g.fill(l+i*(w-1)/8,t,l+i*(w-1)/8+1,t+h,0xff23473d);
+        for(int i=0;i<=4;i++)g.fill(l,t+i*(h-1)/4,l+w,t+i*(h-1)/4+1,0xff23473d);
+        g.fill(l,t+h/2,l+w,t+h/2+1,0xff487468);
+        int[] q=data.getIntArray("trace");if(q.length<2)return;
+        double peak=1e-6;for(int bits:q){float v=Float.intBitsToFloat(bits);if(Float.isFinite(v))peak=Math.max(peak,Math.abs(v));}
+        int px=l,py=t+h/2;
+        for(int j=0;j<q.length;j++){
+            float v=Float.intBitsToFloat(q[j]);if(!Float.isFinite(v))continue;
+            int nx=l+j*(w-2)/(q.length-1),ny=t+h/2-(int)(v/peak*(h/2-4));
+            if(j>0)line(g,px,py,nx,ny,ACCENT);px=nx;py=ny;
+        }
+        g.drawString(font,String.format(Locale.ROOT,"±%.2f V | %.2f ms",peak,(q.length-1)*data.getDouble("dt")*1000),l+5,t+4,TEXT,false);
+    }
+    private static void line(GuiGraphics g,int x0,int y0,int x1,int y1,int color){
+        int dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy;
+        while(true){g.fill(x0,y0,x0+1,y0+1,color);if(x0==x1&&y0==y1)break;int z=2*e;if(z>=dy){e+=dy;x0+=sx;}if(z<=dx){e+=dx;y0+=sy;}}
+    }
+}

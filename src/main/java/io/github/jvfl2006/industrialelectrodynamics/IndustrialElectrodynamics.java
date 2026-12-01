@@ -17,14 +17,16 @@ public final class IndustrialElectrodynamics {
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
         LabRegistry.TABS.register(bus);
+        LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
-        LOGGER.info("Industrial Electrodynamics 0.1.0: programmable source laboratory");
+        LOGGER.info("Industrial Electrodynamics 0.2.0: industrial laboratory");
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             LabRegistry.SOURCE.get().initializeTerminals();
+            LabRegistry.DEVICES.values().forEach(b -> b.get().initializeTerminals());
             LOGGER.info("IED: terminal geometry ready");
         });
     }

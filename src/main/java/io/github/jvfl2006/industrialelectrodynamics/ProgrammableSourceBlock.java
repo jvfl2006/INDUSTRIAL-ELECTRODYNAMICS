@@ -34,7 +34,7 @@ public final class ProgrammableSourceBlock extends HorizontalElectricBlock imple
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProgrammableSourceEntity source)
-            player.sendSystemMessage(source.report());
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) LabNetwork.open(sp, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

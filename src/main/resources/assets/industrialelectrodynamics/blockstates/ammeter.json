@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/ammeter"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/ammeter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/ammeter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/ammeter",
+      "y": 270
+    }
+  }
+}

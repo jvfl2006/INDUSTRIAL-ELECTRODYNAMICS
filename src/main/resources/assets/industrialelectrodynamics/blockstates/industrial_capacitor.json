@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/industrial_capacitor"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/industrial_capacitor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/industrial_capacitor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/industrial_capacitor",
+      "y": 270
+    }
+  }
+}

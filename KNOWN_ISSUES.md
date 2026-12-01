@@ -1,9 +1,8 @@
-# Limitações atuais
-
-- 0.1.0 experimental: integração por acoplamento público do Power Grid, ainda não validada no Minecraft.
-- Fonte configurada via comandos; GUI, osciloscópio e regulação CV/CC ainda pendentes.
-- AC requer multiTicks adequado. Fase inicial local, sem sincronização de alternadores.
-- OFF/TRIPPED com impedância alta, não circuito aberto ideal; disparo é reativo.
-- Sem FE, IE ou HBM nesta versão.
-- Backend nativo falhou em log anterior; fallback Java disponível.
-- Não usar saves principais. Ver [protocolo](docs/ALPHA-0.1.0.md).
+# Limitações
+- 0.2.0 experimental; compilação não equivale a teste de inicialização.
+- Fonte CA requer subpassos adequados; manter multiTicks=64 para 60 Hz. CV/CC e sincronização global pendentes.
+- Instrumentos independentes são blocos de tensão/frequência e corrente separados, não multímetro portátil completo.
+- Frequência por zero crossing; não confiável em sinais com offset, ruído e aliasing.
+- Passivos são modelos lineares; não possuem saturação, ruptura dielétrica, temperatura ou potência nominal aplicada. Alterar parâmetro é configuração de bancada; fazer desenergizado.
+- Osciloscópio monocanal com escala automática.
+- Sem integração IE/FE/HBM nesta versão. Ver docs/ALPHA-0.2.0.md.
