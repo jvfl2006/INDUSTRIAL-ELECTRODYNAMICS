@@ -24,15 +24,15 @@ final class ConverterScreen extends Screen {
         x=(width-W)/2;y=(height-H)/2;
         if(data.getBoolean("inverter")){
             volts=new EditBox(font,x+12,y+224,75,18,Component.literal("RMS volts"));volts.setValue(Double.toString(data.getDouble("volts")));addRenderableWidget(volts);
-            hz=new EditBox(font,x+93,y+196,65,18,Component.literal("Hz"));hz.setValue(Double.toString(data.getDouble("hz")));addRenderableWidget(hz);
-            if(data.getInt("phases")==3)sequence=addRenderableWidget(Button.builder(Component.literal(reverse?"ACB":"ABC"),b->{reverse=!reverse;b.setMessage(Component.literal(reverse?"ACB":"ABC"));}).bounds(x+166,y+196,58,18).build());
-            apply=addRenderableWidget(Button.builder(Component.literal(data.getBoolean("enabled")?"Disable":"Enable"),b->send()).bounds(x+230,y+196,78,18).build());
+            hz=new EditBox(font,x+93,y+224,65,18,Component.literal("Hz"));hz.setValue(Double.toString(data.getDouble("hz")));addRenderableWidget(hz);
+            if(data.getInt("phases")==3)sequence=addRenderableWidget(Button.builder(Component.literal(reverse?"ACB":"ABC"),b->{reverse=!reverse;b.setMessage(Component.literal(reverse?"ACB":"ABC"));}).bounds(x+166,y+224,58,18).build());
+            apply=addRenderableWidget(Button.builder(Component.literal(data.getBoolean("enabled")?"Disable":"Enable"),b->send()).bounds(x+230,y+224,78,18).build());
         }
         reset=addRenderableWidget(Button.builder(Component.literal("Reset fault"),b->{var n=new CompoundTag();n.putBoolean("reset",true);LabNetwork.request(pos,true,n);}).bounds(x+12,y+254,100,20).build());
-        addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+230,y+226,78,20).build());refresh();
+        addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+230,y+254,78,20).build());refresh();
     }
     private void refresh(){boolean edit=data.getBoolean("editable");if(reset!=null)reset.active=edit&&data.getBoolean("fault")&&data.getDouble("heat")<25;if(apply!=null){apply.active=edit&&!data.getBoolean("fault");apply.setMessage(Component.literal(data.getBoolean("enabled")?"Disable":"Enable"));volts.setEditable(edit);hz.setEditable(edit);if(sequence!=null)sequence.active=edit;}}
-    private void send(){try{var n=new CompoundTag();n.putDouble("volts",Double.parseDouble(volts.getValue().replace(',','.')));n.putDouble("hz",Double.parseDouble(hz.getValue().replace(',','.')));n.putBoolean("reverse",reverse);n.putBoolean("enabled",!data.getBoolean("enabled"));LabNetwork.request(pos,true,n);}catch(NumberFormatException ignored){}}
+    private void send(){try{var n=new CompoundTag();n.putDouble("volts",Double.parseDouble(volts.getValue().replace(',','.')));n.putDouble("hz",Double.parseDouble(hz.getValue().replace(',','.')));n.putBoolean("reverse",reverse);n.putBoolean("enabled",!data.getBoolean("enabled"));LabNetwork.request(pos,true,n);}catch(NumberFormatException ignored){Minecraft.getInstance().player.displayClientMessage(Component.literal("Invalid number: enter voltage in V and frequency in Hz."),false);}}
     private void text(GuiGraphics g,String s,int a,int b,int col){g.drawString(font,s,x+a,y+b,col,false);}
     private String val(String key,String unit){return data.getBoolean("measured")?String.format(Locale.ROOT,"%.2f %s",data.getDouble(key),unit):"--";}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
@@ -40,7 +40,7 @@ final class ConverterScreen extends Screen {
         int green=0xffa1dfb3,muted=0xffb3c0ba,red=0xffee846e;
         text(g,title.getString(),10,8,0xfff0e9d9);
         boolean fault=data.getBoolean("fault"),formed=data.getBoolean("formed"),inv=data.getBoolean("inverter");
-        text(g,!formed?"CABINET INCOMPLETE":fault?"FAULT / OUTPUT OPEN":inv?(data.getBoolean("live")?"INVERTER / RUNNING":data.getBoolean("enabled")?"INVERTER / AWAIT DC":"INVERTER / OFF"):"PASSIVE DIODE BRIDGE",12,32,fault||!formed?red:green);
+        text(g,!formed?"CABINET INCOMPLETE":fault?"FAULT / OUTPUT OPEN":inv?(data.getBoolean("enabled")?data.getString("startupStatus"):"INVERTER / OFF"):"PASSIVE DIODE BRIDGE",12,32,fault||!formed?red:green);
         g.fill(x+10,y+47,x+155,y+122,0xff101e23);g.fill(x+163,y+47,x+310,y+122,0xff101e23);
         text(g,inv?"AC OUTPUT / RMS":"AC INPUT / RMS",17,55,muted);text(g,"AB "+val("ab","V"),17,70,green);
         if(data.getInt("phases")==3){text(g,"BC "+val("bc","V"),17,84,green);text(g,"CA "+val("ca","V"),17,98,green);}
@@ -48,6 +48,6 @@ final class ConverterScreen extends Screen {
         text(g,"Loss "+val("lossW","W")+" | Input "+val("inputW","W"),12,132,muted);
         text(g,String.format(Locale.ROOT,"Heat index %.1f | Rating %.0f A",data.getDouble("heat"),data.getDouble("rating")),12,146,muted);
         g.fill(x+12,y+160,x+308,y+166,0xff111c1f);g.fill(x+12,y+160,x+12+(int)(296*Math.min(1,data.getDouble("load"))),y+166,green);
-        if(inv){text(g,String.format(Locale.ROOT,"AC %.2f W | Link %.1f / %.0f J",data.getDouble("outputW"),data.getDouble("storedJ"),data.getDouble("capacityJ")),12,171,muted);text(g,"Set V RMS / Hz (phase-neutral for 3-phase)",12,212,muted);}else text(g,"Unfiltered DC - external filter capacitor optional",12,171,muted);if(fault){String code=data.getString("faultCode");text(g,code.isEmpty()?"FAULT CAUSE NOT RECORDED":code,12,184,red);text(g,String.format(Locale.ROOT,"Measured %.4g | Reference %.4g",data.getDouble("faultMeasured"),data.getDouble("faultLimit")),12,197,muted);}super.render(g,mx,my,pt);
+        if(inv){text(g,String.format(Locale.ROOT,"AC %.2f W | Link %.1f / %.0f J",data.getDouble("outputW"),data.getDouble("storedJ"),data.getDouble("capacityJ")),12,171,muted);text(g,"Set V RMS / Hz (phase-neutral for 3-phase)",12,212,muted);}else text(g,"Unfiltered DC - external filter capacitor optional",12,171,muted);if(fault){String code=data.getString("faultCode");text(g,code.isEmpty()?"FAULT CAUSE NOT RECORDED":code,12,184,red);text(g,String.format(Locale.ROOT,"Measured %.4g | Limit %.4g",data.getDouble("faultMeasured"),data.getDouble("faultLimit")),12,197,muted);}super.render(g,mx,my,pt);
     }
 }
