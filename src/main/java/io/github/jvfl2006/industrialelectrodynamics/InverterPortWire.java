@@ -1,0 +1,29 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import io.github.jvfl2006.industrialelectrodynamics.physics.AveragedInverterPort;
+import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
+import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
+import org.patryk3211.powergrid.electricity.sim.solver.IResidualAdder;
+import org.patryk3211.powergrid.electricity.sim.solver.ISolverHook;
+
+class InverterPortWire extends AbstractElectricWire implements ISolverHook {
+    final IElectricNode referencePositive;
+    private AveragedInverterPort model=new AveragedInverterPort(0,1,0);
+    private double g=AveragedInverterPort.LEAK,intercept;
+    private boolean reversed;
+    InverterPortWire(IElectricNode p,IElectricNode n){super(p,n);referencePositive=p;}
+    void configure(double target,double resistance,double limit){model=new AveragedInverterPort(target,resistance,limit);}
+    @Override public boolean isSource(){return true;}
+    @Override public double conductance(){return g;}
+    @Override public double current(){if(network==null)return 0;double s=reversed?-1:1;return s*model.current(s*potentialDifference());}
+    double orientedCurrent(){return getNode1()==referencePositive?current():-current();}
+    @Override public void startIteration(int iteration){
+        if(network==null)return;double s=reversed?-1:1;
+        var t=model.tangent(s*potentialDifference());double old=g;g=t.g();intercept=s*t.intercept();
+        if(g!=old)network.updateConductance(this,g-old);
+    }
+    @Override public void addResidual(IResidualAdder r){
+        if(node1.getIndex()>=0)r.add(node1.getIndex(),intercept);
+        if(node2.getIndex()>=0)r.add(node2.getIndex(),-intercept);
+    }
+    @Override public void flipNodes(){super.flipNodes();reversed=!reversed;intercept=-intercept;}
+}
