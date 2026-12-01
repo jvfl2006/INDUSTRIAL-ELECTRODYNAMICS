@@ -117,7 +117,13 @@ public final class MechanicalRenderers{
  }
  private static final class PhaseRenderer implements BlockEntityRenderer<PhaseEntity>{
    @Override public void render(PhaseEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
-      var s=e.getBlockState();if(!((PhaseBlock)s.getBlock()).kind.equals(PhaseKind.BREAKER))return;
+      var s=e.getBlockState();var kind=((PhaseBlock)s.getBlock()).kind;
+      if(kind==PhaseKind.SOURCE&&s.getValue(CabinetAssembly.LARGE)){
+          ps.pushPose();orient(ps,s);boolean active=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
+          for(int j=0;j<3;j++)lamp(ps,buffers,light,overlay,active,3+4*j,4,.1,1.8,1.2,.45);
+          ps.popPose();return;
+      }
+      if(kind!=PhaseKind.BREAKER)return;
       float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
       ps.pushPose();orient(ps,s);
       if(s.getValue(CabinetAssembly.LARGE)){for(int j=0;j<3;j++){double x=2+4*j;ps.pushPose();ps.translate(0,1.1*f/16,0);cube(ps,buffers,light,overlay,"silver",x-.5,7.5,0,x+.5,8.7,.6);ps.popPose();}ps.popPose();return;}
