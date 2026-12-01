@@ -66,3 +66,5 @@ tasks.named('jar', Jar) {
 }
 
 apply from: 'gradle/atelier.gradle'
+
+apply from: 'gradle/industrial_cabinets.gradle'

@@ -1,1 +1,36 @@
-{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/three_phase_line","y":0},"facing=east":{"model":"industrialelectrodynamics:block/three_phase_line","y":90},"facing=south":{"model":"industrialelectrodynamics:block/three_phase_line","y":180},"facing=west":{"model":"industrialelectrodynamics:block/three_phase_line","y":270}}}
+{
+  "variants": {
+    "facing=north,large=false": {
+      "model": "industrialelectrodynamics:block/three_phase_line",
+      "y": 0
+    },
+    "facing=east,large=false": {
+      "model": "industrialelectrodynamics:block/three_phase_line",
+      "y": 90
+    },
+    "facing=south,large=false": {
+      "model": "industrialelectrodynamics:block/three_phase_line",
+      "y": 180
+    },
+    "facing=west,large=false": {
+      "model": "industrialelectrodynamics:block/three_phase_line",
+      "y": 270
+    },
+    "facing=north,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_line_0",
+      "y": 0
+    },
+    "facing=east,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_line_0",
+      "y": 90
+    },
+    "facing=south,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_line_0",
+      "y": 180
+    },
+    "facing=west,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_line_0",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,145 @@
+import groovy.json.JsonOutput
+
+// Physical industrial enclosures. Every model stays within its own occupied cell.
+// Terminal coordinates correspond to controller hitboxes; other cells are service bays.
+def cabinetResources=layout.buildDirectory.dir('generated/industrialCabinets')
+sourceSets.main.resources.srcDir(cabinetResources)
+tasks.register('generateIndustrialCabinets') {
+    inputs.file(file('gradle/industrial_cabinets.gradle'))
+    outputs.dir(cabinetResources)
+    doLast {
+        def root=cabinetResources.get().asFile
+        project.delete(root)
+        def ns='industrialelectrodynamics'
+        def layouts=[['three_phase_test_source',3,3,2,'source'],['three_phase_line',2,2,1,'line'],['three_phase_breaker',3,3,2,'breaker'],['residual_current_breaker_4p',1,2,1,'rcd'],['thermal_overload_relay',2,2,1,'thermal'],['phase_monitor_relay',1,2,1,'phase'],['rectifier_three_phase',3,3,2,'rectifier'],['inverter_three_phase',3,3,2,'inverter']]
+        def faces=['north','south','east','west','up','down']
+        def exportModel={String id,List cubes->
+            def textures=[particle:ns+':block/atelier/steel']
+            cubes.collect{it[2]}.unique().each{mat->textures[mat]=ns+':block/atelier/'+mat}
+            def elems=cubes.collect{c->
+                assert (0..2).every{j->c[0][j]>=0&&c[1][j]<=16.00001&&c[0][j]<c[1][j]} : "Outside occupied cell: "+id+" "+c
+                [from:c[0],to:c[1],faces:faces.collectEntries{f->[(f):[texture:'#'+c[2],uv:[0,0,16,16]]]}]
+            }
+            def f=new File(root,"assets/${ns}/models/block/industrial/${id}.json");f.parentFile.mkdirs()
+            f.setText(JsonOutput.toJson([parent:'minecraft:block/block',textures:textures,elements:elems]),'UTF-8')
+        }
+        layouts.each{row->
+            def (id,w,h,d,style)=row
+            def all=[]
+            for(int cell=0;cell<w*h*d;cell++){
+                int x=cell%w,z=(int)(cell/w)%d,y=(int)(cell/(w*d))
+                def cubes=[]
+                def add={List a,List b,String m->cubes.add([a,b,m])}
+                String housing=style=='inverter'?'blue':style=='breaker'?'iron':style=='rectifier'?'green':style=='rcd'?'ceramic':style=='phase'?'iron':'green'
+                String accent=style=='breaker'||style=='thermal'?'red':style=='inverter'||style=='phase'||style=='rcd'?'blue':'amber'
+                boolean front=z==0,back=z==d-1,top=y==h-1,bottom=y==0
+                // An uninterrupted structural envelope, with recessed service surfaces.
+                add([0,0,0],[16,bottom?2:0.65,16],'iron')
+                add([0,15.1,0],[16,16,16],top?'edge':'steel')
+                add([0,2,2.6],[16,15.1,13.8],housing)
+                add([0,1.8,0],[1,15.1,16],'steel');add([15,1.8,0],[16,15.1,16],'steel')
+                if(front){
+                    add([1,2,2.1],[15,15,2.6],'panel')
+                    add([1.1,2.1,1.5],[14.9,2.8,2.1],'edge')
+                    add([1.1,14.2,1.5],[14.9,14.9,2.1],'edge')
+                    for(double xx in [1.5,14.1])for(double yy in [3.1,13.2])add([xx,yy,1.15],[xx+.45,yy+.45,1.5],'silver')
+                    if(cell==0){
+                        // Only this cell has the controller's actual electrical terminal collection.
+                        if(style in ['rectifier','inverter']){
+                            int cols=style=='inverter'?4:3
+                            for(int j=0;j<cols;j++){
+                                double xx=cols==4?2+4*j:3+5*j
+                                add([xx-1.5,9,1.4],[xx+1.5,13,2.1],'ceramic')
+                                add([xx-.9,9.8,0],[xx+.9,12.2,1.4],['red','amber','blue','silver'][j])
+                                add([xx-.42,10.4,0],[xx+.42,11.4,.38],'brass')
+                            }
+                            for(int j=0;j<2;j++){double xx=5+6*j
+                                add([xx-2,2,1.4],[xx+2,6,2.1],'ceramic');add([xx-1,2.7,0],[xx+1,5.3,1.4],j==0?'red':'blue');add([xx-.5,3.4,0],[xx+.5,4.6,.4],'brass')
+                            }
+                            add([2,6.6,1.1],[14,8.4,2.1],'steel');add([3,6.9,.6],[10,8.1,1.1],'display')
+                        }else{
+                            int count=style=='source'?4:style=='thermal'?6:8,cols=count>4?count/2:count
+                            for(int j=0;j<count;j++){
+                                int col=j%cols,r=(int)(j/cols)
+                                double xx=cols==4?2+4*col:3+5*col,yy=r==0?12:5
+                                add([xx-1.5,yy-1.8,1.4],[xx+1.5,yy+1.8,2.1],'ceramic')
+                                add([xx-.85,yy-1.15,0],[xx+.85,yy+1.15,1.4],['red','amber','blue','silver'][col])
+                                add([xx-.38,yy-.45,0],[xx+.38,yy+.45,.4],'brass')
+                            }
+                            add([2,7,1.15],[14,9.3,2.1],'steel');add([3,7.2,.55],[11.5,8.9,1.15],'display')
+                            if(style=='source'){add([2,3,1.1],[14,6.5,2.1],'black');for(int j=0;j<3;j++)add([3+4*j,4,.5],[5+4*j,5.5,1.1],['red','amber','blue'][j])}
+                        }
+                    }else if(top&&style in ['rectifier','inverter']){
+                        // Actual animated fan is supplied by the controller renderer at local y=41.
+                        add([2,2,1.6],[14,14,2.1],'steel');add([3,3,1.45],[13,13,1.6],'black')
+                        add([2.6,2.6,.7],[13.4,3.2,1.1],'edge');add([2.6,12.8,.7],[13.4,13.4,1.1],'edge')
+                        add([2.6,3.2,.7],[3.2,12.8,1.1],'edge');add([12.8,3.2,.7],[13.4,12.8,1.1],'edge')
+                    }else if(style in ['breaker','line']&&y>0){
+                        // Recessed pole / filter module bays. No external fake terminals.
+                        add([2,3,1.1],[14,13.5,2.1],'black')
+                        int n=style=='breaker'?1:2
+                        for(int k=0;k<n;k++){
+                            double xx=n==1?8:4.7+6.6*k
+                            add([xx-1.2,4,0.7],[xx+1.2,12.3,1.1],style=='breaker'?'ceramic':'laminated')
+                            for(int j=0;j<5;j++)add([xx-2.1,4.2+1.55*j,.35],[xx+2.1,4.65+1.55*j,.7],style=='breaker'?'ceramic':'copper')
+                            add([xx-1.5,3.5,.35],[xx+1.5,4.1,.7],'steel')
+                        }
+                        add([2,2.9,.15],[14,3.4,.55],'edge');add([2,13.2,.15],[14,13.7,.55],'edge')
+                    }else if(style in ['source','rectifier','inverter','thermal']&&(x>0||y>0)){
+                        if(y==1&&x==0){
+                            add([2.2,5.5,.5],[13.8,12.8,2.1],'steel');add([3.2,7,.2],[12.8,11.8,.5],'scope')
+                            for(int j=0;j<3;j++)add([3.4+3.2*j,5.9,.25],[4.6+3.2*j,6.6,.5],['red','amber','blue'][j])
+                            add([2.5,3.2,.5],[9.8,4.7,2.1],'plate')
+                        }else{
+                            add([2,3,1.2],[14,13,2.1],'black')
+                            for(int j=0;j<3;j++){
+                                double xx=3.2+3.6*j
+                                add([xx,4,.65],[xx+2.1,12.2,1.2],style=='inverter'?'laminated':'copper')
+                                for(int q=0;q<4;q++)add([xx-.12,4.4+1.8*q,.35],[xx+2.2,4.9+1.8*q,.65],'vent')
+                            }
+                            for(int j=0;j<3;j++)add([2.4,5.3+j*2.6,.15],[13.6,5.7+j*2.6,.35],'edge')
+                        }
+                    }else{
+                        add([2.2,4,.55],[13.8,12.6,2.1],'steel');add([3.3,7.2,.25],[12.7,11.8,.55],'display')
+                        add([3.3,4.5,.25],[11.5,6,.55],accent)
+                    }
+                    if(cell!=0){add([2,2.85,.3],[6.5,3.55,.55],'warning');add([11.9,6.1,.4],[13.1,9.1,1.1],'silver')}
+                }else{
+                    add([1,2.3,0],[15,14.8,2.6],housing)
+                }
+                if(back){
+                    add([1,2.2,13.8],[15,14.8,16],'panel')
+                    if(style in ['source','inverter','rectifier','thermal']){
+                        for(int j=0;j<7;j++)add([1.3+1.9*j,3,15.1],[2.1+1.9*j,14,16],'vent')
+                    }else{
+                        add([2,3,15],[14,13.5,16],'steel');add([12.5,7,15.5],[13.5,10,16],'silver')
+                    }
+                }
+                if(top){
+                    add([1.5,15.4,1.5],[14.5,16,14.5],'steel')
+                    if(style in ['source','rectifier','inverter'])for(int j=0;j<5;j++)add([2.5+j*2.2,15.8,4],[3.1+j*2.2,16,12],'vent')
+                }
+                if(bottom){add([.1,.1,.1],[15.9,1.1,15.9],'iron')}
+                exportModel(id+'_'+cell,cubes)
+                all.add([x,y,z,cubes])
+            }
+            // Inventory depicts complete silhouette, not the lower-left controller cell.
+            double factor=1d/Math.max(w,Math.max(h,d))
+            def inventory=[]
+            all.each{entry->
+                def (x,y,z,cubes)=entry
+                // Exclude microscopic fasteners from the icon; retain functional silhouettes and modules.
+                cubes.each{c->
+                    if((0..2).count{j->c[1][j]-c[0][j]<.5}<=1){
+                        def lo=[(c[0][0]+16*x)*factor,(c[0][1]+16*y)*factor,(c[0][2]+16*z)*factor]
+                        def hi=[(c[1][0]+16*x)*factor,(c[1][1]+16*y)*factor,(c[1][2]+16*z)*factor]
+                        inventory.add([lo,hi,c[2]])
+                    }
+                }
+            }
+            exportModel(id+'_inventory',inventory)
+        }
+        logger.lifecycle("Industrial envelopes: generated "+layouts.size()+" complete physical cabinet families")
+    }
+}
+tasks.named('processResources'){dependsOn 'generateIndustrialCabinets'}

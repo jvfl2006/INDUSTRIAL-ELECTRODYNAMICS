@@ -1,19 +1,35 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,large=false": {
       "model": "industrialelectrodynamics:block/rectifier_three_phase",
       "y": 0
     },
-    "facing=east": {
+    "facing=east,large=false": {
       "model": "industrialelectrodynamics:block/rectifier_three_phase",
       "y": 90
     },
-    "facing=south": {
+    "facing=south,large=false": {
       "model": "industrialelectrodynamics:block/rectifier_three_phase",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,large=false": {
       "model": "industrialelectrodynamics:block/rectifier_three_phase",
+      "y": 270
+    },
+    "facing=north,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/rectifier_three_phase_0",
+      "y": 0
+    },
+    "facing=east,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/rectifier_three_phase_0",
+      "y": 90
+    },
+    "facing=south,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/rectifier_three_phase_0",
+      "y": 180
+    },
+    "facing=west,large=true": {
+      "model": "industrialelectrodynamics:block/industrial/rectifier_three_phase_0",
       "y": 270
     }
   }

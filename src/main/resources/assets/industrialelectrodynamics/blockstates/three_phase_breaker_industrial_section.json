@@ -1,0 +1,276 @@
+{
+  "variants": {
+    "facing=north,cell=1": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_1",
+      "y": 0
+    },
+    "facing=north,cell=2": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_2",
+      "y": 0
+    },
+    "facing=north,cell=3": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_3",
+      "y": 0
+    },
+    "facing=north,cell=4": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_4",
+      "y": 0
+    },
+    "facing=north,cell=5": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_5",
+      "y": 0
+    },
+    "facing=north,cell=6": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_6",
+      "y": 0
+    },
+    "facing=north,cell=7": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_7",
+      "y": 0
+    },
+    "facing=north,cell=8": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_8",
+      "y": 0
+    },
+    "facing=north,cell=9": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_9",
+      "y": 0
+    },
+    "facing=north,cell=10": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_10",
+      "y": 0
+    },
+    "facing=north,cell=11": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_11",
+      "y": 0
+    },
+    "facing=north,cell=12": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_12",
+      "y": 0
+    },
+    "facing=north,cell=13": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_13",
+      "y": 0
+    },
+    "facing=north,cell=14": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_14",
+      "y": 0
+    },
+    "facing=north,cell=15": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_15",
+      "y": 0
+    },
+    "facing=north,cell=16": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_16",
+      "y": 0
+    },
+    "facing=north,cell=17": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_17",
+      "y": 0
+    },
+    "facing=east,cell=1": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_1",
+      "y": 90
+    },
+    "facing=east,cell=2": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_2",
+      "y": 90
+    },
+    "facing=east,cell=3": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_3",
+      "y": 90
+    },
+    "facing=east,cell=4": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_4",
+      "y": 90
+    },
+    "facing=east,cell=5": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_5",
+      "y": 90
+    },
+    "facing=east,cell=6": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_6",
+      "y": 90
+    },
+    "facing=east,cell=7": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_7",
+      "y": 90
+    },
+    "facing=east,cell=8": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_8",
+      "y": 90
+    },
+    "facing=east,cell=9": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_9",
+      "y": 90
+    },
+    "facing=east,cell=10": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_10",
+      "y": 90
+    },
+    "facing=east,cell=11": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_11",
+      "y": 90
+    },
+    "facing=east,cell=12": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_12",
+      "y": 90
+    },
+    "facing=east,cell=13": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_13",
+      "y": 90
+    },
+    "facing=east,cell=14": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_14",
+      "y": 90
+    },
+    "facing=east,cell=15": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_15",
+      "y": 90
+    },
+    "facing=east,cell=16": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_16",
+      "y": 90
+    },
+    "facing=east,cell=17": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_17",
+      "y": 90
+    },
+    "facing=south,cell=1": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_1",
+      "y": 180
+    },
+    "facing=south,cell=2": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_2",
+      "y": 180
+    },
+    "facing=south,cell=3": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_3",
+      "y": 180
+    },
+    "facing=south,cell=4": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_4",
+      "y": 180
+    },
+    "facing=south,cell=5": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_5",
+      "y": 180
+    },
+    "facing=south,cell=6": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_6",
+      "y": 180
+    },
+    "facing=south,cell=7": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_7",
+      "y": 180
+    },
+    "facing=south,cell=8": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_8",
+      "y": 180
+    },
+    "facing=south,cell=9": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_9",
+      "y": 180
+    },
+    "facing=south,cell=10": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_10",
+      "y": 180
+    },
+    "facing=south,cell=11": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_11",
+      "y": 180
+    },
+    "facing=south,cell=12": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_12",
+      "y": 180
+    },
+    "facing=south,cell=13": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_13",
+      "y": 180
+    },
+    "facing=south,cell=14": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_14",
+      "y": 180
+    },
+    "facing=south,cell=15": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_15",
+      "y": 180
+    },
+    "facing=south,cell=16": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_16",
+      "y": 180
+    },
+    "facing=south,cell=17": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_17",
+      "y": 180
+    },
+    "facing=west,cell=1": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_1",
+      "y": 270
+    },
+    "facing=west,cell=2": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_2",
+      "y": 270
+    },
+    "facing=west,cell=3": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_3",
+      "y": 270
+    },
+    "facing=west,cell=4": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_4",
+      "y": 270
+    },
+    "facing=west,cell=5": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_5",
+      "y": 270
+    },
+    "facing=west,cell=6": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_6",
+      "y": 270
+    },
+    "facing=west,cell=7": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_7",
+      "y": 270
+    },
+    "facing=west,cell=8": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_8",
+      "y": 270
+    },
+    "facing=west,cell=9": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_9",
+      "y": 270
+    },
+    "facing=west,cell=10": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_10",
+      "y": 270
+    },
+    "facing=west,cell=11": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_11",
+      "y": 270
+    },
+    "facing=west,cell=12": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_12",
+      "y": 270
+    },
+    "facing=west,cell=13": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_13",
+      "y": 270
+    },
+    "facing=west,cell=14": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_14",
+      "y": 270
+    },
+    "facing=west,cell=15": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_15",
+      "y": 270
+    },
+    "facing=west,cell=16": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_16",
+      "y": 270
+    },
+    "facing=west,cell=17": {
+      "model": "industrialelectrodynamics:block/industrial/three_phase_breaker_17",
+      "y": 270
+    }
+  }
+}
