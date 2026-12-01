@@ -52,8 +52,8 @@ final class DischargeTargetResolver {
   }
   return best;
  }
- static Target find(ServerLevel l,BlockPos top,Vec3 a,int range){
-  if(range<=0)return null;range=Math.min(6,range);double best=range*range;Target result=null;
+ static Target find(ServerLevel l,BlockPos top,Vec3 a,double reach){
+  if(!Double.isFinite(reach)||reach<=0)return null;reach=Math.min(6,reach);int range=(int)Math.ceil(reach);double best=reach*reach;Target result=null;
   var structure=new ConductiveStructure.Search(l);
   for(var p:BlockPos.betweenClosed(top.offset(-range,-range,-range),top.offset(range,range,range))){
    if(p.equals(top)||!l.hasChunkAt(p))continue;
@@ -67,7 +67,7 @@ final class DischargeTargetResolver {
     if(d>=best||!clear(l,a,v,p))continue;best=d;result=new Target(p.immutable(),-1,v,Kind.METAL,ConductiveStructure.Return.UNKNOWN);
    }
   }
-  var area=new AABB(a,a).inflate(range);int checked=0;
+  var area=new AABB(a,a).inflate(reach);int checked=0;
   for(var c:l.getEntitiesOfClass(HangingWireEntity.class,area)){if(++checked>32)break;Vec3 v=NativeCableTarget.nearest(c,a);if(v==null)continue;double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId());}
   checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible)){if(++checked>32)break;Vec3 v=EntityArcTarget.point(e,a);double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.ENTITY,ConductiveStructure.Return.UNKNOWN,e.getId());}
   if(result!=null&&result.kind()==Kind.METAL)result=new Target(result.block(),-1,result.point(),Kind.METAL,structure.classify(result.block()));

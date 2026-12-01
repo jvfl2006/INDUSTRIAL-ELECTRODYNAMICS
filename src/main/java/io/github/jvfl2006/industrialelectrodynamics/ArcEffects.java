@@ -10,6 +10,10 @@ import net.minecraft.world.phys.Vec3;
 import io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ContactPhysics;
 final class ArcEffects{
+ static void corona(ServerLevel level,Vec3 p,double joules,int tick){
+  if(!Double.isFinite(joules)||joules<=0||tick%2!=0)return;
+  level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,Math.min(4,1+(int)Math.log1p(joules)),.05,.04,.05,.015);
+ }
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal){emit(level,owner,a,b,joules,tick,thermal,-1);}
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal,int directEntity){
    if(!Double.isFinite(joules)||joules<=0||a.distanceToSqr(b)>64)return;

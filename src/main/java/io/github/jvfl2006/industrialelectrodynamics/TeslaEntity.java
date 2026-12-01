@@ -22,6 +22,9 @@ final class TeslaEntity extends ElectricBlockEntity {
  private boolean requested,ready;
  private String diagnosis="BUILD STRUCTURE";
  private DischargeTargetResolver.Target target;
+ private final RFDischarge discharge=new RFDischarge();
+ private record TargetKey(DischargeTargetResolver.Kind kind,BlockPos block,int terminal,int entity){}
+ private static TargetKey key(DischargeTargetResolver.Target t){return t==null?null:new TargetKey(t.kind(),t.entityId()>=0?null:t.block(),t.terminal(),t.entityId());}
  private Vec3 freeEnd;private double emittedSum,emittedW;private int emittedTicks;private String arcMode="IDLE";
  private double lastDischarge;
  TeslaEntity(BlockPos p,BlockState s){super(LabRegistry.TESLA_ENTITY.get(),p,s);}
@@ -57,8 +60,9 @@ final class TeslaEntity extends ElectricBlockEntity {
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
    boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=DischargeTargetResolver.refresh(l,origin(layout.top()),target);
    if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():!hadTarget&&target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
-    if(end!=null){ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);lastDischarge=j;}else c.rejectDischarge(j);}
+    if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);lastDischarge=j;}else c.rejectDischarge(j);}
   }
+  discharge.observe(lastDischarge,.05);
   emittedSum+=lastDischarge;if(++emittedTicks>=20){emittedW=emittedSum;emittedSum=0;emittedTicks=0;}
   if(ticks%10==1){
    var scan=TeslaStructure.scan(l,worldPosition,getBlockState().getValue(HorizontalElectricBlock.HORIZONTAL_FACING));
@@ -77,16 +81,28 @@ final class TeslaEntity extends ElectricBlockEntity {
   if(!ready||c.fault()!=TeslaController.Fault.NONE){c.enable(false);if(c.fault()!=TeslaController.Fault.NONE)requested=false;}
   else c.enable(requested);
   if(input!=null){
-   if(!ready||!requested||!c.enabled()){target=null;freeEnd=null;arcMode="IDLE";input.demandW(0);}
+   if(!ready||!requested||!c.enabled()){target=null;freeEnd=null;arcMode="IDLE";discharge.select(RFDischarge.Mode.IDLE,null);input.demandW(0);}
    else {
-    double amplitude=c.snapshot().amplitude();if(ticks%5==1||target!=null&&!validTarget(l,layout.top(),target))target=findTarget(l,layout.top(),amplitude);
-    if(target!=null){freeEnd=null;arcMode=target.kind().name();input.demandW(design.ratingW()*power*.65);}
-    else if(amplitude>.20){
-      if(freeEnd==null||ticks%4==1||!clear(l,origin(layout.top()),freeEnd,null))freeEnd=freeStreamer(l,layout.top(),amplitude);
-      arcMode=freeEnd==null?"NO CLEAR PATH":"FREE AIR";
-      input.demandW(freeEnd==null?0:design.ratingW()*power*.035);
-    }else{freeEnd=null;arcMode="CHARGING";input.demandW(0);}
-    if(ticks%4==1)LabNetwork.hum(l,worldPosition,origin(layout.top()),(float)amplitude);
+    var state=c.snapshot();double field=RFDischarge.field(state.storedJ());Vec3 a=origin(layout.top());boolean wet=l.isRainingAt(layout.top().above());
+    // Existing channel gets hysteresis only if the same path remains valid.
+    if(target!=null&&(!validTarget(l,layout.top(),target)||!discharge.canHold(field,a.distanceTo(target.point()),wet,key(target))))target=null;
+    if(target==null&&ticks%5==1){
+     var candidate=DischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet));
+     if(candidate!=null&&discharge.canStart(field,a.distanceTo(candidate.point()),wet))target=candidate;
+    }
+    if(target!=null){
+     freeEnd=null;arcMode=target.kind().name();discharge.select(RFDischarge.Mode.ARC,key(target));
+     double coupling=target.returnPath()==ConductiveStructure.Return.EARTH_LINK?1:target.returnPath()==ConductiveStructure.Return.FLOATING?.65:.85;
+     input.demandW(discharge.demandW(c.config().inputLimitW(),field,a.distanceTo(target.point()),wet,coupling));
+    }else{
+     var mode=RFDischarge.freeMode(field);double length=RFDischarge.freeLength(field,mode);
+     // Refresh free path on mode change or bounded cadence; never spend without a valid endpoint.
+     if(length<=0)freeEnd=null;
+     else if(freeEnd==null||mode!=discharge.mode()||ticks%4==1||!clear(l,a,freeEnd,null))freeEnd=freeStreamer(l,layout.top(),length);
+     if(freeEnd==null&&length>0){arcMode="NO CLEAR PATH";discharge.select(RFDischarge.Mode.CHARGING,null);input.demandW(0);}
+     else{discharge.select(mode,null);arcMode=mode.name();input.demandW(discharge.demandW(c.config().inputLimitW(),field,length,wet,1));}
+    }
+    if(ticks%4==1)LabNetwork.hum(l,worldPosition,a,(float)state.amplitude());
    }
   }
   if(ticks%20==0)setChanged();
@@ -94,12 +110,9 @@ final class TeslaEntity extends ElectricBlockEntity {
  private static Vec3 origin(BlockPos top){return Vec3.atCenterOf(top).add(0,.51,0);}
  private static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){return DischargeTargetResolver.clear(l,a,b,allowed);}
  private static boolean validTarget(ServerLevel l,BlockPos top,DischargeTargetResolver.Target t){return DischargeTargetResolver.valid(l,origin(top),t);}
- private static DischargeTargetResolver.Target findTarget(ServerLevel l,BlockPos top,double amplitude){
-  return amplitude<.15?null:DischargeTargetResolver.find(l,top,origin(top),Math.max(1,Math.min(6,(int)Math.ceil(6*amplitude))));
- }
- private static Vec3 freeStreamer(ServerLevel l,BlockPos top,double amplitude){
-  Vec3 a=origin(top);double length=.22+1.3*amplitude;double phase=l.getGameTime()*.47+top.asLong()%29;
-  for(int j=0;j<4;j++){double angle=phase+j*Math.PI*.5;Vec3 b=a.add(Math.cos(angle)*length,.15+length*.24,Math.sin(angle)*length);
+ private static Vec3 freeStreamer(ServerLevel l,BlockPos top,double length){
+  Vec3 a=origin(top);double phase=l.getGameTime()*.47+top.asLong()%29;
+  for(int j=0;j<4;j++){double angle=phase+j*Math.PI*.5;Vec3 b=a.add(Math.cos(angle)*length,length*.24,Math.sin(angle)*length);
    if(clear(l,a,b,null))return b;
   }return null;
  }
@@ -117,7 +130,7 @@ final class TeslaEntity extends ElectricBlockEntity {
   n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("loss",s.lossJ());n.putString("fault",s.fault().name());t.put("IEDTesla",n);
  }
  CompoundTag panelData(){
-  var c=control();var s=c.snapshot();var n=new CompoundTag();n.putString("kind","tesla");n.putString("diagnosis",diagnosis);n.putBoolean("formed",ready);n.putBoolean("enabled",requested);n.putString("fault",s.fault().name());n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("input",s.inputW());n.putDouble("loss",s.lossJ());n.putDouble("discharge",lastDischarge);n.putDouble("amplitude",s.amplitude());n.putDouble("heatLimit",c.config().heatLimitJ());n.putString("arcMode",arcMode);n.putDouble("reach",Math.ceil(6*s.amplitude()));n.putDouble("distance",target==null||layout==null?0:origin(layout.top()).distanceTo(target.point()));n.putDouble("emittedW",emittedW);n.putString("targetReturn",target==null?"--":target.returnPath().name());
+  var c=control();var s=c.snapshot();var n=new CompoundTag();n.putString("kind","tesla");n.putString("diagnosis",diagnosis);n.putBoolean("formed",ready);n.putBoolean("enabled",requested);n.putString("fault",s.fault().name());n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("input",s.inputW());n.putDouble("loss",s.lossJ());n.putDouble("discharge",lastDischarge);n.putDouble("amplitude",s.amplitude());n.putDouble("heatLimit",c.config().heatLimitJ());n.putString("arcMode",arcMode);n.putDouble("field",RFDischarge.field(s.storedJ()));n.putDouble("reach",RFDischarge.reach(RFDischarge.field(s.storedJ()),level instanceof ServerLevel l&&layout!=null&&l.isRainingAt(layout.top().above())));n.putDouble("ion",discharge.ionization());n.putString("channelMode",discharge.mode().name());n.putDouble("distance",target==null||layout==null?0:origin(layout.top()).distanceTo(target.point()));n.putDouble("emittedW",emittedW);n.putString("targetReturn",target==null?"--":target.returnPath().name());
   var m=c.reading();if(m!=null){n.putBoolean("meter",true);n.putDouble("inputAvg",m.inputW());n.putDouble("arcAvg",m.arcW());n.putDouble("lossAvg",m.lossW());n.putDouble("reserveAvg",m.reserveW());n.putDouble("residual",m.residualW());}
   if(layout!=null){n.putInt("radius",layout.radius());n.putInt("sections",layout.secondary());}
   if(design!=null){n.putDouble("rating",design.ratingW());n.putDouble("capacity",design.capacityJ());n.putDouble("ratio",design.ratio());n.putDouble("tuning",design.tuning());}

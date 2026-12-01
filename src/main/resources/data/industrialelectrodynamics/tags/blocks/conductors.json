@@ -316,6 +316,25 @@
     {
       "id": "immersiveengineering:alu_scaffolding_standard",
       "required": false
+    },
+    "minecraft:anvil",
+    "minecraft:chipped_anvil",
+    "minecraft:damaged_anvil",
+    "minecraft:cauldron",
+    "minecraft:bell",
+    "minecraft:hopper",
+    "minecraft:heavy_weighted_pressure_plate",
+    "minecraft:light_weighted_pressure_plate",
+    "minecraft:water_cauldron",
+    "minecraft:lava_cauldron",
+    "minecraft:powder_snow_cauldron",
+    {
+      "id": "#minecraft:anvil",
+      "required": false
+    },
+    {
+      "id": "#minecraft:cauldrons",
+      "required": false
     }
   ]
 }
