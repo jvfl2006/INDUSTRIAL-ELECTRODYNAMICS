@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.*;
 
 class ReactiveCompanionTest {
+    @Test void missingOrInvalidInitialStateIsSafe(){
+        assertEquals(State.ZERO,initialState(null));
+        assertEquals(State.ZERO,initialState(new State(Double.NaN,1)));
+        State saved=new State(24,0.5);
+        assertSame(saved,initialState(saved));
+        for(Kind k:Kind.values())assertEquals(0,historyCurrent(k,.1,.05,.05/64,initialState(null)),1e-12);
+    }
     private static State step(Kind k,double x,double r,double externalR,double dt,State old,double emf){
         double g=conductance(k,x,r,dt),h=historyCurrent(k,x,r,dt,old);
         double i=(g*emf+h)/(1+g*externalR);

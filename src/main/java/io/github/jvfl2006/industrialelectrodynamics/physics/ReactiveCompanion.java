@@ -13,6 +13,10 @@ public final class ReactiveCompanion {
         public static final State ZERO = new State(0, 0);
         public boolean finite() { return Double.isFinite(voltage) && Double.isFinite(current); }
     }
+    /** Missing history during superclass construction represents an unenergized component. */
+    public static State initialState(State state) {
+        return state != null && state.finite() ? state : State.ZERO;
+    }
     public static double reactanceStep(Kind kind, double value, double dt) {
         return kind == Kind.INDUCTOR ? 2 * value / dt : dt / (2 * value);
     }

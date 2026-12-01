@@ -17,7 +17,7 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
     private State previous;
     public TrapezoidalReactiveWire(Kind kind, double value, double resistance, State initial, IElectricNode a, IElectricNode b) {
         super(a,b);
-        this.kind=kind; this.value=value; this.resistance=resistance; this.previous=initial;
+        this.kind=kind; this.value=value; this.resistance=resistance; this.previous=ReactiveCompanion.initialState(initial);
     }
     // A charged passive branch can supply energy to an otherwise unpowered network.
     // This flag also prevents graph leaf pruning of its history source.
@@ -26,6 +26,12 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
         return ReactiveCompanion.conductance(kind,value,resistance,getDeltaTime());
     }
     public final State history() { return previous; }
+    /** Restore saved state before the next RHS assembly, without reusing a stale Norton source. */
+    public final void restoreHistory(State state) {
+        previous=ReactiveCompanion.initialState(state);
+        historyCurrent=0;
+        if(network!=null)network.warmUp(1);
+    }
     public final void configureBranch(double nextValue,double nextResistance) {
         if(value==nextValue&&resistance==nextResistance)return;
         double old=conductance();

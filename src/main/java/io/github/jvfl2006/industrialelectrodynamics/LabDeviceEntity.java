@@ -16,7 +16,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
     private record Settings(double value,double resistance){}
     private volatile Settings config;
     private volatile SignalSampler.Snapshot snapshot;
-    private volatile State history=State.ZERO;
+    // No field initializer: ElectricBehaviour builds the circuit during super construction.
+    private volatile State history;
+    private Reactive reactiveWire;
+    private State savedHistory(){return ReactiveCompanion.initialState(history);}
     private volatile boolean dirty;
     public LabDeviceEntity(BlockPos pos,BlockState state){super(LabRegistry.DEVICE_ENTITY.get(),pos,state);}
     private LabKind kind(){return ((LabDeviceBlock)getBlockState().getBlock()).kind;}
@@ -30,8 +33,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
     @Override public void buildCircuit(CircuitBuilder b){
         b.setTerminalCount(2);var a=b.terminalNode(0);var z=b.terminalNode(1);var s=settings();
         switch(kind()){
-            case CAPACITOR -> b.add(new Reactive(Kind.CAPACITOR,s,a,z));
-            case REACTOR -> b.add(new Reactive(Kind.INDUCTOR,s,a,z));
+            case CAPACITOR -> {reactiveWire=new Reactive(Kind.CAPACITOR,s,a,z);b.add(reactiveWire);}
+            case REACTOR -> {reactiveWire=new Reactive(Kind.INDUCTOR,s,a,z);b.add(reactiveWire);}
             default -> b.add(new Meter(s.resistance(),a,z));
         }
     }
@@ -48,11 +51,12 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
                 var restored=new State(n.getDouble("reactiveVoltage"),n.getDouble("reactiveCurrent"));
                 history=restored.finite()?restored:State.ZERO;
             }else history=kind()==LabKind.REACTOR?new State(0,e):new State(e,0);
+            if(!clientPacket&&reactiveWire!=null)reactiveWire.requestRestore(savedHistory());
         }
     }
     @Override protected void write(CompoundTag t,boolean clientPacket){
         super.write(t,clientPacket);var s=settings();var n=new CompoundTag();
-        var h=history;
+        var h=savedHistory();
         n.putDouble("value",s.value());n.putDouble("resistance",s.resistance());
         n.putDouble("stored",kind()==LabKind.REACTOR?h.current():h.voltage());
         n.putDouble("reactiveVoltage",h.voltage());n.putDouble("reactiveCurrent",h.current());t.put("IEDDevice",n);
@@ -60,7 +64,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
     public CompoundTag panelData(){
         var t=new CompoundTag();var s=settings();var k=kind();
         t.putString("kind",k.id);t.putDouble("value",s.value());t.putDouble("resistance",s.resistance());
-        var h=history;
+        var h=savedHistory();
         t.putDouble("stored",k==LabKind.REACTOR?h.current():h.voltage());
         if(k.passive())t.putDouble("energy",ReactiveCompanion.energy(k==LabKind.REACTOR?Kind.INDUCTOR:Kind.CAPACITOR,s.value(),h));
         var m=snapshot;
@@ -85,13 +89,17 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
     }
     private final class Reactive extends TrapezoidalReactiveWire {
         Settings last; SignalSampler sampler=new SignalSampler();
+        private volatile State pendingRestore;
+        void requestRestore(State state){pendingRestore=state;}
         Reactive(Kind kind,Settings s,IElectricNode a,IElectricNode b){
-            super(kind,s.value(),s.resistance(),LabDeviceEntity.this.history,a,b);last=s;
+            super(kind,s.value(),s.resistance(),LabDeviceEntity.this.savedHistory(),a,b);last=s;
         }
         @Override public void preSolve(){
             var s=settings();if(!last.equals(s)){
                 configureBranch(s.value(),s.resistance());last=s;sampler=new SignalSampler();snapshot=null;
             }
+            State restore=pendingRestore;
+            if(restore!=null){pendingRestore=null;restoreHistory(restore);sampler=new SignalSampler();snapshot=null;}
         }
         @Override protected void onSolved(double v,double i,double dt,State state){
             history=state;dirty=true;sample(sampler,v,i,dt);

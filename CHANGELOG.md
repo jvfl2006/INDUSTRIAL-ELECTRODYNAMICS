@@ -1,3 +1,8 @@
+# 0.2.2 — Reactive initialization hotfix
+- Guard absent initial history during superclass circuit construction.
+- Restore complete saved reactive history after configuration is applied, before the next solve.
+- Retain trapezoidal equations and existing block IDs. World-load validation pending.
+
 # 0.2.1 — Reactive physics correction
 - Replace Power Grid CR/LR series models in IED industrial blocks with local trapezoidal Norton companions; no global solver patch.
 - Remove per-substep artificial state leakage. Persist both history variables; migrate existing saved charge/current.
