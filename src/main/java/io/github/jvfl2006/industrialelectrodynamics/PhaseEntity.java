@@ -17,15 +17,23 @@ import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
  * The neutral is an explicit fourth conductor and may be grounded externally.
  */
 public final class PhaseEntity extends ElectricBlockEntity{
- private record Config(double volts,double hz,double resistance,double trip,LineParameters line){}
- private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT);
+ private record Config(double volts,double hz,double resistance,double trip,LineParameters line,boolean reverse,boolean phaseGuard){}
+ private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT,false,false);
  private volatile Config config;
  private volatile boolean requested,tripped;
  private volatile int motion; private volatile boolean sourceLive; private final MotionTrack visual=new MotionTrack();
  private volatile SignalSampler.Snapshot[] readings;
  private IElectricNode[] inputPhases;
- private ThreePhaseVoltageMeter lineMeter;
- private volatile ThreePhaseVoltageMeter.Reading lineReading;
+ private ThreePhaseDiagnostics diagnostics;
+ private volatile ThreePhaseDiagnostics.Reading diagnostic;
+ private IElectricNode inputNeutral;
+ private SourcePhase[] sourceBranches;
+ private LineSeries[] lineBranches;
+ private BreakerPhase[] breakerBranches;
+ private TrapezoidalReactiveWire[] inputCaps;
+ private NeutralBranch neutralBranch;
+ private int missingWindows;
+
  private volatile double[] arc;
  private double[] stresses;
  private int ticks;
@@ -39,35 +47,56 @@ public final class PhaseEntity extends ElectricBlockEntity{
    if(kind()==PhaseKind.LINE){
       if(wired())throw new IllegalArgumentException("Disconnect line before modifying its pi model");
       var line=new LineParameters(t.getDouble("length"),t.getDouble("rp"),t.getDouble("lp"),t.getDouble("cp"));
-      config=new Config(c.volts,c.hz,c.resistance,c.trip,line);rebuildPending=true;
+      config=new Config(c.volts,c.hz,c.resistance,c.trip,line,c.reverse,c.phaseGuard);rebuildPending=true;
    }else{
       if(kind()==PhaseKind.SOURCE)new SourceSettings(false,0,v,hz,0,r,trip);
       else if(!Double.isFinite(trip)||trip<1||trip>10000)throw new IllegalArgumentException();
-      if(kind()==PhaseKind.SOURCE)config=new Config(v,hz,r,trip,c.line);else config=new Config(c.volts,c.hz,c.resistance,trip,c.line);
-      if(t.getBoolean("reset")){tripped=false;requested=false;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
+      if(kind()==PhaseKind.SOURCE)config=new Config(v,hz,r,trip,c.line,t.getBoolean("reverse"),false);else config=new Config(c.volts,c.hz,c.resistance,trip,c.line,false,t.getBoolean("phaseGuard"));
+      if(t.getBoolean("reset")){tripped=false;requested=false;missingWindows=0;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
    }setChanged();
  }
  @Override public boolean isNoisy(){return false;}
  @Override public void buildCircuit(CircuitBuilder b){
    var k=kind();b.setTerminalCount(k.count);readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
-   inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};lineMeter=new ThreePhaseVoltageMeter();lineReading=null;
-   if(k==PhaseKind.SOURCE){for(int j=0;j<3;j++)b.add(new SourcePhase(j,b.terminalNode(j),b.terminalNode(3)));return;}
+   inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};diagnostics=new ThreePhaseDiagnostics();diagnostic=null;inputNeutral=b.terminalNode(3);missingWindows=0;sourceBranches=null;lineBranches=null;breakerBranches=null;inputCaps=null;neutralBranch=null;
+   if(k==PhaseKind.SOURCE){sourceBranches=new SourcePhase[3];for(int j=0;j<3;j++){sourceBranches[j]=new SourcePhase(j,b.terminalNode(j),b.terminalNode(3));b.add(sourceBranches[j]);}return;}
    var n1=b.terminalNode(3);var n2=b.terminalNode(7);
    var l=cfg().line;
-   b.connect((float)(k==PhaseKind.LINE?l.resistance():.0005),n1,n2);
+   neutralBranch=new NeutralBranch(k==PhaseKind.LINE?l.resistance():.0005,n1,n2);b.add(neutralBranch);
+   if(k==PhaseKind.LINE){lineBranches=new LineSeries[3];inputCaps=new TrapezoidalReactiveWire[3];}else breakerBranches=new BreakerPhase[3];
    for(int j=0;j<3;j++){
      var a=b.terminalNode(j);var z=b.terminalNode(j+4);
      if(k==PhaseKind.LINE){
-       b.add(new LineSeries(j,l,a,z,n1));
-       b.add(new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,a,n1));
+       lineBranches[j]=new LineSeries(j,l,a,z,n1);b.add(lineBranches[j]);
+       inputCaps[j]=new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,a,n1);b.add(inputCaps[j]);
        b.add(new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,z,n2));
-     }else b.add(new BreakerPhase(j,a,z,n1));
+     }else {breakerBranches[j]=new BreakerPhase(j,a,z,n1);b.add(breakerBranches[j]);}
    }
  }
- private void sampleLineVoltages(double dt){
-   if(lineMeter==null||inputPhases==null)return;
-   var m=lineMeter.add(inputPhases[0].getVoltage(),inputPhases[1].getVoltage(),inputPhases[2].getVoltage(),dt);
-   if(m!=null)lineReading=m;
+ private final class NeutralBranch extends MonitoredResistance {
+   final IElectricNode start;
+   NeutralBranch(double r,IElectricNode a,IElectricNode b){super(r,a,b);start=a;}
+   double oriented(){return getNode1()==start?current():-current();}
+ }
+ private double phaseCurrent(int j){
+   if(sourceBranches!=null)return -sourceBranches[j].getCurrent();
+   if(lineBranches!=null){
+      var w=lineBranches[j];var cap=inputCaps[j];
+      return (w.getNode1()==inputPhases[j]?w.current():-w.current())+(cap.getNode1()==inputPhases[j]?cap.current():-cap.current());
+   }
+   var w=breakerBranches[j];return w.getNode1()==inputPhases[j]?w.current():-w.current();
+ }
+ private void sampleDiagnostics(double dt){
+   if(diagnostics==null||inputPhases==null||inputNeutral==null)return;
+   double n=inputNeutral.getVoltage(),ia=phaseCurrent(0),ib=phaseCurrent(1),ic=phaseCurrent(2);
+   double neutral=sourceBranches!=null?-(ia+ib+ic):neutralBranch.oriented();
+   if(inputCaps!=null)for(int j=0;j<3;j++){var w=inputCaps[j];neutral-=w.getNode1()==inputPhases[j]?w.current():-w.current();}
+   var d=diagnostics.add(inputPhases[0].getVoltage()-n,inputPhases[1].getVoltage()-n,inputPhases[2].getVoltage()-n,ia,ib,ic,neutral,dt);
+   if(d==null)return;diagnostic=d;
+   if(kind()==PhaseKind.BREAKER&&cfg().phaseGuard&&requested&&!tripped&&motion>=MotionProfile.STEPS){
+      missingWindows=d.phaseLoss()?missingWindows+1:0;
+      if(missingWindows>=2){tripped=true;requested=false;}
+   }else missingWindows=0;
  }
  private void sample(int j,SignalSampler sampler,double v,double i,double dt){var s=sampler.add(v,i,dt);if(s!=null&&readings!=null)readings[j]=s;}
  private final class SourcePhase extends ProvidedVoltageSourceCoupling{
@@ -75,18 +104,18 @@ public final class PhaseEntity extends ElectricBlockEntity{
    Config last;double angle,dt;boolean on;
    SourcePhase(int phase,IElectricNode p,IElectricNode n){super(p,n,.05f);this.phase=phase;}
    @Override public void preSolve(){
-      var c=cfg();if(last!=c){last=c;angle=LineParameters.phaseOffset(phase);}
+      var c=cfg();if(last!=c){last=c;angle=LineParameters.phaseOffset(phase)*(c.reverse?-1:1);}
       dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=requested&&!tripped&&dt>0&&c.hz*dt<=.050000001;
       float r=on?(float)c.resistance:1e6f;if(getResistance()!=r)setResistance(r);
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
       angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
    }
-   @Override public void postUpperSolve(){if(getNetwork()==null||!getNetwork().isConverged())return;if(phase==0)sampleLineVoltages(dt);if(!on)return;double i=-getCurrent();if(!Double.isFinite(i)||Math.abs(i)>cfg().trip){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
+   @Override public void postUpperSolve(){if(getNetwork()==null||!getNetwork().isConverged())return;if(phase==0)sampleDiagnostics(dt);double i=-getCurrent();if(on&&(!Double.isFinite(i)||Math.abs(i)>cfg().trip)){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
  }
  private final class LineSeries extends TrapezoidalReactiveWire{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();
    LineSeries(int j,LineParameters l,IElectricNode a,IElectricNode z,IElectricNode n){super(Kind.INDUCTOR,l.inductance(),l.resistance(),State.ZERO,a,z);phase=j;positive=a;neutral=n;}
-   @Override protected void onSolved(double v,double i,double dt,State s){if(phase==0)sampleLineVoltages(dt);sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);}
+   @Override protected void onSolved(double v,double i,double dt,State s){if(phase==0)sampleDiagnostics(dt);sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),phaseCurrent(phase),dt);}
  }
  private final class BreakerPhase extends MonitoredResistance implements IOuterHook{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();boolean closed,arcing;double age,previous,older,voltage;
@@ -100,7 +129,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    }
    @Override public void postUpperSolve(){
       if(getNetwork()==null||!isConverged())return;double i=current(),dt=getNetwork().getDeltaTime();if(!Double.isFinite(i)||dt<=0)return;
-      if(phase==0)sampleLineVoltages(dt);older=previous;previous=i;voltage=potentialDifference();if(arcing){age+=dt;arc[phase]+=GridProtection.dissipated(voltage,i,dt);}
+      if(phase==0)sampleDiagnostics(dt);older=previous;previous=i;voltage=potentialDifference();if(arcing){age+=dt;arc[phase]+=GridProtection.dissipated(voltage,i,dt);}
       if(closed){var s=GridProtection.overload(stresses[phase],i,cfg().trip,dt);stresses[phase]=s.stress();if(s.trip()){tripped=true;requested=false;}}
       sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);
    }
@@ -117,10 +146,10 @@ public final class PhaseEntity extends ElectricBlockEntity{
    if(ticks%20==0)setChanged();
  }
  @Override protected void read(CompoundTag t,boolean client){
-   var n=t.getCompound("IEDPhase");try{config=new Config(n.getDouble("volts"),n.getDouble("hz"),n.getDouble("resistance"),n.getDouble("trip"),new LineParameters(n.getDouble("length"),n.getDouble("rp"),n.getDouble("lp"),n.getDouble("cp")));new SourceSettings(false,0,config.volts,config.hz,0,config.resistance,config.trip);}catch(IllegalArgumentException ex){config=null;}
+   var n=t.getCompound("IEDPhase");try{config=new Config(n.getDouble("volts"),n.getDouble("hz"),n.getDouble("resistance"),n.getDouble("trip"),new LineParameters(n.getDouble("length"),n.getDouble("rp"),n.getDouble("lp"),n.getDouble("cp")),n.getBoolean("reverse"),n.getBoolean("phaseGuard"));new SourceSettings(false,0,config.volts,config.hz,0,config.resistance,config.trip);}catch(IllegalArgumentException ex){config=null;}
    requested=n.getBoolean("enabled");tripped=n.getBoolean("tripped");if(!client)rebuildPending=true;super.read(t,client);
  }
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.put("IEDPhase",settings());}
- private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
- public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var ll=lineReading;if(ll!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",ll.ab());n.putDouble("vbc",ll.bc());n.putDouble("vca",ll.ca());}return n;}
+ private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
+ public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var d=diagnostic;if(d!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",d.ab());n.putDouble("vbc",d.bc());n.putDouble("vca",d.ca());n.putDouble("neutral",d.neutral());n.putDouble("totalW",d.watts());n.putDouble("totalVA",d.va());n.putDouble("totalPF",d.pf());n.putDouble("unbalance",d.unbalance());n.putString("sequence",d.sequence());n.putBoolean("phaseLoss",d.phaseLoss());double[][] traces={d.traceA(),d.traceB(),d.traceC()};for(int j=0;j<3;j++){int[] q=new int[traces[j].length];for(int k=0;k<q.length;k++)q[k]=Float.floatToIntBits((float)traces[j][k]);n.putIntArray("trace"+j,q);}}return n;}
 }
