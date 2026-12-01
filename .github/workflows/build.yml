@@ -22,6 +22,27 @@ jobs:
           gradle-version: '8.8'
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
+      - name: Verify alpha.6 packaged JAR
+        if: github.ref_name == 'alpha6-development'
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          version = next(s.split('=',1)[1].strip() for s in pathlib.Path('gradle.properties').read_text().splitlines() if s.startswith('mod_version='))
+          jar = pathlib.Path('build/libs') / f'industrial-electrodynamics-{version}.jar'
+          with zipfile.ZipFile(jar) as z:
+              names = set(z.namelist())
+              metadata = z.read('META-INF/mods.toml').decode()
+              assert f'version="{version}"' in metadata, metadata
+              manifest = z.read('META-INF/MANIFEST.MF').decode()
+              assert f'Implementation-Version: {version}' in manifest, manifest
+              root = 'io/github/jvfl2006/industrialelectrodynamics/'
+              for name in ('ConverterEntity', 'ConverterBlock', 'ConverterScreen', 'InverterPortWire', 'RectifierCircuit', 'ProtectionEntity', 'ProtectionBlock', 'ProtectionScreen', 'SurgeClampWire', 'PhaseEntity', 'physics/ThreePhaseDiagnostics', 'physics/PhasePhasors', 'physics/ThermalFuse'):
+                  assert root + name + '.class' in names, name
+              for name in ('rectifier_single_phase','rectifier_three_phase','inverter_single_phase','inverter_three_phase','three_phase_star_board','three_phase_delta_board','industrial_fuse','thermal_magnetic_breaker','residual_current_breaker_2p','residual_current_breaker_4p','voltage_protection_relay','thermal_overload_relay','phase_monitor_relay','surge_protection_device'):
+                  for resource in ('blockstates/' + name + '.json', 'models/block/' + name + '.json', 'models/item/' + name + '.json'):
+                      assert 'assets/industrialelectrodynamics/' + resource in names, resource
+              print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')
+          PY
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
