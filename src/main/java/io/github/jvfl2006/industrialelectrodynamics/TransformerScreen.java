@@ -92,7 +92,7 @@ public final class TransformerScreen extends Screen {
             text(g,"linear",12,190,DIM);
         }else if(tab==2){
             wrap(g,data.getBoolean("modular")?"assembly":"compact",12,56,292,INK);
-            if(data.getBoolean("modular"))draw(g,"Core: "+data.getInt("width")+" x "+data.getInt("height")+" | P/S: "+data.getInt("pc")+"/"+data.getInt("sc"),12,115,GREEN);
+            if(data.getBoolean("modular")){int yy=108;for(var l:font.split(Component.literal(data.getString("diagnosis")),292)){g.drawString(font,l,x+12,y+yy,data.getBoolean("formed")?GREEN:0xffe8b16d,false);yy+=10;}}
             wrap(g,"limitations",12,132,292,DIM);
         }else{
             wrap(g,"help1",12,56,292,INK);wrap(g,"help2",12,100,292,INK);wrap(g,"help3",12,144,292,INK);

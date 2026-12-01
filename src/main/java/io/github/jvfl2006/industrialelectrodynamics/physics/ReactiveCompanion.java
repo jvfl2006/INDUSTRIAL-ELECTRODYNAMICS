@@ -27,6 +27,7 @@ public final class ReactiveCompanion {
         double k = reactanceStep(kind, value, dt);
         // i_n = G * (v_n + k*i_prev + vL_prev), for L.
         // i_n = G * (v_n - k*i_prev - vC_prev), for C.
+        prev=initialState(prev);
         double history = k * prev.current() + prev.voltage();
         return (kind == Kind.INDUCTOR ? history : -history) / (resistance + k);
     }

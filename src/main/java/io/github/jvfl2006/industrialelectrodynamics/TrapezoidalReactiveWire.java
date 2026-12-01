@@ -50,7 +50,7 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
         return active()?super.current()+historyCurrent:0;
     }
     @Override public void addStaticResidual(IResidualAdder rhs) {
-        historyCurrent=ReactiveCompanion.historyCurrent(kind,value,resistance,getDeltaTime(),previous);
+        historyCurrent=ReactiveCompanion.historyCurrent(kind,value,resistance,getDeltaTime(),ReactiveCompanion.initialState(previous));
         if(node1!=null)rhs.add(node1.getIndex(),-historyCurrent);
         if(node2!=null)rhs.add(node2.getIndex(),historyCurrent);
     }
@@ -68,7 +68,8 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
     protected void onInvalid() {}
     @Override public void flipNodes() {
         super.flipNodes();
-        previous=new State(-previous.voltage(),-previous.current());
+        State h=ReactiveCompanion.initialState(previous);
+        previous=new State(-h.voltage(),-h.current());
         historyCurrent=-historyCurrent;
     }
 }

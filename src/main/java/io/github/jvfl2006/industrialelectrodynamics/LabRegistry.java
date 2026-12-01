@@ -49,6 +49,28 @@ public final class LabRegistry {
             INDUSTRIAL_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(PARTS.get(id).get(),new Item.Properties())));
         }
     }
+    public static final java.util.Map<GridKind,RegistryObject<GridBlock>> GRID=new java.util.EnumMap<>(GridKind.class);
+    public static final java.util.Map<String,RegistryObject<Item>> GRID_ITEMS=new java.util.LinkedHashMap<>();
+    public static final java.util.Map<String,RegistryObject<Block>> TOWER=new java.util.LinkedHashMap<>();
+    public static final RegistryObject<Item> HOT_STICK=ITEMS.register("hot_stick",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> INSULATING_SHIELD=ITEMS.register("insulating_shield",()->new Item(new Item.Properties().stacksTo(1)));
+    static {
+        for(GridKind k:GridKind.values()){
+            GRID.put(k,BLOCKS.register(k.id,()->new GridBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
+            GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(GRID.get(k).get(),new Item.Properties())));
+        }
+        for(String id:new String[]{"tower_column","tower_crossarm","tower_brace","tower_foundation"}){
+            TOWER.put(id,BLOCKS.register(id,()->new IndustrialPartBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),id)));
+            GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TOWER.get(id).get(),new Item.Properties())));
+        }
+        for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})
+            GRID_ITEMS.put(id,ITEMS.register(id,()->new org.patryk3211.powergrid.electricity.wire.WireItem(new Item.Properties())));
+    }
+    public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
+      ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
+       .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
+       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());}).build());
     public static final RegistryObject<CreativeModeTab> LAB_TAB = TABS.register("laboratory", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.industrialelectrodynamics.laboratory"))
             .icon(() -> new ItemStack(SOURCE_ITEM.get()))

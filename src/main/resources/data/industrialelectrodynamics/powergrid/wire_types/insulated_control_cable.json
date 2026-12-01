@@ -1,0 +1,1 @@
+{"resistancePerItem":0.0035,"itemsPerMeter":0.5,"maximumLength":32,"thermalMass":2,"maximumCurrent":35,"texture":"powergrid:textures/special/insulated_wire.png","horizontalCoefficient":1.01,"verticalCoefficient":1.2,"wireThickness":0.075,"colorable":true,"cord":false,"insulated":true}
