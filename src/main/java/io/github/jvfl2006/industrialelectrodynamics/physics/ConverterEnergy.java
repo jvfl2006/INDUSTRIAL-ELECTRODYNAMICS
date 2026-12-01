@@ -10,14 +10,18 @@ public final class ConverterEnergy {
     public record Step(double storedJ,double deliveredJ,double dissipatedJ){}
     public static Step step(double storedJ,double capacityJ,double inputJ,double requestedJ,
                             double efficiency) {
-        if(!Double.isFinite(storedJ)||!Double.isFinite(capacityJ)||!Double.isFinite(inputJ)
+        return step(storedJ,capacityJ,inputJ,requestedJ,efficiency,0);
+    }
+    public static Step step(double storedJ,double capacityJ,double inputJ,double requestedJ,double efficiency,double extraLossJ) {
+        if(!Double.isFinite(extraLossJ)||extraLossJ<0||!Double.isFinite(storedJ)||!Double.isFinite(capacityJ)||!Double.isFinite(inputJ)
             ||!Double.isFinite(requestedJ)||!Double.isFinite(efficiency)
             ||storedJ<0||capacityJ<storedJ||inputJ<0||requestedJ<0||efficiency<=0||efficiency>1)
             throw new IllegalArgumentException("Invalid energy step");
         double available=storedJ+inputJ;
         if(!Double.isFinite(available))throw new IllegalArgumentException("Energy overflow");
-        double delivered=Math.min(requestedJ,available*efficiency);
-        double used=delivered/efficiency;
+        double conduction=Math.min(available,extraLossJ);
+        double delivered=Math.min(requestedJ,(available-conduction)*efficiency);
+        double used=delivered/efficiency+conduction;
         double rest=Math.max(0,available-used);
         double stored=Math.min(capacityJ,rest);
         return new Step(stored,delivered,Math.max(0,available-delivered-stored));

@@ -12,6 +12,8 @@ class InverterPortWire extends AbstractElectricWire implements ISolverHook {
     private boolean reversed;
     InverterPortWire(IElectricNode p,IElectricNode n){super(p,n);referencePositive=p;}
     void configure(double target,double resistance,double limit){model=new AveragedInverterPort(target,resistance,limit);}
+    double target(){return model.target();}
+    double currentLimit(){return model.limit();}
     @Override public boolean isSource(){return true;}
     @Override public double conductance(){return g;}
     @Override public double current(){if(network==null)return 0;double s=reversed?-1:1;return s*model.current(s*potentialDifference());}
