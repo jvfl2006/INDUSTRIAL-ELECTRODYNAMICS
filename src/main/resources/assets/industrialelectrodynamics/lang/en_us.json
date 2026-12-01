@@ -175,5 +175,9 @@
   "block.industrialelectrodynamics.rectifier_single_phase": "Single-phase rectifier cabinet",
   "block.industrialelectrodynamics.rectifier_single_phase_cabinet": "Rectifier cabinet section",
   "block.industrialelectrodynamics.rectifier_three_phase": "Three-phase rectifier cabinet",
-  "block.industrialelectrodynamics.rectifier_three_phase_cabinet": "Rectifier cabinet section"
+  "block.industrialelectrodynamics.rectifier_three_phase_cabinet": "Rectifier cabinet section",
+  "block.industrialelectrodynamics.inverter_single_phase": "Single-phase inverter cabinet",
+  "block.industrialelectrodynamics.inverter_single_phase_cabinet": "Inverter cabinet section",
+  "block.industrialelectrodynamics.inverter_three_phase": "Three-phase inverter cabinet",
+  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Inverter cabinet section"
 }

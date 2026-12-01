@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "cell=1,facing=north": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_1",
+      "y": 0
+    },
+    "cell=2,facing=north": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_2",
+      "y": 0
+    },
+    "cell=3,facing=north": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_3",
+      "y": 0
+    },
+    "cell=1,facing=east": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_1",
+      "y": 90
+    },
+    "cell=2,facing=east": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_2",
+      "y": 90
+    },
+    "cell=3,facing=east": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_3",
+      "y": 90
+    },
+    "cell=1,facing=south": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_1",
+      "y": 180
+    },
+    "cell=2,facing=south": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_2",
+      "y": 180
+    },
+    "cell=3,facing=south": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_3",
+      "y": 180
+    },
+    "cell=1,facing=west": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_1",
+      "y": 270
+    },
+    "cell=2,facing=west": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_2",
+      "y": 270
+    },
+    "cell=3,facing=west": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase_section_3",
+      "y": 270
+    }
+  }
+}

@@ -175,5 +175,9 @@
   "block.industrialelectrodynamics.rectifier_single_phase": "Gabinete retificador monofásico",
   "block.industrialelectrodynamics.rectifier_single_phase_cabinet": "Seção do gabinete retificador",
   "block.industrialelectrodynamics.rectifier_three_phase": "Gabinete retificador trifásico",
-  "block.industrialelectrodynamics.rectifier_three_phase_cabinet": "Seção do gabinete retificador"
+  "block.industrialelectrodynamics.rectifier_three_phase_cabinet": "Seção do gabinete retificador",
+  "block.industrialelectrodynamics.inverter_single_phase": "Gabinete inversor monofásico",
+  "block.industrialelectrodynamics.inverter_single_phase_cabinet": "Seção do gabinete inversor",
+  "block.industrialelectrodynamics.inverter_three_phase": "Gabinete inversor trifásico",
+  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Seção do gabinete inversor"
 }

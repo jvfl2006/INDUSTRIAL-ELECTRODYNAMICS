@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/inverter_three_phase",
+      "y": 270
+    }
+  }
+}
