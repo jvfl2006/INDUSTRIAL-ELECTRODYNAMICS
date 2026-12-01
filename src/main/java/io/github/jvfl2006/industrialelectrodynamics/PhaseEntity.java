@@ -43,6 +43,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  private Config cfg(){return config!=null?config:DEFAULT;}
  private boolean wired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
  public void configure(CompoundTag t){
+   if(kind().board())throw new IllegalArgumentException("Fixed connection board");
    var c=cfg();double v=t.getDouble("volts"),hz=t.getDouble("hz"),r=t.getDouble("resistance"),trip=t.getDouble("trip");
    if(kind()==PhaseKind.LINE){
       if(wired())throw new IllegalArgumentException("Disconnect line before modifying its pi model");
@@ -57,7 +58,9 @@ public final class PhaseEntity extends ElectricBlockEntity{
  }
  @Override public boolean isNoisy(){return false;}
  @Override public void buildCircuit(CircuitBuilder b){
-   var k=kind();b.setTerminalCount(k.count);readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
+   var k=kind();b.setTerminalCount(k.count);
+   if(k.board()){for(int j=0;j<3;j++)b.connect((float)WindingConnections.LINK_R,b.terminalNode(j+4),b.terminalNode(WindingConnections.destination(k==PhaseKind.DELTA,j)));return;}
+   readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
    inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};diagnostics=new ThreePhaseDiagnostics();diagnostic=null;inputNeutral=b.terminalNode(3);missingWindows=0;sourceBranches=null;lineBranches=null;breakerBranches=null;inputCaps=null;neutralBranch=null;
    if(k==PhaseKind.SOURCE){sourceBranches=new SourcePhase[3];for(int j=0;j<3;j++){sourceBranches[j]=new SourcePhase(j,b.terminalNode(j),b.terminalNode(3));b.add(sourceBranches[j]);}return;}
    var n1=b.terminalNode(3);var n2=b.terminalNode(7);
@@ -139,6 +142,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel l))return;
    if(rebuildPending){rebuildPending=false;getElectricBehaviour().rebuildCircuit(false);notifyUpdate();}
+   if(kind().board())return;
    ticks++;motion=kind()==PhaseKind.SOURCE?(sourceLive&&requested&&!tripped?MotionProfile.STEPS:0):MotionProfile.advance(getBlockState().getValue(GridBlock.MOTION),requested&&!tripped,5);
    if(kind()!=PhaseKind.LINE&&getBlockState().getValue(GridBlock.MOTION)!=motion)level.setBlock(worldPosition,getBlockState().setValue(GridBlock.MOTION,motion),3);
    // Normal interruption is inside each sealed pole. No external arc or flash injury from healthy contacts.
@@ -151,5 +155,5 @@ public final class PhaseEntity extends ElectricBlockEntity{
  }
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.put("IEDPhase",settings());}
  private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
- public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var d=diagnostic;if(d!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",d.ab());n.putDouble("vbc",d.bc());n.putDouble("vca",d.ca());n.putDouble("neutral",d.neutral());n.putDouble("totalW",d.watts());n.putDouble("totalVA",d.va());n.putDouble("totalPF",d.pf());n.putDouble("unbalance",d.unbalance());n.putString("sequence",d.sequence());n.putBoolean("phaseLoss",d.phaseLoss());double[][] traces={d.traceA(),d.traceB(),d.traceC()};for(int j=0;j<3;j++){int[] q=new int[traces[j].length];for(int k=0;k<q.length;k++)q[k]=Float.floatToIntBits((float)traces[j][k]);n.putIntArray("trace"+j,q);}}return n;}
+ public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("board",kind().board());n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var d=diagnostic;if(d!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",d.ab());n.putDouble("vbc",d.bc());n.putDouble("vca",d.ca());n.putDouble("neutral",d.neutral());n.putDouble("totalW",d.watts());n.putDouble("totalVA",d.va());n.putDouble("totalPF",d.pf());n.putDouble("unbalance",d.unbalance());n.putString("sequence",d.sequence());n.putBoolean("phaseLoss",d.phaseLoss());double[][] traces={d.traceA(),d.traceB(),d.traceC()};for(int j=0;j<3;j++){int[] q=new int[traces[j].length];for(int k=0;k<q.length;k++)q[k]=Float.floatToIntBits((float)traces[j][k]);n.putIntArray("trace"+j,q);}}return n;}
 }

@@ -169,5 +169,7 @@
   "block.industrialelectrodynamics.three_phase_line": "Seção de linha trifásica RLC",
   "block.industrialelectrodynamics.three_phase_breaker": "Disjuntor trifásico acoplado",
   "block.industrialelectrodynamics.industrial_fuse": "Fusível industrial de cartucho (100 A)",
-  "ied.grid.help.industrial_fuse": "Fusível de jogo de 100 A sem rearme. O aquecimento por efeito Joule se acumula e dissipa com o tempo. Substitua o fusível fundido com o circuito desligado. Valores nominais fictícios."
+  "ied.grid.help.industrial_fuse": "Fusível de jogo de 100 A sem rearme. O aquecimento por efeito Joule se acumula e dissipa com o tempo. Substitua o fusível fundido com o circuito desligado. Valores nominais fictícios.",
+  "block.industrialelectrodynamics.three_phase_star_board": "Borne de ligação estrela",
+  "block.industrialelectrodynamics.three_phase_delta_board": "Borne de ligação triângulo"
 }

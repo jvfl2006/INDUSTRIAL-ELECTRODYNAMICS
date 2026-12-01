@@ -19,6 +19,7 @@ final class PhaseScreen extends Screen{
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
  @Override protected void init(){
   x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();apply=null;option=null;
+  if(data.getBoolean("board")){addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   addRenderableWidget(Button.builder(Component.literal(diagnosticsPage?"Settings":"Diagnostics"),b->{diagnosticsPage=!diagnosticsPage;init();}).bounds(x+225,y+3,94,18).build());
   if(diagnosticsPage){addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   if(!line())option=addRenderableWidget(Button.builder(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")),b->{if(source())reverse=!reverse;else phaseGuard=!phaseGuard;b.setMessage(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")));}).bounds(x+166,y+143,153,17).build());
@@ -33,6 +34,7 @@ final class PhaseScreen extends Screen{
  private void txt(GuiGraphics g,String t,int a,int b,int c){g.drawString(font,t,x+a,y+b,c,false);}
  @Override public void render(GuiGraphics g,int mx,int my,float pt){
    renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff829198);g.fill(x,y,x+W,y+H,0xff29363a);g.fill(x+2,y+2,x+W-2,y+24,0xff41515a);txt(g,title.getString(),10,8,0xffecede0);
+   if(data.getBoolean("board")){renderBoard(g);super.render(g,mx,my,pt);return;}
    if(diagnosticsPage){renderDiagnostics(g);super.render(g,mx,my,pt);return;}
    var phases=data.getList("phases",10);int[] color={0xffdb816b,0xffdbc071,0xff86acd9};
    for(int j=0;j<3;j++){int row=31+j*33;g.fill(x+10,y+row,x+320,y+row+30,0xff152228);txt(g,""+(char)('A'+j),17,row+10,color[j]);var r=phases.getCompound(j);txt(g,r.getBoolean("measured")?String.format(Locale.ROOT,"%.2f V  |  %.3f A  |  %.2f W",r.getDouble("vrms"),r.getDouble("irms"),r.getDouble("watts")):"No solved measurement",36,row+10,0xffb5dfc4);}
@@ -40,6 +42,18 @@ final class PhaseScreen extends Screen{
    txt(g,line()?(data.getBoolean("wired")?"Disconnect to configure pi section":"R-L series / C shunts to neutral"):data.getBoolean("tripped")?"TRIPPED":data.getBoolean("live")?"LIVE":data.getBoolean("enabled")?"REQUESTED / PENDING":"OFF",11,144,data.getBoolean("tripped")?0xffff8470:0xffc1d7c8);
    int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%2)*156,164+(j/2)*29,0xffc0b8a6);j++;}
    super.render(g,mx,my,pt);
+ }
+ private void renderBoard(GuiGraphics g){
+   boolean delta=data.getString("device").equals("three_phase_delta_board");
+   txt(g,delta?"DELTA / 3-wire":"STAR / 3 or 4-wire",11,34,0xffb5dfc4);
+   txt(g,"External windings: U1-U2, V1-V2, W1-W2",11,50,0xffc0b8a6);
+   g.fill(x+10,y+65,x+320,y+174,0xff101e23);
+   String[] starts={"A / U1","B / V1","C / W1"},ends={"U2","V2","W2"};
+   int[] col={0xffdb816b,0xffdbc071,0xff86acd9};
+   for(int j=0;j<3;j++){int xx=52+90*j;txt(g,starts[j],xx-17,72,col[j]);g.fill(x+xx,y+87,x+xx+2,y+99,col[j]);g.fill(x+xx-8,y+99,x+xx+10,y+122,0xff9ca6a2);g.fill(x+xx-5,y+102,x+xx+7,y+119,0xff101e23);g.fill(x+xx,y+122,x+xx+2,y+138,col[j]);txt(g,ends[j],xx-6,141,col[j]);}
+   txt(g,delta?"Internal links: U2-B, V2-C, W2-A":"Internal links: U2-N, V2-N, W2-N",11,183,0xffb5dfc4);
+   txt(g,delta?"N is isolated.":"N may be connected or left floating.",11,197,0xffc0b8a6);
+   txt(g,"Fixed wiring board; no live changeover.",11,211,0xffc0b8a6);
  }
  private void renderDiagnostics(GuiGraphics g){
    if(!data.getBoolean("lineMeasured")){txt(g,"Awaiting synchronized solver samples",11,35,0xffc0b8a6);return;}

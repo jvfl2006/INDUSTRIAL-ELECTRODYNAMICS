@@ -169,5 +169,7 @@
   "block.industrialelectrodynamics.three_phase_line": "Three-phase RLC pi line section",
   "block.industrialelectrodynamics.three_phase_breaker": "Ganged three-phase breaker",
   "block.industrialelectrodynamics.industrial_fuse": "Industrial cartridge fuse (100 A)",
-  "ied.grid.help.industrial_fuse": "A non-resettable 100 A game fuse. Joule heating accumulates with current and cools over time. A melted fuse must be replaced; disconnect power before servicing. Game ratings only."
+  "ied.grid.help.industrial_fuse": "A non-resettable 100 A game fuse. Joule heating accumulates with current and cools over time. A melted fuse must be replaced; disconnect power before servicing. Game ratings only.",
+  "block.industrialelectrodynamics.three_phase_star_board": "Star winding connection board",
+  "block.industrialelectrodynamics.three_phase_delta_board": "Delta winding connection board"
 }

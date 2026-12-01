@@ -21,6 +21,7 @@ public final class PhaseBlock extends HorizontalElectricBlock implements IBE<Pha
  void initializeTerminals(){
    TerminalBoundingBox[] t=new TerminalBoundingBox[kind.count];int[] color={0xbd6650,0xd7b958,0x6f96c3,0x999a8c};String[] phases={"A","B","C","N"};
    for(int j=0;j<t.length;j++){int x=2+4*(j%4),z=j<4?3:13;
+     if(kind.board()){String[] names={"A / U1","B / V1","C / W1","N (star only)","U2","V2","W2"};t[j]=new TerminalBoundingBox(Component.literal(names[j]),x-1.5,12,z-1.5,x+1.5,16,z+1.5).withColor(color[j%4]);continue;}
      t[j]=new TerminalBoundingBox(Component.literal((kind==PhaseKind.SOURCE?"":j<4?"IN ":"OUT ")+phases[j%4]),x-1.5,12,z-1.5,x+1.5,16,z+1.5).withColor(color[j%4]);}
    setTerminalCollection(horizontalNorthTerminals(this,t,box(0,0,0,16,12,16)));
  }
