@@ -44,10 +44,6 @@ tasks.register('generateAtelier') {
             def f=new File(output,"assets/${ns}/textures/block/atelier/${mat}.png");f.parentFile.mkdirs();ImageIO.write(im,'png',f)
         }
         def add={List m,List a,List b,String mat->m.add([a,b,mat])}
-        def ring={List m,double x,double y,double z,double w,double h,double d,double t,String mat->
-            add(m,[x,y,z],[x+w,y+h,z+t],mat);add(m,[x,y,z+d-t],[x+w,y+h,z+d],mat)
-            add(m,[x,y,z+t],[x+t,y+h,z+d-t],mat);add(m,[x+w-t,y,z+t],[x+w,y+h,z+d-t],mat)
-        }
         // The winding encloses an actual continuous core.
         add(models.module_winding,[4,0,4],[12,16,12],'laminated')
         models.module_secondary_winding=models.module_winding.collect{e->[e[0],e[1],e[2]=='copper'?'bronze':e[2]]}
@@ -65,9 +61,8 @@ tasks.register('generateAtelier') {
         }}
         models.transformer_controller=m
         models.module_base=[[[0,0,0],[16,1.4,16],'iron'],[[0,1.4,1],[16,3,3],'steel'],[[0,1.4,13],[16,3,15],'steel'],[[2,1.4,3],[4,2.5,13],'edge'],[[12,1.4,3],[14,2.5,13],'edge']]
-        m=[];ring(m,0,0,0,16,16,16,3,'green')
+        m=[]
         // Bored stator sections connect axially; open hollow center, exposed copper and cooling fins.
-        m.clear()
         add(m,[0,2,2],[16,5,14],'green');add(m,[0,11,2],[16,14,14],'green')
         add(m,[0,5,2],[16,11,5],'green');add(m,[0,5,11],[16,11,14],'green')
         for(int i=0;i<7;i++){
