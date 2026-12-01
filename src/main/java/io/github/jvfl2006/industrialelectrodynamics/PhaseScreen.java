@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 final class PhaseScreen extends Screen{
- private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private Button apply,option;private boolean diagnosticsPage,reverse,phaseGuard;private final Map<String,EditBox> fields=new LinkedHashMap<>();
+ private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private Button apply,option;private boolean diagnosticsPage,phasorPage,reverse,phaseGuard;private final Map<String,EditBox> fields=new LinkedHashMap<>();
  private static final int W=330,H=256;
  private PhaseScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));pos=p;data=d;reverse=d.getBoolean("reverse");phaseGuard=d.getBoolean("phaseGuard");}
  static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new PhaseScreen(m.pos(),m.data()));else if(mc.screen instanceof PhaseScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.refresh();}}
@@ -21,7 +21,7 @@ final class PhaseScreen extends Screen{
   x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();apply=null;option=null;
   if(data.getBoolean("board")){addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   addRenderableWidget(Button.builder(Component.literal(diagnosticsPage?"Settings":"Diagnostics"),b->{diagnosticsPage=!diagnosticsPage;init();}).bounds(x+225,y+3,94,18).build());
-  if(diagnosticsPage){addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
+  if(diagnosticsPage){addRenderableWidget(Button.builder(Component.literal(phasorPage?"Waveform":"Phasors"),b->{phasorPage=!phasorPage;init();}).bounds(x+11,y+229,90,19).build());addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   if(!line())option=addRenderableWidget(Button.builder(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")),b->{if(source())reverse=!reverse;else phaseGuard=!phaseGuard;b.setMessage(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")));}).bounds(x+166,y+143,153,17).build());
   String[] keys=line()?new String[]{"length","rp","lp","cp"}:source()?new String[]{"volts","hz","resistance","trip"}:new String[]{"trip"};
   for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%2)*156,y+175+(i/2)*29,146,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
@@ -52,8 +52,24 @@ final class PhaseScreen extends Screen{
    int[] col={0xffdb816b,0xffdbc071,0xff86acd9};
    for(int j=0;j<3;j++){int xx=52+90*j;txt(g,starts[j],xx-17,72,col[j]);g.fill(x+xx,y+87,x+xx+2,y+99,col[j]);g.fill(x+xx-8,y+99,x+xx+10,y+122,0xff9ca6a2);g.fill(x+xx-5,y+102,x+xx+7,y+119,0xff101e23);g.fill(x+xx,y+122,x+xx+2,y+138,col[j]);txt(g,ends[j],xx-6,141,col[j]);}
    txt(g,delta?"Internal links: U2-B, V2-C, W2-A":"Internal links: U2-N, V2-N, W2-N",11,183,0xffb5dfc4);
-   txt(g,delta?"N is isolated.":"N may be connected or left floating.",11,197,0xffc0b8a6);
+   txt(g,delta?"No neutral terminal.":"N may be connected or left floating.",11,197,0xffc0b8a6);
    txt(g,"Fixed wiring board; no live changeover.",11,211,0xffc0b8a6);
+ }
+ private void renderPhasors(GuiGraphics g){
+   g.fill(x+10,y+92,x+320,y+213,0xff101e23);
+   if(!data.getBoolean("phasors")){txt(g,"Fundamental phasor unavailable",20,108,0xffc0b8a6);return;}
+   int cx=96,cy=152;
+   g.fill(x+cx-54,y+cy,x+cx+55,y+cy+1,0xff40504f);g.fill(x+cx,y+cy-54,x+cx+1,y+cy+55,0xff40504f);
+   double[] magnitude={data.getDouble("phasorA"),data.getDouble("phasorB"),data.getDouble("phasorC")};
+   double[] angle={0,data.getDouble("angleB"),data.getDouble("angleC")};int[] col={0xffdb816b,0xffdbc071,0xff86acd9};
+   double max=Math.max(.01,Math.max(magnitude[0],Math.max(magnitude[1],magnitude[2])));
+   for(int j=0;j<3;j++){
+      double theta=Math.toRadians(angle[j]);int dx=(int)Math.round(51*magnitude[j]/max*Math.cos(theta)),dy=(int)Math.round(-51*magnitude[j]/max*Math.sin(theta));
+      int steps=Math.max(1,Math.max(Math.abs(dx),Math.abs(dy)));
+      for(int m=0;m<=steps;m++){int px=cx+dx*m/steps,py=cy+dy*m/steps;g.fill(x+px,y+py,x+px+2,y+py+2,col[j]);}
+      txt(g,String.format(Locale.ROOT,"%c  %.2f V  %.1f deg",'A'+j,magnitude[j],angle[j]),164,117+j*23,col[j]);
+   }
+   txt(g,String.format(Locale.ROOT,"Fundamental estimate %.2f Hz",data.getDouble("phasorHz")),11,216,0xffc0b8a6);
  }
  private void renderDiagnostics(GuiGraphics g){
    if(!data.getBoolean("lineMeasured")){txt(g,"Awaiting synchronized solver samples",11,35,0xffc0b8a6);return;}
@@ -61,6 +77,7 @@ final class PhaseScreen extends Screen{
    txt(g,String.format(Locale.ROOT,"Total %.2f W | %.2f VA (sum) | PF %.3f",data.getDouble("totalW"),data.getDouble("totalVA"),data.getDouble("totalPF")),11,48,0xffb5dfc4);
    txt(g,String.format(Locale.ROOT,"Neutral %.3f A | Line unbalance %.2f%%",data.getDouble("neutral"),data.getDouble("unbalance")),11,62,0xffb5dfc4);
    txt(g,"Sequence: "+data.getString("sequence")+(data.getBoolean("phaseLoss")?" | PHASE LOSS":""),11,76,data.getBoolean("phaseLoss")?0xffff8470:0xffb5dfc4);
+   if(phasorPage){renderPhasors(g);return;}
    g.fill(x+10,y+92,x+320,y+213,0xff101e23);
    for(int j=1;j<6;j++)g.fill(x+10+j*51,y+92,x+11+j*51,y+213,0xff243c3b);
    for(int j=1;j<4;j++)g.fill(x+10,y+92+j*30,x+320,y+93+j*30,0xff243c3b);

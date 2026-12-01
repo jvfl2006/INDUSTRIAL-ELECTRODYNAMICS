@@ -6,7 +6,7 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class ThreePhaseDiagnostics {
     public record Reading(double a,double b,double c,double ab,double bc,double ca,
                           double neutral,double watts,double va,double pf,double unbalance,
-                          String sequence,boolean phaseLoss,double[] traceA,double[] traceB,double[] traceC){}
+                          String sequence,boolean phaseLoss,PhasePhasors.Reading phasors,double[] traceA,double[] traceB,double[] traceC){}
     private double elapsed,a2,b2,c2,ab2,bc2,ca2,ia2,ib2,ic2,n2,p;
     private double lastX,lastY,area,absArea;
     private boolean previous;
@@ -32,8 +32,9 @@ public final class ThreePhaseDiagnostics {
         boolean loss=max>=1&&(min<.3*max||Math.min(abr,Math.min(bcr,car))<.3*Math.max(abr,Math.max(bcr,car)));
         String seq=mean<1||loss||absArea<1e-6||Math.abs(area)<.7*absArea?"UNKNOWN":area>0?"ABC":"ACB";
         double watts=p/elapsed,va=(ar*Math.sqrt(ia2/elapsed)+br*Math.sqrt(ib2/elapsed)+cr*Math.sqrt(ic2/elapsed));
+        double[] ta=trace(0),tb=trace(1),tc=trace(2);
         var result=new Reading(ar,br,cr,abr,bcr,car,Math.sqrt(n2/elapsed),watts,va,
-            va>1e-9?Math.max(-1,Math.min(1,watts/va)):0,unbalance,seq,loss,trace(0),trace(1),trace(2));
+            va>1e-9?Math.max(-1,Math.min(1,watts/va)):0,unbalance,seq,loss,PhasePhasors.estimate(ta,tb,tc,dt),ta,tb,tc);
         elapsed=a2=b2=c2=ab2=bc2=ca2=ia2=ib2=ic2=n2=p=area=absArea=0;previous=false;
         return result;
     }

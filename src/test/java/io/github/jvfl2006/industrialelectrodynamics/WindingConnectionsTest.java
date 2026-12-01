@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class WindingConnectionsTest {
     private double[] solve(boolean delta,boolean floating,boolean unbalanced) {
         var net=new ElectricalNetwork(true);
-        var n=new FloatingNode[7];for(int j=0;j<7;j++){n[j]=new FloatingNode();net.addNode(n[j]);}
+        var n=new FloatingNode[7];for(int j=0;j<7;j++){if(delta&&j==3)continue;n[j]=new FloatingNode();net.addNode(n[j]);}
         var neutral=new FloatingNode();net.addNode(neutral);
         var ac=new VoltageSourceCoupling[3];var loads=new ElectricWire[3];
         for(int j=0;j<3;j++){
@@ -31,9 +31,10 @@ class WindingConnectionsTest {
         for(int j=0;j<4;j++)sum[j]=Math.sqrt(sum[j]);return sum;
     }
     @Test void balancedStarAndDelta(){
+        var star=solve(false,false,false);var delta=solve(true,true,false);
         for(int j=0;j<3;j++){
-            assertEquals(220,solve(false,false,false)[j],.02);
-            assertEquals(220*Math.sqrt(3),solve(true,true,false)[j],.02);
+            assertEquals(220,star[j],.02);
+            assertEquals(220*Math.sqrt(3),delta[j],.02);
         }
     }
     @Test void unbalancedStarNeutralAndFloatingStar(){
