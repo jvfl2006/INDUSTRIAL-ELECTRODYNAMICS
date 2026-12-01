@@ -186,5 +186,14 @@
   "block.industrialelectrodynamics.voltage_protection_relay": "Voltage protection relay",
   "block.industrialelectrodynamics.thermal_overload_relay": "Thermal overload relay",
   "block.industrialelectrodynamics.phase_monitor_relay": "Phase monitoring relay",
-  "block.industrialelectrodynamics.surge_protection_device": "Surge protection device"
+  "block.industrialelectrodynamics.surge_protection_device": "Surge protection device",
+  "block.industrialelectrodynamics.tesla_controller": "Tesla Controller",
+  "block.industrialelectrodynamics.tesla_base": "Tesla Base",
+  "block.industrialelectrodynamics.tesla_primary": "Tesla Primary Section",
+  "block.industrialelectrodynamics.tesla_secondary": "Tesla Secondary Section",
+  "block.industrialelectrodynamics.tesla_top": "Tesla Top Load",
+  "item.industrialelectrodynamics.faraday_helmet": "Faraday Helmet",
+  "item.industrialelectrodynamics.faraday_jacket": "Faraday Jacket",
+  "item.industrialelectrodynamics.faraday_leggings": "Faraday Leggings",
+  "item.industrialelectrodynamics.faraday_boots": "Faraday Boots"
 }

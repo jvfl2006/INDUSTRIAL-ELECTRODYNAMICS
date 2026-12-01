@@ -112,6 +112,17 @@ public final class LabRegistry {
     public static final RegistryObject<BlockEntityType<ProtectionEntity>> PROTECTION_ENTITY=ENTITIES.register("protection_device",()->BlockEntityType.Builder.of(ProtectionEntity::new,PROTECTIONS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static final java.util.Map<CabinetLayout,RegistryObject<IndustrialCabinetSection>> CABINET_SECTIONS=new java.util.EnumMap<>(CabinetLayout.class);
     static {for(var k:CabinetLayout.values())CABINET_SECTIONS.put(k,BLOCKS.register(k.id+"_industrial_section",()->new IndustrialCabinetSection(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));}
+    public static final RegistryObject<TeslaBlock> TESLA=BLOCKS.register("tesla_controller",()->new TeslaBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<TeslaEntity>> TESLA_ENTITY=ENTITIES.register("tesla_controller",()->BlockEntityType.Builder.of(TeslaEntity::new,TESLA.get()).build(null));
+    static final java.util.Map<TeslaModuleBlock.Role,RegistryObject<TeslaModuleBlock>> TESLA_MODULES=new java.util.EnumMap<>(TeslaModuleBlock.Role.class);
+    static {
+      GRID_ITEMS.put("tesla_controller",ITEMS.register("tesla_controller",()->new BlockItem(TESLA.get(),new Item.Properties())));
+      for(var role:TeslaModuleBlock.Role.values()){
+        String id="tesla_"+role.name().toLowerCase(java.util.Locale.ROOT);
+        TESLA_MODULES.put(role,BLOCKS.register(id,()->new TeslaModuleBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),role)));
+        GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TESLA_MODULES.get(role).get(),new Item.Properties())));
+      }
+    }
     public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
        .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
        .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(FARADAY_HELMET.get());out.accept(FARADAY_JACKET.get());out.accept(FARADAY_LEGGINGS.get());out.accept(FARADAY_BOOTS.get());out.accept(PROTECTION_LINK.get());}).build());

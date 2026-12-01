@@ -186,5 +186,14 @@
   "block.industrialelectrodynamics.voltage_protection_relay": "Relé de proteção de tensão",
   "block.industrialelectrodynamics.thermal_overload_relay": "Relé térmico de sobrecarga",
   "block.industrialelectrodynamics.phase_monitor_relay": "Relé de monitoramento de fases",
-  "block.industrialelectrodynamics.surge_protection_device": "Dispositivo de proteção contra surtos (DPS)"
+  "block.industrialelectrodynamics.surge_protection_device": "Dispositivo de proteção contra surtos (DPS)",
+  "block.industrialelectrodynamics.tesla_controller": "Controlador Tesla",
+  "block.industrialelectrodynamics.tesla_base": "Base Tesla",
+  "block.industrialelectrodynamics.tesla_primary": "Seção primária Tesla",
+  "block.industrialelectrodynamics.tesla_secondary": "Seção secundária Tesla",
+  "block.industrialelectrodynamics.tesla_top": "Terminal superior Tesla",
+  "item.industrialelectrodynamics.faraday_helmet": "Capacete de Faraday",
+  "item.industrialelectrodynamics.faraday_jacket": "Jaqueta de Faraday",
+  "item.industrialelectrodynamics.faraday_leggings": "Calças de Faraday",
+  "item.industrialelectrodynamics.faraday_boots": "Botas de Faraday"
 }
