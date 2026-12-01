@@ -1,4 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -6,48 +7,154 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
-final class SupervisorScreen extends Screen{
- private final BlockPos pos;private CompoundTag data;private int x,y,ticks,page;private EditBox p,s;private Button apply,choose;
- private static final int W=334,H=260;
- private SupervisorScreen(BlockPos p,CompoundTag d){super(Component.literal("IED | Magnetic circuit supervisor"));pos=p;data=d;}
- static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new SupervisorScreen(m.pos(),m.data()));else if(mc.screen instanceof SupervisorScreen sc&&sc.pos.equals(m.pos())){sc.data=m.data();sc.refresh();}}
- @Override public boolean isPauseScreen(){return false;}
- @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
- @Override protected void init(){
-  x=(width-W)/2;y=(height-H)/2;clearWidgets();
-  p=new EditBox(font,x+12,y+193,56,18,Component.literal("P turns"));p.setValue(""+data.getInt("p"));addRenderableWidget(p);
-  s=new EditBox(font,x+80,y+193,56,18,Component.literal("S turns"));s.setValue(""+data.getInt("s"));addRenderableWidget(s);
-  apply=addRenderableWidget(Button.builder(Component.translatable("ied.tx.apply"),b->apply()).bounds(x+148,y+193,104,18).build());
-  addRenderableWidget(Button.builder(Component.literal("<"),b->page=Math.max(0,page-1)).bounds(x+258,y+151,28,18).build());
-  addRenderableWidget(Button.builder(Component.literal(">"),b->page=Math.min(3,page+1)).bounds(x+290,y+151,28,18).build());
-  choose=addRenderableWidget(Button.builder(Component.literal("Select core / Auto"),b->select()).bounds(x+12,y+216,140,18).build());
-  addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+258,y+193,64,18).build());refresh();
- }
- private void refresh(){if(apply==null)return;boolean ok=data.getBoolean("editable")&&!data.getBoolean("wired");p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
- private void select(){
-   var choices=data.getList("choices",10);if(choices.isEmpty())return;int index=-1;
-   if(data.contains("selected"))for(int i=0;i<choices.size();i++)if(choices.getCompound(i).getLong("root")==data.getLong("selected"))index=i;
-   var n=new CompoundTag();n.putBoolean("select",true);if(index+1>=choices.size())n.putBoolean("auto",true);else n.putLong("root",choices.getCompound(index+1).getLong("root"));LabNetwork.request(pos,true,n);
- }
- private void apply(){try{var n=new CompoundTag();n.putDouble("p",Double.parseDouble(p.getValue()));n.putDouble("s",Double.parseDouble(s.getValue()));LabNetwork.request(pos,true,n);}catch(NumberFormatException ignored){}}
- private void txt(GuiGraphics g,String s,int xx,int yy,int c){g.drawString(font,s,x+xx,y+yy,c,false);}
- @Override public void render(GuiGraphics g,int mx,int my,float pt){
-  renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff7c8c8e);g.fill(x,y,x+W,y+H,0xff29363a);g.fill(x+2,y+2,x+W-2,y+24,0xff405259);
-  txt(g,title.getString(),10,8,0xffe4e4d8);
-  boolean ok=data.getBoolean("formed");int yy=30;for(var l:font.split(Component.literal(data.getString("diagnosis")),310)){g.drawString(font,l,x+10,y+yy,ok?0xff9ad7ae:0xffe3ac66,false);yy+=10;}
-  g.fill(x+10,y+57,x+324,y+147,0xff142025);txt(g,"COIL / DOT     N        V RMS        A RMS",16,62,0xffb7c6c9);
-  var list=data.getList("coils",10);int start=Math.min(page*4,Math.max(0,((list.size()-1)/4)*4));for(int i=start;i<Math.min(start+4,list.size());i++){var c=list.getCompound(i);int row=76+(i-start)*17;int color=c.getBoolean("secondary")?0xffd0aa63:0xffd08a53;
-    txt(g,"#"+(i+1)+" "+(c.getInt("sign")>0?"+":"-")+" "+c.getInt("turns")+" / "+c.getInt("sections")+"b",16,row,color);
-    txt(g,c.getBoolean("measured")?String.format(Locale.ROOT,"%9.2f       %8.3f",c.getDouble("vrms"),c.getDouble("irms")):"--              --",133,row,0xff9ad7ae);
-  }
-  txt(g,"Phi "+String.format(Locale.ROOT,"%.5f Wb",data.getDouble("flux"))+" | "+String.format(Locale.ROOT,"%.2f J",data.getDouble("energy")),12,154,0xffdce6e3);
-  if(data.getBoolean("saturated"))txt(g,"SATURATION",12,167,0xffff8364);
-  txt(g,"P turns",12,181,0xffc2b1a0);txt(g,"S turns",80,181,0xffc2b1a0);
-  txt(g,"Nearby: "+data.getList("choices",10).size()+" | "+(data.contains("selected")?"Pinned":"Auto"),160,221,0xffb7c6c9);
-  txt(g,"Disconnect wires before changing winding geometry.",12,243,0xffb7c6c9);
-  super.render(g,mx,my,pt);
- }
+/** Modular supervisor using the compact TX panel's visual vocabulary.
+ * All engineering readings are server snapshots, never simulated in the UI. */
+final class SupervisorScreen extends Screen {
+    private static final int W=316,H=228,INK=0xffe2d9c4,DIM=0xffa3b3b5,COPPER=0xffbf7844,BRONZE=0xffdbb663,GREEN=0xff9cdeb1,WARN=0xffe8b16d;
+    private final BlockPos pos;
+    private CompoundTag data;
+    private int x,y,tab,ticks,page;
+    private boolean flux=true;
+    private EditBox p,s,v,f;
+    private Button apply,choose,prev,next;
+    private String error="";
+    private String pDraft,sDraft,vDraft="24",fDraft="60";
+    private SupervisorScreen(BlockPos p,CompoundTag d){
+        super(Component.literal("TRANSFORMER / MODULAR TX"));pos=p;data=d;
+        pDraft=Integer.toString(d.getInt("p"));sDraft=Integer.toString(d.getInt("s"));
+    }
+    static void receive(LabNetwork.Panel m){
+        var mc=Minecraft.getInstance();
+        if(m.open())mc.setScreen(new SupervisorScreen(m.pos(),m.data()));
+        else if(mc.screen instanceof SupervisorScreen sc&&sc.pos.equals(m.pos())){
+            int oldP=sc.data.getInt("p"),oldS=sc.data.getInt("s");
+            sc.data=m.data();
+            if(oldP!=sc.data.getInt("p")||oldS!=sc.data.getInt("s")){
+                sc.pDraft=Integer.toString(sc.data.getInt("p"));sc.sDraft=Integer.toString(sc.data.getInt("s"));
+                if(sc.p!=null)sc.p.setValue(sc.pDraft);if(sc.s!=null)sc.s.setValue(sc.sDraft);
+            }
+            sc.refresh();
+        }
+    }
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
+    private static Component tr(String k){return Component.translatable("ied.tx."+k);}
+    private void saveDraft(){if(p!=null){pDraft=p.getValue();sDraft=s.getValue();vDraft=v.getValue();fDraft=f.getValue();}}
+    @Override protected void init(){
+        x=(width-W)/2;y=(height-H)/2;clearWidgets();p=s=v=f=null;apply=choose=prev=next=null;
+        String[] tabs={"construction","operation","diagnostic","help"};
+        for(int j=0;j<4;j++){int k=j;addRenderableWidget(Button.builder(tr(tabs[j]),b->{saveDraft();tab=k;init();}).bounds(x+7+j*76,y+26,74,19).build()).active=j!=tab;}
+        if(tab==0){
+            p=edit(12,145,64,pDraft);s=edit(86,145,64,sDraft);v=edit(169,145,63,vDraft);f=edit(242,145,62,fDraft);
+            apply=addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+199,91,20).build());
+            choose=addRenderableWidget(Button.builder(Component.literal("Select core"),b->select()).bounds(x+107,y+199,96,20).build());
+            addRenderableWidget(Button.builder(tr("flux"),b->flux=!flux).bounds(x+207,y+199,97,20).build());
+        }else{
+            if(tab==1){
+                prev=addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);refresh();}).bounds(x+12,y+199,26,19).build());
+                next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refresh();}).bounds(x+42,y+199,26,19).build());
+            }
+            addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+238,y+199,66,19).build());
+        }
+        refresh();
+    }
+    private EditBox edit(int a,int b,int w,String n){var e=new EditBox(font,x+a,y+b,w,18,Component.empty());e.setMaxLength(12);e.setValue(n);e.setTextColor(GREEN);return addRenderableWidget(e);}
+    private ListTag coils(){return data.getList("coils",10);}
+    private boolean editable(){return data.getBoolean("editable")&&!data.getBoolean("wired")&&data.getDouble("energy")<=1e-4;}
+    private void refresh(){
+        boolean ok=editable();if(apply!=null){p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
+        int pages=Math.max(1,(coils().size()+1)/2);page=Math.min(page,pages-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages;}
+    }
+    private void select(){
+        var choices=data.getList("choices",10);if(choices.isEmpty())return;int index=-1;
+        if(data.contains("selected"))for(int i=0;i<choices.size();i++)if(choices.getCompound(i).getLong("root")==data.getLong("selected"))index=i;
+        var n=new CompoundTag();n.putBoolean("select",true);if(index+1>=choices.size())n.putBoolean("auto",true);else n.putLong("root",choices.getCompound(index+1).getLong("root"));LabNetwork.request(pos,true,n);
+    }
+    private static double val(EditBox e,double d){try{double a=Double.parseDouble(e.getValue().replace(',','.'));return Double.isFinite(a)?a:d;}catch(Exception ex){return d;}}
+    private int capacity(boolean secondary){int max=800;var list=coils();for(int i=0;i<list.size();i++){var c=list.getCompound(i);if(c.getBoolean("secondary")==secondary)max=Math.min(max,c.getInt("capacity"));}return max;}
+    private void apply(){
+        double a=val(p,-1),b=val(s,-1);
+        if(a<10||b<10||a>capacity(false)||b>capacity(true)||a!=(int)a||b!=(int)b){error="Turns: 10 to "+capacity(false)+" / "+capacity(true);return;}
+        var n=new CompoundTag();n.putDouble("p",a);n.putDouble("s",b);LabNetwork.request(pos,true,n);error="";
+    }
+    private void draw(GuiGraphics g,String s,int a,int b,int c){g.drawString(font,s,x+a,y+b,c,false);}
+    private void text(GuiGraphics g,String k,int a,int b,int c){draw(g,tr(k).getString(),a,b,c);}
+    private void plate(GuiGraphics g,int a,int b,int w,int h,int bg){g.fill(x+a-1,y+b-1,x+a+w+1,y+b+h+1,0xff6a7476);g.fill(x+a,y+b,x+a+w,y+b+h,bg);g.fill(x+a,y+b,x+a+w,y+b+1,0xff9aa4a2);}
+    private int wrap(GuiGraphics g,String s,int a,int b,int w,int c){for(var line:font.split(Component.literal(s),w)){g.drawString(font,line,x+a,y+b,c,false);b+=11;}return b;}
+    private String fmt(double n){return Double.isFinite(n)?String.format(Locale.ROOT,"%.3f",n):"--";}
+    private String num(CompoundTag c,String key,String unit){return c.getBoolean("measured")&&c.contains(key)?fmt(c.getDouble(key))+" "+unit:"-- "+unit;}
+    private static int coord(CompoundTag c,int axis){return c.getInt(axis==0?"x":axis==1?"y":"z");}
+    private void diagram(GuiGraphics g,int np,int ns){
+        plate(g,12,51,292,74,0xff10191d);
+        var path=data.getList("path",10);
+        if(path.isEmpty()){draw(g,"No closed magnetic path",24,81,WARN);return;}
+        int[] lo={0,0,0},hi={0,0,0};
+        for(int i=0;i<path.size();i++)for(int a=0;a<3;a++){int q=coord(path.getCompound(i),a);lo[a]=Math.min(lo[a],q);hi[a]=Math.max(hi[a],q);}
+        // Project onto the two widest coordinate axes; prefer vertical Y when possible.
+        Integer[] axes={0,1,2};java.util.Arrays.sort(axes,(a,b)->Integer.compare(hi[b]-lo[b],hi[a]-lo[a]));
+        int u=axes[0],w=axes[1];if(u==1){int a=u;u=w;w=a;}
+        int du=hi[u]-lo[u]+1,dw=hi[w]-lo[w]+1;
+        double scale=Math.min(144.0/du,58.0/dw);
+        int size=Math.max(2,(int)Math.floor(scale));
+        int ox=158-(int)(du*scale/2),oy=88-(int)(dw*scale/2);
+        for(int i=0;i<path.size();i++){
+            var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
+            int type=cell.getInt("type"),color=type==1?COPPER:type==2?BRONZE:0xff607078;
+            g.fill(x+a,y+b,x+a+size,y+b+size,color);
+            if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,type==0?0xff8a999d:0xffefbd80);
+            if(type!=0&&size>=7){int bands=Math.max(2,Math.min(size-1,(type==1?np:ns)/35));for(int k=1;k<bands;k++){int yy=b+k*size/bands;g.fill(x+a,y+yy,x+a+size,y+yy+1,0xff543a2a);}}
+        }
+        if(flux&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
+            int i=(ticks/3)%path.size();var c=path.getCompound(i);int a=ox+(int)((coord(c,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(c,w))*scale);
+            g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
+        }
+        draw(g,"P "+np+" T",19,60,COPPER);draw(g,"S "+ns+" T",19,74,BRONZE);
+        draw(g,path.size()+" cells",241,60,DIM);draw(g,coils().size()+" coils",241,74,DIM);
+        draw(g,"Projection",19,111,DIM);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
+        for(int a:new int[]{4,W-7})for(int b:new int[]{4,H-7}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffafaaa0);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff30393c);}
+        draw(g,"TRANSFORMER / MODULAR TX",12,9,INK);
+        String st=tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")?GREEN:WARN);
+        if(tab==0){
+            int np=(int)Math.max(1,val(p,data.getInt("p"))),ns=(int)Math.max(1,val(s,data.getInt("s")));
+            diagram(g,np,ns);
+            text(g,"primary",12,132,DIM);text(g,"secondary",86,132,DIM);text(g,"refv",169,132,DIM);text(g,"reff",242,132,DIM);
+            draw(g,"Ns/Np "+fmt((double)ns/np)+"   Vs ideal "+fmt(val(v,24)*ns/np)+" V",12,169,INK);
+            draw(g,"Nearby: "+data.getList("choices",10).size()+" | "+(data.contains("selected")?"Pinned":"Auto")+" | "+data.getInt("segments")+" cells",12,181,DIM);
+            if(!error.isEmpty())draw(g,error,12,190,WARN);else if(data.getBoolean("wired"))draw(g,"Disconnect wires to edit turns",12,190,WARN);else if(data.getDouble("energy")>1e-4)draw(g,"Discharge before editing",12,190,WARN);
+        }else if(tab==1){
+            var list=coils();
+            for(int j=0;j<2;j++){
+                int i=page*2+j,a=12+j*150;plate(g,a,52,142,104,0xff101c1a);
+                if(i>=list.size()){draw(g,"No winding",a+7,59,DIM);continue;}
+                var c=list.getCompound(i);int color=c.getBoolean("secondary")?BRONZE:COPPER;
+                draw(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-"),a+7,59,color);
+                draw(g,num(c,"vrms","V RMS"),a+7,76,GREEN);draw(g,num(c,"irms","A RMS"),a+7,90,GREEN);
+                draw(g,num(c,"watts","W signed"),a+7,104,INK);draw(g,num(c,"va","VA"),a+7,118,INK);
+                draw(g,"PF "+num(c,"pf",""),a+7,132,DIM);draw(g,num(c,"hz","Hz"),a+7,144,DIM);
+            }
+            draw(g,"Phi "+String.format(Locale.ROOT,"%.6f",data.getDouble("flux"))+" Wb   Em "+fmt(data.getDouble("energy"))+" J",12,165,INK);
+            draw(g,"Signed power: positive into winding",12,178,DIM);
+            draw(g,"Core saturation: "+(data.getBoolean("saturated")?"detected":"not indicated"),12,189,data.getBoolean("saturated")?WARN:DIM);
+            draw(g,"Page "+(page+1)+"/"+Math.max(1,(list.size()+1)/2),78,204,DIM);
+        }else if(tab==2){
+            int yy=wrap(g,data.getString("diagnosis"),12,56,292,data.getBoolean("formed")?GREEN:WARN);
+            yy=wrap(g,"Core cells: "+data.getInt("segments")+" | Nearby cores: "+data.getList("choices",10).size(),12,yy+6,292,INK);
+            yy=wrap(g,"Max turns P / S: "+capacity(false)+" / "+capacity(true),12,yy+5,292,INK);
+            yy=wrap(g,"Wires attached: "+(data.getBoolean("wired")?"yes":"no")+" | Saturation: "+(data.getBoolean("saturated")?"detected":"not indicated"),12,yy+5,292,DIM);
+            wrap(g,"Model: lumped leakage and piecewise magnetic curve. No measured efficiency or steel-grade calibration implied.",12,yy+8,292,DIM);
+        }else{
+            int yy=wrap(g,"Build a closed magnetic path. Place linked winding sections along straight legs in the same direction.",12,56,292,INK);
+            yy=wrap(g,"Place the supervisor within 4 blocks of the core. Select a core when several are nearby.",12,yy+10,292,INK);
+            yy=wrap(g,"Connect only the exposed end pads. DOT marks winding polarity; the supervisor has no power terminals.",12,yy+10,292,INK);
+            wrap(g,"Disconnect and discharge before changing turns or selecting another core. Reference V/Hz are illustrative only.",12,yy+10,292,DIM);
+        }
+        super.render(g,mx,my,pt);
+    }
 }
