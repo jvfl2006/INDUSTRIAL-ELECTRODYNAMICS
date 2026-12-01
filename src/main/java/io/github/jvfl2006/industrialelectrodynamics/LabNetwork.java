@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="7";
+    private static final String VERSION="8";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
@@ -78,7 +78,7 @@ public final class LabNetwork {
                     }else if(be instanceof LabDeviceEntity d)d.configure(t.getDouble("value"),t.getDouble("resistance"));
                     else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
                     else if(be instanceof PhaseEntity phase)phase.configure(t);
-                    else if(be instanceof SupervisorEntity s)s.configure(t.getDouble("p"),t.getDouble("s"));
+                    else if(be instanceof SupervisorEntity s){if(t.getBoolean("select"))s.selectCore(t);else s.configure(t.getDouble("p"),t.getDouble("s"));}
                     else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
                 }catch(IllegalArgumentException e){p.sendSystemMessage(Component.translatable("ied.ui.invalid")); }
             }

@@ -29,7 +29,7 @@ public final class MechanicalRenderers{
    float[] u={t.getU0(),t.getU1(),t.getU1(),t.getU0()},vv={t.getV1(),t.getV1(),t.getV0(),t.getV0()};
    for(int i=0;i<4;i++){float[] a=xyz[i];v.vertex(p.pose(),a[0],a[1],a[2]).color(255,255,255,255).uv(u[i],vv[i]).overlayCoords(overlay).uv2(light).normal(p.normal(),nx,ny,nz).endVertex();}
  }
- private static void cube(PoseStack ps,MultiBufferSource buffers,int light,int overlay,String mat,double X,double Y,double Z,double XX,double YY,double ZZ){
+ static void cube(PoseStack ps,MultiBufferSource buffers,int light,int overlay,String mat,double X,double Y,double Z,double XX,double YY,double ZZ){
    var t=Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"block/atelier/"+mat));
    var v=buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));var p=ps.last();
    float x=(float)(X/16),y=(float)(Y/16),z=(float)(Z/16),a=(float)(XX/16),b=(float)(YY/16),c=(float)(ZZ/16);

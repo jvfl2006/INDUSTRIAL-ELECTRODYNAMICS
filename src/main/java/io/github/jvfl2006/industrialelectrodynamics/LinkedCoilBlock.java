@@ -9,6 +9,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,14 +30,28 @@ import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCol
 public final class LinkedCoilBlock extends ElectricBlock implements IBE<LinkedCoilEntity>{
  public static final DirectionProperty AXIS_DIRECTION=BlockStateProperties.FACING;
  public static final IntegerProperty PORT_ROTATION=IntegerProperty.create("port_rotation",0,3);
- private static final int[] DOT={14,1,4,16,7,12}, RETURN={14,9,4,16,15,12}, BODY={1,0,1,15,16,15};
+ public static final BooleanProperty START=BooleanProperty.create("winding_start"), END=BooleanProperty.create("winding_end");
+ static final int[] DOT={14,1,4,16,7,12}, RETURN={14,9,4,16,15,12}, BODY={1,0,1,15,16,15};
  final boolean secondary;
- public LinkedCoilBlock(Properties p,boolean s){super(p);secondary=s;registerDefaultState(defaultBlockState().setValue(AXIS_DIRECTION,Direction.UP).setValue(PORT_ROTATION,0));}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(AXIS_DIRECTION,PORT_ROTATION);}
+ public LinkedCoilBlock(Properties p,boolean s){super(p);secondary=s;registerDefaultState(defaultBlockState().setValue(AXIS_DIRECTION,Direction.UP).setValue(PORT_ROTATION,0).setValue(START,true).setValue(END,true));}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(AXIS_DIRECTION,PORT_ROTATION,START,END);}
  @Override public BlockState getStateForPlacement(BlockPlaceContext c){
    Direction axis=c.getClickedFace(),side=axis.getAxis()==Direction.Axis.Y?c.getHorizontalDirection().getOpposite():Direction.UP;
-   return defaultBlockState().setValue(AXIS_DIRECTION,axis).setValue(PORT_ROTATION,PortGeometry.spinFor(axis,side));
+   var s=defaultBlockState().setValue(AXIS_DIRECTION,axis).setValue(PORT_ROTATION,PortGeometry.spinFor(axis,side));
+   return ends(s,c.getLevel(),c.getClickedPos());
  }
+ static boolean joins(BlockState a,BlockState b){return a.getBlock()==b.getBlock()&&a.getBlock() instanceof LinkedCoilBlock&&a.getValue(AXIS_DIRECTION)==b.getValue(AXIS_DIRECTION);}
+ static BlockState ends(BlockState s,LevelAccessor l,BlockPos p){
+   Direction d=s.getValue(AXIS_DIRECTION);
+   return s.setValue(START,!joins(s,l.getBlockState(p.relative(d.getOpposite())))).setValue(END,!joins(s,l.getBlockState(p.relative(d))));
+ }
+ @Override public BlockState updateShape(BlockState s,Direction d,BlockState other,LevelAccessor l,BlockPos p,BlockPos q){
+   var axis=s.getValue(AXIS_DIRECTION);
+   if(d==axis)return s.setValue(END,!joins(s,other));
+   if(d==axis.getOpposite())return s.setValue(START,!joins(s,other));
+   return s;
+ }
+ static int returnIndex(BlockState s){return s.getValue(START)?1:0;}
  @Override public BlockState rotate(BlockState s,Rotation r){
    Direction axis=s.getValue(AXIS_DIRECTION),side=PortGeometry.side(axis,s.getValue(PORT_ROTATION));
    Direction next=r.rotate(axis);return s.setValue(AXIS_DIRECTION,next).setValue(PORT_ROTATION,PortGeometry.spinFor(next,r.rotate(side)));
@@ -47,9 +63,12 @@ public final class LinkedCoilBlock extends ElectricBlock implements IBE<LinkedCo
  void initializeTerminals(){
    setTerminalCollection(BlockStateTerminalCollection.builder(this)
      .forAllStates(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
-       return new TerminalBoundingBox[]{PortGeometry.terminal("1 / DOT",0xe4b56d,DOT,axis,spin),PortGeometry.terminal("2 / RETURN",0xc47948,RETURN,axis,spin)};})
+       var terminals=new java.util.ArrayList<TerminalBoundingBox>(2);
+       if(s.getValue(START))terminals.add(PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin));
+       if(s.getValue(END))terminals.add(PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin));
+       return terminals.toArray(TerminalBoundingBox[]::new);})
      .withShapeMapper(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
-       return Shapes.or(PortGeometry.shape(BODY,axis,spin),PortGeometry.shape(DOT,axis,spin),PortGeometry.shape(RETURN,axis,spin));}).build());
+       var shape=PortGeometry.shape(BODY,axis,spin);if(s.getValue(START))shape=Shapes.or(shape,PortGeometry.shape(DOT,axis,spin));if(s.getValue(END))shape=Shapes.or(shape,PortGeometry.shape(RETURN,axis,spin));return shape;}).build());
  }
  @Override public boolean accepts(ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
  @Override public Class<LinkedCoilEntity> getBlockEntityClass(){return LinkedCoilEntity.class;}

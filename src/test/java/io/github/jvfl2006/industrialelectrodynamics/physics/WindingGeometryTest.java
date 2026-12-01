@@ -1,0 +1,7 @@
+package io.github.jvfl2006.industrialelectrodynamics.physics;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class WindingGeometryTest{
+ @Test void sectionTurnsPreserveTotal(){int sum=0;for(int i=0;i<3;i++)sum+=WindingGeometry.sectionTurns(701,3,i);assertEquals(701,sum);}
+ @Test void capacityAndVisualFill(){assertEquals(400,WindingGeometry.capacity(1));assertEquals(800,WindingGeometry.capacity(2));assertThrows(IllegalArgumentException.class,()->WindingGeometry.sectionTurns(401,1,0));assertTrue(WindingGeometry.bands(400)>WindingGeometry.bands(10));assertTrue(WindingGeometry.radius(400)>WindingGeometry.radius(10));}
+}

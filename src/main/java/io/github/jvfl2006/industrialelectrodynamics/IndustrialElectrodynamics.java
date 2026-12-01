@@ -20,7 +20,7 @@ public final class IndustrialElectrodynamics {
         LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
-        LOGGER.info("Industrial Electrodynamics 0.4.0-alpha.3: transformer connections");
+        LOGGER.info("Industrial Electrodynamics 0.4.0-alpha.4: continuous windings and automatic core detection");
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
