@@ -53,7 +53,13 @@ public final class LabRegistry {
     public static final java.util.Map<String,RegistryObject<Item>> GRID_ITEMS=new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Block>> TOWER=new java.util.LinkedHashMap<>();
     public static final RegistryObject<Item> HOT_STICK=ITEMS.register("hot_stick",()->new Item(new Item.Properties().stacksTo(1)));
-    public static final RegistryObject<Item> INSULATING_SHIELD=ITEMS.register("insulating_shield",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> INSULATING_SHIELD=ITEMS.register("insulating_shield",()->new Item(new Item.Properties().durability(240)));
+    public static final RegistryObject<Item> INSULATING_GLOVES=ITEMS.register("insulating_gloves",()->new Item(new Item.Properties().durability(240)));
+    public static final RegistryObject<Item> INSULATING_BOOTS=ITEMS.register("insulating_boots",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.BOOTS));
+    public static final RegistryObject<Item> ARC_HELMET=ITEMS.register("arc_helmet",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.HELMET));
+    public static final RegistryObject<Item> ARC_JACKET=ITEMS.register("arc_jacket",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE));
+    public static final RegistryObject<Item> ARC_LEGGINGS=ITEMS.register("arc_leggings",()->new SafetyGear.Armor(net.minecraft.world.item.ArmorItem.Type.LEGGINGS));
+    public static final RegistryObject<Item> PROTECTION_LINK=ITEMS.register("protection_link",()->new ProtectionLinkItem(new Item.Properties().stacksTo(1)));
     static {
         for(GridKind k:GridKind.values()){
             GRID.put(k,BLOCKS.register(k.id,()->new GridBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
@@ -68,9 +74,25 @@ public final class LabRegistry {
     }
     public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final RegistryObject<LinkedCoilBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));
+    public static final RegistryObject<LinkedCoilBlock> LINKED_SECONDARY=BLOCKS.register("linked_secondary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),true));
+    public static final RegistryObject<SupervisorBlock> SUPERVISOR=BLOCKS.register("transformer_supervisor",()->new SupervisorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<LinkedCoilEntity>> COIL_ENTITY=ENTITIES.register("linked_coil",()->BlockEntityType.Builder.of(LinkedCoilEntity::new,LINKED_PRIMARY.get(),LINKED_SECONDARY.get()).build(null));
+    public static final RegistryObject<BlockEntityType<SupervisorEntity>> SUPERVISOR_ENTITY=ENTITIES.register("transformer_supervisor",()->BlockEntityType.Builder.of(SupervisorEntity::new,SUPERVISOR.get()).build(null));
+    static {
+      GRID_ITEMS.put("linked_primary_coil",ITEMS.register("linked_primary_coil",()->new BlockItem(LINKED_PRIMARY.get(),new Item.Properties())));
+      GRID_ITEMS.put("linked_secondary_coil",ITEMS.register("linked_secondary_coil",()->new BlockItem(LINKED_SECONDARY.get(),new Item.Properties())));
+      GRID_ITEMS.put("transformer_supervisor",ITEMS.register("transformer_supervisor",()->new BlockItem(SUPERVISOR.get(),new Item.Properties())));
+    }
+    public static boolean isIndustrialWire(ItemStack s){
+      for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})if(s.is(GRID_ITEMS.get(id).get()))return true;return false;
+    }
+    public static final java.util.Map<PhaseKind,RegistryObject<PhaseBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
+    static {for(var k:PhaseKind.values()){PHASE.put(k,BLOCKS.register(k.id,()->new PhaseBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PHASE.get(k).get(),new Item.Properties())));}}
+    public static final RegistryObject<BlockEntityType<PhaseEntity>> PHASE_ENTITY=ENTITIES.register("three_phase_device",()->BlockEntityType.Builder.of(PhaseEntity::new,PHASE.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
        .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
-       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());}).build());
+       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(PROTECTION_LINK.get());}).build());
     public static final RegistryObject<CreativeModeTab> LAB_TAB = TABS.register("laboratory", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.industrialelectrodynamics.laboratory"))
             .icon(() -> new ItemStack(SOURCE_ITEM.get()))

@@ -5,7 +5,7 @@ public record SourceSettings(boolean enabled, double dc, double rms, double hz, 
                              double resistance, double tripAmps) {
     public static final SourceSettings DEFAULT = new SourceSettings(false, 24, 0, 0, 0, 0.01, 100);
     public SourceSettings {
-        if (!Double.isFinite(dc) || Math.abs(dc) > 10000 || !Double.isFinite(rms) || rms < 0 || rms > 10000
+        if (!Double.isFinite(dc) || Math.abs(dc) > 1000000 || !Double.isFinite(rms) || rms < 0 || rms > 1000000
                 || !Double.isFinite(hz) || hz < 0 || hz > 120 || (rms > 0 && hz <= 0)
                 || !Double.isFinite(phaseDegrees) || Math.abs(phaseDegrees) > 180
                 || !Double.isFinite(resistance) || resistance < 0.001 || resistance > 1000

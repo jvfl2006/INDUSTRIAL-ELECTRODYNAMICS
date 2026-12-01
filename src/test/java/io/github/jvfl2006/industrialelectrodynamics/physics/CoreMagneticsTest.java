@@ -1,0 +1,7 @@
+package io.github.jvfl2006.industrialelectrodynamics.physics;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class CoreMagneticsTest{
+ @Test void kneeContinuousAndPassive(){var c=new CoreMagnetics(2,1,.2);assertEquals(.5,c.current(1),1e-10);assertEquals(-.5,c.current(-1),1e-10);assertEquals(1,c.current(1.1),1e-10);assertEquals(.25,c.energy(1),1e-10);assertEquals(c.energy(-1.1),c.energy(1.1),1e-10);assertTrue(c.energy(1.2)>c.energy(1.1));}
+ @Test void energyDerivative(){var c=CoreMagnetics.forCore(100,20);for(double x:new double[]{.02,.1,.8,-.8})assertEquals(c.current(x),(c.energy(x+1e-6)-c.energy(x-1e-6))/2e-6,1e-4);}
+}

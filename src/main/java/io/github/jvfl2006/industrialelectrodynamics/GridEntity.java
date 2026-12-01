@@ -16,8 +16,13 @@ import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import org.patryk3211.powergrid.electricity.base.IElectric;
+import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 
 /** One pole. Mutable electrical branches are updated only in the solver hook.
  * Ground uses Power Grid's reference node, not a free-energy source.
@@ -25,6 +30,13 @@ import java.util.UUID;
 public final class GridEntity extends ElectricBlockEntity {
  private volatile boolean requested, tripped, groundValid, contact, protectedContact, failed;
  private volatile int contactMask;
+ private volatile boolean grounded,wet,boots,gloves,stepContact,weatherWet;
+ private volatile double stepFactor,contactHz,coronaLoss,potentialPeak;
+ private volatile double[] terminalPeak;
+ private Map<BlockPos,NativeLink> neighbors;
+ private NativeLink gapArc;private Vec3 gapFrom,gapTo;private int gapTicks;
+ private BlockPos pilotTarget;
+ private boolean flashFailure,flashLatched; private volatile int motionFrame; private volatile double bodyEnergy;
  private volatile double limit;
  private volatile double arcEnergy, contactEnergy, lastV,lastI,temperature, stress, totalLoss;
  private volatile boolean arcing, conducting;
@@ -34,6 +46,12 @@ public final class GridEntity extends ElectricBlockEntity {
  private UUID touching;
  public GridEntity(BlockPos p,BlockState s){super(LabRegistry.GRID_ENTITY.get(),p,s);}
  private GridKind kind(){return ((GridBlock)getBlockState().getBlock()).kind;}
+ GridKind gridKind(){return kind();}
+ void linkBreaker(BlockPos pos){pilotTarget=pos.immutable();setChanged();}
+ void remoteTrip(){if(kind().breaker()&&!failed){requested=false;tripped=true;dirty=true;}}
+ private void clearLinks(){if(neighbors!=null){neighbors.values().forEach(NativeLink::close);neighbors.clear();}if(gapArc!=null){gapArc.close();gapArc=null;}}
+ @Override public void paused(){clearLinks();contact=false;contactMask=0;}
+ @Override public void remove(){clearLinks();super.remove();}
  private double limit(){return limit>0?limit:kind().rating;}
  public void toggle(){if(!kind().switching||failed||tripped)return;command(!requested,false,limit());}
  public void command(boolean close,boolean reset,double amps){
@@ -45,7 +63,7 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  @Override public boolean isNoisy(){return false;}
  @Override public void buildCircuit(CircuitBuilder b){
-   var k=kind();b.setTerminalCount(k.terminals);
+   var k=kind();b.setTerminalCount(k.terminals);terminalPeak=new double[k.terminals];
    var a=b.terminalNode(0);var z=k.terminals==1?null:b.terminalNode(1);
    if(k==GridKind.CT||k==GridKind.PT){
       var s1=b.terminalNode(2);var s2=b.terminalNode(3);var internal=b.addInternalNode();
@@ -54,17 +72,16 @@ public final class GridEntity extends ElectricBlockEntity {
       b.add(new TrapezoidalReactiveWire(Kind.INDUCTOR,k==GridKind.CT?.01:20,.02,State.ZERO,internal,z));
       b.couple(k==GridKind.CT?100f:.01f,.005f,internal,z,s1,s2);
       b.add(new AuxiliaryBranch(k==GridKind.CT?1:10000000,s1,s2));
-   } else {
-      b.add(new MainBranch(k.switching||k==GridKind.ARRESTER||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
-   }
-   if(k.exposed()){
-      // The explicit simulated earth reference supplies a return only if the circuit actually has one.
-      // Individual contact branches are electrically passive and normally high-impedance.
-      b.add(new TouchBranch(a,1));
-      if(z!=null)b.add(new TouchBranch(z,2));
+   } else if(k.junction()){
+      var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.add(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
+   } else b.add(new MainBranch((k.switching&&!k.pilot())||k==GridKind.ARRESTER||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
+   if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
+      var body=b.addInternalNode();
+      for(int j=0;j<k.terminals;j++){b.add(new TouchBranch(b.terminalNode(j),body,1<<j,false));if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));}
+      b.add(new TouchBranch(body,null,0,true));
    }
  }
- private final class AuxiliaryBranch extends ElectricWire implements IOuterHook {
+ private final class AuxiliaryBranch extends MonitoredResistance implements IOuterHook {
     final SignalSampler sampler=new SignalSampler();
     AuxiliaryBranch(double r,IElectricNode a,IElectricNode z){super(r,a,z);}
     @Override public void postUpperSolve(){
@@ -72,31 +89,46 @@ public final class GridEntity extends ElectricBlockEntity {
       var s=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(s!=null)auxReading=s;
     }
  }
- private final class TouchBranch extends ElectricWire implements IOuterHook{
-   final int mask;
-   TouchBranch(IElectricNode a,int mask){super(GridProtection.OPEN_R,a,null);this.mask=mask;}
+ private final class TouchBranch extends MonitoredResistance implements IOuterHook{
+   final int mask;final boolean earth;final SignalSampler sampler=new SignalSampler();
+   TouchBranch(IElectricNode a,IElectricNode b,int mask,boolean earth){super(GridProtection.OPEN_R,a,b);this.mask=mask;this.earth=earth;}
+   private boolean activeContact(){return contact&&(earth?grounded:(contactMask&mask)!=0);}
    @Override public void preSolve(){
-      double r=(contactMask&mask)!=0?(protectedContact?1e7:1000):GridProtection.OPEN_R;
+      double r=GridProtection.OPEN_R;
+      if(activeContact())r=(earth?(boots?2e7:750):(gloves?2e7:650))*(wet?.45:1)*(stepContact?Math.max(1,stepFactor):1);
       if(getResistance()!=r)setResistance(r);
    }
    @Override public void postUpperSolve(){
-      if((contactMask&mask)!=0&&getNetwork()!=null&&isConverged()){
-         contactEnergy=Math.min(1e12,contactEnergy+GridProtection.dissipated(potentialDifference(),current(),getNetwork().getDeltaTime()));
+      if(activeContact()&&getNetwork()!=null&&isConverged()){
+         double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime();
+         double e=GridProtection.dissipated(v,i,dt);contactEnergy=Math.min(1e12,contactEnergy+e);bodyEnergy=Math.min(1e12,bodyEnergy+Math.min(e,i*i*300*dt));
+         var snap=sampler.add(v,i,dt);if(snap!=null&&Double.isFinite(snap.frequency()))contactHz=snap.frequency();
       }
    }
  }
- private final class MainBranch extends ElectricWire implements IOuterHook{
+ private final class CoronaBranch extends MonitoredResistance implements IOuterHook{
+   final int index;double previous,peak;
+   CoronaBranch(IElectricNode node,int index){super(GridProtection.OPEN_R,node,null);this.index=index;}
+   @Override public void preSolve(){double r=GridProtection.coronaResistance(previous,kind().voltage,weatherWet);if(Math.abs(Math.log(r/getResistance()))>.12)setResistance(r);}
+   @Override public void postUpperSolve(){
+      if(getNetwork()==null||!isConverged())return;
+      previous=potentialDifference();double dt=getNetwork().getDeltaTime();peak=Math.max(Math.abs(previous),peak*Math.exp(-dt*5));
+      var arr=terminalPeak;if(arr!=null&&index<arr.length)arr[index]=peak;potentialPeak=Math.max(peak,potentialPeak*Math.exp(-dt*5));
+      if(getResistance()<GridProtection.OPEN_R*.9)coronaLoss=Math.min(1e9,coronaLoss+GridProtection.dissipated(previous,current(),dt));
+   }
+ }
+ private final class MainBranch extends MonitoredResistance implements IOuterHook{
    final SignalSampler sampler=new SignalSampler();
    double elapsed,previousI,oldV;boolean wasClosed,localArc,clamping;
    MainBranch(double r,IElectricNode a,IElectricNode z){super(r,a,z);}
    @Override public void preSolve(){
-      var k=kind();double target=k.resistance;
+      var k=kind();double target=k.junction()?k.resistance*.5:k.resistance;
       if(k==GridKind.GROUND)target=groundValid?k.resistance:GridProtection.OPEN_R;
       else if(k==GridKind.ARRESTER){
          double v=Math.abs(oldV);clamping=v>k.voltage*1.7||(clamping&&v>k.voltage*1.2);
          target=clamping?k.resistance:GridProtection.OPEN_R;
-      }else if(k.switching){
-         boolean close=requested&&!tripped&&!failed;
+      }else if(k.switching&&!k.pilot()){
+         boolean close=requested&&!tripped&&!failed&&motionFrame>=4;
          if(wasClosed&&!close&&(Math.abs(previousI)>.25||(reading!=null&&reading.reading().rmsAmps()>.25))){localArc=true;elapsed=0;}
          if(!close&&!localArc&&k.airSwitch&&Math.abs(oldV)>k.voltage*1.8){localArc=true;elapsed=0;}
          if(close){localArc=false;elapsed=0;}
@@ -115,7 +147,8 @@ public final class GridEntity extends ElectricBlockEntity {
       double e=GridProtection.dissipated(v,i,dt);totalLoss=Math.min(1e15,totalLoss+e);
       temperature=Math.max(0,Math.min(1e6,temperature+e/800-temperature*dt*.03));
       if(localArc){elapsed+=dt;arcEnergy=Math.min(1e12,arcEnergy+e);}
-      if(kind().switching&&temperature>350&&!failed){failed=true;requested=false;tripped=true;dirty=true;}
+      if(kind().switching&&!kind().pilot()&&temperature>350&&!failed){failed=true;requested=false;tripped=true;dirty=true;}
+      if(localArc&&temperature>650&&!flashLatched){flashLatched=true;flashFailure=true;dirty=true;}
       if(kind().protection()&&requested&&!tripped){
          var step=GridProtection.overload(stress,i,limit(),dt);stress=step.stress();
          if(step.trip()){tripped=true;requested=false;dirty=true;}
@@ -123,64 +156,84 @@ public final class GridEntity extends ElectricBlockEntity {
       var s=sampler.add(v,i,dt);if(s!=null)reading=s;
    }
  }
+ private void connectAdjacent(){
+   if(!kind().bus()&&kind()!=GridKind.MESH)return;
+   if(neighbors==null)neighbors=new HashMap<>();
+   var own=(GridBlock)getBlockState().getBlock();Set<BlockPos> wanted=new HashSet<>();
+   for(Direction dir:Direction.Plane.HORIZONTAL){
+     var q=worldPosition.relative(dir);if(worldPosition.asLong()>=q.asLong()||!level.hasChunkAt(q))continue;
+     var state=level.getBlockState(q);if(!(state.getBlock() instanceof GridBlock b))continue;
+     boolean compatible=kind()==GridKind.MESH?b.kind==GridKind.MESH:b.kind.bus();
+     int i=own.terminalTowards(getBlockState(),dir),j=b.terminalTowards(state,dir.getOpposite());if(!compatible||i<0||j<0)continue;
+     wanted.add(q);var old=neighbors.get(q);if(old!=null&&old.valid(level)&&old.a.getTerminal()==i&&old.b.getTerminal()==j)continue;
+     if(old!=null){old.close();neighbors.remove(q);}var link=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),.00005f);if(link!=null)neighbors.put(q,link);
+   }
+   var it=neighbors.entrySet().iterator();while(it.hasNext()){var entry=it.next();if(!wanted.contains(entry.getKey())||!entry.getValue().valid(level)){entry.getValue().close();it.remove();}}
+ }
+ private Vec3 terminal(int j){return IElectric.getTerminalPos(level,worldPosition,j);}
+ private void gap(ServerLevel server){
+   if(gapArc!=null){
+     if(!gapArc.valid(level)||gapTicks++>16){gapArc.close();gapArc=null;return;}
+     double energy=gapArc.joules(.05);if(energy>0)ArcEffects.emit(server,worldPosition,gapFrom,gapTo,energy,ticks,true);
+     if(energy<.03&&gapTicks>3){gapArc.close();gapArc=null;return;}gapArc.wire.setResistance(Math.min(2000,gapArc.wire.getResistance()*1.35));return;
+   }
+   if(!kind().exposed()||ticks%8!=0||potentialPeak<kind().voltage*.18)return;
+   var own=getElectricBehaviour();
+   for(Direction dir:Direction.values())for(int length=1;length<=2;length++){
+     var q=worldPosition.relative(dir,length);if(q.asLong()<=worldPosition.asLong()||!level.hasChunkAt(q))continue;
+     if(length==2&&!level.isEmptyBlock(worldPosition.relative(dir)))continue;
+     if(!(level.getBlockEntity(q) instanceof GridEntity other)||!other.kind().exposed())continue;
+     var ob=other.getElectricBehaviour();
+     for(int i=0;i<kind().terminals;i++)for(int j=0;j<other.kind().terminals;j++){
+       var n=own.getTerminal(i);var m=ob.getTerminal(j);if(n==null||m==null||n==m||n.getNetwork()==null||n.getNetwork()!=m.getNetwork()||!n.getNetwork().isConverged())continue;
+       var a=terminal(i);var b=other.terminal(j);double distance=a.distanceTo(b);
+       if(distance<.3||distance>2.5||!GridProtection.flashover(n.getVoltage()-m.getVoltage(),Math.min(kind().voltage,other.kind().voltage),distance,weatherWet))continue;
+       gapArc=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),.5f);
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;return;}
+     }
+   }
+ }
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel server))return;
    var k=kind();ticks++;
+   if(ticks%10==1)weatherWet=level.isRainingAt(worldPosition.above());
    if(k==GridKind.GROUND&&ticks%10==1)groundValid=level.getBlockState(worldPosition.below()).isSolidRender(level,worldPosition.below())&&level.getBlockState(worldPosition.below(2)).isSolidRender(level,worldPosition.below(2));
-   if(k.switching&&getBlockState().getValue(GridBlock.CLOSED)!=(requested&&!tripped))level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,requested&&!tripped),3);
-   // Only sample close to exposed hardware; creative/spectator players never add a load.
-   if(k.exposed()){
-      AABB area=new AABB(worldPosition).move(0,.75,0).inflate(.16,.2,.16);
-      List<Player> candidates=level.getEntitiesOfClass(Player.class,area,p->!p.isCreative()&&!p.isSpectator());
+   if(k.switching){var state=getBlockState();boolean desired=requested&&!tripped&&!failed;int motion=state.getValue(GridBlock.MOTION),target=desired?4:0;int next=motion+(target>motion?1:target<motion?-1:0);motionFrame=next;if(next!=motion||state.getValue(GridBlock.CLOSED)!=desired)level.setBlock(worldPosition,state.setValue(GridBlock.MOTION,next).setValue(GridBlock.CLOSED,desired),3);}
+   if(ticks%5==1)connectAdjacent();
+   if(k.pilot()&&tripped&&pilotTarget!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity breaker)breaker.remoteTrip();
+   if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
       Player victim=touching==null?null:server.getPlayerByUUID(touching);
-      if(contact&&victim!=null&&contactEnergy>0){
-         float damage=GridProtection.gameDamage(contactEnergy,protectedContact);
-         if(damage>.25f){victim.hurt(level.damageSources().lightningBolt(),damage);if(damage>10)victim.setSecondsOnFire(2);}
+      if(contact&&victim!=null&&contactEnergy>0){double dose=GridProtection.gameExposure(bodyEnergy,contactHz,wet);float damage=GridProtection.gameDamage(dose,false);if(damage>.25f){victim.hurt(ElectricalDamage.source(level,stepContact?ElectricalDamage.STEP:ElectricalDamage.SHOCK),damage);SafetyGear.wear(victim,contactEnergy);if(damage>16&&!SafetyGear.suit(victim))victim.setSecondsOnFire(2);}}
+      contactEnergy=0;bodyEnergy=0;Player next=null;int mask=0;boolean step=false;double factor=1;
+      AABB area=new AABB(worldPosition).inflate(k==GridKind.GROUND?2.4:.55);
+      for(Player candidate:level.getEntitiesOfClass(Player.class,area,p->!p.isCreative()&&!p.isSpectator())){
+         if(candidate.getAbilities().flying)continue;int m=0;var box=candidate.getBoundingBox().inflate(.12);
+         if(k.exposed()){
+           for(int j=0;j<k.terminals;j++){Vec3 point=terminal(j);var peak=terminalPeak;boolean direct=box.contains(point);boolean near=peak!=null&&j<peak.length&&candidate.onGround()&&box.inflate(.32).contains(point)&&GridProtection.flashover(peak[j],k.voltage,.55,weatherWet);if(direct||near)m|=1<<j;}
+         }else if(candidate.onGround()&&(k==GridKind.MESH||groundValid)){double dist=candidate.position().distanceTo(worldPosition.getCenter());if(dist<2.4){m=1;step=true;factor=1+dist*dist*4;}}
+         if(m!=0&&(candidate.onGround()||Integer.bitCount(m)>1)){next=candidate;mask=m;break;}
       }
-      contactEnergy=0;
-      // Select one nearby exposed contact rather than shorting every terminal.
-      // A grounded player must have an actual solver return path; floating sources do not magically supply earth current.
-      Player next=null;int mask=0;
-      var facing=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);
-      var right=facing.getClockWise();
-      var center=worldPosition.getCenter().add(0,.43,0);
-      var pa=center.add(-right.getStepX()*.32,0,-right.getStepZ()*.32);
-      var pb=center.add(right.getStepX()*.32,0,right.getStepZ()*.32);
-      for(Player candidate:candidates){
-         if(!candidate.onGround()||candidate.getAbilities().flying)continue;
-         var box=candidate.getBoundingBox().inflate(.14);
-         boolean ca=box.contains(pa),cb=box.contains(pb);
-         if(ca||cb){next=candidate;mask=ca?1:2;break;}
-      }
-      touching=next==null?null:next.getUUID();contact=next!=null;contactMask=mask;
-      protectedContact=next!=null&&next.getOffhandItem().is(LabRegistry.INSULATING_SHIELD.get());
+      touching=next==null?null:next.getUUID();contact=next!=null;contactMask=mask;stepContact=step;stepFactor=factor;
+      grounded=next!=null&&next.onGround();gloves=next!=null&&SafetyGear.gloves(next);boots=next!=null&&SafetyGear.boots(next);wet=next!=null&&SafetyGear.wet(next);
    }
-   if(arcEnergy>0){
-      double e=arcEnergy;arcEnergy=0;var p=worldPosition.getCenter().add(0,.38,0);
-      server.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,(int)Math.min(70,5+Math.log1p(e)*4),.27,.14,.27,.12);
-      server.sendParticles(ParticleTypes.FLASH,p.x,p.y,p.z,1,0,0,0,0);
-      if(e>1000&&ticks%4==0){
-         // Gameplay-only thermal flash, not a calibrated arc injury model.
-         for(Player victim:level.getEntitiesOfClass(Player.class,new AABB(worldPosition).inflate(1.3),p0->!p0.isCreative()&&!p0.isSpectator())){
-            float damage=GridProtection.gameDamage(e,victim.getOffhandItem().is(LabRegistry.INSULATING_SHIELD.get()))*.35f;
-            if(damage>0.25f)victim.hurt(level.damageSources().lightningBolt(),damage);
-         }
-      }
-      if(ticks%4==0)server.playSound(null,worldPosition,SoundEvents.LIGHTNING_BOLT_IMPACT,SoundSource.BLOCKS,(float)Math.min(2,.1+Math.log1p(e)/10),1.3f);
-   }
+   if(arcEnergy>0){double joules=arcEnergy;arcEnergy=0;ArcEffects.emit(server,worldPosition,terminal(0),terminal(1),joules,ticks,true);}
+   if(coronaLoss>0){double joules=coronaLoss;coronaLoss=0;if(ticks%4==0&&joules>.05){Vec3 p=terminal(0);server.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,4,.15,.12,.15,.02);}}
+   gap(server);
+   if(flashFailure){flashFailure=false;if(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))level.explode(null,worldPosition.getX()+.5,worldPosition.getY()+.8,worldPosition.getZ()+.5,1.1f,Level.ExplosionInteraction.BLOCK);}
    if(dirty||ticks%40==0){dirty=false;setChanged();}
  }
  @Override protected void read(CompoundTag t,boolean client){
    super.read(t,client);var n=t.getCompound("IEDGrid");
-   requested=n.getBoolean("closed");tripped=n.getBoolean("tripped");failed=n.getBoolean("failed");double l=n.getDouble("limit");if(Double.isFinite(l)&&l>=1&&l<=kind().rating)limit=l;
+   if(n.contains("pilotTarget"))pilotTarget=BlockPos.of(n.getLong("pilotTarget"));
+   requested=n.getBoolean("closed");tripped=n.getBoolean("tripped");failed=n.getBoolean("failed");flashLatched=n.getBoolean("flashLatched");double l=n.getDouble("limit");if(Double.isFinite(l)&&l>=1&&l<=kind().rating)limit=l;
    double heat=n.getDouble("heat"),loss=n.getDouble("loss");temperature=Double.isFinite(heat)?Math.max(0,heat):0;totalLoss=Double.isFinite(loss)?Math.max(0,loss):0;
  }
  @Override protected void write(CompoundTag t,boolean client){
-   super.write(t,client);var n=new CompoundTag();n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("loss",totalLoss);t.put("IEDGrid",n);
+   super.write(t,client);var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("loss",totalLoss);t.put("IEDGrid",n);
  }
  public CompoundTag panelData(){
    var t=new CompoundTag();var k=kind();t.putString("kind","grid");t.putString("device",k.id);t.putBoolean("switching",k.switching);t.putBoolean("protection",k.protection());t.putBoolean("closed",requested);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
-   t.putBoolean("arc",arcing);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("stress",stress);
+   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||gapArc!=null);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("stress",stress);
    var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());}
    var ar=auxReading;if(ar!=null){t.putBoolean("aux",true);t.putDouble("auxV",ar.reading().rmsVolts());t.putDouble("auxI",ar.reading().rmsAmps());}
    return t;

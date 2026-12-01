@@ -1,0 +1,84 @@
+{
+  "variants": {
+    "facing=north,motion=0": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_0",
+      "y": 0
+    },
+    "facing=east,motion=0": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_0",
+      "y": 90
+    },
+    "facing=south,motion=0": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_0",
+      "y": 180
+    },
+    "facing=west,motion=0": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_0",
+      "y": 270
+    },
+    "facing=north,motion=1": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_1",
+      "y": 0
+    },
+    "facing=east,motion=1": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_1",
+      "y": 90
+    },
+    "facing=south,motion=1": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_1",
+      "y": 180
+    },
+    "facing=west,motion=1": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_1",
+      "y": 270
+    },
+    "facing=north,motion=2": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_2",
+      "y": 0
+    },
+    "facing=east,motion=2": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_2",
+      "y": 90
+    },
+    "facing=south,motion=2": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_2",
+      "y": 180
+    },
+    "facing=west,motion=2": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_2",
+      "y": 270
+    },
+    "facing=north,motion=3": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_3",
+      "y": 0
+    },
+    "facing=east,motion=3": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_3",
+      "y": 90
+    },
+    "facing=south,motion=3": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_3",
+      "y": 180
+    },
+    "facing=west,motion=3": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_3",
+      "y": 270
+    },
+    "facing=north,motion=4": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_4",
+      "y": 0
+    },
+    "facing=east,motion=4": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_4",
+      "y": 90
+    },
+    "facing=south,motion=4": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_4",
+      "y": 180
+    },
+    "facing=west,motion=4": {
+      "model": "industrialelectrodynamics:block/three_phase_breaker_4",
+      "y": 270
+    }
+  }
+}

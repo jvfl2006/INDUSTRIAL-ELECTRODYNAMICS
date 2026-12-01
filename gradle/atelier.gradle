@@ -43,6 +43,17 @@ tasks.register('generateAtelier') {
             }
             def f=new File(output,"assets/${ns}/textures/block/atelier/${mat}.png");f.parentFile.mkdirs();ImageIO.write(im,'png',f)
         }
+        [1,2].each{layer->
+            def im=new BufferedImage(64,32,BufferedImage.TYPE_INT_ARGB)
+            def rng=new Random(2026L+layer)
+            for(int yy=0;yy<32;yy++)for(int xx=0;xx<64;xx++){
+                int shade=rng.nextInt(10)-5
+                def cc=(yy>=13&&yy<=14||yy>=27&&yy<=28)?[205,158,63]:[76,84,67]
+                if((xx>=40&&xx<56&&yy<12)||(xx>=8&&xx<16&&yy>=16&&yy<20))cc=[39,51,53]
+                im.setRGB(xx,yy,new Color(cc[0]+shade,cc[1]+shade,cc[2]+shade).getRGB())
+            }
+            def af=new File(output,"assets/${ns}/textures/models/armor/ied_arc_layer_${layer}.png");af.parentFile.mkdirs();ImageIO.write(im,'png',af)
+        }
         def add={List m,List a,List b,String mat->m.add([a,b,mat])}
         // The winding encloses an actual continuous core.
         add(models.module_winding,[4,0,4],[12,16,12],'laminated')

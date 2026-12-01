@@ -22,6 +22,17 @@ public final class GridProtection {
    boolean zero=Math.signum(i)!=Math.signum(oldI)||Math.abs(i)<0.05;
    return age>0.008&&((zero&&(enclosed||Math.abs(v)<rating*.3))||age>(enclosed?.12:1.2));
  }
+ /** Fictional wetness and frequency response; not a medical or safety curve. */
+ public static double gameExposure(double energy,double hz,boolean wet){
+   if(!Double.isFinite(energy)||energy<=0)return 0;
+   double f=Double.isFinite(hz)?Math.max(0,hz):0;
+   return energy*(wet?1.4:1)*(f<1?.8:1+.35*Math.exp(-Math.pow((f-60)/45,2)));
+ }
+ public static double coronaResistance(double v,double insulation,boolean rain){
+   double ratio=Math.abs(v)/(insulation*(rain?.72:1));if(!Double.isFinite(ratio)||ratio<=.78)return OPEN_R;
+   return Math.max(2000,Math.min(OPEN_R,2e7/Math.pow(Math.max(.02,ratio-.78),2)));
+ }
+ public static boolean flashover(double v,double insulation,double blocks,boolean wet){return Double.isFinite(v)&&Math.abs(v)>insulation*(wet?.55:1)*Math.max(.25,blocks);}
  /** Fictional game damage scale, intentionally not calibrated to human injury thresholds. */
  public static float gameDamage(double joules,boolean protectedContact){
    if(!Double.isFinite(joules)||joules<=0)return 0;

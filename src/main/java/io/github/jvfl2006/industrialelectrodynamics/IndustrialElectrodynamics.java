@@ -20,7 +20,7 @@ public final class IndustrialElectrodynamics {
         LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
-        LOGGER.info("Industrial Electrodynamics 0.4.0-alpha.1: substation infrastructure");
+        LOGGER.info("Industrial Electrodynamics 0.4.0-alpha.2: independent windings and infrastructure");
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
@@ -30,6 +30,7 @@ public final class IndustrialElectrodynamics {
             LabRegistry.TRANSFORMER.get().initializeTerminals();
             LabRegistry.CONTROLLER.get().initializeTerminals();
             LabRegistry.GRID.values().forEach(b -> b.get().initializeTerminals());
+            LabRegistry.LINKED_PRIMARY.get().initializeTerminals();LabRegistry.LINKED_SECONDARY.get().initializeTerminals();LabRegistry.SUPERVISOR.get().initializeTerminals();LabRegistry.PHASE.values().forEach(b->b.get().initializeTerminals());
             LOGGER.info("IED: terminal geometry ready");
         });
     }

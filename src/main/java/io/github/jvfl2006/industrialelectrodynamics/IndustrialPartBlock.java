@@ -28,7 +28,7 @@ public class IndustrialPartBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
     public static boolean magnetic(BlockState s){
-        return s.getBlock() instanceof MagneticCoreBlock || (s.getBlock() instanceof IndustrialPartBlock b && (b.part.equals("module_winding")||b.part.equals("module_secondary_winding")));
+        return s.getBlock() instanceof MagneticCoreBlock || s.getBlock() instanceof LinkedCoilBlock || (s.getBlock() instanceof IndustrialPartBlock b && (b.part.equals("module_winding")||b.part.equals("module_secondary_winding")));
     }
     public static int winding(BlockState s){
         if(s.getBlock() instanceof IndustrialPartBlock b){if(b.part.equals("module_winding"))return 1;if(b.part.equals("module_secondary_winding"))return 2;}return 0;

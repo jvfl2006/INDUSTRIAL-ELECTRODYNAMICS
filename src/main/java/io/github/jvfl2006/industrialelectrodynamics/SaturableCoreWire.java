@@ -1,0 +1,23 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics;
+import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
+import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
+import org.patryk3211.powergrid.electricity.sim.node.ITimeAwareWire;
+import org.patryk3211.powergrid.electricity.sim.solver.*;
+/** Local piecewise-linear tangent companion. Crossing the knee is an explicit one-step
+ * approximation; energy and convergence must be verified at the configured microstep rate. */
+class SaturableCoreWire extends AbstractElectricWire implements ITimeAwareWire,IStaticResidual,IOuterHook{
+ private final CoreMagnetics core;
+ private double flux,lastVoltage,history,stepL;
+ private static final double R=.001;
+ SaturableCoreWire(CoreMagnetics c,IElectricNode a,IElectricNode z){super(a,z);core=c;stepL=c.inductance();}
+ private double L(){return stepL>0?stepL:1;}
+ @Override public boolean isSource(){return true;}
+ @Override public double conductance(){double k=getDeltaTime()/(2*L());return k/(1+R*k);}
+ @Override public void preSolve(){double old=conductance();stepL=core.incremental(flux);double delta=conductance()-old;if(network!=null&&Math.abs(delta)>0)network.updateConductance(this,delta);}
+ @Override public void addStaticResidual(IResidualAdder rhs){double k=getDeltaTime()/(2*L());history=(core.current(flux)+k*lastVoltage)/(1+R*k);if(node1!=null)rhs.add(node1.getIndex(),-history);if(node2!=null)rhs.add(node2.getIndex(),history);}
+ @Override public double current(){return network==null?0:super.current()+history;}
+ @Override public void postUpperSolve(){if(network==null||!isConverged())return;double i=current(),v=potentialDifference()-R*i,dt=getDeltaTime();double next=flux+dt*.5*(lastVoltage+v);if(!Double.isFinite(next)||!Double.isFinite(i)||dt<=0)return;flux=next;lastVoltage=v;onSample(flux,core.energy(flux),Math.abs(flux)>=core.knee());}
+ protected void onSample(double flux,double energy,boolean saturated){}
+ @Override public void flipNodes(){super.flipNodes();flux=-flux;lastVoltage=-lastVoltage;history=-history;}
+}

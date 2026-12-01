@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_up"
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_down"
+    },
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_north"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_south"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_east"
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/linked_primary_coil_west"
+    }
+  }
+}

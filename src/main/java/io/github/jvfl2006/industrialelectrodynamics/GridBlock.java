@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
@@ -18,21 +20,30 @@ import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 public final class GridBlock extends HorizontalElectricBlock implements IBE<GridEntity>{
  public static final BooleanProperty CLOSED=BooleanProperty.create("closed");
+ public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,4);
  final GridKind kind;
- public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,false));}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED);}
+ public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,false).setValue(MOTION,0));}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED,MOTION);}
  void initializeTerminals(){
    TerminalBoundingBox[] t;
    if(kind.terminals==1)t=new TerminalBoundingBox[]{terminal("EARTH",6,12,6,10,16,10,0x94b486)};
+   else if(kind.junction())t=new TerminalBoundingBox[]{terminal("WEST",0,11,6,4,15,10,0xd4ba77),terminal("EAST",12,11,6,16,15,10,0xd4ba77),terminal("NORTH",6,11,0,10,15,4,0xd4ba77),terminal("SOUTH",6,11,12,10,15,16,0xd4ba77)};
    else if(kind.terminals==4)t=new TerminalBoundingBox[]{terminal("P1",2,12,2,6,16,6,0xb97a42),terminal("P2",10,12,2,14,16,6,0xb97a42),terminal("S1",2,12,10,6,16,14,0xd9bd73),terminal("S2",10,12,10,14,16,14,0xd9bd73)};
    else t=new TerminalBoundingBox[]{terminal("A / LINE",1,12,6,5,16,10,0xd4ba77),terminal("B / LOAD",11,12,6,15,16,10,0xd4ba77)};
    var shape=box(0,0,0,16,12,16);
    if(kind.terminals==1)shape=Shapes.or(shape,box(6,12,6,10,16,10));
+   else if(kind.junction())shape=Shapes.or(shape,box(0,11,6,4,15,10),box(12,11,6,16,15,10),box(6,11,0,10,15,4),box(6,11,12,10,15,16));
    else if(kind.terminals==4)shape=Shapes.or(shape,box(2,12,2,6,16,6),box(10,12,2,14,16,6),box(2,12,10,6,16,14),box(10,12,10,14,16,14));
    else shape=Shapes.or(shape,box(1,12,6,5,16,10),box(11,12,6,15,16,10));
    setTerminalCollection(horizontalNorthTerminals(this,t,shape));
  }
  private static TerminalBoundingBox terminal(String name,int x,int y,int z,int X,int Y,int Z,int color){return new TerminalBoundingBox(Component.literal(name),x,y,z,X,Y,Z).withColor(color);}
+ int terminalTowards(BlockState s,Direction dir){
+   Direction front=s.getValue(HORIZONTAL_FACING),right=front.getClockWise();
+   if(dir==right)return 1;if(dir==right.getOpposite())return 0;
+   if(kind.junction()){if(dir==front)return 2;if(dir==front.getOpposite())return 3;}return -1;
+ }
+ @Override public boolean accepts(net.minecraft.world.item.ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
  @Override public Class<GridEntity> getBlockEntityClass(){return GridEntity.class;}
  @Override public BlockEntityType<? extends GridEntity> getBlockEntityType(){return LabRegistry.GRID_ENTITY.get();}
  @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){

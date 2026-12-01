@@ -15,12 +15,13 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="4";
+    private static final String VERSION="7";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
         CHANNEL.registerMessage(0,Request.class,Request::encode,Request::decode,LabNetwork::handleRequest,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1,Panel.class,Panel::encode,Panel::decode,LabNetwork::handlePanel,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2,Arc.class,Arc::encode,Arc::decode,LabNetwork::handleArc,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
     public record Request(BlockPos pos,boolean apply,CompoundTag config){
         static void encode(Request m,FriendlyByteBuf b){b.writeBlockPos(m.pos);b.writeBoolean(m.apply);b.writeNbt(m.config);}
@@ -30,6 +31,15 @@ public final class LabNetwork {
         static void encode(Panel m,FriendlyByteBuf b){b.writeBlockPos(m.pos);b.writeBoolean(m.open);b.writeNbt(m.data);}
         static Panel decode(FriendlyByteBuf b){return new Panel(b.readBlockPos(),b.readBoolean(),b.readNbt());}
     }
+    public record Arc(long key,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){
+        static void encode(Arc m,FriendlyByteBuf b){b.writeLong(m.key);for(var p:new net.minecraft.world.phys.Vec3[]{m.a,m.b}){b.writeDouble(p.x);b.writeDouble(p.y);b.writeDouble(p.z);}b.writeFloat(m.intensity);}
+        static Arc decode(FriendlyByteBuf b){return new Arc(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());}
+    }
+    static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){
+        long key=owner.asLong()^Long.rotateLeft(Double.doubleToLongBits(b.x+b.y*17+b.z*131),7);
+        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(()->l.getChunkAt(owner)),new Arc(key,a,b,intensity));
+    }
+    private static void handleArc(Arc m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.accept(m)));c.setPacketHandled(true);}
     private static BlockEntity nearby(ServerPlayer p,BlockPos pos){
         if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return null;
         return p.level().getBlockEntity(pos);
@@ -41,6 +51,8 @@ public final class LabNetwork {
         else if(be instanceof LabDeviceEntity d)data=d.panelData();
         else if(be instanceof TransformerEntity tx)data=tx.panelData();
         else if(be instanceof GridEntity g)data=g.panelData();
+        else if(be instanceof SupervisorEntity s)data=s.panelData();
+        else if(be instanceof PhaseEntity phase)data=phase.panelData();
         else {
             if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return;
             var block=p.level().getBlockState(pos).getBlock();
@@ -65,6 +77,8 @@ public final class LabNetwork {
                             ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
                     }else if(be instanceof LabDeviceEntity d)d.configure(t.getDouble("value"),t.getDouble("resistance"));
                     else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
+                    else if(be instanceof PhaseEntity phase)phase.configure(t);
+                    else if(be instanceof SupervisorEntity s)s.configure(t.getDouble("p"),t.getDouble("s"));
                     else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
                 }catch(IllegalArgumentException e){p.sendSystemMessage(Component.translatable("ied.ui.invalid")); }
             }
@@ -72,6 +86,6 @@ public final class LabNetwork {
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }
