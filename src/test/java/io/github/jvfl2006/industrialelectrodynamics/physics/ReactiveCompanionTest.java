@@ -26,7 +26,8 @@ class ReactiveCompanionTest {
     }
     @Test void isolatedIdealLCConservesEnergy(){
         double l=.1,c=.0001,dt=.05/64;
-        State sl=State.ZERO,sc=new State(24,0);
+        // Both branches share the initial terminal voltage in an already-closed LC loop.
+        State sl=new State(24,0),sc=new State(24,0);
         double expected=energy(Kind.CAPACITOR,c,sc);
         for(int n=0;n<10000;n++){
             double gl=conductance(Kind.INDUCTOR,l,0,dt),gc=conductance(Kind.CAPACITOR,c,0,dt);
@@ -58,7 +59,8 @@ class ReactiveCompanionTest {
         }
     }
     @Test void changingTimeStepDoesNotCreateEnergyInIdealLC(){
-        State sl=State.ZERO,sc=new State(24,0);
+        // Both branches share the initial terminal voltage in an already-closed LC loop.
+        State sl=new State(24,0),sc=new State(24,0);
         double l=.1,c=.0001,expected=.5*c*24*24;
         for(int n=0;n<3000;n++){
             double dt=.05/(n%2==0?64:128);
