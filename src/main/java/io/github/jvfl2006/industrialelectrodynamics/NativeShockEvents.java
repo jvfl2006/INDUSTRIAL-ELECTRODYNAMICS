@@ -8,8 +8,9 @@ import org.patryk3211.powergrid.collections.ModdedDamageTypes;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeShockEvents{
  @SubscribeEvent public static void shock(LivingHurtEvent event){
-   if(!(event.getEntity() instanceof Player p)||p.level().isClientSide||!event.getSource().is(ModdedDamageTypes.ELECTROCUTION.key))return;
-   double factor=(SafetyGear.boots(p)?.45:1)*(SafetyGear.gloves(p)?.45:1)*(SafetyGear.wet(p)?1.35:1);
-   event.setAmount((float)(event.getAmount()*factor));
+   var e=event.getEntity();
+   if(e.level().isClientSide||!event.getSource().is(ModdedDamageTypes.ELECTROCUTION.key))return;
+   if(!EntityArcTarget.eligible(e)){event.setCanceled(true);return;}
+   event.setAmount(ElectricalContactEngine.nativeDamage(e,event.getAmount()));
  }
 }

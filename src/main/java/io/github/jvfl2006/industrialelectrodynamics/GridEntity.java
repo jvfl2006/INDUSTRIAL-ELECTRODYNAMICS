@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
@@ -47,14 +48,24 @@ public final class GridEntity extends ElectricBlockEntity {
  private volatile SignalSampler.Snapshot reading,auxReading;
  private boolean dirty;
  private int ticks;
- private UUID touching;
+ private static final int CONTACT_SLOTS=3;
+ private ContactSlot[] contacts;
+ private record Spec(UUID id,int mask,boolean ground,ContactPhysics.Path path,double coupling,ExposureProfile.Gear gear){}
+ private record Sample(Spec spec,double energy,double body,double hz){}
+ private static final class ContactSlot {
+  private Spec spec;private double energy,body,hz;
+  synchronized Spec spec(){return spec;}
+  synchronized Sample drain(){var result=new Sample(spec,energy,body,hz);energy=body=0;return result;}
+  synchronized void assign(Spec s){if(spec==null||s==null||!spec.id().equals(s.id())){energy=body=hz=0;}spec=s;}
+  synchronized void add(Spec solved,double j,double b,double f){if(spec==null||solved==null||!spec.id().equals(solved.id()))return;energy=Math.min(1e12,energy+j);body=Math.min(1e12,body+b);if(Double.isFinite(f)&&f>=0)hz=f;}
+ }
  public GridEntity(BlockPos p,BlockState s){super(LabRegistry.GRID_ENTITY.get(),p,s);}
  private GridKind kind(){return ((GridBlock)getBlockState().getBlock()).kind;}
  GridKind gridKind(){return kind();}
  void linkBreaker(BlockPos pos){pilotTarget=pos.immutable();setChanged();}
  void remoteTrip(){if(kind().breaker()&&!failed){requested=false;tripped=true;dirty=true;}}
  private void clearLinks(){if(metalBridge!=null){metalBridge.close();metalBridge=null;}if(neighbors!=null){neighbors.values().forEach(NativeLink::close);neighbors.clear();}if(gapArc!=null){gapArc.close();gapArc=null;}}
- @Override public void paused(){clearLinks();contact=false;contactMask=0;}
+ @Override public void paused(){clearLinks();contact=false;contactMask=0;if(contacts!=null)for(var s:contacts)s.assign(null);}
  @Override public void remove(){clearLinks();super.remove();}
  private double limit(){return limit>0?limit:kind().rating;}
  public void toggle(){if(!kind().switching||failed||tripped)return;command(!requested,false,limit());}
@@ -80,9 +91,13 @@ public final class GridEntity extends ElectricBlockEntity {
       var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.add(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
    } else b.add(new MainBranch((k.switching&&!k.pilot())||k==GridKind.ARRESTER||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
    if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
-      var body=b.addInternalNode();var suit=b.addInternalNode();
-      for(int j=0;j<k.terminals;j++){b.add(new TouchBranch(b.terminalNode(j),body,1<<j,false,false));b.add(new TouchBranch(b.terminalNode(j),suit,1<<j,false,true));if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));}
-      b.add(new TouchBranch(body,null,0,true,false));b.add(new TouchBranch(suit,null,0,true,true));
+      contacts=new ContactSlot[CONTACT_SLOTS];
+      for(int n=0;n<CONTACT_SLOTS;n++){
+       var state=new ContactSlot();contacts[n]=state;var body=b.addInternalNode();var suit=b.addInternalNode();
+       for(int j=0;j<k.terminals;j++){b.add(new TouchBranch(state,b.terminalNode(j),body,1<<j,false,false));b.add(new TouchBranch(state,b.terminalNode(j),suit,1<<j,false,true));}
+       b.add(new TouchBranch(state,body,null,0,true,false));b.add(new TouchBranch(state,suit,null,0,true,true));
+      }
+      for(int j=0;j<k.terminals;j++)if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));
    }
  }
  private final class AuxiliaryBranch extends MonitoredResistance implements IOuterHook {
@@ -94,19 +109,21 @@ public final class GridEntity extends ElectricBlockEntity {
     }
  }
  private final class TouchBranch extends MonitoredResistance implements IOuterHook{
-   final int mask;final boolean earth,suit;final SignalSampler sampler=new SignalSampler();
-   TouchBranch(IElectricNode a,IElectricNode b,int mask,boolean earth,boolean suit){super(GridProtection.OPEN_R,a,b);this.mask=mask;this.earth=earth;this.suit=suit;}
-   private boolean activeContact(){return contact&&(earth?grounded:(contactMask&mask)!=0);}
+   final ContactSlot slot;final int mask;final boolean earth,suit;final SignalSampler sampler=new SignalSampler();
+   private Spec solved;
+   TouchBranch(ContactSlot slot,IElectricNode a,IElectricNode b,int mask,boolean earth,boolean suit){super(GridProtection.OPEN_R,a,b);this.slot=slot;this.mask=mask;this.earth=earth;this.suit=suit;}
    @Override public void preSolve(){
+      var s=slot.spec();solved=s!=null&&(earth?s.ground():(s.mask()&mask)!=0)?s:null;
       double r=GridProtection.OPEN_R;
-      if(activeContact()){var gear=new ContactPhysics.Gear(gloves,boots,wet,suitContinuity);double coupling=stepContact?stepFactor:1;r=suit?ContactPhysics.suitResistance(gear,coupling):ContactPhysics.bodyResistance(earth,contactPath,gear,coupling);}
+      if(solved!=null){var g=solved.gear();double c=solved.coupling();
+       r=suit?ContactPhysics.suitResistance(new ContactPhysics.Gear(false,false,g.wet(),g.continuity()),c):ExposureProfile.resistance(g,earth,solved.path(),c);}
       if(getResistance()!=r)setResistance(r);
    }
    @Override public void postUpperSolve(){
-      if(activeContact()&&getNetwork()!=null&&isConverged()){
-         double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime();
-         double e=GridProtection.dissipated(v,i,dt);contactEnergy=Math.min(1e12,contactEnergy+e);if(!suit)bodyEnergy=Math.min(1e12,bodyEnergy+ContactPhysics.bodyShare(e,ContactPhysics.insulated(earth,contactPath,new ContactPhysics.Gear(gloves,boots,wet,suitContinuity))));
-         var snap=sampler.add(v,i,dt);if(!suit&&snap!=null)contactHz=snap.frequency();
+      var s=solved;if(s!=null&&getNetwork()!=null&&isConverged()){
+         double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime(),e=GridProtection.dissipated(v,i,dt);
+         double body=suit?0:ExposureProfile.bodyShare(e,s.gear(),earth,s.path());var snap=suit?null:sampler.add(v,i,dt);
+         slot.add(s,e,body,snap==null?-1:snap.frequency());
       }
    }
  }
@@ -255,21 +272,7 @@ public final class GridEntity extends ElectricBlockEntity {
    }
    if(ticks%5==1){connectAdjacent();if(metalBridge==null)metalBridge=new MetalNetworkBridge();metalBridge.refresh(server,this);}
    if(k.pilot()&&tripped&&pilotTarget!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity breaker)breaker.remoteTrip();
-   if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
-      Player victim=touching==null?null:server.getPlayerByUUID(touching);
-      if(contact&&victim!=null&&contactEnergy>0){float damage=ContactPhysics.damage(bodyEnergy,contactHz,wet,contactPath);SafetyGear.wear(victim,contactEnergy);if(damage>.25f){victim.hurt(ElectricalDamage.source(level,stepContact?ElectricalDamage.STEP:ElectricalDamage.SHOCK),damage);if(damage>16&&!SafetyGear.suit(victim))victim.setSecondsOnFire(2);}}
-      contactEnergy=0;bodyEnergy=0;Player next=null;int mask=0;boolean step=false;double factor=1;
-      AABB area=new AABB(worldPosition).inflate(k==GridKind.GROUND?2.4:.55);
-      for(Player candidate:level.getEntitiesOfClass(Player.class,area,p->!p.isCreative()&&!p.isSpectator())){
-         if(candidate.getAbilities().flying)continue;int m=0;var box=candidate.getBoundingBox().inflate(.12);
-         if(k.exposed()){
-           for(int j=0;j<k.terminals;j++){Vec3 point=terminal(j);var peak=terminalPeak;boolean direct=box.contains(point);boolean near=peak!=null&&j<peak.length&&candidate.onGround()&&box.inflate(.32).contains(point)&&GridProtection.flashover(peak[j],k.voltage,.55,weatherWet);if(direct||near)m|=1<<j;}
-         }else if(candidate.onGround()&&(k==GridKind.MESH||groundValid)){Vec3 c=worldPosition.getCenter(),p=candidate.position();double dx=p.x-c.x,dz=p.z-c.z,dist=Math.hypot(dx,dz);if(dist<2.4){double yaw=Math.toRadians(candidate.getYRot()),sx=.28*Math.cos(yaw),sz=.28*Math.sin(yaw);factor=GroundField.stepCoupling(Math.hypot(dx+sx,dz+sz),Math.hypot(dx-sx,dz-sz),1,k==GridKind.MESH);if(factor>1e-4){m=1;step=true;}}}
-         if(m!=0&&(candidate.onGround()||Integer.bitCount(m)>1)){next=candidate;mask=m;break;}
-      }
-      touching=next==null?null:next.getUUID();contact=next!=null;contactMask=mask;stepContact=step;stepFactor=factor;
-      grounded=next!=null&&next.onGround();gloves=next!=null&&SafetyGear.gloves(next);boots=next!=null&&SafetyGear.boots(next);wet=next!=null&&SafetyGear.wet(next);suitContinuity=next==null?0:SafetyGear.continuity(next);contactPath=step?ContactPhysics.Path.STEP:Integer.bitCount(mask)>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
-   }
+   if(contacts!=null)updateContacts(server,k);
    if(arcEnergy>0){
      double joules=arcEnergy;arcEnergy=0;
      var facing=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);
@@ -281,6 +284,32 @@ public final class GridEntity extends ElectricBlockEntity {
    gap(server);
    if(flashFailure){flashFailure=false;if(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))level.explode(null,worldPosition.getX()+.5,worldPosition.getY()+.8,worldPosition.getZ()+.5,1.1f,Level.ExplosionInteraction.BLOCK);}
    if(dirty||ticks%40==0){dirty=false;setChanged();}
+ }
+ private void updateContacts(ServerLevel server,GridKind k){
+   for(var slot:contacts){var sample=slot.drain();var s=sample.spec();if(s==null||sample.energy()<=0)continue;
+    totalLoss=Math.min(1e15,totalLoss+sample.energy());
+    if(server.getEntity(s.id()) instanceof LivingEntity e)ElectricalContactEngine.contact(server,e,sample.energy(),sample.body(),sample.hz(),s.path(),s.gear());
+   }
+   var area=new AABB(worldPosition).inflate(k==GridKind.GROUND||k==GridKind.MESH?2.4:.55);
+   var candidates=new ArrayList<>(server.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible));
+   candidates.sort(Comparator.comparingDouble((LivingEntity e)->e.position().distanceToSqr(worldPosition.getCenter())).thenComparingInt(LivingEntity::getId));
+   var wanted=new LinkedHashMap<UUID,Spec>();
+   for(var e:candidates){if(wanted.size()>=CONTACT_SLOTS)break;if(e instanceof Player p&&p.getAbilities().flying)continue;
+     int mask=0;boolean step=false;double factor=1;var box=e.getBoundingBox().inflate(.12);
+     if(k.exposed()){for(int n=0;n<k.terminals;n++){Vec3 point=terminal(n);var peak=terminalPeak;
+       boolean direct=box.contains(point),near=peak!=null&&n<peak.length&&e.onGround()&&box.inflate(.32).contains(point)&&GridProtection.flashover(peak[n],k.voltage,.55,weatherWet)&&clearGap(point,EntityArcTarget.point(e,point));
+       if(direct||near)mask|=1<<n;}}
+     else if(e.onGround()&&(k==GridKind.MESH||groundValid)){Vec3 c=worldPosition.getCenter(),p=e.position();double dx=p.x-c.x,dz=p.z-c.z;
+       if(Math.hypot(dx,dz)<2.4){double yaw=Math.toRadians(e.getYRot()),stride=Math.max(.12,Math.min(.65,e.getBbWidth()*.45)),sx=stride*Math.cos(yaw),sz=stride*Math.sin(yaw);
+        factor=GroundField.stepCoupling(Math.hypot(dx+sx,dz+sz),Math.hypot(dx-sx,dz-sz),1,k==GridKind.MESH);if(factor>1e-4){mask=1;step=true;}}}
+     if(mask==0||!e.onGround()&&Integer.bitCount(mask)<2)continue;
+     var path=step?ContactPhysics.Path.STEP:Integer.bitCount(mask)>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
+     wanted.put(e.getUUID(),new Spec(e.getUUID(),mask,e.onGround(),path,factor,SafetyGear.profile(e)));
+   }
+   for(var slot:contacts){var old=slot.spec();if(old!=null)slot.assign(wanted.remove(old.id()));}
+   for(var slot:contacts)if(slot.spec()==null&&!wanted.isEmpty()){var it=wanted.values().iterator();slot.assign(it.next());it.remove();}
+   contact=false;suitContinuity=0;stepFactor=0;stepContact=false;
+   for(var slot:contacts){var s=slot.spec();if(s!=null){contact=true;suitContinuity=Math.max(suitContinuity,s.gear().continuity());if(s.path()==ContactPhysics.Path.STEP){stepContact=true;stepFactor=Math.max(stepFactor,s.coupling());}}}
  }
  @Override protected void read(CompoundTag t,boolean client){
    super.read(t,client);var n=t.getCompound("IEDGrid");
@@ -295,7 +324,7 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  public CompoundTag panelData(){
    var t=new CompoundTag();var k=kind();t.putString("kind","grid");t.putString("device",k.id);t.putBoolean("switching",k.switching);t.putBoolean("protection",k.protection());t.putBoolean("requested",requested);t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));t.putInt("motion",motionFrame);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
-   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||gapArc!=null);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("insulationWear",insulationWear);t.putDouble("suitContinuity",suitContinuity);t.putDouble("stepCoupling",stepContact?stepFactor:0);t.putDouble("loss",totalLoss);t.putDouble("stress",k==GridKind.FUSE?fuseHeat/ThermalFuse.MELT:stress);
+   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||gapArc!=null);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("insulationWear",insulationWear);t.putDouble("suitContinuity",suitContinuity);int count=0;if(contacts!=null)for(var slot:contacts)if(slot.spec()!=null)count++;t.putInt("contactCount",count);t.putDouble("stepCoupling",stepContact?stepFactor:0);t.putDouble("loss",totalLoss);t.putDouble("stress",k==GridKind.FUSE?fuseHeat/ThermalFuse.MELT:stress);
    var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());}
    var ar=auxReading;if(ar!=null){t.putBoolean("aux",true);t.putDouble("auxV",ar.reading().rmsVolts());t.putDouble("auxI",ar.reading().rmsAmps());}
    return t;

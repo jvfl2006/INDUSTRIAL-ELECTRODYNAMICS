@@ -1,22 +1,36 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ExposureProfile;
 import net.minecraft.world.item.*;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 /** Fictional protection rules; not real PPE specifications. */
 final class SafetyGear{
- static boolean gloves(Player p){return p.getOffhandItem().is(LabRegistry.INSULATING_GLOVES.get())||p.getMainHandItem().is(LabRegistry.INSULATING_GLOVES.get())||p.getOffhandItem().is(LabRegistry.INSULATING_SHIELD.get());}
- static boolean boots(Player p){return p.getItemBySlot(EquipmentSlot.FEET).is(LabRegistry.INSULATING_BOOTS.get());}
- static boolean suit(Player p){return p.getItemBySlot(EquipmentSlot.CHEST).is(LabRegistry.ARC_JACKET.get())&&p.getItemBySlot(EquipmentSlot.HEAD).is(LabRegistry.ARC_HELMET.get())&&p.getItemBySlot(EquipmentSlot.LEGS).is(LabRegistry.ARC_LEGGINGS.get());}
- static double continuity(Player p){var items=new Item[]{LabRegistry.FARADAY_HELMET.get(),LabRegistry.FARADAY_JACKET.get(),LabRegistry.FARADAY_LEGGINGS.get(),LabRegistry.FARADAY_BOOTS.get()};var slots=new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};double c=1;for(int j=0;j<slots.length;j++){var s=p.getItemBySlot(slots[j]);if(!s.is(items[j]))return 0;c=Math.min(c,1-s.getDamageValue()/(double)Math.max(1,s.getMaxDamage()));}return Math.max(0,c);}
- static boolean wet(Player p){return p.isInWaterOrRain();}
+ private static TagKey<Item> tag(String n){return TagKey.create(Registries.ITEM,new ResourceLocation(IndustrialElectrodynamics.MOD_ID,n));}
+ private static final TagKey<Item> HAND=tag("ppe_hands"),FEET=tag("ppe_feet"),HEAT=tag("ppe_thermal"),FARADAY=tag("ppe_faraday");
+ private static final EquipmentSlot[] ARMOR={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+ private static double tagged(ItemStack s,TagKey<Item> t){return !s.is(t)||s.isEmpty()?0:s.isDamageableItem()?Math.max(0,1-s.getDamageValue()/(double)Math.max(1,s.getMaxDamage())):1;}
+ static ExposureProfile.Gear profile(LivingEntity e){
+  double hands=Math.max(tagged(e.getMainHandItem(),HAND),tagged(e.getOffhandItem(),HAND)),feet=tagged(e.getItemBySlot(EquipmentSlot.FEET),FEET),heat=0,continuity=1;
+  for(var slot:ARMOR){var s=e.getItemBySlot(slot);heat+=tagged(s,HEAT)/4;continuity=Math.min(continuity,tagged(s,FARADAY));}
+  return new ExposureProfile.Gear(hands,feet,heat,continuity,e.isInWaterOrRain());
+ }
+ static boolean gloves(LivingEntity e){return profile(e).hands()>0;}
+ static boolean boots(LivingEntity e){return profile(e).feet()>0;}
+ static boolean suit(LivingEntity e){return profile(e).thermal()>=.70;}
+ static double continuity(LivingEntity e){return profile(e).continuity();}
+ static boolean wet(LivingEntity e){return e.isInWaterOrRain();}
  static final class Armor extends ArmorItem{
    Armor(Type type){super(ArmorMaterials.LEATHER,type,new Item.Properties().durability(240));}
    @Override public String getArmorTexture(ItemStack stack,Entity entity,EquipmentSlot slot,@Nullable String type){return "industrialelectrodynamics:textures/models/armor/ied_arc_layer_"+(slot==EquipmentSlot.LEGS?2:1)+".png";}
  }
- static void wear(Player p,double energy){if(energy<1e4)return;int amount=(int)Math.min(12,1+Math.log10(energy));
-   for(var slot:new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET}){var s=p.getItemBySlot(slot);if(s.getItem() instanceof Armor)s.hurtAndBreak(amount,p,q->q.broadcastBreakEvent(slot));}
-   var h=p.getOffhandItem();if(h.is(LabRegistry.INSULATING_GLOVES.get())||h.is(LabRegistry.INSULATING_SHIELD.get()))h.hurtAndBreak(amount,p,q->q.broadcastBreakEvent(EquipmentSlot.OFFHAND));
+ static void wear(LivingEntity e,double energy){
+  if(!Double.isFinite(energy)||energy<1e4)return;int amount=(int)Math.min(12,1+Math.log10(energy));
+  for(var slot:EquipmentSlot.values()){var s=e.getItemBySlot(slot);if(s.is(HAND)||s.is(FEET)||s.is(HEAT)||s.is(FARADAY))s.hurtAndBreak(amount,e,q->q.broadcastBreakEvent(slot));}
  }
 }

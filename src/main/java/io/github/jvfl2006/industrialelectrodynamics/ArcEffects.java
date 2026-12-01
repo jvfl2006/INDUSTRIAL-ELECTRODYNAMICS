@@ -15,7 +15,8 @@ final class ArcEffects{
   level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,Math.min(4,1+(int)Math.log1p(joules)),.05,.04,.05,.015);
  }
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal){emit(level,owner,a,b,joules,tick,thermal,-1);}
- static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal,int directEntity){
+ static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal,int directEntity){emit(level,owner,a,b,joules,tick,thermal,directEntity,false);}
+ static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal,int directEntity,boolean rf){
    if(!Double.isFinite(joules)||joules<=0||a.distanceToSqr(b)>64)return;
    double intensity=Math.min(1,Math.log1p(joules)/8);
    LabNetwork.arc(level,owner,a,b,(float)intensity);Vec3 mid=a.lerp(b,.5);
@@ -26,8 +27,7 @@ final class ArcEffects{
      // A direct virtual target shares the same finite event budget; no second damage event.
      double sum=0;for(var e:entities)sum+=weight(e,mid,directEntity);
      for(var e:entities){double absorbed=joules*weight(e,mid,directEntity)/Math.max(1,sum);
-       boolean protection=e instanceof Player p&&SafetyGear.suit(p);float damage=GridProtection.gameDamage(absorbed,protection)*.45f;
-       if(damage>.25f){e.hurt(ElectricalDamage.source(level,ElectricalDamage.ARC),damage);if(e instanceof Player p)SafetyGear.wear(p,absorbed);}
+       ElectricalContactEngine.arc(level,e,absorbed,rf&&e.getId()==directEntity);
      }
    }
  }

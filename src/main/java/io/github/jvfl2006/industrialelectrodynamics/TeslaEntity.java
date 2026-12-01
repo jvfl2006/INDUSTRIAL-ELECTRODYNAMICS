@@ -60,7 +60,7 @@ final class TeslaEntity extends ElectricBlockEntity {
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
    boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=DischargeTargetResolver.refresh(l,origin(layout.top()),target);
    if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():!hadTarget&&target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
-    if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else {double retained=HighVoltageWorld.absorb(l,target,j);ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j-retained,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);}lastDischarge=j;}else c.rejectDischarge(j);}
+    if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else {double retained=HighVoltageWorld.absorb(l,target,j);ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j-retained,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1,true);}lastDischarge=j;}else c.rejectDischarge(j);}
   }
   discharge.observe(lastDischarge,.05);
   emittedSum+=lastDischarge;if(++emittedTicks>=20){emittedW=emittedSum;emittedSum=0;emittedTicks=0;}
