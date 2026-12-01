@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class RectifierCircuitTest {
     private static final class Rig {
         final ElectricalNetwork net=new ElectricalNetwork(true);
-        final FloatingNode pos=node(),neg=node();
+        // The solver anchors a floating source negative terminal, not either DC rail.
+        final FloatingNode neutral=node(),pos=node(),neg=node();
         final FloatingNode[] ac;
         final VoltageSourceCoupling[] sources;
         final java.util.List<PowerDiodeWire> diodes;
@@ -22,7 +23,7 @@ class RectifierCircuitTest {
             ac=new FloatingNode[phases];sources=new VoltageSourceCoupling[phases];
             for(int j=0;j<phases;j++){
                 ac[j]=node();
-                sources[j]=new VoltageSourceCoupling(ac[j],null,0,0);
+                sources[j]=new VoltageSourceCoupling(ac[j],neutral,0,0);
                 net.addNode(sources[j]);
             }
             diodes=RectifierCircuit.bridge(RectifierCircuit.INDUSTRIAL_DIODE,pos,neg,ac);
@@ -35,6 +36,7 @@ class RectifierCircuitTest {
             for(int j=0;j<volts.length;j++)sources[j].setVoltage(volts[j]);
             net.calculate(1);
             assertTrue(net.isConverged(),"MNA did not converge");
+            for(int j=0;j<volts.length;j++)assertEquals(volts[j],ac[j].getVoltage()-neutral.getVoltage(),1e-5);
             var expected=RectifierReference.solve(new PowerDiode(.8,.05,0),100,volts);
             assertEquals(expected.dcVolts(),pos.getVoltage()-neg.getVoltage(),.025);
             double input=0;
