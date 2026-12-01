@@ -15,7 +15,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import java.util.*;
-/** Additive, camera-facing world-space ribbons. Client-only animation and audio,
+/** World-space volumetric arc channels. Client-only animation and audio,
  * bounded to 96 visible channels and 16 active sound voices. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClientArcRenderer{
@@ -64,43 +64,61 @@ public final class ClientArcRenderer{
    if(v==null||v.isStopped()){v=new Voice(hum,pos);VOICES.put(key,v);v.update(pos,volume,pitch);mc.getSoundManager().play(v);}else v.update(pos,volume,pitch);
  }
  @SubscribeEvent public static void render(RenderLevelStageEvent event){
-   if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
+   // Forge 1.20.1 passes the projection PoseStack at AFTER_LEVEL, not the
+   // view PoseStack passed to LevelRenderer. Render in the actual world pass.
+   if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
    var mc=Minecraft.getInstance();reset(mc.level);if(world==null||ACTIVE.isEmpty())return;
    long tick=world.getGameTime();double partial=event.getPartialTick();Vec3 cam=event.getCamera().getPosition();
-   PoseStack ps=event.getPoseStack();ps.pushPose();
-   try {
-   var buf=ARC_BUFFER;var pose=ps.last();
-   var v=buf.getBuffer(ArcRenderType.CHANNEL);int count=0;
+   var pose=event.getPoseStack().last();var buf=ARC_BUFFER;int count=0;
+   var volumes=new ArrayList<Draw>();
    for(var arc:ACTIVE.values()){
     double age=tick-arc.received+partial;if(age>4)continue;
     double u=Math.max(0,Math.min(1,age)),fade=Math.max(0,Math.min(1,1-Math.max(0,age-2)/2));
-    Vec3 a=arc.previousA.lerp(arc.a,u),b=arc.previousB.lerp(arc.b,u);double length=a.distanceTo(b);if(length<.015||a.distanceToSqr(cam)>4096&&b.distanceToSqr(cam)>4096)continue;
-    int segments=Math.max(6,Math.min(32,(int)Math.ceil(length*12)));Vec3 dir=b.subtract(a).normalize();
-    Vec3 normal=dir.cross(new Vec3(0,1,0));if(normal.lengthSqr()<.01)normal=dir.cross(new Vec3(1,0,0));normal=normal.normalize();Vec3 second=dir.cross(normal);
-    var rng=new Random(arc.seed);double time=(tick%100000L+partial)*1.2;
-    Vec3[] pts=new Vec3[segments+1];pts[0]=a;pts[segments]=b;
-    for(int j=1;j<segments;j++){double t=(double)j/segments,scale=Math.sin(Math.PI*t)*Math.min(length*.23,.09+.22*arc.intensity);double p=rng.nextDouble()*6.283,q=rng.nextDouble()*6.283;
-      pts[j]=a.lerp(b,t).add(normal.scale(Math.sin(time*1.7+p)*scale)).add(second.scale(Math.cos(time*1.3+q)*scale));}
-    count++;
-    double width=(.018+.032*arc.intensity)*(.82+.18*Math.sin(time*3+arc.seed%31));
-    for(int j=1;j<=segments;j++){layers(v,pose,cam,pts[j-1],pts[j],width,fade);
-      if(j%5==0&&j<segments-2&&arc.intensity>.25){Vec3 start=pts[j],end=start.add(dir.scale(length*.14)).add(normal.scale((rng.nextDouble()-.5)*length*.46)).add(second.scale((rng.nextDouble()-.5)*length*.46));
-        Vec3 mid=start.lerp(end,.55).add(second.scale(Math.sin(time+j)*.07));layers(v,pose,cam,start,mid,width*.55,fade*.65);layers(v,pose,cam,mid,end,width*.28,fade*.38);}
-    }
+    Vec3 a=arc.previousA.lerp(arc.a,u),b=arc.previousB.lerp(arc.b,u);
+    double length=a.distanceTo(b),distance=Math.min(a.distanceToSqr(cam),b.distanceToSqr(cam));
+    if(length<.015||length>8||distance>4096||fade<=0)continue;
+    double time=tick%100000L+partial;
+    var geo=ArcVolumeGeometry.build(a,b,arc.seed,time,arc.intensity,distance<1024);
+    double radius=(.008+.014*arc.intensity)*(.90+.10*Math.sin(time*2.7+arc.seed%31));
+    volumes.add(new Draw(geo,radius,fade,a,b));count++;
    }
-   buf.endBatch(ArcRenderType.CHANNEL);drawn+=count;
-   if(DEBUG&&tick-lastDebug>=40){lastDebug=tick;LogUtils.getLogger().info("IED arcs: packets={}, active={}, submittedChannels={}, renderedFrames={}",packets,ACTIVE.size(),count,drawn);}
-   }finally{ps.popPose();}
- }
- private static void layers(VertexConsumer v,PoseStack.Pose p,Vec3 cam,Vec3 a,Vec3 b,double w,double fade){
-   ribbon(v,p,cam,a,b,w*5.0,75,55,255,(int)(16*fade));ribbon(v,p,cam,a,b,w*2.2,135,98,255,(int)(65*fade));ribbon(v,p,cam,a,b,w,198,206,255,(int)(170*fade));ribbon(v,p,cam,a,b,w*.45,255,255,255,(int)(255*fade));
- }
- private static void ribbon(VertexConsumer v,PoseStack.Pose p,Vec3 cam,Vec3 a,Vec3 b,double w,int r,int g,int bl,int alpha){
-   Vec3 d=b.subtract(a);if(d.lengthSqr()<1e-9||alpha<=0)return;
-   Vec3 n=d.cross(cam.subtract(a.lerp(b,.5)));if(n.lengthSqr()<1e-10)n=d.cross(new Vec3(0,1,0));if(n.lengthSqr()<1e-10)n=d.cross(new Vec3(1,0,0));n=n.normalize().scale(w);
-   for(Vec3 q:new Vec3[]{a.add(n),a.subtract(n),b.subtract(n),b.add(n)}){
-    Vec3 relative=q.subtract(cam); // subtract in double precision before conversion to float
-    v.vertex(p.pose(),(float)relative.x,(float)relative.y,(float)relative.z).color(r,g,bl,alpha).endVertex();
+   if(volumes.isEmpty())return;
+   // Draw the soft additive shell before the narrower alpha-blended core.
+   var glow=buf.getBuffer(ArcRenderType.GLOW);
+   for(var d:volumes){tube(glow,pose,cam,d.geometry.main(),d.radius*3.2,86,70,255,alpha(22,d.fade));tube(glow,pose,cam,d.geometry.main(),d.radius*1.65,146,135,255,alpha(100,d.fade));
+     for(var p:d.geometry.branches())tube(glow,pose,cam,p,d.radius*2.0,111,95,255,alpha(65,d.fade));}
+   buf.endBatch(ArcRenderType.GLOW);
+   var core=buf.getBuffer(ArcRenderType.CORE);
+   for(var d:volumes){tube(core,pose,cam,d.geometry.main(),d.radius*.62,247,251,255,alpha(255,d.fade));
+    for(var p:d.geometry.branches())tube(core,pose,cam,p,d.radius*.75,218,226,255,alpha(225,d.fade));
+    if(ANCHORS){marker(core,pose,cam,d.a,80,255,110);marker(core,pose,cam,d.b,255,140,65);}
    }
+   buf.endBatch(ArcRenderType.CORE);drawn+=count;
+   if(DEBUG&&tick-lastDebug>=40){lastDebug=tick;LogUtils.getLogger().info("IED arcs: packets={}, active={}, submittedChannels={}, totalSubmissions={}, stage={}, view={}",packets,ACTIVE.size(),count,drawn,event.getStage(),pose.pose());}
+ }
+ private static final boolean ANCHORS=Boolean.getBoolean("ied.arc.anchors");
+ private record Draw(ArcVolumeGeometry.Geometry geometry,double radius,double fade,Vec3 a,Vec3 b){}
+ private static int alpha(int a,double fade){return Math.max(0,Math.min(255,(int)Math.round(a*fade)));}
+ private static void marker(VertexConsumer v,PoseStack.Pose pose,Vec3 cam,Vec3 p,int r,int g,int b){
+   for(Vec3 axis:new Vec3[]{new Vec3(.07,0,0),new Vec3(0,.07,0),new Vec3(0,0,.07)}){
+    var path=ArcVolumeGeometry.path(new Vec3[]{p.subtract(axis),p.add(axis)},new double[]{1,1});
+    tube(v,pose,cam,path,.014,r,g,b,255);
+   }
+ }
+ private static void tube(VertexConsumer v,PoseStack.Pose pose,Vec3 cam,ArcVolumeGeometry.Path path,double radius,int r,int g,int b,int a){
+   if(a<=0)return;
+   for(int i=0;i<path.centers().length-1;i++)for(int j=0;j<ArcVolumeGeometry.SIDES;j++){
+    int next=(j+1)%ArcVolumeGeometry.SIDES;
+    vertex(v,pose,cam,ArcVolumeGeometry.vertex(path,i,j,radius),r,g,b,a);
+    vertex(v,pose,cam,ArcVolumeGeometry.vertex(path,i,next,radius),r,g,b,a);
+    vertex(v,pose,cam,ArcVolumeGeometry.vertex(path,i+1,next,radius),r,g,b,a);
+    vertex(v,pose,cam,ArcVolumeGeometry.vertex(path,i+1,j,radius),r,g,b,a);
+   }
+ }
+ private static void vertex(VertexConsumer v,PoseStack.Pose pose,Vec3 cam,Vec3 world,int r,int g,int b,int a){
+   // Exactly one camera translation, in double precision. The world pass
+   // supplies view rotation; do not mutate the event matrix or framebuffer.
+   Vec3 q=ArcVolumeGeometry.relative(world,cam);
+   v.vertex(pose.pose(),(float)q.x,(float)q.y,(float)q.z).color(r,g,b,a).endVertex();
  }
 }
