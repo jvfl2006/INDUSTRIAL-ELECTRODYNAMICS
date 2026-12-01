@@ -41,6 +41,33 @@ jobs:
               for name in ('rectifier_single_phase','rectifier_three_phase','inverter_single_phase','inverter_three_phase','three_phase_star_board','three_phase_delta_board','industrial_fuse','thermal_magnetic_breaker','residual_current_breaker_2p','residual_current_breaker_4p','voltage_protection_relay','thermal_overload_relay','phase_monitor_relay','surge_protection_device'):
                   for resource in ('blockstates/' + name + '.json', 'models/block/' + name + '.json', 'models/item/' + name + '.json'):
                       assert 'assets/industrialelectrodynamics/' + resource in names, resource
+              layouts = {
+                  'three_phase_test_source': (3,3,2), 'three_phase_line': (2,2,1),
+                  'three_phase_breaker': (3,3,2), 'residual_current_breaker_4p': (1,2,1),
+                  'thermal_overload_relay': (2,2,1), 'phase_monitor_relay': (1,2,1),
+                  'rectifier_three_phase': (3,3,2), 'inverter_three_phase': (3,3,2)
+              }
+              import json
+              prefix = 'assets/industrialelectrodynamics/'
+              for name,(w,h,d) in layouts.items():
+                  state = json.loads(z.read(prefix+'blockstates/'+name+'.json'))['variants']
+                  sections = json.loads(z.read(prefix+'blockstates/'+name+'_industrial_section.json'))['variants']
+                  for direction in ('north','east','south','west'):
+                      assert 'facing='+direction+',large=true' in state, name
+                      assert any('facing='+direction in key and 'large=false' in key for key in state), name
+                      for cell in range(1,w*h*d):
+                          assert 'facing='+direction+',cell='+str(cell) in sections, (name,cell)
+                  for suffix in list(map(str,range(w*h*d)))+['inventory']:
+                      path = prefix+'models/block/industrial/'+name+'_'+suffix+'.json'
+                      model = json.loads(z.read(path))
+                      assert model['elements'], path
+                      for e in model['elements']:
+                          assert all(0 <= a < b <= 16.00001 for a,b in zip(e['from'],e['to'])), (path,e)
+                      for texture in model['textures'].values():
+                          domain,resource = texture.split(':',1)
+                          assert 'assets/'+domain+'/textures/'+resource+'.png' in names, (path,texture)
+                  assert json.loads(z.read(prefix+'models/item/'+name+'.json'))['parent'].endswith(name+'_inventory'), name
+              print('Verified eight complete industrial cabinet families, section models, rotations, legacy states and texture references.')
               print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')
           PY
       - name: Upload test reports
