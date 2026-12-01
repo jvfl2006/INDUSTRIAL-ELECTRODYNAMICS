@@ -17,7 +17,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     private static final double CONTACT_R=.001,OPEN_R=1e8;
     private static final SurgeClamp CLAMP=new SurgeClamp(400,.2,1e-8,2000);
     private volatile Settings settings;
-    private volatile boolean requested,tripped,closed;
+    private volatile boolean requested,tripped,closed,cabinetReady;
     private volatile double surgeEnergy,surgeV,surgeI,surgePower,lossJ;
     private volatile Reading reading;
     private volatile String cause;
@@ -71,7 +71,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
         Pole(int j,IElectricNode a,IElectricNode z){super(OPEN_R,a,z);index=j;line=a;}
         double oriented(){return getNode1()==line?current():-current();}
         @Override public void preSolve(){
-            double r=requested&&!tripped?CONTACT_R:OPEN_R;
+            double r=cabinetReady&&requested&&!tripped?CONTACT_R:OPEN_R;
             if(r!=getResistance())setResistance(r);
             if(index==0)closed=r==CONTACT_R;
         }
@@ -123,7 +123,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
-        var s=getBlockState();int next=MotionProfile.advance(s.getValue(GridBlock.MOTION),closed&&!tripped,5);
+        var s=getBlockState();cabinetReady=CabinetAssembly.complete(l,worldPosition,s);int next=MotionProfile.advance(s.getValue(GridBlock.MOTION),closed&&!tripped,5);
         if(s.getValue(ProtectionBlock.TRIPPED)!=tripped||s.getValue(GridBlock.MOTION)!=next){
             l.setBlock(worldPosition,s.setValue(ProtectionBlock.TRIPPED,tripped).setValue(GridBlock.MOTION,next),3);setChanged();
         }

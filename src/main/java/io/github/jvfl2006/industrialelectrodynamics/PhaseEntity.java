@@ -20,7 +20,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  private record Config(double volts,double hz,double resistance,double trip,LineParameters line,boolean reverse,boolean phaseGuard){}
  private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT,false,false);
  private volatile Config config;
- private volatile boolean requested,tripped;
+ private volatile boolean requested,tripped,cabinetReady;
  private volatile int motion; private volatile boolean sourceLive; private final MotionTrack visual=new MotionTrack();
  private volatile SignalSampler.Snapshot[] readings;
  private IElectricNode[] inputPhases;
@@ -108,7 +108,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    SourcePhase(int phase,IElectricNode p,IElectricNode n){super(p,n,.05f);this.phase=phase;}
    @Override public void preSolve(){
       var c=cfg();if(last!=c){last=c;angle=LineParameters.phaseOffset(phase)*(c.reverse?-1:1);}
-      dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=requested&&!tripped&&dt>0&&c.hz*dt<=.050000001;
+      dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=cabinetReady&&requested&&!tripped&&dt>0&&c.hz*dt<=.050000001;
       float r=on?(float)c.resistance:1e6f;if(getResistance()!=r)setResistance(r);
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
       angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
@@ -124,7 +124,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();boolean closed,arcing;double age,previous,older,voltage;
    BreakerPhase(int j,IElectricNode a,IElectricNode z,IElectricNode n){super(GridProtection.OPEN_R,a,z);phase=j;positive=a;neutral=n;}
    @Override public void preSolve(){
-      boolean next=requested&&!tripped&&motion>=MotionProfile.STEPS;
+      boolean next=cabinetReady&&requested&&!tripped&&motion>=MotionProfile.STEPS;
       if(closed&&!next&&(Math.abs(previous)>.2||readings[phase]!=null&&readings[phase].reading().rmsAmps()>.2)){arcing=true;age=0;}
       if(next||arcing&&GridProtection.extinguish(age,previous,older,voltage,145000,true))arcing=false;
       double target=next?.001:arcing?GridProtection.arcResistance(.08,age,true):GridProtection.OPEN_R;
@@ -141,6 +141,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel l))return;
+   cabinetReady=CabinetAssembly.complete(l,worldPosition,getBlockState());
    if(rebuildPending){rebuildPending=false;getElectricBehaviour().rebuildCircuit(false);notifyUpdate();}
    if(kind().board())return;
    ticks++;motion=kind()==PhaseKind.SOURCE?(sourceLive&&requested&&!tripped?MotionProfile.STEPS:0):MotionProfile.advance(getBlockState().getValue(GridBlock.MOTION),requested&&!tripped,5);

@@ -84,6 +84,7 @@ public final class MechanicalRenderers{
    @Override public void render(ProtectionEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
       var s=e.getBlockState();var k=e.kind();boolean trip=s.getValue(ProtectionBlock.TRIPPED);float f=e.visualMotion(partial);
       ps.pushPose();orient(ps,s);
+      if(s.getValue(CabinetAssembly.LARGE)){cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",13.2,8,0,14.5,9.1,.45);ps.pushPose();ps.translate(0,1.2*f/16,0);cube(ps,b,light,overlay,"silver",6.5,7.2,0,9.5,8.4,.65);ps.popPose();ps.popPose();return;}
       if(!k.surge()){
          // Ganged handle moves as one piece; red flag denotes a latched trip.
          ps.pushPose();ps.translate(0,2.1*f/16,0);cube(ps,b,light,overlay,"black",2,5,0,14,6.4,.55);
@@ -117,6 +118,7 @@ public final class MechanicalRenderers{
       var s=e.getBlockState();if(!((PhaseBlock)s.getBlock()).kind.equals(PhaseKind.BREAKER))return;
       float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
       ps.pushPose();orient(ps,s);
+      if(s.getValue(CabinetAssembly.LARGE)){for(int j=0;j<3;j++){double x=2+4*j;ps.pushPose();ps.translate(0,1.1*f/16,0);cube(ps,b,light,overlay,"silver",x-.5,7.5,0,x+.5,8.7,.6);ps.popPose();}ps.popPose();return;}
       for(int j=0;j<3;j++){
          double x=2+4*j;ps.pushPose();ps.translate(0,1.5*f/16,0);cube(ps,buffers,light,overlay,"silver",x-.45,3.2,3.3,x+.45,4.8,4);ps.popPose();
          lamp(ps,buffers,light,overlay,closed,4+3*j,3.7,3.3,.8,.7,.3);

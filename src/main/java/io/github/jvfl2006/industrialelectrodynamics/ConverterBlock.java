@@ -87,6 +87,7 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
         super.onRemove(s,l,p,next,moving);
     }
     @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState s){return net.minecraft.world.level.material.PushReaction.BLOCK;}
+    @Override public InteractionResult onWrenched(BlockState s,net.minecraft.world.item.context.UseOnContext c){return InteractionResult.FAIL;}
     @Override public boolean accepts(ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
     @Override public Class<ConverterEntity> getBlockEntityClass(){return ConverterEntity.class;}
     @Override public BlockEntityType<? extends ConverterEntity> getBlockEntityType(){return LabRegistry.CONVERTER_ENTITY.get();}
