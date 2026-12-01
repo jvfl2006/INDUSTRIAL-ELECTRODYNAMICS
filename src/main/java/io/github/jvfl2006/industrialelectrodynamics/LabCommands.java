@@ -35,6 +35,12 @@ public final class LabCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("ied")
             .requires(s -> s.hasPermission(2))
+            .then(Commands.literal("hv").then(Commands.literal("status").executes(c->{var l=c.getSource().getLevel();c.getSource().sendSuccess(()->Component.literal(HighVoltageWorld.report(l)),false);return 1;})))
+            .then(Commands.literal("material").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->{
+                var l=c.getSource().getLevel();var p=BlockPosArgument.getLoadedBlockPos(c,"pos");var s=l.getBlockState(p);
+                var profile=ElectricalMaterialRegistry.profile(s);var material=ElectricalMaterialRegistry.classify(s);
+                c.getSource().sendSuccess(()->Component.literal("Material "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock())+" | "+material+" | "+profile+" | retained "+HighVoltageWorld.stored(l,p)+" J"),false);return 1;
+            })))
             .then(Commands.literal("source").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .then(Commands.literal("dc")
                     .then(Commands.argument("volts", DoubleArgumentType.doubleArg(-1000000, 1000000))

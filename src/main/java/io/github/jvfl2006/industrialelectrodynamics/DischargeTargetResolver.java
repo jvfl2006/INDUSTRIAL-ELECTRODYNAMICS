@@ -5,6 +5,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import java.util.*;
+import java.util.function.Predicate;
+import io.github.jvfl2006.industrialelectrodynamics.physics.DischargeRanking;
 import net.minecraft.world.entity.LivingEntity;
 import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 /** Shared world material/geometry lookup for game visual discharges.
@@ -17,7 +19,8 @@ final class DischargeTargetResolver {
  }
  static boolean exposed(GridEntity g){return g.gridKind().exposed()||g.gridKind()==GridKind.GROUND||g.gridKind()==GridKind.MESH;}
  static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){
-  if(!l.hasChunkAt(BlockPos.containing(b)))return false;
+  if(!l.hasChunkAt(BlockPos.containing(a))||!l.hasChunkAt(BlockPos.containing(b)))return false;
+  int steps=Math.max(1,(int)Math.ceil(a.distanceTo(b)*2));for(int i=1;i<steps;i++)if(!l.hasChunkAt(BlockPos.containing(a.lerp(b,i/(double)steps))))return false;
   var hit=l.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,null));
   return hit.getType()==HitResult.Type.MISS||allowed!=null&&hit.getBlockPos().equals(allowed);
  }
@@ -30,11 +33,12 @@ final class DischargeTargetResolver {
    Vec3 now=IElectric.getTerminalPos(l,t.block(),t.terminal());
    return now.distanceToSqr(t.point())<.001&&clear(l,origin,now,t.block());
   }
-  var s=l.getBlockState(t.block());
-  return !(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s)&&clear(l,origin,t.point(),t.block());
+  var s=l.getBlockState(t.block());Vec3 now=surface(l,t.block(),origin);
+  return !(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s)&&now!=null&&now.distanceToSqr(t.point())<.001&&clear(l,origin,t.point(),t.block());
  }
  static Target refresh(ServerLevel l,Vec3 a,Target t){
   if(t==null)return null;
+  if(t.kind()==Kind.METAL){if(!l.hasChunkAt(t.block()))return null;Vec3 v=surface(l,t.block(),a);if(v==null)return null;var updated=new Target(t.block(),-1,v,t.kind(),t.returnPath());return valid(l,a,updated)?updated:null;}
   if(t.kind()!=Kind.CABLE&&t.kind()!=Kind.ENTITY)return valid(l,a,t)?t:null;
   var e=l.getEntity(t.entityId());Vec3 v;
   if(t.kind()==Kind.CABLE&&e instanceof HangingWireEntity c)v=NativeCableTarget.nearest(c,a);
@@ -52,25 +56,49 @@ final class DischargeTargetResolver {
   }
   return best;
  }
- static Target find(ServerLevel l,BlockPos top,Vec3 a,double reach){
-  if(!Double.isFinite(reach)||reach<=0)return null;reach=Math.min(6,reach);int range=(int)Math.ceil(reach);double best=reach*reach;Target result=null;
-  var structure=new ConductiveStructure.Search(l);
+ static double coupling(ServerLevel l,Target t){
+  if(t.kind()==Kind.METAL)return ElectricalMaterialRegistry.profile(l.getBlockState(t.block())).coupling;
+  return 1;
+ }
+ static double returnQuality(Target t){return t.returnPath()==ConductiveStructure.Return.EARTH_LINK?1:t.returnPath()==ConductiveStructure.Return.FLOATING?.65:.85;}
+ private static Target classify(ServerLevel l,Target t,ConductiveStructure.Search search){
+  return t.kind()==Kind.METAL?new Target(t.block(),-1,t.point(),t.kind(),search.classify(t.block())):t;
+ }
+ static Target find(ServerLevel l,BlockPos top,Vec3 a,double reach){return find(l,top,a,reach,t->true);}
+ static Target find(ServerLevel l,BlockPos top,Vec3 a,double reach,Predicate<Target> allowed){
+  if(!Double.isFinite(reach)||reach<=0)return null;reach=Math.min(6,reach);int range=(int)Math.ceil(reach)+1;
+  // Bounded nearest geometry shortlist. Expensive material/earth checks only
+  // run on this shortlist. Never load chunks or inspect the entire world.
+  double limit=reach*reach;Comparator<Target> order=Comparator.comparingDouble(t->a.distanceToSqr(t.point()));
+  var queue=new PriorityQueue<Target>(24,order.reversed());
   for(var p:BlockPos.betweenClosed(top.offset(-range,-range,-range),top.offset(range,range,range))){
    if(p.equals(top)||!l.hasChunkAt(p))continue;
-   var state=l.getBlockState(p);if(state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
+   var state=l.getBlockState(p);if(state.isAir()||state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
    if(l.getBlockEntity(p) instanceof GridEntity g){
     if(!exposed(g))continue;
-    for(int j=0;j<g.gridKind().terminals;j++){Vec3 v=IElectric.getTerminalPos(l,p,j);double d=a.distanceToSqr(v);
-     if(d>=best||!clear(l,a,v,p))continue;best=d;result=new Target(p.immutable(),j,v,Kind.TERMINAL,g.groundedElectrode()?ConductiveStructure.Return.EARTH_LINK:ConductiveStructure.Return.UNKNOWN);}
+    for(int j=0;j<g.gridKind().terminals;j++){
+     Vec3 v=IElectric.getTerminalPos(l,p,j);
+     offer(queue,order,allowed,a,limit,new Target(p.immutable(),j,v,Kind.TERMINAL,g.groundedElectrode()?ConductiveStructure.Return.EARTH_LINK:ConductiveStructure.Return.UNKNOWN));
+    }
    }else if(ElectricalMaterialRegistry.conductor(state)){
-    Vec3 v=surface(l,p,a);if(v==null)continue;double d=a.distanceToSqr(v);
-    if(d>=best||!clear(l,a,v,p))continue;best=d;result=new Target(p.immutable(),-1,v,Kind.METAL,ConductiveStructure.Return.UNKNOWN);
+    Vec3 v=surface(l,p,a);if(v!=null)offer(queue,order,allowed,a,limit,new Target(p.immutable(),-1,v,Kind.METAL,ConductiveStructure.Return.UNKNOWN));
    }
   }
   var area=new AABB(a,a).inflate(reach);int checked=0;
-  for(var c:l.getEntitiesOfClass(HangingWireEntity.class,area)){if(++checked>32)break;Vec3 v=NativeCableTarget.nearest(c,a);if(v==null)continue;double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId());}
-  checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible)){if(++checked>32)break;Vec3 v=EntityArcTarget.point(e,a);double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.ENTITY,ConductiveStructure.Return.UNKNOWN,e.getId());}
-  if(result!=null&&result.kind()==Kind.METAL)result=new Target(result.block(),-1,result.point(),Kind.METAL,structure.classify(result.block()));
+  for(var c:l.getEntitiesOfClass(HangingWireEntity.class,area)){if(++checked>32)break;Vec3 v=NativeCableTarget.nearest(c,a);if(v!=null)offer(queue,order,allowed,a,limit,new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId()));}
+  checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible)){if(++checked>32)break;Vec3 v=EntityArcTarget.point(e,a);offer(queue,order,allowed,a,limit,new Target(BlockPos.containing(v),-1,v,Kind.ENTITY,ConductiveStructure.Return.UNKNOWN,e.getId()));}
+  var structure=new ConductiveStructure.Search(l);double score=Double.POSITIVE_INFINITY;Target result=null;
+  var candidates=new ArrayList<>(queue);candidates.sort(order.thenComparingLong(t->t.block().asLong()).thenComparingInt(Target::terminal).thenComparingInt(Target::entityId));
+  for(var t:candidates){
+   if(!clear(l,a,t.point(),t.kind()==Kind.METAL||t.kind()==Kind.TERMINAL?t.block():null))continue;
+   t=classify(l,t,structure);if(!allowed.test(t))continue;
+   double cost=DischargeRanking.score(a.distanceTo(t.point()),coupling(l,t),returnQuality(t));
+   if(cost<score){score=cost;result=t;}
+  }
   return result;
+ }
+ private static void offer(PriorityQueue<Target> q,Comparator<Target> order,Predicate<Target> allowed,Vec3 a,double limit,Target t){
+  double d=a.distanceToSqr(t.point());if(!Double.isFinite(d)||d<.015*.015||d>=limit||!allowed.test(t))return;
+  if(q.size()<24)q.add(t);else if(order.compare(t,q.peek())<0){q.poll();q.add(t);}
  }
 }

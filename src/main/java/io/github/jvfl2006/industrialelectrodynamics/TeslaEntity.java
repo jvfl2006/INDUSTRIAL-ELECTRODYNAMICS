@@ -60,7 +60,7 @@ final class TeslaEntity extends ElectricBlockEntity {
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
    boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=DischargeTargetResolver.refresh(l,origin(layout.top()),target);
    if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():!hadTarget&&target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
-    if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);lastDischarge=j;}else c.rejectDischarge(j);}
+    if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else {double retained=HighVoltageWorld.absorb(l,target,j);ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j-retained,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);}lastDischarge=j;}else c.rejectDischarge(j);}
   }
   discharge.observe(lastDischarge,.05);
   emittedSum+=lastDischarge;if(++emittedTicks>=20){emittedW=emittedSum;emittedSum=0;emittedTicks=0;}
@@ -86,13 +86,14 @@ final class TeslaEntity extends ElectricBlockEntity {
     var state=c.snapshot();double field=RFDischarge.field(state.storedJ());Vec3 a=origin(layout.top());boolean wet=l.isRainingAt(layout.top().above());
     // Existing channel gets hysteresis only if the same path remains valid.
     if(target!=null&&(!validTarget(l,layout.top(),target)||!discharge.canHold(field,a.distanceTo(target.point()),wet,key(target))))target=null;
+    if(target!=null&&target.kind()==DischargeTargetResolver.Kind.METAL&&ticks%5==1){var t=target;target=new DischargeTargetResolver.Target(t.block(),t.terminal(),t.point(),t.kind(),new ConductiveStructure.Search(l).classify(t.block()),t.entityId());}
     if(target==null&&ticks%5==1){
      var candidate=DischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet));
      if(candidate!=null&&discharge.canStart(field,a.distanceTo(candidate.point()),wet))target=candidate;
     }
     if(target!=null){
      freeEnd=null;arcMode=target.kind().name();discharge.select(RFDischarge.Mode.ARC,key(target));
-     double coupling=target.returnPath()==ConductiveStructure.Return.EARTH_LINK?1:target.returnPath()==ConductiveStructure.Return.FLOATING?.65:.85;
+     double coupling=DischargeTargetResolver.coupling(l,target)*DischargeTargetResolver.returnQuality(target);
      input.demandW(discharge.demandW(c.config().inputLimitW(),field,a.distanceTo(target.point()),wet,coupling));
     }else{
      var mode=RFDischarge.freeMode(field);double length=RFDischarge.freeLength(field,mode);

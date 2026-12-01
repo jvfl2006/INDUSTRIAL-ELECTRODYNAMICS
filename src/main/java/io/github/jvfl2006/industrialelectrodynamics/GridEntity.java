@@ -37,7 +37,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private volatile double[] terminalPeak;
  private Map<BlockPos,NativeLink> neighbors;
  private MetalNetworkBridge metalBridge;
- private NativeArcLink gapArc;private Vec3 gapFrom,gapTo;private int gapTicks;private double gapRating,gapCondition;
+ private NativeArcLink gapArc;private int gapCable=-1;private Vec3 gapFrom,gapTo;private int gapTicks;private double gapRating,gapCondition;
  private BlockPos pilotTarget;
  private boolean flashFailure,flashLatched; private volatile int motionFrame; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
  private volatile double limit;
@@ -190,29 +190,32 @@ public final class GridEntity extends ElectricBlockEntity {
    var own=getElectricBehaviour();int checked=0;
    for(var cable:server.getEntitiesOfClass(HangingWireEntity.class,new AABB(worldPosition).inflate(2.5))){
      if(++checked>12)break;
-     if(cable.isInsulated()||cable.getWire()==null||!cable.getWire().isConverged()||cable.terminalPos1==null||cable.terminalPos2==null)continue;
+     if(!NativeCableTarget.eligible(cable))continue;
      if(!(cable.getEndpoint1() instanceof BlockWireEndpoint e1)||!(cable.getEndpoint2() instanceof BlockWireEndpoint e2))continue;
      if(e1.getPos().equals(worldPosition)||e2.getPos().equals(worldPosition))continue;
      for(int i=0;i<kind().terminals;i++){
        var node=own.getTerminal(i);if(node==null||node.getNetwork()==null||!node.getNetwork().isConverged())continue;
-       Vec3 a=terminal(i);Vec3[] best={null};double[] dist={6.25};
-       if(cable.curveParams!=null&&!cable.curveParams.isVertical())cable.curveParams.runForPoints(24,(x,y,z)->{
-         Vec3 b=cable.position().add(x,y,z);double dd=a.distanceToSqr(b);if(dd<dist[0]){dist[0]=dd;best[0]=b;}
-       });
-       else for(int j=0;j<=24;j++){Vec3 b=cable.terminalPos1.lerp(cable.terminalPos2,j/24d);double dd=a.distanceToSqr(b);if(dd<dist[0]){dist[0]=dd;best[0]=b;}}
-       Vec3 b=best[0];if(b==null||dist[0]<.09||!clearGap(a,b))continue;
+       Vec3 a=terminal(i),b=NativeCableTarget.nearest(cable,a);if(b==null||a.distanceToSqr(b)<.09||a.distanceToSqr(b)>6.25||!clearGap(a,b))continue;
+       double[] dist={a.distanceToSqr(b)};
        var endpoint=b.distanceToSqr(cable.terminalPos1)<b.distanceToSqr(cable.terminalPos2)?e1:e2;
        var m=endpoint.getNode(level);if(m==null||m==node||m.getNetwork()!=node.getNetwork())continue;
        var gap=new ArcPhysics.Gap(kind().voltage,Math.sqrt(dist[0]),weatherWet,false,InsulationPhysics.condition(insulationWear));if(!ArcPhysics.canStrike(node.getVoltage()-m.getVoltage(),gap))continue;
        gapArc=NativeArcLink.create(level,new BlockWireEndpoint(worldPosition,i),endpoint,gap);
-       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();return;}
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();gapCable=cable.getId();return;}
      }
    }
  }
  private void gap(ServerLevel server){
    if(gapArc!=null){
-     if(!gapArc.valid(level)){gapArc.close();gapArc=null;return;}
-      double energy=gapArc.wire.drainJ();if(energy>0){ArcEffects.emit(server,worldPosition,gapFrom,gapTo,energy,ticks,true);insulationWear=InsulationPhysics.advanceWear(insulationWear,energy,kind().voltage);totalLoss=Math.min(1e15,totalLoss+energy);}
+     double energy=gapArc.wire.drainJ();if(energy>0){insulationWear=InsulationPhysics.advanceWear(insulationWear,energy,kind().voltage);totalLoss=Math.min(1e15,totalLoss+energy);}
+     boolean valid=gapArc.valid(level);
+     if(valid){gapFrom=terminal(gapArc.a.getTerminal());
+       if(gapCable>=0){var e=server.getEntity(gapCable);gapTo=e instanceof HangingWireEntity cable?NativeCableTarget.nearest(cable,gapFrom):null;}
+       else gapTo=IElectric.getTerminalPos(level,gapArc.b.getPos(),gapArc.b.getTerminal());
+       valid=gapTo!=null&&gapFrom.distanceToSqr(gapTo)<=6.25&&clearGap(gapFrom,gapTo);
+     }
+     if(!valid){gapArc.close();gapArc=null;gapCable=-1;return;}
+     if(energy>0)ArcEffects.emit(server,worldPosition,gapFrom,gapTo,energy,ticks,true);
       gapTicks++;
       if(!gapArc.wire.live()||!gapArc.wire.isConverged()&&gapTicks>16){gapArc.close();gapArc=null;return;}
       gapArc.wire.gap(new ArcPhysics.Gap(gapRating,gapFrom.distanceTo(gapTo),weatherWet,false,Math.min(gapCondition,InsulationPhysics.condition(insulationWear))));return;
@@ -229,7 +232,7 @@ public final class GridEntity extends ElectricBlockEntity {
        var a=terminal(i);var b=other.terminal(j);double distance=a.distanceTo(b);
        if(distance<.3||distance>2.5||!clearGap(a,b))continue;var gap=new ArcPhysics.Gap(Math.min(kind().voltage,other.kind().voltage),distance,weatherWet,false,Math.min(InsulationPhysics.condition(insulationWear),InsulationPhysics.condition(other.insulationWear)));if(!ArcPhysics.canStrike(n.getVoltage()-m.getVoltage(),gap))continue;
        gapArc=NativeArcLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),gap);
-       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();return;}
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;gapRating=gap.rating();gapCondition=gap.condition();gapCable=-1;return;}
      }
    }
    cableGap(server);
@@ -274,7 +277,7 @@ public final class GridEntity extends ElectricBlockEntity {
      if(k.airSwitch)ArcEffects.emit(server,worldPosition,MechanismGeometry.tip(worldPosition,facing,motionFrame/(double)MotionProfile.STEPS),MechanismGeometry.jaw(worldPosition,facing),joules,ticks,true);
      else if(failed)ArcEffects.emit(server,worldPosition,MechanismGeometry.world(worldPosition,facing,4,8.8,8),MechanismGeometry.world(worldPosition,facing,12,8.8,8),joules,ticks,true);
    }
-   if(coronaLoss>0){double joules=coronaLoss;coronaLoss=0;if(ticks%4==0&&joules>.05){Vec3 p=terminal(0);server.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,4,.15,.12,.15,.02);}}
+   if(coronaLoss>0){double joules=coronaLoss;coronaLoss=0;totalLoss=Math.min(1e15,totalLoss+joules);ArcEffects.corona(server,terminal(0),joules,ticks);}
    gap(server);
    if(flashFailure){flashFailure=false;if(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))level.explode(null,worldPosition.getX()+.5,worldPosition.getY()+.8,worldPosition.getZ()+.5,1.1f,Level.ExplosionInteraction.BLOCK);}
    if(dirty||ticks%40==0){dirty=false;setChanged();}

@@ -1,5 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import net.minecraft.core.registries.Registries;
+import io.github.jvfl2006.industrialelectrodynamics.physics.MaterialProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
@@ -36,6 +37,14 @@ public final class ElectricalMaterialRegistry {
   if(itemMaterial==Material.INSULATOR||itemMaterial==Material.INSULATED_CONDUCTOR||itemMaterial==Material.SEMICONDUCTOR)return itemMaterial;
   if(s.is(CONDUCTORS)||s.is(EARTH)||itemMaterial==Material.CONDUCTOR)return Material.CONDUCTOR;
   return Material.UNKNOWN;
+ }
+ private static final TagKey<Block> HIGH_METAL=block("industrialelectrodynamics:high_conductivity_metals"),RESISTIVE=block("industrialelectrodynamics:resistive_conductors");
+ private static final TagKey<Item> HIGH_METAL_ITEMS=item("industrialelectrodynamics:high_conductivity_metals"),RESISTIVE_ITEMS=item("industrialelectrodynamics:resistive_conductors");
+ public static MaterialProfile profile(BlockState s){
+  return switch(classify(s)){
+   case CONDUCTOR -> {var i=new ItemStack(s.getBlock().asItem());yield s.is(RESISTIVE)||i.is(RESISTIVE_ITEMS)?MaterialProfile.RESISTIVE:s.is(HIGH_METAL)||i.is(HIGH_METAL_ITEMS)?MaterialProfile.HIGH_METAL:MaterialProfile.METAL;}
+   case INSULATOR -> MaterialProfile.DIELECTRIC;case INSULATED_CONDUCTOR -> MaterialProfile.COATED;case SEMICONDUCTOR -> MaterialProfile.SEMICONDUCTOR;case UNKNOWN -> MaterialProfile.UNKNOWN;
+  };
  }
  public static boolean conductor(BlockState s){return classify(s)==Material.CONDUCTOR;}
  public static boolean electrode(BlockState s){return s.is(EARTH);}
