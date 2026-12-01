@@ -54,6 +54,7 @@ public final class LabNetwork {
         else if(be instanceof SupervisorEntity s)data=s.panelData();
         else if(be instanceof PhaseEntity phase)data=phase.panelData();
         else if(be instanceof ConverterEntity converter)data=converter.panelData();
+        else if(be instanceof ProtectionEntity protection)data=protection.panelData();
         else {
             if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return;
             var block=p.level().getBlockState(pos).getBlock();
@@ -80,6 +81,7 @@ public final class LabNetwork {
                     else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
                     else if(be instanceof PhaseEntity phase)phase.configure(t);
                     else if(be instanceof ConverterEntity converter)converter.configure(t);
+                    else if(be instanceof ProtectionEntity protection)protection.configure(t);
                     else if(be instanceof SupervisorEntity s){if(t.getBoolean("select"))s.selectCore(t);else s.configure(t.getDouble("p"),t.getDouble("s"));}
                     else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
                 }catch(IllegalArgumentException e){p.sendSystemMessage(Component.translatable("ied.ui.invalid")); }
@@ -88,6 +90,6 @@ public final class LabNetwork {
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }

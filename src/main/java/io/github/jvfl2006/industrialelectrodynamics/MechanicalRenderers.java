@@ -25,6 +25,7 @@ public final class MechanicalRenderers{
    event.registerBlockEntityRenderer(LabRegistry.GRID_ENTITY.get(),ctx->new GridRenderer());
    event.registerBlockEntityRenderer(LabRegistry.PHASE_ENTITY.get(),ctx->new PhaseRenderer());
    event.registerBlockEntityRenderer(LabRegistry.CONVERTER_ENTITY.get(),ctx->new ConverterRenderer());
+   event.registerBlockEntityRenderer(LabRegistry.PROTECTION_ENTITY.get(),ctx->new ProtectionRenderer());
  }
  private static void face(PoseStack.Pose p,VertexConsumer v,TextureAtlasSprite t,int light,int overlay,float nx,float ny,float nz,float[][] xyz){
    float[] u={t.getU0(),t.getU1(),t.getU1(),t.getU0()},vv={t.getV1(),t.getV1(),t.getV0(),t.getV0()};
@@ -78,6 +79,20 @@ public final class MechanicalRenderers{
    }
    // Blade can extend above the interim one-block housing. Full collision envelope is part of multiblock revision.
    @Override public boolean shouldRenderOffScreen(GridEntity e){return e.gridKind().airSwitch;}
+ }
+ private static final class ProtectionRenderer implements BlockEntityRenderer<ProtectionEntity>{
+   @Override public void render(ProtectionEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
+      var s=e.getBlockState();var k=e.kind();boolean trip=s.getValue(ProtectionBlock.TRIPPED);float f=e.visualMotion(partial);
+      ps.pushPose();orient(ps,s);
+      if(!k.surge()){
+         // Ganged handle moves as one piece; red flag denotes a latched trip.
+         ps.pushPose();ps.translate(0,2.1*f/16,0);cube(ps,b,light,overlay,"black",2,5,1.1,14,6.4,2.8);
+         for(int j=0;j<k.poles;j++)cube(ps,b,light,overlay,"silver",k.x(j)-.55,4.4,1.2,k.x(j)+.55,7.1,2.8);
+         ps.popPose();
+      }
+      cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",12,9,.55,13.7,10.2,1.2);
+      ps.popPose();
+   }
  }
  private static final class ConverterRenderer implements BlockEntityRenderer<ConverterEntity>{
    @Override public void render(ConverterEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){

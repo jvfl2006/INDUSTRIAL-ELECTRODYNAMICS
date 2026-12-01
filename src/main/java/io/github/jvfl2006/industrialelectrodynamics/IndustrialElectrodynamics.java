@@ -30,7 +30,7 @@ public final class IndustrialElectrodynamics {
             LabRegistry.TRANSFORMER.get().initializeTerminals();
             LabRegistry.CONTROLLER.get().initializeTerminals();
             LabRegistry.GRID.values().forEach(b -> b.get().initializeTerminals());
-            LabRegistry.LINKED_PRIMARY.get().initializeTerminals();LabRegistry.LINKED_SECONDARY.get().initializeTerminals();LabRegistry.SUPERVISOR.get().initializeTerminals();LabRegistry.PHASE.values().forEach(b->b.get().initializeTerminals());LabRegistry.CONVERTERS.values().forEach(b->b.get().initializeTerminals());
+            LabRegistry.LINKED_PRIMARY.get().initializeTerminals();LabRegistry.LINKED_SECONDARY.get().initializeTerminals();LabRegistry.SUPERVISOR.get().initializeTerminals();LabRegistry.PHASE.values().forEach(b->b.get().initializeTerminals());LabRegistry.CONVERTERS.values().forEach(b->b.get().initializeTerminals());LabRegistry.PROTECTIONS.values().forEach(b->b.get().initializeTerminals());
             ((TransformerConductorBlock)LabRegistry.PARTS.get("module_bushing").get()).initializeTerminals();
             ((TransformerConductorBlock)LabRegistry.PARTS.get("module_busbar").get()).initializeTerminals();
             LOGGER.info("IED: terminal geometry ready");

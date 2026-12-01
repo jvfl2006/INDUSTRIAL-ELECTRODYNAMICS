@@ -100,6 +100,12 @@ public final class LabRegistry {
         GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(CONVERTERS.get(k).get(),new Item.Properties())));
     }}
     public static final RegistryObject<BlockEntityType<ConverterEntity>> CONVERTER_ENTITY=ENTITIES.register("power_converter",()->BlockEntityType.Builder.of(ConverterEntity::new,CONVERTERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    static final java.util.Map<ProtectionKind,RegistryObject<ProtectionBlock>> PROTECTIONS=new java.util.EnumMap<>(ProtectionKind.class);
+    static {for(var k:ProtectionKind.values()){
+        PROTECTIONS.put(k,BLOCKS.register(k.id,()->new ProtectionBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),k)));
+        GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PROTECTIONS.get(k).get(),new Item.Properties())));
+    }}
+    public static final RegistryObject<BlockEntityType<ProtectionEntity>> PROTECTION_ENTITY=ENTITIES.register("protection_device",()->BlockEntityType.Builder.of(ProtectionEntity::new,PROTECTIONS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
        .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
        .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(PROTECTION_LINK.get());}).build());
