@@ -20,13 +20,15 @@ public final class IndustrialElectrodynamics {
         LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
-        LOGGER.info("Industrial Electrodynamics 0.2.1: trapezoidal industrial reactive models");
+        LOGGER.info("Industrial Electrodynamics 0.3.0-alpha.1: atelier and modular transformers");
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             LabRegistry.SOURCE.get().initializeTerminals();
             LabRegistry.DEVICES.values().forEach(b -> b.get().initializeTerminals());
+            LabRegistry.TRANSFORMER.get().initializeTerminals();
+            LabRegistry.CONTROLLER.get().initializeTerminals();
             LOGGER.info("IED: terminal geometry ready");
         });
     }

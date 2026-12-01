@@ -56,3 +56,5 @@ tasks.named('jar', Jar) {
     manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version) }
     finalizedBy 'reobfJar'
 }
+
+apply from: 'gradle/atelier.gradle'

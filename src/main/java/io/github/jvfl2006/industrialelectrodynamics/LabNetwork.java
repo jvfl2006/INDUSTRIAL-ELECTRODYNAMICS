@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="2";
+    private static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
@@ -39,7 +39,13 @@ public final class LabNetwork {
         var be=nearby(p,pos);CompoundTag data;
         if(be instanceof ProgrammableSourceEntity s)data=s.panelData();
         else if(be instanceof LabDeviceEntity d)data=d.panelData();
-        else return;
+        else if(be instanceof TransformerEntity tx)data=tx.panelData();
+        else {
+            if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return;
+            var block=p.level().getBlockState(pos).getBlock();
+            if(!(block instanceof IndustrialPartBlock)&&!(block instanceof MagneticCoreBlock))return;
+            data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:"module_core_straight");
+        }
         data.putBoolean("editable",editable(p));
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
     }
@@ -57,12 +63,13 @@ public final class LabNetwork {
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,
                             ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
                     }else if(be instanceof LabDeviceEntity d)d.configure(t.getDouble("value"),t.getDouble("resistance"));
+                    else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
                 }catch(IllegalArgumentException e){p.sendSystemMessage(Component.translatable("ied.ui.invalid")); }
             }
             send(p,m.pos,false);
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->LabScreen.receive(m)));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }

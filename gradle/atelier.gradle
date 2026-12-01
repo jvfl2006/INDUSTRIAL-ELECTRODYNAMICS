@@ -1,0 +1,117 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.awt.image.BufferedImage
+import java.awt.Color
+import java.util.Random
+import java.util.Base64
+import java.util.zip.InflaterInputStream
+import javax.imageio.ImageIO
+
+// Ateliê geometry is stored losslessly as compressed JSON triples (from,to,material).
+// Generate Minecraft-native assets with the JDK; no Python, Blender or network dependency.
+def atelierDir = layout.buildDirectory.dir('generated/atelierResources')
+sourceSets.main.resources.srcDir(atelierDir)
+tasks.register('generateAtelier') {
+    inputs.files(file('gradle/atelier.gradle'), file('gradle/atelier_geometry.b64'))
+    outputs.dir(atelierDir)
+    doLast {
+        File output=atelierDir.get().asFile
+        project.delete(output)
+        String ns='industrialelectrodynamics'
+        def decoded=new InflaterInputStream(new ByteArrayInputStream(Base64.decoder.decode(file('gradle/atelier_geometry.b64').text.trim()))).getText('UTF-8')
+        def models=new JsonSlurper().parseText(decoded)
+        assert models.size()==13 : "Unexpected Ateliê geometry"
+        def palette=[steel:[78,89,92],iron:[43,52,58],edge:[136,147,145],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],bronze:[132,72,39],brass:[179,145,75],ceramic:[212,202,172],black:[23,29,30],red:[158,51,42],blue:[54,98,144],amber:[215,161,57],led:[35,65,46],laminated:[111,121,123],plate:[174,166,139],warning:[191,149,56],scope:[16,30,23],display:[17,30,25],gauge:[221,214,183],oil:[60,79,83],vent:[42,49,52],silver:[162,173,175],insulation:[83,60,40]]
+        def saveJson={String path,Object obj->
+            def f=new File(output,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')
+        }
+        def rgb={List c,int delta->new Color(Math.max(0,Math.min(255,(int)c[0]+delta)),Math.max(0,Math.min(255,(int)c[1]+delta)),Math.max(0,Math.min(255,(int)c[2]+delta))).getRGB()}
+        int materialIndex=0
+        palette.each { mat,c->
+            def im=new BufferedImage(32,32,BufferedImage.TYPE_INT_RGB)
+            def rng=new Random((materialIndex++)+11L)
+            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                int d=rng.nextInt(11)-5
+                if(mat in ['steel','green','iron','oil','edge','brass','ceramic','black','silver','panel','plate','insulation','red','blue','amber','led']){if(x==0||y==0)d+=17;if(x==31||y==31)d-=20}
+                if(mat in ['laminated','copper','bronze','vent']){int pitch=mat=='laminated'?4:8;if(y%pitch==0)d-=30;if(y%pitch==1)d+=15}
+                if(mat=='warning'&&((x+y)%12)<5){im.setRGB(x,y,0x202520);continue}
+                if(mat=='scope'&&(x%6==4||y%6==4))d+=12
+                im.setRGB(x,y,rgb(c,d))
+            }
+            if(mat=='gauge'){
+                def g=im.createGraphics();g.color=new Color(46,47,38);g.drawArc(3,3,26,27,25,130);for(int a=25;a<=155;a+=26){double r=Math.toRadians(a);g.drawLine((int)(16+10*Math.cos(r)),(int)(21-10*Math.sin(r)),(int)(16+13*Math.cos(r)),(int)(21-13*Math.sin(r)))};g.fillOval(14,19,4,4);g.dispose()
+            }
+            def f=new File(output,"assets/${ns}/textures/block/atelier/${mat}.png");f.parentFile.mkdirs();ImageIO.write(im,'png',f)
+        }
+        def add={List m,List a,List b,String mat->m.add([a,b,mat])}
+        def ring={List m,double x,double y,double z,double w,double h,double d,double t,String mat->
+            add(m,[x,y,z],[x+w,y+h,z+t],mat);add(m,[x,y,z+d-t],[x+w,y+h,z+d],mat)
+            add(m,[x,y,z+t],[x+t,y+h,z+d-t],mat);add(m,[x+w-t,y,z+t],[x+w,y+h,z+d-t],mat)
+        }
+        // The winding encloses an actual continuous core.
+        add(models.module_winding,[4,0,4],[12,16,12],'laminated')
+        models.module_secondary_winding=models.module_winding.collect{e->[e[0],e[1],e[2]=='copper'?'bronze':e[2]]}
+        def m=[]
+        add(m,[0.5,0,0.5],[15.5,1.4,15.5],'iron');add(m,[1,1.4,1],[15,10.5,15],'green')
+        add(m,[0.6,10.5,0.6],[15.4,11.3,15.4],'edge');add(m,[1.8,2,0.6],[14.2,9.8,1.05],'panel')
+        add(m,[3,5.3,0.3],[9.5,8.8,0.6],'display');add(m,[10.5,3.5,0.2],[13.1,6.1,0.6],'black')
+        add(m,[2.5,2.6,0.2],[7,3.8,0.6],'plate');add(m,[11,7.1,0.2],[12.3,8.4,0.6],'led')
+        [4,12].each{x->[4,12].each{z->
+            add(m,[x-1.5,11.3,z-1.5],[x+1.5,12,z+1.5],'edge')
+            add(m,[x-.7,12,z-.7],[x+.7,15.4,z+.7],'ceramic')
+            [12.3,13.4,14.5].each{y->add(m,[x-1.3,y,z-1.3],[x+1.3,y+.4,z+1.3],'ceramic')}
+            add(m,[x-.85,15.05,z-.85],[x+.85,15.4,z+.85],x==4?'copper':'bronze')
+            add(m,[x-.65,15.4,z-.65],[x+.65,16,z+.65],'brass')
+        }}
+        models.transformer_controller=m
+        models.module_base=[[[0,0,0],[16,1.4,16],'iron'],[[0,1.4,1],[16,3,3],'steel'],[[0,1.4,13],[16,3,15],'steel'],[[2,1.4,3],[4,2.5,13],'edge'],[[12,1.4,3],[14,2.5,13],'edge']]
+        m=[];ring(m,0,0,0,16,16,16,3,'green')
+        // Bored stator sections connect axially; open hollow center, exposed copper and cooling fins.
+        m.clear()
+        add(m,[0,2,2],[16,5,14],'green');add(m,[0,11,2],[16,14,14],'green')
+        add(m,[0,5,2],[16,11,5],'green');add(m,[0,5,11],[16,11,14],'green')
+        for(int i=0;i<7;i++){
+            double xx=.6+i*2.25
+            add(m,[xx,1,2],[xx+.6,2,14],'iron');add(m,[xx,14,2],[xx+.6,15,14],'iron')
+            add(m,[xx,5,1],[xx+.6,11,2],'iron');add(m,[xx,5,14],[xx+.6,11,15],'iron')
+            add(m,[xx,5,5],[xx+.6,5.65,11],'copper');add(m,[xx,10.35,5],[xx+.6,11,11],'copper')
+        }
+        [0,15.3].each{xx->add(m,[xx,1.5,1.5],[xx+.7,2.3,14.5],'edge');add(m,[xx,13.7,1.5],[xx+.7,14.5,14.5],'edge')}
+        models.module_stator=m
+        m=[[[0,7,7],[16,9,9],'silver'],[[0.8,5.4,5.4],[15.2,10.6,10.6],'laminated']]
+        for(int i=0;i<6;i++){double xx=1+i*2.35;add(m,[xx,5.1,5.1],[xx+.55,10.9,10.9],'copper')}
+        models.module_rotor=m
+        models.module_bearing=[[[0,0,3],[16,3,13],'iron'],[[5,3,4],[11,6,12],'steel'],[[4,6,4],[12,11,12],'edge'],[[5,11,5],[11,12,11],'steel'],[[0,7,7],[16,9,9],'silver']]
+        models.module_busbar=[[[0,11,3],[16,12,5],'copper'],[[0,11,11],[16,12,13],'brass'],[[3,0,2],[5,2,14],'steel'],[[11,0,2],[13,2,14],'steel'],[[3,2,3],[5,11,5],'ceramic'],[[11,2,3],[13,11,5],'ceramic'],[[3,2,11],[5,11,13],'ceramic'],[[11,2,11],[13,11,13],'ceramic']]
+        models.module_frame=[[[0,0,0],[1.6,16,1.6],'steel'],[[14.4,0,0],[16,16,1.6],'steel'],[[0,0,14.4],[1.6,16,16],'steel'],[[14.4,0,14.4],[16,16,16],'steel'],[[0,0,0],[16,1.6,1.6],'iron'],[[0,0,14.4],[16,1.6,16],'iron'],[[0,0,1.6],[1.6,1.6,14.4],'iron'],[[14.4,0,1.6],[16,1.6,14.4],'iron'],[[0,14.4,0],[16,16,1.6],'edge'],[[0,14.4,14.4],[16,16,16],'edge']]
+        def faces=['north','south','east','west','up','down']
+        def exportModel={String id,List cubes->
+            def mats=cubes.collect{it[2]}.unique()
+            def textures=[particle:ns+':block/atelier/steel']
+            mats.each{mat->assert palette.containsKey(mat);textures[mat]=ns+':block/atelier/'+mat}
+            def elements=cubes.collect{e->
+                assert (0..2).every{i->e[0][i]>=0&&e[0][i]<e[1][i]&&e[1][i]<=16} : "Out of cell "+id+" "+e
+                [from:e[0],to:e[1],faces:faces.collectEntries{f->[(f):[uv:[0,0,16,16],texture:'#'+e[2]]]}]
+            }
+            saveJson("assets/${ns}/models/block/${id}.json",[parent:'minecraft:block/block',ambientocclusion:true,textures:textures,elements:elements])
+        }
+        models.each{id,cubes->exportModel(id,cubes)}
+        def newBlocks=['transformer_compact','transformer_controller','module_core_straight','module_winding','module_secondary_winding','module_tank_panel','module_radiator','module_bushing','module_base','module_stator','module_rotor','module_bearing','module_busbar','module_frame']
+        def arms=[north:[[4,4,0],[12,12,4]],south:[[4,4,12],[12,12,16]],west:[[0,4,4],[4,12,12]],east:[[12,4,4],[16,12,12]],up:[[4,12,4],[12,16,12]],down:[[4,0,4],[12,4,12]]]
+        exportModel('core_center',[[[4,4,4],[12,12,12],'laminated']])
+        def multipart=[[apply:[model:ns+':block/core_center']]]
+        arms.each{side,ab->exportModel('core_'+side,[[ab[0],ab[1],'laminated']]);multipart.add([when:[(side):'true'],apply:[model:ns+':block/core_'+side]])}
+        newBlocks.each{id->
+            if(id=='module_core_straight')saveJson("assets/${ns}/blockstates/${id}.json",[multipart:multipart])
+            else {
+                def variants=[:]
+                ['north','east','south','west'].eachWithIndex{d,i->variants['facing='+d]=[model:ns+':block/'+id,y:i*90]}
+                saveJson("assets/${ns}/blockstates/${id}.json",[variants:variants])
+            }
+            saveJson("assets/${ns}/models/item/${id}.json",[parent:ns+':block/'+id])
+            saveJson("data/${ns}/loot_tables/blocks/${id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+id]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+        }
+        logger.lifecycle("Ateliê: generated "+models.size()+" models, "+newBlocks.size()+" registered machine/part assets, "+palette.size()+" textures")
+    }
+}
+tasks.named('processResources') { dependsOn 'generateAtelier' }

@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -57,6 +58,7 @@ public final class LabScreen extends Screen {
     private void field(String key,int dx,int dy,int w){
         EditBox e=new EditBox(font,x+dx,y+dy,w,19,tr(key));
         e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(key)));e.setEditable(data.getBoolean("editable"));
+        e.setTooltip(Tooltip.create(Component.translatable("ied.help."+key)));
         e.setTextColor(0xffc5f5dc);fields.put(key,e);addRenderableWidget(e);
     }
     private void updateFields(){
@@ -90,8 +92,11 @@ public final class LabScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);
         g.fill(x-2,y-2,x+W+2,y+H+2,0xff52656d);
-        g.fill(x,y,x+W,y+H,0xff17262e);
-        g.fill(x,y,x+W,y+24,0xff263c46);
+        int body=source()?0xff2d4035:scope()?0xff24352e:ammeter()?0xff3e4140:passive()?0xff3f3933:0xff2d353c;
+        g.fill(x,y,x+W,y+H,body);
+        g.fill(x,y,x+W,y+24,0xff414d50);
+        g.fill(x+2,y+2,x+W-2,y+3,0xff81908d);
+        for(int a:new int[]{3,W-6})for(int b:new int[]{3,H-6}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffb7b2a4);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff2a3338);}
         g.fill(x,y+23,x+W,y+24,ACCENT);
         g.drawString(font,title,x+10,y+8,TEXT,false);
         String state=data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")?0xffff9275:0xffe4c77d;
