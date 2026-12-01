@@ -1,7 +1,7 @@
 name: Build Forge addon
 on:
   push:
-    branches: [main, develop, experimental, alpha6-development]
+    branches: [main, develop, experimental, alpha6-development, alpha7-tesla]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -25,15 +25,15 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha6-development" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha6-development" ] || [ "$GITHUB_REF_NAME" = "alpha7-tesla" ]; then
             version="${version%-dev.*}-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
-      - name: Verify alpha.6 packaged JAR
-        if: github.ref_name == 'alpha6-development'
+      - name: Verify development packaged JAR
+        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
