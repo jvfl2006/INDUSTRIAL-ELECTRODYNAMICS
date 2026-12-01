@@ -103,7 +103,7 @@ public final class TransformerEntity extends ElectricBlockEntity {
         b.add(new Port(d.primaryLeakage(),d.primaryR(),p1,pi,p1,p2,true));
         b.add(new Port(d.secondaryLeakage(),d.secondaryR(),s1,si,s1,s2,false));
         // A finite magnetizing branch makes steady DC transformation vanish in the linear limit.
-        b.add(new TrapezoidalReactiveWire(Kind.INDUCTOR,d.magnetizing(),.001,State.ZERO,pi,p2){
+        b.add(new TrapezoidalReactiveWire(Kind.INDUCTOR,d.magnetizing(),.001,State.ZERO,pi,p2,!modular()){
             @Override protected void onSolved(double v,double i,double dt,State s){magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),s);}
         });
         // Power Grid's passive MNA transformer coupling transfers load current to the primary.
@@ -113,7 +113,7 @@ public final class TransformerEntity extends ElectricBlockEntity {
         private final IElectricNode pos,neg;private final boolean primary;
         private SignalSampler sampler=new SignalSampler();
         Port(double l,double r,IElectricNode a,IElectricNode b,IElectricNode pos,IElectricNode neg,boolean primary){
-            super(Kind.INDUCTOR,l,r,State.ZERO,a,b);this.pos=pos;this.neg=neg;this.primary=primary;
+            super(Kind.INDUCTOR,l,r,State.ZERO,a,b,!TransformerEntity.this.modular());this.pos=pos;this.neg=neg;this.primary=primary;
         }
         @Override protected void onSolved(double v,double i,double dt,State s){
             double oriented=getNode1()==pos?i:-i;
