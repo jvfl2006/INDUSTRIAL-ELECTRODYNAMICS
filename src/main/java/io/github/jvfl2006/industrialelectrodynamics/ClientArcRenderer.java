@@ -59,11 +59,13 @@ public final class ClientArcRenderer{
    if(v==null||v.isStopped()){v=new Voice(hum,pos);VOICES.put(key,v);v.update(pos,volume,pitch);mc.getSoundManager().play(v);}else v.update(pos,volume,pitch);
  }
  @SubscribeEvent public static void render(RenderLevelStageEvent event){
-   if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+   if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
    var mc=Minecraft.getInstance();reset(mc.level);if(world==null||ACTIVE.isEmpty())return;
    long tick=world.getGameTime();double partial=event.getPartialTick();Vec3 cam=event.getCamera().getPosition();
    PoseStack ps=event.getPoseStack();ps.pushPose();ps.translate(-cam.x,-cam.y,-cam.z);
-   var buf=mc.renderBuffers().bufferSource();var v=buf.getBuffer(RenderType.lightning());var pose=ps.last();
+   mc.getMainRenderTarget().bindWrite(false);
+   var buf=mc.renderBuffers().bufferSource();var pose=ps.last();
+   var paths=new ArrayList<Vec3[]>();
    for(var arc:ACTIVE.values()){
     double age=tick-arc.received+partial;if(age>4)continue;
     double u=Math.max(0,Math.min(1,age)),fade=1-Math.max(0,age-2)/2;
@@ -74,13 +76,23 @@ public final class ClientArcRenderer{
     Vec3[] pts=new Vec3[segments+1];pts[0]=a;pts[segments]=b;
     for(int j=1;j<segments;j++){double t=(double)j/segments,scale=Math.sin(Math.PI*t)*Math.min(length*.23,.09+.22*arc.intensity);double p=rng.nextDouble()*6.283,q=rng.nextDouble()*6.283;
       pts[j]=a.lerp(b,t).add(normal.scale(Math.sin(time*1.7+p)*scale)).add(second.scale(Math.cos(time*1.3+q)*scale));}
-    double width=(.012+.026*arc.intensity)*(.82+.18*Math.sin(time*3+arc.seed%31));
+    paths.add(pts);
+    var v=buf.getBuffer(RenderType.lightning());
+    double width=(.018+.032*arc.intensity)*(.82+.18*Math.sin(time*3+arc.seed%31));
     for(int j=1;j<=segments;j++){layers(v,pose,cam,pts[j-1],pts[j],width,fade);
       if(j%5==0&&j<segments-2&&arc.intensity>.25){Vec3 start=pts[j],end=start.add(dir.scale(length*.14)).add(normal.scale((rng.nextDouble()-.5)*length*.46)).add(second.scale((rng.nextDouble()-.5)*length*.46));
         Vec3 mid=start.lerp(end,.55).add(second.scale(Math.sin(time+j)*.07));layers(v,pose,cam,start,mid,width*.55,fade*.65);layers(v,pose,cam,mid,end,width*.28,fade*.38);}
     }
    }
-   buf.endBatch(RenderType.lightning());ps.popPose();
+   buf.endBatch(RenderType.lightning());
+   mc.getMainRenderTarget().bindWrite(false);
+   var core=buf.getBuffer(RenderType.lines());
+   for(var pts:paths)for(int j=1;j<pts.length;j++)line(core,pose,pts[j-1],pts[j]);
+   buf.endBatch(RenderType.lines());ps.popPose();
+ }
+ private static void line(VertexConsumer v,PoseStack.Pose p,Vec3 a,Vec3 b){
+   Vec3 n=b.subtract(a).normalize();if(n.lengthSqr()<1e-9)return;
+   for(Vec3 q:new Vec3[]{a,b})v.vertex(p.pose(),(float)q.x,(float)q.y,(float)q.z).color(240,245,255,255).normal(p.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
  }
  private static void layers(VertexConsumer v,PoseStack.Pose p,Vec3 cam,Vec3 a,Vec3 b,double w,double fade){
    ribbon(v,p,cam,a,b,w*5.0,75,55,255,(int)(16*fade));ribbon(v,p,cam,a,b,w*2.2,135,98,255,(int)(65*fade));ribbon(v,p,cam,a,b,w,198,206,255,(int)(170*fade));ribbon(v,p,cam,a,b,w*.45,255,255,255,(int)(255*fade));
