@@ -92,7 +92,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
         private volatile State pendingRestore;
         void requestRestore(State state){pendingRestore=state;}
         Reactive(Kind kind,Settings s,IElectricNode a,IElectricNode b){
-            super(kind,s.value(),s.resistance(),LabDeviceEntity.this.savedHistory(),a,b);last=s;
+            super(kind,s.value(),s.resistance(),LabDeviceEntity.this.savedHistory(),a,b,kind==Kind.INDUCTOR);last=s;
         }
         @Override public void preSolve(){
             var s=settings();if(!last.equals(s)){
@@ -100,6 +100,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity {
             }
             State restore=pendingRestore;
             if(restore!=null){pendingRestore=null;restoreHistory(restore);sampler=new SignalSampler();snapshot=null;}
+            // Apply adaptive backward Euler only after updating the branch and saved state.
+            super.preSolve();
         }
         @Override protected void onSolved(double v,double i,double dt,State state){
             history=state;dirty=true;sample(sampler,v,i,dt);
