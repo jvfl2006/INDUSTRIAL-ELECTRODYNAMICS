@@ -26,7 +26,7 @@ public final class PhaseBlock extends HorizontalElectricBlock implements IBE<Pha
      t[j]=new TerminalBoundingBox(Component.literal((kind==PhaseKind.SOURCE?"":j<4?"IN ":"OUT ")+phases[j%4]),x-1.5,12,z-1.5,x+1.5,16,z+1.5).withColor(color[j%4]);}
    var large=new TerminalBoundingBox[t.length];
         for(int j=0;j<large.length;j++){
-            int cols=large.length>4?large.length/2:large.length;
+            int cols=Math.min(4,large.length>4?(large.length+1)/2:large.length);
             int column=j%cols,row=j/cols;
             double xx=cols==4?2+4*column:cols==3?3+5*column:4+8*column;
             double yy=row==0?12:5;

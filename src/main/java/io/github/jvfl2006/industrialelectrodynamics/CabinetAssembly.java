@@ -12,12 +12,13 @@ import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 final class CabinetAssembly {
     static final BooleanProperty LARGE=BooleanProperty.create("large");
     private CabinetAssembly(){}
-    static BlockPos cell(BlockPos master,Direction front,CabinetLayout k,int i){return master.relative(front.getClockWise(),i%k.width).above(i/k.width);}
-    static BlockPos master(BlockPos p,Direction front,CabinetLayout k,int i){return p.relative(front.getCounterClockWise(),i%k.width).below(i/k.width);}
+    static BlockPos cell(BlockPos master,Direction front,CabinetLayout k,int i){return master.relative(front.getClockWise(),k.x(i)).relative(front.getOpposite(),k.z(i)).above(k.y(i));}
+    static BlockPos master(BlockPos p,Direction front,CabinetLayout k,int i){return p.relative(front.getCounterClockWise(),k.x(i)).relative(front,k.z(i)).below(k.y(i));}
     static CabinetLayout layout(BlockState s){
         if(!s.hasProperty(LARGE)||!s.getValue(LARGE))return null;
         if(s.getBlock() instanceof PhaseBlock b)return CabinetLayout.of(b.kind);
         if(s.getBlock() instanceof ProtectionBlock b)return CabinetLayout.of(b.kind);
+        if(s.getBlock() instanceof ConverterBlock b)return CabinetLayout.of(b.kind);
         return null;
     }
     static boolean owns(BlockState s,CabinetLayout k,Direction front,int i){

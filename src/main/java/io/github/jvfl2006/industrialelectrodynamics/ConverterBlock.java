@@ -27,10 +27,10 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
     static final BooleanProperty FAULT=BooleanProperty.create("fault");
     final ConverterKind kind;
     ConverterBlock(Properties p,ConverterKind k){
-        super(p);kind=k;registerDefaultState(defaultBlockState().setValue(FAN,0).setValue(FAULT,false));
+        super(p);kind=k;registerDefaultState(defaultBlockState().setValue(FAN,0).setValue(FAULT,false).setValue(CabinetAssembly.LARGE,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){
-        super.createBlockStateDefinition(b);b.add(FAN,FAULT);
+        super.createBlockStateDefinition(b);b.add(FAN,FAULT,CabinetAssembly.LARGE);
     }
     void initializeTerminals(){
         var t=new TerminalBoundingBox[kind.terminals()];
@@ -53,6 +53,7 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
         return s.is(LabRegistry.CONVERTER_PARTS.get(kind).get())&&s.getValue(ConverterCabinetPart.FACING)==facing&&s.getValue(ConverterCabinetPart.CELL)==i;
     }
     boolean complete(Level l,BlockPos base,BlockState s){
+        if(s.getValue(CabinetAssembly.LARGE))return CabinetAssembly.complete(l,base,s);
         var facing=s.getValue(HORIZONTAL_FACING);
         for(int i=1;i<kind.cells();i++){
             var q=cell(base,facing,kind.width,i);
@@ -61,6 +62,7 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){
         var s=super.getStateForPlacement(c);if(s==null)return null;
+        if(CabinetLayout.of(kind)!=null)return CabinetAssembly.placement(c,s,CabinetLayout.of(kind));
         var l=c.getLevel();var p=c.getClickedPos();var facing=s.getValue(HORIZONTAL_FACING);
         for(int i=1;i<kind.cells();i++){
             var q=cell(p,facing,kind.width,i);
@@ -69,6 +71,7 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
     }
     @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,LivingEntity placer,ItemStack stack){
         super.setPlacedBy(l,p,s,placer,stack);if(l.isClientSide)return;
+        if(s.getValue(CabinetAssembly.LARGE)){CabinetAssembly.place(l,p,s);return;}
         var facing=s.getValue(HORIZONTAL_FACING);
         for(int i=1;i<kind.cells();i++){
             var q=cell(p,facing,kind.width,i);
@@ -77,6 +80,7 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
         }
     }
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+        if(s.getValue(CabinetAssembly.LARGE)){CabinetAssembly.remove(l,p,s,next);super.onRemove(s,l,p,next,moving);return;}
         if(!s.is(next.getBlock())&&!l.isClientSide){
             var facing=s.getValue(HORIZONTAL_FACING);
             for(int i=1;i<kind.cells();i++){

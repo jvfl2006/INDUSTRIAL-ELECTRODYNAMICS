@@ -13,10 +13,22 @@ import net.minecraft.world.phys.BlockHitResult;
 
 final class IndustrialCabinetSection extends Block {
     static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
-    static final IntegerProperty CELL=IntegerProperty.create("cell",1,3);
+    static final IntegerProperty CELL=IntegerProperty.create("cell",1,17);
     final CabinetLayout layout;
     IndustrialCabinetSection(Properties p,CabinetLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(CELL,1));}
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,CELL);}
+    @Override public boolean canSurvive(BlockState s,net.minecraft.world.level.LevelReader l,BlockPos p){
+        int i=s.getValue(CELL);if(i>=layout.cells())return false;
+        var q=master(p,s);return CabinetAssembly.layout(l.getBlockState(q))==layout&&l.getBlockState(q).getValue(FACING)==s.getValue(FACING);
+    }
+    @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+        super.onPlace(s,l,p,old,moving);if(!l.isClientSide)l.scheduleTick(p,this,40);
+    }
+    @Override public void tick(BlockState s,net.minecraft.server.level.ServerLevel l,BlockPos p,net.minecraft.util.RandomSource random){
+        var q=master(p,s);
+        if(l.hasChunkAt(q)&&!canSurvive(s,l,p)){l.removeBlock(p,false);return;}
+        l.scheduleTick(p,this,200);
+    }
     private BlockPos master(BlockPos p,BlockState s){return CabinetAssembly.master(p,s.getValue(FACING),layout,s.getValue(CELL));}
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
         if(!s.is(next.getBlock())&&!l.isClientSide){

@@ -100,8 +100,10 @@ public final class MechanicalRenderers{
       var s=e.getBlockState();int speed=s.getValue(ConverterBlock.FAN);boolean fault=s.getValue(ConverterBlock.FAULT);
       ps.pushPose();orient(ps,s);
       // Top bay fan on the front face. Angle is local to the client, speed is synchronized by block state.
-      for(int j=0;j<e.kind().width;j++){
-         ps.pushPose();ps.translate((8+16*j)/16.0,25/16.0,1.15/16.0);
+      int width=s.getValue(CabinetAssembly.LARGE)?CabinetLayout.of(e.kind()).width:e.kind().width;
+      int fanY=s.getValue(CabinetAssembly.LARGE)?41:25;
+      for(int j=0;j<width;j++){
+         ps.pushPose();ps.translate((8+16*j)/16.0,fanY/16.0,1.15/16.0);
          float angle=speed==0?0:(float)((e.getLevel()==null?0:e.getLevel().getGameTime()%720+partial)*speed*12);
          ps.mulPose(Axis.ZP.rotationDegrees(angle));
          for(int k=0;k<4;k++){ps.mulPose(Axis.ZP.rotationDegrees(90));cube(ps,b,light,overlay,"silver",-.7,.5,0,.7,4,.55);}
@@ -118,7 +120,7 @@ public final class MechanicalRenderers{
       var s=e.getBlockState();if(!((PhaseBlock)s.getBlock()).kind.equals(PhaseKind.BREAKER))return;
       float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
       ps.pushPose();orient(ps,s);
-      if(s.getValue(CabinetAssembly.LARGE)){for(int j=0;j<3;j++){double x=2+4*j;ps.pushPose();ps.translate(0,1.1*f/16,0);cube(ps,b,light,overlay,"silver",x-.5,7.5,0,x+.5,8.7,.6);ps.popPose();}ps.popPose();return;}
+      if(s.getValue(CabinetAssembly.LARGE)){for(int j=0;j<3;j++){double x=2+4*j;ps.pushPose();ps.translate(0,1.1*f/16,0);cube(ps,buffers,light,overlay,"silver",x-.5,7.5,0,x+.5,8.7,.6);ps.popPose();}ps.popPose();return;}
       for(int j=0;j<3;j++){
          double x=2+4*j;ps.pushPose();ps.translate(0,1.5*f/16,0);cube(ps,buffers,light,overlay,"silver",x-.45,3.2,3.3,x+.45,4.8,4);ps.popPose();
          lamp(ps,buffers,light,overlay,closed,4+3*j,3.7,3.3,.8,.7,.3);
