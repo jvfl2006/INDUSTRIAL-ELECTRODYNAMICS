@@ -15,13 +15,14 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="9";
+    private static final String VERSION="10";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
         CHANNEL.registerMessage(0,Request.class,Request::encode,Request::decode,LabNetwork::handleRequest,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1,Panel.class,Panel::encode,Panel::decode,LabNetwork::handlePanel,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2,Arc.class,Arc::encode,Arc::decode,LabNetwork::handleArc,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3,Hum.class,Hum::encode,Hum::decode,LabNetwork::handleHum,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
     public record Request(BlockPos pos,boolean apply,CompoundTag config){
         static void encode(Request m,FriendlyByteBuf b){b.writeBlockPos(m.pos);b.writeBoolean(m.apply);b.writeNbt(m.config);}
@@ -36,9 +37,17 @@ public final class LabNetwork {
         static Arc decode(FriendlyByteBuf b){return new Arc(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());}
     }
     static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){
-        long key=owner.asLong()^Long.rotateLeft(Double.doubleToLongBits(b.x+b.y*17+b.z*131),7);
-        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(()->l.getChunkAt(owner)),new Arc(key,a,b,intensity));
+        long key=owner.asLong()^Long.rotateLeft(BlockPos.containing(b).asLong(),7);
+        var mid=a.lerp(b,.5);CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(mid.x,mid.y,mid.z,48,l.dimension())),new Arc(key,a,b,intensity));
     }
+    public record Hum(long key,net.minecraft.world.phys.Vec3 pos,float amplitude){
+        static void encode(Hum m,FriendlyByteBuf b){b.writeLong(m.key);b.writeDouble(m.pos.x);b.writeDouble(m.pos.y);b.writeDouble(m.pos.z);b.writeFloat(m.amplitude);}
+        static Hum decode(FriendlyByteBuf b){return new Hum(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());}
+    }
+    static void hum(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 pos,float amplitude){
+        CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(pos.x,pos.y,pos.z,32,l.dimension())),new Hum(owner.asLong(),pos,amplitude));
+    }
+    private static void handleHum(Hum m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.hum(m)));c.setPacketHandled(true);}
     private static void handleArc(Arc m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.accept(m)));c.setPacketHandled(true);}
     private static BlockEntity nearby(ServerPlayer p,BlockPos pos){
         if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return null;

@@ -195,5 +195,7 @@
   "item.industrialelectrodynamics.faraday_helmet": "Faraday Helmet",
   "item.industrialelectrodynamics.faraday_jacket": "Faraday Jacket",
   "item.industrialelectrodynamics.faraday_leggings": "Faraday Leggings",
-  "item.industrialelectrodynamics.faraday_boots": "Faraday Boots"
+  "item.industrialelectrodynamics.faraday_boots": "Faraday Boots",
+  "subtitles.industrialelectrodynamics.arc_crackle": "Electrical discharge",
+  "subtitles.industrialelectrodynamics.tesla_hum": "Resonator hum"
 }

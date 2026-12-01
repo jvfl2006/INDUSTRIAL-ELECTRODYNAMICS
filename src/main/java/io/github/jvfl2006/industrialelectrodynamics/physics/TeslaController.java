@@ -9,6 +9,8 @@ public final class TeslaController {
  public record State(double storedJ,double heatJ,double inputW,double dischargeJ,double lossJ,double amplitude,Fault fault){}
  private Config config;private boolean enabled;private Fault fault=Fault.NONE;
  private double stored,heat,inputW,loss;
+ private final TeslaEnergyMeter meter=new TeslaEnergyMeter();private TeslaEnergyMeter.Reading reading;
+ public synchronized TeslaEnergyMeter.Reading reading(){return reading;}
  public TeslaController(Config config){this.config=config;}
  public synchronized Config config(){return config;}
  public synchronized State snapshot(){return new State(stored,heat,inputW,0,loss,Math.sqrt(stored/config.resonator().capacityJ()),fault);}
@@ -23,12 +25,13 @@ public final class TeslaController {
  public synchronized double resistance(double previousV){if(!enabled||!Double.isFinite(previousV)||Math.abs(previousV)<1)return GridProtection.OPEN_R;return Math.max(.1,Math.min(GridProtection.OPEN_R,previousV*previousV/config.inputLimitW()));}
  public synchronized State sample(double v,double i,double dt,double demandJ){
   if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||!Double.isFinite(demandJ)||demandJ<0){fault=Fault.INVALID_SAMPLE;enabled=false;return new State(stored,heat,0,0,loss,Math.sqrt(stored/config.resonator().capacityJ()),fault);}
-  double input=GridProtection.dissipated(v,i,dt);
+  double before=stored;double input=GridProtection.dissipated(v,i,dt);
   // Input can exceed the command in transients. Never erase actual input energy.
   double accepted=enabled?Math.min(input,config.inputLimitW()*dt):0;
   var s=TeslaResonator.advance(config.resonator(),stored,accepted,enabled?demandJ:0,dt,enabled);
   double lost=s.lossJ()+input-accepted;
   stored=s.storedJ();heat=heat*Math.exp(-dt/config.coolingSeconds())+lost;inputW=input/dt;loss+=lost;
+  var m=meter.add(dt,input,s.dischargeJ(),lost,before,stored);if(m!=null)reading=m;
   if(heat>=config.heatLimitJ()){fault=Fault.OVERHEAT;enabled=false;}
   return new State(stored,heat,inputW,s.dischargeJ(),loss,s.amplitude(),fault);
  }

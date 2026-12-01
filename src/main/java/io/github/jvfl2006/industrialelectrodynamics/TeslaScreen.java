@@ -9,19 +9,19 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 /** Functional diagnostic panel; final visual treatment is deliberately deferred. */
 final class TeslaScreen extends Screen {
- private static final int W=320,H=245;
+ private static final int W=350,H=281;
  private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private EditBox p,s,trim,power;private Button apply,toggle,reset;
  TeslaScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics.tesla_controller"));pos=p;data=d;}
  static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new TeslaScreen(m.pos(),m.data()));else if(mc.screen instanceof TeslaScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.refresh();}}
  @Override public boolean isPauseScreen(){return false;}
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
- private EditBox edit(int a,double v){var e=new EditBox(font,x+a,y+176,69,18,Component.empty());e.setValue(Double.toString(v));e.setMaxLength(10);return addRenderableWidget(e);}
+ private EditBox edit(int a,double v){var e=new EditBox(font,x+a,y+213,69,18,Component.empty());e.setValue(Double.toString(v));e.setMaxLength(10);return addRenderableWidget(e);}
  @Override protected void init(){
   x=(width-W)/2;y=(height-H)/2;p=edit(12,data.getInt("p"));s=edit(87,data.getInt("s"));trim=edit(162,data.getDouble("trim"));power=edit(237,data.getDouble("power")*100);
-  apply=addRenderableWidget(Button.builder(Component.literal("Apply"),b->send(false,true)).bounds(x+12,y+211,66,20).build());
-  toggle=addRenderableWidget(Button.builder(Component.literal("Enable"),b->send(!data.getBoolean("enabled"),false)).bounds(x+82,y+211,80,20).build());
-  reset=addRenderableWidget(Button.builder(Component.literal("Reset fault"),b->{var n=new CompoundTag();n.putBoolean("reset",true);LabNetwork.request(pos,true,n);}).bounds(x+166,y+211,80,20).build());
-  addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+250,y+211,58,20).build());refresh();
+  apply=addRenderableWidget(Button.builder(Component.literal("Apply"),b->send(false,true)).bounds(x+12,y+248,66,20).build());
+  toggle=addRenderableWidget(Button.builder(Component.literal("Enable"),b->send(!data.getBoolean("enabled"),false)).bounds(x+82,y+248,80,20).build());
+  reset=addRenderableWidget(Button.builder(Component.literal("Reset fault"),b->{var n=new CompoundTag();n.putBoolean("reset",true);LabNetwork.request(pos,true,n);}).bounds(x+166,y+248,80,20).build());
+  addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+250,y+248,58,20).build());refresh();
  }
  private void refresh(){if(apply==null)return;boolean edit=data.getBoolean("editable"),running=data.getBoolean("enabled"),cool=data.getDouble("stored")<=.001,fault=!"NONE".equals(data.getString("fault"));boolean can=edit&&!running&&cool;
   p.setEditable(can);s.setEditable(can);trim.setEditable(can);power.setEditable(can);apply.active=can;toggle.active=edit&&(running||data.getBoolean("formed")&&!fault);toggle.setMessage(Component.literal(running?"Disable":"Enable"));reset.active=edit&&fault;
@@ -35,12 +35,16 @@ final class TeslaScreen extends Screen {
   t(g,title.getString(),10,8,0xfff0e9d9);t(g,data.getString("diagnosis"),12,31,data.getBoolean("formed")?green:red);
   t(g,"Fault: "+data.getString("fault")+" | "+(data.getBoolean("enabled")?"ON":"OFF"),12,44,muted);
   t(g,"Primary ring: "+(data.getInt("radius")>0?2*data.getInt("radius")+1:0)+" blocks | Secondary sections: "+data.getInt("sections"),12,58,muted);
-  t(g,"Rating "+f("rating")+" W | Input "+f("input")+" W",12,72,green);
+  t(g,"Rating "+f("rating")+" W | Input avg "+(data.getBoolean("meter")?f("inputAvg"):"--")+" W",12,72,green);
   t(g,"Reserve "+f("stored")+" / "+f("capacity")+" J",12,85,green);
   t(g,"Ratio "+f("ratio")+" | Tuning "+f("tuning"),12,98,muted);
-  t(g,"Heat "+f("heat")+" J | Arc "+f("discharge")+" J/tick",12,111,muted);
-  g.fill(x+12,y+128,x+308,y+136,0xff101e23);g.fill(x+12,y+128,x+12+(int)(296*Math.max(0,Math.min(1,data.getDouble("amplitude")))),y+136,green);
-  t(g,"RF envelope (averaged) | Configure while discharged",12,143,muted);
-  t(g,"Primary",12,164,muted);t(g,"Secondary",87,164,muted);t(g,"Trim",162,164,muted);t(g,"Power %",237,164,muted);super.render(g,mx,my,partial);
+  t(g,"Heat "+String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("heat")/Math.max(1,data.getDouble("heatLimit")))+" | "+f("heat")+" J",12,111,muted);
+  g.fill(x+12,y+126,x+338,y+133,0xff101e23);g.fill(x+12,y+126,x+12+(int)(326*Math.max(0,Math.min(1,data.getDouble("amplitude")))),y+133,green);
+  t(g,"RF amplitude "+String.format(Locale.ROOT,"%.1f%%",data.getDouble("amplitude")*100)+" | "+data.getString("arcMode")+" | Reach "+f("reach")+" b",12,139,muted);
+  t(g,"Target distance "+f("distance")+" b | Last arc "+f("discharge")+" J/tick",12,152,muted);
+  t(g,"RF allocated "+f("arcAvg")+" W | Internal loss "+f("lossAvg")+" W",12,165,muted);
+  t(g,"Emitted "+f("emittedW")+" W (20 ticks) | dE/dt "+f("reserveAvg")+" W",12,178,muted);
+  t(g,"Solver energy residual "+f("residual")+" W | 1 s window",12,191,muted);
+  t(g,"Primary",12,201,muted);t(g,"Secondary",87,201,muted);t(g,"Trim",162,201,muted);t(g,"Power %",237,201,muted);super.render(g,mx,my,partial);
  }
 }

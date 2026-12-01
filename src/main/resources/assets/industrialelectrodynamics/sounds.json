@@ -1,0 +1,20 @@
+{
+  "arc_crackle": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_crackle",
+        "stream": false
+      }
+    ]
+  },
+  "tesla_hum": {
+    "subtitle": "subtitles.industrialelectrodynamics.tesla_hum",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:tesla_hum",
+        "stream": false
+      }
+    ]
+  }
+}

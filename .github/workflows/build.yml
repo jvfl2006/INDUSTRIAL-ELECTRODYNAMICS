@@ -30,6 +30,10 @@ jobs:
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Generate original electrical audio
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
       - name: Verify development packaged JAR
@@ -95,6 +99,8 @@ jobs:
                               assert 'assets/'+domain+'/textures/'+resource+'.png' in names, texture
                       if name in ('tesla_primary','tesla_secondary'):
                           assert len(state)==17, name
+                  for sound in ('arc_crackle','tesla_hum'):
+                      assert z.read(prefix+'sounds/'+sound+'.ogg').startswith(b'OggS'), sound
                   print('Verified Tesla custom geometry, winding variants, controller rotations and own texture references.')
               print('Verified eight complete industrial cabinet families, section models, rotations, legacy states and texture references.')
               print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')

@@ -195,5 +195,7 @@
   "item.industrialelectrodynamics.faraday_helmet": "Capacete de Faraday",
   "item.industrialelectrodynamics.faraday_jacket": "Jaqueta de Faraday",
   "item.industrialelectrodynamics.faraday_leggings": "Calças de Faraday",
-  "item.industrialelectrodynamics.faraday_boots": "Botas de Faraday"
+  "item.industrialelectrodynamics.faraday_boots": "Botas de Faraday",
+  "subtitles.industrialelectrodynamics.arc_crackle": "Descarga elétrica",
+  "subtitles.industrialelectrodynamics.tesla_hum": "Zumbido ressonante"
 }

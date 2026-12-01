@@ -17,6 +17,7 @@ public final class IndustrialElectrodynamics {
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
         LabRegistry.TABS.register(bus);
+        ElectricalSounds.EVENTS.register(bus);
         LabNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
