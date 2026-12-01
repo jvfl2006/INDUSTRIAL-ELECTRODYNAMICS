@@ -17,6 +17,9 @@ public final class ConverterEntity extends ElectricBlockEntity {
     private volatile boolean formed,fault,enabled,reverse;
     private volatile double requestedRms,frequency,storedJ;
     private volatile boolean inverterLive;
+    private volatile String faultCode;
+    private volatile double faultMeasured,faultLimit;
+    private void trip(String code,double measured,double limit){if(!fault){faultCode=code;faultMeasured=measured;faultLimit=limit;}fault=true;enabled=false;inverterLive=false;}
     private static final double EFFICIENCY=.94;
     private double rms(){return requestedRms>0?requestedRms:24;}
     private double hz(){return frequency>0?frequency:60;}
@@ -53,7 +56,7 @@ public final class ConverterEntity extends ElectricBlockEntity {
         b.add(new OutputMeter(internal,positive));
     }
     public void configure(CompoundTag t){
-        if(t.getBoolean("reset")&&heat<25){fault=false;enabled=false;setChanged();return;}
+        if(t.getBoolean("reset")&&heat<25){fault=false;faultCode="";faultMeasured=0;faultLimit=0;enabled=false;setChanged();return;}
         if(kind().inverter){
             double v=t.getDouble("volts"),f=t.getDouble("hz");
             if(!Double.isFinite(v)||v<1||v>1000||!Double.isFinite(f)||f<1||f>200)throw new IllegalArgumentException("Inverter settings");
@@ -79,7 +82,8 @@ public final class ConverterEntity extends ElectricBlockEntity {
             lossJ=Math.min(1e15,lossJ+losses*dt);
             load=Math.max(0,Math.min(1,load+(Math.min(1,Math.abs(i)/kind().amps)-load)*Math.min(1,dt*3)));
             heat=Math.max(0,Math.min(500,heat+(losses/250-heat*(.03+.10*load))*dt));
-            if(heat>=100||Math.abs(i)>kind().amps*4)fault=true;
+            if(heat>=100)trip("RECT-001 OVERHEAT",heat,100);
+            else if(Math.abs(i)>kind().amps*4)trip("RECT-002 OVERCURRENT A",Math.abs(i),kind().amps*4);
             double ab=ac[0].getVoltage()-ac[1].getVoltage();
             double bc=ac.length==3?ac[1].getVoltage()-ac[2].getVoltage():0;
             double ca=ac.length==3?ac[2].getVoltage()-ac[0].getVoltage():0;
@@ -118,7 +122,7 @@ public final class ConverterEntity extends ElectricBlockEntity {
             if(getNetwork()==null)return;
             double dt=getNetwork().getDeltaTime();
             if(!isConverged()){
-                if(inverterLive){lossJ=Math.min(1e15,lossJ+storedJ);storedJ=0;inverterLive=false;fault=true;enabled=false;}
+                if(inverterLive){lossJ=Math.min(1e15,lossJ+storedJ);storedJ=0;trip("INV-001 SOLVER NOT CONVERGED",lastBus,0);}
                 return;
             }
             if(!Double.isFinite(dt)||dt<=0)return;
@@ -128,20 +132,20 @@ public final class ConverterEntity extends ElectricBlockEntity {
             double delivered=0,absorbed=0;
             for(var w:outputs){
                 double power=w.internalPower();
-                if(!Double.isFinite(power)){fault=true;enabled=false;return;}
+                if(!Double.isFinite(power)){trip("INV-002 INVALID AC POWER",power,0);return;}
                 delivered+=Math.max(0,-power)*dt;absorbed+=Math.max(0,power)*dt;
             }
             double input=Math.max(0,internalPower())*dt,dumped=0;
             if(!formed||!enabled||fault){dumped=input;input=0;}
             var step=ConverterEnergy.step(stepBudget,capacity(),input,delivered,EFFICIENCY);
             storedJ=step.storedJ();
-            if(delivered>step.deliveredJ()+1e-5){fault=true;enabled=false;storedJ=0;}
+            if(delivered>step.deliveredJ()+1e-5){trip("INV-003 ENERGY DEFICIT J",delivered,step.deliveredJ());lossJ=Math.min(1e15,lossJ+storedJ);storedJ=0;}
             double losses=step.dissipatedJ()+absorbed+dumped+Math.max(0,inputDiode.internalPower())*dt;
             lossJ=Math.min(1e15,lossJ+losses);
             double maxI=0;for(var w:outputs)maxI=Math.max(maxI,Math.abs(w.current()));
             load=Math.max(0,Math.min(1,load+(Math.min(1,maxI/kind().amps)-load)*Math.min(1,dt*3)));
             heat=Math.max(0,Math.min(500,heat+losses/250-heat*(.03+.10*load)*dt));
-            if(heat>=100){fault=true;enabled=false;}
+            if(heat>=100)trip("INV-004 OVERHEAT",heat,100);
             double ab=ac[0].getVoltage()-ac[1].getVoltage();
             double bc=ac.length==4?ac[1].getVoltage()-ac[2].getVoltage():0;
             double ca=ac.length==4?ac[2].getVoltage()-ac[0].getVoltage():0;
@@ -165,15 +169,15 @@ public final class ConverterEntity extends ElectricBlockEntity {
         if(ticks%20==0)setChanged();
     }
     @Override protected void read(CompoundTag t,boolean client){
-        super.read(t,client);var n=t.getCompound("IEDConverter");fault=n.getBoolean("fault");enabled=n.getBoolean("enabled")&&!fault;reverse=n.getBoolean("reverse");
+        super.read(t,client);var n=t.getCompound("IEDConverter");fault=n.getBoolean("fault");faultCode=n.getString("faultCode");faultMeasured=n.getDouble("faultMeasured");faultLimit=n.getDouble("faultLimit");enabled=n.getBoolean("enabled")&&!fault;reverse=n.getBoolean("reverse");
         double v=n.getDouble("volts"),f=n.getDouble("hz"),j0=n.getDouble("storedJ");requestedRms=Double.isFinite(v)&&v>=1&&v<=1000?v:24;frequency=Double.isFinite(f)&&f>=1&&f<=200?f:60;storedJ=Double.isFinite(j0)?Math.max(0,Math.min(capacity(),j0)):0;
         double h=n.getDouble("heat"),j=n.getDouble("lossJ");heat=Double.isFinite(h)?Math.max(0,Math.min(500,h)):0;lossJ=Double.isFinite(j)?Math.max(0,j):0;
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);var n=new CompoundTag();n.putBoolean("fault",fault);n.putBoolean("enabled",enabled);n.putBoolean("reverse",reverse);n.putDouble("volts",rms());n.putDouble("hz",hz());n.putDouble("storedJ",storedJ);n.putDouble("heat",heat);n.putDouble("lossJ",lossJ);t.put("IEDConverter",n);
+        super.write(t,client);var n=new CompoundTag();n.putBoolean("fault",fault);n.putString("faultCode",faultCode==null?"":faultCode);n.putDouble("faultMeasured",faultMeasured);n.putDouble("faultLimit",faultLimit);n.putBoolean("enabled",enabled);n.putBoolean("reverse",reverse);n.putDouble("volts",rms());n.putDouble("hz",hz());n.putDouble("storedJ",storedJ);n.putDouble("heat",heat);n.putDouble("lossJ",lossJ);t.put("IEDConverter",n);
     }
     public CompoundTag panelData(){
-        var t=new CompoundTag();t.putString("kind","converter");t.putString("device",kind().id);t.putBoolean("formed",formed);t.putBoolean("fault",fault);t.putDouble("heat",heat);t.putDouble("load",load);t.putDouble("rating",kind().amps);t.putDouble("lossJ",lossJ);t.putInt("phases",kind().inverter?(kind().ac==4?3:1):kind().ac);t.putBoolean("inverter",kind().inverter);t.putBoolean("enabled",enabled);t.putBoolean("live",inverterLive);t.putBoolean("reverse",reverse);t.putDouble("volts",rms());t.putDouble("hz",hz());t.putDouble("storedJ",storedJ);t.putDouble("capacityJ",capacity());t.putDouble("outputW",outputWatts);
+        var t=new CompoundTag();t.putString("kind","converter");t.putString("device",kind().id);t.putBoolean("formed",formed);t.putBoolean("fault",fault);t.putString("faultCode",faultCode==null?"":faultCode);t.putDouble("faultMeasured",faultMeasured);t.putDouble("faultLimit",faultLimit);t.putDouble("heat",heat);t.putDouble("load",load);t.putDouble("rating",kind().amps);t.putDouble("lossJ",lossJ);t.putInt("phases",kind().inverter?(kind().ac==4?3:1):kind().ac);t.putBoolean("inverter",kind().inverter);t.putBoolean("enabled",enabled);t.putBoolean("live",inverterLive);t.putBoolean("reverse",reverse);t.putDouble("volts",rms());t.putDouble("hz",hz());t.putDouble("storedJ",storedJ);t.putDouble("capacityJ",capacity());t.putDouble("outputW",outputWatts);
         var s=snapshot;if(s!=null){PanelData.putReading(t,s.dc());t.putDouble("ab",s.ac1());t.putDouble("bc",s.ac2());t.putDouble("ca",s.ac3());t.putDouble("lossW",s.lossW());t.putDouble("inputW",s.inputW());}return t;
     }
 }
