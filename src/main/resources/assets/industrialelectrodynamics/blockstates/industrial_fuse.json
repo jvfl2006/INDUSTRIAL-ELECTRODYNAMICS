@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "closed=true,facing=north": {
+      "model": "industrialelectrodynamics:block/industrial_fuse",
+      "y": 0
+    },
+    "closed=false,facing=north": {
+      "model": "industrialelectrodynamics:block/industrial_fuse_blown",
+      "y": 0
+    },
+    "closed=true,facing=east": {
+      "model": "industrialelectrodynamics:block/industrial_fuse",
+      "y": 90
+    },
+    "closed=false,facing=east": {
+      "model": "industrialelectrodynamics:block/industrial_fuse_blown",
+      "y": 90
+    },
+    "closed=true,facing=south": {
+      "model": "industrialelectrodynamics:block/industrial_fuse",
+      "y": 180
+    },
+    "closed=false,facing=south": {
+      "model": "industrialelectrodynamics:block/industrial_fuse_blown",
+      "y": 180
+    },
+    "closed=true,facing=west": {
+      "model": "industrialelectrodynamics:block/industrial_fuse",
+      "y": 270
+    },
+    "closed=false,facing=west": {
+      "model": "industrialelectrodynamics:block/industrial_fuse_blown",
+      "y": 270
+    }
+  }
+}

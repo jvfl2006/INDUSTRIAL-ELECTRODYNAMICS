@@ -39,6 +39,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private BlockPos pilotTarget;
  private boolean flashFailure,flashLatched; private volatile int motionFrame; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
  private volatile double limit;
+ private volatile double fuseHeat;
  private volatile double arcEnergy, contactEnergy, lastV,lastI,temperature, stress, totalLoss;
  private volatile boolean arcing, conducting;
  private volatile SignalSampler.Snapshot reading,auxReading;
@@ -124,7 +125,8 @@ public final class GridEntity extends ElectricBlockEntity {
    MainBranch(double r,IElectricNode a,IElectricNode z){super(r,a,z);}
    @Override public void preSolve(){
       var k=kind();double target=k.junction()?k.resistance*.5:k.resistance;
-      if(k==GridKind.GROUND)target=groundValid?k.resistance:GridProtection.OPEN_R;
+      if(k==GridKind.FUSE)target=tripped?GridProtection.OPEN_R:k.resistance;
+      else if(k==GridKind.GROUND)target=groundValid?k.resistance:GridProtection.OPEN_R;
       else if(k==GridKind.ARRESTER){
          double v=Math.abs(oldV);clamping=v>k.voltage*1.7||(clamping&&v>k.voltage*1.2);
          target=clamping?k.resistance:GridProtection.OPEN_R;
@@ -150,6 +152,10 @@ public final class GridEntity extends ElectricBlockEntity {
       if(localArc){elapsed+=dt;arcEnergy=Math.min(1e12,arcEnergy+e);}
       if(kind().switching&&!kind().pilot()&&temperature>350&&!failed){failed=true;requested=false;tripped=true;dirty=true;}
       if(localArc&&temperature>650&&!flashLatched){flashLatched=true;flashFailure=true;dirty=true;}
+      if(kind()==GridKind.FUSE){
+         var fuse=ThermalFuse.advance(fuseHeat,tripped,i,kind().rating,dt);fuseHeat=fuse.heat();
+         if(fuse.blown()&&!tripped){tripped=true;dirty=true;}
+      }
       if(kind().protection()&&requested&&!tripped){
          var step=GridProtection.overload(stress,i,limit(),dt);stress=step.stress();
          if(step.trip()){tripped=true;requested=false;dirty=true;}
@@ -227,6 +233,8 @@ public final class GridEntity extends ElectricBlockEntity {
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel server))return;
    var k=kind();ticks++;
+   if(k==GridKind.FUSE&&getBlockState().getValue(GridBlock.CLOSED)==tripped)
+     level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,!tripped),3);
    if(ticks%10==1)weatherWet=level.isRainingAt(worldPosition.above());
    if(k==GridKind.GROUND&&ticks%10==1)groundValid=level.getBlockState(worldPosition.below()).isSolidRender(level,worldPosition.below())&&level.getBlockState(worldPosition.below(2)).isSolidRender(level,worldPosition.below(2));
    if(k.switching){
@@ -269,14 +277,15 @@ public final class GridEntity extends ElectricBlockEntity {
    super.read(t,client);var n=t.getCompound("IEDGrid");
    if(n.contains("pilotTarget"))pilotTarget=BlockPos.of(n.getLong("pilotTarget"));
    requested=n.getBoolean("closed");tripped=n.getBoolean("tripped");failed=n.getBoolean("failed");flashLatched=n.getBoolean("flashLatched");double l=n.getDouble("limit");if(Double.isFinite(l)&&l>=1&&l<=kind().rating)limit=l;
+   double f=n.getDouble("fuseHeat");fuseHeat=Double.isFinite(f)?Math.max(0,Math.min(ThermalFuse.MELT,f)):0;
    double heat=n.getDouble("heat"),loss=n.getDouble("loss");temperature=Double.isFinite(heat)?Math.max(0,heat):0;totalLoss=Double.isFinite(loss)?Math.max(0,loss):0;
  }
  @Override protected void write(CompoundTag t,boolean client){
-   super.write(t,client);var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("loss",totalLoss);t.put("IEDGrid",n);
+   super.write(t,client);var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("fuseHeat",fuseHeat);n.putDouble("loss",totalLoss);t.put("IEDGrid",n);
  }
  public CompoundTag panelData(){
    var t=new CompoundTag();var k=kind();t.putString("kind","grid");t.putString("device",k.id);t.putBoolean("switching",k.switching);t.putBoolean("protection",k.protection());t.putBoolean("requested",requested);t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));t.putInt("motion",motionFrame);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
-   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||gapArc!=null);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("stress",stress);
+   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||gapArc!=null);t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("stress",k==GridKind.FUSE?fuseHeat/ThermalFuse.MELT:stress);
    var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());}
    var ar=auxReading;if(ar!=null){t.putBoolean("aux",true);t.putDouble("auxV",ar.reading().rmsVolts());t.putDouble("auxI",ar.reading().rmsAmps());}
    return t;
