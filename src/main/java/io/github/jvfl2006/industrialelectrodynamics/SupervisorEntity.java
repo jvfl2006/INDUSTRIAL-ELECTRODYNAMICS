@@ -86,7 +86,7 @@ public final class SupervisorEntity extends ElectricBlockEntity{
        if(state.getValue(LinkedCoilBlock.START)!=(j==0)||state.getValue(LinkedCoilBlock.END)!=(j==sections.size()-1))
          return fail("Replace old winding section to update end terminals",p);
        if(!(level.getBlockEntity(p) instanceof LinkedCoilEntity e))return fail("Winding not loaded",p);
-       if(j>0&&j<sections.size()-1&&hasWires(e))return fail("Disconnect hidden legacy wire",p);
+       if(e.getElectricBehaviour().getConnections().entrySet().stream().anyMatch(entry->!entry.getValue().isEmpty()&&((entry.getKey().getTerminal()==0&&!state.getValue(LinkedCoilBlock.START))||(entry.getKey().getTerminal()==1&&!state.getValue(LinkedCoilBlock.END)))))return fail("Disconnect hidden legacy wire",p);
      }
      groups.add(new Coil(first,end,out==axis?1:-1,c.secondary,List.copyOf(sections)));
    }
@@ -195,7 +195,7 @@ public final class SupervisorEntity extends ElectricBlockEntity{
  }
  private final class CoilPort extends TrapezoidalReactiveWire{
    final int slot;final IElectricNode pos,neg;final SignalSampler sampler=new SignalSampler();
-   CoilPort(int slot,double l,double r,IElectricNode a,IElectricNode b,IElectricNode neg){super(Kind.INDUCTOR,l,r,State.ZERO,a,b);this.slot=slot;pos=a;this.neg=neg;}
+   CoilPort(int slot,double l,double r,IElectricNode a,IElectricNode b,IElectricNode neg){super(Kind.INDUCTOR,l,r,State.ZERO,a,b,true);this.slot=slot;pos=a;this.neg=neg;}
    @Override protected void onSolved(double v,double i,double dt,State s){var q=sampler.add(pos.getVoltage()-neg.getVoltage(),getNode1()==pos?i:-i,dt);var rs=readings;if(q!=null&&rs!=null)rs[slot]=q;}
  }
  @Override protected void read(CompoundTag t,boolean client){
@@ -211,7 +211,7 @@ public final class SupervisorEntity extends ElectricBlockEntity{
  }
  public CompoundTag panelData(){
    var t=new CompoundTag();t.putString("kind","supervisor");t.putString("diagnosis",diagnosis);t.putBoolean("formed",layout!=null&&links!=null);t.putBoolean("wired",wired());t.putInt("p",p());t.putInt("s",s());t.putDouble("flux",flux);t.putDouble("energy",energy);t.putBoolean("saturated",saturated);
-   var choices=new net.minecraft.nbt.ListTag();for(var c:candidates){var tag=new CompoundTag();tag.putLong("root",c.layout.root.asLong());tag.putString("pos",c.layout.root.toShortString());tag.putInt("distance",c.distance);choices.add(tag);}t.put("choices",choices);if(selected!=null)t.putLong("selected",selected.asLong());if(layout!=null){t.putLong("root",layout.root.asLong());t.putInt("segments",layout.segments());}
-   var list=new net.minecraft.nbt.ListTag();if(layout!=null)for(int j=0;j<layout.coils.size();j++){var c=layout.coils.get(j);var tag=new CompoundTag();tag.putString("pos",c.pos.toShortString());tag.putBoolean("secondary",c.secondary);tag.putInt("turns",turns(c));tag.putInt("sections",c.sections.size());tag.putInt("capacity",WindingGeometry.capacity(c.sections.size()));tag.putInt("sign",c.sign);var r=readings==null?null:readings[j];if(r!=null)PanelData.putReading(tag,r.reading());list.add(tag);}t.put("coils",list);return t;
+   var choices=new net.minecraft.nbt.ListTag();for(var c:candidates){var tag=new CompoundTag();tag.putLong("root",c.layout.root.asLong());tag.putString("pos",c.layout.root.toShortString());tag.putInt("distance",c.distance);choices.add(tag);}t.put("choices",choices);if(selected!=null)t.putLong("selected",selected.asLong());if(layout!=null){t.putLong("root",layout.root.asLong());t.putInt("segments",layout.segments());var path=new net.minecraft.nbt.ListTag();for(var q:layout.path){var cell=new CompoundTag();cell.putInt("x",q.getX()-layout.root.getX());cell.putInt("y",q.getY()-layout.root.getY());cell.putInt("z",q.getZ()-layout.root.getZ());var st=level.getBlockState(q);cell.putInt("type",st.getBlock() instanceof LinkedCoilBlock c?(c.secondary?2:1):0);path.add(cell);}t.put("path",path);}
+   var list=new net.minecraft.nbt.ListTag();if(layout!=null)for(int j=0;j<layout.coils.size();j++){var c=layout.coils.get(j);var tag=new CompoundTag();tag.putString("pos",c.pos.toShortString());tag.putBoolean("secondary",c.secondary);tag.putInt("turns",turns(c));tag.putInt("sections",c.sections.size());tag.putInt("capacity",WindingGeometry.capacity(c.sections.size()));tag.putInt("sign",c.sign);var r=readings==null?null:readings[j];if(r!=null){PanelData.putReading(tag,r.reading());tag.putDouble("hz",r.frequency());}list.add(tag);}t.put("coils",list);return t;
  }
 }

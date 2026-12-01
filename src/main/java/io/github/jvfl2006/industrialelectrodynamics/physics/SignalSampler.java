@@ -20,7 +20,10 @@ public final class SignalSampler {
         prev=v;time+=dt;elapsed+=dt;window.add(v,i,dt);
         if(elapsed<1-1e-9)return null;
         var m=window.reading();
-        double frequency=periods>0&&periodSum>0&&m.rmsVolts()>1e-5?periods/periodSum:Double.NaN;
+        // Frequency is undefined below the AC measurement floor, including DC offsets.
+        double acRms=Math.sqrt(Math.max(0,m.rmsVolts()*m.rmsVolts()-m.meanVolts()*m.meanVolts()));
+        double frequency=periods>0&&periodSum>0&&acRms>=.01?periods/periodSum:Double.NaN;
+        if(acRms<.01)lastCross=Double.NaN;
         int n=Math.min(count,Double.isFinite(frequency)?Math.max(16,(int)Math.ceil(2/(frequency*dt))):count);
         double[] trace=new double[n];
         for(int j=0;j<n;j++)trace[j]=ring[(cursor-n+j+ring.length)%ring.length];

@@ -64,8 +64,8 @@ public final class LinkedCoilBlock extends ElectricBlock implements IBE<LinkedCo
    setTerminalCollection(BlockStateTerminalCollection.builder(this)
      .forAllStates(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
        return new TerminalBoundingBox[]{
-         PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin),
-         PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin)};})
+         s.getValue(START)?PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin):null,
+         s.getValue(END)?PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin):null};})
      .withShapeMapper(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
        var shape=PortGeometry.shape(BODY,axis,spin);if(s.getValue(START))shape=Shapes.or(shape,PortGeometry.shape(DOT,axis,spin));if(s.getValue(END))shape=Shapes.or(shape,PortGeometry.shape(RETURN,axis,spin));return shape;}).build());
  }

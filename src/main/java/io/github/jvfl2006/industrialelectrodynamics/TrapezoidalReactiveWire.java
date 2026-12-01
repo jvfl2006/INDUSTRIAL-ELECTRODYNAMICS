@@ -15,15 +15,28 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
     private final Kind kind;
     private double value, resistance, historyCurrent;
     private State previous;
+    private final io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard guard;
+    private boolean backwardEuler;
     public TrapezoidalReactiveWire(Kind kind, double value, double resistance, State initial, IElectricNode a, IElectricNode b) {
+        this(kind,value,resistance,initial,a,b,false);
+    }
+    protected TrapezoidalReactiveWire(Kind kind,double value,double resistance,State initial,IElectricNode a,IElectricNode b,boolean dampRinging){
         super(a,b);
+        this.guard=dampRinging&&kind==Kind.INDUCTOR?new io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard():null;
         this.kind=kind; this.value=value; this.resistance=resistance; this.previous=ReactiveCompanion.initialState(initial);
     }
     // A charged passive branch can supply energy to an otherwise unpowered network.
     // This flag also prevents graph leaf pruning of its history source.
     @Override public boolean isSource() { return true; }
     @Override public double conductance() {
-        return ReactiveCompanion.conductance(kind,value,resistance,getDeltaTime());
+        return backwardEuler?io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard.inductorConductance(value,resistance,getDeltaTime()):ReactiveCompanion.conductance(kind,value,resistance,getDeltaTime());
+    }
+    @Override public void preSolve(){
+        if(guard==null)return;
+        boolean next=guard.damping();
+        if(next==backwardEuler)return;
+        double old=conductance();backwardEuler=next;
+        if(network!=null)network.updateConductance(this,conductance()-old);
     }
     public final State history() { return previous; }
     /** Restore saved state before the next RHS assembly, without reusing a stale Norton source. */
@@ -50,7 +63,7 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
         return active()?super.current()+historyCurrent:0;
     }
     @Override public void addStaticResidual(IResidualAdder rhs) {
-        historyCurrent=ReactiveCompanion.historyCurrent(kind,value,resistance,getDeltaTime(),ReactiveCompanion.initialState(previous));
+        historyCurrent=backwardEuler?io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard.inductorHistory(value,resistance,getDeltaTime(),ReactiveCompanion.initialState(previous).current()):ReactiveCompanion.historyCurrent(kind,value,resistance,getDeltaTime(),ReactiveCompanion.initialState(previous));
         if(node1!=null)rhs.add(node1.getIndex(),-historyCurrent);
         if(node2!=null)rhs.add(node2.getIndex(),historyCurrent);
     }
@@ -62,6 +75,7 @@ public class TrapezoidalReactiveWire extends AbstractElectricWire implements ITi
         // Do not recompute the Norton source after committing the state: current()
         // remains the just-solved current until the next RHS is assembled.
         previous=next;
+        if(guard!=null)guard.sample(next.voltage());
         onSolved(v,i,dt,next);
     }
     protected void onSolved(double v,double i,double dt,State state) {}
