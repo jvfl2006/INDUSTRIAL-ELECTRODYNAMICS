@@ -55,8 +55,9 @@ final class TeslaEntity extends ElectricBlockEntity {
    TeslaStructure.clearVisuals(l,layout);layout=null;design=null;ready=false;requested=false;target=null;c.enable(false);if(input!=null)input.demandW(0);diagnosis="STRUCTURE BROKEN";setChanged();
   }
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
-   if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
-    if(end!=null){ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j,ticks,true);lastDischarge=j;}else c.rejectDischarge(j);}
+   boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=DischargeTargetResolver.refresh(l,origin(layout.top()),target);
+   if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():!hadTarget&&target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
+    if(end!=null){ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1);lastDischarge=j;}else c.rejectDischarge(j);}
   }
   emittedSum+=lastDischarge;if(++emittedTicks>=20){emittedW=emittedSum;emittedSum=0;emittedTicks=0;}
   if(ticks%10==1){
@@ -79,7 +80,7 @@ final class TeslaEntity extends ElectricBlockEntity {
    if(!ready||!requested||!c.enabled()){target=null;freeEnd=null;arcMode="IDLE";input.demandW(0);}
    else {
     double amplitude=c.snapshot().amplitude();if(ticks%5==1||target!=null&&!validTarget(l,layout.top(),target))target=findTarget(l,layout.top(),amplitude);
-    if(target!=null){freeEnd=null;arcMode=target.kind()==DischargeTargetResolver.Kind.TERMINAL?"TERMINAL":"METAL";input.demandW(design.ratingW()*power*.65);}
+    if(target!=null){freeEnd=null;arcMode=target.kind().name();input.demandW(design.ratingW()*power*.65);}
     else if(amplitude>.20){
       if(freeEnd==null||ticks%4==1||!clear(l,origin(layout.top()),freeEnd,null))freeEnd=freeStreamer(l,layout.top(),amplitude);
       arcMode=freeEnd==null?"NO CLEAR PATH":"FREE AIR";

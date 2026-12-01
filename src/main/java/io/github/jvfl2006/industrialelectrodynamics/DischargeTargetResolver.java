@@ -5,12 +5,16 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import java.util.*;
+import net.minecraft.world.entity.LivingEntity;
+import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 /** Shared world material/geometry lookup for game visual discharges.
  * Not a real flashover prediction. Grid-to-grid conducting arcs continue to
  * use their existing MNA branch and are not replaced by visual events. */
 final class DischargeTargetResolver {
- enum Kind { TERMINAL, METAL }
- record Target(BlockPos block,int terminal,Vec3 point,Kind kind,ConductiveStructure.Return returnPath){}
+ enum Kind { TERMINAL, METAL, CABLE, ENTITY }
+ record Target(BlockPos block,int terminal,Vec3 point,Kind kind,ConductiveStructure.Return returnPath,int entityId){
+  Target(BlockPos b,int t,Vec3 p,Kind k,ConductiveStructure.Return r){this(b,t,p,k,r,-1);}
+ }
  static boolean exposed(GridEntity g){return g.gridKind().exposed()||g.gridKind()==GridKind.GROUND||g.gridKind()==GridKind.MESH;}
  static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){
   if(!l.hasChunkAt(BlockPos.containing(b)))return false;
@@ -18,7 +22,9 @@ final class DischargeTargetResolver {
   return hit.getType()==HitResult.Type.MISS||allowed!=null&&hit.getBlockPos().equals(allowed);
  }
  static boolean valid(ServerLevel l,Vec3 origin,Target t){
-  if(t==null||!l.hasChunkAt(t.block())||origin.distanceToSqr(t.point())>36)return false;
+  if(t==null)return false;
+  if(t.kind()==Kind.CABLE||t.kind()==Kind.ENTITY)return refresh(l,origin,t)!=null;
+  if(!l.hasChunkAt(t.block())||origin.distanceToSqr(t.point())>36)return false;
   if(t.kind()==Kind.TERMINAL){
    if(!(l.getBlockEntity(t.block()) instanceof GridEntity g)||!exposed(g)||t.terminal()<0||t.terminal()>=g.gridKind().terminals)return false;
    Vec3 now=IElectric.getTerminalPos(l,t.block(),t.terminal());
@@ -26,6 +32,16 @@ final class DischargeTargetResolver {
   }
   var s=l.getBlockState(t.block());
   return !(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s)&&clear(l,origin,t.point(),t.block());
+ }
+ static Target refresh(ServerLevel l,Vec3 a,Target t){
+  if(t==null)return null;
+  if(t.kind()!=Kind.CABLE&&t.kind()!=Kind.ENTITY)return valid(l,a,t)?t:null;
+  var e=l.getEntity(t.entityId());Vec3 v;
+  if(t.kind()==Kind.CABLE&&e instanceof HangingWireEntity c)v=NativeCableTarget.nearest(c,a);
+  else if(t.kind()==Kind.ENTITY&&e instanceof LivingEntity living&&EntityArcTarget.eligible(living))v=EntityArcTarget.point(living,a);
+  else return null;
+  if(v==null||v.distanceToSqr(a)>36||!clear(l,a,v,null))return null;
+  return new Target(BlockPos.containing(v),-1,v,t.kind(),ConductiveStructure.Return.UNKNOWN,t.entityId());
  }
  /** Nearest collision-shape surface, so narrow rods do not aim at empty space. */
  static Vec3 surface(ServerLevel l,BlockPos p,Vec3 a){
@@ -51,6 +67,9 @@ final class DischargeTargetResolver {
     if(d>=best||!clear(l,a,v,p))continue;best=d;result=new Target(p.immutable(),-1,v,Kind.METAL,ConductiveStructure.Return.UNKNOWN);
    }
   }
+  var area=new AABB(a,a).inflate(range);int checked=0;
+  for(var c:l.getEntitiesOfClass(HangingWireEntity.class,area)){if(++checked>32)break;Vec3 v=NativeCableTarget.nearest(c,a);if(v==null)continue;double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId());}
+  checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible)){if(++checked>32)break;Vec3 v=EntityArcTarget.point(e,a);double d=a.distanceToSqr(v);if(d>=best||!clear(l,a,v,null))continue;best=d;result=new Target(BlockPos.containing(v),-1,v,Kind.ENTITY,ConductiveStructure.Return.UNKNOWN,e.getId());}
   if(result!=null&&result.kind()==Kind.METAL)result=new Target(result.block(),-1,result.point(),Kind.METAL,structure.classify(result.block()));
   return result;
  }

@@ -36,6 +36,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private volatile ContactPhysics.Path contactPath=ContactPhysics.Path.HAND_GROUND;
  private volatile double[] terminalPeak;
  private Map<BlockPos,NativeLink> neighbors;
+ private MetalNetworkBridge metalBridge;
  private NativeArcLink gapArc;private Vec3 gapFrom,gapTo;private int gapTicks;private double gapRating,gapCondition;
  private BlockPos pilotTarget;
  private boolean flashFailure,flashLatched; private volatile int motionFrame; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
@@ -52,7 +53,7 @@ public final class GridEntity extends ElectricBlockEntity {
  GridKind gridKind(){return kind();}
  void linkBreaker(BlockPos pos){pilotTarget=pos.immutable();setChanged();}
  void remoteTrip(){if(kind().breaker()&&!failed){requested=false;tripped=true;dirty=true;}}
- private void clearLinks(){if(neighbors!=null){neighbors.values().forEach(NativeLink::close);neighbors.clear();}if(gapArc!=null){gapArc.close();gapArc=null;}}
+ private void clearLinks(){if(metalBridge!=null){metalBridge.close();metalBridge=null;}if(neighbors!=null){neighbors.values().forEach(NativeLink::close);neighbors.clear();}if(gapArc!=null){gapArc.close();gapArc=null;}}
  @Override public void paused(){clearLinks();contact=false;contactMask=0;}
  @Override public void remove(){clearLinks();super.remove();}
  private double limit(){return limit>0?limit:kind().rating;}
@@ -249,7 +250,7 @@ public final class GridEntity extends ElectricBlockEntity {
      boolean closed=MotionProfile.contactClosed(next,desired);
      if(next!=motion||state.getValue(GridBlock.CLOSED)!=closed)level.setBlock(worldPosition,state.setValue(GridBlock.MOTION,next).setValue(GridBlock.CLOSED,closed),3);
    }
-   if(ticks%5==1)connectAdjacent();
+   if(ticks%5==1){connectAdjacent();if(metalBridge==null)metalBridge=new MetalNetworkBridge();metalBridge.refresh(server,this);}
    if(k.pilot()&&tripped&&pilotTarget!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity breaker)breaker.remoteTrip();
    if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
       Player victim=touching==null?null:server.getPlayerByUUID(touching);
