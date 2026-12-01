@@ -179,5 +179,12 @@
   "block.industrialelectrodynamics.inverter_single_phase": "Single-phase inverter cabinet",
   "block.industrialelectrodynamics.inverter_single_phase_cabinet": "Inverter cabinet section",
   "block.industrialelectrodynamics.inverter_three_phase": "Three-phase inverter cabinet",
-  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Inverter cabinet section"
+  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Inverter cabinet section",
+  "block.industrialelectrodynamics.thermal_magnetic_breaker": "Thermal-magnetic breaker (2P)",
+  "block.industrialelectrodynamics.residual_current_breaker_2p": "Residual current device (2P)",
+  "block.industrialelectrodynamics.residual_current_breaker_4p": "Residual current device (4P)",
+  "block.industrialelectrodynamics.voltage_protection_relay": "Voltage protection relay",
+  "block.industrialelectrodynamics.thermal_overload_relay": "Thermal overload relay",
+  "block.industrialelectrodynamics.phase_monitor_relay": "Phase monitoring relay",
+  "block.industrialelectrodynamics.surge_protection_device": "Surge protection device"
 }

@@ -179,5 +179,12 @@
   "block.industrialelectrodynamics.inverter_single_phase": "Gabinete inversor monofásico",
   "block.industrialelectrodynamics.inverter_single_phase_cabinet": "Seção do gabinete inversor",
   "block.industrialelectrodynamics.inverter_three_phase": "Gabinete inversor trifásico",
-  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Seção do gabinete inversor"
+  "block.industrialelectrodynamics.inverter_three_phase_cabinet": "Seção do gabinete inversor",
+  "block.industrialelectrodynamics.thermal_magnetic_breaker": "Disjuntor termomagnético (2P)",
+  "block.industrialelectrodynamics.residual_current_breaker_2p": "Interruptor diferencial residual (2P)",
+  "block.industrialelectrodynamics.residual_current_breaker_4p": "Interruptor diferencial residual (4P)",
+  "block.industrialelectrodynamics.voltage_protection_relay": "Relé de proteção de tensão",
+  "block.industrialelectrodynamics.thermal_overload_relay": "Relé térmico de sobrecarga",
+  "block.industrialelectrodynamics.phase_monitor_relay": "Relé de monitoramento de fases",
+  "block.industrialelectrodynamics.surge_protection_device": "Dispositivo de proteção contra surtos (DPS)"
 }

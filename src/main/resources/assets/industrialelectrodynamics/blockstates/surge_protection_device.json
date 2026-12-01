@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/surge_protection_device",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/surge_protection_device",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/surge_protection_device",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/surge_protection_device",
+      "y": 270
+    }
+  }
+}

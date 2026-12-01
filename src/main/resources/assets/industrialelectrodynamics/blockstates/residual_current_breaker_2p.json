@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/residual_current_breaker_2p",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/residual_current_breaker_2p",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/residual_current_breaker_2p",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/residual_current_breaker_2p",
+      "y": 270
+    }
+  }
+}

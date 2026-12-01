@@ -34,7 +34,9 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     @Override public void buildCircuit(CircuitBuilder b){
         var k=kind();b.setTerminalCount(k.terminals());
         if(k.surge()){b.add(new ClampBranch(b.terminalNode(0),b.terminalNode(1)));return;}
-        monitor=new Monitor(k.mode,k.poles);poles=new Pole[k.poles];inputs=new IElectricNode[k.poles];volts=new double[k.poles];amps=new double[k.poles];
+        double[] oldHeat=new double[0];Cause oldCause=Cause.NONE;
+        if(monitor!=null){synchronized(monitor){oldHeat=monitor.heatState();oldCause=monitor.cause();}}
+        monitor=new Monitor(k.mode,k.poles);monitor.restore(oldHeat,oldCause);poles=new Pole[k.poles];inputs=new IElectricNode[k.poles];volts=new double[k.poles];amps=new double[k.poles];
         for(int j=0;j<k.poles;j++)inputs[j]=b.terminalNode(j);
         for(int j=0;j<k.poles;j++){
             poles[j]=new Pole(j,inputs[j],b.terminalNode(j+k.poles));b.add(poles[j]);
