@@ -92,6 +92,14 @@ public final class LabRegistry {
     public static final java.util.Map<PhaseKind,RegistryObject<PhaseBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
     static {for(var k:PhaseKind.values()){PHASE.put(k,BLOCKS.register(k.id,()->new PhaseBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PHASE.get(k).get(),new Item.Properties())));}}
     public static final RegistryObject<BlockEntityType<PhaseEntity>> PHASE_ENTITY=ENTITIES.register("three_phase_device",()->BlockEntityType.Builder.of(PhaseEntity::new,PHASE.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    static final java.util.Map<ConverterKind,RegistryObject<ConverterBlock>> CONVERTERS=new java.util.EnumMap<>(ConverterKind.class);
+    static final java.util.Map<ConverterKind,RegistryObject<ConverterCabinetPart>> CONVERTER_PARTS=new java.util.EnumMap<>(ConverterKind.class);
+    static {for(var k:ConverterKind.values()){
+        CONVERTERS.put(k,BLOCKS.register(k.id,()->new ConverterBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
+        CONVERTER_PARTS.put(k,BLOCKS.register(k.id+"_cabinet",()->new ConverterCabinetPart(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
+        GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(CONVERTERS.get(k).get(),new Item.Properties())));
+    }}
+    public static final RegistryObject<BlockEntityType<ConverterEntity>> CONVERTER_ENTITY=ENTITIES.register("power_converter",()->BlockEntityType.Builder.of(ConverterEntity::new,CONVERTERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
        .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
        .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(PROTECTION_LINK.get());}).build());

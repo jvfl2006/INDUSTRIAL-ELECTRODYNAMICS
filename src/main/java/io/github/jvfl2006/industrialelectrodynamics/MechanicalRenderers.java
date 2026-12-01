@@ -24,6 +24,7 @@ public final class MechanicalRenderers{
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
    event.registerBlockEntityRenderer(LabRegistry.GRID_ENTITY.get(),ctx->new GridRenderer());
    event.registerBlockEntityRenderer(LabRegistry.PHASE_ENTITY.get(),ctx->new PhaseRenderer());
+   event.registerBlockEntityRenderer(LabRegistry.CONVERTER_ENTITY.get(),ctx->new ConverterRenderer());
  }
  private static void face(PoseStack.Pose p,VertexConsumer v,TextureAtlasSprite t,int light,int overlay,float nx,float ny,float nz,float[][] xyz){
    float[] u={t.getU0(),t.getU1(),t.getU1(),t.getU0()},vv={t.getV1(),t.getV1(),t.getV0(),t.getV0()};
@@ -77,6 +78,24 @@ public final class MechanicalRenderers{
    }
    // Blade can extend above the interim one-block housing. Full collision envelope is part of multiblock revision.
    @Override public boolean shouldRenderOffScreen(GridEntity e){return e.gridKind().airSwitch;}
+ }
+ private static final class ConverterRenderer implements BlockEntityRenderer<ConverterEntity>{
+   @Override public void render(ConverterEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
+      var s=e.getBlockState();int speed=s.getValue(ConverterBlock.FAN);boolean fault=s.getValue(ConverterBlock.FAULT);
+      ps.pushPose();orient(ps,s);
+      // Top bay fan on the front face. Angle is local to the client, speed is synchronized by block state.
+      for(int j=0;j<e.kind().width;j++){
+         ps.pushPose();ps.translate((8+16*j)/16.0,25/16.0,1.15/16.0);
+         float angle=speed==0?0:(float)((e.getLevel()==null?0:e.getLevel().getGameTime()%720+partial)*speed*12);
+         ps.mulPose(Axis.ZP.rotationDegrees(angle));
+         for(int k=0;k<4;k++){ps.mulPose(Axis.ZP.rotationDegrees(90));cube(ps,b,light,overlay,"silver",-.7,.5,0,.7,4,.55);}
+         cube(ps,b,light,overlay,"steel",-1,-1,-.1,1,1,.8);ps.popPose();
+      }
+      lamp(ps,b,light,overlay,!fault&&speed>0,1,7,.1,1.2,1.2,.5);
+      lamp(ps,b,light,overlay,fault,13.7,7,.1,1.2,1.2,.5);
+      ps.popPose();
+   }
+   @Override public boolean shouldRenderOffScreen(ConverterEntity e){return true;}
  }
  private static final class PhaseRenderer implements BlockEntityRenderer<PhaseEntity>{
    @Override public void render(PhaseEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
