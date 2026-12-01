@@ -47,7 +47,7 @@ public final class LabCommands {
                     .then(Commands.argument("phase", DoubleArgumentType.doubleArg(-180, 180))
                     .then(Commands.argument("resistance", DoubleArgumentType.doubleArg(0.001, 1000))
                     .then(Commands.argument("trip_amps", DoubleArgumentType.doubleArg(0.01, 10000))
-                    .executes(c -> configure(c, new SourceSettings(true, 0, d(c,"rms"), d(c,"hz"), d(c,"phase"), d(c,"resistance"), d(c,"trip_amps")))))))))
+                    .executes(c -> configure(c, new SourceSettings(true, 0, d(c,"rms"), d(c,"hz"), d(c,"phase"), d(c,"resistance"), d(c,"trip_amps"))))))))))
                 .then(Commands.literal("off").executes(c -> toggle(c, false)))
                 .then(Commands.literal("on").executes(c -> toggle(c, true)))
                 .then(Commands.literal("status").executes(c -> {
