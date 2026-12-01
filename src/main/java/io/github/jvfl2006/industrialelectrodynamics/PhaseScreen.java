@@ -31,7 +31,7 @@ final class PhaseScreen extends Screen{
    renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff829198);g.fill(x,y,x+W,y+H,0xff29363a);g.fill(x+2,y+2,x+W-2,y+24,0xff41515a);txt(g,title.getString(),10,8,0xffecede0);
    var phases=data.getList("phases",10);int[] color={0xffdb816b,0xffdbc071,0xff86acd9};
    for(int j=0;j<3;j++){int row=31+j*33;g.fill(x+10,y+row,x+320,y+row+30,0xff152228);txt(g,""+(char)('A'+j),17,row+10,color[j]);var r=phases.getCompound(j);txt(g,r.getBoolean("measured")?String.format(Locale.ROOT,"%.2f V  |  %.3f A  |  %.2f W",r.getDouble("vrms"),r.getDouble("irms"),r.getDouble("watts")):"No solved measurement",36,row+10,0xffb5dfc4);}
-   txt(g,line()?(data.getBoolean("wired")?"Disconnect to configure pi section":"R-L series / C shunts to neutral"):data.getBoolean("tripped")?"TRIPPED":data.getBoolean("enabled")?"ENABLED":"OFF",11,132,data.getBoolean("tripped")?0xffff8470:0xffc1d7c8);
+   txt(g,line()?(data.getBoolean("wired")?"Disconnect to configure pi section":"R-L series / C shunts to neutral"):data.getBoolean("tripped")?"TRIPPED":data.getBoolean("live")?"LIVE":data.getBoolean("enabled")?"REQUESTED / PENDING":"OFF",11,132,data.getBoolean("tripped")?0xffff8470:0xffc1d7c8);
    int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%2)*156,142+(j/2)*29,0xffc0b8a6);j++;}
    super.render(g,mx,my,pt);
  }

@@ -20,7 +20,7 @@ import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 public final class GridBlock extends HorizontalElectricBlock implements IBE<GridEntity>{
  public static final BooleanProperty CLOSED=BooleanProperty.create("closed");
- public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,4);
+ public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile.STEPS);
  final GridKind kind;
  public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,false).setValue(MOTION,0));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED,MOTION);}

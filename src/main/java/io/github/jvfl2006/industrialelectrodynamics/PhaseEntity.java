@@ -21,7 +21,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
  private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT);
  private volatile Config config;
  private volatile boolean requested,tripped;
- private volatile int motion;
+ private volatile int motion; private volatile boolean sourceLive; private final MotionTrack visual=new MotionTrack();
  private volatile SignalSampler.Snapshot[] readings;
  private volatile double[] arc;
  private double[] stresses;
@@ -70,7 +70,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
       dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=requested&&!tripped&&dt>0&&c.hz*dt<=.050000001;
       float r=on?(float)c.resistance:1e6f;if(getResistance()!=r)setResistance(r);
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
-      angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);
+      angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
    }
    @Override public void postUpperSolve(){if(!on||getNetwork()==null||!getNetwork().isConverged())return;double i=-getCurrent();if(!Double.isFinite(i)||Math.abs(i)>cfg().trip){tripped=true;requested=false;return;}sample(phase,sampler,getPositive().getVoltage()-getNegative().getVoltage(),i,dt);}
  }
@@ -83,7 +83,7 @@ public final class PhaseEntity extends ElectricBlockEntity{
    final int phase;final IElectricNode positive,neutral;final SignalSampler sampler=new SignalSampler();boolean closed,arcing;double age,previous,older,voltage;
    BreakerPhase(int j,IElectricNode a,IElectricNode z,IElectricNode n){super(GridProtection.OPEN_R,a,z);phase=j;positive=a;neutral=n;}
    @Override public void preSolve(){
-      boolean next=requested&&!tripped&&motion>=4;
+      boolean next=requested&&!tripped&&motion>=MotionProfile.STEPS;
       if(closed&&!next&&(Math.abs(previous)>.2||readings[phase]!=null&&readings[phase].reading().rmsAmps()>.2)){arcing=true;age=0;}
       if(next||arcing&&GridProtection.extinguish(age,previous,older,voltage,145000,true))arcing=false;
       double target=next?.001:arcing?GridProtection.arcResistance(.08,age,true):GridProtection.OPEN_R;
@@ -96,12 +96,15 @@ public final class PhaseEntity extends ElectricBlockEntity{
       sample(phase,sampler,positive.getVoltage()-neutral.getVoltage(),getNode1()==positive?i:-i,dt);
    }
  }
+ @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}
+ float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel l))return;
    if(rebuildPending){rebuildPending=false;getElectricBehaviour().rebuildCircuit(false);notifyUpdate();}
-   ticks++;int target=requested&&!tripped?4:0;motion=motion+(target>motion?1:target<motion?-1:0);
+   ticks++;motion=kind()==PhaseKind.SOURCE?(sourceLive&&requested&&!tripped?MotionProfile.STEPS:0):MotionProfile.advance(getBlockState().getValue(GridBlock.MOTION),requested&&!tripped,5);
    if(kind()!=PhaseKind.LINE&&getBlockState().getValue(GridBlock.MOTION)!=motion)level.setBlock(worldPosition,getBlockState().setValue(GridBlock.MOTION,motion),3);
-   if(kind()==PhaseKind.BREAKER&&arc!=null)for(int j=0;j<3;j++){double e=arc[j];arc[j]=0;if(e>0)ArcEffects.emit(l,worldPosition,IElectric.getTerminalPos(level,worldPosition,j),IElectric.getTerminalPos(level,worldPosition,j+4),e,ticks,true);}
+   // Normal interruption is inside each sealed pole. No external arc or flash injury from healthy contacts.
+   if(kind()==PhaseKind.BREAKER&&arc!=null)java.util.Arrays.fill(arc,0);
    if(ticks%20==0)setChanged();
  }
  @Override protected void read(CompoundTag t,boolean client){
@@ -110,5 +113,5 @@ public final class PhaseEntity extends ElectricBlockEntity{
  }
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.put("IEDPhase",settings());}
  private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);return n;}
- public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);return n;}
+ public CompoundTag panelData(){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("wired",wired());n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);return n;}
 }

@@ -47,8 +47,8 @@ public final class GridScreen extends Screen {
      yy+=8;for(var line:font.split(tr("prototype"),296)){g.drawString(font,line,x+10,y+yy,AMBER,false);yy+=11;}
    }else{
      g.fill(x+9,y+51,x+145,y+133,0xff101e23);g.fill(x+153,y+51,x+307,y+133,0xff101c19);
-     boolean arc=data.getBoolean("arc"),closed=data.getBoolean("conducting"),trip=data.getBoolean("tripped");
-     String st=data.getBoolean("failed")?"DAMAGED":trip?"TRIPPED":arc?"ARC":closed?"CONDUCTING":"OPEN";
+     boolean arc=data.getBoolean("arc"),closed=data.getBoolean("switching")?data.getBoolean("closed"):data.getBoolean("conducting"),trip=data.getBoolean("tripped");
+     String st=data.getBoolean("failed")?"DAMAGED":trip?"TRIPPED":arc?"ARC":closed?"CONDUCTING":data.getBoolean("requested")?"CLOSING":"OPEN";
      text(g,st,17,59,trip||arc?RED:closed?GREEN:AMBER);
      line(g,18,99,53,99,0xffb9a579);line(g,99,99,136,99,0xffb9a579);
      g.fill(x+50,y+96,x+57,y+103,AMBER);g.fill(x+96,y+96,x+103,y+103,AMBER);

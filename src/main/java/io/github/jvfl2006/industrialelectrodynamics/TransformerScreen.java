@@ -60,7 +60,13 @@ public final class TransformerScreen extends Screen {
             g.fill(x+220-i*2,y+57,x+226-i*2,y+121,c);
         }
         coil(g,80,66,np,COPPER);coil(g,196,66,ns,BRONZE);
-        if(flux){int t=(ticks*2)%100;for(int j=0;j<5;j++){int k=(t+j*20)%100;g.fill(x+110+k,y+61,x+114+k,y+63,0xff6cb5e8);g.fill(x+206-k,y+116,x+210-k,y+118,0xff6cb5e8);}}
+        // The cutaway is a deliberately slowed visual illustration, not a scope trace.
+        if(flux&&data.getBoolean("pmeasured")&&data.getDouble("pf")>.1&&data.getDouble("pv")>.05&&data.getDouble("energy")>1e-10){
+            double hz=data.getDouble("pf"); // prefix p + f = measured frequency
+            double phase=Math.sin(ticks*Math.min(.45,Math.max(.04,hz/300)));
+            int t=(int)Math.round(48+42*phase);
+            for(int j=0;j<3;j++){int k=Math.max(0,Math.min(96,t+(j-1)*7));g.fill(x+110+k,y+61,x+114+k,y+63,0xff6cb5e8);g.fill(x+206-k,y+116,x+210-k,y+118,0xff6cb5e8);}
+        }
         draw(g,"P1",17,64,COPPER);draw(g,"P2",17,104,COPPER);draw(g,"S1",283,64,BRONZE);draw(g,"S2",283,104,BRONZE);
         draw(g,""+np+" T",126,74,COPPER);draw(g,""+ns+" T",168,96,BRONZE);
     }
