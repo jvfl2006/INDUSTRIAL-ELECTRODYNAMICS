@@ -51,7 +51,7 @@ public final class LinkedCoilBlock extends ElectricBlock implements IBE<LinkedCo
    if(d==axis.getOpposite())return s.setValue(START,!joins(s,other));
    return s;
  }
- static int returnIndex(BlockState s){return s.getValue(START)?1:0;}
+ static int returnIndex(BlockState s){return 1;}
  @Override public BlockState rotate(BlockState s,Rotation r){
    Direction axis=s.getValue(AXIS_DIRECTION),side=PortGeometry.side(axis,s.getValue(PORT_ROTATION));
    Direction next=r.rotate(axis);return s.setValue(AXIS_DIRECTION,next).setValue(PORT_ROTATION,PortGeometry.spinFor(next,r.rotate(side)));
@@ -63,10 +63,9 @@ public final class LinkedCoilBlock extends ElectricBlock implements IBE<LinkedCo
  void initializeTerminals(){
    setTerminalCollection(BlockStateTerminalCollection.builder(this)
      .forAllStates(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
-       var terminals=new java.util.ArrayList<TerminalBoundingBox>(2);
-       if(s.getValue(START))terminals.add(PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin));
-       if(s.getValue(END))terminals.add(PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin));
-       return terminals.toArray(TerminalBoundingBox[]::new);})
+       return new TerminalBoundingBox[]{
+         PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin),
+         PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin)};})
      .withShapeMapper(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
        var shape=PortGeometry.shape(BODY,axis,spin);if(s.getValue(START))shape=Shapes.or(shape,PortGeometry.shape(DOT,axis,spin));if(s.getValue(END))shape=Shapes.or(shape,PortGeometry.shape(RETURN,axis,spin));return shape;}).build());
  }
