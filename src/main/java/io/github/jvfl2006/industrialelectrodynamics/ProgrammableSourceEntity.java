@@ -17,6 +17,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private volatile SourceSettings settings = SourceSettings.DEFAULT;
     private volatile boolean tripped;
     private boolean savedTrip;
+    private volatile double actualStep;
     private volatile String state = "OFF";
     private volatile MeasurementWindow.Reading reading;
 
@@ -77,6 +78,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         String text = String.format(Locale.ROOT, "IED [%s] %s | %.3f V %s | %.2f Hz | phase %.1f deg | R %.4f ohm | trip %.2f A peak",
                 tripped ? "TRIPPED" : state, s.rms() > 0 ? "AC" : "DC", s.rms() > 0 ? s.rms() : s.dc(),
                 s.rms() > 0 ? "RMS" : "DC", s.hz(), s.phaseDegrees(), s.resistance(), s.tripAmps());
+        if (actualStep > 0) text += String.format(Locale.ROOT, "\nSolver dt: %.12f s | %.6f samples/cycle", actualStep, s.hz() > 0 ? 1 / (actualStep * s.hz()) : 0);
         var m = reading;
         if (m != null) text += String.format(Locale.ROOT,
                 "\nMeasured: %.3f V RMS | %.3f A RMS | %.3f W out | %.3f VA | PF %.3f | %.3f J / %.3f s",
@@ -105,6 +107,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
                 reading = null;
             }
             dt = getNetwork() == null ? 0 : getNetwork().getDeltaTime();
+            actualStep = dt;
             energized = s.enabled() && !tripped && s.adequateStep(dt);
             state = tripped ? "TRIPPED" : !s.enabled() ? "OFF" : !energized ? "LOW_SAMPLE_RATE" : "ON";
             // High impedance when off/tripped; not an ideal disconnected switch.
