@@ -3,6 +3,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 
@@ -16,7 +17,15 @@ public final class IndustrialElectrodynamics {
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
         LabRegistry.TABS.register(bus);
+        bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
         LOGGER.info("Industrial Electrodynamics 0.1.0: programmable source laboratory");
+    }
+    private void commonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            LOGGER.info("IED: initializing terminal geometry after registry setup");
+            LabRegistry.SOURCE.get().initializeTerminals();
+            LOGGER.info("IED: terminal geometry ready");
+        });
     }
 }
