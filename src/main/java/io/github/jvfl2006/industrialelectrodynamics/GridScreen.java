@@ -54,6 +54,10 @@ public final class GridScreen extends Screen {
      g.fill(x+50,y+96,x+57,y+103,AMBER);g.fill(x+96,y+96,x+103,y+103,AMBER);
      line(g,55,99,closed?97:88,closed?99:80,closed?GREEN:AMBER);
      if(arc){line(g,88,80,95,88,0xffc6f3ff);line(g,95,88,92,92,0xffe8faff);line(g,92,92,99,99,0xffd4f1ff);}
+     String id=data.getString("device");
+     if(id.contains("transformer")){g.fill(x+17,y+80,x+138,y+111,0xff101e23);for(int j=0;j<4;j++){int xx=28+j*11;line(g,xx,95,xx+5,85,AMBER);line(g,xx+5,85,xx+11,95,AMBER);xx=85+j*11;line(g,xx,95,xx+5,85,GREEN);line(g,xx+5,85,xx+11,95,GREEN);}line(g,76,81,76,108,GRAY);line(g,80,81,80,108,GRAY);}
+     else if(id.contains("ground_rod")||id.contains("earth_mesh")){g.fill(x+17,y+80,x+138,y+111,0xff101e23);line(g,77,80,77,95,AMBER);line(g,57,95,97,95,GREEN);line(g,63,100,91,100,GREEN);line(g,70,105,84,105,GREEN);}
+     else if(id.contains("busbar")){g.fill(x+17,y+80,x+138,y+111,0xff101e23);line(g,19,95,136,95,AMBER);if(id.contains("junction"))line(g,77,81,77,109,AMBER);}
      text(g,"A",18,111,GRAY);text(g,"B",130,111,GRAY);
      text(g,"ΔV "+n("vrms","V"),160,58,GREEN);text(g,"I "+n("irms","A"),160,72,GREEN);
      text(g,"P "+n("watts","W"),160,86,TEXT);text(g,"f "+val("frequency")+" Hz",160,100,TEXT);
@@ -63,6 +67,7 @@ public final class GridScreen extends Screen {
      if(data.getBoolean("aux"))text(g,"SEC "+val("auxV")+" V | "+val("auxI")+" A",10,155,GREEN);
      else text(g,"Heat index "+val("heat")+" | trip "+val("stress"),10,155,GRAY);
      if(setting!=null)text(g,tr("limit").getString(),10,170,GRAY);
+     else text(g,"U peak "+val("peak")+" V",10,170,GRAY);
      if(data.getString("device").equals("hv_ground_rod"))text(g,data.getBoolean("earth")?"EARTH CONTACT":"NO EARTH CONTACT",10,182,AMBER);
      text(g,tr("game_rating").getString(),10,211,GRAY);
    }

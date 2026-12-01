@@ -1,3 +1,11 @@
+# 0.4.0-alpha.2 — Heavy grid integration
+- Independent modular windings, closed magnetic paths in three dimensions, passive shared coupling and approximate saturation.
+- Bus junctions and automatic connections, ground meshes, MV/EHV variants and linked pilot protection.
+- Dedicated three-phase source, configurable pi line and ganged breaker.
+- Animated contact states, 3D procedural arc channels, environmental effects and game contact loads, PPE and damage types.
+- Native cable tags and compatibility, additional models, localization, tests.
+- Legacy transformer retained. See docs/ALPHA-0.4.0-alpha.2.md for test protocol and explicit limitations.
+
 # 0.2.2 — Reactive initialization hotfix
 - Guard absent initial history during superclass circuit construction.
 - Restore complete saved reactive history after configuration is applied, before the next solve.

@@ -23,6 +23,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
+import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 
 /** One pole. Mutable electrical branches are updated only in the solver hook.
  * Ground uses Power Grid's reference node, not a free-energy source.
@@ -171,6 +172,33 @@ public final class GridEntity extends ElectricBlockEntity {
    var it=neighbors.entrySet().iterator();while(it.hasNext()){var entry=it.next();if(!wanted.contains(entry.getKey())||!entry.getValue().valid(level)){entry.getValue().close();it.remove();}}
  }
  private Vec3 terminal(int j){return IElectric.getTerminalPos(level,worldPosition,j);}
+ private boolean clearGap(Vec3 a,Vec3 b){
+   var hit=level.clip(new net.minecraft.world.level.ClipContext(a,b,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,null));
+   return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS||hit.getLocation().distanceToSqr(a)<.04||hit.getLocation().distanceToSqr(b)<.04;
+ }
+ private void cableGap(ServerLevel server){
+   var own=getElectricBehaviour();int checked=0;
+   for(var cable:server.getEntitiesOfClass(HangingWireEntity.class,new AABB(worldPosition).inflate(2.5))){
+     if(++checked>12)break;
+     if(cable.isInsulated()||cable.getWire()==null||!cable.getWire().isConverged()||cable.terminalPos1==null||cable.terminalPos2==null)continue;
+     if(!(cable.getEndpoint1() instanceof BlockWireEndpoint e1)||!(cable.getEndpoint2() instanceof BlockWireEndpoint e2))continue;
+     if(e1.getPos().equals(worldPosition)||e2.getPos().equals(worldPosition))continue;
+     for(int i=0;i<kind().terminals;i++){
+       var node=own.getTerminal(i);if(node==null||node.getNetwork()==null||!node.getNetwork().isConverged())continue;
+       Vec3 a=terminal(i);Vec3[] best={null};double[] dist={6.25};
+       if(cable.curveParams!=null&&!cable.curveParams.isVertical())cable.curveParams.runForPoints(24,(x,y,z)->{
+         Vec3 b=cable.position().add(x,y,z);double dd=a.distanceToSqr(b);if(dd<dist[0]){dist[0]=dd;best[0]=b;}
+       });
+       else for(int j=0;j<=24;j++){Vec3 b=cable.terminalPos1.lerp(cable.terminalPos2,j/24d);double dd=a.distanceToSqr(b);if(dd<dist[0]){dist[0]=dd;best[0]=b;}}
+       Vec3 b=best[0];if(b==null||dist[0]<.09||!clearGap(a,b))continue;
+       var endpoint=b.distanceToSqr(cable.terminalPos1)<b.distanceToSqr(cable.terminalPos2)?e1:e2;
+       var m=endpoint.getNode(level);if(m==null||m==node||m.getNetwork()!=node.getNetwork())continue;
+       if(!GridProtection.flashover(node.getVoltage()-m.getVoltage(),kind().voltage,Math.sqrt(dist[0]),weatherWet))continue;
+       gapArc=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),endpoint,.5f);
+       if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;return;}
+     }
+   }
+ }
  private void gap(ServerLevel server){
    if(gapArc!=null){
      if(!gapArc.valid(level)||gapTicks++>16){gapArc.close();gapArc=null;return;}
@@ -187,11 +215,12 @@ public final class GridEntity extends ElectricBlockEntity {
      for(int i=0;i<kind().terminals;i++)for(int j=0;j<other.kind().terminals;j++){
        var n=own.getTerminal(i);var m=ob.getTerminal(j);if(n==null||m==null||n==m||n.getNetwork()==null||n.getNetwork()!=m.getNetwork()||!n.getNetwork().isConverged())continue;
        var a=terminal(i);var b=other.terminal(j);double distance=a.distanceTo(b);
-       if(distance<.3||distance>2.5||!GridProtection.flashover(n.getVoltage()-m.getVoltage(),Math.min(kind().voltage,other.kind().voltage),distance,weatherWet))continue;
+       if(distance<.3||distance>2.5||!clearGap(a,b)||!GridProtection.flashover(n.getVoltage()-m.getVoltage(),Math.min(kind().voltage,other.kind().voltage),distance,weatherWet))continue;
        gapArc=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),.5f);
        if(gapArc!=null){gapFrom=a;gapTo=b;gapTicks=0;return;}
      }
    }
+   cableGap(server);
  }
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel server))return;
