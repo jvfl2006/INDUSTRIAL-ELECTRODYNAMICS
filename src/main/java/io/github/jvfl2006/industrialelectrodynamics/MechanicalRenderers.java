@@ -86,11 +86,11 @@ public final class MechanicalRenderers{
       ps.pushPose();orient(ps,s);
       if(!k.surge()){
          // Ganged handle moves as one piece; red flag denotes a latched trip.
-         ps.pushPose();ps.translate(0,2.1*f/16,0);cube(ps,b,light,overlay,"black",2,5,1.1,14,6.4,2.8);
-         for(int j=0;j<k.poles;j++)cube(ps,b,light,overlay,"silver",k.x(j)-.55,4.4,1.2,k.x(j)+.55,7.1,2.8);
+         ps.pushPose();ps.translate(0,2.1*f/16,0);cube(ps,b,light,overlay,"black",2,5,0,14,6.4,.55);
+         for(int j=0;j<k.poles;j++)cube(ps,b,light,overlay,"silver",k.x(j)-.55,4.4,0,k.x(j)+.55,7.1,.65);
          ps.popPose();
       }
-      cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",12,9,.55,13.7,10.2,1.2);
+      cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",12,9,0,13.7,10.2,.55);
       ps.popPose();
    }
  }

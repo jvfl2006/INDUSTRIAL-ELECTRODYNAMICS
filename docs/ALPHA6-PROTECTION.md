@@ -12,3 +12,5 @@ Gameplay models, not certified real-world equipment or personnel safety calculat
 - All new contact devices use finite on/off resistance, no separate arc model in this revision. Very high impedance input-only sensing links ensure one solver network; no bypass of open contacts. Separate per-device models, animated mechanically ganged handles, visible trip flag, configuration and diagnostic panels. Creative inventory registration (same lab progression as existing equipment).
 - Manual rearm leaves contacts open. Trip cause and thermal/surge state persist in block entity NBT. Existing HV breakers/phase breaker left unchanged.
 - Validate actual wire alignment, opening under inductive load, chunk save/load, surge coordination, and real game visual state. Full system grounding upgrade remains separate.
+
+- The DR panel TEST button enables a finite bypass resistor from upstream phase to downstream return for a bounded interval, rather than forcing a trip flag. It requires a closed powered circuit and does not guarantee a trip at inadequate voltage. The solver circuit test exercises an actual external return bypass.

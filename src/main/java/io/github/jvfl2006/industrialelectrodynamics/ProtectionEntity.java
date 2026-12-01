@@ -21,6 +21,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     private volatile double surgeEnergy,surgeV,surgeI,surgePower,lossJ;
     private volatile Reading reading;
     private volatile String cause;
+    private volatile double testRemaining;
     private Monitor monitor;
     private Pole[] poles;
     private IElectricNode[] inputs;
@@ -44,9 +45,14 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             // It is upstream of the differential zone; it does not bridge open contacts.
             if(j>0)b.connect(1e8f,inputs[0],inputs[j]);
         }
+        if(k.mode==Mode.DIFFERENTIAL)b.add(new TestBranch(inputs[0],b.terminalNode(2*k.poles-1)));
     }
     public void configure(CompoundTag t){
         if(kind().surge())return;
+        if(t.getBoolean("test")){
+            if(kind().mode!=Mode.DIFFERENTIAL||!closed||tripped)throw new IllegalArgumentException("Close RCD before testing");
+            testRemaining=cfg().delay()+.4;return;
+        }
         var next=new Settings(t.getDouble("amps"),t.getDouble("leakage"),t.getDouble("nominal"),t.getDouble("delay"),t.getDouble("imbalance"),t.getBoolean("reverse"));
         if(next.amps()>kind().rating)throw new IllegalArgumentException("Above nominal device current");
         synchronized(monitor){
@@ -57,7 +63,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             }else{
                 requested=t.getBoolean("closed")&&!tripped;
             }
-            settings=next;monitor.clearWindow();
+            settings=next;monitor.clearWindow();testRemaining=0;
         }setChanged();
     }
     private final class Pole extends MonitoredResistance implements IOuterHook{
@@ -82,25 +88,28 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             synchronized(monitor){
                 Cause c=monitor.sample(cfg(),volts,amps,dt,closed);
                 reading=monitor.reading();
-                if(c!=Cause.NONE){tripped=true;cause=c.name();requested=false;}
+                if(c!=Cause.NONE){tripped=true;cause=c.name();requested=false;testRemaining=0;}
             }
         }
     }
-    private final class ClampBranch extends AbstractElectricWire implements ISolverHook,IOuterHook {
-        private double g=1e-8,intercept;
-        ClampBranch(IElectricNode a,IElectricNode z){super(a,z);}
-        @Override public double conductance(){return g;}
-        @Override public double current(){return network==null?0:CLAMP.current(potentialDifference(),tripped);}
-        @Override public void startIteration(int iteration){
-            if(network==null)return;double v=potentialDifference();if(!Double.isFinite(v))return;
-            var t=CLAMP.tangent(v,tripped);double old=g;g=t.conductance();intercept=t.intercept();
-            if(g!=old)network.updateConductance(this,g-old);
+    private final class TestBranch extends MonitoredResistance implements IOuterHook{
+        TestBranch(IElectricNode a,IElectricNode b){super(OPEN_R,a,b);}
+        @Override public void preSolve(){
+            var r=reading;double v=r==null?cfg().nominal():Math.max(1,r.maxVoltage());
+            double target=testRemaining>0&&requested&&!tripped?Math.max(.1,v/(2*cfg().leakage())):OPEN_R;
+            if(target!=getResistance())setResistance(target);
         }
-        @Override public void addResidual(IResidualAdder r){
-            if(node1.getIndex()>=0)r.add(node1.getIndex(),intercept);
-            if(node2.getIndex()>=0)r.add(node2.getIndex(),-intercept);
+        @Override public void postUpperSolve(){
+            if(network==null||!isConverged())return;
+            double dt=network.getDeltaTime();if(Double.isFinite(dt)&&dt>0){
+                testRemaining=Math.max(0,testRemaining-dt);
+                double loss=internalPower();if(Double.isFinite(loss))lossJ=Math.min(1e15,lossJ+Math.max(0,loss)*dt);
+            }
         }
-        @Override public void flipNodes(){super.flipNodes();intercept=-intercept;}
+    }
+    private final class ClampBranch extends SurgeClampWire implements IOuterHook {
+        ClampBranch(IElectricNode a,IElectricNode z){super(CLAMP,a,z);}
+        @Override protected boolean failed(){return tripped;}
         @Override public void postUpperSolve(){
             if(network==null||!isConverged())return;
             double v=potentialDifference(),i=current(),dt=network.getDeltaTime();
@@ -142,7 +151,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     }
     public CompoundTag panelData(){
         var n=configData();var k=kind();n.putString("kind","protection");n.putString("device",k.id);n.putString("mode",k.surge()?"SURGE":k.mode.name());n.putInt("poles",k.poles);n.putDouble("rating",k.rating);
-        n.putBoolean("tripped",tripped);n.putBoolean("closed",closed&&!tripped);n.putBoolean("requested",requested);n.putString("cause",cause==null||cause.isEmpty()?"NONE":cause);n.putDouble("lossJ",lossJ);
+        n.putBoolean("tripped",tripped);n.putBoolean("closed",closed&&!tripped);n.putBoolean("requested",requested);n.putString("cause",cause==null||cause.isEmpty()?"NONE":cause);n.putDouble("lossJ",lossJ);n.putBoolean("testing",testRemaining>0);
         var r=reading;if(r!=null){n.putBoolean("measured",true);n.putDouble("residual",r.residual());n.putDouble("current",r.maxCurrent());n.putDouble("minV",r.minVoltage());n.putDouble("maxV",r.maxVoltage());n.putDouble("unbalance",r.unbalance());n.putString("sequence",r.sequence());}
         if(monitor!=null){synchronized(monitor){n.putDouble("heat",monitor.heat());}}
         if(k.surge()){n.putDouble("surgeV",surgeV);n.putDouble("surgeI",surgeI);n.putDouble("surgeW",surgePower);n.putDouble("surgeEnergy",surgeEnergy);n.putDouble("energyLimit",CLAMP.energyLimit());n.putDouble("knee",CLAMP.knee());}

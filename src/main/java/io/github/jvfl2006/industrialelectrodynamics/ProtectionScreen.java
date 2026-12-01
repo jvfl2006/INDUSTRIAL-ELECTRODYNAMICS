@@ -13,7 +13,7 @@ final class ProtectionScreen extends Screen{
     private static final int W=332,H=252, GREEN=0xffa1dfb3,GRAY=0xffb3c0ba,RED=0xffee846e;
     private final BlockPos pos;private CompoundTag data;private int x,y,ticks;
     private final Map<String,EditBox> fields=new LinkedHashMap<>();
-    private Button close,open,reset,sequence;private boolean reverse;
+    private Button close,open,reset,sequence,test;private boolean reverse;
     ProtectionScreen(BlockPos p,CompoundTag n){super(Component.translatable("block.industrialelectrodynamics."+n.getString("device")));pos=p;data=n;reverse=n.getBoolean("reverse");}
     static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new ProtectionScreen(m.pos(),m.data()));else if(mc.screen instanceof ProtectionScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.refresh();}}
     private String mode(){return data.getString("mode");}
@@ -21,11 +21,12 @@ final class ProtectionScreen extends Screen{
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override protected void init(){
-        x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();close=open=reset=sequence=null;
+        x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();close=open=reset=sequence=test=null;
         addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+245,y+222,75,20).build());
         if(surge())return;
         String[] keys=switch(mode()){case "DIFFERENTIAL"->new String[]{"leakage","delay"};case "VOLTAGE"->new String[]{"nominal","delay"};case "PHASE"->new String[]{"nominal","delay","imbalance"};default->new String[]{"amps"};};
         for(int j=0;j<keys.length;j++){String k=keys[j];var e=new EditBox(font,x+12+103*j,y+187,96,18,Component.literal(k));e.setValue(Double.toString(data.getDouble(k)));e.setMaxLength(16);fields.put(k,e);addRenderableWidget(e);}
+        if(mode().equals("DIFFERENTIAL"))test=addRenderableWidget(Button.builder(Component.literal("Test DR"),b->{var n=new CompoundTag();n.putBoolean("test",true);LabNetwork.request(pos,true,n);}).bounds(x+245,y+145,75,18).build());
         if(mode().equals("PHASE"))sequence=addRenderableWidget(Button.builder(Component.literal(reverse?"ACB":"ABC"),b->{reverse=!reverse;b.setMessage(Component.literal(reverse?"ACB":"ABC"));}).bounds(x+245,y+145,75,18).build());
         open=addRenderableWidget(Button.builder(Component.literal("Open"),b->send(false,false)).bounds(x+12,y+222,70,20).build());
         close=addRenderableWidget(Button.builder(Component.literal("Close / apply"),b->send(true,false)).bounds(x+87,y+222,88,20).build());
@@ -33,7 +34,7 @@ final class ProtectionScreen extends Screen{
     }
     private void refresh(){
         boolean edit=data.getBoolean("editable");fields.values().forEach(e->e.setEditable(edit));
-        if(close!=null){close.active=edit&&!data.getBoolean("tripped");open.active=edit;reset.active=edit&&data.getBoolean("tripped")&&data.getDouble("heat")<=.85;if(sequence!=null)sequence.active=edit;}
+        if(close!=null){close.active=edit&&!data.getBoolean("tripped");open.active=edit;reset.active=edit&&data.getBoolean("tripped")&&data.getDouble("heat")<=.85;if(sequence!=null)sequence.active=edit;if(test!=null)test.active=edit&&data.getBoolean("closed")&&!data.getBoolean("testing");}
     }
     private void send(boolean closed,boolean reset){
         try{var n=new CompoundTag();for(String k:new String[]{"amps","leakage","nominal","delay","imbalance"})n.putDouble(k,data.getDouble(k));
@@ -48,7 +49,7 @@ final class ProtectionScreen extends Screen{
         renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff819092);g.fill(x,y,x+W,y+H,0xff293438);g.fill(x+2,y+2,x+W-2,y+24,0xff465459);
         text(g,title.getString(),10,8,0xffeee9d8);
         boolean trip=data.getBoolean("tripped"),on=data.getBoolean("closed");
-        text(g,trip?"TRIPPED / "+data.getString("cause"):surge()?"SHUNT / READY":on?"CONTACTS CLOSED":"CONTACTS OPEN",12,34,trip?RED:GREEN);
+        text(g,trip?"TRIPPED / "+data.getString("cause"):surge()?"SHUNT / READY":data.getBoolean("testing")?"RESIDUAL TEST ACTIVE":on?"CONTACTS CLOSED":"CONTACTS OPEN",12,34,trip?RED:GREEN);
         g.fill(x+12,y+49,x+320,y+130,0xff101e23);
         if(surge()){
             text(g,"Parallel surge clamp | bidirectional",20,57,GRAY);text(g,"Knee (instantaneous): "+num("knee")+" V",20,73,GREEN);
