@@ -247,9 +247,16 @@ public final class GridEntity extends ElectricBlockEntity {
    }
    if(!kind().exposed()||ticks%8!=0||potentialPeak<kind().voltage*.18)return;
    var own=getElectricBehaviour();
-   for(Direction dir:Direction.values())for(int length=1;length<=2;length++){
-     var q=worldPosition.relative(dir,length);if(q.asLong()<=worldPosition.asLong()||!level.hasChunkAt(q))continue;
-     if(length==2&&!level.isEmptyBlock(worldPosition.relative(dir)))continue;
+   Set<BlockPos> candidates=new LinkedHashSet<>();
+   for(int i=0;i<kind().terminals;i++){
+     BlockPos center=BlockPos.containing(terminal(i));
+     for(BlockPos cell:BlockPos.betweenClosed(center.offset(-2,-2,-2),center.offset(2,2,2))){
+       if(!level.hasChunkAt(cell))continue;
+       var q=LargeEquipmentAssembly.master(level,cell).immutable();
+       if(q.asLong()>worldPosition.asLong()&&level.getBlockEntity(q) instanceof GridEntity)candidates.add(q);
+     }
+   }
+   for(var q:candidates){
      if(!(level.getBlockEntity(q) instanceof GridEntity other)||!other.kind().exposed())continue;
      var ob=other.getElectricBehaviour();
      for(int i=0;i<kind().terminals;i++)for(int j=0;j<other.kind().terminals;j++){
