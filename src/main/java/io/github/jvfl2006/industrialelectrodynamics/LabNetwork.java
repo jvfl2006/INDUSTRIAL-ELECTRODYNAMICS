@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="13";
+    private static final String VERSION="14";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){

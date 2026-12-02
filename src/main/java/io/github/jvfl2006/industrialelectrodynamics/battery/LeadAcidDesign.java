@@ -16,6 +16,9 @@ public record LeadAcidDesign(int series,int parallel,int positivePlates,int widt
         Case(String id,int w,int h,int d){this.id=id;width=w;height=h;depth=d;}
         public static Case byId(String id){for(var c:values())if(c.id.equals(id))return c;throw new IllegalArgumentException("Unknown battery case");}
     }
+    public static double usableWidth(Case c){return c.width-.16;}
+    public static double usableDepth(Case c){return c.depth-.16;}
+    public static double usableHeight(Case c){return c.height-.40;}
     public static LeadAcidDesign defaults(){return new LeadAcidDesign(6,1,5,12,15,3,2,80,false);}
     public record Result(BatteryProfile profile,double positiveKg,double negativeKg,double electrolyteLitres,double volumeM3,double occupiedFraction,double massKg,double stackDepthM,double compartmentWidthM,double compartmentDepthM){}
     private static void range(int n,int min,int max,String name){if(n<min||n>max)throw new IllegalArgumentException(name+" out of range ("+min+".."+max+")");}
@@ -30,7 +33,7 @@ public record LeadAcidDesign(int series,int parallel,int positivePlates,int widt
         double stack=plates*t+(plates-1)*gap;
         // Allow multiple decks of equal height, with isolated trays and service clearance.
         double cw=w+.025,cd=stack+.025,ch=h+.06;
-        int columns=(int)Math.floor((c.width-.12)/cw),rows=(int)Math.floor((c.depth-.12)/cd),decks=(int)Math.floor((c.height-.12)/ch);
+        int columns=(int)Math.floor(usableWidth(c)/cw),rows=(int)Math.floor(usableDepth(c)/cd),decks=(int)Math.floor(usableHeight(c)/ch);
         if(columns<1||rows<1||decks<1||count>(long)columns*rows*decks)throw new IllegalArgumentException("Plate stacks and isolated compartments do not fit");
         double area=w*h, posVolume=positivePlates*area*t,negVolume=negative*area*t;
         double posKg=posVolume*6500,negKg=negVolume*7800;

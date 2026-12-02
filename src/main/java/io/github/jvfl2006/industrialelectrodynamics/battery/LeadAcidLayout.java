@@ -21,7 +21,7 @@ public record LeadAcidLayout(LeadAcidDesign design,int busbarMm2,int[] slots) {
     public record Compiled(LeadAcidDesign.Result geometry,BatteryProfile profile,Grid grid,double bridgeMetres,double copperKg){}
     public static Grid grid(LeadAcidDesign d,LeadAcidDesign.Case c){
         var r=d.calculate(c);double w=r.compartmentWidthM(),z=r.compartmentDepthM(),h=d.heightCm()*.01+.06;
-        return new Grid((int)Math.floor((c.width-.12)/w),(int)Math.floor((c.depth-.12)/z),(int)Math.floor((c.height-.12)/h),w,z,h);
+        return new Grid((int)Math.floor(LeadAcidDesign.usableWidth(c)/w),(int)Math.floor(LeadAcidDesign.usableDepth(c)/z),(int)Math.floor(LeadAcidDesign.usableHeight(c)/h),w,z,h);
     }
     public static LeadAcidLayout auto(LeadAcidDesign d,LeadAcidDesign.Case c,int busbar){
         Grid g=grid(d,c);int count=d.series()*d.parallel();int[] slots=new int[count];
@@ -36,7 +36,7 @@ public record LeadAcidLayout(LeadAcidDesign design,int busbarMm2,int[] slots) {
     }
     private static double distance(Grid g,int a,int b){return Math.abs(g.x(a)-g.x(b))*g.widthM+Math.abs(g.z(a)-g.z(b))*g.depthM+Math.abs(g.y(a)-g.y(b))*g.heightM;}
     private static double terminalDistance(Grid g,int a,LeadAcidDesign.Case c,boolean right){
-        double x=.06+(g.x(a)+.5)*g.widthM,z=.06+(g.z(a)+.5)*g.depthM,y=.06+(g.y(a)+.5)*g.heightM;
+        double x=.08+(g.x(a)+.5)*g.widthM,z=.08+(g.z(a)+.5)*g.depthM,y=.12+(g.y(a)+.5)*g.heightM;
         return Math.abs(x-(right?c.width-.25:.25))+Math.abs(z-.4375)+Math.abs(y-(c.height-.12));
     }
     public Compiled compile(LeadAcidDesign.Case c){

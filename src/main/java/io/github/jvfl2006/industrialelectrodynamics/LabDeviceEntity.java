@@ -40,7 +40,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private volatile BatteryReading batteryReading;
     private volatile String batteryFault;
     private int batteryTicks;
-    private LeadAcidLayout leadLayout;
+    private LeadAcidLayout leadLayout,leadDraft;
     private boolean invalidLeadSave;
     private int[] leadStock;
     private int[] stock(){if(leadStock==null)leadStock=new int[LeadAcidMaterial.values().length];return leadStock;}
@@ -85,8 +85,9 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             var facing=LargeEquipmentAssembly.facing(getBlockState());
             for(int j=1;j<k.cells();j++){var q=k.cell(worldPosition,facing,j);if(!level.hasChunkAt(q)||!LargeEquipmentAssembly.owns(level.getBlockState(q),k,facing,j))throw new IllegalArgumentException("Incomplete enclosure");}
             var c=LeadAcidDesign.Case.byId(kind().id);var d=LeadAcidNbt.readLayout(t,c);var r=d.compile(c);
+            if(t.getBoolean("saveDraft")){leadDraft=d;setChanged();return;}
             if(!actor.isCreative())leadStock=LeadAcidMaterial.consume(stock(),LeadAcidMaterial.requirements(d,c));
-            leadLayout=d;batteryPack=new BatteryPortWire.Pack(r.profile(),BatteryPhysics.fresh(0),d.design().reversed());
+            leadLayout=d;leadDraft=null;batteryPack=new BatteryPortWire.Pack(r.profile(),BatteryPhysics.fresh(0),d.design().reversed());
             batteryReading=null;batteryFault=null;solvedSeconds=0;setChanged();return;
         }
         if(kind()!=LabKind.BATTERY_TEST||!t.getBoolean("commission")||!t.contains("soc")||!t.contains("chemistry"))
@@ -196,6 +197,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             try{
                 if(kind().leadBattery())leadStock=n.contains("stock")?LeadAcidMaterial.restore(n.getIntArray("stock")):new int[LeadAcidMaterial.values().length];
                 if(kind().leadBattery()&&!n.contains("design",10)){
+                    leadDraft=null;
+                    if(n.contains("draft",10))try{var c=LeadAcidDesign.Case.byId(kind().id);var draft=LeadAcidNbt.readLayout(n.getCompound("draft"),c);draft.compile(c);leadDraft=draft;}catch(IllegalArgumentException ignored){}
                     synchronized(this){leadLayout=null;invalidLeadSave=n.getBoolean("invalidLeadSave");pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,emptyBattery());batteryReading=null;batteryFault=invalidLeadSave?"INVALID SAVE":null;}
                     return;
                 }
@@ -207,12 +210,12 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
                 synchronized(this){
                     if(kind().leadBattery()){
                         var c=LeadAcidDesign.Case.byId(kind().id);var d=LeadAcidNbt.readLayout(n.getCompound("design"),c);var r=d.compile(c);
-                        leadLayout=d;invalidLeadSave=false;batteryPack=new BatteryPortWire.Pack(r.profile(),s,d.design().reversed());
+                        leadLayout=d;leadDraft=null;invalidLeadSave=false;batteryPack=new BatteryPortWire.Pack(r.profile(),s,d.design().reversed());
                     }else batteryPack=new BatteryPortWire.Pack(p,s);
                     pendingBatteryStep=null;batteryReading=null;batteryFault=n.getString("fault");
                 }
             }catch(IllegalArgumentException e){
-                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";if(kind().leadBattery()){leadLayout=null;invalidLeadSave=true;leadStock=new int[LeadAcidMaterial.values().length];}}
+                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";if(kind().leadBattery()){leadLayout=null;leadDraft=null;invalidLeadSave=true;leadStock=new int[LeadAcidMaterial.values().length];}}
             }
         }
         if(t.contains("IEDDevice")){
@@ -238,7 +241,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
             n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());
             n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());
-            n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));n.putBoolean("invalidLeadSave",invalidLeadSave);n.putIntArray("stock",stock().clone());}t.put("IEDBattery",n);return;
+            n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));else if(leadDraft!=null)n.put("draft",LeadAcidNbt.write(leadDraft));n.putBoolean("invalidLeadSave",invalidLeadSave);n.putIntArray("stock",stock().clone());}t.put("IEDBattery",n);return;
         }
         var s=settings();var n=new CompoundTag();
         var h=savedHistory();
@@ -287,8 +290,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(kind().leadBattery()){
             t.putString("kind","lead_battery");t.putString("case",kind().id);
             t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);t.putIntArray("stock",stock().clone());
-            t.put("design",LeadAcidNbt.write(leadLayout==null?LeadAcidLayout.auto(LeadAcidDesign.defaults(),LeadAcidDesign.Case.byId(kind().id),50):leadLayout));
-            if(leadLayout==null){t.putString("state",invalidLeadSave?"INVALID SAVE":"EMPTY");t.putBoolean("measured",false);}
+            t.put("design",LeadAcidNbt.write(leadLayout!=null?leadLayout:leadDraft!=null?leadDraft:LeadAcidLayout.auto(LeadAcidDesign.defaults(),LeadAcidDesign.Case.byId(kind().id),50)));
+            if(leadLayout==null){t.putString("state",invalidLeadSave?"INVALID SAVE":leadDraft!=null?"DRAFT":"EMPTY");t.putBoolean("measured",false);}
         }
         return t;
     }
