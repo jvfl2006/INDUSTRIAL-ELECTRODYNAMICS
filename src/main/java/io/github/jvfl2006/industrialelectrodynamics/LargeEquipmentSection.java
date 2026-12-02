@@ -15,17 +15,26 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 import org.patryk3211.powergrid.electricity.base.*;
 /** Sections never own circuit nodes; all placement forwards to original master. */
-final class LargeEquipmentSection extends Block implements IElectric {
+class LargeEquipmentSection extends Block implements IElectric {
  static final IntegerProperty CELL=IntegerProperty.create("cell",1,LargeEquipmentLayout.MAX_CELLS-1);
+ static final IntegerProperty SMALL_CELL=IntegerProperty.create("cell",1,15), MEDIUM_CELL=IntegerProperty.create("cell",1,63), LEGACY_CELL=IntegerProperty.create("cell",1,111);
+ // The virtual property selector is safe during Block construction: subclasses use only static constants.
+ IntegerProperty cellProperty(){return CELL;}
+ private static final class Small extends LargeEquipmentSection {Small(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return SMALL_CELL;}}
+ private static final class Medium extends LargeEquipmentSection {Medium(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return MEDIUM_CELL;}}
+ private static final class Legacy extends LargeEquipmentSection {Legacy(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return LEGACY_CELL;}}
+ static LargeEquipmentSection create(Properties p,LargeEquipmentLayout k){
+  return k.cells()<=16?new Small(p,k):k.cells()<=64?new Medium(p,k):k.cells()<=112?new Legacy(p,k):new LargeEquipmentSection(p,k);
+ }
  static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
  final LargeEquipmentLayout layout;
- LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(CELL,1));}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,CELL);}
- BlockPos master(BlockPos p,BlockState s){return layout.master(p,s.getValue(FACING),s.getValue(CELL));}
- private boolean valid(Level l,BlockPos p,BlockState s){var q=master(p,s);return s.getValue(CELL)<layout.cells()&&l.hasChunkAt(q)&&LargeEquipmentAssembly.layout(l.getBlockState(q))==layout&&LargeEquipmentAssembly.facing(l.getBlockState(q))==s.getValue(FACING);}
- @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return layout.shape(s.getValue(CELL),s.getValue(FACING));}
+ LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(cellProperty(),1));}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,cellProperty());}
+ BlockPos master(BlockPos p,BlockState s){return layout.master(p,s.getValue(FACING),s.getValue(cellProperty()));}
+ private boolean valid(Level l,BlockPos p,BlockState s){var q=master(p,s);return s.getValue(cellProperty())<layout.cells()&&l.hasChunkAt(q)&&LargeEquipmentAssembly.layout(l.getBlockState(q))==layout&&LargeEquipmentAssembly.facing(l.getBlockState(q))==s.getValue(FACING);}
+ @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return layout.shape(s.getValue(cellProperty()),s.getValue(FACING));}
  @Override public int terminalCount(){return layout.portCount();}
- @Override public ITerminalPlacement terminal(BlockState s,int i){return layout.localTerminal(i,s.getValue(FACING),s.getValue(CELL));}
+ @Override public ITerminalPlacement terminal(BlockState s,int i){return layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
  @Override public boolean accepts(ItemStack stack){return !layout.tower&&(LabRegistry.isIndustrialWire(stack)||IElectric.super.accepts(stack));}
  @Override public ElectricBehaviour getBehaviour(Level l,BlockPos p,BlockState s){if(!valid(l,p,s))return null;var q=master(p,s);var e=IElectric.getAt(l,q);return e==null?null:e.getBehaviour(l,q,l.getBlockState(q));}
  @Override public InteractionResult onWire(BlockState s,UseOnContext c){

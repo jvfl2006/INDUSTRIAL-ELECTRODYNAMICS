@@ -81,7 +81,7 @@ public final class LabRegistry {
             GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->new IndustrialCableItem(new Item.Properties(),profile)));
     }
     static final java.util.Map<LargeEquipmentLayout,RegistryObject<LargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
-    static {for(var k:LargeEquipmentLayout.values())LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->new LargeEquipmentSection(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
+    static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->LargeEquipmentSection.create(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
     public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<LinkedCoilBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));

@@ -239,7 +239,7 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  @Override public AABB getRenderBoundingBox(){
    var k=LargeEquipmentAssembly.layout(getBlockState());if(k==null)return new AABB(worldPosition).inflate(kind().airSwitch?1:0);
-   AABB box=new AABB(worldPosition);var f=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);for(int i=1;i<k.cells();i++)box=box.minmax(new AABB(k.cell(worldPosition,f,i)));return box.inflate(1);
+   var f=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);return new AABB(worldPosition).minmax(new AABB(k.cell(worldPosition,f,k.cells()-1))).inflate(1);
  }
  @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}
  float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}

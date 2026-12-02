@@ -105,6 +105,8 @@ jobs:
               print('Verified eight complete industrial cabinet families, section models, rotations, legacy states and texture references.')
               print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')
           PY
+      - name: Verify substation voltage-class assets
+        run: python3 tools/verify_substation_assets.py "$(find build/libs -maxdepth 1 -name 'industrial-electrodynamics-*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

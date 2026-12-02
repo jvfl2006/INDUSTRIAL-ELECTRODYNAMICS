@@ -20,14 +20,15 @@ final class LargeEquipmentAssembly {
   if(s.getBlock() instanceof LargeEquipmentSection part){var q=part.master(p,s);if(l.hasChunkAt(q)&&layout(l.getBlockState(q))==part.layout&&facing(l.getBlockState(q))==facing(s))return q;}
   return p;
  }
- static boolean owns(BlockState s,LargeEquipmentLayout k,Direction f,int i){return s.getBlock() instanceof LargeEquipmentSection p&&p.layout==k&&facing(s)==f&&s.getValue(LargeEquipmentSection.CELL)==i;}
+ static boolean owns(BlockState s,LargeEquipmentLayout k,Direction f,int i){return s.getBlock() instanceof LargeEquipmentSection p&&p.layout==k&&facing(s)==f&&s.getValue(p.cellProperty())==i;}
  static BlockState placement(BlockPlaceContext c,BlockState s,LargeEquipmentLayout k){
   if(s==null||k==null)return s;Level l=c.getLevel();BlockPos p=c.getClickedPos();Direction f=facing(s);
   for(int i=1;i<k.cells();i++){BlockPos q=k.cell(p,f,i);if(l.isOutsideBuildHeight(q)||!l.getWorldBorder().isWithinBounds(q)||!l.hasChunkAt(q)||!l.isEmptyBlock(q))return null;}return s.setValue(LARGE,true);
  }
  static void place(Level l,BlockPos p,BlockState s){
   var k=layout(s);if(k==null||l.isClientSide)return;Direction f=facing(s);
-  for(int i=1;i<k.cells();i++){BlockPos q=k.cell(p,f,i);if(!l.isEmptyBlock(q)||!l.setBlock(q,LabRegistry.LARGE_SECTIONS.get(k).get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,f).setValue(LargeEquipmentSection.CELL,i),3)){l.destroyBlock(p,true);return;}}
+  var section=LabRegistry.LARGE_SECTIONS.get(k);if(k.cells()<=1)return;var part=section.get();
+  for(int i=1;i<k.cells();i++){BlockPos q=k.cell(p,f,i);if(!l.isEmptyBlock(q)||!l.setBlock(q,part.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,f).setValue(part.cellProperty(),i),3)){l.destroyBlock(p,true);return;}}
  }
  static void remove(Level l,BlockPos p,BlockState s,BlockState next){
   var k=layout(s);if(k==null||l.isClientSide||s.is(next.getBlock())||!REMOVING.add(l))return;
