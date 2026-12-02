@@ -3,25 +3,27 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class ArcPhysics {
  public record Gap(double rating,double length,boolean wet,boolean enclosed,double condition){
   public Gap {if(!Double.isFinite(rating)||rating<=0||!Double.isFinite(length)||length<0||!Double.isFinite(condition))throw new IllegalArgumentException("gap");condition=Math.max(.1,Math.min(1,condition));}
-  public double inception(){return DischargeDynamics.inception(rating,length,wet,condition);}
+  public double inception(){return DischargeDynamics.airInception(length,wet,condition);}
  }
  public static boolean canStrike(double v,Gap g){return DischargeDynamics.canStrike(v,g.inception());}
  public static final class Channel {
-  private double ion,age,quiet,previousI,energy;private boolean active;
+  private double ion,age,quiet,previousI,energy,unsupported;private boolean active;
   public boolean active(){return active;}public double energy(){return energy;}
-  public void strike(){if(!active){active=true;ion=Math.max(.18,ion);age=quiet=previousI=0;}}
-  public void clear(){active=false;ion=age=quiet=previousI=0;}
+  public void strike(){if(!active){active=true;ion=Math.max(.18,ion);age=quiet=previousI=unsupported=0;}}
+  public void clear(){active=false;ion=age=quiet=previousI=unsupported=0;}
   public double resistance(Gap g){return active?Math.max(.02,Math.min(1e6,(.12+.3*g.length())/(.02+ion*ion))):GridProtection.OPEN_R;}
   public double sample(double v,double i,double dt,Gap g){
    if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return 0;
    double cooling=g.enclosed()?.008:.06;
    if(!active){ion=DischargeDynamics.cool(ion,dt,cooling);return 0;}
    double e=GridProtection.dissipated(v,i,dt);energy=Math.min(1e15,energy+e);age+=dt;
+   boolean holding=DischargeDynamics.canHold(v,i,g.length(),g.wet(),ion,g.enclosed());
+   unsupported=holding?0:unsupported+dt;
    double drive=DischargeDynamics.channelDrive(e,dt);
    ion=DischargeDynamics.ionize(ion,drive,dt,cooling);
    quiet=drive<.005?quiet+dt:0;
    boolean zero=previousI*i<0||Math.abs(i)<.05;
-   if(age>.002&&((g.enclosed()&&zero)||quiet>cooling*2||ion<.015||g.enclosed()&&age>.12)){active=false;quiet=0;}
+   if(age>.002&&(unsupported>=.008||(g.enclosed()&&zero)||quiet>cooling*2||ion<.015||g.enclosed()&&age>.12)){active=false;quiet=0;}
    previousI=i;return e;
   }
  }

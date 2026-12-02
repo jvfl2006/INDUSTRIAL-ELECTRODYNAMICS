@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.Predicate;
 import io.github.jvfl2006.industrialelectrodynamics.physics.DischargeRanking;
 import net.minecraft.world.entity.LivingEntity;
-import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
+import org.patryk3211.powergrid.electricity.wire.*;
 /** Shared world material/geometry lookup for game visual discharges.
  * Not a real flashover prediction. Grid-to-grid conducting arcs continue to
  * use their existing MNA branch and are not replaced by visual events. */
@@ -29,9 +29,9 @@ final class DischargeTargetResolver {
   if(t.kind()==Kind.CABLE||t.kind()==Kind.ENTITY)return refresh(l,origin,t)!=null;
   if(!l.hasChunkAt(t.block())||origin.distanceToSqr(t.point())>36)return false;
   if(t.kind()==Kind.TERMINAL){
-   if(!(l.getBlockEntity(t.block()) instanceof GridEntity g)||!exposed(g)||t.terminal()<0||t.terminal()>=g.gridKind().terminals)return false;
-   Vec3 now=IElectric.getTerminalPos(l,t.block(),t.terminal());
-   return now.distanceToSqr(t.point())<.001&&clear(l,origin,now,t.block());
+   var ep=new BlockWireEndpoint(t.block(),t.terminal());
+   if(t.terminal()<0||!ep.isValid(l))return false;
+   for(Vec3 now:DischargeConductors.points(l,ep))if(now.distanceToSqr(t.point())<.001&&clear(l,origin,now,BlockPos.containing(now)))return true;return false;
   }
   var s=l.getBlockState(t.block());Vec3 now=surface(l,t.block(),origin);
   return !(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s)&&now!=null&&now.distanceToSqr(t.point())<.001&&clear(l,origin,t.point(),t.block());
@@ -39,9 +39,10 @@ final class DischargeTargetResolver {
  static Target refresh(ServerLevel l,Vec3 a,Target t){
   if(t==null)return null;
   if(t.kind()==Kind.METAL){if(!l.hasChunkAt(t.block()))return null;Vec3 v=surface(l,t.block(),a);if(v==null)return null;var updated=new Target(t.block(),-1,v,t.kind(),t.returnPath());return valid(l,a,updated)?updated:null;}
+  if(t.kind()==Kind.TERMINAL){var ep=new BlockWireEndpoint(t.block(),t.terminal());Vec3 best=null;double d=Double.POSITIVE_INFINITY;for(var p:DischargeConductors.points(l,ep)){double q=a.distanceToSqr(p);if(q<d&&clear(l,a,p,BlockPos.containing(p))){best=p;d=q;}}return best!=null&&d<=36?new Target(t.block(),t.terminal(),best,t.kind(),t.returnPath()):null;}
   if(t.kind()!=Kind.CABLE&&t.kind()!=Kind.ENTITY)return valid(l,a,t)?t:null;
   var e=l.getEntity(t.entityId());Vec3 v;
-  if(t.kind()==Kind.CABLE&&e instanceof HangingWireEntity c)v=NativeCableTarget.nearest(c,a);
+  if(t.kind()==Kind.CABLE&&e instanceof WireEntity c)v=DischargeConductors.nearest(c,a);
   else if(t.kind()==Kind.ENTITY&&e instanceof LivingEntity living&&EntityArcTarget.eligible(living))v=EntityArcTarget.point(living,a);
   else return null;
   if(v==null||v.distanceToSqr(a)>36||!clear(l,a,v,null))return null;
@@ -74,23 +75,25 @@ final class DischargeTargetResolver {
   for(var p:BlockPos.betweenClosed(top.offset(-range,-range,-range),top.offset(range,range,range))){
    if(p.equals(top)||!l.hasChunkAt(p))continue;
    var state=l.getBlockState(p);if(state.isAir()||state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
-   if(l.getBlockEntity(p) instanceof GridEntity g){
-    if(!exposed(g))continue;
-    for(int j=0;j<g.gridKind().terminals;j++){
-     Vec3 v=IElectric.getTerminalPos(l,p,j);
-     offer(queue,order,allowed,a,limit,new Target(p.immutable(),j,v,Kind.TERMINAL,g.groundedElectrode()?ConductiveStructure.Return.EARTH_LINK:ConductiveStructure.Return.UNKNOWN));
+   var master=LargeEquipmentAssembly.master(l,p);var electric=IElectric.getAt(l,p);
+   if(electric!=null){
+    for(int j=0;j<Math.min(32,electric.terminalCount());j++){
+     var ep=new BlockWireEndpoint(master.immutable(),j);
+     if(!ep.isValid(l))continue;
+     for(Vec3 v:DischargeConductors.points(l,ep))if(BlockPos.containing(v).equals(p))
+      offer(queue,order,allowed,a,limit,new Target(master.immutable(),j,v,Kind.TERMINAL,l.getBlockEntity(master) instanceof GridEntity g&&g.groundedElectrode()?ConductiveStructure.Return.EARTH_LINK:ConductiveStructure.Return.UNKNOWN));
     }
    }else if(ElectricalMaterialRegistry.conductor(state)){
     Vec3 v=surface(l,p,a);if(v!=null)offer(queue,order,allowed,a,limit,new Target(p.immutable(),-1,v,Kind.METAL,ConductiveStructure.Return.UNKNOWN));
    }
   }
   var area=new AABB(a,a).inflate(reach);int checked=0;
-  for(var c:l.getEntitiesOfClass(HangingWireEntity.class,area)){if(++checked>32)break;Vec3 v=NativeCableTarget.nearest(c,a);if(v!=null)offer(queue,order,allowed,a,limit,new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId()));}
+  for(var c:l.getEntitiesOfClass(WireEntity.class,area)){if(++checked>32)break;Vec3 v=DischargeConductors.nearest(c,a);if(v!=null)offer(queue,order,allowed,a,limit,new Target(BlockPos.containing(v),-1,v,Kind.CABLE,ConductiveStructure.Return.UNKNOWN,c.getId()));}
   checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,area,EntityArcTarget::eligible)){if(++checked>32)break;Vec3 v=EntityArcTarget.point(e,a);offer(queue,order,allowed,a,limit,new Target(BlockPos.containing(v),-1,v,Kind.ENTITY,ConductiveStructure.Return.UNKNOWN,e.getId()));}
   var structure=new ConductiveStructure.Search(l);double score=Double.POSITIVE_INFINITY;Target result=null;
   var candidates=new ArrayList<>(queue);candidates.sort(order.thenComparingLong(t->t.block().asLong()).thenComparingInt(Target::terminal).thenComparingInt(Target::entityId));
   for(var t:candidates){
-   if(!clear(l,a,t.point(),t.kind()==Kind.METAL||t.kind()==Kind.TERMINAL?t.block():null))continue;
+   if(!clear(l,a,t.point(),t.kind()==Kind.TERMINAL?BlockPos.containing(t.point()):t.kind()==Kind.METAL?t.block():null))continue;
    t=classify(l,t,structure);if(!allowed.test(t))continue;
    double cost=DischargeRanking.score(a.distanceTo(t.point()),coupling(l,t),returnQuality(t));
    if(cost<score){score=cost;result=t;}
