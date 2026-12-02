@@ -60,6 +60,7 @@ public final class CreativeCatalog {
                 family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester")
             );
             case COMPONENTS -> List.of(
+                family("Resistors", "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),
                 family("Passive components", "industrial_capacitor", "industrial_reactor"),
                 family("Copper cables", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
                 family("Aluminium cables", "ied_aluminium_240"),

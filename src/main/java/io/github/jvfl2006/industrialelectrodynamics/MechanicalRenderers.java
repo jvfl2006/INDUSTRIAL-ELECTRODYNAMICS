@@ -23,6 +23,7 @@ public final class MechanicalRenderers{
  private MechanicalRenderers(){}
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
    event.registerBlockEntityRenderer(LabRegistry.GRID_ENTITY.get(),ctx->new GridRenderer());
+   event.registerBlockEntityRenderer(LabRegistry.DEVICE_ENTITY.get(),ctx->new ResistorRenderer());
    event.registerBlockEntityRenderer(LabRegistry.PHASE_ENTITY.get(),ctx->new PhaseRenderer());
    event.registerBlockEntityRenderer(LabRegistry.CONVERTER_ENTITY.get(),ctx->new ConverterRenderer());
    event.registerBlockEntityRenderer(LabRegistry.PROTECTION_ENTITY.get(),ctx->new ProtectionRenderer());
@@ -61,6 +62,14 @@ public final class MechanicalRenderers{
  }
  private static void lamp(PoseStack p,MultiBufferSource b,int l,int o,boolean on,double x,double y,double z,double w,double h,double d){
    cube(p,b,on?0xF000F0:l,o,on?"led":"red",x,y,z,x+w,y+h,z+d);
+ }
+ private static final class ResistorRenderer implements BlockEntityRenderer<LabDeviceEntity>{
+   @Override public void render(LabDeviceEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
+      var s=e.getBlockState();if(!(s.getBlock() instanceof ResistorBlock)||!s.getValue(ResistorBlock.HOT)||!s.getValue(LargeEquipmentAssembly.LARGE))return;
+      ps.pushPose();orient(ps,s);
+      for(var b:ResistorGlow.boxes(e.deviceKind()))cube(ps,buffers,0xF000F0,overlay,"amber",b[0]-.015,b[1]-.015,b[2]-.015,b[3]+.015,b[4]+.015,b[5]+.015);
+      ps.popPose();
+   }
  }
  private static final class GridRenderer implements BlockEntityRenderer<GridEntity>{
    @Override public void render(GridEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){

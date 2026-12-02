@@ -14,7 +14,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
-public final class LabDeviceBlock extends HorizontalElectricBlock implements IBE<LabDeviceEntity> {
+public class LabDeviceBlock extends HorizontalElectricBlock implements IBE<LabDeviceEntity> {
     public final LabKind kind;
     public LabDeviceBlock(BlockBehaviour.Properties properties, LabKind kind) { super(properties); this.kind=kind; }
     public void initializeTerminals() {

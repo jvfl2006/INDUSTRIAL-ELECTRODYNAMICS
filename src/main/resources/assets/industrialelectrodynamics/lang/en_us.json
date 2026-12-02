@@ -294,5 +294,15 @@
   "block.industrialelectrodynamics.mv_anchor": "Strain Insulator (36 kV)",
   "block.industrialelectrodynamics.mv_anchor_large_section": "Strain Insulator (36 kV)",
   "block.industrialelectrodynamics.hv145_anchor": "Strain Insulator (145 kV)",
-  "block.industrialelectrodynamics.hv145_anchor_large_section": "Strain Insulator (145 kV)"
+  "block.industrialelectrodynamics.hv145_anchor_large_section": "Strain Insulator (145 kV)",
+  "block.industrialelectrodynamics.resistor_bench": "Bench Resistor",
+  "block.industrialelectrodynamics.resistor_bench_large_section": "Bench Resistor",
+  "block.industrialelectrodynamics.resistor_ceramic": "Ceramic Power Resistor",
+  "block.industrialelectrodynamics.resistor_ceramic_large_section": "Ceramic Power Resistor",
+  "block.industrialelectrodynamics.resistor_industrial": "Industrial Resistor",
+  "block.industrialelectrodynamics.resistor_industrial_large_section": "Industrial Resistor",
+  "block.industrialelectrodynamics.resistor_braking": "Braking Resistor",
+  "block.industrialelectrodynamics.resistor_braking_large_section": "Braking Resistor",
+  "block.industrialelectrodynamics.resistor_bank_module": "Load Bank Module",
+  "block.industrialelectrodynamics.resistor_bank_module_large_section": "Load Bank Module"
 }

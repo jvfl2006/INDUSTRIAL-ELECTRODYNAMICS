@@ -1,14 +1,23 @@
 package io.github.jvfl2006.industrialelectrodynamics;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 public enum LabKind {
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
     MULTIMETER("multimeter", 0, 10_000_000),
     AMMETER("ammeter", 0, 0.001),
-    OSCILLOSCOPE("oscilloscope", 0, 10_000_000);
+    OSCILLOSCOPE("oscilloscope", 0, 10_000_000),
+    RESISTOR_BENCH("resistor_bench",new ResistorPhysics.Profile(1,100000,10,100,250,10,180,120,300,0.0004,"Nichrome")),
+    RESISTOR_CERAMIC("resistor_ceramic",new ResistorPhysics.Profile(0.1,10000,10,1000,1000,100,900,260,650,0.0004,"Nichrome")),
+    RESISTOR_INDUSTRIAL("resistor_industrial",new ResistorPhysics.Profile(0.1,10000,10,10000,3600,300,12000,150,400,0.0004,"Nichrome")),
+    RESISTOR_BRAKING("resistor_braking",new ResistorPhysics.Profile(0.01,1000,1,100000,15000,1000,55000,350,750,0.00015,"FeCrAl")),
+    RESISTOR_BANK("resistor_bank_module",new ResistorPhysics.Profile(0.1,100000,100,500000,36000,2400,180000,300,850,0.00015,"FeCrAl"));
     public final String id;
     public final double defaultValue, defaultResistance;
+    public final ResistorPhysics.Profile resistor;
     LabKind(String id, double value, double resistance) {
-        this.id=id; this.defaultValue=value; this.defaultResistance=resistance;
+        this.id=id; this.defaultValue=value; this.defaultResistance=resistance;this.resistor=null;
     }
+    LabKind(String id,ResistorPhysics.Profile p){this.id=id;this.defaultValue=0;this.defaultResistance=p.defaultOhms();this.resistor=p;}
+    public boolean resistive(){return resistor!=null;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
 }

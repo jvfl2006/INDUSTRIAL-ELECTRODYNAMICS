@@ -12,6 +12,7 @@ final class LargeEquipmentAssembly {
  static LargeEquipmentLayout layout(BlockState s){
   if(!s.hasProperty(LARGE)||!s.getValue(LARGE))return null;
   if(s.getBlock() instanceof GridBlock g)return LargeEquipmentLayout.of(g.kind);
+  if(s.getBlock() instanceof ResistorBlock r)return LargeEquipmentLayout.of(r.kind.id);
   if(s.getBlock() instanceof LargeTowerBlock p)return LargeEquipmentLayout.of(p.part);return null;
  }
  static Direction facing(BlockState s){return s.getValue(BlockStateProperties.HORIZONTAL_FACING);}

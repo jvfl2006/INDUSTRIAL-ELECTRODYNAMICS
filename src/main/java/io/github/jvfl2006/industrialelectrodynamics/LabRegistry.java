@@ -27,7 +27,7 @@ public final class LabRegistry {
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {
         for (LabKind kind : LabKind.values()) {
-            DEVICES.put(kind, BLOCKS.register(kind.id, () -> new LabDeviceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion(), kind)));
+            DEVICES.put(kind, BLOCKS.register(kind.id, () -> kind.resistive()?new ResistorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion().lightLevel(s->s.getValue(ResistorBlock.HOT)?7:0),kind):new LabDeviceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion(), kind)));
             DEVICE_ITEMS.put(kind, ITEMS.register(kind.id, () -> new BlockItem(DEVICES.get(kind).get(), new Item.Properties())));
         }
     }

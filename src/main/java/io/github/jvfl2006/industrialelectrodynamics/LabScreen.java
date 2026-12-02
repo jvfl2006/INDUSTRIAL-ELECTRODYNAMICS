@@ -35,6 +35,7 @@ public final class LabScreen extends Screen {
     }
     private static Component tr(String k){return Component.translatable("ied.ui."+k);}
     private boolean source(){return "source".equals(kind);}
+    private boolean resistor(){return data.getBoolean("resistor");}
     private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
     private boolean scope(){return "oscilloscope".equals(kind);}
     private boolean ammeter(){return "ammeter".equals(kind);}
@@ -48,6 +49,10 @@ public final class LabScreen extends Screen {
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+133,140,20).build()).active=data.getBoolean("editable");
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+133,137,20).build());
             updateFields();
+        }else if(resistor()){
+            field("resistance",12,54,137);
+            addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+160,y+54,67,19).build()).active=data.getBoolean("editable")&&!data.getBoolean("failed");
+            addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+232,y+54,65,19).build());
         }else if(passive()){
             field("value",12,65,137);field("resistance",160,65,137);
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+97,140,20).build()).active=data.getBoolean("editable");
@@ -80,6 +85,7 @@ public final class LabScreen extends Screen {
             for(var e:fields.entrySet()){double v=Double.parseDouble(e.getValue().getValue().replace(',','.'));if(!Double.isFinite(v))throw new IllegalArgumentException();t.putDouble(e.getKey(),v);}
             t.putBoolean("ac",ac);t.putBoolean("enabled",enabled);
             if(source())new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(enabled,ac?0:t.getDouble("volts"),ac?t.getDouble("volts"):0,ac?t.getDouble("hz"):0,ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip"));
+            if(resistor()&&(data.getBoolean("failed")||t.getDouble("resistance")<data.getDouble("minR")||t.getDouble("resistance")>data.getDouble("maxR")))throw new IllegalArgumentException();
             if(passive()&&(t.getDouble("value")<1e-6||t.getDouble("value")>10||t.getDouble("resistance")<0.001||t.getDouble("resistance")>1000))throw new IllegalArgumentException();
             LabNetwork.request(pos,true,t);error="";
         }catch(IllegalArgumentException e){error=tr("invalid").getString();}
@@ -92,14 +98,14 @@ public final class LabScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);
         g.fill(x-2,y-2,x+W+2,y+H+2,0xff52656d);
-        int body=source()?0xff2d4035:scope()?0xff24352e:ammeter()?0xff3e4140:passive()?0xff3f3933:0xff2d353c;
+        int body=resistor()?0xff313b3e:source()?0xff2d4035:scope()?0xff24352e:ammeter()?0xff3e4140:passive()?0xff3f3933:0xff2d353c;
         g.fill(x,y,x+W,y+H,body);
         g.fill(x,y,x+W,y+24,0xff414d50);
         g.fill(x+2,y+2,x+W-2,y+3,0xff81908d);
         for(int a:new int[]{3,W-6})for(int b:new int[]{3,H-6}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffb7b2a4);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff2a3338);}
         g.fill(x,y+23,x+W,y+24,ACCENT);
         g.drawString(font,title,x+10,y+8,TEXT,false);
-        String state=data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")?0xffff9275:0xffe4c77d;
+        String state=data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("FAILED")||state.equals("OVERHEAT")||state.equals("GLOWING")||state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")?0xffff9275:0xffe4c77d;
         g.drawString(font,state,x+W-9-font.width(state),y+8,stateColor,false);
         if(source()){
             label(g,ac?"vrms_label":"vdc_label",12,57);label(g,"hz",111,57);label(g,"phase",210,57);
@@ -108,6 +114,20 @@ public final class LabScreen extends Screen {
             row(g,163,"V RMS  "+num("vrms","V"),"I RMS  "+num("irms","A"));
             row(g,175,"P  "+num("watts","W"),"S  "+num("va","VA"));
             row(g,187,"PF  "+num("pf",""),String.format(Locale.ROOT,"dt %.4f ms",data.getDouble("dt")*1000));
+        }else if(resistor()){
+            g.drawString(font,"Set resistance (ohm)  |  "+data.getString("material"),x+12,y+34,MUTED,false);
+            g.drawString(font,"Range "+fmt(data.getDouble("minR"))+" - "+fmt(data.getDouble("maxR"))+" ohm",x+12,y+76,MUTED,false);
+            g.fill(x+10,y+90,x+300,y+194,0xff102027);
+            row(g,97,"V RMS "+num("vrms","V"),"I RMS "+num("irms","A"));
+            row(g,110,"P "+num("watts","W"),"Rated "+fmt(data.getDouble("ratedP"))+" W");
+            row(g,123,"R "+(data.getBoolean("failed")?"OPEN":fmt(data.getDouble("actualR"))+" ohm"),"T "+fmt(data.getDouble("temperature"))+" C");
+            row(g,136,"Thermal "+fmt(data.getDouble("thermalJ"))+" J","Total "+fmt(data.getDouble("energy"))+" J");
+            row(g,149,"Max "+fmt(data.getDouble("ratedV"))+" V",fmt(data.getDouble("ratedI"))+" A");
+            g.drawString(font,"Temperature / failure threshold",x+12,y+163,MUTED,false);
+            g.fill(x+12,y+175,x+297,y+182,0xff36464a);
+            double ratio=Math.max(0,Math.min(1,(data.getDouble("temperature")-20)/Math.max(1,data.getDouble("failureC")-20)));
+            g.fill(x+12,y+175,x+12+(int)(285*ratio),y+182,ratio>.8?0xffef7159:ratio>.5?0xffe6b56c:ACCENT);
+            g.drawString(font,"Damage "+fmt(data.getDouble("damage")*100)+"%"+(data.getBoolean("failed")?"  |  REPLACE":"") ,x+12,y+185,MUTED,false);
         }else if(passive()){
             label(g,"industrial_capacitor".equals(kind)?"capacitance":"inductance",12,54);label(g,"resistance",160,54);
             label(g,"deenergize",12,35);
@@ -132,6 +152,7 @@ public final class LabScreen extends Screen {
         if(!error.isEmpty())g.drawString(font,error,x+12,y+204,0xffff9275,false);
         super.render(g,mx,my,pt);
     }
+    private static String fmt(double v){return String.format(Locale.ROOT,"%.2f",v);}
     private String frequency(){double f=data.getDouble("frequency");return data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
     private void drawTrace(GuiGraphics g){
         int l=x+12,t=y+45,w=286,h=104;

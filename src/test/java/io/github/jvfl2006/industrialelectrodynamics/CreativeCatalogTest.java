@@ -26,7 +26,8 @@ class CreativeCatalogTest {
             "residual_current_breaker_4p", "surge_protection_device", "tesla_base", "tesla_controller", "tesla_primary", "tesla_secondary",
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",
-            "transformer_compact", "transformer_controller", "transformer_supervisor", "voltage_protection_relay"
+            "transformer_compact", "transformer_controller", "transformer_supervisor", "voltage_protection_relay",
+            "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"
         );
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);
@@ -37,6 +38,7 @@ class CreativeCatalogTest {
         assertEquals(infrastructure.indexOf("hv_breaker")+2,infrastructure.indexOf("ehv_breaker"));
         assertEquals(infrastructure.indexOf("hv_disconnector")+2,infrastructure.indexOf("ehv_disconnector"));
         var components=CreativeCatalog.items(CreativeCatalog.Section.COMPONENTS);
+        assertEquals(List.of("resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),components.subList(0,5));
         assertEquals(List.of("ied_copper_2_5","ied_copper_16_bare","ied_copper_16_insulated","ied_copper_70"),components.subList(components.indexOf("ied_copper_2_5"),components.indexOf("ied_copper_2_5")+4));
         var ids=new ArrayList<String>();for(var s:CreativeCatalog.Section.values())ids.addAll(CreativeCatalog.items(s));
         ids.add("unassigned_future_item");assertThrows(IllegalStateException.class,()->CreativeCatalog.validate(ids));
