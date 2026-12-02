@@ -27,7 +27,7 @@ class CreativeCatalogTest {
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",
             "transformer_compact", "transformer_controller", "transformer_supervisor", "voltage_protection_relay",
-            "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"
+            "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module", "battery_core_test"
         );
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);

@@ -304,5 +304,6 @@
   "block.industrialelectrodynamics.resistor_braking": "Braking Resistor",
   "block.industrialelectrodynamics.resistor_braking_large_section": "Braking Resistor",
   "block.industrialelectrodynamics.resistor_bank_module": "Load Bank Module",
-  "block.industrialelectrodynamics.resistor_bank_module_large_section": "Load Bank Module"
+  "block.industrialelectrodynamics.resistor_bank_module_large_section": "Load Bank Module",
+  "block.industrialelectrodynamics.battery_core_test": "Battery Core Test (Experimental)"
 }

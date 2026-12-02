@@ -29,6 +29,7 @@ public final class CreativeCatalog {
         return switch(section) {
             case LABORATORY -> List.of(
                 family("Sources", "programmable_source", "three_phase_test_source"),
+                family("Battery development", "battery_core_test"),
                 family("Instruments", "multimeter", "ammeter", "oscilloscope"),
                 family("Bench transformer", "transformer_compact"),
                 family("Tesla coil assembly", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top")

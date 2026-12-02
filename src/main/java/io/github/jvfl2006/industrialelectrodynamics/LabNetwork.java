@@ -87,7 +87,7 @@ public final class LabNetwork {
                         boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,
                             ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
-                    }else if(be instanceof LabDeviceEntity d)d.configure(t.getDouble("value"),t.getDouble("resistance"));
+                    }else if(be instanceof LabDeviceEntity d){if(d.deviceKind()==LabKind.BATTERY_TEST)d.configureBattery(t);else d.configure(t.getDouble("value"),t.getDouble("resistance"));}
                     else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
                     else if(be instanceof PhaseEntity phase)phase.configure(t);
                     else if(be instanceof ConverterEntity converter)converter.configure(t);
@@ -101,6 +101,6 @@ public final class LabNetwork {
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"battery_core_test".equals(m.data().getString("kind")))BatteryTestScreen.receive(m);else if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }

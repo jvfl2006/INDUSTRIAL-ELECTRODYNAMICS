@@ -1,0 +1,140 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "body": "minecraft:block/iron_block",
+    "top": "minecraft:block/black_concrete",
+    "positive": "minecraft:block/red_concrete",
+    "negative": "minecraft:block/blue_concrete"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        10,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        10,
+        1
+      ],
+      "to": [
+        15,
+        12,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#top"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#top"
+        },
+        "south": {
+          "texture": "#top"
+        },
+        "west": {
+          "texture": "#top"
+        },
+        "east": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "from": [
+        10,
+        12,
+        6
+      ],
+      "to": [
+        14,
+        16,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#positive"
+        },
+        "up": {
+          "texture": "#positive"
+        },
+        "north": {
+          "texture": "#positive"
+        },
+        "south": {
+          "texture": "#positive"
+        },
+        "west": {
+          "texture": "#positive"
+        },
+        "east": {
+          "texture": "#positive"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        12,
+        6
+      ],
+      "to": [
+        6,
+        16,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#negative"
+        },
+        "up": {
+          "texture": "#negative"
+        },
+        "north": {
+          "texture": "#negative"
+        },
+        "south": {
+          "texture": "#negative"
+        },
+        "west": {
+          "texture": "#negative"
+        },
+        "east": {
+          "texture": "#negative"
+        }
+      }
+    }
+  ]
+}

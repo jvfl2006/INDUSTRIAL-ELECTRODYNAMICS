@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 public enum LabKind {
+    BATTERY_TEST("battery_core_test",0,0.01),
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
     MULTIMETER("multimeter", 0, 10_000_000),

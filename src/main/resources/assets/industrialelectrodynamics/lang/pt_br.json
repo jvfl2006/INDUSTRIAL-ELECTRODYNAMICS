@@ -209,5 +209,6 @@
   "ied.cable.bare": "Condutor nu; risco de contato energizado",
   "block.industrialelectrodynamics.ied_terminal": "Terminal industrial de cobre",
   "block.industrialelectrodynamics.ied_junction": "Conector industrial de quatro vias",
-  "item.industrialelectrodynamics.ied_copper_16_bare": "Cabo de cobre nu 16 mm² (recuperado)"
+  "item.industrialelectrodynamics.ied_copper_16_bare": "Cabo de cobre nu 16 mm² (recuperado)",
+  "block.industrialelectrodynamics.battery_core_test": "Bancada de teste de baterias (Experimental)"
 }
