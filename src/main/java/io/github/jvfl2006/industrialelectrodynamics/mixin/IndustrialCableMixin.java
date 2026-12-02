@@ -21,13 +21,13 @@ public abstract class IndustrialCableMixin {
 
     // The same NBT is used by PG for world persistence and tracking-client packets.
     // Keep the Forge persistent flag as well, for old worlds with already burned cables.
-    @Inject(method="addAdditionalSaveData",at=@At("RETURN"),remap=false)
+    @Inject(method={"addAdditionalSaveData","m_7380_"},at=@At("RETURN"),remap=false)
     private void ied$writeInsulation(CompoundTag tag,CallbackInfo ci){
         var cable=(BaseWireEntity)(Object)this;
         if(IndustrialCableRuntime.profile(cable)!=null)
             tag.putBoolean(IndustrialCableRuntime.FAILED,IndustrialCableRuntime.failed(cable));
     }
-    @Inject(method="readAdditionalSaveData",at=@At("RETURN"),remap=false)
+    @Inject(method={"readAdditionalSaveData","m_7378_"},at=@At("RETURN"),remap=false)
     private void ied$readInsulation(CompoundTag tag,CallbackInfo ci){
         var cable=(BaseWireEntity)(Object)this;
         if(IndustrialCableRuntime.profile(cable)!=null&&tag.getBoolean(IndustrialCableRuntime.FAILED))
