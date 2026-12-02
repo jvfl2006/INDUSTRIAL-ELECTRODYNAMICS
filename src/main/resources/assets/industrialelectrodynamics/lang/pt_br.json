@@ -216,5 +216,11 @@
   "block.industrialelectrodynamics.lead_battery_industrial": "Carcaça chumbo-ácido / Industrial",
   "block.industrialelectrodynamics.lead_battery_stationary": "Carcaça chumbo-ácido / Estacionária",
   "block.industrialelectrodynamics.lead_battery_high_capacity": "Carcaça chumbo-ácido / Alta capacidade",
-  "block.industrialelectrodynamics.lead_battery_central": "Carcaça chumbo-ácido / Central energética"
+  "block.industrialelectrodynamics.lead_battery_central": "Carcaça chumbo-ácido / Central energética",
+  "item.industrialelectrodynamics.lead_positive_plate_stock": "Estoque de placas positivas (10 kg)",
+  "item.industrialelectrodynamics.lead_negative_plate_stock": "Estoque de placas negativas (10 kg)",
+  "item.industrialelectrodynamics.lead_separator_stock": "Estoque de separadores (5 m2)",
+  "item.industrialelectrodynamics.lead_electrolyte_stock": "Estoque de eletrólito selado (10 L)",
+  "item.industrialelectrodynamics.lead_partition_stock": "Estoque de divisórias isolantes (5 m2)",
+  "item.industrialelectrodynamics.lead_busbar_stock": "Estoque de barramentos de cobre (10 kg)"
 }

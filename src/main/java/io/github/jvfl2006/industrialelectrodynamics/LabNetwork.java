@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="12";
+    private static final String VERSION="13";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
@@ -53,7 +53,10 @@ public final class LabNetwork {
         if(p==null||!p.level().hasChunkAt(pos)||!LargeEquipmentAssembly.nearby(p.level(),pos,p.getX(),p.getY(),p.getZ()))return null;
         return p.level().getBlockEntity(pos);
     }
-    private static boolean editable(ServerPlayer p){return p.isCreative()&&p.hasPermissions(2);}
+    private static boolean editable(ServerPlayer p,BlockEntity be){
+        if(be instanceof LabDeviceEntity d&&d.deviceKind().leadBattery())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
+        return p.isCreative()&&p.hasPermissions(2);
+    }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
         var be=nearby(p,pos);CompoundTag data;
         if(be instanceof ProgrammableSourceEntity s)data=s.panelData();
@@ -71,7 +74,7 @@ public final class LabNetwork {
             if(!(block instanceof IndustrialPartBlock)&&!(block instanceof MagneticCoreBlock))return;
             data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:"module_core_straight");
         }
-        data.putBoolean("editable",editable(p));
+        data.putBoolean("editable",editable(p,be));data.putBoolean("freeBuild",p.isCreative());
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
     }
     public static void open(ServerPlayer p,BlockPos pos){send(p,pos,true);}
@@ -80,14 +83,14 @@ public final class LabNetwork {
         var c=ctx.get();c.enqueueWork(()->{
             var p=c.getSender();var be=nearby(p,m.pos);if(be==null)return;
             if(m.apply){
-                if(!editable(p)||m.config==null)return;
+                if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
                     if(be instanceof ProgrammableSourceEntity s){
                         boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,
                             ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
-                    }else if(be instanceof LabDeviceEntity d){if(d.deviceKind().battery())d.configureBattery(t);else d.configure(t.getDouble("value"),t.getDouble("resistance"));}
+                    }else if(be instanceof LabDeviceEntity d){if(d.deviceKind().battery())d.configureBattery(t,p);else d.configure(t.getDouble("value"),t.getDouble("resistance"));}
                     else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
                     else if(be instanceof PhaseEntity phase)phase.configure(t);
                     else if(be instanceof ConverterEntity converter)converter.configure(t);

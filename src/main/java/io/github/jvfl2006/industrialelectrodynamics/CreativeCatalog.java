@@ -63,6 +63,7 @@ public final class CreativeCatalog {
             case COMPONENTS -> List.of(
                 family("Resistors", "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),
                 family("Lead-acid battery enclosures", "lead_battery_compact", "lead_battery_commercial", "lead_battery_industrial", "lead_battery_stationary", "lead_battery_high_capacity", "lead_battery_central"),
+                family("Lead-acid construction materials", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"),
                 family("Passive components", "industrial_capacitor", "industrial_reactor"),
                 family("Copper cables", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
                 family("Aluminium cables", "ied_aluminium_240"),

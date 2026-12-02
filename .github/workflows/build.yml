@@ -106,14 +106,16 @@ jobs:
                   assert root+name+'.class' in names, name
               for resource in ('blockstates/battery_core_test.json','models/block/battery_core_test.json','models/item/battery_core_test.json'):
                   assert prefix+resource in names, resource
-              for name in ('BatteryCaseBlock','LeadAcidScreen','LeadAcidNbt','battery/BatteryProfile','battery/LeadAcidDesign','battery/LeadAcidLayout'):
+              for name in ('BatteryCaseBlock','LeadAcidScreen','LeadAcidNbt','battery/BatteryProfile','battery/LeadAcidDesign','battery/LeadAcidLayout','battery/LeadAcidMaterial'):
                   assert root+name+'.class' in names, name
               for name,cells in (('lead_battery_compact',1), ('lead_battery_commercial',2), ('lead_battery_industrial',6), ('lead_battery_stationary',12), ('lead_battery_high_capacity',24), ('lead_battery_central',48)):
                   for resource in ('blockstates/'+name+'.json','models/item/'+name+'.json','models/block/large_equipment/'+name+'/inventory.json'):
                       assert prefix+resource in names, resource
                   for cell in range(cells):
                       assert prefix+'models/block/large_equipment/'+name+'/'+str(cell)+'.json' in names
-              print('Verified battery core and six lead-acid enclosure families.')
+              for name in ('lead_positive_plate_stock', 'lead_negative_plate_stock', 'lead_separator_stock', 'lead_electrolyte_stock', 'lead_partition_stock', 'lead_busbar_stock'):
+                  assert prefix+'models/item/'+name+'.json' in names, name
+              print('Verified battery core, six lead-acid enclosure families and bulk material items.')
               print('Verified eight complete industrial cabinet families, section models, rotations, legacy states and texture references.')
               print(f'Verified {jar.name}: {len(names)} archive entries, correct version and all required alpha.6 classes and models.')
           PY

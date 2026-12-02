@@ -311,5 +311,11 @@
   "block.industrialelectrodynamics.lead_battery_industrial": "Lead-acid enclosure / Industrial",
   "block.industrialelectrodynamics.lead_battery_stationary": "Lead-acid enclosure / Stationary",
   "block.industrialelectrodynamics.lead_battery_high_capacity": "Lead-acid enclosure / High capacity",
-  "block.industrialelectrodynamics.lead_battery_central": "Lead-acid enclosure / Energy central"
+  "block.industrialelectrodynamics.lead_battery_central": "Lead-acid enclosure / Energy central",
+  "item.industrialelectrodynamics.lead_positive_plate_stock": "Positive plate stock (10 kg)",
+  "item.industrialelectrodynamics.lead_negative_plate_stock": "Negative plate stock (10 kg)",
+  "item.industrialelectrodynamics.lead_separator_stock": "Separator stock (5 m2)",
+  "item.industrialelectrodynamics.lead_electrolyte_stock": "Sealed electrolyte stock (10 L)",
+  "item.industrialelectrodynamics.lead_partition_stock": "Insulating partition stock (5 m2)",
+  "item.industrialelectrodynamics.lead_busbar_stock": "Copper busbar stock (10 kg)"
 }

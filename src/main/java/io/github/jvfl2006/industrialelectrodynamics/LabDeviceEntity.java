@@ -4,6 +4,9 @@ import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry;
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics;
 import io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign;
 import io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidLayout;
+import io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.particles.ParticleTypes;
@@ -39,6 +42,27 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private int batteryTicks;
     private LeadAcidLayout leadLayout;
     private boolean invalidLeadSave;
+    private int[] leadStock;
+    private int[] stock(){if(leadStock==null)leadStock=new int[LeadAcidMaterial.values().length];return leadStock;}
+    private void deposit(ServerPlayer player){
+        if(leadLayout!=null||invalidLeadSave)throw new IllegalArgumentException("Case already assembled or damaged");
+        int[] stock=stock();
+        for(var m:LeadAcidMaterial.values())for(var stack:player.getInventory().items){
+            if(!stack.is(LabRegistry.LEAD_MATERIALS.get(m).get()))continue;
+            int n=Math.min(stack.getCount(),LeadAcidMaterial.STOCK_LIMIT-stock[m.ordinal()]);
+            if(n>0){stack.shrink(n);stock[m.ordinal()]+=n;}
+        }
+        player.getInventory().setChanged();setChanged();
+    }
+    private void withdraw(ServerPlayer player){
+        int[] stock=stock();
+        for(var m:LeadAcidMaterial.values())for(int pass=0;pass<37&&stock[m.ordinal()]>0;pass++){
+            int n=Math.min(64,stock[m.ordinal()]);var item=new ItemStack(LabRegistry.LEAD_MATERIALS.get(m).get(),n);
+            player.getInventory().add(item);int moved=n-item.getCount();stock[m.ordinal()]-=moved;
+            if(moved<n)break;
+        }
+        player.getInventory().setChanged();setChanged();
+    }
     private static BatteryPhysics.State emptyBattery(){return BatteryPhysics.restore(0,1,0,25,0,1,0,0,true);}
     synchronized BatteryPortWire.Pack battery(){
         if(batteryPack==null)batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,kind().leadBattery()?emptyBattery():BatteryPhysics.fresh(.5));
@@ -50,8 +74,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public synchronized void cancelBatteryStep(BatteryPortWire.Pack expected){
         if(pendingBatteryStep==expected)pendingBatteryStep=null;
     }
-    public synchronized void configureBattery(CompoundTag t){
+    public synchronized void configureBattery(CompoundTag t,ServerPlayer actor){
         if(kind().leadBattery()){
+            if(t.getBoolean("withdraw")){withdraw(actor);return;}
+            if(t.getBoolean("deposit")){deposit(actor);return;}
             if(leadLayout!=null||invalidLeadSave)throw new IllegalArgumentException("Case already assembled or damaged");
             if(pendingBatteryStep!=null)throw new IllegalArgumentException("Electrical solve in progress");
             var k=LargeEquipmentAssembly.layout(getBlockState());
@@ -59,6 +85,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             var facing=LargeEquipmentAssembly.facing(getBlockState());
             for(int j=1;j<k.cells();j++){var q=k.cell(worldPosition,facing,j);if(!level.hasChunkAt(q)||!LargeEquipmentAssembly.owns(level.getBlockState(q),k,facing,j))throw new IllegalArgumentException("Incomplete enclosure");}
             var c=LeadAcidDesign.Case.byId(kind().id);var d=LeadAcidNbt.readLayout(t,c);var r=d.compile(c);
+            if(!actor.isCreative())leadStock=LeadAcidMaterial.consume(stock(),LeadAcidMaterial.requirements(d,c));
             leadLayout=d;batteryPack=new BatteryPortWire.Pack(r.profile(),BatteryPhysics.fresh(0),d.design().reversed());
             batteryReading=null;batteryFault=null;solvedSeconds=0;setChanged();return;
         }
@@ -167,6 +194,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(kind().battery()&&t.contains("IEDBattery")){
             var n=t.getCompound("IEDBattery");
             try{
+                if(kind().leadBattery())leadStock=n.contains("stock")?LeadAcidMaterial.restore(n.getIntArray("stock")):new int[LeadAcidMaterial.values().length];
                 if(kind().leadBattery()&&!n.contains("design",10)){
                     synchronized(this){leadLayout=null;invalidLeadSave=n.getBoolean("invalidLeadSave");pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,emptyBattery());batteryReading=null;batteryFault=invalidLeadSave?"INVALID SAVE":null;}
                     return;
@@ -184,7 +212,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
                     pendingBatteryStep=null;batteryReading=null;batteryFault=n.getString("fault");
                 }
             }catch(IllegalArgumentException e){
-                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";if(kind().leadBattery()){leadLayout=null;invalidLeadSave=true;}}
+                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";if(kind().leadBattery()){leadLayout=null;invalidLeadSave=true;leadStock=new int[LeadAcidMaterial.values().length];}}
             }
         }
         if(t.contains("IEDDevice")){
@@ -210,7 +238,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
             n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());
             n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());
-            n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));n.putBoolean("invalidLeadSave",invalidLeadSave);}t.put("IEDBattery",n);return;
+            n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));n.putBoolean("invalidLeadSave",invalidLeadSave);n.putIntArray("stock",stock().clone());}t.put("IEDBattery",n);return;
         }
         var s=settings();var n=new CompoundTag();
         var h=savedHistory();
@@ -258,7 +286,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         t.putString("state",s.failed()?"FAILED":m==null||Math.abs(m.discharge())<.001?"IDLE":m.discharge()>0?"DISCHARGE":"CHARGE");
         if(kind().leadBattery()){
             t.putString("kind","lead_battery");t.putString("case",kind().id);
-            t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);
+            t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);t.putIntArray("stock",stock().clone());
             t.put("design",LeadAcidNbt.write(leadLayout==null?LeadAcidLayout.auto(LeadAcidDesign.defaults(),LeadAcidDesign.Case.byId(kind().id),50):leadLayout));
             if(leadLayout==null){t.putString("state",invalidLeadSave?"INVALID SAVE":"EMPTY");t.putBoolean("measured",false);}
         }
