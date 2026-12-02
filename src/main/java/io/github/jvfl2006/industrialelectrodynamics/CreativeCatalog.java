@@ -1,0 +1,95 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+
+/**
+ * Single source of truth for creative inventory placement.
+ * Keep each family together and variants sorted by rating, capacity or size.
+ * A new registered item must be explicitly assigned to exactly one family.
+ * These are presentation IDs only; do not rename registry IDs to change display names.
+ */
+public final class CreativeCatalog {
+    private CreativeCatalog() {}
+    public enum Section {
+        LABORATORY("laboratory", "programmable_source"),
+        INFRASTRUCTURE("substation", "hv_breaker"),
+        PROTECTION("protection_control", "industrial_fuse"),
+        COMPONENTS("electrical_components", "ied_copper_16_insulated"),
+        TOOLS("tools_safety", "hot_stick");
+        public final String id, icon;
+        Section(String id, String icon) { this.id=id; this.icon=icon; }
+    }
+    public record Family(String label, List<String> items) {
+        public Family { items=List.copyOf(items); }
+    }
+    private static Family family(String label, String... ids) {
+        return new Family(label,List.of(ids));
+    }
+    public static List<Family> families(Section section) {
+        return switch(section) {
+            case LABORATORY -> List.of(
+                family("Sources", "programmable_source", "three_phase_test_source"),
+                family("Instruments", "multimeter", "ammeter", "oscilloscope"),
+                family("Bench transformer", "transformer_compact"),
+                family("Tesla coil assembly", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top")
+            );
+            case INFRASTRUCTURE -> List.of(
+                family("Instrument transformers", "hv_current_transformer", "hv_voltage_transformer"),
+                family("Modular transformer system", "transformer_supervisor", "linked_primary_coil", "linked_secondary_coil", "module_core_straight", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
+                family("Legacy transformer assembly", "transformer_controller", "module_winding", "module_secondary_winding"),
+                family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
+                family("Machine supports", "module_base", "module_frame"),
+                family("High voltage circuit breakers", "hv_breaker", "ehv_breaker"),
+                family("Disconnectors", "hv_disconnector", "ehv_disconnector"),
+                family("Earthing switches", "hv_earth_switch"),
+                family("Busbars", "hv_busbar", "hv_aluminium_busbar", "hv_busbar_junction"),
+                family("Transmission lines", "three_phase_line"),
+                family("Bushings", "mv_bushing", "hv_bushing", "ehv_bushing"),
+                family("Post insulators", "hv_post_insulator", "ehv_post_insulator"),
+                family("Suspension insulators", "hv_suspension"),
+                family("Strain insulators", "hv_anchor", "ehv_anchor"),
+                family("Earthing", "hv_ground_rod", "earth_mesh"),
+                family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace")
+            );
+            case PROTECTION -> List.of(
+                family("Fuses", "industrial_fuse"),
+                family("Low voltage circuit breakers", "thermal_magnetic_breaker", "three_phase_breaker"),
+                family("Residual current devices", "residual_current_breaker_2p", "residual_current_breaker_4p"),
+                family("Overcurrent and pilot relays", "hv_overcurrent_relay", "hv_pilot_relay"),
+                family("Other protection relays", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
+                family("Surge protection", "surge_protection_device", "hv_arrester")
+            );
+            case COMPONENTS -> List.of(
+                family("Passive components", "industrial_capacitor", "industrial_reactor"),
+                family("Copper cables", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
+                family("Aluminium cables", "ied_aluminium_240"),
+                family("Legacy cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium"),
+                family("Terminals and junctions", "ied_terminal", "ied_junction"),
+                family("Winding connections", "three_phase_star_board", "three_phase_delta_board"),
+                family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase"),
+                family("Inverters", "inverter_single_phase", "inverter_three_phase")
+            );
+            case TOOLS -> List.of(
+                family("Commissioning tools", "hot_stick", "protection_link"),
+                family("Insulating PPE", "insulating_shield", "insulating_gloves", "insulating_boots"),
+                family("Arc PPE", "arc_helmet", "arc_jacket", "arc_leggings"),
+                family("Faraday PPE", "faraday_helmet", "faraday_jacket", "faraday_leggings", "faraday_boots")
+            );
+        };
+    }
+    public static List<String> items(Section section) {
+        return families(section).stream().flatMap(f->f.items().stream()).toList();
+    }
+    public static Set<String> validate(Collection<String> registered) {
+        Set<String> assigned=new LinkedHashSet<>();
+        for(Section s:Section.values()) {
+            List<String> items=items(s);
+            if(!items.contains(s.icon))throw new IllegalStateException("Creative tab icon not in tab: "+s.id);
+            for(String id:items) if(!assigned.add(id))throw new IllegalStateException("Duplicate creative item: "+id);
+        }
+        Set<String> missing=new TreeSet<>(registered); missing.removeAll(assigned);
+        Set<String> unknown=new TreeSet<>(assigned); unknown.removeAll(registered);
+        if(!missing.isEmpty()||!unknown.isEmpty())throw new IllegalStateException("IED creative catalog mismatch: missing="+missing+", unknown="+unknown);
+        return Collections.unmodifiableSet(assigned);
+    }
+}

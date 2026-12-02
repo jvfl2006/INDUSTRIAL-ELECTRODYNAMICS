@@ -128,12 +128,28 @@ public final class LabRegistry {
         GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TESLA_MODULES.get(role).get(),new Item.Properties())));
       }
     }
-    public static final RegistryObject<CreativeModeTab> GRID_TAB=TABS.register("substation",()->CreativeModeTab.builder()
-       .title(Component.translatable("itemGroup.industrialelectrodynamics.substation")).icon(()->new ItemStack(GRID_ITEMS.get("hv_breaker").get()))
-       .displayItems((params,out)->{GRID_ITEMS.values().forEach(i->out.accept(i.get()));out.accept(HOT_STICK.get());out.accept(INSULATING_SHIELD.get());out.accept(INSULATING_GLOVES.get());out.accept(INSULATING_BOOTS.get());out.accept(ARC_HELMET.get());out.accept(ARC_JACKET.get());out.accept(ARC_LEGGINGS.get());out.accept(FARADAY_HELMET.get());out.accept(FARADAY_JACKET.get());out.accept(FARADAY_LEGGINGS.get());out.accept(FARADAY_BOOTS.get());out.accept(PROTECTION_LINK.get());}).build());
-    public static final RegistryObject<CreativeModeTab> LAB_TAB = TABS.register("laboratory", () -> CreativeModeTab.builder()
-            .title(Component.translatable("itemGroup.industrialelectrodynamics.laboratory"))
-            .icon(() -> new ItemStack(SOURCE_ITEM.get()))
-            .displayItems((params, out) -> { out.accept(SOURCE_ITEM.get()); DEVICE_ITEMS.values().forEach(i -> out.accept(i.get())); out.accept(GRID_ITEMS.get("transformer_supervisor").get());out.accept(GRID_ITEMS.get("linked_primary_coil").get());out.accept(GRID_ITEMS.get("linked_secondary_coil").get()); INDUSTRIAL_ITEMS.values().forEach(i -> out.accept(i.get())); }).build());
+    // Catalog order is independent of item registry order; retain both original tab IDs.
+    private static RegistryObject<Item> creativeItem(String id) {
+        return ITEMS.getEntries().stream().filter(i->i.getId().getPath().equals(id)).findFirst()
+            .orElseThrow(()->new IllegalStateException("Unknown IED creative item: "+id));
+    }
+    private static RegistryObject<CreativeModeTab> creativeTab(CreativeCatalog.Section section, CreativeCatalog.Section previous) {
+        return TABS.register(section.id, () -> {
+            var builder=CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.industrialelectrodynamics."+section.id))
+                .icon(()->new ItemStack(creativeItem(section.icon).get()))
+                .displayItems((params,out)->{
+                    CreativeCatalog.validate(ITEMS.getEntries().stream().map(i->i.getId().getPath()).toList());
+                    for(String id:CreativeCatalog.items(section))out.accept(creativeItem(id).get());
+                });
+            if(previous!=null)builder.withTabsAfter(new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,previous.id));
+            return builder.build();
+        });
+    }
+    public static final RegistryObject<CreativeModeTab> LAB_TAB=creativeTab(CreativeCatalog.Section.LABORATORY,null);
+    public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.LABORATORY);
+    public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.INFRASTRUCTURE);
+    public static final RegistryObject<CreativeModeTab> COMPONENTS_TAB=creativeTab(CreativeCatalog.Section.COMPONENTS,CreativeCatalog.Section.PROTECTION);
+    public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.COMPONENTS);
     private LabRegistry() {}
 }
