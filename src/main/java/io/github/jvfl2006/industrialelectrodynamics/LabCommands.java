@@ -39,7 +39,7 @@ public final class LabCommands {
             .then(Commands.literal("material").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->{
                 var l=c.getSource().getLevel();var p=BlockPosArgument.getLoadedBlockPos(c,"pos");var s=l.getBlockState(p);
                 var profile=ElectricalMaterialRegistry.profile(s);var material=ElectricalMaterialRegistry.classify(s);
-                c.getSource().sendSuccess(()->Component.literal("Material "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock())+" | "+material+" | "+profile+" | retained "+HighVoltageWorld.stored(l,p)+" J"),false);return 1;
+                c.getSource().sendSuccess(()->Component.literal("Material "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock())+" | "+material+" | "+profile+" | "+HighVoltageWorld.inspect(l,p)),false);return 1;
             })))
             .then(Commands.literal("source").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .then(Commands.literal("dc")

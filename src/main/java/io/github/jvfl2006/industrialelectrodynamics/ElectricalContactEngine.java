@@ -31,6 +31,13 @@ public final class ElectricalContactEngine {
   if(a==null){SafetyGear.wear(e,j);if(points>.25f)e.hurt(ElectricalDamage.source(l,path==ContactPhysics.Path.STEP?ElectricalDamage.STEP:ElectricalDamage.SHOCK),points);return;}
   a.state.add(points*.75,points*.25*(1-.90*gear.thermal()));a.wear=Math.min(1e12,a.wear+j);a.step|=path==ContactPhysics.Path.STEP;
  }
+ static void surface(ServerLevel l,LivingEntity e,double j,ExposureProfile.Gear gear){
+  // Same fictional gameplay response as solved contact. A finite debited
+  // surface reserve is the only energy source; RF frequency is unknown.
+  var path=ContactPhysics.Path.HAND_GROUND;
+  double body=Math.min(ExposureProfile.bodyShare(j,gear,false,path),ExposureProfile.bodyShare(j,gear,true,path))*(1-.88*gear.continuity());
+  contact(l,e,j,body,Double.NaN,path,gear);
+ }
  static void arc(ServerLevel l,LivingEntity e,double j,boolean rfDirect){
   if(!EntityArcTarget.eligible(e)||!Double.isFinite(j)||j<=0)return;var gear=SafetyGear.profile(e);
   double points=GridProtection.gameDamage(j,false)*.45*ExposureProfile.arcFactor(gear,rfDirect);
