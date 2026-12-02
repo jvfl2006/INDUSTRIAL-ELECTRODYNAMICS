@@ -1,0 +1,60 @@
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+import java.util.Random
+// Per-device materials, used by both the placed machine and its inventory model.
+ext.substationFinishes = { File root, String ns, Map k ->
+    def v=k.visual
+    def common=[steel:[78,89,92],iron:[43,52,58],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],brass:[179,145,75],ceramic:[212,202,172],silver:[162,173,175],oil:[60,79,83],porcelain_brown:[112,65,42],glass_green:[96,157,138],polymer_dark:[79,86,88],polymer_gray:[132,141,145],tank_blue:[62,91,120],ground_green:[58,103,72],shed_accent:[130,141,145],grading_metal:[168,179,183],frame_trim:[126,140,146],section_collar:[100,112,118],class_plate:[34,43,49]]
+    def dielectric=['ceramic','porcelain_brown','glass_green','polymer_dark','polymer_gray','shed_accent']
+    def metal=['steel','iron','green','tank_blue','ground_green','oil','panel','silver','frame_trim','section_collar','grading_metal']
+    def shade={List c,int d->c.collect{n->Math.max(0,Math.min(255,n.intValue()+d))}}
+    def rgb={List c->(c[0].intValue()<<16)|(c[1].intValue()<<8)|c[2].intValue()}
+    def digits=['0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],'3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],'6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']]
+    def mats=(k.boxes.collect{it[6]}+['copper','steel']).unique()
+    def refs=[particle:ns+':block/substation/'+k.id+'/steel']
+    mats.each{String mat->
+        assert common.containsKey(mat):"Unknown finish "+mat
+        def c=common[mat]
+        if(dielectric.contains(mat))c=shade(v.insulator,mat=='shed_accent'?(v.tier==3?-23:18):0)
+        else if(metal.contains(mat)){
+            int d=mat in ['iron','panel']?-25:mat in ['silver','grading_metal']?65:mat=='frame_trim'?28:mat=='section_collar'?12:0
+            c=shade(v.body,d)
+        }else if(mat=='brass')c=v.accent
+        else if(mat=='copper')c=shade(common.copper,v.tier.intValue()*7-8)
+        def im=new BufferedImage(32,32,BufferedImage.TYPE_INT_RGB)
+        def rng=new Random((long)(k.id+'|'+mat).hashCode())
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+            int d=rng.nextInt(7)-3
+            if(dielectric.contains(mat)){
+                int pitch=[8,12,6,4][v.tier.intValue()]
+                d+=(x==5||x==6?9:0)-(x>=28?9:0)
+                if(y%pitch==0)d-=v.tier==0?12:7
+                if(v.tier>=2&&y%pitch==1)d+=8
+            }else{
+                d+=(x==0||y==0?12:0)-(x==31||y==31?14:0)
+                if(mat in ['steel','iron','frame_trim','section_collar','grading_metal','silver'])d+=(y%([7,5,4,3][v.tier.intValue()])==0?5:0)
+                if(mat in ['green','tank_blue','ground_green','oil','panel']){
+                    if(v.tier>=2&&(x==3||x==28))d-=12
+                    if(v.tier==3&&(y==4||y==27))d+=8
+                }
+                if(mat=='copper'&&y%8==0)d-=15
+            }
+            im.setRGB(x,y,rgb(shade(c,d)))
+        }
+        if(mat=='class_plate'){
+            for(int y=0;y<32;y++)for(int x=0;x<32;x++)im.setRGB(x,y,rgb((x<2||x>29||y<2||y>29)?v.accent:[27,35,40]))
+            String label=v.voltage.toString()
+            int x0=(32-(label.length()*8-2)).intdiv(2)
+            for(int j=0;j<label.length();j++){
+                def bitmap=digits[label.substring(j,j+1)]
+                for(int y=0;y<5;y++)for(int x=0;x<3;x++)if(bitmap[y].substring(x,x+1)=='1')
+                    for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++)im.setRGB(x0+j*8+x*2+dx,9+y*2+dy,rgb([223,229,222]))
+            }
+            for(int bar=0;bar<=v.tier;bar++)for(int y=23;y<26;y++)for(int x=5+bar*5;x<8+bar*5;x++)im.setRGB(x,y,rgb(v.accent))
+        }
+        def file=new File(root,"assets/${ns}/textures/block/substation/${k.id}/${mat}.png")
+        file.parentFile.mkdirs();ImageIO.write(im,'png',file)
+        refs[mat]=ns+':block/substation/'+k.id+'/'+mat
+    }
+    refs
+}

@@ -32,7 +32,7 @@ public final class MechanicalRenderers{
    for(int i=0;i<4;i++){float[] a=xyz[i];v.vertex(p.pose(),a[0],a[1],a[2]).color(255,255,255,255).uv(u[i],vv[i]).overlayCoords(overlay).uv2(light).normal(p.normal(),nx,ny,nz).endVertex();}
  }
  static void cube(PoseStack ps,MultiBufferSource buffers,int light,int overlay,String mat,double X,double Y,double Z,double XX,double YY,double ZZ){
-   var t=Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"block/atelier/"+mat));
+   var t=Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,mat.startsWith("substation/")?"block/"+mat:"block/atelier/"+mat));
    var v=buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));var p=ps.last();
    float x=(float)(X/16),y=(float)(Y/16),z=(float)(Z/16),a=(float)(XX/16),b=(float)(YY/16),c=(float)(ZZ/16);
    face(p,v,t,light,overlay,0,0,-1,new float[][]{{a,y,z},{x,y,z},{x,b,z},{a,b,z}});
@@ -70,7 +70,7 @@ public final class MechanicalRenderers{
       var layout=LargeEquipmentAssembly.layout(s);
       if(layout!=null){
         if(layout.airSwitch){
-          for(int i=0;i<2;i++){var a=layout.portPoint(i);var b=layout.portPoint(1-i);double len=Math.abs(b.x-a.x)*.5;ps.pushPose();ps.translate(a.x/16,a.y/16,a.z/16);if(i==1)ps.mulPose(Axis.YP.rotationDegrees(180));ps.mulPose(Axis.ZP.rotationDegrees((float)MotionProfile.bladeAngle(f)));cube(ps,buffers,light,overlay,"copper",0,-.8,-1.2,len,.8,1.2);ps.popPose();}
+          for(int i=0;i<2;i++){var a=layout.portPoint(i);var b=layout.portPoint(1-i);double len=Math.abs(b.x-a.x)*.5;ps.pushPose();ps.translate(a.x/16,a.y/16,a.z/16);if(i==1)ps.mulPose(Axis.YP.rotationDegrees(180));ps.mulPose(Axis.ZP.rotationDegrees((float)MotionProfile.bladeAngle(f)));cube(ps,buffers,light,overlay,"substation/"+k.id+"/copper",0,-.8,-1.2,len,.8,1.2);ps.popPose();}
         }else{lamp(ps,buffers,light,overlay,closed,6,12,16,2,2,.5);}
         ps.popPose();return;
       }
