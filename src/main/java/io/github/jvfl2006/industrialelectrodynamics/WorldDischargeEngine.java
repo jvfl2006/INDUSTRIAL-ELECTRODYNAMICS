@@ -71,7 +71,7 @@ public final class WorldDischargeEngine {
    quality=EarthNetwork.feet(l,e);if(quality<=0)return null;var gear=SafetyGear.profile(e);
    resistance=ExposureProfile.resistance(gear,false,ContactPhysics.Path.HAND_GROUND,1)+ExposureProfile.resistance(gear,true,ContactPhysics.Path.HAND_GROUND,Math.sqrt(quality));
   }else if(t.kind()==DischargeTargetResolver.Kind.METAL){
-   quality=EarthNetwork.metal(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
+   quality=EarthNetwork.connectedMetal(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
   }else if(t.kind()==DischargeTargetResolver.Kind.EARTH){
    quality=EarthNetwork.at(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
   }

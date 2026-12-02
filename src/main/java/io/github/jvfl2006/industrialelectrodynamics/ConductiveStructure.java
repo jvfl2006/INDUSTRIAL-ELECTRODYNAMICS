@@ -12,13 +12,19 @@ final class ConductiveStructure {
  static final int MAX_CELLS=128;
  record Component(Set<BlockPos> cells,boolean complete){}
  static boolean isMetal(ServerLevel l,BlockPos p){var s=l.getBlockState(p);return !(s.getBlock() instanceof GridBlock)&&!(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s);}
+ /** Neighbouring collision boxes must actually meet at their shared face. */
+ static boolean faceContact(ServerLevel l,BlockPos p,BlockPos q){
+  if(!l.hasChunkAt(p)||!l.hasChunkAt(q))return false;
+  var a=l.getBlockState(p).getCollisionShape(l,p).toAabbs();var b=l.getBlockState(q).getCollisionShape(l,q).toAabbs();
+  for(var x:a)for(var y:b)if(x.move(p).inflate(.001).intersects(y.move(q)))return true;return false;
+ }
  static Component component(ServerLevel l,BlockPos start){
   var seen=new HashSet<BlockPos>();var queue=new ArrayDeque<BlockPos>();boolean complete=true;
   if(!l.hasChunkAt(start)||!isMetal(l,start))return new Component(Set.of(),false);
   seen.add(start.immutable());queue.add(start.immutable());
   while(!queue.isEmpty()){var p=queue.remove();for(Direction d:Direction.values()){
    var q=p.relative(d);if(!l.hasChunkAt(q)){complete=false;continue;}
-   if(seen.contains(q)||!isMetal(l,q))continue;if(seen.size()>=MAX_CELLS){complete=false;continue;}
+   if(seen.contains(q)||!isMetal(l,q)||!faceContact(l,p,q))continue;if(seen.size()>=MAX_CELLS){complete=false;continue;}
    seen.add(q.immutable());queue.add(q.immutable());
   }}return new Component(Set.copyOf(seen),complete);
  }
@@ -36,7 +42,7 @@ final class ConductiveStructure {
     for(Direction d:Direction.values()){
      var q=p.relative(d);if(!level.hasChunkAt(q)){truncated=true;continue;}
      if(level.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode()&&MetalNetworkBridge.touches(level,p,org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(level,q,0))){earth=true;break;}
-     if(!isMetal(level,q)||seen.contains(q))continue;
+     if(!isMetal(level,q)||seen.contains(q)||!faceContact(level,p,q))continue;
      if(seen.size()>=MAX_CELLS){truncated=true;continue;}
      seen.add(q.immutable());open.add(q.immutable());
     }

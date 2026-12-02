@@ -204,6 +204,7 @@ public final class GridEntity extends ElectricBlockEntity {
    var it=neighbors.entrySet().iterator();while(it.hasNext()){var entry=it.next();if(!wanted.contains(entry.getKey())||!entry.getValue().valid(level)){entry.getValue().close();it.remove();}}
  }
  /** Explicit active rod only; mesh and ordinary metal do not imply earth. */
+ double groundQuality(){return earthQuality;}
  boolean groundedElectrode(){return kind()==GridKind.GROUND&&groundValid;}
  private Vec3 terminal(int j){return IElectric.getTerminalPos(level,worldPosition,j);}
  private boolean clearGap(Vec3 a,Vec3 b){

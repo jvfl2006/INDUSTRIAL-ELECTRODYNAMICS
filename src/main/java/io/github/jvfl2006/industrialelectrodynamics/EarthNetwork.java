@@ -16,7 +16,7 @@ final class EarthNetwork {
  private static TagKey<Block> tag(String n){return TagKey.create(Registries.BLOCK,new ResourceLocation(IndustrialElectrodynamics.MOD_ID,n));}
  private static final TagKey<Block> SOIL=tag("earth_soil"),ROCK=tag("earth_rock"),MOIST=tag("earth_moist");
  private static final Map<ServerLevel,Cache> CACHE=new WeakHashMap<>();
- private static final class Cache {long tick=Long.MIN_VALUE;final Map<BlockPos,Double> values=new HashMap<>();}
+ private static final class Cache {long tick=Long.MIN_VALUE;final Map<BlockPos,Double> values=new HashMap<>(),metal=new HashMap<>();}
  private static double material(ServerLevel l,BlockPos p){
   if(!l.hasChunkAt(p)||p.getY()<l.getMinBuildHeight()||p.getY()>=l.getMaxBuildHeight())return 0;
   var s=l.getBlockState(p);
@@ -28,7 +28,7 @@ final class EarthNetwork {
  static double at(ServerLevel l,BlockPos p){
   if(material(l,p)<=0)return 0;
   var cache=CACHE.computeIfAbsent(l,k->new Cache());long now=l.getGameTime();
-  if(cache.tick!=now){cache.tick=now;cache.values.clear();}
+  if(cache.tick!=now){cache.tick=now;cache.values.clear();cache.metal.clear();}
   var old=cache.values.get(p);if(old!=null)return old;
   double q=EarthPath.quality(n->material(l,p.below(n)),n->{var x=p.below(n);return x.getY()<=l.getMinBuildHeight()+1&&l.hasChunkAt(x)&&l.getBlockState(x).is(Blocks.BEDROCK);},n->{
    int sides=0;for(Direction d:Direction.Plane.HORIZONTAL)if(material(l,p.below(n).relative(d))>0)sides++;return sides>=3;
@@ -38,11 +38,21 @@ final class EarthNetwork {
  static double metal(ServerLevel l,BlockPos p){
   double best=0;for(Direction d:Direction.values()){
    var q=p.relative(d);double earth=at(l,q);if(earth<=0)continue;
-   // Require a collision surface at the shared block boundary.
-   Vec3 face=Vec3.atCenterOf(p).add(d.getStepX()*.5,d.getStepY()*.5,d.getStepZ()*.5);
-   Vec3 surface=DischargeTargetResolver.surface(l,p,face);
-   if(surface!=null&&surface.distanceToSqr(face)<.025)best=Math.max(best,earth);
+   if(ConductiveStructure.faceContact(l,p,q))best=Math.max(best,earth);
   }return best;
+ }
+ static double connectedMetal(ServerLevel l,BlockPos p){
+  var c=CACHE.computeIfAbsent(l,k->new Cache());long now=l.getGameTime();
+  if(c.tick!=now){c.tick=now;c.values.clear();c.metal.clear();}
+  var old=c.metal.get(p);if(old!=null)return old;
+  double quality=metal(l,p);var component=ConductiveStructure.component(l,p);
+  if(component.complete())for(var cell:component.cells()){
+   quality=Math.max(quality,metal(l,cell));
+   for(Direction d:Direction.values()){var adjacent=cell.relative(d);if(!l.hasChunkAt(adjacent))continue;var q=LargeEquipmentAssembly.master(l,adjacent);
+    if(l.hasChunkAt(q)&&l.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode()&&MetalNetworkBridge.touches(l,cell,org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(l,q,0)))quality=Math.max(quality,g.groundQuality());}
+  }
+  if(c.metal.size()<4096){c.metal.put(p.immutable(),quality);if(component.complete())for(var q:component.cells())c.metal.put(q,quality);}
+  return quality;
  }
  static double feet(ServerLevel l,LivingEntity e){
   if(!e.onGround())return 0;var b=e.getBoundingBox();double y=b.minY-.04,best=0;
