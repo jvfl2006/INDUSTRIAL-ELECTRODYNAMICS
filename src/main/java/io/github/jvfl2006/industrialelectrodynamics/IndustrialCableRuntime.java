@@ -80,7 +80,8 @@ public final class IndustrialCableRuntime {
                 }
             }
         }
-        // Routed cables: conservative paid-length estimate. Exact routed geometry
+        if(cable instanceof org.patryk3211.powergrid.electricity.wire.BlockWireEntity routed&&routed.getTotalLength()>0)return routed.getTotalLength();
+        // Fallback if geometry is not yet available. Exact routed geometry
         // is a separate adapter milestone; one item currently represents two metres.
         return Math.max(0.01,Math.max(1,cable.getWireCount())/Math.max(.001,cable.getWireEntry().itemsPerMeter()));
     }

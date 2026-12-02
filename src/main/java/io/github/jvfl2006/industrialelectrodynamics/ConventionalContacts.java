@@ -27,7 +27,7 @@ public final class ConventionalContacts {
  private static final class World {
   final Map<UUID,Body> bodies=new HashMap<>();
   final Map<UUID,Set<BlockWireEndpoint>> found=new HashMap<>();
-  final Map<Integer,HangingWireEntity> wires=new LinkedHashMap<>();
+  final Map<Integer,WireEntity> wires=new LinkedHashMap<>();
   int cursor;double joules;int active,ports;long scans;
  }
  private static World world(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new World());}
@@ -77,8 +77,8 @@ public final class ConventionalContacts {
   if(!w.found.containsKey(e.getUUID())&&w.found.size()>=MAX_ENTITIES)return;
   var set=w.found.computeIfAbsent(e.getUUID(),k->new LinkedHashSet<>());if(set.size()<MAX_PORTS)set.add(p);
  }
- @SubscribeEvent public static void join(EntityJoinLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof HangingWireEntity wire)world(l).wires.put(wire.getId(),wire);}
- @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof HangingWireEntity){var w=WORLDS.get(l);if(w!=null)w.wires.remove(ev.getEntity().getId());}}
+ @SubscribeEvent public static void join(EntityJoinLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity wire)world(l).wires.put(wire.getId(),wire);}
+ @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity){var w=WORLDS.get(l);if(w!=null)w.wires.remove(ev.getEntity().getId());}}
  @SubscribeEvent public static void unload(LevelEvent.Unload ev){if(ev.getLevel() instanceof ServerLevel l){var w=WORLDS.remove(l);if(w!=null)for(var b:w.bodies.values())b.clear(l);}}
  @SubscribeEvent public static void living(LivingEvent.LivingTickEvent ev){
   var e=ev.getEntity();if(!(e.level() instanceof ServerLevel l)||!EntityArcTarget.eligible(e))return;
@@ -110,22 +110,15 @@ public final class ConventionalContacts {
    }
   }
  }
- private static void cable(ServerLevel l,World w,HangingWireEntity wire){
-  if(!wire.isAlive()||wire.isInsulated()||wire.getWire()==null||wire.terminalPos1==null||wire.terminalPos2==null)return;
-  if(!(wire.getEndpoint1() instanceof BlockWireEndpoint a)||!(wire.getEndpoint2() instanceof BlockWireEndpoint b)||!a.isValid(l)||!b.isValid(l))return;
-  var points=new ArrayList<Vec3>();points.add(wire.terminalPos1);
-  if(wire.curveParams!=null&&!wire.curveParams.isVertical())wire.curveParams.runForPoints(48,(x,y,z)->points.add(wire.position().add(x,y,z)));
-  points.add(wire.terminalPos2);
-  // Catenary samples may be in the opposite direction; sort along the span.
-  Vec3 axis=wire.terminalPos2.subtract(wire.terminalPos1);
-  points.sort(Comparator.comparingDouble(v->v.subtract(wire.terminalPos1).dot(axis)));
-  AABB bounds=new AABB(points.get(0),points.get(0));for(var p:points)bounds=bounds.minmax(new AABB(p,p));
-  int checked=0;for(var e:l.getEntitiesOfClass(LivingEntity.class,bounds.inflate(.15),EntityArcTarget::eligible)){
-   if(++checked>32)break;var box=e.getBoundingBox().inflate(.12);
-   boolean touching=false;
-   for(int i=1;i<points.size();i++){var p=points.get(i-1);var q=points.get(i);if(box.contains(p)||box.contains(q)||box.clip(p,q).isPresent()){touching=true;break;}}
-   if(touching){Vec3 center=e.getBoundingBox().getCenter();add(w,e,center.distanceToSqr(wire.terminalPos1)<=center.distanceToSqr(wire.terminalPos2)?a:b);}
-  }
+ private static void cable(ServerLevel l,World w,WireEntity wire){
+   if(!wire.isAlive()||wire.isInsulated())return;
+   var segments=DischargeConductors.segments(wire);if(segments.isEmpty())return;
+   int checked=0;for(var entity:l.getEntitiesOfClass(LivingEntity.class,wire.getBoundingBox().inflate(.15),EntityArcTarget::eligible)){
+    if(++checked>32)break;var box=entity.getBoundingBox().inflate(.12);
+    for(var s:segments)if(box.contains(s.a())||box.contains(s.b())||box.clip(s.a(),s.b()).isPresent()){
+     var ep=DischargeConductors.endpoint(l,wire,DischargeConductors.closest(s.a(),s.b(),box.getCenter()));if(ep!=null)add(w,entity,ep);break;
+    }
+   }
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
   if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
@@ -146,5 +139,5 @@ public final class ConventionalContacts {
   }
   w.active=w.bodies.size();w.ports=w.bodies.values().stream().mapToInt(b->b.ports.size()).sum();w.found.clear();
  }
- static String report(ServerLevel l){var w=WORLDS.get(l);return w==null?"Contacts: none":String.format(Locale.ROOT,"Contact entities %d | ports %d | hanging wires %d | scans %d | solved contact energy %.4f J",w.active,w.ports,w.wires.size(),w.scans,w.joules);}
+ static String report(ServerLevel l){var w=WORLDS.get(l);return w==null?"Contacts: none":String.format(Locale.ROOT,"Contact entities %d | ports %d | wires %d | scans %d | solved contact energy %.4f J",w.active,w.ports,w.wires.size(),w.scans,w.joules);}
 }

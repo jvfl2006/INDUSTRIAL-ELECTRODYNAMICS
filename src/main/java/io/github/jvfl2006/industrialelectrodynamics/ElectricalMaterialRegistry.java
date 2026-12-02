@@ -29,6 +29,7 @@ public final class ElectricalMaterialRegistry {
  }
  public static Material classify(BlockState s){
   if(s.isAir())return Material.UNKNOWN;
+  if(s.getBlock() instanceof LargeTowerBlock tower&&!tower.part.equals("tower_foundation")||s.getBlock() instanceof LargeEquipmentSection sec&&sec.layout.tower&&sec.layout!=LargeEquipmentLayout.TOWER_FOUNDATION)return Material.CONDUCTOR;
   if(s.is(INSULATED))return Material.INSULATED_CONDUCTOR;
   if(s.is(INSULATORS))return Material.INSULATOR;
   if(s.is(SEMICONDUCTORS))return Material.SEMICONDUCTOR;

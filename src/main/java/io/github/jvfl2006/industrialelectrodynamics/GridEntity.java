@@ -157,7 +157,7 @@ public final class GridEntity extends ElectricBlockEntity {
          target=clamping?k.resistance:GridProtection.OPEN_R;
       }else if(k.switching&&!k.pilot()){
          boolean close=requested&&!tripped&&!failed&&motionFrame>=MotionProfile.STEPS;
-         if(wasClosed&&!close&&(Math.abs(previousI)>.25||(reading!=null&&reading.reading().rmsAmps()>.25)))channel.strike();
+         if(wasClosed&&!close&&Math.abs(previousI)>.25)channel.strike();
           var gap=switchGap();if(!close&&!channel.active()&&k.airSwitch&&ArcPhysics.canStrike(oldV,gap))channel.strike();
           if(close)channel.clear();localArc=channel.active();target=close?k.resistance:channel.resistance(gap);
          wasClosed=close;
@@ -169,7 +169,7 @@ public final class GridEntity extends ElectricBlockEntity {
       if(getNetwork()==null||!isConverged())return;
       double dt=getNetwork().getDeltaTime(),v=potentialDifference(),i=current();
       if(!Double.isFinite(v)||!Double.isFinite(i)||dt<=0)return;
-      lastI=previousI;previousI=i;oldV=v;lastV=v;
+      lastI=i;previousI=i;oldV=v;lastV=v;
       double e=GridProtection.dissipated(v,i,dt);totalLoss=Math.min(1e15,totalLoss+e);
       temperature=Math.max(0,Math.min(1e6,temperature+e/800-temperature*dt*.03));
       if(localArc){double arcJ=channel.sample(v,i,dt,switchGap());arcEnergy=Math.min(1e12,arcEnergy+arcJ);arcing=channel.active();insulationWear=InsulationPhysics.advanceWear(insulationWear,arcJ,kind().voltage);}
@@ -222,7 +222,7 @@ public final class GridEntity extends ElectricBlockEntity {
    if(k==GridKind.FUSE&&getBlockState().getValue(GridBlock.CLOSED)==tripped)
      level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,!tripped),3);
    if(ticks%10==1)weatherWet=level.isRainingAt(worldPosition.above());
-   if(k==GridKind.GROUND&&ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());earthQuality=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));groundValid=earthQuality>0;}
+   if(k==GridKind.GROUND&&ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());earthQuality=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));if(layout!=null){for(int j=1;j<layout.height;j++)for(Direction dir:Direction.Plane.HORIZONTAL)earthQuality=Math.max(earthQuality,EarthNetwork.at(server,worldPosition.below(j).relative(dir)));}groundValid=earthQuality>0;}
    if(k.switching){
      var state=getBlockState();boolean desired=requested&&!tripped&&!failed;
      int motion=state.getValue(GridBlock.MOTION),speed=k.airSwitch?1:k.breaker()?5:4;

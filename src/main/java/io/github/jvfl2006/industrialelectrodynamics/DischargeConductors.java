@@ -18,20 +18,27 @@ final class DischargeConductors {
   else return List.of(pos,MechanismGeometry.jaw(p,f));
   return List.of(pos,root,root.lerp(tip,.25),root.lerp(tip,.5),root.lerp(tip,.75),tip);
  }
- static List<Vec3> wirePoints(WireEntity w){
-  if(!w.isAlive()||w.isInsulated()||w.getWire()==null||!w.getWire().isConverged())return List.of();
-  List<Vec3> result=new ArrayList<>();
+ record Segment(Vec3 a,Vec3 b){}
+ static Vec3 closest(Vec3 a,Vec3 b,Vec3 p){var d=b.subtract(a);return a.add(d.scale(d.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,p.subtract(a).dot(d)/d.lengthSqr()))));}
+ static List<Segment> segments(WireEntity w){
+  if(!w.isAlive()||w.isInsulated())return List.of();List<Segment> result=new ArrayList<>();
   if(w instanceof HangingWireEntity h&&h.terminalPos1!=null&&h.terminalPos2!=null){
-   result.add(h.terminalPos1);
-   if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(48,(x,y,z)->result.add(h.position().add(x,y,z)));
-   else for(int i=1;i<16;i++)result.add(h.terminalPos1.lerp(h.terminalPos2,i/16d));
-   result.add(h.terminalPos2);
-  }else if(w instanceof BlockWireEntity b){for(var s:b.segments){if(s.start==null)continue;int n=Math.max(1,Math.min(32,(int)Math.ceil(s.length()*2)));for(int i=0;i<=n;i++){result.add(s.start.add(s.vector().scale(i/(double)n)));if(result.size()>=128)return result;}}}
+   List<Vec3> pts=new ArrayList<>();pts.add(h.terminalPos1);
+   if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(64,(x,y,z)->pts.add(h.position().add(x,y,z)));
+   pts.add(h.terminalPos2);Vec3 axis=h.terminalPos2.subtract(h.terminalPos1);
+   pts.sort(Comparator.comparingDouble(v->v.subtract(h.terminalPos1).dot(axis)));
+   for(int j=1;j<pts.size();j++)result.add(new Segment(pts.get(j-1),pts.get(j)));
+  }else if(w instanceof BlockWireEntity b){for(var s:b.segments){if(s.start!=null)result.add(new Segment(s.start,s.start.add(s.vector())));if(result.size()>=256)break;}}
   return result;
  }
- static Vec3 nearest(WireEntity w,Vec3 p){Vec3 best=null;double d=Double.POSITIVE_INFINITY;for(var v:wirePoints(w)){double q=v.distanceToSqr(p);if(q<d){best=v;d=q;}}return best;}
+ static List<Vec3> wirePoints(WireEntity w){
+  List<Vec3> r=new ArrayList<>();for(var s:segments(w)){int count=Math.max(1,Math.min(32,(int)Math.ceil(s.a().distanceTo(s.b())*2)));for(int j=0;j<=count;j++){r.add(s.a().lerp(s.b(),j/(double)count));if(r.size()>=256)return r;}}return r;
+ }
+ static Vec3 nearest(WireEntity w,Vec3 p){Vec3 best=null;double d=Double.POSITIVE_INFINITY;for(var s:segments(w)){Vec3 v=closest(s.a(),s.b(),p);double q=v.distanceToSqr(p);if(q<d){best=v;d=q;}}return best;}
  static BlockWireEndpoint endpoint(ServerLevel l,WireEntity w,Vec3 p){
-  if(!(w.getEndpoint1() instanceof BlockWireEndpoint a)||!(w.getEndpoint2() instanceof BlockWireEndpoint b)||!a.isValid(l)||!b.isValid(l))return null;
+  BlockWireEndpoint a=w.getEndpoint1() instanceof BlockWireEndpoint e&&e.isValid(l)?e:null;
+  BlockWireEndpoint b=w.getEndpoint2() instanceof BlockWireEndpoint e&&e.isValid(l)?e:null;
+  if(a==null)return b;if(b==null)return a;
   return a.getExactPosition(l).distanceToSqr(p)<=b.getExactPosition(l).distanceToSqr(p)?a:b;
  }
 }

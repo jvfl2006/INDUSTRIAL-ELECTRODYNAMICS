@@ -94,10 +94,10 @@ final class DischargeTargetResolver {
   double limit=reach*reach;Comparator<Target> order=Comparator.comparingDouble(t->a.distanceToSqr(t.point()));
   var queue=new PriorityQueue<Target>(24,order.reversed());
   for(var p:BlockPos.betweenClosed(top.offset(-range,-range,-range),top.offset(range,range,range))){
-   if(!l.hasChunkAt(p))continue;
-   var state=l.getBlockState(p);if(state.isAir()||state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
+   if(!l.hasChunkAt(p)||Vec3.atCenterOf(p).distanceToSqr(a)>(reach+.87)*(reach+.87))continue;
+    var state=l.getBlockState(p);if(state.isAir()||state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
    var master=LargeEquipmentAssembly.master(l,p);var electric=IElectric.getAt(l,p);
-   if(electric!=null){
+   if(electric!=null&&electric.terminalCount()>0){
     for(int j=0;j<Math.min(32,electric.terminalCount());j++){
      var ep=new BlockWireEndpoint(master.immutable(),j);
      if(!ep.isValid(l))continue;

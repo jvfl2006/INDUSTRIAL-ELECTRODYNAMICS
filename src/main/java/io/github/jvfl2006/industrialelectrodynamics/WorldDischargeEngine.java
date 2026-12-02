@@ -132,7 +132,7 @@ public final class WorldDischargeEngine {
   if(now%2!=0)return;s.blocks.entrySet().removeIf(e->now-e.getValue()>40);
   List<Key> keys=new ArrayList<>();
   for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var e=IElectric.getAt(l,p);if(e==null)continue;for(int i=0;i<Math.min(32,e.terminalCount());i++){var ep=new BlockWireEndpoint(p,i);var n=node(l,ep);if(n!=null&&Math.abs(SolverVoltageHistory.peak(n,null))>=250)keys.add(new Key(p,i,-1));}}
-  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()&&w.getWire()!=null){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,e),null))>=250||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,f),null))>=250)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
+  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,e),null))>=250||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,f),null))>=250)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
   if(keys.isEmpty())return;
   for(int i=0;i<Math.min(SCAN_BUDGET,keys.size());i++){var k=keys.get(Math.floorMod(s.cursor++,keys.size()));if(s.active.containsKey(k))continue;var points=origins(l,s,k);if(points.isEmpty())continue;
    // Rotate spatial samples, rather than scanning an entire long cable every tick.
