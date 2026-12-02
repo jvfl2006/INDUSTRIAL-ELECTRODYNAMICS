@@ -46,7 +46,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private volatile double fuseHeat;
  private volatile double arcEnergy, contactEnergy, lastV,lastI,temperature, stress, totalLoss;
  private volatile boolean arcing, conducting;
- private volatile SignalSampler.Snapshot reading,auxReading;
+ private volatile SignalSampler.Snapshot reading,auxReading,primaryVoltageReading,secondaryCurrentReading;
  private boolean dirty;
  private int ticks;
  private static final int CONTACT_SLOTS=3;
@@ -82,12 +82,16 @@ public final class GridEntity extends ElectricBlockEntity {
    var k=kind();b.setTerminalCount(k.terminals);terminalPeak=new double[k.terminals];
    var a=b.terminalNode(0);var z=k.terminals==1?null:b.terminalNode(1);
    if(k==GridKind.CT||k==GridKind.PT){
-      var s1=b.terminalNode(2);var s2=b.terminalNode(3);var internal=b.addInternalNode();
+      var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var internal=b.addInternalNode();
+      b.add(new InstrumentSense(1e-6,externalS1,s1,false));
+      b.add(new InstrumentSense(GridProtection.OPEN_R,a,z,true));
       b.add(new MainBranch(k==GridKind.CT?k.resistance:.2,a,internal));
       // Real passive coupling, with finite magnetizing impedance and permanent CT burden.
       b.add(new TrapezoidalReactiveWire(Kind.INDUCTOR,k==GridKind.CT?.01:20,.02,State.ZERO,internal,z));
       b.couple(k==GridKind.CT?100f:.01f,.005f,internal,z,s1,s2);
       b.add(new AuxiliaryBranch(k==GridKind.CT?1:10000000,s1,s2));
+   } else if(k==GridKind.ARRESTER){
+      b.add(new ArresterBranch(a,z));
    } else if(k.junction()){
       var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.add(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
    } else b.add(new MainBranch((k.switching&&!k.pilot())||k==GridKind.ARRESTER||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
@@ -102,6 +106,28 @@ public final class GridEntity extends ElectricBlockEntity {
       }
       for(int j=0;j<k.terminals;j++)if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));
    }
+ }
+ private static final SurgeClamp HV_CLAMP=new SurgeClamp(145000*1.7,.2,1e-8,1e6);
+ private final class ArresterBranch extends SurgeClampWire implements IOuterHook {
+   final SignalSampler sampler=new SignalSampler(true);
+   ArresterBranch(IElectricNode a,IElectricNode z){super(HV_CLAMP,a,z);}
+   @Override protected boolean failed(){return GridEntity.this.failed;}
+   @Override public void postUpperSolve(){
+     if(network==null||!isConverged())return;
+     double v=potentialDifference(),i=current(),dt=network.getDeltaTime();
+     if(!Double.isFinite(v)||!Double.isFinite(i)||dt<=0)return;
+     lastV=v;lastI=i;conducting=!failed&&Math.abs(v)>HV_CLAMP.knee();
+     double e=GridProtection.dissipated(v,i,dt);
+     totalLoss=Math.min(1e15,totalLoss+e);
+     temperature=Math.max(0,temperature+e/12000-temperature*dt*.03);
+     if(!failed&&(totalLoss>=HV_CLAMP.energyLimit()||temperature>350)){failed=true;conducting=false;dirty=true;}
+     var r=sampler.add(v,i,dt);if(r!=null)reading=r;
+   }
+ }
+ private final class InstrumentSense extends MonitoredResistance implements IOuterHook {
+   final SignalSampler sampler=new SignalSampler(true);final boolean primary;
+   InstrumentSense(double r,IElectricNode a,IElectricNode z,boolean primary){super(r,a,z);this.primary=primary;}
+   @Override public void postUpperSolve(){if(getNetwork()==null||!isConverged())return;var r=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(r!=null){if(primary)primaryVoltageReading=r;else secondaryCurrentReading=r;}}
  }
  private final class AuxiliaryBranch extends MonitoredResistance implements IOuterHook {
     final SignalSampler sampler=new SignalSampler(true);
@@ -144,7 +170,7 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  private final class MainBranch extends MonitoredResistance implements IOuterHook{
    final SignalSampler sampler=new SignalSampler(true);
-   double elapsed,previousI,oldV;boolean wasClosed,localArc,clamping;
+   double elapsed,previousI,oldV;boolean wasClosed,localArc;
     final ArcPhysics.Channel channel=new ArcPhysics.Channel();
     ArcPhysics.Gap switchGap(){return new ArcPhysics.Gap(kind().voltage,kind().airSwitch?physicalSwitchGap:Math.max(.001,.1*(1-motionFrame/(double)MotionProfile.STEPS)),weatherWet,!kind().airSwitch,InsulationPhysics.condition(insulationWear));}
    MainBranch(double r,IElectricNode a,IElectricNode z){super(r,a,z);}
@@ -152,10 +178,7 @@ public final class GridEntity extends ElectricBlockEntity {
       var k=kind();double target=k.junction()?k.resistance*.5:k.resistance;
       if(k==GridKind.FUSE)target=tripped?GridProtection.OPEN_R:k.resistance;
       else if(k==GridKind.GROUND)target=groundValid?k.resistance/Math.max(.05,earthQuality):GridProtection.OPEN_R;
-      else if(k==GridKind.ARRESTER){
-         double v=Math.abs(oldV);clamping=v>k.voltage*1.7||(clamping&&v>k.voltage*1.2);
-         target=clamping?k.resistance:GridProtection.OPEN_R;
-      }else if(k.switching&&!k.pilot()){
+      else if(k.switching&&!k.pilot()){
          boolean close=requested&&!tripped&&!failed&&motionFrame>=MotionProfile.STEPS;
          if(wasClosed&&!close&&Math.abs(previousI)>.25)channel.strike();
           var gap=switchGap();if(!close&&!failed&&!channel.active()&&k.airSwitch&&ArcPhysics.canStrike(oldV,gap))channel.strike();
@@ -293,9 +316,13 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  public CompoundTag panelData(){
    var t=new CompoundTag();var k=kind();t.putString("kind","grid");t.putString("device",k.id);t.putBoolean("switching",k.switching);t.putBoolean("protection",k.protection());t.putBoolean("requested",requested);t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));t.putInt("motion",motionFrame);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
-   if(pilotTarget!=null)t.putString("pilotTarget",pilotTarget.toShortString());t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||WorldDischargeEngine.active(level,worldPosition));t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("earthQuality",earthQuality);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("insulationWear",insulationWear);t.putDouble("suitContinuity",suitContinuity);int count=0;if(contacts!=null)for(var slot:contacts)if(slot.spec()!=null)count++;t.putInt("contactCount",count);t.putDouble("stepCoupling",stepContact?stepFactor:0);t.putDouble("loss",totalLoss);t.putDouble("stress",k==GridKind.FUSE?fuseHeat/ThermalFuse.MELT:stress);
+   if(pilotTarget!=null){t.putString("pilotTarget",pilotTarget.toShortString());if(level!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity br&&br.kind().breaker()){t.putBoolean("pilotAvailable",true);t.putBoolean("pilotClosed",br.requested&&!br.tripped&&!br.failed&&br.motionFrame>=MotionProfile.STEPS);t.putBoolean("pilotTripped",br.tripped);}}
+   t.putBoolean("weatherWet",weatherWet);t.putDouble("earthResistance",groundValid?k.resistance/Math.max(.05,earthQuality):GridProtection.OPEN_R);
+   if(k==GridKind.ARRESTER){t.putDouble("clampKnee",HV_CLAMP.knee());t.putDouble("energyLimit",HV_CLAMP.energyLimit());}t.putDouble("peak",potentialPeak);t.putBoolean("arc",arcing||WorldDischargeEngine.active(level,worldPosition));t.putBoolean("conducting",conducting);t.putBoolean("earth",groundValid);t.putDouble("earthQuality",earthQuality);t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());t.putDouble("heat",temperature);t.putDouble("insulationWear",insulationWear);t.putDouble("suitContinuity",suitContinuity);int count=0;if(contacts!=null)for(var slot:contacts)if(slot.spec()!=null)count++;t.putInt("contactCount",count);t.putDouble("stepCoupling",stepContact?stepFactor:0);t.putDouble("loss",totalLoss);t.putDouble("stress",k==GridKind.FUSE?fuseHeat/ThermalFuse.MELT:stress);
    var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());}
-   var ar=auxReading;if(ar!=null){t.putBoolean("aux",true);t.putDouble("auxV",ar.reading().rmsVolts());t.putDouble("auxI",ar.reading().rmsAmps());}
+   var ar=auxReading;if(ar!=null){t.putBoolean("aux",true);t.putDouble("auxV",ar.reading().rmsVolts());t.putDouble("burdenI",ar.reading().rmsAmps());}
+   var pv=primaryVoltageReading;if(pv!=null){t.putBoolean("primaryMeasured",true);t.putDouble("primaryV",pv.reading().rmsVolts());}
+   var si=secondaryCurrentReading;if(si!=null){t.putBoolean("secondaryMeasured",true);t.putDouble("auxI",si.reading().rmsAmps());}
    return t;
  }
 }
