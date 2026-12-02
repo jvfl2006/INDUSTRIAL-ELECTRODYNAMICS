@@ -18,6 +18,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private volatile boolean tripped;
     private volatile boolean earthReference = true;
     private volatile double earthQuality;
+    boolean physicallyGrounded(){return earthReference&&earthQuality>0;}
     public void earthReference(boolean value){earthReference=value;setChanged();}
     private boolean savedTrip;
     private volatile double actualStep;

@@ -6,7 +6,8 @@
   "mixins": [
     "HangingContactMixin",
     "IndustrialCableMixin",
-    "ElectricDischargeMixin"
+    "ElectricDischargeMixin",
+    "SolverVoltageHistoryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

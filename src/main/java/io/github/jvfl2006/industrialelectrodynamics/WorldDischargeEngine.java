@@ -20,14 +20,14 @@ import org.patryk3211.powergrid.electricity.wire.*;
  * including sampled exposed wires. No unpowered visual strike creates energy. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class WorldDischargeEngine {
- private static final int MAX_ACTIVE=64,MAX_ORIGINS=4096,SCAN_BUDGET=12;
+ private static final int MAX_ACTIVE=64,MAX_ORIGINS=4096,SCAN_BUDGET=6;
  private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
  private record Key(BlockPos pos,int index,int wire){}
  private record Origin(BlockWireEndpoint endpoint,Vec3 point){}
  private record Route(DischargeTargetResolver.Target target,BlockWireEndpoint endpoint,double resistance,double score){}
  private static final class State {
   final Map<BlockPos,Long> blocks=new LinkedHashMap<>();final Map<Integer,WireEntity> wires=new LinkedHashMap<>();
-  final Map<Key,Link> active=new LinkedHashMap<>();int cursor;
+  final Map<Key,Link> active=new LinkedHashMap<>();final Set<org.patryk3211.powergrid.electricity.sim.ElectricalNetwork> earth=Collections.newSetFromMap(new IdentityHashMap<>());int cursor;
  }
  private static final class Link {
   final Key key;final BlockWireEndpoint source,dest;final IElectricNode a,b;final ArcChannelWire wire;DischargeTargetResolver.Target target;Vec3 origin;int ticks;
@@ -40,6 +40,13 @@ public final class WorldDischargeEngine {
  @SubscribeEvent public static void join(EntityJoinLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity w)state(l).wires.put(w.getId(),w);}
  @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity w){var s=WORLDS.get(l);if(s!=null)s.wires.remove(w.getId());}}
  @SubscribeEvent public static void unload(LevelEvent.Unload ev){if(ev.getLevel() instanceof ServerLevel l){var s=WORLDS.remove(l);if(s!=null)for(var link:s.active.values())link.close(l);}}
+ private static void references(ServerLevel l,State s){
+  s.earth.clear();for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var be=l.getBlockEntity(p);
+   int terminal=be instanceof ProgrammableSourceEntity src&&src.physicallyGrounded()?1:be instanceof GridEntity g&&g.groundedElectrode()?0:-1;
+   if(terminal>=0){var n=node(l,new BlockWireEndpoint(p,terminal));if(n!=null)s.earth.add(n.getNetwork());}
+  }
+ }
+ private static boolean grounded(ServerLevel l,IElectricNode n){var s=WORLDS.get(l);return s!=null&&s.earth.contains(n.getNetwork());}
  private static IElectricNode node(ServerLevel l,BlockWireEndpoint ep){
   if(ep==null||!ep.isValid(l))return null;var b=ep.getElectricBehaviour(l);if(b==null||b.isPaused())return null;var n=ep.getNode(l);return n!=null&&n.getNetwork()!=null&&n.getNetwork().isConverged()&&Double.isFinite(n.getVoltage())?n:null;
  }
@@ -68,13 +75,14 @@ public final class WorldDischargeEngine {
    quality=EarthNetwork.at(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
   }
   IElectricNode b=dest==null?null:node(l,dest);
-  if(dest!=null&&(b==null||b==a||b.getNetwork()!=a.getNetwork()))return null;
-  double v=a.getVoltage()-(b==null?0:b.getVoltage()),d=origin.point().distanceTo(t.point());
+  if(dest!=null&&(b==null||b==a))return null;
+  if(b==null&&!grounded(l,a)||b!=null&&b.getNetwork()!=a.getNetwork()&&(!grounded(l,a)||!grounded(l,b)))return null;
+  double v=start?SolverVoltageHistory.peak(a,b):a.getVoltage()-(b==null?0:b.getVoltage()),d=origin.point().distanceTo(t.point());
   if(d<.015||d>6||start&&!ArcPhysics.canStrike(v,gap(l,origin.point(),t.point())))return null;
   double score=DischargeRanking.score(d,1,quality);return new Route(t,dest,resistance,score);
  }
  private static Route find(ServerLevel l,Key k,Origin o,IElectricNode n){
-  double reach=DischargeDynamics.airReach(Math.abs(n.getVoltage())*2,wet(l,o.point()));if(reach<.015)return null;
+  double reach=DischargeDynamics.airReach(Math.abs(SolverVoltageHistory.peak(n,null))*2,wet(l,o.point()));if(reach<.015)return null;
   var t=DischargeTargetResolver.find(l,BlockPos.containing(o.point()),o.point(),reach,x->route(l,k,o,n,x,true)!=null);
   Route best=route(l,k,o,n,t,true);
   // Soil is an actual reference candidate, not an arbitrary visual target.
@@ -89,11 +97,14 @@ public final class WorldDischargeEngine {
  }
  private static void open(ServerLevel l,State s,Key k,Origin o,Route r,IElectricNode a){
   if(s.active.size()>=MAX_ACTIVE)return;var b=r.endpoint()==null?null:node(l,r.endpoint());
-  if(r.endpoint()!=null&&(b==null||b.getNetwork()!=a.getNetwork()))return;
+  if(r.endpoint()!=null&&b==null)return;
   // Do not add a duplicate reverse arc between two native nodes.
   for(var v:s.active.values())if(v.a==a&&v.b==b&&b!=null||v.a==b&&v.b==a&&b!=null)return;
-  var w=new ArcChannelWire(a,b,gap(l,o.point(),r.target().point()));w.returnResistance(r.resistance());w.initialVoltage(a.getVoltage()-(b==null?0:b.getVoltage()));
-  a.getNetwork().addWire(w);GlobalElectricNetworks.getWorldNetworks(l).setDirty();s.active.put(k,new Link(k,o,r,a,b,w));
+  double inception=SolverVoltageHistory.peak(a,b);
+  var global=GlobalElectricNetworks.getWorldNetworks(l);var network=b==null?a.getNetwork():global.prepareForConnection(o.endpoint(),r.endpoint());
+  if(network==null||a.getNetwork()!=network||b!=null&&b.getNetwork()!=network)return;
+  var w=new ArcChannelWire(a,b,gap(l,o.point(),r.target().point()));w.returnResistance(r.resistance());w.initialVoltage(inception);
+  network.addWire(w);global.setDirty();s.active.put(k,new Link(k,o,r,a,b,w));
  }
  private static boolean update(ServerLevel l,State s,Link x){
   var a=node(l,x.source);if(a!=x.a||x.wire.getNetwork()==null)return false;
@@ -102,28 +113,30 @@ public final class WorldDischargeEngine {
   for(var p:origins(l,s,x.key))if(p.endpoint().equals(x.source)){double d=p.point().distanceToSqr(x.target.point());if(d<best){best=d;o=p;}}
   if(o==null)return false;
   var t=DischargeTargetResolver.refresh(l,o.point(),x.target);var r=route(l,x.key,o,a,t,false);
-  if(r==null||!Objects.equals(r.endpoint(),x.dest)||!x.wire.live())return false;
+  if(r==null||!Objects.equals(r.endpoint(),x.dest))return false;
   double j=x.wire.drainJ(),body=x.wire.drainReturnJ();
   x.origin=o.point();x.target=t;x.wire.gap(gap(l,x.origin,t.point()));x.wire.returnResistance(r.resistance());
-  if(j>0)ArcEffects.emit(l,x.source.getPos(),x.origin,t.point(),j,(int)l.getGameTime(),true,t.kind()==DischargeTargetResolver.Kind.ENTITY?t.entityId():-1);
+  if(j>0&&x.wire.live())ArcEffects.emit(l,x.source.getPos(),x.origin,t.point(),j,(int)l.getGameTime(),true,t.kind()==DischargeTargetResolver.Kind.ENTITY?t.entityId():-1);
   if(body>0&&t.kind()==DischargeTargetResolver.Kind.ENTITY&&l.getEntity(t.entityId()) instanceof LivingEntity e){
    var gear=SafetyGear.profile(e);ElectricalContactEngine.contact(l,e,body,ExposureProfile.bodyShare(body,gear,false,ContactPhysics.Path.HAND_GROUND),Double.NaN,ContactPhysics.Path.HAND_GROUND,gear);
   }
   // Re-evaluate loaded surroundings; transfer only to a substantially better eligible path.
+  if(!x.wire.live())return false;
   if(++x.ticks%10==0){var alternative=find(l,x.key,o,a);if(alternative!=null&&!Objects.equals(alternative.target(),t)&&alternative.score()<r.score()*.7)return false;}
   return true;
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
   if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;var s=WORLDS.get(l);if(s==null)return;long now=l.getGameTime();
+  references(l,s);
   for(var it=s.active.values().iterator();it.hasNext();){var x=it.next();if(!update(l,s,x)){x.close(l);it.remove();}}
   if(now%2!=0)return;s.blocks.entrySet().removeIf(e->now-e.getValue()>40);
   List<Key> keys=new ArrayList<>();
-  for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var e=IElectric.getAt(l,p);if(e==null)continue;for(int i=0;i<Math.min(32,e.terminalCount());i++){var ep=new BlockWireEndpoint(p,i);var n=node(l,ep);if(n!=null&&Math.abs(n.getVoltage())>=250)keys.add(new Key(p,i,-1));}}
-  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()&&w.getWire()!=null){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(node(l,e).getVoltage())>=250||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(node(l,f).getVoltage())>=250)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
+  for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var e=IElectric.getAt(l,p);if(e==null)continue;for(int i=0;i<Math.min(32,e.terminalCount());i++){var ep=new BlockWireEndpoint(p,i);var n=node(l,ep);if(n!=null&&Math.abs(SolverVoltageHistory.peak(n,null))>=250)keys.add(new Key(p,i,-1));}}
+  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()&&w.getWire()!=null){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,e),null))>=250||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(SolverVoltageHistory.peak(node(l,f),null))>=250)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
   if(keys.isEmpty())return;
   for(int i=0;i<Math.min(SCAN_BUDGET,keys.size());i++){var k=keys.get(Math.floorMod(s.cursor++,keys.size()));if(s.active.containsKey(k))continue;var points=origins(l,s,k);if(points.isEmpty())continue;
    // Rotate spatial samples, rather than scanning an entire long cable every tick.
-   int samples=Math.min(3,points.size());Route best=null;Origin origin=null;IElectricNode source=null;
+   int samples=Math.min(2,points.size());Route best=null;Origin origin=null;IElectricNode source=null;
    for(int q=0;q<samples;q++){var o=points.get(Math.floorMod((int)(now/2)+q*7,points.size()));var n=node(l,o.endpoint());if(n==null)continue;var r=find(l,k,o,n);if(r!=null&&(best==null||r.score()<best.score())){best=r;origin=o;source=n;}}
    if(best!=null)open(l,s,k,origin,best,source);
   }
