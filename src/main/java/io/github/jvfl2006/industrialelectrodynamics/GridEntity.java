@@ -56,8 +56,8 @@ public final class GridEntity extends ElectricBlockEntity {
   private Spec spec;private double energy,body,hz;
   synchronized Spec spec(){return spec;}
   synchronized Sample drain(){var result=new Sample(spec,energy,body,hz);energy=body=0;return result;}
-  synchronized void assign(Spec s){if(spec==null||s==null||!spec.id().equals(s.id())){energy=body=hz=0;}spec=s;}
-  synchronized void add(Spec solved,double j,double b,double f){if(spec==null||solved==null||!spec.id().equals(solved.id()))return;energy=Math.min(1e12,energy+j);body=Math.min(1e12,body+b);if(Double.isFinite(f)&&f>=0)hz=f;}
+  synchronized void assign(Spec s){if(spec==null||s==null||!spec.id().equals(s.id())){energy=body=0;hz=Double.NaN;}spec=s;}
+  synchronized void add(Spec solved,double j,double b,double f){if(spec==null||solved==null||!spec.id().equals(solved.id()))return;energy=Math.min(1e12,energy+j);body=Math.min(1e12,body+b);if(f!=-1)hz=Double.isFinite(f)&&f>=0?f:Double.NaN;}
  }
  public GridEntity(BlockPos p,BlockState s){super(LabRegistry.GRID_ENTITY.get(),p,s);}
  private GridKind kind(){return ((GridBlock)getBlockState().getBlock()).kind;}
@@ -109,11 +109,12 @@ public final class GridEntity extends ElectricBlockEntity {
     }
  }
  private final class TouchBranch extends MonitoredResistance implements IOuterHook{
-   final ContactSlot slot;final int mask;final boolean earth,suit;final SignalSampler sampler=new SignalSampler();
+   final ContactSlot slot;final int mask;final boolean earth,suit;private SignalSampler sampler=new SignalSampler();private UUID sampleOwner;
    private Spec solved;
    TouchBranch(ContactSlot slot,IElectricNode a,IElectricNode b,int mask,boolean earth,boolean suit){super(GridProtection.OPEN_R,a,b);this.slot=slot;this.mask=mask;this.earth=earth;this.suit=suit;}
    @Override public void preSolve(){
       var s=slot.spec();solved=s!=null&&(earth?s.ground():(s.mask()&mask)!=0)?s:null;
+      UUID owner=solved==null?null:solved.id();if(!Objects.equals(owner,sampleOwner)){sampler=new SignalSampler();sampleOwner=owner;}
       double r=GridProtection.OPEN_R;
       if(solved!=null){var g=solved.gear();double c=solved.coupling();
        r=suit?ContactPhysics.suitResistance(new ContactPhysics.Gear(false,false,g.wet(),g.continuity()),c):ExposureProfile.resistance(g,earth,solved.path(),c);}
@@ -282,7 +283,7 @@ public final class GridEntity extends ElectricBlockEntity {
    }
    if(coronaLoss>0){double joules=coronaLoss;coronaLoss=0;totalLoss=Math.min(1e15,totalLoss+joules);ArcEffects.corona(server,terminal(0),joules,ticks);}
    gap(server);
-   if(flashFailure){flashFailure=false;if(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))level.explode(null,worldPosition.getX()+.5,worldPosition.getY()+.8,worldPosition.getZ()+.5,1.1f,Level.ExplosionInteraction.BLOCK);}
+   if(flashFailure){flashFailure=false;Vec3 center=worldPosition.getCenter();server.sendParticles(ParticleTypes.SMOKE,center.x,center.y+.4,center.z,12,.3,.3,.3,.03);if(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))level.explode(null,worldPosition.getX()+.5,worldPosition.getY()+.8,worldPosition.getZ()+.5,1.1f,Level.ExplosionInteraction.BLOCK);}
    if(dirty||ticks%40==0){dirty=false;setChanged();}
  }
  private void updateContacts(ServerLevel server,GridKind k){

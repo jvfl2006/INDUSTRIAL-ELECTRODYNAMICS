@@ -12,5 +12,6 @@ public final class NativeShockEvents{
    if(e.level().isClientSide||!event.getSource().is(ModdedDamageTypes.ELECTROCUTION.key))return;
    if(!EntityArcTarget.eligible(e)){event.setCanceled(true);return;}
    event.setAmount(ElectricalContactEngine.nativeDamage(e,event.getAmount()));
+   if(e.level() instanceof net.minecraft.server.level.ServerLevel l)ElectricalContactEngine.nativeFeedback(l,e,event.getAmount());
  }
 }

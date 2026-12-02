@@ -25,11 +25,17 @@ final class ArcEffects{
    if(tick%4==0&&intensity>.45)level.sendParticles(ParticleTypes.ELECTRIC_SPARK,b.x,b.y,b.z,2,.03,.03,.03,.025);
    if(thermal){var entities=level.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.4+intensity),EntityArcTarget::eligible);
      // A direct virtual target shares the same finite event budget; no second damage event.
-     double sum=0;for(var e:entities)sum+=weight(e,mid,directEntity);
-     for(var e:entities){double absorbed=joules*weight(e,mid,directEntity)/Math.max(1,sum);
+     var weights=new java.util.LinkedHashMap<LivingEntity,Double>();double sum=0;
+     for(var e:entities){double w=weight(level,e,a,b,directEntity);if(w>0){weights.put(e,w);sum+=w;}}
+     for(var entry:weights.entrySet()){var e=entry.getKey();double absorbed=joules*entry.getValue()/Math.max(1,sum);
        ElectricalContactEngine.arc(level,e,absorbed,rf&&e.getId()==directEntity);
      }
    }
  }
- private static double weight(LivingEntity e,Vec3 mid,int direct){return e.getId()==direct?1:ContactPhysics.flashShare(e.getBoundingBox().getCenter().distanceToSqr(mid));}
+ private static double weight(ServerLevel l,LivingEntity e,Vec3 a,Vec3 b,int direct){
+  if(e.getId()==direct)return 1;
+  Vec3 center=e.getBoundingBox().getCenter(),d=b.subtract(a);double t=d.lengthSqr()<1e-9?0:Math.max(0,Math.min(1,center.subtract(a).dot(d)/d.lengthSqr()));Vec3 p=a.add(d.scale(t));
+  if(!DischargeTargetResolver.clear(l,p,center,null))return 0;
+  return ContactPhysics.flashShare(center.distanceToSqr(p));
+ }
 }
