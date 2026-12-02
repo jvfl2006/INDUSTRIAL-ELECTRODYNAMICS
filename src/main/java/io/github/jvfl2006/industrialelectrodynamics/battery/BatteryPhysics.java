@@ -68,6 +68,10 @@ public final class BatteryPhysics {
             double equivalent=Math.abs(i)*dt/(2*p.ah*3600);
             cycles+=equivalent;
             soh=clamp(soh-.2*equivalent*agingTemp/p.cycleLife,.05,1);
+            // Low-charge calendar sulfation in constructed flooded packs. Estimated game
+            // calibration: 20% capacity loss in 90 days at zero SOC and 25 C.
+            if(p.constructedLead&&soc<.5)
+                soh=clamp(soh-.2*dt/(90*86400)*Math.pow((.5-soc)/.5,2)*agingTemp,.05,1);
             double overCurrent=Math.max(0,Math.abs(i)/(i<0?p.maxCharge:p.continuous)-1);
             double overPulse=i>0?Math.max(0,i/p.pulse-1):0;
             double overVoltage=i<0?Math.max(0,terminalV/p.chargeV-1):0;

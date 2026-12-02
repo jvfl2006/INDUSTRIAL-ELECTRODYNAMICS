@@ -7,20 +7,24 @@ public final class BatteryProfile {
     public final double nominalV,ah,chargeV,cutV,standardCharge,maxCharge,continuous,pulse;
     public final double chargeMinC,chargeMaxC,dischargeMinC,dischargeMaxC,r0,r1,tau,heatCapacity,cooling,efficiency,monthlyLoss,cycleLife,failureC,massKg;
     private final double voltageScale;
-    private BatteryProfile(BatteryChemistry c,String reference,double v,double ah,double r0,double r1,double heatCapacity,double cooling,double massKg,double cycleLife){
-        this.chemistry=c;this.reference=reference;this.voltageScale=v/c.nominalV;this.nominalV=v;this.ah=ah;
+    public final boolean constructedLead;
+    private BatteryProfile(BatteryChemistry c,String reference,double v,double ah,double r0,double r1,double heatCapacity,double cooling,double massKg,double cycleLife,double terminalAmps){
+        this.chemistry=c;this.reference=reference;this.constructedLead=reference.equals("Constructed lead-acid");this.voltageScale=v/c.nominalV;this.nominalV=v;this.ah=ah;
         double a=ah/c.ah;
         chargeV=c.chargeV*voltageScale;cutV=c.cutV*voltageScale;
-        standardCharge=c.standardCharge*a;maxCharge=c.maxCharge*a;continuous=c.continuous*a;pulse=c.pulse*a;
+        standardCharge=Math.min(c.standardCharge*a,terminalAmps);maxCharge=Math.min(c.maxCharge*a,terminalAmps);continuous=Math.min(c.continuous*a,terminalAmps);pulse=Math.min(c.pulse*a,terminalAmps*3.2);
         chargeMinC=c.chargeMinC;chargeMaxC=c.chargeMaxC;dischargeMinC=c.dischargeMinC;dischargeMaxC=c.dischargeMaxC;
         this.r0=r0;this.r1=r1;tau=c.tau;this.heatCapacity=heatCapacity;this.cooling=cooling;
         efficiency=c.efficiency;monthlyLoss=c.monthlyLoss;this.cycleLife=cycleLife;failureC=c.failureC;this.massKg=massKg;
         for(double n:new double[]{v,ah,r0,r1,heatCapacity,cooling,massKg,cycleLife})if(!Double.isFinite(n)||n<=0)throw new IllegalArgumentException("Invalid pack parameter");
     }
-    private static final BatteryProfile[] REFERENCES=java.util.Arrays.stream(BatteryChemistry.values()).map(c->new BatteryProfile(c,c.reference,c.nominalV,c.ah,c.r0,c.r1,c.heatCapacity,c.cooling,c.massKg,c.cycleLife)).toArray(BatteryProfile[]::new);
+    private static final BatteryProfile[] REFERENCES=java.util.Arrays.stream(BatteryChemistry.values()).map(c->new BatteryProfile(c,c.reference,c.nominalV,c.ah,c.r0,c.r1,c.heatCapacity,c.cooling,c.massKg,c.cycleLife,Double.POSITIVE_INFINITY)).toArray(BatteryProfile[]::new);
     public static BatteryProfile reference(BatteryChemistry c){return REFERENCES[c.ordinal()];}
     static BatteryProfile lead(double v,double ah,double r0,double r1,double thermal,double cooling,double mass,double cycles){
-        return new BatteryProfile(BatteryChemistry.LEAD_AGM,"Constructed lead-acid",v,ah,r0,r1,thermal,cooling,mass,cycles);
+        return new BatteryProfile(BatteryChemistry.LEAD_AGM,"Constructed lead-acid",v,ah,r0,r1,thermal,cooling,mass,cycles,Double.POSITIVE_INFINITY);
+    }
+    BatteryProfile withBusbar(double totalR,double limit,double copperKg){
+        return new BatteryProfile(chemistry,reference,nominalV,ah,totalR,r1,heatCapacity+copperKg*385,cooling,massKg+copperKg,cycleLife,limit);
     }
     public double voltage(double s){return chemistry.voltage(s)*voltageScale;}
     public double integral(double s){return chemistry.integral(s)*voltageScale;}

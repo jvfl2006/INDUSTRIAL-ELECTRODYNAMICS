@@ -20,8 +20,8 @@ class BatteryPortWireTest {
         public void cancelBatteryStep(BatteryPortWire.Pack expected){if(pending==expected)pending=null;}
         public boolean acceptBatteryStep(BatteryPortWire.Pack expected,BatteryPhysics.Step step,double v,double i){
             assertTrue(expected==pending&&expected==pack);
-            var s=BatteryPhysics.advance(pack.chemistry(),step,v,i,25);
-            pack=new BatteryPortWire.Pack(pack.chemistry(),s);pending=null;this.v=v;this.i=i;commits++;return true;
+            var s=BatteryPhysics.advance(pack.profile(),step,v,i,25);
+            pack=pack.withState(s);pending=null;this.v=v;this.i=i;commits++;return true;
         }
     }
     private static FloatingNode node(ElectricalNetwork n){var x=new FloatingNode();n.addNode(x);return x;}
@@ -37,6 +37,15 @@ class BatteryPortWireTest {
             assertTrue(host.pack.state().soc()<.7);
             assertEquals(a.getVoltage()-b.getVoltage(),host.v,1e-5);
         }
+    }
+    @Test void constructedBatteryReversedPolarity(){
+        var d=io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.defaults();
+        var p=d.calculate(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.Case.COMPACT).profile();
+        var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);n.addWire(new ElectricWire(1,b,null));
+        var h=new Host(BatteryChemistry.LEAD_AGM,.6);h.pack=new BatteryPortWire.Pack(p,BatteryPhysics.fresh(.6),true);
+        n.addWire(new BatteryPortWire(h,a,b));n.addWire(new ElectricWire(2,a,b));n.warmUp(-1);
+        for(int j=0;j<8;j++)solve(n);
+        assertTrue(h.i>0);assertTrue(a.getVoltage()<b.getVoltage());assertEquals(b.getVoltage()-a.getVoltage(),h.v,1e-5);
     }
     @Test void externalVoltageChargesAndReversesCurrent(){
         var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);

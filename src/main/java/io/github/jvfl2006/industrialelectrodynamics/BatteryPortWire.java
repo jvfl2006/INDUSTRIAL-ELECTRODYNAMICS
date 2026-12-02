@@ -25,7 +25,7 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
     private final Host owner;
     private Pack pack;
     private BatteryPhysics.Step step;
-    private double g=100,historyCurrent;
+    private double g=1/BatteryPhysics.OPEN_R,historyCurrent;
     private int orientation=1;
     BatteryPortWire(Host owner,IElectricNode positive,IElectricNode negative){super(positive,negative);this.owner=owner;}
     @Override public boolean isSource(){return true;}
