@@ -86,6 +86,7 @@ public final class MechanicalRenderers{
    }
    // Blade can extend above the interim one-block housing. Full collision envelope is part of multiblock revision.
    @Override public boolean shouldRenderOffScreen(GridEntity e){return e.gridKind().airSwitch;}
+   @Override public int getViewDistance(){return 256;}
  }
  private static final class ProtectionRenderer implements BlockEntityRenderer<ProtectionEntity>{
    @Override public void render(ProtectionEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
