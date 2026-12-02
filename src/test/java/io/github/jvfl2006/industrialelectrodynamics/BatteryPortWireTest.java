@@ -41,7 +41,7 @@ class BatteryPortWireTest {
     @Test void externalVoltageChargesAndReversesCurrent(){
         var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);
         n.addWire(new ElectricWire(1,b,null));
-        var source=new VoltageSourceCoupling(a,b,14,0);n.addNode(source);
+        var source=new VoltageSourceCoupling(a,b,0,0);n.addNode(source);source.setVoltage(14);
         var host=new Host(BatteryChemistry.LFP,.5);n.addWire(new BatteryPortWire(host,a,b));n.warmUp(-1);
         for(int j=0;j<8;j++)solve(n);
         assertTrue(host.commits>0);assertTrue(host.i<0);assertTrue(host.pack.state().soc()>.5);
