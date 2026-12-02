@@ -20,21 +20,25 @@ class LargeEquipmentSection extends Block implements IElectric {
  static final IntegerProperty SMALL_CELL=IntegerProperty.create("cell",1,15), MEDIUM_CELL=IntegerProperty.create("cell",1,63), LEGACY_CELL=IntegerProperty.create("cell",1,111);
  // The virtual property selector is safe during Block construction: subclasses use only static constants.
  IntegerProperty cellProperty(){return CELL;}
- private static final class Small extends LargeEquipmentSection {Small(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return SMALL_CELL;}}
- private static final class Medium extends LargeEquipmentSection {Medium(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return MEDIUM_CELL;}}
+ private static class Small extends LargeEquipmentSection {Small(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return SMALL_CELL;}}
+ private static class Medium extends LargeEquipmentSection {Medium(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return MEDIUM_CELL;}}
  private static final class Legacy extends LargeEquipmentSection {Legacy(Properties p,LargeEquipmentLayout k){super(p,k);} @Override IntegerProperty cellProperty(){return LEGACY_CELL;}}
+ private static final class BatterySmall extends Small {BatterySmall(Properties p,LargeEquipmentLayout k){super(p,k);} @Override boolean hasBatteryVisual(){return true;}}
+ private static final class BatteryMedium extends Medium {BatteryMedium(Properties p,LargeEquipmentLayout k){super(p,k);} @Override boolean hasBatteryVisual(){return true;}}
+ boolean hasBatteryVisual(){return false;}
  static LargeEquipmentSection create(Properties p,LargeEquipmentLayout k){
+  if(k.id.startsWith("lead_battery_"))return k.cells()<=16?new BatterySmall(p,k):new BatteryMedium(p,k);
   return k.cells()<=16?new Small(p,k):k.cells()<=64?new Medium(p,k):k.cells()<=112?new Legacy(p,k):new LargeEquipmentSection(p,k);
  }
  static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
  final LargeEquipmentLayout layout;
- LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(cellProperty(),1));}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,cellProperty());}
+ LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;var s=defaultBlockState().setValue(FACING,Direction.NORTH).setValue(cellProperty(),1);if(hasBatteryVisual())s=s.setValue(BatteryCaseBlock.SEALED,false).setValue(BatteryCaseBlock.REVERSED,false);registerDefaultState(s);}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,cellProperty());if(hasBatteryVisual())b.add(BatteryCaseBlock.SEALED,BatteryCaseBlock.REVERSED);}
  BlockPos master(BlockPos p,BlockState s){return layout.master(p,s.getValue(FACING),s.getValue(cellProperty()));}
  private boolean valid(Level l,BlockPos p,BlockState s){var q=master(p,s);return s.getValue(cellProperty())<layout.cells()&&l.hasChunkAt(q)&&LargeEquipmentAssembly.layout(l.getBlockState(q))==layout&&LargeEquipmentAssembly.facing(l.getBlockState(q))==s.getValue(FACING);}
  @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return layout.shape(s.getValue(cellProperty()),s.getValue(FACING));}
  @Override public int terminalCount(){return layout.portCount();}
- @Override public ITerminalPlacement terminal(BlockState s,int i){return layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
+ @Override public ITerminalPlacement terminal(BlockState s,int i){return hasBatteryVisual()?layout.localBatteryTerminal(i,s.getValue(FACING),s.getValue(cellProperty()),s.getValue(BatteryCaseBlock.REVERSED)):layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
  @Override public boolean accepts(ItemStack stack){return !layout.tower&&(LabRegistry.isIndustrialWire(stack)||IElectric.super.accepts(stack));}
  @Override public ElectricBehaviour getBehaviour(Level l,BlockPos p,BlockState s){if(!valid(l,p,s))return null;var q=master(p,s);var e=IElectric.getAt(l,q);return e==null?null:e.getBehaviour(l,q,l.getBlockState(q));}
  @Override public InteractionResult onWire(BlockState s,UseOnContext c){
@@ -44,7 +48,7 @@ class LargeEquipmentSection extends Block implements IElectric {
   return electric==null?InteractionResult.FAIL:electric.onWire(c.getLevel().getBlockState(q),new UseOnContext(c.getPlayer(),c.getHand(),hit));
  }
  @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){super.onPlace(s,l,p,old,moving);if(!l.isClientSide)l.scheduleTick(p,this,40);}
- @Override public void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource random){var q=master(p,s);if(l.hasChunkAt(q)&&!valid(l,p,s)){l.removeBlock(p,false);return;}l.scheduleTick(p,this,200);}
+ @Override public void tick(BlockState s,ServerLevel l,BlockPos p,RandomSource random){var q=master(p,s);if(l.hasChunkAt(q)&&!valid(l,p,s)){l.removeBlock(p,false);return;}if(hasBatteryVisual()&&l.hasChunkAt(q)){var master=l.getBlockState(q);if(master.hasProperty(BatteryCaseBlock.SEALED)){var next=s.setValue(BatteryCaseBlock.SEALED,master.getValue(BatteryCaseBlock.SEALED)).setValue(BatteryCaseBlock.REVERSED,master.getValue(BatteryCaseBlock.REVERSED));if(next!=s)l.setBlock(p,next,2);}}l.scheduleTick(p,this,200);}
  @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){if(!s.is(next.getBlock())&&!l.isClientSide&&!LargeEquipmentAssembly.removing(l)&&valid(l,p,s))l.destroyBlock(master(p,s),true);super.onRemove(s,l,p,next,moving);}
  @Override public PushReaction getPistonPushReaction(BlockState s){return PushReaction.BLOCK;}
  @Override public InteractionResult onWrenched(BlockState s,UseOnContext c){return InteractionResult.FAIL;}

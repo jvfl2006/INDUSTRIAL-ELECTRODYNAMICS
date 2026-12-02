@@ -94,6 +94,8 @@ enum LargeEquipmentLayout {
  VoxelShape shape(int cell,Direction f){return cell>=0&&cell<cells()?shapes[cell][f.get2DDataValue()]:Shapes.empty();}
  int portCount(){return ports.length;}
  TerminalBoundingBox terminal(int i,Direction f){if(i<0||i>=ports.length)return null;double[] p=ports[i];return new TerminalBoundingBox(Component.literal(labels[i]),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(0xd4ba77).rotateAroundY(angle(f));}
+ TerminalBoundingBox batteryTerminal(int i,Direction f,boolean reversed){if(i<0||i>=ports.length)return null;double[] p=ports[i];boolean positive=(i==0)!=reversed;return new TerminalBoundingBox(Component.literal(labels[i]+(positive?" / +":" / -")),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(positive?0xe94b43:0x30343b).rotateAroundY(angle(f));}
+ TerminalBoundingBox localBatteryTerminal(int i,Direction f,int cell,boolean reversed){if(portCell(i)!=cell)return null;var o=offset(f,cell);return batteryTerminal(i,f,reversed).offset(-o.getX(),-o.getY(),-o.getZ());}
  int portCell(int i){if(i<0||i>=ports.length)return -1;double[] p=ports[i];return index((int)Math.floor((p[0]+p[3])/32),(int)Math.floor((p[1]+p[4])/32),(int)Math.floor((p[2]+p[5])/32));}
  TerminalBoundingBox localTerminal(int i,Direction f,int cell){if(portCell(i)!=cell)return null;var o=offset(f,cell);return terminal(i,f).offset(-o.getX(),-o.getY(),-o.getZ());}
  Vec3 portPoint(int i){double[] p=ports[i];return new Vec3((p[0]+p[3])/2,(p[1]+p[4])/2,(p[2]+p[5])/2);}

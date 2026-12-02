@@ -85,10 +85,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             var facing=LargeEquipmentAssembly.facing(getBlockState());
             for(int j=1;j<k.cells();j++){var q=k.cell(worldPosition,facing,j);if(!level.hasChunkAt(q)||!LargeEquipmentAssembly.owns(level.getBlockState(q),k,facing,j))throw new IllegalArgumentException("Incomplete enclosure");}
             var c=LeadAcidDesign.Case.byId(kind().id);var d=LeadAcidNbt.readLayout(t,c);var r=d.compile(c);
-            if(t.getBoolean("saveDraft")){leadDraft=d;setChanged();return;}
+            if(t.getBoolean("saveDraft")){leadDraft=d;setChanged();syncBatteryVisual();return;}
             if(!actor.isCreative())leadStock=LeadAcidMaterial.consume(stock(),LeadAcidMaterial.requirements(d,c));
             leadLayout=d;leadDraft=null;batteryPack=new BatteryPortWire.Pack(r.profile(),BatteryPhysics.fresh(0),d.design().reversed());
-            batteryReading=null;batteryFault=null;solvedSeconds=0;setChanged();return;
+            batteryReading=null;batteryFault=null;solvedSeconds=0;setChanged();syncBatteryVisual();return;
         }
         if(kind()!=LabKind.BATTERY_TEST||!t.getBoolean("commission")||!t.contains("soc")||!t.contains("chemistry"))
             throw new IllegalArgumentException("Battery commissioning requires explicit chemistry and SOC");
@@ -109,7 +109,22 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             batteryReading=null;batteryFault="NUMERICAL FAULT";dirty=true;return false;
         }
     }
+    private synchronized void syncBatteryVisual(){
+        if(!(level instanceof ServerLevel server)||!kind().leadBattery())return;
+        var s=server.getBlockState(worldPosition);if(!(s.getBlock() instanceof BatteryCaseBlock))return;
+        boolean sealed=leadLayout!=null||invalidLeadSave;
+        boolean reversed=leadLayout!=null?leadLayout.design().reversed():leadDraft!=null&&leadDraft.design().reversed();
+        var next=s.setValue(BatteryCaseBlock.SEALED,sealed).setValue(BatteryCaseBlock.REVERSED,reversed);
+        if(next!=s)server.setBlock(worldPosition,next,2);
+        var k=LargeEquipmentAssembly.layout(next);if(k==null)return;
+        var f=LargeEquipmentAssembly.facing(next);
+        for(int i=1;i<k.cells();i++){var p=k.cell(worldPosition,f,i);if(!server.hasChunkAt(p))continue;var part=server.getBlockState(p);
+            if(!LargeEquipmentAssembly.owns(part,k,f,i)||!part.hasProperty(BatteryCaseBlock.SEALED))continue;
+            var v=part.setValue(BatteryCaseBlock.SEALED,sealed).setValue(BatteryCaseBlock.REVERSED,reversed);if(v!=part)server.setBlock(p,v,2);
+        }
+    }
     private void batteryTick(ServerLevel server){
+        if(kind().leadBattery()&&(batteryTicks==0||batteryTicks%100==0))syncBatteryVisual();
         BatteryPortWire.Pack pack;boolean idle;
         synchronized(this){
             if(pendingBatteryStep!=null)return; // do not advance the state between RHS stamp and converged commit

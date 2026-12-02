@@ -17,12 +17,45 @@ tasks.register('generateLargeEquipment') {
             def multipart=[]
             def finish=k.visual?project.substationFinishes(root,ns,k):null
             int cells=k.w*k.h*k.d
+            // Preserve the established terminal positions. Open shells have an empty interior
+            // and terminal supports, rather than fictitious installed cell stacks.
+            def batteryBoxes={boolean sealed,boolean reversed->
+                def out=[]
+                k.boxes.each { original->
+                    def a=new ArrayList(original)
+                    if(a[6]=='oil'){
+                        if(sealed){a[6]='battery_closed_case';out<<a}
+                        else {
+                            def x0=a[0], y0=a[1], z0=a[2], x1=a[3], y1=a[4], z1=a[5]
+                            out.addAll([[x0,y0,z0,x1,y1,z0+1,'battery_open_case'],[x0,y0,z1-1,x1,y1,z1,'battery_open_case'],[x0,y0,z0+1,x0+1,y1,z1-1,'battery_open_case'],[x1-1,y0,z0+1,x1,y1,z1-1,'battery_open_case']])
+                        }
+                    }else if(a[6]=='steel'&&a[1]==k.h*16-5){
+                        if(sealed){a[6]='battery_closed_case';out<<a}
+                        else {
+                            def x0=a[0], y0=a[1], z0=a[2], x1=a[3], y1=a[4], z1=a[5]
+                            out.addAll([[x0,y0,z0,x1,y1,z0+1,'edge'],[x0,y0,z1-1,x1,y1,z1,'edge'],[x0,y0,z0+1,x0+1,y1,z1-1,'edge'],[x1-1,y0,z0+1,x1,y1,z1-1,'edge']])
+                            // Terminal support beam under the original bushings.
+                            out<<[x0,y0,4,x1,y1,10,'iron']
+                        }
+                    }else if(a[6]=='ceramic'){
+                        boolean left=a[0]<k.w*8
+                        a[6]=(left!=reversed)?'red':'black';out<<a
+                    }else if(a[6]=='brass'){a[6]='silver';out<<a}
+                    else out<<a
+                }
+                out
+            }
+            def visualStates=k.battery?[[true,false,''],[true,true,'_sealed_rev'],[false,false,'_open'],[false,true,'_open_rev']]:[[true,false,'']]
+            visualStates.each { v ->
+            boolean sealed=v[0], reversed=v[1]
+            String suffix=v[2]
+            def boxes=k.battery?batteryBoxes(sealed,reversed):k.boxes
             for(int i=0;i<cells;i++){
                 int x=(i%k.w)*16
                 int y=(i.intdiv(k.w*k.d))*(k.down?-16:16)
                 int z=(i.intdiv(k.w)%k.d)*16
                 def elements=[]
-                k.boxes.each { b ->
+                boxes.each { b ->
                     def from=[Math.max(0d,b[0].doubleValue()-x),Math.max(0d,b[1].doubleValue()-y),Math.max(0d,b[2].doubleValue()-z)]
                     def to=[Math.min(16d,b[3].doubleValue()-x),Math.min(16d,b[4].doubleValue()-y),Math.min(16d,b[5].doubleValue()-z)]
                     if((0..2).every{j->to[j]>from[j]}){
@@ -31,17 +64,26 @@ tasks.register('generateLargeEquipment') {
                     }
                 }
                 def textures=finish?:[particle:ns+':block/atelier/steel']
-                if(!finish)k.boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
-                def model='large_equipment/'+k.id+'/'+i
+                if(!finish)boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
+                def model='large_equipment/'+k.id+'/'+i+suffix
                 save("assets/${ns}/models/block/${model}.json",[parent:'minecraft:block/block',textures:textures,elements:elements])
-                if(i>0)directions.eachWithIndex{f,r->multipart<<[when:[cell:"${i}",facing:f],apply:[model:ns+':block/'+model,y:r*90]]}
+                if(i>0)directions.eachWithIndex{f,r->def condition=[cell:"${i}",facing:f];if(k.battery){condition.sealed=sealed.toString();condition.reversed=reversed.toString()};multipart<<[when:condition,apply:[model:ns+':block/'+model,y:r*90]]}
+            }
             }
             save("assets/${ns}/blockstates/${k.id}_large_section.json",[multipart:multipart])
             if(k.generatedMaster){
                 def states=[:]
                 directions.eachWithIndex{f,r->
-                    states["facing=${f},industrial_large=true"]=[model:ns+':block/large_equipment/'+k.id+'/0',y:r*90]
-                    states["facing=${f},industrial_large=false"]=[model:ns+':block/'+k.id,y:r*90]
+                    if(k.battery){
+                        visualStates.each{v->
+                            def key="facing=${f},industrial_large=true,sealed=${v[0]},reversed=${v[1]}"
+                            states[key]=[model:ns+':block/large_equipment/'+k.id+'/0'+v[2],y:r*90]
+                            states["facing=${f},industrial_large=false,sealed=${v[0]},reversed=${v[1]}"]=[model:ns+':block/'+k.id,y:r*90]
+                        }
+                    }else{
+                        states["facing=${f},industrial_large=true"]=[model:ns+':block/large_equipment/'+k.id+'/0',y:r*90]
+                        states["facing=${f},industrial_large=false"]=[model:ns+':block/'+k.id,y:r*90]
+                    }
                 }
                 save("assets/${ns}/blockstates/${k.id}.json",[variants:states])
             }
@@ -49,8 +91,8 @@ tasks.register('generateLargeEquipment') {
                 def scale=14d/(16d*Math.max(k.w,Math.max(k.h,k.d)))
                 def shift=[(16d-k.w*16d*scale)/2d,1d,(16d-k.d*16d*scale)/2d]
                 def textures=finish?:[particle:ns+':block/atelier/steel']
-                if(!finish)k.boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
-                def inventoryBoxes=new ArrayList(k.boxes)
+                def inventoryBoxes=new ArrayList(k.battery?batteryBoxes(false,false):k.boxes)
+                if(!finish)inventoryBoxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
                 if(k.airSwitch && k.ports.size()==2){
                     def a=k.ports[0], b=k.ports[1]
                     def ax=(a[0]+a[3])/2d, bx=(b[0]+b[3])/2d, y=(a[1]+a[4])/2d, z=(a[2]+a[5])/2d
