@@ -20,13 +20,14 @@ public final class HighVoltageWorld {
  private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
  private static final class Entry {
   final BlockPos anchor;final Set<BlockPos> cells;final List<BlockPos> ordered;final SurfaceEnergy energy;final AABB bounds;int cursor;
-  Entry(BlockPos anchor,Set<BlockPos> cells){this.anchor=anchor;this.cells=cells;ordered=cells.stream().sorted(Comparator.comparingLong(BlockPos::asLong)).toList();energy=new SurfaceEnergy(400*Math.sqrt(cells.size()));AABB box=new AABB(anchor);for(var p:cells)box=box.minmax(new AABB(p));bounds=box;}
+  Entry(BlockPos anchor,Set<BlockPos> cells){this.anchor=anchor;this.cells=cells;ordered=cells.stream().sorted(Comparator.comparingLong(BlockPos::asLong)).toList();energy=new SurfaceEnergy(SurfaceEnergy.capacityForSurface(exposedFaces(cells)));AABB box=new AABB(anchor);for(var p:cells)box=box.minmax(new AABB(p));bounds=box;}
  }
  private static final class State {
   final Map<BlockPos,Entry> entries=new LinkedHashMap<>();final Map<BlockPos,Entry> index=new HashMap<>();
   double input,secondary,loss,contact,transferred;
   void remove(Entry e){loss+=e.energy.withdraw(Double.MAX_VALUE);entries.remove(e.anchor);for(var p:e.cells)index.remove(p,e);}
  }
+ private static int exposedFaces(Set<BlockPos> cells){int count=0;for(var p:cells)for(Direction d:Direction.values())if(!cells.contains(p.relative(d)))count++;return Math.max(1,count);}
  private static State state(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new State());}
  /** Conservative classification: any adjacent grid equipment excludes
   * storage, even if contact is ambiguous. No double model of native nodes. */
@@ -57,7 +58,8 @@ public final class HighVoltageWorld {
   var s=WORLDS.get(l);var e=s==null?null:s.index.get(p);
   if(!ConductiveStructure.isMetal(l,p))return String.format(Locale.ROOT,"Earth quality %.2f (game units)",EarthNetwork.at(l,p));
   var c=ConductiveStructure.component(l,p);var path=new ConductiveStructure.Search(l).classify(p);
-  return String.format(Locale.ROOT,"Group %d blocks | %s | complete %s | retained %.2f J | capacity %.2f J",c.cells().size(),path,c.complete(),e==null?0:e.energy.stored(),e==null?0:e.energy.capacity());
+  double capacity=c.cells().isEmpty()?0:SurfaceEnergy.capacityForSurface(exposedFaces(c.cells()));
+  return String.format(Locale.ROOT,"Group %d blocks | %s | complete %s | retained %.2f J / %.2f J | C index %.2f | V index %.3f",c.cells().size(),path,c.complete(),e==null?0:e.energy.stored(),capacity,2*capacity/9,e==null?0:e.energy.field());
  }
  private static double ground(ServerLevel l,Entry e){double q=0;for(var p:e.cells)q=Math.max(q,EarthNetwork.metal(l,p));return q;}
  private static boolean touches(ServerLevel l,Entry e,LivingEntity entity){
@@ -123,18 +125,23 @@ public final class HighVoltageWorld {
   }
   for(var e:new ArrayList<>(s.entries.values())){
    contacts(l,s,e);
-   double soil=ground(l,e);double decay=soil>0?.35/soil:2/Math.max(.1,ElectricalMaterialRegistry.profile(l.getBlockState(e.anchor)).leakage);
+   double soil=ground(l,e);boolean wet=l.isRainingAt(e.anchor.above());double decay=SurfaceEnergy.leakageSeconds(soil,ElectricalMaterialRegistry.profile(l.getBlockState(e.anchor)).leakage,wet);
    s.loss+=e.energy.dissipate(.2,decay);
    if(e.energy.stored()<.01){s.remove(e);continue;}
-   if(e.energy.field()<.5)continue;
+  }
+  var ready=s.entries.values().stream().filter(e->e.energy.field()>=.5).toList();
+  var received=new HashSet<Entry>();
+  for(var e:ready){
+   if(received.contains(e)||e.energy.field()<.5)continue;
    var target=jump(l,s,e);if(target==null)continue;
    var other=target.terminal()?null:group(l,s,target.to());
    if(!target.terminal()&&other==null)continue;
    if(other==e)continue;
-   double j=e.energy.withdraw(e.energy.stored()*.20);
-   double retained=other==null?0:other.energy.deposit(j,.35).accepted();
-   s.transferred+=retained;s.secondary+=j-retained;
-   ArcEffects.emit(l,e.anchor,target.a(),target.b(),j-retained,(int)tick,true);
+   double retained=0,channelJ;
+   if(other==null)channelJ=e.energy.dischargeToReference(target.a().distanceTo(target.b())*.65);
+   else {var transfer=e.energy.equalize(other.energy);retained=transfer.retained();channelJ=transfer.dissipated();if(retained>0)received.add(other);}
+   s.transferred+=retained;s.secondary+=channelJ;
+   if(channelJ>0)ArcEffects.emit(l,e.anchor,target.a(),target.b(),channelJ,(int)tick,true);
   }
  }
 }
