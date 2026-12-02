@@ -3,6 +3,10 @@
   "values": [
     "industrialelectrodynamics:overhead_aluminium",
     "industrialelectrodynamics:heavy_copper_cable",
-    "industrialelectrodynamics:insulated_control_cable"
+    "industrialelectrodynamics:insulated_control_cable",
+    "industrialelectrodynamics:ied_copper_2_5",
+    "industrialelectrodynamics:ied_copper_16_insulated",
+    "industrialelectrodynamics:ied_copper_70",
+    "industrialelectrodynamics:ied_aluminium_240"
   ]
 }

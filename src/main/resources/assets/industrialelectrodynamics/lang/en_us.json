@@ -197,5 +197,14 @@
   "item.industrialelectrodynamics.faraday_leggings": "Faraday Leggings",
   "item.industrialelectrodynamics.faraday_boots": "Faraday Boots",
   "subtitles.industrialelectrodynamics.arc_crackle": "Electrical discharge",
-  "subtitles.industrialelectrodynamics.tesla_hum": "Resonator hum"
+  "subtitles.industrialelectrodynamics.tesla_hum": "Resonator hum",
+  "item.industrialelectrodynamics.ied_copper_2_5": "Bare copper conductor 2.5 mm²",
+  "item.industrialelectrodynamics.ied_copper_16_insulated": "Insulated copper cable 16 mm²",
+  "item.industrialelectrodynamics.ied_copper_70": "Bare copper conductor 70 mm²",
+  "item.industrialelectrodynamics.ied_aluminium_240": "Bare aluminium conductor 240 mm²",
+  "ied.cable.section": "Conductor: %s mm²",
+  "ied.cable.resistance": "Resistance at 20 °C: %s mΩ/m",
+  "ied.cable.ampacity": "Nominal game current: %s A",
+  "ied.cable.insulated": "Insulated; heat can expose conductor",
+  "ied.cable.bare": "Bare conductor; live contact hazard"
 }

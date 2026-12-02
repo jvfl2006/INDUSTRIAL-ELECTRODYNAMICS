@@ -1,0 +1,96 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.*;
+import org.patryk3211.powergrid.electricity.wire.BaseWireEntity;
+import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
+import org.patryk3211.powergrid.electricity.wire.WireEntity;
+import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
+
+/** Bridge between IED physical cable profiles and the existing PG graph.
+ * Only new IED items are affected. Original wires and saved IDs remain unchanged. */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class IndustrialCableRuntime {
+    private static final Map<ServerLevel,Map<Integer,BaseWireEntity>> LOADED=new WeakHashMap<>();
+    @SubscribeEvent public static void join(EntityJoinLevelEvent ev){
+        if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof BaseWireEntity w&&profile(w)!=null)
+            LOADED.computeIfAbsent(l,k->new HashMap<>()).put(w.getId(),w);
+    }
+    @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){
+        if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof BaseWireEntity){
+            var m=LOADED.get(l);if(m!=null)m.remove(ev.getEntity().getId());
+        }
+    }
+    @SubscribeEvent public static void unload(LevelEvent.Unload ev){
+        if(ev.getLevel() instanceof ServerLevel l)LOADED.remove(l);
+    }
+    @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
+        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
+        var m=LOADED.get(l);if(m==null)return;
+        for(var cable:m.values())update(cable);
+    }
+    private static final String FAILED="ied_cable_insulation_failed";
+    private IndustrialCableRuntime(){}
+    public static CableProfile profile(BaseWireEntity cable){
+        return cable.getItem() instanceof IndustrialCableItem item?item.profile:null;
+    }
+    public static double length(BaseWireEntity cable,CableProfile profile){
+        if(cable instanceof HangingWireEntity h){
+            Vec3 a=h.terminalPos1,b=h.terminalPos2;
+            // makeWire may run before the hanging entity has initialised its geometry.
+            if((a==null||b==null)&&h.getEndpoint1()!=null&&h.getEndpoint2()!=null
+                &&h.getEndpoint1().isValid(h.level())&&h.getEndpoint2().isValid(h.level())){
+                a=h.getEndpoint1().getExactPosition(h.level());b=h.getEndpoint2().getExactPosition(h.level());
+            }
+            if(a!=null&&b!=null){
+                double horizontal=Math.hypot(b.x-a.x,b.z-a.z);
+                var entry=cable.getWireEntry();
+                if(entry!=null){
+                    double value=profile.sagLength(horizontal,b.y-a.y,entry.horizontalCoefficient(),entry.verticalCoefficient());
+                    if(Double.isFinite(value)&&value>0)return value;
+                }
+            }
+        }
+        // Routed cables: conservative paid-length estimate. Exact routed geometry
+        // is a separate adapter milestone; one item currently represents two metres.
+        return Math.max(0.01,Math.max(1,cable.getWireCount())/Math.max(.001,cable.getWireEntry().itemsPerMeter()));
+    }
+    public static float resistance(BaseWireEntity cable,CableProfile profile){
+        double temp=cable.getTemperature();
+        if(!Double.isFinite(temp))temp=20;
+        return (float)profile.resistance(length(cable,profile),temp);
+    }
+    public static boolean failed(BaseWireEntity cable){
+        return cable.getPersistentData().getBoolean(FAILED);
+    }
+    public static void update(BaseWireEntity cable){
+        if(cable.level().isClientSide||!cable.isAlive())return;
+        CableProfile profile=profile(cable);
+        if(profile==null)return;
+        if(profile.insulated&&cable.getTemperature()>=profile.insulationTemperature)
+            cable.getPersistentData().putBoolean(FAILED,true);
+        if(!(cable instanceof WireEntity entity))return;
+        var wire=entity.getWire();
+        if(wire==null)return;
+        double target=resistance(cable,profile),old=wire.getResistance();
+        if(Math.abs(target-old)<=Math.max(1e-9,old*.001))return;
+        // PG stores optimized series lines separately from their physical parts.
+        // Update both; changing a part alone does not update the solver.
+        if(wire instanceof TransmissionLinePart part){
+            var line=part.getLine();
+            if(line==null)return;
+            double total=line.getResistance()+target-old;
+            if(!Double.isFinite(total)||total<=0)return;
+            part.setResistance(target);
+            line.setResistance(total);
+        }else wire.setResistance(target);
+    }
+}

@@ -197,5 +197,14 @@
   "item.industrialelectrodynamics.faraday_leggings": "Calças de Faraday",
   "item.industrialelectrodynamics.faraday_boots": "Botas de Faraday",
   "subtitles.industrialelectrodynamics.arc_crackle": "Descarga elétrica",
-  "subtitles.industrialelectrodynamics.tesla_hum": "Zumbido ressonante"
+  "subtitles.industrialelectrodynamics.tesla_hum": "Zumbido ressonante",
+  "item.industrialelectrodynamics.ied_copper_2_5": "Condutor de cobre nu 2,5 mm²",
+  "item.industrialelectrodynamics.ied_copper_16_insulated": "Cabo de cobre isolado 16 mm²",
+  "item.industrialelectrodynamics.ied_copper_70": "Condutor de cobre nu 70 mm²",
+  "item.industrialelectrodynamics.ied_aluminium_240": "Condutor de alumínio nu 240 mm²",
+  "ied.cable.section": "Condutor: %s mm²",
+  "ied.cable.resistance": "Resistência a 20 °C: %s mΩ/m",
+  "ied.cable.ampacity": "Corrente nominal do jogo: %s A",
+  "ied.cable.insulated": "Isolado; calor pode expor o condutor",
+  "ied.cable.bare": "Condutor nu; risco de contato energizado"
 }

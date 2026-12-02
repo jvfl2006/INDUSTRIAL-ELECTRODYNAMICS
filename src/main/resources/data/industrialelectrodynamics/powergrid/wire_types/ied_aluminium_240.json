@@ -1,0 +1,14 @@
+{
+  "resistancePerItem": 0.00023500000000000002,
+  "itemsPerMeter": 0.5,
+  "maximumLength": 96,
+  "thermalMass": 1166.4,
+  "maximumCurrent": 450,
+  "texture": "powergrid:textures/special/iron_wire.png",
+  "horizontalCoefficient": 1.02,
+  "verticalCoefficient": 1.15,
+  "wireThickness": 0.125,
+  "colorable": false,
+  "cord": false,
+  "insulated": false
+}

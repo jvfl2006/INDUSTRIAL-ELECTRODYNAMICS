@@ -77,6 +77,8 @@ public final class LabRegistry {
         }
         for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})
             GRID_ITEMS.put(id,ITEMS.register(id,()->new org.patryk3211.powergrid.electricity.wire.WireItem(new Item.Properties())));
+        for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values())
+            GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->new IndustrialCableItem(new Item.Properties(),profile)));
     }
     public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
@@ -91,6 +93,7 @@ public final class LabRegistry {
       GRID_ITEMS.put("transformer_supervisor",ITEMS.register("transformer_supervisor",()->new BlockItem(SUPERVISOR.get(),new Item.Properties())));
     }
     public static boolean isIndustrialWire(ItemStack s){
+      if(s.getItem() instanceof IndustrialCableItem)return true;
       for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})if(s.is(GRID_ITEMS.get(id).get()))return true;return false;
     }
     public static final java.util.Map<PhaseKind,RegistryObject<PhaseBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
