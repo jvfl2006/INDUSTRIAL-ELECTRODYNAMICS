@@ -50,7 +50,7 @@ public final class LabNetwork {
     private static void handleHum(Hum m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.hum(m)));c.setPacketHandled(true);}
     private static void handleArc(Arc m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.accept(m)));c.setPacketHandled(true);}
     private static BlockEntity nearby(ServerPlayer p,BlockPos pos){
-        if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return null;
+        if(p==null||!p.level().hasChunkAt(pos)||!LargeEquipmentAssembly.nearby(p.level(),pos,p.getX(),p.getY(),p.getZ()))return null;
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p){return p.isCreative()&&p.hasPermissions(2);}

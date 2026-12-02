@@ -72,7 +72,7 @@ public final class LabRegistry {
             GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(GRID.get(k).get(),new Item.Properties())));
         }
         for(String id:new String[]{"tower_column","tower_crossarm","tower_brace","tower_foundation"}){
-            TOWER.put(id,BLOCKS.register(id,()->new IndustrialPartBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),id)));
+            TOWER.put(id,BLOCKS.register(id,()->new LargeTowerBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),id)));
             GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TOWER.get(id).get(),new Item.Properties())));
         }
         for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})
@@ -80,6 +80,8 @@ public final class LabRegistry {
         for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values())
             GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->new IndustrialCableItem(new Item.Properties(),profile)));
     }
+    static final java.util.Map<LargeEquipmentLayout,RegistryObject<LargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
+    static {for(var k:LargeEquipmentLayout.values())LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->new LargeEquipmentSection(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
     public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<LinkedCoilBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));

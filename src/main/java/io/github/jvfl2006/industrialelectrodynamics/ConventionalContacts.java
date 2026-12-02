@@ -87,14 +87,15 @@ public final class ConventionalContacts {
   for(var p:BlockPos.betweenClosed(BlockPos.containing(box.minX,box.minY,box.minZ),BlockPos.containing(box.maxX,box.maxY,box.maxZ))){
    if(++checked>64)break;if(!l.hasChunkAt(p))continue;
    var electric=IElectric.getAt(l,p);if(electric==null)continue;
-   if(l.getBlockEntity(p) instanceof GridEntity grid&&(grid.gridKind()==GridKind.GROUND||grid.gridKind()==GridKind.MESH))continue;
+   var master=LargeEquipmentAssembly.master(l,p);
+   if(l.getBlockEntity(master) instanceof GridEntity grid&&(grid.gridKind()==GridKind.GROUND||grid.gridKind()==GridKind.MESH))continue;
    var state=l.getBlockState(p);
    for(int i=0;i<Math.min(16,electric.terminalCount());i++){
     var placement=electric.terminal(state,i);if(placement==null)continue;
     boolean touching=false;
     if(placement instanceof TerminalBoundingBox terminal){for(var shape:terminal.getShape().toAabbs())if(shape.move(p).intersects(box)){touching=true;break;}}
     else touching=box.contains(IElectric.getTerminalPos(l,p,i));
-    if(touching){var endpoint=new BlockWireEndpoint(p.immutable(),i);if(endpoint.isValid(l))add(world(l),e,endpoint);}
+    if(touching){var endpoint=new BlockWireEndpoint(master.immutable(),i);if(endpoint.isValid(l))add(world(l),e,endpoint);}
    }
   }
  }

@@ -1,0 +1,41 @@
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+def largeEquipmentResources=layout.buildDirectory.dir('generated/largeEquipmentResources')
+sourceSets.main.resources.srcDir(largeEquipmentResources)
+tasks.register('generateLargeEquipment') {
+    inputs.file(file('gradle/large_equipment_geometry.json'))
+    outputs.dir(largeEquipmentResources)
+    doLast {
+        def root=largeEquipmentResources.get().asFile
+        project.delete(root)
+        def ns='industrialelectrodynamics'
+        def data=new JsonSlurper().parse(file('gradle/large_equipment_geometry.json'))
+        def save={String path,obj->def f=new File(root,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')}
+        def directions=['north','east','south','west']
+        data.each { k ->
+            def multipart=[]
+            int cells=k.w*k.h*k.d
+            for(int i=0;i<cells;i++){
+                int x=(i%k.w)*16
+                int y=(i.intdiv(k.w*k.d))*(k.down?-16:16)
+                int z=(i.intdiv(k.w)%k.d)*16
+                def elements=[]
+                k.boxes.each { b ->
+                    def from=[Math.max(0d,b[0].doubleValue()-x),Math.max(0d,b[1].doubleValue()-y),Math.max(0d,b[2].doubleValue()-z)]
+                    def to=[Math.min(16d,b[3].doubleValue()-x),Math.min(16d,b[4].doubleValue()-y),Math.min(16d,b[5].doubleValue()-z)]
+                    if((0..2).every{j->to[j]>from[j]}){
+                        def faces=[:];['north','south','east','west','up','down'].each{face->faces[face]=[texture:'#'+b[6]]}
+                        elements<<[from:from,to:to,faces:faces]
+                    }
+                }
+                def textures=[particle:ns+':block/atelier/steel']
+                k.boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
+                def model='large_equipment/'+k.id+'/'+i
+                save("assets/${ns}/models/block/${model}.json",[parent:'minecraft:block/block',textures:textures,elements:elements])
+                if(i>0)directions.eachWithIndex{f,r->multipart<<[when:[cell:"${i}",facing:f],apply:[model:ns+':block/'+model,y:r*90]]}
+            }
+            save("assets/${ns}/blockstates/${k.id}_large_section.json",[multipart:multipart])
+        }
+    }
+}
+tasks.named('processResources'){dependsOn 'generateLargeEquipment'}

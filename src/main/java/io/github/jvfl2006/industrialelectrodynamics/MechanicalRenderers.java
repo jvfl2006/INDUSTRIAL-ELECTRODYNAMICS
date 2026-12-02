@@ -67,6 +67,13 @@ public final class MechanicalRenderers{
       var k=e.gridKind();if(!k.switching)return;
       var s=e.getBlockState();float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.CLOSED);
       ps.pushPose();orient(ps,s);
+      var layout=LargeEquipmentAssembly.layout(s);
+      if(layout!=null){
+        if(layout.airSwitch){
+          for(int i=0;i<2;i++){var a=layout.portPoint(i);var b=layout.portPoint(1-i);double len=Math.abs(b.x-a.x)*.5;ps.pushPose();ps.translate(a.x/16,a.y/16,a.z/16);if(i==1)ps.mulPose(Axis.YP.rotationDegrees(180));ps.mulPose(Axis.ZP.rotationDegrees((float)MotionProfile.bladeAngle(f)));cube(ps,buffers,light,overlay,"copper",0,-.8,-1.2,len,.8,1.2);ps.popPose();}
+        }else{lamp(ps,buffers,light,overlay,closed,6,12,16,2,2,.5);}
+        ps.popPose();return;
+      }
       if(k.airSwitch){blade(ps,buffers,light,overlay,f);}
       else if(k.breaker()){
          ps.pushPose();ps.translate(0,1.8*f/16,0);cube(ps,buffers,light,overlay,"silver",7.4,6.6,3.7,8.6,8.4,4.9);ps.popPose();

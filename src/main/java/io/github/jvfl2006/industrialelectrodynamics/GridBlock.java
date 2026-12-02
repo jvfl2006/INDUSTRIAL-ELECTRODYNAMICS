@@ -22,8 +22,8 @@ public final class GridBlock extends HorizontalElectricBlock implements IBE<Grid
  public static final BooleanProperty CLOSED=BooleanProperty.create("closed");
  public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile.STEPS);
  final GridKind kind;
- public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,k==GridKind.FUSE).setValue(MOTION,0));}
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED,MOTION);}
+ public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,k==GridKind.FUSE).setValue(MOTION,0).setValue(LargeEquipmentAssembly.LARGE,false));}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED,MOTION,LargeEquipmentAssembly.LARGE);}
  void initializeTerminals(){
    TerminalBoundingBox[] t;
    if(kind.compactConnector()){
@@ -54,6 +54,13 @@ public final class GridBlock extends HorizontalElectricBlock implements IBE<Grid
    if(dir==right)return 1;if(dir==right.getOpposite())return 0;
    if(kind.junction()){if(dir==front)return 2;if(dir==front.getOpposite())return 3;}return -1;
  }
+ @Override public org.patryk3211.powergrid.electricity.base.ITerminalPlacement terminal(BlockState s,int i){var k=LargeEquipmentAssembly.layout(s);return k==null?super.terminal(s,i):k.terminal(i,s.getValue(HORIZONTAL_FACING));}
+ @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState s,net.minecraft.world.level.BlockGetter l,BlockPos p,net.minecraft.world.phys.shapes.CollisionContext c){var k=LargeEquipmentAssembly.layout(s);return k==null?super.getShape(s,l,p,c):k.shape(0,s.getValue(HORIZONTAL_FACING));}
+ @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){return LargeEquipmentAssembly.placement(c,super.getStateForPlacement(c),LargeEquipmentLayout.of(kind));}
+ @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,net.minecraft.world.entity.LivingEntity e,net.minecraft.world.item.ItemStack stack){super.setPlacedBy(l,p,s,e,stack);LargeEquipmentAssembly.place(l,p,s);}
+ @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){LargeEquipmentAssembly.remove(l,p,s,next);super.onRemove(s,l,p,next,moving);}
+ @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState s){return s.getValue(LargeEquipmentAssembly.LARGE)?net.minecraft.world.level.material.PushReaction.BLOCK:super.getPistonPushReaction(s);}
+ @Override public InteractionResult onWrenched(BlockState s,net.minecraft.world.item.context.UseOnContext c){return s.getValue(LargeEquipmentAssembly.LARGE)?InteractionResult.FAIL:super.onWrenched(s,c);}
  @Override public boolean accepts(net.minecraft.world.item.ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
  @Override public Class<GridEntity> getBlockEntityClass(){return GridEntity.class;}
  @Override public BlockEntityType<? extends GridEntity> getBlockEntityType(){return LabRegistry.GRID_ENTITY.get();}

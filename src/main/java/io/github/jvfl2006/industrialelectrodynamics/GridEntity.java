@@ -191,10 +191,13 @@ public final class GridEntity extends ElectricBlockEntity {
    if(neighbors==null)neighbors=new HashMap<>();
    var own=(GridBlock)getBlockState().getBlock();Set<BlockPos> wanted=new HashSet<>();
    for(Direction dir:Direction.Plane.HORIZONTAL){
-     var q=worldPosition.relative(dir);if(worldPosition.asLong()>=q.asLong()||!level.hasChunkAt(q))continue;
+     var layout=LargeEquipmentAssembly.layout(getBlockState());int ownIndex=own.terminalTowards(getBlockState(),dir);if(ownIndex<0)continue;
+     var edge=layout==null?worldPosition:layout.cell(worldPosition,getBlockState().getValue(GridBlock.HORIZONTAL_FACING),layout.portCell(ownIndex));
+     var adjacent=edge.relative(dir);if(!level.hasChunkAt(adjacent))continue;var q=LargeEquipmentAssembly.master(level,adjacent);if(worldPosition.asLong()>=q.asLong())continue;
      var state=level.getBlockState(q);if(!(state.getBlock() instanceof GridBlock b))continue;
      boolean compatible=kind()==GridKind.MESH?b.kind==GridKind.MESH:b.kind.bus();
      int i=own.terminalTowards(getBlockState(),dir),j=b.terminalTowards(state,dir.getOpposite());if(!compatible||i<0||j<0)continue;
+     var otherLayout=LargeEquipmentAssembly.layout(state);if(otherLayout!=null&&!otherLayout.cell(q,state.getValue(GridBlock.HORIZONTAL_FACING),otherLayout.portCell(j)).equals(adjacent))continue;
      wanted.add(q);var old=neighbors.get(q);if(old!=null&&old.valid(level)&&old.a.getTerminal()==i&&old.b.getTerminal()==j)continue;
      if(old!=null){old.close();neighbors.remove(q);}var link=NativeLink.create(level,new BlockWireEndpoint(worldPosition,i),new BlockWireEndpoint(q,j),.00005f);if(link!=null)neighbors.put(q,link);
    }
@@ -209,7 +212,8 @@ public final class GridEntity extends ElectricBlockEntity {
  }
  private void cableGap(ServerLevel server){
    var own=getElectricBehaviour();int checked=0;
-   for(var cable:server.getEntitiesOfClass(HangingWireEntity.class,new AABB(worldPosition).inflate(2.5))){
+   AABB bounds=new AABB(worldPosition);for(int i=0;i<kind().terminals;i++){var p=terminal(i);bounds=bounds.minmax(new AABB(p,p));}
+   for(var cable:server.getEntitiesOfClass(HangingWireEntity.class,bounds.inflate(2.5))){
      if(++checked>12)break;
      if(!NativeCableTarget.eligible(cable))continue;
      if(!(cable.getEndpoint1() instanceof BlockWireEndpoint e1)||!(cable.getEndpoint2() instanceof BlockWireEndpoint e2))continue;
@@ -266,7 +270,7 @@ public final class GridEntity extends ElectricBlockEntity {
    if(k==GridKind.FUSE&&getBlockState().getValue(GridBlock.CLOSED)==tripped)
      level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,!tripped),3);
    if(ticks%10==1)weatherWet=level.isRainingAt(worldPosition.above());
-   if(k==GridKind.GROUND&&ticks%10==1){earthQuality=EarthNetwork.at(server,worldPosition.below());groundValid=earthQuality>0;}
+   if(k==GridKind.GROUND&&ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());earthQuality=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));groundValid=earthQuality>0;}
    if(k.switching){
      var state=getBlockState();boolean desired=requested&&!tripped&&!failed;
      int motion=state.getValue(GridBlock.MOTION),speed=k.airSwitch?1:k.breaker()?5:4;
@@ -281,7 +285,10 @@ public final class GridEntity extends ElectricBlockEntity {
      double joules=arcEnergy;arcEnergy=0;
      var facing=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);
      // In a healthy enclosed interrupter the internal arc is not an exposed flash.
-     if(k.airSwitch)ArcEffects.emit(server,worldPosition,MechanismGeometry.tip(worldPosition,facing,motionFrame/(double)MotionProfile.STEPS),MechanismGeometry.jaw(worldPosition,facing),joules,ticks,true);
+     var layout=LargeEquipmentAssembly.layout(getBlockState());
+     if(k.airSwitch&&layout!=null){double f=motionFrame/(double)MotionProfile.STEPS;ArcEffects.emit(server,worldPosition,layout.world(worldPosition,facing,layout.bladeTip(0,f)),layout.world(worldPosition,facing,layout.bladeTip(1,f)),joules,ticks,true);}
+     else if(k.airSwitch)ArcEffects.emit(server,worldPosition,MechanismGeometry.tip(worldPosition,facing,motionFrame/(double)MotionProfile.STEPS),MechanismGeometry.jaw(worldPosition,facing),joules,ticks,true);
+     else if(failed&&layout!=null)ArcEffects.emit(server,worldPosition,terminal(0),terminal(1),joules,ticks,true);
      else if(failed)ArcEffects.emit(server,worldPosition,MechanismGeometry.world(worldPosition,facing,4,8.8,8),MechanismGeometry.world(worldPosition,facing,12,8.8,8),joules,ticks,true);
    }
    if(coronaLoss>0){double joules=coronaLoss;coronaLoss=0;totalLoss=Math.min(1e15,totalLoss+joules);ArcEffects.corona(server,terminal(0),joules,ticks);}
