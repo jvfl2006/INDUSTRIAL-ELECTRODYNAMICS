@@ -57,10 +57,11 @@ final class LeadAcidVisual {
  static void section(GuiGraphics g,Font f,LeadAcidDesign d,int x,int y,int w,int h,int page){
   rect(g,x,y,x+w,y+h,BG);int count=2*d.positivePlates()+1,t=d.thicknessMm(),gap=d.separatorMm();int start=page==0?0:Math.min(count-1,(page-1)*16),end=page==0?count:Math.min(count,start+16);
   double span=(end-start)*t+(end-start-1)*gap,depth=span+25.0,height=d.heightCm()*10.0+60;
-  double sx=page==0?Math.min((w-12)/depth,(h-26)/height):(w-12)/depth,sy=page==0?sx:(h-26)/height;
+  double sx=(w-12)/depth,sy=(h-26)/height;
   int left=x+(int)Math.round((w-depth*sx)/2),right=left+(int)Math.round(depth*sx);
   int bottom=y+h-12,top=bottom-(int)Math.round(height*sy);
   rect(g,left,top,right,bottom,FRAME);rect(g,left+1,top+1,right-1,bottom-1,0xff263842);
+  g.enableScissor(x,y+11,x+w,y+h-11);
   int base=bottom-(int)Math.round(18*sy),plateTop=base-(int)Math.round(d.heightCm()*10*sy);
   int fluid=base-(int)Math.round(d.heightCm()*10*sy*d.fillPercent()/100.0);
   rect(g,left+1,fluid,right-1,bottom-1,ACID);rect(g,left+1,fluid,right-1,fluid+1,0xff8ac6cf);
@@ -71,8 +72,10 @@ final class LeadAcidVisual {
    int rail=plateTop-(i%2==0?3:6);rect(g,a,rail,bb,plateTop,color);
   }
   rect(g,left+2,plateTop-6,right-2,plateTop-5,POS);rect(g,left+2,plateTop-3,right-2,plateTop-2,LEAD);
+  rect(g,x+w-5,y+13,x+w-2,bottom,FRAME);int gauge=bottom-(int)Math.round((bottom-y-13)*d.fillPercent()/100.0);rect(g,x+w-5,gauge,x+w-2,bottom,0xff8ac6cf);
+  g.disableScissor();
   g.drawString(f,"Pb- / PbO2+ / separator",x+3,y+1,FG,false);
-  g.drawString(f,"Fill "+d.fillPercent()+"%",x+3,y+h-10,FG,false);
+  g.drawString(f,"Fill "+d.fillPercent()+"% / X expanded",x+3,y+h-10,FG,false);
  }
  private LeadAcidVisual(){}
 }

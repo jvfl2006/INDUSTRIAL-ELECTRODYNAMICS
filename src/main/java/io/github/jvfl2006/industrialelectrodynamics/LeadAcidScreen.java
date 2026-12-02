@@ -19,7 +19,7 @@ final class LeadAcidScreen extends Screen {
  private final BlockPos pos;private final LeadAcidDesign.Case enclosure;private CompoundTag data;
  private final EditBox[] fields=new EditBox[8];private boolean reversed;private Button apply,polarity;
  private int x,y,ticks,deck,colPage,rowPage,selected=-1;
- private int inspectDeck,inspectCell,platePage;private boolean inspectMode;private final java.util.List<Button> inspectButtons=new java.util.ArrayList<>();private LeadAcidLayout compiledPlan;private LeadAcidLayout.Compiled compiledResult;
+ private int inspectDeck,inspectCell,platePage;private boolean inspectMode,previewSection;private Button previewToggle;private final java.util.List<Button> inspectButtons=new java.util.ArrayList<>();private LeadAcidLayout compiledPlan;private LeadAcidLayout.Compiled compiledResult;
  private LeadAcidLayout.Compiled compiled(LeadAcidLayout l){if(compiledPlan!=l){var c=l.compile(enclosure);compiledPlan=l;compiledResult=c;}return compiledResult;}
  private boolean layoutMode,materialsMode,diagnosticsMode;private Button deposit,withdraw,saveDraft;private LeadAcidLayout plan;private EditBox busbar;private Button tab;private final java.util.List<Button> layoutButtons=new java.util.ArrayList<>();
  private LeadAcidScreen(BlockPos pos,CompoundTag d){super(Component.literal("Lead-acid / design studio"));this.pos=pos;data=d;enclosure=LeadAcidDesign.Case.byId(d.getString("case"));reversed=d.getCompound("design").getBoolean("reversed");plan=LeadAcidNbt.readLayout(d.getCompound("design"),enclosure);}
@@ -38,6 +38,7 @@ final class LeadAcidScreen extends Screen {
   for(var f:fields)f.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;polarity.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   busbar.visible=layoutMode;for(var b:layoutButtons)b.visible=layoutMode;deposit.visible=materialsMode;withdraw.visible=materialsMode;
   for(var b:inspectButtons)b.visible=inspectMode;
+  previewToggle.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   apply.visible=!diagnosticsMode&&!inspectMode;saveDraft.visible=!diagnosticsMode&&!inspectMode;apply.setWidth(layoutMode?74:148);apply.setMessage(Component.literal(layoutMode?"Assemble":"Assemble (empty SOC)"));
   tab.setMessage(Component.literal(inspectMode?"Layout":layoutMode?"Materials":materialsMode?"Metrics":diagnosticsMode?"Plates":"Inspect"));
  }
@@ -49,9 +50,10 @@ final class LeadAcidScreen extends Screen {
   polarity=addRenderableWidget(Button.builder(Component.literal(reversed?"A - / B +":"A + / B -"),b->{reversed=!reversed;b.setMessage(Component.literal(reversed?"A - / B +":"A + / B -"));}).bounds(x+8,y+145,148,18).build());
   apply=addRenderableWidget(Button.builder(Component.literal("Assemble (empty SOC)"),b->{try{var d0=plan();d0.compile(enclosure);LabNetwork.request(pos,true,LeadAcidNbt.write(d0));}catch(IllegalArgumentException ignored){}}).bounds(x+8,y+166,148,20).build());
   tab=addRenderableWidget(Button.builder(Component.literal("Inspect"),b->{if(inspectMode){inspectMode=false;layoutMode=true;}else if(layoutMode){layoutMode=false;materialsMode=true;}else if(materialsMode){materialsMode=false;diagnosticsMode=true;}else if(diagnosticsMode)diagnosticsMode=false;else inspectMode=true;showTab();}).bounds(x+249,y+3,62,18).build());
+  previewToggle=addRenderableWidget(Button.builder(Component.literal(previewSection?"Show top view":"Show plate section"),b->{previewSection=!previewSection;b.setMessage(Component.literal(previewSection?"Show top view":"Show plate section"));}).bounds(x+166,y+177,144,12).build());
   inspectNav("Deck -",8,155,()->{inspectDeck=Math.max(0,inspectDeck-1);});
   inspectNav("Deck +",63,155,()->{var l=plan();inspectDeck=Math.min(compiled(l).grid().decks()-1,inspectDeck+1);});
-  inspectNav("Cell -",8,175,()->selectInspect(-1));inspectNav("Cell +",63,175,()->selectInspect(1));
+  inspectNav("Cell -",8,173,()->selectInspect(-1));inspectNav("Cell +",63,173,()->selectInspect(1));
   inspectNav("All plates",166,155,()->platePage=0);inspectNav("Zoom +",221,155,()->{var d0=plan().design();int count=2*d0.positivePlates()+1;int pages=(count+15)/16;platePage=platePage==0?1:1+platePage%pages;});
   busbar=new EditBox(font,x+8,y+44,72,17,Component.literal("Busbar mm2"));busbar.setMaxLength(5);busbar.setValue(Integer.toString(plan.busbarMm2()));addRenderableWidget(busbar);
   nav("X-", -1,0,0,8,75);nav("X+",1,0,0,46,75);nav("Z-",0,-1,0,8,95);nav("Z+",0,1,0,46,95);nav("Y-",0,0,-1,8,115);nav("Y+",0,0,1,46,115);
@@ -62,7 +64,7 @@ final class LeadAcidScreen extends Screen {
   addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(x+249,y+H-22,62,18).build());updateEditable();showTab();
  }
  private void inspectNav(String text,int bx,int by,Runnable action){inspectButtons.add(addRenderableWidget(Button.builder(Component.literal(text),b->{try{action.run();}catch(IllegalArgumentException ignored){}}).bounds(x+bx,y+by,52,18).build()));}
- private void selectInspect(int delta){var l=plan();var slots=l.slots();inspectCell=Math.max(0,Math.min(slots.length-1,inspectCell+delta));inspectDeck=compiled(l).grid().y(slots[inspectCell]);}
+ private void selectInspect(int delta){platePage=0;var l=plan();var slots=l.slots();inspectCell=Math.max(0,Math.min(slots.length-1,inspectCell+delta));inspectDeck=compiled(l).grid().y(slots[inspectCell]);}
  private void renderInspect(GuiGraphics g){
   try{var l=plan();var c=compiled(l);var d=l.design();var slots=l.slots();inspectCell=Math.min(inspectCell,slots.length-1);inspectDeck=Math.min(inspectDeck,c.grid().decks()-1);
    g.drawString(font,"TOP / deck "+(inspectDeck+1)+" of "+c.grid().decks(),x+8,y+30,FG,false);
@@ -70,9 +72,10 @@ final class LeadAcidScreen extends Screen {
    LeadAcidVisual.overview(g,font,l,c,enclosure,x+8,y+42,146,92,inspectDeck,inspectCell,data.getBoolean("configured"));
    LeadAcidVisual.section(g,font,d,x+164,y+42,146,92,platePage);
    draw(g,"String "+(inspectCell/d.series()+1)+" / series "+(inspectCell%d.series()+1),x+8,y+137,MUTED);
+   draw(g,"Width "+d.widthCm()+" / height "+d.heightCm()+" cm",x+8,y+146,MUTED);
    draw(g,"Pb/PbO2 "+(d.positivePlates()+1)+" / "+d.positivePlates(),x+164,y+137,FG);
    draw(g,"Plate "+d.thicknessMm()+" / gap "+d.separatorMm()+" mm",x+164,y+146,MUTED);
-   draw(g,platePage==0?"All plates / zoom for detail":"Plate group "+platePage,x+166,y+176,MUTED);
+   draw(g,platePage==0?"All plates / zoom for detail":"Plate group "+platePage+" / "+((2*d.positivePlates()+16)/16),x+166,y+176,MUTED);
   }catch(IllegalArgumentException ex){draw(g,"Invalid design: "+ex.getMessage(),x+8,y+45,BAD);}
  }
  private LeadAcidDesign design(){int[] v=new int[8];for(int i=0;i<8;i++){try{v[i]=Integer.parseInt(fields[i].getValue());}catch(NumberFormatException e){throw new IllegalArgumentException("Enter integer values");}}return new LeadAcidDesign(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],reversed);}
@@ -149,7 +152,7 @@ final class LeadAcidScreen extends Screen {
   int px=x+166,py=y+30;g.fill(px,py,px+144,py+66,0xff101a20);
   try{
    var l=plan();var d=l.design();var compiled=compiled(l);var r=compiled.geometry();var p=compiled.profile();
-   LeadAcidVisual.overview(g,font,l,compiled,enclosure,px,py,144,66,0,-1,data.getBoolean("configured"));
+   if(previewSection)LeadAcidVisual.section(g,font,d,px,py,144,66,0);else LeadAcidVisual.overview(g,font,l,compiled,enclosure,px,py,144,66,0,-1,data.getBoolean("configured"));
    draw(g,d.series()+"S "+d.parallel()+"P / "+(d.series()*d.parallel())+" compartments",px,py+70,OK);
    draw(g,n(p.nominalV)+" V | "+n(p.ah)+" Ah",px,py+81,FG);
    draw(g,n(p.nominalWh()/1000)+" kWh nominal",px,py+92,FG);
@@ -161,9 +164,10 @@ final class LeadAcidScreen extends Screen {
   }
   g.fill(x+6,y+190,x+W-6,y+211,0xff162128);
   if(data.getBoolean("configured")){
+   int charge=(int)(Math.max(0,Math.min(1,data.getDouble("soc")))*150);g.fill(x+8,y+211,x+158,y+213,0xff35434b);if(charge>0)g.fill(x+8,y+211,x+8+charge,y+213,OK);
    draw(g,"SOC "+n(data.getDouble("soc")*100)+"% / SOH "+n(data.getDouble("soh")*100)+"%",x+9,y+192,OK);
    draw(g,"V "+measured("voltage")+" / A "+measured("current"),x+166,y+192,FG);
-   draw(g,"Temp "+n(data.getDouble("temperature"))+" C / damage "+n(data.getDouble("damage")*100)+"%",x+9,y+202,FG);
+   draw(g,"Temp "+n(data.getDouble("temperature"))+" C / damage "+n(data.getDouble("damage")*100)+"%",x+9,y+202,data.getDouble("damage")>0||data.getDouble("temperature")>=50?BAD:FG);
    draw(g,"Power "+measured("power")+" W",x+166,y+202,FG);
   }else draw(g,"Unassembled: open circuit, zero stored energy",x+9,y+197,MUTED);
   if(!layoutMode)g.drawString(font,inspectMode?"Cell geometry / telemetry is pack-wide":diagnosticsMode?"No automatic protection":"Zero initial charge / no BMS",x+8,y+220,MUTED,false);

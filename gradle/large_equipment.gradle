@@ -45,6 +45,7 @@ tasks.register('generateLargeEquipment') {
                 }
                 out
             }
+            if(k.battery){assert batteryBoxes(false,false).any{it[6]=="battery_open_case"};assert batteryBoxes(true,false).any{it[6]=="battery_closed_case"};assert batteryBoxes(false,false).count{it[6]=="red"}==1;assert batteryBoxes(false,false).count{it[6]=="black"}==1;assert batteryBoxes(false,true).find{it[6]=="red"}[0]>batteryBoxes(false,false).find{it[6]=="red"}[0]}
             def visualStates=k.battery?[[true,false,''],[true,true,'_sealed_rev'],[false,false,'_open'],[false,true,'_open_rev']]:[[true,false,'']]
             visualStates.each { v ->
             boolean sealed=v[0], reversed=v[1]
@@ -66,10 +67,12 @@ tasks.register('generateLargeEquipment') {
                 def textures=finish?:[particle:ns+':block/atelier/steel']
                 if(!finish)boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
                 def model='large_equipment/'+k.id+'/'+i+suffix
+                if(k.battery)assert elements.every{e->(0..2).every{j->e.from[j]>=0&&e.to[j]<=16&&e.to[j]>e.from[j]}}
                 save("assets/${ns}/models/block/${model}.json",[parent:'minecraft:block/block',textures:textures,elements:elements])
                 if(i>0)directions.eachWithIndex{f,r->def condition=[cell:"${i}",facing:f];if(k.battery){condition.sealed=sealed.toString();condition.reversed=reversed.toString()};multipart<<[when:condition,apply:[model:ns+':block/'+model,y:r*90]]}
             }
             }
+            if(k.battery)assert multipart.size()==(cells-1)*16
             save("assets/${ns}/blockstates/${k.id}_large_section.json",[multipart:multipart])
             if(k.generatedMaster){
                 def states=[:]
@@ -85,6 +88,7 @@ tasks.register('generateLargeEquipment') {
                         states["facing=${f},industrial_large=false"]=[model:ns+':block/'+k.id,y:r*90]
                     }
                 }
+                if(k.battery)assert states.size()==32
                 save("assets/${ns}/blockstates/${k.id}.json",[variants:states])
             }
             if(k.visual||k.resistor||k.battery){
