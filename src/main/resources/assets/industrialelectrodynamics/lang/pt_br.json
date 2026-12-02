@@ -210,5 +210,11 @@
   "block.industrialelectrodynamics.ied_terminal": "Terminal industrial de cobre",
   "block.industrialelectrodynamics.ied_junction": "Conector industrial de quatro vias",
   "item.industrialelectrodynamics.ied_copper_16_bare": "Cabo de cobre nu 16 mm² (recuperado)",
-  "block.industrialelectrodynamics.battery_core_test": "Bancada de teste de baterias (Experimental)"
+  "block.industrialelectrodynamics.battery_core_test": "Bancada de teste de baterias (Experimental)",
+  "block.industrialelectrodynamics.lead_battery_compact": "Carcaça chumbo-ácido / Compacta",
+  "block.industrialelectrodynamics.lead_battery_commercial": "Carcaça chumbo-ácido / Comercial",
+  "block.industrialelectrodynamics.lead_battery_industrial": "Carcaça chumbo-ácido / Industrial",
+  "block.industrialelectrodynamics.lead_battery_stationary": "Carcaça chumbo-ácido / Estacionária",
+  "block.industrialelectrodynamics.lead_battery_high_capacity": "Carcaça chumbo-ácido / Alta capacidade",
+  "block.industrialelectrodynamics.lead_battery_central": "Carcaça chumbo-ácido / Central energética"
 }

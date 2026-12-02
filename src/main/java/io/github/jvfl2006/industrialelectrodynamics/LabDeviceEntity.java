@@ -2,6 +2,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler;
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry;
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics;
+import io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,8 +36,11 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private volatile BatteryReading batteryReading;
     private volatile String batteryFault;
     private int batteryTicks;
+    private LeadAcidDesign leadDesign;
+    private boolean invalidLeadSave;
+    private static BatteryPhysics.State emptyBattery(){return BatteryPhysics.restore(0,1,0,25,0,1,0,0,true);}
     synchronized BatteryPortWire.Pack battery(){
-        if(batteryPack==null)batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.fresh(.5));
+        if(batteryPack==null)batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,kind().leadBattery()?emptyBattery():BatteryPhysics.fresh(.5));
         return batteryPack;
     }
     @Override public synchronized BatteryPortWire.Pack beginBatteryStep(){
@@ -46,6 +50,17 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(pendingBatteryStep==expected)pendingBatteryStep=null;
     }
     public synchronized void configureBattery(CompoundTag t){
+        if(kind().leadBattery()){
+            if(leadDesign!=null||invalidLeadSave)throw new IllegalArgumentException("Case already assembled or damaged");
+            if(pendingBatteryStep!=null)throw new IllegalArgumentException("Electrical solve in progress");
+            var k=LargeEquipmentAssembly.layout(getBlockState());
+            if(k==null||level==null)throw new IllegalArgumentException("Place complete enclosure first");
+            var facing=LargeEquipmentAssembly.facing(getBlockState());
+            for(int j=1;j<k.cells();j++){var q=k.cell(worldPosition,facing,j);if(!level.hasChunkAt(q)||!LargeEquipmentAssembly.owns(level.getBlockState(q),k,facing,j))throw new IllegalArgumentException("Incomplete enclosure");}
+            var d=LeadAcidNbt.read(t);var r=d.calculate(LeadAcidDesign.Case.byId(kind().id));
+            leadDesign=d;batteryPack=new BatteryPortWire.Pack(r.profile(),BatteryPhysics.fresh(0),d.reversed());
+            batteryReading=null;batteryFault=null;solvedSeconds=0;setChanged();return;
+        }
         if(kind()!=LabKind.BATTERY_TEST||!t.getBoolean("commission")||!t.contains("soc")||!t.contains("chemistry"))
             throw new IllegalArgumentException("Battery commissioning requires explicit chemistry and SOC");
         if(pendingBatteryStep!=null)throw new IllegalArgumentException("Electrical solve in progress; retry test commissioning");
@@ -58,10 +73,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(pendingBatteryStep!=expected||battery()!=expected)return false;
         pendingBatteryStep=null;
         try{
-            batteryPack=new BatteryPortWire.Pack(expected.chemistry(),BatteryPhysics.advance(expected.chemistry(),step,v,i,BatteryPhysics.AMBIENT));
+            batteryPack=expected.withState(BatteryPhysics.advance(expected.profile(),step,v,i,BatteryPhysics.AMBIENT));
             batteryReading=new BatteryReading(v,i,step.dt());solvedSeconds+=step.dt();return true;
         }catch(IllegalArgumentException ex){
-            var s=expected.state();batteryPack=new BatteryPortWire.Pack(expected.chemistry(),BatteryPhysics.restore(s.soc(),s.soh(),s.polarization(),s.celsius(),s.cycles(),1,s.heatJ(),s.terminalJ(),true));
+            var s=expected.state();batteryPack=expected.withState(BatteryPhysics.restore(s.soc(),s.soh(),s.polarization(),s.celsius(),s.cycles(),1,s.heatJ(),s.terminalJ(),true));
             batteryReading=null;batteryFault="NUMERICAL FAULT";dirty=true;return false;
         }
     }
@@ -70,11 +85,11 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         synchronized(this){
             if(pendingBatteryStep!=null)return; // do not advance the state between RHS stamp and converged commit
             var b=battery();double elapsed=solvedSeconds;solvedSeconds=0;idle=elapsed<=0;
-            batteryPack=new BatteryPortWire.Pack(b.chemistry(),BatteryPhysics.idle(b.chemistry(),b.state(),Math.max(0,.05-elapsed),BatteryPhysics.AMBIENT));pack=batteryPack;
+            batteryPack=b.withState(BatteryPhysics.idle(b.profile(),b.state(),Math.max(0,.05-elapsed),BatteryPhysics.AMBIENT));pack=batteryPack;
         }
         if(idle){if(++idleTicks>=5)batteryReading=null;}else idleTicks=0;
         ++batteryTicks;setChanged(); // latest accepted state must be persisted even before the next second
-        if(batteryTicks%10==0&&pack.state().celsius()>pack.chemistry().dischargeMaxC){
+        if(batteryTicks%10==0&&pack.state().celsius()>pack.profile().dischargeMaxC){
             var c=worldPosition.getCenter();server.sendParticles(ParticleTypes.SMOKE,c.x,c.y+.5,c.z,2,.15,.1,.15,.01);
         }
     }
@@ -97,7 +112,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     @Override public void buildCircuit(CircuitBuilder b){
         b.setTerminalCount(2);var a=b.terminalNode(0);var z=b.terminalNode(1);var s=settings();
-        if(kind()==LabKind.BATTERY_TEST){b.add(new BatteryPortWire(this,a,z));return;}
+        if(kind().battery()){b.add(new BatteryPortWire(this,a,z));return;}
         if(kind().resistive()){b.add(new ResistorBranch(s.resistance(),a,z));return;}
         switch(kind()){
             case CAPACITOR -> {reactiveWire=new Reactive(Kind.CAPACITOR,s,a,z);b.add(reactiveWire);}
@@ -109,7 +124,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public void electricalTick(){if(dirty){dirty=false;setChanged();}}
     @Override public void tick(){
         super.tick();
-        if(kind()==LabKind.BATTERY_TEST){if(level instanceof ServerLevel server)batteryTick(server);return;}
+        if(kind().battery()){if(level instanceof ServerLevel server)batteryTick(server);return;}
         if(!kind().resistive()||!(level instanceof ServerLevel server))return;
         ResistorPhysics.State state;boolean idle;
         synchronized(this){
@@ -148,17 +163,27 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     @Override protected void read(CompoundTag t,boolean clientPacket){
         super.read(t,clientPacket);
-        if(kind()==LabKind.BATTERY_TEST&&t.contains("IEDBattery")){
+        if(kind().battery()&&t.contains("IEDBattery")){
             var n=t.getCompound("IEDBattery");
             try{
+                if(kind().leadBattery()&&!n.contains("design",10)){
+                    synchronized(this){leadDesign=null;invalidLeadSave=n.getBoolean("invalidLeadSave");pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,emptyBattery());batteryReading=null;batteryFault=invalidLeadSave?"INVALID SAVE":null;}
+                    return;
+                }
                 for(String key:new String[]{"soc","soh","polarization","temperature","cycles","damage","heatJ","terminalJ"})
                     if(!n.contains(key,99)||!Double.isFinite(n.getDouble(key)))throw new IllegalArgumentException("Invalid battery save field: "+key);
                 var p=BatteryChemistry.valueOf(n.getString("chemistry"));
                 var s=BatteryPhysics.restore(n.getDouble("soc"),n.getDouble("soh"),n.getDouble("polarization"),n.getDouble("temperature"),
                     n.getDouble("cycles"),n.getDouble("damage"),n.getDouble("heatJ"),n.getDouble("terminalJ"),n.getBoolean("failed"));
-                synchronized(this){batteryPack=new BatteryPortWire.Pack(p,s);pendingBatteryStep=null;batteryReading=null;batteryFault=n.getString("fault");}
+                synchronized(this){
+                    if(kind().leadBattery()){
+                        var d=LeadAcidNbt.read(n.getCompound("design"));var r=d.calculate(LeadAcidDesign.Case.byId(kind().id));
+                        leadDesign=d;invalidLeadSave=false;batteryPack=new BatteryPortWire.Pack(r.profile(),s,d.reversed());
+                    }else batteryPack=new BatteryPortWire.Pack(p,s);
+                    pendingBatteryStep=null;batteryReading=null;batteryFault=n.getString("fault");
+                }
             }catch(IllegalArgumentException e){
-                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";}
+                synchronized(this){pendingBatteryStep=null;batteryPack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true));batteryFault="INVALID SAVE";if(kind().leadBattery()){leadDesign=null;invalidLeadSave=true;}}
             }
         }
         if(t.contains("IEDDevice")){
@@ -179,12 +204,12 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     @Override protected void write(CompoundTag t,boolean clientPacket){
         super.write(t,clientPacket);
-        if(kind()==LabKind.BATTERY_TEST){
+        if(kind().battery()){
             var b=battery();var s=b.state();var n=new CompoundTag();
             n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
             n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());
             n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());
-            n.putString("fault",batteryFault==null?"":batteryFault);t.put("IEDBattery",n);return;
+            n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadDesign!=null)n.put("design",LeadAcidNbt.write(leadDesign));n.putBoolean("invalidLeadSave",invalidLeadSave);}t.put("IEDBattery",n);return;
         }
         var s=settings();var n=new CompoundTag();
         var h=savedHistory();
@@ -194,7 +219,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         n.putDouble("reactiveVoltage",h.voltage());n.putDouble("reactiveCurrent",h.current());t.put("IEDDevice",n);
     }
     public CompoundTag panelData(){
-        if(kind()==LabKind.BATTERY_TEST)return batteryPanel();
+        if(kind().battery())return batteryPanel();
         var t=new CompoundTag();var s=settings();var k=kind();
         t.putString("kind",k.id);t.putDouble("value",s.value());t.putDouble("resistance",s.resistance());
         var h=savedHistory();
@@ -218,9 +243,9 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         }
         return t;
     }
-    private CompoundTag batteryPanel(){
-        var b=battery();var p=b.chemistry();var s=b.state();var m=batteryReading;var t=new CompoundTag();
-        t.putString("kind","battery_core_test");t.putString("chemistry",p.name());t.putString("reference",p.reference);
+    private synchronized CompoundTag batteryPanel(){
+        var b=battery();var p=b.profile();var s=b.state();var m=batteryReading;var t=new CompoundTag();
+        t.putString("kind","battery_core_test");t.putString("chemistry",p.chemistry.name());t.putString("reference",p.reference);
         t.putDouble("soc",s.soc());t.putDouble("soh",s.soh());t.putDouble("ocv",p.voltage(s.soc()));t.putDouble("polarization",s.polarization());
         t.putDouble("capacity",p.ah*s.soh());t.putDouble("remainingAh",p.ah*s.soh()*s.soc());t.putDouble("nominalV",p.nominalV);
         t.putDouble("resistance",p.resistance(s.soc(),s.celsius(),s.soh()));t.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p,s));
@@ -230,6 +255,12 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         t.putBoolean("failed",s.failed());t.putString("fault",batteryFault==null?"":batteryFault);t.putBoolean("measured",m!=null);
         if(m!=null){t.putDouble("voltage",m.voltage());t.putDouble("current",m.discharge());t.putDouble("power",m.voltage()*m.discharge());t.putDouble("dt",m.dt());}
         t.putString("state",s.failed()?"FAILED":m==null||Math.abs(m.discharge())<.001?"IDLE":m.discharge()>0?"DISCHARGE":"CHARGE");
+        if(kind().leadBattery()){
+            t.putString("kind","lead_battery");t.putString("case",kind().id);
+            t.putBoolean("configured",leadDesign!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);
+            t.put("design",LeadAcidNbt.write(leadDesign==null?LeadAcidDesign.defaults():leadDesign));
+            if(leadDesign==null){t.putString("state",invalidLeadSave?"INVALID SAVE":"EMPTY");t.putBoolean("measured",false);}
+        }
         return t;
     }
     private void sample(SignalSampler sampler,double v,double i,double dt){

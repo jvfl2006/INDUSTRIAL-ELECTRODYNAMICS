@@ -2,6 +2,12 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 public enum LabKind {
     BATTERY_TEST("battery_core_test",0,0.01),
+    LEAD_COMPACT("lead_battery_compact",0,0.01),
+    LEAD_COMMERCIAL("lead_battery_commercial",0,0.01),
+    LEAD_INDUSTRIAL("lead_battery_industrial",0,0.01),
+    LEAD_STATIONARY("lead_battery_stationary",0,0.01),
+    LEAD_HIGH_CAPACITY("lead_battery_high_capacity",0,0.01),
+    LEAD_CENTRAL("lead_battery_central",0,0.01),
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
     MULTIMETER("multimeter", 0, 10_000_000),
@@ -19,6 +25,8 @@ public enum LabKind {
         this.id=id; this.defaultValue=value; this.defaultResistance=resistance;this.resistor=null;
     }
     LabKind(String id,ResistorPhysics.Profile p){this.id=id;this.defaultValue=0;this.defaultResistance=p.defaultOhms();this.resistor=p;}
+    public boolean leadBattery(){return id.startsWith("lead_battery_");}
+    public boolean battery(){return this==BATTERY_TEST||leadBattery();}
     public boolean resistive(){return resistor!=null;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
 }

@@ -45,7 +45,7 @@ tasks.register('generateLargeEquipment') {
                 }
                 save("assets/${ns}/blockstates/${k.id}.json",[variants:states])
             }
-            if(k.visual||k.resistor){
+            if(k.visual||k.resistor||k.battery){
                 def scale=14d/(16d*Math.max(k.w,Math.max(k.h,k.d)))
                 def shift=[(16d-k.w*16d*scale)/2d,1d,(16d-k.d*16d*scale)/2d]
                 def textures=finish?:[particle:ns+':block/atelier/steel']
@@ -65,7 +65,7 @@ tasks.register('generateLargeEquipment') {
                 if(k.generatedMaster){
                     save("assets/${ns}/models/block/${k.id}.json",itemModel)
                     save("assets/${ns}/models/item/${k.id}.json",[parent:ns+':block/large_equipment/'+k.id+'/inventory'])
-                    save("data/${ns}/loot_tables/blocks/${k.id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+k.id]],conditions:[[condition:'minecraft:survives_explosion']]+(k.resistor?[[condition:'minecraft:block_state_property',block:ns+':'+k.id,properties:[failed:'false']]]:[])]]])
+                    save("data/${ns}/loot_tables/blocks/${k.id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+k.id]+(k.battery?[functions:[[function:'minecraft:copy_nbt',source:'block_entity',ops:[[source:'IEDBattery',target:'BlockEntityTag.IEDBattery',op:'replace']]]]]:[:])],conditions:[[condition:'minecraft:survives_explosion']]+(k.resistor?[[condition:'minecraft:block_state_property',block:ns+':'+k.id,properties:[failed:'false']]]:[])]]])
                 }
             }
         }

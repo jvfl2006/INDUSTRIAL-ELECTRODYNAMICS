@@ -305,5 +305,11 @@
   "block.industrialelectrodynamics.resistor_braking_large_section": "Braking Resistor",
   "block.industrialelectrodynamics.resistor_bank_module": "Load Bank Module",
   "block.industrialelectrodynamics.resistor_bank_module_large_section": "Load Bank Module",
-  "block.industrialelectrodynamics.battery_core_test": "Battery Core Test (Experimental)"
+  "block.industrialelectrodynamics.battery_core_test": "Battery Core Test (Experimental)",
+  "block.industrialelectrodynamics.lead_battery_compact": "Lead-acid enclosure / Compact",
+  "block.industrialelectrodynamics.lead_battery_commercial": "Lead-acid enclosure / Commercial",
+  "block.industrialelectrodynamics.lead_battery_industrial": "Lead-acid enclosure / Industrial",
+  "block.industrialelectrodynamics.lead_battery_stationary": "Lead-acid enclosure / Stationary",
+  "block.industrialelectrodynamics.lead_battery_high_capacity": "Lead-acid enclosure / High capacity",
+  "block.industrialelectrodynamics.lead_battery_central": "Lead-acid enclosure / Energy central"
 }

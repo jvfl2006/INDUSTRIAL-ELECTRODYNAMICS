@@ -50,6 +50,6 @@ class LargeEquipmentSection extends Block implements IElectric {
  @Override public InteractionResult onWrenched(BlockState s,UseOnContext c){return InteractionResult.FAIL;}
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player pl,InteractionHand h,BlockHitResult hit){
   if(!valid(l,p,s))return InteractionResult.PASS;var q=master(p,s);var state=l.getBlockState(q);
-  if(state.getBlock() instanceof GridBlock g)return g.use(state,l,q,pl,h,hit);if(state.getBlock() instanceof ResistorBlock r)return r.use(state,l,q,pl,h,hit);return InteractionResult.PASS;
+  if(state.getBlock() instanceof GridBlock g)return g.use(state,l,q,pl,h,hit);if(state.getBlock() instanceof ResistorBlock r)return r.use(state,l,q,pl,h,hit);if(state.getBlock() instanceof BatteryCaseBlock b)return b.use(state,l,q,pl,h,hit);return InteractionResult.PASS;
  }
 }
