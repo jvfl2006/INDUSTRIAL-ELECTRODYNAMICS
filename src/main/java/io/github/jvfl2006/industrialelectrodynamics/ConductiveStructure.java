@@ -5,7 +5,7 @@ import java.util.*;
 /** Bounded connected-component snapshot of tagged solid metal. This is a game
  * connectivity classification, NOT a conductive MNA branch or real soil model.
  * No chunk loads, no traversal through insulating or unknown blocks.
- * A grounded component requires an existing active IED grounding electrode.
+ * A grounded component may contact qualified natural terrain or an active IED electrode.
  * Cache belongs to one search and is discarded before the next search. */
 final class ConductiveStructure {
  enum Return { FLOATING, EARTH_LINK, UNKNOWN }
@@ -32,7 +32,7 @@ final class ConductiveStructure {
    seen.add(start.immutable());open.add(start.immutable());boolean earth=false,truncated=false;
    while(!open.isEmpty()){
     if(budget--<=0){truncated=true;break;}var p=open.remove();
-    if(level.getBlockEntity(p) instanceof GridEntity g&&g.groundedElectrode()){earth=true;break;}
+    if(EarthNetwork.metal(level,p)>0||level.getBlockEntity(p) instanceof GridEntity g&&g.groundedElectrode()){earth=true;break;}
     for(Direction d:Direction.values()){
      var q=p.relative(d);if(!level.hasChunkAt(q)){truncated=true;continue;}
      if(level.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode()&&MetalNetworkBridge.touches(level,p,org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(level,q,0))){earth=true;break;}

@@ -9,19 +9,19 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 /** Functional diagnostic panel; final visual treatment is deliberately deferred. */
 final class TeslaScreen extends Screen {
- private static final int W=350,H=298;
+ private static final int W=350,H=324;
  private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private EditBox p,s,trim,power;private Button apply,toggle,reset;
  TeslaScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics.tesla_controller"));pos=p;data=d;}
  static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new TeslaScreen(m.pos(),m.data()));else if(mc.screen instanceof TeslaScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.refresh();}}
  @Override public boolean isPauseScreen(){return false;}
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
- private EditBox edit(int a,double v){var e=new EditBox(font,x+a,y+230,69,18,Component.empty());e.setValue(Double.toString(v));e.setMaxLength(10);return addRenderableWidget(e);}
+ private EditBox edit(int a,double v){var e=new EditBox(font,x+a,y+256,69,18,Component.empty());e.setValue(Double.toString(v));e.setMaxLength(10);return addRenderableWidget(e);}
  @Override protected void init(){
   x=(width-W)/2;y=(height-H)/2;p=edit(12,data.getInt("p"));s=edit(87,data.getInt("s"));trim=edit(162,data.getDouble("trim"));power=edit(237,data.getDouble("power")*100);
-  apply=addRenderableWidget(Button.builder(Component.literal("Apply"),b->send(false,true)).bounds(x+12,y+265,66,20).build());
-  toggle=addRenderableWidget(Button.builder(Component.literal("Enable"),b->send(!data.getBoolean("enabled"),false)).bounds(x+82,y+265,80,20).build());
-  reset=addRenderableWidget(Button.builder(Component.literal("Reset fault"),b->{var n=new CompoundTag();n.putBoolean("reset",true);LabNetwork.request(pos,true,n);}).bounds(x+166,y+265,80,20).build());
-  addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+250,y+265,58,20).build());refresh();
+  apply=addRenderableWidget(Button.builder(Component.literal("Apply"),b->send(false,true)).bounds(x+12,y+291,66,20).build());
+  toggle=addRenderableWidget(Button.builder(Component.literal("Enable"),b->send(!data.getBoolean("enabled"),false)).bounds(x+82,y+291,80,20).build());
+  reset=addRenderableWidget(Button.builder(Component.literal("Reset fault"),b->{var n=new CompoundTag();n.putBoolean("reset",true);LabNetwork.request(pos,true,n);}).bounds(x+166,y+291,80,20).build());
+  addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+250,y+291,58,20).build());refresh();
  }
  private void refresh(){if(apply==null)return;boolean edit=data.getBoolean("editable"),running=data.getBoolean("enabled"),cool=data.getDouble("stored")<=.001,fault=!"NONE".equals(data.getString("fault"));boolean can=edit&&!running&&cool;
   p.setEditable(can);s.setEditable(can);trim.setEditable(can);power.setEditable(can);apply.active=can;toggle.active=edit&&(running||data.getBoolean("formed")&&!fault);toggle.setMessage(Component.literal(running?"Disable":"Enable"));reset.active=edit&&fault;
@@ -42,10 +42,12 @@ final class TeslaScreen extends Screen {
   g.fill(x+12,y+126,x+338,y+133,0xff101e23);g.fill(x+12,y+126,x+12+(int)(326*Math.max(0,Math.min(1,data.getDouble("amplitude")))),y+133,green);
   t(g,"RF amplitude "+String.format(Locale.ROOT,"%.1f%%",data.getDouble("amplitude")*100)+" | "+data.getString("arcMode")+" | Reach "+f("reach")+" b",12,139,muted);
   t(g,"Target "+f("distance")+" b | Return "+data.getString("targetReturn")+" | "+f("discharge")+" J/tick",12,152,muted);
-  t(g,"RF allocated "+f("arcAvg")+" W | Internal loss "+f("lossAvg")+" W",12,165,muted);
+  t(g,"RF allocated "+f("arcAvg")+" W | Total loss "+f("lossAvg")+" W",12,165,muted);
   t(g,"Emitted "+f("emittedW")+" W (20 ticks) | dE/dt "+f("reserveAvg")+" W",12,178,muted);
   t(g,"Solver energy residual "+f("residual")+" W | 1 s window",12,191,muted);
   t(g,"Field index "+f("field")+" | Ion "+String.format(Locale.ROOT,"%.0f%%",100*data.getDouble("ion"))+" | "+data.getString("channelMode"),12,204,muted);
-  t(g,"Primary",12,218,muted);t(g,"Secondary",87,218,muted);t(g,"Trim",162,218,muted);t(g,"Power %",237,218,muted);super.render(g,mx,my,partial);
+  t(g,"Internal "+f("internalAvg")+" W | External "+f("externalAvg")+" W",12,217,muted);
+  t(g,"Input command "+f("commandW")+" W",12,230,muted);
+  t(g,"Primary",12,244,muted);t(g,"Secondary",87,244,muted);t(g,"Trim",162,244,muted);t(g,"Power %",237,244,muted);super.render(g,mx,my,partial);
  }
 }

@@ -23,6 +23,6 @@ public record TeslaDesign(int radius,int secondarySections,int primaryTurns,int 
  public double tuning(){return Math.max(.1,Math.min(10,trim*ratio()/4));}
  public TeslaController.Config config(double powerFraction){
   if(!Double.isFinite(powerFraction)||powerFraction<.05||powerFraction>1)throw new IllegalArgumentException("Power must be 5-100%");
-  return new TeslaController.Config(new TeslaResonator.Settings(capacityJ(),.90,tuning(),.15,.5),ratingW()*powerFraction,5,capacityJ()*3);
+  return new TeslaController.Config(new TeslaResonator.Settings(capacityJ(),.90,tuning(),.15,2),ratingW()*powerFraction,10,capacityJ()*6);
  }
 }

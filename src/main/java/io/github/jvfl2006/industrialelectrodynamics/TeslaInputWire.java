@@ -16,7 +16,7 @@ final class TeslaInputWire extends MonitoredResistance implements IOuterHook {
  synchronized double drainDischargeJ(){double j=availableDischargeJ;availableDischargeJ=0;return j;}
  @Override public void preSolve(){
   if(getNetwork()==null)return;double dt=getNetwork().getDeltaTime();if(!Double.isFinite(dt)||dt<=0)return;
-  double desired=1/controller.resistance(measured?Math.sqrt(voltageSquare):0);
+  double desired=1/controller.resistance(measured?Math.sqrt(voltageSquare):0,demandW);
   // Immediate turn-off, controlled conductance ramp on startup or loading.
   commandG=desired<commandG?desired:commandG+(desired-commandG)*(-Math.expm1(-dt/.05));
   double r=1/commandG;if(r!=getResistance())setResistance(r);
