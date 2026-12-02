@@ -15,5 +15,11 @@ class UniversalArcTest {
   var far=new ArcPhysics.Gap(145e3,5,false,false,1);for(int i=0;i<20;i++)c.sample(5000,10,.001,far);assertFalse(c.active());
   c.strike();for(int i=0;i<20;i++)c.sample(0,0,.001,near);assertFalse(c.active());
  }
+ @Test void sharedAirBreakdownAndWetness(){
+  var dry=new ArcPhysics.Gap(36e3,1,false,false,1);
+  var wet=new ArcPhysics.Gap(550e3,1,true,false,1);
+  assertFalse(ArcPhysics.canStrike(75000,dry));assertTrue(ArcPhysics.canStrike(75000,wet));
+  assertEquals(ArcPhysics.canStrike(75000,wet),GridProtection.flashover(75000,36e3,1,true));
+ }
  @Test void geometry(){assertEquals(.001,SwitchArcGeometry.gap(7,1,true));assertEquals(7*(1-Math.cos(Math.toRadians(65))),SwitchArcGeometry.gap(7,0,true),1e-10);}
 }

@@ -16,7 +16,7 @@ class HighVoltageEngineTest {
   assertTrue(Double.isInfinite(DischargeRanking.score(1,0,1)));assertTrue(Double.isInfinite(DischargeRanking.score(Double.NaN,1,1)));
  }
  @Test void insulationUsesSharedBreakdown(){
-  for(double v:new double[]{0,50,100,200})for(boolean wet:new boolean[]{false,true}){
+  for(double v:new double[]{0,50000,100000,200000})for(boolean wet:new boolean[]{false,true}){
    var g=new ArcPhysics.Gap(100,1,wet,false,1);assertEquals(ArcPhysics.canStrike(v,g),GridProtection.flashover(v,100,1,wet));}
  }
 }

@@ -32,7 +32,7 @@ public final class GridProtection {
    double ratio=Math.abs(v)/(insulation*(rain?.72:1));if(!Double.isFinite(ratio)||ratio<=.78)return OPEN_R;
    return Math.max(2000,Math.min(OPEN_R,2e7/Math.pow(Math.max(.02,ratio-.78),2)));
  }
- public static boolean flashover(double v,double insulation,double blocks,boolean wet){return DischargeDynamics.canStrike(v,DischargeDynamics.inception(insulation,blocks,wet,1));}
+ public static boolean flashover(double v,double insulation,double blocks,boolean wet){return DischargeDynamics.canStrike(v,DischargeDynamics.airInception(blocks,wet,1));}
  /** Fictional game damage scale, intentionally not calibrated to human injury thresholds. */
  public static float gameDamage(double joules,boolean protectedContact){
    if(!Double.isFinite(joules)||joules<=0)return 0;
