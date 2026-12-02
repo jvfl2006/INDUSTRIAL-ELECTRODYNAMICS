@@ -1,0 +1,14 @@
+{
+  "resistancePerItem": 0.0021550000000000002,
+  "itemsPerMeter": 0.5,
+  "maximumLength": 32,
+  "thermalMass": 110.38719999999999,
+  "maximumCurrent": 76,
+  "texture": "powergrid:textures/special/copper_wire.png",
+  "horizontalCoefficient": 1.02,
+  "verticalCoefficient": 1.15,
+  "wireThickness": 0.075,
+  "colorable": false,
+  "cord": false,
+  "insulated": false
+}

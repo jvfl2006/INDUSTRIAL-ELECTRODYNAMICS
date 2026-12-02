@@ -97,10 +97,14 @@ public final class IndustrialCableRuntime {
         if(cable.level().isClientSide||!cable.isAlive())return;
         CableProfile profile=profile(cable);
         if(profile==null)return;
-        if(!failed(cable)&&io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature())){
+        if(profile==CableProfile.IED_COPPER_16_INSULATED&&(failed(cable)||io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature()))){
+            // Distinct bare item identity persists across drops, cuts and reinstallation.
+            // Same section and resistance; no replacement of the installed graph edge.
+            var bare=LabRegistry.GRID_ITEMS.get(CableProfile.IED_COPPER_16_BARE.id).get();
+            cable.setItem(bare,cable.getWireCount());
             cable.getPersistentData().putBoolean(FAILED,true);
-            // PG already sends its additional NBT to tracking clients and on spawn.
             cable.sendExtraData();
+            profile=CableProfile.IED_COPPER_16_BARE;
         }
         if(!(cable instanceof WireEntity entity))return;
         var wire=entity.getWire();
