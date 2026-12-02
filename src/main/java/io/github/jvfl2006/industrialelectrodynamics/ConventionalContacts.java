@@ -111,7 +111,7 @@ public final class ConventionalContacts {
   }
  }
  private static void cable(ServerLevel l,World w,WireEntity wire){
-   if(!wire.isAlive()||wire.isInsulated())return;
+   if(!wire.isAlive()||wire.isInsulated()||!DischargeConductors.supported(wire))return;
    var segments=DischargeConductors.segments(wire);if(segments.isEmpty())return;
    int checked=0;for(var entity:l.getEntitiesOfClass(LivingEntity.class,wire.getBoundingBox().inflate(.15),EntityArcTarget::eligible)){
     if(++checked>32)break;var box=entity.getBoundingBox().inflate(.12);

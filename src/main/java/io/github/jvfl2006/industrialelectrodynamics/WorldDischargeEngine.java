@@ -61,7 +61,8 @@ public final class WorldDischargeEngine {
   if(t.kind()==DischargeTargetResolver.Kind.TERMINAL){
    dest=new BlockWireEndpoint(t.block(),t.terminal());
    // The same switch already owns its internal arc; never duplicate that branch.
-   if(dest.getPos().equals(origin.endpoint().getPos()))return null;
+   if(dest.equals(origin.endpoint()))return null;
+   if(dest.getPos().equals(origin.endpoint().getPos())&&l.getBlockEntity(dest.getPos()) instanceof GridEntity g&&g.gridKind().airSwitch)return null;
   }else if(t.kind()==DischargeTargetResolver.Kind.CABLE){
    if(t.entityId()==key.wire()||!(l.getEntity(t.entityId()) instanceof WireEntity w))return null;
    dest=DischargeConductors.endpoint(l,w,t.point());if(dest==null)return null;

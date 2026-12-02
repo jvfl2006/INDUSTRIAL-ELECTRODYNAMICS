@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import org.patryk3211.powergrid.electricity.wire.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile;
-final class DischargeConductors {
+public final class DischargeConductors {
  private DischargeConductors(){}
  static List<Vec3> points(ServerLevel l,BlockWireEndpoint ep){
   if(!ep.isValid(l))return List.of();var p=ep.getPos();var s=l.getBlockState(p);var pos=IElectric.getTerminalPos(l,p,ep.getTerminal());
@@ -20,6 +20,11 @@ final class DischargeConductors {
  }
  record Segment(Vec3 a,Vec3 b){}
  static Vec3 closest(Vec3 a,Vec3 b,Vec3 p){var d=b.subtract(a);return a.add(d.scale(d.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,p.subtract(a).dot(d)/d.lengthSqr()))));}
+ public static boolean supported(WireEntity w){
+  return (w instanceof HangingWireEntity||w instanceof BlockWireEntity)
+   &&(w.getEndpoint1()==null||w.getEndpoint1() instanceof BlockWireEndpoint)
+   &&(w.getEndpoint2()==null||w.getEndpoint2() instanceof BlockWireEndpoint);
+ }
  static List<Segment> segments(WireEntity w){
   if(!w.isAlive()||w.isInsulated())return List.of();List<Segment> result=new ArrayList<>();
   if(w instanceof HangingWireEntity h&&h.terminalPos1!=null&&h.terminalPos2!=null){

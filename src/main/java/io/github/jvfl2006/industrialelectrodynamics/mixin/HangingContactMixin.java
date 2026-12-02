@@ -10,6 +10,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class HangingContactMixin {
  @ModifyVariable(method="wireTouching",at=@At("HEAD"),argsOnly=true,ordinal=0,remap=false)
  private static List<LivingEntity> ied$contacts(List<LivingEntity> entities,WireEntity wire,List<LivingEntity> original){
-  return wire instanceof HangingWireEntity||wire instanceof BlockWireEntity?List.of():entities;
+  return io.github.jvfl2006.industrialelectrodynamics.DischargeConductors.supported(wire)?List.of():entities;
  }
 }
