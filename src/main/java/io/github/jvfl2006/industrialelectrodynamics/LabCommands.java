@@ -35,6 +35,11 @@ public final class LabCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("ied")
             .requires(s -> s.hasPermission(2))
+            .then(Commands.literal("cables").executes(c->{
+                for(String line:IndustrialCableRuntime.report(c.getSource().getLevel(),c.getSource().getPosition()))
+                    c.getSource().sendSuccess(()->Component.literal(line),false);
+                return 1;
+            }))
             .then(Commands.literal("contacts").executes(c->{c.getSource().sendSuccess(()->Component.literal(ConventionalContacts.report(c.getSource().getLevel())),false);return 1;}))
             .then(Commands.literal("hv").then(Commands.literal("status").executes(c->{var l=c.getSource().getLevel();c.getSource().sendSuccess(()->Component.literal(HighVoltageWorld.report(l)),false);return 1;})))
             .then(Commands.literal("material").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->{

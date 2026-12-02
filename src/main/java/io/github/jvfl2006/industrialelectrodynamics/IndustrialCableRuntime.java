@@ -37,6 +37,27 @@ public final class IndustrialCableRuntime {
         var m=LOADED.get(l);if(m==null)return;
         for(var cable:m.values())update(cable);
     }
+    /** Read-only diagnostics for the in-world acceptance test. */
+    static java.util.List<String> report(ServerLevel level,Vec3 origin){
+        var map=LOADED.get(level);
+        if(map==null)return List.of("No loaded IED cables.");
+        var nearby=map.values().stream().filter(w->w.isAlive()&&w.getWireEntry()!=null&&profile(w)!=null)
+            .filter(w->w.position().distanceToSqr(origin)<=128*128)
+            .sorted(Comparator.comparingDouble(w->w.position().distanceToSqr(origin))).limit(8).toList();
+        if(nearby.isEmpty())return List.of("No IED cable midpoints within 128 blocks.");
+        var lines=new ArrayList<String>();
+        for(var cable:nearby){
+            var p=profile(cable);var wire=cable instanceof WireEntity entity?entity.getWire():null;
+            double expected=resistance(cable,p);
+            String solved=wire==null?"disconnected":!wire.isConverged()?"not converged":
+                String.format(Locale.ROOT,"I=%+.4f A | drop=%+.5f V | P=%.5f W",wire.current(),wire.potentialDifference(),wire.current()*wire.current()*wire.getResistance());
+            lines.add(String.format(Locale.ROOT,"%s #%d | %.3f m | %.2f C | model R=%.7f ohm | solver R=%s | %s | %s",
+                p.id,cable.getId(),length(cable,p),cable.getTemperature(),expected,
+                wire==null?"n/a":String.format(Locale.ROOT,"%.7f",wire.getResistance()),
+                p.insulated?(failed(cable)?"insulation FAILED":"insulated"):"bare",solved));
+        }
+        return lines;
+    }
     private static final String FAILED="ied_cable_insulation_failed";
     private IndustrialCableRuntime(){}
     public static CableProfile profile(BaseWireEntity cable){
