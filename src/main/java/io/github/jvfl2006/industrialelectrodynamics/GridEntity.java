@@ -92,11 +92,13 @@ public final class GridEntity extends ElectricBlockEntity {
       var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.add(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
    } else b.add(new MainBranch((k.switching&&!k.pilot())||k==GridKind.ARRESTER||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
    if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
+      if(k==GridKind.GROUND||k==GridKind.MESH){
       contacts=new ContactSlot[CONTACT_SLOTS];
       for(int n=0;n<CONTACT_SLOTS;n++){
        var state=new ContactSlot();contacts[n]=state;var body=b.addInternalNode();var suit=b.addInternalNode();
        for(int j=0;j<k.terminals;j++){b.add(new TouchBranch(state,b.terminalNode(j),body,1<<j,false,false));b.add(new TouchBranch(state,b.terminalNode(j),suit,1<<j,false,true));}
        b.add(new TouchBranch(state,body,null,0,true,false));b.add(new TouchBranch(state,suit,null,0,true,true));
+      }
       }
       for(int j=0;j<k.terminals;j++)if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));
    }

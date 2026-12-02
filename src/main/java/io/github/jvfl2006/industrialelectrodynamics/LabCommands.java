@@ -35,6 +35,7 @@ public final class LabCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("ied")
             .requires(s -> s.hasPermission(2))
+            .then(Commands.literal("contacts").executes(c->{c.getSource().sendSuccess(()->Component.literal(ConventionalContacts.report(c.getSource().getLevel())),false);return 1;}))
             .then(Commands.literal("hv").then(Commands.literal("status").executes(c->{var l=c.getSource().getLevel();c.getSource().sendSuccess(()->Component.literal(HighVoltageWorld.report(l)),false);return 1;})))
             .then(Commands.literal("material").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->{
                 var l=c.getSource().getLevel();var p=BlockPosArgument.getLoadedBlockPos(c,"pos");var s=l.getBlockState(p);
@@ -54,6 +55,8 @@ public final class LabCommands {
                     .then(Commands.argument("resistance", DoubleArgumentType.doubleArg(0.001, 1000))
                     .then(Commands.argument("trip_amps", DoubleArgumentType.doubleArg(0.01, 10000))
                     .executes(c -> configure(c, new SourceSettings(true, 0, d(c,"rms"), d(c,"hz"), d(c,"phase"), d(c,"resistance"), d(c,"trip_amps"))))))))))
+                .then(Commands.literal("grounded").executes(c->{creative(c);var s=source(c);s.earthReference(true);c.getSource().sendSuccess(s::report,false);return 1;}))
+                .then(Commands.literal("floating").executes(c->{creative(c);var s=source(c);s.earthReference(false);c.getSource().sendSuccess(s::report,false);return 1;}))
                 .then(Commands.literal("off").executes(c -> toggle(c, false)))
                 .then(Commands.literal("on").executes(c -> toggle(c, true)))
                 .then(Commands.literal("status").executes(c -> {

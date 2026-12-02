@@ -16,6 +16,9 @@ import org.patryk3211.powergrid.electricity.sim.node.ProvidedVoltageSourceCoupli
 public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private volatile SourceSettings settings = SourceSettings.DEFAULT;
     private volatile boolean tripped;
+    private volatile boolean earthReference = true;
+    private volatile double earthQuality;
+    public void earthReference(boolean value){earthReference=value;setChanged();}
     private boolean savedTrip;
     private volatile double actualStep;
     private volatile String state = "OFF";
@@ -28,6 +31,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     @Override public void buildCircuit(CircuitBuilder builder) {
         builder.setTerminalCount(2);
         builder.add(new LabCoupling(builder.terminalNode(0), builder.terminalNode(1)));
+        builder.add(new EarthReference(builder.terminalNode(1)));
     }
     @Override public boolean isNoisy() { return false; }
 
@@ -41,6 +45,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     public void setEnabled(boolean enabled) { configure(settings.withEnabled(enabled)); }
 
     @Override public void electricalTick() {
+        if(level instanceof net.minecraft.server.level.ServerLevel l)earthQuality=EarthNetwork.at(l,worldPosition.below());
         if (savedTrip != tripped) {
             savedTrip = tripped;
             setChanged();
@@ -52,6 +57,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         if (tag.contains("IEDSource")) {
             CompoundTag cfg = tag.getCompound("IEDSource");
             try {
+                earthReference=!cfg.contains("EarthReference")||cfg.getBoolean("EarthReference");
                 settings = new SourceSettings(cfg.getBoolean("Enabled"), cfg.getDouble("DC"), cfg.getDouble("RMS"),
                         cfg.getDouble("Hz"), cfg.getDouble("Phase"), cfg.getDouble("Resistance"), cfg.getDouble("TripAmps"));
                 tripped = cfg.getBoolean("Tripped");
@@ -67,7 +73,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         SourceSettings s = settings;
         if (s == null) return;
         CompoundTag cfg = new CompoundTag();
-        cfg.putBoolean("Enabled", s.enabled()); cfg.putBoolean("Tripped", tripped);
+        cfg.putBoolean("EarthReference",earthReference);cfg.putBoolean("Enabled", s.enabled()); cfg.putBoolean("Tripped", tripped);
         cfg.putDouble("DC", s.dc()); cfg.putDouble("RMS", s.rms()); cfg.putDouble("Hz", s.hz());
         cfg.putDouble("Phase", s.phaseDegrees()); cfg.putDouble("Resistance", s.resistance()); cfg.putDouble("TripAmps", s.tripAmps());
         tag.put("IEDSource", cfg);
@@ -95,6 +101,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         String text = String.format(Locale.ROOT, "IED [%s] %s | %.3f V %s | %.2f Hz | phase %.1f deg | R %.4f ohm | trip %.2f A peak",
                 tripped ? "TRIPPED" : state, s.rms() > 0 ? "AC" : "DC", s.rms() > 0 ? s.rms() : s.dc(),
                 s.rms() > 0 ? "RMS" : "DC", s.hz(), s.phaseDegrees(), s.resistance(), s.tripAmps());
+        text += String.format(Locale.ROOT," | return %s (soil %.2f)",earthReference?"EARTH B":"FLOATING",earthQuality);
         if (actualStep > 0) text += String.format(Locale.ROOT, "\nSolver dt: %.12f s | %.6f samples/cycle", actualStep, s.hz() > 0 ? 1 / (actualStep * s.hz()) : 0);
         var m = reading;
         if (m != null) text += String.format(Locale.ROOT,
@@ -104,6 +111,15 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         return Component.literal(text);
     }
 
+    /** Game bench supply B reference; finite, present only on qualified terrain.
+     * Floating mode leaves both poles isolated apart from numerical open leakage. */
+    private final class EarthReference extends MonitoredResistance implements org.patryk3211.powergrid.electricity.sim.solver.IOuterHook {
+        EarthReference(IElectricNode node){super(io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R,node,null);}
+        @Override public void preSolve(){
+            double next=earthReference&&earthQuality>0?2/earthQuality:io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R;
+            if(next!=getResistance())setResistance(next);
+        }
+    }
     private final class LabCoupling extends ProvidedVoltageSourceCoupling {
         private SourceSettings last;
         private double angle, dt;

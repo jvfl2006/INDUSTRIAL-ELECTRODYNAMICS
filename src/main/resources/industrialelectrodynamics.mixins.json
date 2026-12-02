@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jvfl2006.industrialelectrodynamics.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "HangingContactMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

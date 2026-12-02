@@ -61,7 +61,7 @@ tasks.named('processResources') {
     filesMatching('META-INF/mods.toml') { expand(mod_version: mod_version) }
 }
 tasks.named('jar', Jar) {
-    manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version) }
+    manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version, 'MixinConfigs': 'industrialelectrodynamics.mixins.json') }
     finalizedBy 'reobfJar'
 }
 
