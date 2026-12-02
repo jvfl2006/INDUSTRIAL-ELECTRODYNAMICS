@@ -76,6 +76,15 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     public synchronized void configureBattery(CompoundTag t,ServerPlayer actor){
         if(kind().leadBattery()){
+            if(t.contains("creativeSoc",99)){
+                if(!actor.isCreative()||!actor.hasPermissions(2))throw new IllegalArgumentException("Creative operator only");
+                if(leadLayout==null||invalidLeadSave||battery().state().failed())throw new IllegalArgumentException("Assembled healthy battery required");
+                if(pendingBatteryStep!=null||batteryReading!=null)throw new IllegalArgumentException("Disconnect all battery cables before setting test SOC");
+                double soc=t.getDouble("creativeSoc");if(!Double.isFinite(soc)||soc<0||soc>1)throw new IllegalArgumentException("SOC must be 0 to 100%");
+                var b=battery();var old=b.state();
+                batteryPack=b.withState(BatteryPhysics.restore(soc,old.soh(),0,old.celsius(),old.cycles(),old.damage(),old.heatJ(),old.terminalJ(),false));
+                batteryReading=null;solvedSeconds=0;setChanged();return;
+            }
             if(t.getBoolean("withdraw")){withdraw(actor);return;}
             if(t.getBoolean("deposit")){deposit(actor);return;}
             if(leadLayout!=null||invalidLeadSave)throw new IllegalArgumentException("Case already assembled or damaged");

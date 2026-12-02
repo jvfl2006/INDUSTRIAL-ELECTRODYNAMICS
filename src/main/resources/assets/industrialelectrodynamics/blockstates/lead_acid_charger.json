@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/lead_acid_charger"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/lead_acid_charger",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/lead_acid_charger",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/lead_acid_charger",
+      "y": 270
+    }
+  }
+}

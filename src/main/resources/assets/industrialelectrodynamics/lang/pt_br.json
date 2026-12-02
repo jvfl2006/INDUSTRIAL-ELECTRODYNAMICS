@@ -1,4 +1,5 @@
 {
+  "block.industrialelectrodynamics.lead_acid_charger": "Carregador DC de Chumbo-Ácido",
   "itemGroup.industrialelectrodynamics.laboratory": "Industrial Electrodynamics",
   "block.industrialelectrodynamics.programmable_source": "Fonte programável de laboratório",
   "block.industrialelectrodynamics.industrial_capacitor": "Capacitor industrial",

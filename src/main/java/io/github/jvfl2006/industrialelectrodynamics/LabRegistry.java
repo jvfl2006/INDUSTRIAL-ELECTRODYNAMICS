@@ -23,6 +23,9 @@ public final class LabRegistry {
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));
     public static final RegistryObject<BlockEntityType<ProgrammableSourceEntity>> SOURCE_ENTITY = ENTITIES.register("programmable_source",
             () -> BlockEntityType.Builder.of(ProgrammableSourceEntity::new, SOURCE.get()).build(null));
+    public static final RegistryObject<LeadChargerBlock> LEAD_CHARGER=BLOCKS.register("lead_acid_charger",()->new LeadChargerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> LEAD_CHARGER_ITEM=ITEMS.register("lead_acid_charger",()->new BlockItem(LEAD_CHARGER.get(),new Item.Properties()));
+    public static final RegistryObject<BlockEntityType<LeadChargerEntity>> LEAD_CHARGER_ENTITY=ENTITIES.register("lead_acid_charger",()->BlockEntityType.Builder.of(LeadChargerEntity::new,LEAD_CHARGER.get()).build(null));
     public static final java.util.Map<LabKind, RegistryObject<LabDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {

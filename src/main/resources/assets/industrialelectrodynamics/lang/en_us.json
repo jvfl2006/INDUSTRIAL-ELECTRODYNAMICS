@@ -1,4 +1,5 @@
 {
+  "block.industrialelectrodynamics.lead_acid_charger": "Lead-Acid DC Charger",
   "itemGroup.industrialelectrodynamics.laboratory": "IED | Laboratory",
   "block.industrialelectrodynamics.programmable_source": "Programmable Source (AC/DC)",
   "block.industrialelectrodynamics.industrial_capacitor": "Industrial Capacitor (Adjustable)",

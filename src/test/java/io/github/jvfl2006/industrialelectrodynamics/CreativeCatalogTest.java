@@ -27,7 +27,7 @@ class CreativeCatalogTest {
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",
             "transformer_compact", "transformer_controller", "transformer_supervisor", "voltage_protection_relay",
-            "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module", "battery_core_test", "lead_battery_compact", "lead_battery_commercial", "lead_battery_industrial", "lead_battery_stationary", "lead_battery_high_capacity", "lead_battery_central", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"
+            "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module", "battery_core_test", "lead_acid_charger", "lead_battery_compact", "lead_battery_commercial", "lead_battery_industrial", "lead_battery_stationary", "lead_battery_high_capacity", "lead_battery_central", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"
         );
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);

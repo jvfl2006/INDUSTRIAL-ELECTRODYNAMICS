@@ -21,11 +21,11 @@ final class LeadAcidScreen extends Screen {
  private int x,y,ticks,deck,colPage,rowPage,selected=-1;
  private int inspectDeck,inspectCell,platePage;private boolean inspectMode,previewSection;private Button previewToggle;private final java.util.List<Button> inspectButtons=new java.util.ArrayList<>();private LeadAcidLayout compiledPlan;private LeadAcidLayout.Compiled compiledResult;
  private LeadAcidLayout.Compiled compiled(LeadAcidLayout l){if(compiledPlan!=l){var c=l.compile(enclosure);compiledPlan=l;compiledResult=c;}return compiledResult;}
- private boolean layoutMode,materialsMode,diagnosticsMode;private Button deposit,withdraw,saveDraft;private LeadAcidLayout plan;private EditBox busbar;private Button tab;private final java.util.List<Button> layoutButtons=new java.util.ArrayList<>();
+ private boolean layoutMode,materialsMode,diagnosticsMode;private Button deposit,withdraw,saveDraft;private LeadAcidLayout plan;private EditBox busbar;private Button tab;private EditBox creativeSoc;private Button setSoc;private final java.util.List<Button> layoutButtons=new java.util.ArrayList<>();
  private LeadAcidScreen(BlockPos pos,CompoundTag d){super(Component.literal("Lead-acid / design studio"));this.pos=pos;data=d;enclosure=LeadAcidDesign.Case.byId(d.getString("case"));reversed=d.getCompound("design").getBoolean("reversed");plan=LeadAcidNbt.readLayout(d.getCompound("design"),enclosure);}
  static void receive(LabNetwork.Panel p){var mc=Minecraft.getInstance();if(p.open())mc.setScreen(new LeadAcidScreen(p.pos(),p.data()));else if(mc.screen instanceof LeadAcidScreen s&&s.pos.equals(p.pos())){boolean changed=!s.data.getBoolean("configured")&&p.data().getBoolean("configured");s.data=p.data();if(changed)s.loadDesign();s.updateEditable();}}
  private boolean editable(){return data.getBoolean("editable")&&!data.getBoolean("configured")&&!data.getBoolean("invalidLeadSave");}
- private void updateEditable(){if(apply==null)return;apply.active=editable();polarity.active=editable();for(var f:fields)f.setEditable(editable());busbar.setEditable(editable());if(deposit!=null)deposit.active=editable();if(withdraw!=null)withdraw.active=data.getBoolean("editable");if(saveDraft!=null)saveDraft.active=editable();}
+ private void updateEditable(){if(apply==null)return;apply.active=editable();polarity.active=editable();for(var f:fields)f.setEditable(editable());busbar.setEditable(editable());if(deposit!=null)deposit.active=editable();if(withdraw!=null)withdraw.active=data.getBoolean("editable");if(saveDraft!=null)saveDraft.active=editable();updateSocControls();}
  private void loadDesign(){var d=data.getCompound("design");plan=LeadAcidNbt.readLayout(d,enclosure);reversed=plan.design().reversed();if(busbar!=null){busbar.setValue(Integer.toString(plan.busbarMm2()));for(int i=0;i<8;i++)fields[i].setValue(Integer.toString(d.getInt(LeadAcidNbt.KEYS[i])));polarity.setMessage(Component.literal(reversed?"A - / B +":"A + / B -"));}}
  private LeadAcidLayout plan(){
    if(!editable())return plan;
@@ -34,13 +34,14 @@ final class LeadAcidScreen extends Screen {
    else if(plan.busbarMm2()!=area)plan=new LeadAcidLayout(d,area,plan.slots());
    return plan;
  }
+ private void updateSocControls(){if(setSoc==null)return;boolean show=diagnosticsMode&&data.getBoolean("configured")&&data.getBoolean("creativeCommission")&&!data.getBoolean("failed");creativeSoc.visible=show;setSoc.visible=show;setSoc.active=show&&!data.getBoolean("measured");}
  private void showTab(){
   for(var f:fields)f.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;polarity.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   busbar.visible=layoutMode;for(var b:layoutButtons)b.visible=layoutMode;deposit.visible=materialsMode;withdraw.visible=materialsMode;
   for(var b:inspectButtons)b.visible=inspectMode;
   previewToggle.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   apply.visible=!diagnosticsMode&&!inspectMode;saveDraft.visible=!diagnosticsMode&&!inspectMode;apply.setWidth(layoutMode?74:148);apply.setMessage(Component.literal(layoutMode?"Assemble":"Assemble (empty SOC)"));
-  tab.setMessage(Component.literal(inspectMode?"Layout":layoutMode?"Materials":materialsMode?"Metrics":diagnosticsMode?"Plates":"Inspect"));
+  tab.setMessage(Component.literal(inspectMode?"Layout":layoutMode?"Materials":materialsMode?"Metrics":diagnosticsMode?"Plates":"Inspect"));updateSocControls();
  }
  private void nav(String name,int dx,int dy,int dz,int px,int py){layoutButtons.add(addRenderableWidget(Button.builder(Component.literal(name),b->{try{var g=LeadAcidLayout.grid(design(),enclosure);colPage=Math.max(0,Math.min((g.columns()-1)/12,colPage+dx));rowPage=Math.max(0,Math.min((g.rows()-1)/8,rowPage+dy));deck=Math.max(0,Math.min(g.decks()-1,deck+dz));}catch(IllegalArgumentException ignored){}}).bounds(x+px,y+py,36,18).build()));}
 
@@ -61,6 +62,8 @@ final class LeadAcidScreen extends Screen {
   deposit=addRenderableWidget(Button.builder(Component.literal("Deposit inventory"),b->{var t=new CompoundTag();t.putBoolean("deposit",true);LabNetwork.request(pos,true,t);}).bounds(x+8,y+139,145,18).build());
   withdraw=addRenderableWidget(Button.builder(Component.literal("Withdraw excess"),b->{var t=new CompoundTag();t.putBoolean("withdraw",true);LabNetwork.request(pos,true,t);}).bounds(x+164,y+139,146,18).build());
   saveDraft=addRenderableWidget(Button.builder(Component.literal("Save draft"),b->{try{var l=plan();l.compile(enclosure);var t=LeadAcidNbt.write(l);t.putBoolean("saveDraft",true);LabNetwork.request(pos,true,t);}catch(IllegalArgumentException ignored){}}).bounds(x+164,y+H-22,81,18).build());
+  creativeSoc=new EditBox(font,x+8,y+173,48,15,Component.literal("Creative SOC %"));creativeSoc.setValue("50");creativeSoc.setMaxLength(6);addRenderableWidget(creativeSoc);
+  setSoc=addRenderableWidget(Button.builder(Component.literal("Set SOC % (creative)"),b->{try{var t=new CompoundTag();t.putDouble("creativeSoc",Double.parseDouble(creativeSoc.getValue().replace(',','.'))/100);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){}}).bounds(x+60,y+173,130,15).build());
   addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(x+249,y+H-22,62,18).build());updateEditable();showTab();
  }
  private void inspectNav(String text,int bx,int by,Runnable action){inspectButtons.add(addRenderableWidget(Button.builder(Component.literal(text),b->{try{action.run();}catch(IllegalArgumentException ignored){}}).bounds(x+bx,y+by,52,18).build()));}
