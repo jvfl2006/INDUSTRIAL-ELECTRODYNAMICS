@@ -2,6 +2,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics;
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry;
+import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryProfile;
 import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.sim.node.ITimeAwareWire;
@@ -11,7 +12,11 @@ import org.patryk3211.powergrid.electricity.sim.solver.IResidualAdder;
 
 /** Bidirectional Norton companion; both terminals float. No independent earth reference. */
 final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWire,IOuterHook,IStaticResidual {
-    record Pack(BatteryChemistry chemistry,BatteryPhysics.State state){}
+    record Pack(BatteryProfile profile,BatteryPhysics.State state,boolean reversed){
+        Pack(BatteryChemistry chemistry,BatteryPhysics.State state){this(BatteryProfile.reference(chemistry),state,false);}
+        BatteryChemistry chemistry(){return profile.chemistry;}
+        Pack withState(BatteryPhysics.State next){return new Pack(profile,next,reversed);}
+    }
     interface Host {
         Pack beginBatteryStep();
         void cancelBatteryStep(Pack expected);
@@ -31,10 +36,10 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
         if(pack!=null)owner.cancelBatteryStep(pack);
         double dt=getDeltaTime();
         if(!Double.isFinite(dt)||dt<=0){step=null;historyCurrent=0;double old=g;g=1/BatteryPhysics.OPEN_R;if(network!=null&&old!=g)network.updateConductance(this,g-old);return;}
-        pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.chemistry(),pack.state(),dt);
+        pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.profile(),pack.state(),dt);
         double old=g;g=1/step.resistance();
         if(network!=null&&g!=old)network.updateConductance(this,g-old);
-        historyCurrent=-orientation*g*step.emf();
+        historyCurrent=-polarity()*g*step.emf();
     }
     @Override public void addStaticResidual(IResidualAdder rhs){
         if(node1!=null&&node1.getIndex()>=0)rhs.add(node1.getIndex(),-historyCurrent);
@@ -43,8 +48,9 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
     @Override public double current(){return active()?super.current()+historyCurrent:0;}
     @Override public void postUpperSolve(){
         if(step==null||!active()||!isConverged()){owner.cancelBatteryStep(pack);step=null;return;}
-        double v=orientation*potentialDifference(),i=-orientation*current();
+        double v=polarity()*potentialDifference(),i=-polarity()*current();
         var solved=step;step=null;owner.acceptBatteryStep(pack,solved,v,i);
     }
+    private int polarity(){return orientation*(pack!=null&&pack.reversed()?-1:1);}
     @Override public void flipNodes(){super.flipNodes();orientation=-orientation;historyCurrent=-historyCurrent;}
 }

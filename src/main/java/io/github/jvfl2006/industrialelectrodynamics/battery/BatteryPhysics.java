@@ -7,6 +7,15 @@ package io.github.jvfl2006.industrialelectrodynamics.battery;
 public final class BatteryPhysics {
     public static final double AMBIENT=25, OPEN_R=1e9;
     private BatteryPhysics(){}
+    // Preserve the original reference-pack API for existing tests and equipment.
+    public static double capacityC(BatteryChemistry p,State s){return capacityC(BatteryProfile.reference(p),s);}
+    public static double chemicalJ(BatteryChemistry p,State s){return chemicalJ(BatteryProfile.reference(p),s);}
+    public static double polarizationJ(BatteryChemistry p,State s){return polarizationJ(BatteryProfile.reference(p),s);}
+    public static double storedJ(BatteryChemistry p,State s){return storedJ(BatteryProfile.reference(p),s);}
+    public static Step prepare(BatteryChemistry p,State s,double dt){return prepare(BatteryProfile.reference(p),s,dt);}
+    public static State advance(BatteryChemistry p,Step s,double v,double i,double ambient){return advance(BatteryProfile.reference(p),s,v,i,ambient);}
+    public static State idle(BatteryChemistry p,State s,double dt,double ambient){return idle(BatteryProfile.reference(p),s,dt,ambient);}
+
     public record State(double soc,double soh,double polarization,double celsius,double cycles,
                         double damage,double heatJ,double terminalJ,boolean failed){}
     public record Step(State initial,double dt,double emf,double resistance,double decay){}
@@ -19,15 +28,15 @@ public final class BatteryPhysics {
         return new State(clamp(finite(soc,0),0,1),clamp(finite(soh,.05),.05,1),clamp(finite(vp,0),-1e6,1e6),
             clamp(finite(temp,AMBIENT),-100,1e6),Math.max(0,finite(cycles,0)),f?1:d,Math.max(0,finite(heat,0)),finite(terminal,0),f);
     }
-    public static double capacityC(BatteryChemistry p,State s){return 3600*p.ah*s.soh;}
-    public static double chemicalJ(BatteryChemistry p,State s){return capacityC(p,s)*p.integral(s.soc);}
-    public static double polarizationJ(BatteryChemistry p,State s){return .5*(p.tau/p.r1)*s.polarization*s.polarization;}
-    public static double storedJ(BatteryChemistry p,State s){return chemicalJ(p,s)+polarizationJ(p,s);}
+    public static double capacityC(BatteryProfile p,State s){return 3600*p.ah*s.soh;}
+    public static double chemicalJ(BatteryProfile p,State s){return capacityC(p,s)*p.integral(s.soc);}
+    public static double polarizationJ(BatteryProfile p,State s){return .5*(p.tau/p.r1)*s.polarization*s.polarization;}
+    public static double storedJ(BatteryProfile p,State s){return chemicalJ(p,s)+polarizationJ(p,s);}
     /** Average RC voltage for a constant-current step, stamped before MNA solve.
      * A tiny positive numerical resistance bounds frozen-OCV work even across SOC endpoints.
      * This is conservative, not a physical extra resistor; its energy is explicitly accounted.
      */
-    public static Step prepare(BatteryChemistry p,State s,double dt){
+    public static Step prepare(BatteryProfile p,State s,double dt){
         if(!Double.isFinite(dt)||dt<=0)throw new IllegalArgumentException("Invalid battery step");
         double x=dt/p.tau,one=-Math.expm1(-x),average=x==0?1:one/x;
         double guard=.5*p.maxSlope()*dt/capacityC(p,s);
@@ -36,7 +45,7 @@ public final class BatteryPhysics {
                 p.resistance(s.soc,s.celsius,s.soh)+p.r1*Math.max(0,1-average)+guard,1-one);
     }
     public static double terminalV(Step step,double dischargeA){return step.emf-step.resistance*dischargeA;}
-    public static State advance(BatteryChemistry p,Step step,double terminalV,double dischargeA,double ambient){
+    public static State advance(BatteryProfile p,Step step,double terminalV,double dischargeA,double ambient){
         if(!Double.isFinite(terminalV)||!Double.isFinite(dischargeA)||!Double.isFinite(ambient))throw new IllegalArgumentException("Invalid battery measurement");
         State s=step.initial;double dt=step.dt, i=dischargeA, q=capacityC(p,s);
         // Do not accept a solved point inconsistent with the stamped electrical port.
@@ -67,19 +76,19 @@ public final class BatteryPhysics {
                 Math.max(0,Math.max(p.dischargeMinC-s.celsius,s.celsius-p.dischargeMaxC));
             double overflow=i<0?Math.max(0,s.soc+dq/q-1):0;
             double underflow=i>0?Math.max(0,-(s.soc+dq/q)):0;
-            double chemicalStress=p==BatteryChemistry.NICD?.15:p==BatteryChemistry.LEAD_AGM?.5:1;
+            double chemicalStress=p.chemistry==BatteryChemistry.NICD?.15:p.chemistry==BatteryChemistry.LEAD_AGM?.5:1;
             damage=clamp(damage+dt*(overCurrent*overCurrent/7200+overPulse*overPulse/30+
                 chemicalStress*overVoltage*overVoltage/30+reverse*reverse/20+
                 Math.abs(i)/p.ah*temperatureExcess/360000)
                 +chemicalStress*(overflow+underflow)*.5,0,1);
             // Depth-of-discharge abuse also ages lead, not the recoverable charge reservoir.
-            if(p==BatteryChemistry.LEAD_AGM&&i>0&&soc<.2)
+            if(p.chemistry==BatteryChemistry.LEAD_AGM&&i>0&&soc<.2)
                 soh=clamp(soh-.001*equivalent*(.2-soc)/.2,.05,1);
         }
         // Phenomenological exothermic decomposition for lithium packs. The rate is
         // a game calibration, NOT a cell safety prediction. Heat comes exclusively
         // from consumed chemical energy; it can persist after electrical failure.
-        if(p==BatteryChemistry.LI_ION||p==BatteryChemistry.LFP){
+        if(p.chemistry==BatteryChemistry.LI_ION||p.chemistry==BatteryChemistry.LFP){
             double onset=p.failureC-20;
             if(s.celsius>onset){
                 double rate=Math.min(1,.0005*Math.expm1(Math.min(8,(s.celsius-onset)/10)));
@@ -99,7 +108,7 @@ public final class BatteryPhysics {
         boolean failed=s.failed||damage>=1||t>=p.failureC||soh<=.05;
         return restore(soc,soh,vp,t,cycles,damage,s.heatJ+heat,s.terminalJ+work,failed);
     }
-    public static State idle(BatteryChemistry p,State s,double dt,double ambient){
+    public static State idle(BatteryProfile p,State s,double dt,double ambient){
         return dt<=0?s:advance(p,prepare(p,s,dt),0,0,ambient);
     }
 }
