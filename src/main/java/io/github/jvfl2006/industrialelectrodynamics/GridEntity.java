@@ -104,7 +104,7 @@ public final class GridEntity extends ElectricBlockEntity {
    }
  }
  private final class AuxiliaryBranch extends MonitoredResistance implements IOuterHook {
-    final SignalSampler sampler=new SignalSampler();
+    final SignalSampler sampler=new SignalSampler(true);
     AuxiliaryBranch(double r,IElectricNode a,IElectricNode z){super(r,a,z);}
     @Override public void postUpperSolve(){
       if(getNetwork()==null||!isConverged())return;
@@ -143,7 +143,7 @@ public final class GridEntity extends ElectricBlockEntity {
    }
  }
  private final class MainBranch extends MonitoredResistance implements IOuterHook{
-   final SignalSampler sampler=new SignalSampler();
+   final SignalSampler sampler=new SignalSampler(true);
    double elapsed,previousI,oldV;boolean wasClosed,localArc,clamping;
     final ArcPhysics.Channel channel=new ArcPhysics.Channel();
     ArcPhysics.Gap switchGap(){return new ArcPhysics.Gap(kind().voltage,kind().airSwitch?physicalSwitchGap:Math.max(.001,.1*(1-motionFrame/(double)MotionProfile.STEPS)),weatherWet,!kind().airSwitch,InsulationPhysics.condition(insulationWear));}
@@ -158,7 +158,7 @@ public final class GridEntity extends ElectricBlockEntity {
       }else if(k.switching&&!k.pilot()){
          boolean close=requested&&!tripped&&!failed&&motionFrame>=MotionProfile.STEPS;
          if(wasClosed&&!close&&Math.abs(previousI)>.25)channel.strike();
-          var gap=switchGap();if(!close&&!channel.active()&&k.airSwitch&&ArcPhysics.canStrike(oldV,gap))channel.strike();
+          var gap=switchGap();if(!close&&!failed&&!channel.active()&&k.airSwitch&&ArcPhysics.canStrike(oldV,gap))channel.strike();
           if(close)channel.clear();localArc=channel.active();target=close?k.resistance:channel.resistance(gap);
          wasClosed=close;
       }
@@ -171,7 +171,7 @@ public final class GridEntity extends ElectricBlockEntity {
       if(!Double.isFinite(v)||!Double.isFinite(i)||dt<=0)return;
       lastI=i;previousI=i;oldV=v;lastV=v;
       double e=GridProtection.dissipated(v,i,dt);totalLoss=Math.min(1e15,totalLoss+e);
-      temperature=Math.max(0,Math.min(1e6,temperature+e/800-temperature*dt*.03));
+      temperature=Math.max(0,Math.min(1e6,temperature+e/thermalCapacity(kind())-temperature*dt*.03));
       if(localArc){double arcJ=channel.sample(v,i,dt,switchGap());arcEnergy=Math.min(1e12,arcEnergy+arcJ);arcing=channel.active();insulationWear=InsulationPhysics.advanceWear(insulationWear,arcJ,kind().voltage);}
       if(kind().switching&&!kind().pilot()&&temperature>350&&!failed){failed=true;requested=false;tripped=true;dirty=true;}
       if(localArc&&temperature>650&&!flashLatched){flashLatched=true;flashFailure=true;dirty=true;}
@@ -186,6 +186,8 @@ public final class GridEntity extends ElectricBlockEntity {
       var s=sampler.add(v,i,dt);if(s!=null)reading=s;
    }
  }
+ /** Effective local heated mass, not the entire steel support. Game calibration in J/K. */
+ private static double thermalCapacity(GridKind k){return switch(k){case DISCONNECT->12000;case DISCONNECT_EHV->36000;case EARTH_SWITCH->8000;default->800;};}
  private void connectAdjacent(){
    if(!kind().bus()&&kind()!=GridKind.MESH)return;
    if(neighbors==null)neighbors=new HashMap<>();
@@ -222,7 +224,7 @@ public final class GridEntity extends ElectricBlockEntity {
    var k=kind();ticks++;
    if(k==GridKind.FUSE&&getBlockState().getValue(GridBlock.CLOSED)==tripped)
      level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,!tripped),3);
-   if(ticks%10==1)weatherWet=level.isRainingAt(worldPosition.above());
+   if(ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());weatherWet=level.isRainingAt(worldPosition.above(layout==null||layout.down?1:layout.height));}
    if(k==GridKind.GROUND&&ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());earthQuality=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));if(layout!=null){for(int j=1;j<layout.height;j++)for(Direction dir:Direction.Plane.HORIZONTAL)earthQuality=Math.max(earthQuality,EarthNetwork.at(server,worldPosition.below(j).relative(dir)));}groundValid=earthQuality>0;}
    if(k.switching){
      var state=getBlockState();boolean desired=requested&&!tripped&&!failed;

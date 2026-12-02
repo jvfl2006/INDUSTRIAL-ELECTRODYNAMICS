@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TeslaCircuitTest {
  private FloatingNode node(ElectricalNetwork n){var x=new FloatingNode();n.addNode(x);return x;}
  @Test void arcBranchUsesConvergedPassiveEnergy(){
-  var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);var v=new VoltageSourceCoupling(a,b,0,0);n.addNode(v);v.setVoltage(200000);
+  var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);var v=new VoltageSourceCoupling(a,b,0,0);n.addNode(v);v.setVoltage(600000);
   var w=new ArcChannelWire(a,b,new ArcPhysics.Gap(100,1,false,false,1));n.addWire(w);n.warmUp(-1);n.calculate(1);n.calculate(1);
   assertTrue(n.isConverged());assertTrue(w.current()*w.potentialDifference()>0);assertTrue(w.drainJ()>0);assertEquals(0,w.drainJ());
  }

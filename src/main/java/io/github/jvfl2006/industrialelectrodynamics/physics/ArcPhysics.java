@@ -26,7 +26,7 @@ public final class ArcPhysics {
    ion=DischargeDynamics.ionize(ion,drive,dt,cooling);
    quiet=drive<.005?quiet+dt:0;
    boolean zero=previousI*i<0||Math.abs(i)<.05;
-   if(age>.002&&(unsupported>=.008||(g.enclosed()&&zero)||quiet>cooling*2||ion<.015||g.enclosed()&&age>.12)){active=false;quiet=0;}
+   if(age>.002&&(unsupported>=.008||zero||quiet>cooling*2||ion<.015||g.enclosed()&&age>.12)){active=false;quiet=0;ion=0;}
    previousI=i;return e;
   }
  }

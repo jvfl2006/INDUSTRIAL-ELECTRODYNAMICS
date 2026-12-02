@@ -5,9 +5,10 @@ public final class DischargeDynamics {
  private DischargeDynamics(){}
  /** Game-scale field gradient; independent of the nameplate of either electrode.
   * RF adapters use a dimensionless field, conventional adapters use solved volts. */
- public static final double GAME_AIR_FIELD=100000;
+ public static final double GAME_AIR_FIELD=500000;
+ public static final double RAIN_AIR_FIELD=100000;
  public static double airInception(double distance,boolean wet,double condition){
-  return GAME_AIR_FIELD*Math.max(.001,distance)*(wet?.55:1)*Math.max(.35,clamp01(condition));
+  return (wet?RAIN_AIR_FIELD:GAME_AIR_FIELD)*Math.max(.001,distance)*Math.max(.35,clamp01(condition));
  }
  public static double holdingVoltage(double distance,boolean wet,double ion,boolean enclosed){
   return 15+2000*Math.max(0,distance)*(wet?.8:1)*(1-.30*clamp01(ion))*(enclosed?1.5:1);
@@ -15,7 +16,7 @@ public final class DischargeDynamics {
  public static boolean canHold(double voltage,double current,double distance,boolean wet,double ion,boolean enclosed){
   return Double.isFinite(voltage)&&Double.isFinite(current)&&Math.abs(current)>=.05&&Math.abs(voltage)>=holdingVoltage(distance,wet,ion,enclosed);
  }
- public static double airReach(double volts,boolean wet){return Double.isFinite(volts)?Math.min(6,Math.abs(volts)/(GAME_AIR_FIELD*(wet?.55:1)*.35)):0;}
+ public static double airReach(double volts,boolean wet){return Double.isFinite(volts)?Math.min(6,Math.abs(volts)/((wet?RAIN_AIR_FIELD:GAME_AIR_FIELD)*.35)):0;}
  public static double clamp01(double x){return Double.isFinite(x)?Math.max(0,Math.min(1,x)):0;}
  public static double inception(double rating,double length,boolean wet,double condition){
   return rating*Math.max(.25,length)*(wet?.55:1)*condition;
