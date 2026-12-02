@@ -21,7 +21,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
             assert texture.startswith(expected), (id,texture)
             domain,resource = texture.split(":",1)
             blob = jar.read("assets/"+domain+"/textures/"+resource+".png")
-            assert blob.startswith(b"\\x89PNG"), (id,texture)
+            assert blob.startswith(bytes.fromhex("89504e470d0a1a0a")), (id,texture)
         fingerprint = hashlib.sha256(jar.read(prefix+"textures/block/substation/"+id+"/steel.png")).hexdigest()
         assert fingerprint not in fingerprints, id
         fingerprints.add(fingerprint)
