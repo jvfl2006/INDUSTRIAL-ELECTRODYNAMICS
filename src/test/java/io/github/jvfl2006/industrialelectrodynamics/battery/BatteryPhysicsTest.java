@@ -57,6 +57,21 @@ class BatteryPhysicsTest {
         var reversed=step(p,BatteryPhysics.fresh(.5),5000,.05);
         assertTrue(reversed.damage()>0);
     }
+    @Test void exothermicReactionConsumesFiniteStoredEnergy(){
+        var p=BatteryChemistry.LI_ION;
+        var s=BatteryPhysics.restore(.8,1,0,145,0,1,0,0,true);
+        var n=BatteryPhysics.idle(p,s,1,25);
+        assertTrue(n.failed());assertTrue(n.soc()<s.soc());
+        assertEquals(BatteryPhysics.storedJ(p,s)-BatteryPhysics.storedJ(p,n),n.heatJ()-s.heatJ(),1e-5);
+        assertTrue(n.celsius()>s.celsius());
+    }
+    @Test void alternatingCurrentAndVariableStepRemainPassive(){
+        for(var p:BatteryChemistry.values()){
+            var s=BatteryPhysics.fresh(.6);
+            for(int j=0;j<1200;j++)s=step(p,s,60*Math.sin(j*.1),.0005+(j%4)*.0002);
+            assertTrue(s.heatJ()>0);assertTrue(s.soc()>=0&&s.soc()<=1);
+        }
+    }
     @Test void dataAndRestore(){
         assertEquals(84,BatteryChemistry.NICD.ah,0);
         assertEquals(3584,BatteryChemistry.LFP.nominalWh(),1e-9);

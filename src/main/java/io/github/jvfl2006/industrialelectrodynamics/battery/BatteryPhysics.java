@@ -69,6 +69,16 @@ public final class BatteryPhysics {
             if(p==BatteryChemistry.LEAD_AGM&&i>0&&soc<.2)
                 soh=clamp(soh-.001*equivalent*(.2-soc)/.2,.05,1);
         }
+        // Phenomenological exothermic decomposition for lithium packs. The rate is
+        // a game calibration, NOT a cell safety prediction. Heat comes exclusively
+        // from consumed chemical energy; it can persist after electrical failure.
+        if(p==BatteryChemistry.LI_ION||p==BatteryChemistry.LFP){
+            double onset=p.failureC-20;
+            if(s.celsius>onset){
+                double rate=Math.min(1,.0005*Math.expm1(Math.min(8,(s.celsius-onset)/10)));
+                soc*=Math.exp(-rate*dt);
+            }
+        }
         State next=new State(soc,soh,vp,s.celsius,cycles,damage,s.heatJ,s.terminalJ,s.failed);
         // Closed energy ledger: all electrical work, chemical energy and RC storage.
         // Loss includes ohmic, polarization, side-reaction, self-discharge, aging and

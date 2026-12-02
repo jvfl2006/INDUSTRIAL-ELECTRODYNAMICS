@@ -21,9 +21,10 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
     private boolean active(){return network!=null&&(node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))
         &&(node2==null||(!network.isLeaf(node2)&&node2.getIndex()>=0));}
     @Override public void preSolve(){
+        if(pack!=null)owner.cancelBatteryStep(pack);
         double dt=getDeltaTime();
         if(!Double.isFinite(dt)||dt<=0){step=null;historyCurrent=0;return;}
-        pack=owner.battery();step=BatteryPhysics.prepare(pack.chemistry(),pack.state(),dt);
+        pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.chemistry(),pack.state(),dt);
         double old=g;g=1/step.resistance();
         if(network!=null&&g!=old)network.updateConductance(this,g-old);
         historyCurrent=-orientation*g*step.emf();
@@ -34,7 +35,7 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
     }
     @Override public double current(){return active()?super.current()+historyCurrent:0;}
     @Override public void postUpperSolve(){
-        if(step==null||!active()||!isConverged())return;
+        if(step==null||!active()||!isConverged()){owner.cancelBatteryStep(pack);step=null;return;}
         double v=orientation*potentialDifference(),i=-orientation*current();
         var solved=step;step=null;owner.acceptBatteryStep(pack,solved,v,i);
     }
