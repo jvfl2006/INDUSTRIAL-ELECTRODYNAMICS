@@ -99,6 +99,17 @@ public final class ConventionalContacts {
    }
   }
  }
+ static void movingConductors(ServerLevel l,GridEntity g){
+  if(!g.gridKind().airSwitch)return;var w=world(l);
+  for(int i=0;i<2;i++){
+   var ep=new BlockWireEndpoint(g.getBlockPos(),i);var pts=DischargeConductors.points(l,ep);
+   if(pts.size()<2)continue;Vec3 a=pts.get(1),b=pts.get(pts.size()-1);
+   for(var e:l.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.15),EntityArcTarget::eligible)){
+    var box=e.getBoundingBox().inflate(.12);
+    if(box.contains(a)||box.contains(b)||box.clip(a,b).isPresent())add(w,e,ep);
+   }
+  }
+ }
  private static void cable(ServerLevel l,World w,HangingWireEntity wire){
   if(!wire.isAlive()||wire.isInsulated()||wire.getWire()==null||wire.terminalPos1==null||wire.terminalPos2==null)return;
   if(!(wire.getEndpoint1() instanceof BlockWireEndpoint a)||!(wire.getEndpoint2() instanceof BlockWireEndpoint b)||!a.isValid(l)||!b.isValid(l))return;

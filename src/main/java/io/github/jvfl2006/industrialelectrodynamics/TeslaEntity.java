@@ -87,9 +87,13 @@ final class TeslaEntity extends ElectricBlockEntity {
     // Existing channel gets hysteresis only if the same path remains valid.
     if(target!=null&&(!validTarget(l,layout.top(),target)||!discharge.canHold(field,a.distanceTo(target.point()),wet,key(target))))target=null;
     if(target!=null&&target.kind()==DischargeTargetResolver.Kind.METAL&&ticks%5==1){var t=target;target=new DischargeTargetResolver.Target(t.block(),t.terminal(),t.point(),t.kind(),new ConductiveStructure.Search(l).classify(t.block()),t.entityId());}
-    if(target==null&&ticks%5==1){
-     var candidate=DischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet));
-     if(candidate!=null&&discharge.canStart(field,a.distanceTo(candidate.point()),wet))target=candidate;
+    if(ticks%5==1){
+     var candidate=DischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet),t->discharge.canStart(field,a.distanceTo(t.point()),wet));
+     if(candidate!=null&&discharge.canStart(field,a.distanceTo(candidate.point()),wet)){
+      double score=DischargeRanking.score(a.distanceTo(candidate.point()),DischargeTargetResolver.coupling(l,candidate),DischargeTargetResolver.returnQuality(candidate));
+      double old=target==null?Double.POSITIVE_INFINITY:DischargeRanking.score(a.distanceTo(target.point()),DischargeTargetResolver.coupling(l,target),DischargeTargetResolver.returnQuality(target));
+      if(target==null||score<old*.7)target=candidate;
+     }
     }
     if(target!=null){
      freeEnd=null;arcMode=target.kind().name();discharge.select(RFDischarge.Mode.ARC,key(target));

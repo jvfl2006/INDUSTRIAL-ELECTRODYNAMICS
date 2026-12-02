@@ -64,6 +64,8 @@ public final class WorldDischargeEngine {
    resistance=ExposureProfile.resistance(gear,false,ContactPhysics.Path.HAND_GROUND,1)+ExposureProfile.resistance(gear,true,ContactPhysics.Path.HAND_GROUND,Math.sqrt(quality));
   }else if(t.kind()==DischargeTargetResolver.Kind.METAL){
    quality=EarthNetwork.metal(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
+  }else if(t.kind()==DischargeTargetResolver.Kind.EARTH){
+   quality=EarthNetwork.at(l,t.block());if(quality<=0)return null;resistance=2/Math.max(.05,quality);
   }
   IElectricNode b=dest==null?null:node(l,dest);
   if(dest!=null&&(b==null||b==a||b.getNetwork()!=a.getNetwork()))return null;
@@ -74,14 +76,23 @@ public final class WorldDischargeEngine {
  private static Route find(ServerLevel l,Key k,Origin o,IElectricNode n){
   double reach=DischargeDynamics.airReach(Math.abs(n.getVoltage())*2,wet(l,o.point()));if(reach<.015)return null;
   var t=DischargeTargetResolver.find(l,BlockPos.containing(o.point()),o.point(),reach,x->route(l,k,o,n,x,true)!=null);
-  return route(l,k,o,n,t,true);
+  Route best=route(l,k,o,n,t,true);
+  // Soil is an actual reference candidate, not an arbitrary visual target.
+  BlockPos start=BlockPos.containing(o.point());
+  for(int dy=0;dy<=Math.min(6,(int)Math.ceil(reach));dy++){
+   var p=start.below(dy);if(!l.hasChunkAt(p)||EarthNetwork.at(l,p)<=0)continue;
+   Vec3 b=DischargeTargetResolver.surface(l,p,o.point());if(b==null||!DischargeTargetResolver.clear(l,o.point(),b,p))continue;
+   var candidate=route(l,k,o,n,new DischargeTargetResolver.Target(p,-1,b,DischargeTargetResolver.Kind.EARTH,ConductiveStructure.Return.EARTH_LINK),true);
+   if(candidate!=null&&(best==null||candidate.score()<best.score()))best=candidate;break;
+  }
+  return best;
  }
  private static void open(ServerLevel l,State s,Key k,Origin o,Route r,IElectricNode a){
   if(s.active.size()>=MAX_ACTIVE)return;var b=r.endpoint()==null?null:node(l,r.endpoint());
   if(r.endpoint()!=null&&(b==null||b.getNetwork()!=a.getNetwork()))return;
   // Do not add a duplicate reverse arc between two native nodes.
   for(var v:s.active.values())if(v.a==a&&v.b==b&&b!=null||v.a==b&&v.b==a&&b!=null)return;
-  var w=new ArcChannelWire(a,b,gap(l,o.point(),r.target().point()));w.returnResistance(r.resistance());
+  var w=new ArcChannelWire(a,b,gap(l,o.point(),r.target().point()));w.returnResistance(r.resistance());w.initialVoltage(a.getVoltage()-(b==null?0:b.getVoltage()));
   a.getNetwork().addWire(w);GlobalElectricNetworks.getWorldNetworks(l).setDirty();s.active.put(k,new Link(k,o,r,a,b,w));
  }
  private static boolean update(ServerLevel l,State s,Link x){
@@ -107,8 +118,8 @@ public final class WorldDischargeEngine {
   for(var it=s.active.values().iterator();it.hasNext();){var x=it.next();if(!update(l,s,x)){x.close(l);it.remove();}}
   if(now%2!=0)return;s.blocks.entrySet().removeIf(e->now-e.getValue()>40);
   List<Key> keys=new ArrayList<>();
-  for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var e=IElectric.getAt(l,p);if(e==null)continue;for(int i=0;i<Math.min(32,e.terminalCount());i++){var ep=new BlockWireEndpoint(p,i);var n=node(l,ep);if(n!=null&&Math.abs(n.getVoltage())>=750)keys.add(new Key(p,i,-1));}}
-  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()&&w.getWire()!=null){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(node(l,e).getVoltage())>=750||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(node(l,f).getVoltage())>=750)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
+  for(var p:s.blocks.keySet()){if(!l.hasChunkAt(p))continue;var e=IElectric.getAt(l,p);if(e==null)continue;for(int i=0;i<Math.min(32,e.terminalCount());i++){var ep=new BlockWireEndpoint(p,i);var n=node(l,ep);if(n!=null&&Math.abs(n.getVoltage())>=250)keys.add(new Key(p,i,-1));}}
+  for(var w:s.wires.values())if(w.isAlive()&&!w.isInsulated()&&w.getWire()!=null){if(w.getEndpoint1() instanceof BlockWireEndpoint e&&node(l,e)!=null&&Math.abs(node(l,e).getVoltage())>=250||w.getEndpoint2() instanceof BlockWireEndpoint f&&node(l,f)!=null&&Math.abs(node(l,f).getVoltage())>=250)keys.add(new Key(BlockPos.ZERO,0,w.getId()));}
   if(keys.isEmpty())return;
   for(int i=0;i<Math.min(SCAN_BUDGET,keys.size());i++){var k=keys.get(Math.floorMod(s.cursor++,keys.size()));if(s.active.containsKey(k))continue;var points=origins(l,s,k);if(points.isEmpty())continue;
    // Rotate spatial samples, rather than scanning an entire long cable every tick.

@@ -13,7 +13,7 @@ import org.patryk3211.powergrid.electricity.wire.*;
  * Not a real flashover prediction. Grid-to-grid conducting arcs continue to
  * use their existing MNA branch and are not replaced by visual events. */
 final class DischargeTargetResolver {
- enum Kind { TERMINAL, METAL, CABLE, ENTITY }
+ enum Kind { TERMINAL, METAL, CABLE, ENTITY, EARTH }
  record Target(BlockPos block,int terminal,Vec3 point,Kind kind,ConductiveStructure.Return returnPath,int entityId){
   Target(BlockPos b,int t,Vec3 p,Kind k,ConductiveStructure.Return r){this(b,t,p,k,r,-1);}
  }
@@ -21,13 +21,33 @@ final class DischargeTargetResolver {
  static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){
   if(!l.hasChunkAt(BlockPos.containing(a))||!l.hasChunkAt(BlockPos.containing(b)))return false;
   int steps=Math.max(1,(int)Math.ceil(a.distanceTo(b)*2));for(int i=1;i<steps;i++)if(!l.hasChunkAt(BlockPos.containing(a.lerp(b,i/(double)steps))))return false;
-  var hit=l.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,null));
+  // Terminals are represented by centre points, frequently inside their own
+  // collision box. Exit that connected local solid before tracing the air gap.
+  var origin=BlockPos.containing(a);Vec3 d=b.subtract(a);double length=d.length();
+  if(length<1e-6)return false;
+  double exit=0;
+  var shape=l.getBlockState(origin).getCollisionShape(l,origin);
+  for(int pass=0;pass<8;pass++){
+   boolean changed=false;Vec3 at=a.add(d.scale(Math.min(1,exit+1e-6)));
+   for(AABB local:shape.toAabbs()){
+    var box=local.move(origin).inflate(1e-6);if(!box.contains(at))continue;
+    double x=d.x>1e-9?(box.maxX-a.x)/d.x:d.x< -1e-9?(box.minX-a.x)/d.x:Double.POSITIVE_INFINITY;
+    double y=d.y>1e-9?(box.maxY-a.y)/d.y:d.y< -1e-9?(box.minY-a.y)/d.y:Double.POSITIVE_INFINITY;
+    double z=d.z>1e-9?(box.maxZ-a.z)/d.z:d.z< -1e-9?(box.minZ-a.z)/d.z:Double.POSITIVE_INFINITY;
+    double t=Math.min(x,Math.min(y,z));if(t>exit){exit=t;changed=true;}
+   }
+   if(!changed)break;
+  }
+  if(exit>=1)return false;
+  var from=a.add(d.scale(Math.min(.999999,exit+1e-5/length)));
+  var hit=l.clip(new ClipContext(from,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,null));
   return hit.getType()==HitResult.Type.MISS||allowed!=null&&hit.getBlockPos().equals(allowed);
  }
  static boolean valid(ServerLevel l,Vec3 origin,Target t){
   if(t==null)return false;
   if(t.kind()==Kind.CABLE||t.kind()==Kind.ENTITY)return refresh(l,origin,t)!=null;
   if(!l.hasChunkAt(t.block())||origin.distanceToSqr(t.point())>36)return false;
+  if(t.kind()==Kind.EARTH)return EarthNetwork.at(l,t.block())>0&&clear(l,origin,t.point(),t.block());
   if(t.kind()==Kind.TERMINAL){
    var ep=new BlockWireEndpoint(t.block(),t.terminal());
    if(t.terminal()<0||!ep.isValid(l))return false;
@@ -38,6 +58,7 @@ final class DischargeTargetResolver {
  }
  static Target refresh(ServerLevel l,Vec3 a,Target t){
   if(t==null)return null;
+  if(t.kind()==Kind.EARTH){if(!l.hasChunkAt(t.block())||EarthNetwork.at(l,t.block())<=0)return null;var p=surface(l,t.block(),a);return p!=null&&a.distanceToSqr(p)<=36&&clear(l,a,p,t.block())?new Target(t.block(),-1,p,t.kind(),t.returnPath()):null;}
   if(t.kind()==Kind.METAL){if(!l.hasChunkAt(t.block()))return null;Vec3 v=surface(l,t.block(),a);if(v==null)return null;var updated=new Target(t.block(),-1,v,t.kind(),t.returnPath());return valid(l,a,updated)?updated:null;}
   if(t.kind()==Kind.TERMINAL){var ep=new BlockWireEndpoint(t.block(),t.terminal());Vec3 best=null;double d=Double.POSITIVE_INFINITY;for(var p:DischargeConductors.points(l,ep)){double q=a.distanceToSqr(p);if(q<d&&clear(l,a,p,BlockPos.containing(p))){best=p;d=q;}}return best!=null&&d<=36?new Target(t.block(),t.terminal(),best,t.kind(),t.returnPath()):null;}
   if(t.kind()!=Kind.CABLE&&t.kind()!=Kind.ENTITY)return valid(l,a,t)?t:null;
@@ -73,7 +94,7 @@ final class DischargeTargetResolver {
   double limit=reach*reach;Comparator<Target> order=Comparator.comparingDouble(t->a.distanceToSqr(t.point()));
   var queue=new PriorityQueue<Target>(24,order.reversed());
   for(var p:BlockPos.betweenClosed(top.offset(-range,-range,-range),top.offset(range,range,range))){
-   if(p.equals(top)||!l.hasChunkAt(p))continue;
+   if(!l.hasChunkAt(p))continue;
    var state=l.getBlockState(p);if(state.isAir()||state.getBlock() instanceof TeslaModuleBlock||state.getBlock() instanceof TeslaBlock)continue;
    var master=LargeEquipmentAssembly.master(l,p);var electric=IElectric.getAt(l,p);
    if(electric!=null){

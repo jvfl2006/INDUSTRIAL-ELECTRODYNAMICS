@@ -11,7 +11,10 @@ public final class ArcPhysics {
   public boolean active(){return active;}public double energy(){return energy;}
   public void strike(){if(!active){active=true;ion=Math.max(.18,ion);age=quiet=previousI=unsupported=0;}}
   public void clear(){active=false;ion=age=quiet=previousI=unsupported=0;}
-  public double resistance(Gap g){return active?Math.max(.02,Math.min(1e6,(.12+.3*g.length())/(.02+ion*ion))):GridProtection.OPEN_R;}
+  public double resistance(Gap g){if(!active)return GridProtection.OPEN_R;
+   double base=(.12+.3*g.length())/(.02+ion*ion);
+   double floor=age>0&&Math.abs(previousI)>=.05?DischargeDynamics.holdingVoltage(g.length(),g.wet(),ion,g.enclosed())/Math.abs(previousI):0;
+   return Math.max(.02,Math.min(1e6,Math.max(base,floor)));}
   public double sample(double v,double i,double dt,Gap g){
    if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return 0;
    double cooling=g.enclosed()?.008:.06;

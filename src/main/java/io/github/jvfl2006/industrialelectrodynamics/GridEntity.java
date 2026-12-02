@@ -41,7 +41,7 @@ public final class GridEntity extends ElectricBlockEntity {
  private MetalNetworkBridge metalBridge;
  
  private BlockPos pilotTarget;
- private boolean flashFailure,flashLatched; private volatile int motionFrame;private volatile double physicalSwitchGap=.001; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
+ private boolean flashFailure,flashLatched; private volatile int motionFrame;private volatile double physicalSwitchGap=1; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
  private volatile double limit;
  private volatile double fuseHeat;
  private volatile double arcEnergy, contactEnergy, lastV,lastI,temperature, stress, totalLoss;
@@ -172,7 +172,7 @@ public final class GridEntity extends ElectricBlockEntity {
       lastI=previousI;previousI=i;oldV=v;lastV=v;
       double e=GridProtection.dissipated(v,i,dt);totalLoss=Math.min(1e15,totalLoss+e);
       temperature=Math.max(0,Math.min(1e6,temperature+e/800-temperature*dt*.03));
-      if(localArc){double arcJ=channel.sample(v,i,dt,switchGap());arcEnergy=Math.min(1e12,arcEnergy+arcJ);insulationWear=InsulationPhysics.advanceWear(insulationWear,arcJ,kind().voltage);}
+      if(localArc){double arcJ=channel.sample(v,i,dt,switchGap());arcEnergy=Math.min(1e12,arcEnergy+arcJ);arcing=channel.active();insulationWear=InsulationPhysics.advanceWear(insulationWear,arcJ,kind().voltage);}
       if(kind().switching&&!kind().pilot()&&temperature>350&&!failed){failed=true;requested=false;tripped=true;dirty=true;}
       if(localArc&&temperature>650&&!flashLatched){flashLatched=true;flashFailure=true;dirty=true;}
       if(kind()==GridKind.FUSE){
@@ -235,6 +235,7 @@ public final class GridEntity extends ElectricBlockEntity {
    if(ticks%5==1){connectAdjacent();if(metalBridge==null)metalBridge=new MetalNetworkBridge();metalBridge.refresh(server,this);}
    if(k.pilot()&&tripped&&pilotTarget!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity breaker)breaker.remoteTrip();
    if(contacts!=null)updateContacts(server,k);
+   if(k.airSwitch)ConventionalContacts.movingConductors(server,this);
    if(arcEnergy>0){
      double joules=arcEnergy;arcEnergy=0;
      var facing=getBlockState().getValue(GridBlock.HORIZONTAL_FACING);
