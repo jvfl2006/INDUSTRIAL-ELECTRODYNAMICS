@@ -1,0 +1,72 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry;
+import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics;
+import org.junit.jupiter.api.Test;
+import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
+import org.patryk3211.powergrid.electricity.sim.ElectricWire;
+import org.patryk3211.powergrid.electricity.sim.node.FloatingNode;
+import org.patryk3211.powergrid.electricity.sim.node.VoltageSourceCoupling;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Exercise the actual Power Grid MNA adapter without instantiating Minecraft block entities. */
+class BatteryPortWireTest {
+    private static final class Host implements BatteryPortWire.Host {
+        BatteryPortWire.Pack pack;
+        BatteryPortWire.Pack pending;
+        double v,i;int commits;
+        Host(BatteryChemistry p,double soc){pack=new BatteryPortWire.Pack(p,BatteryPhysics.fresh(soc));}
+        public BatteryPortWire.Pack beginBatteryStep(){return pending=pack;}
+        public void cancelBatteryStep(BatteryPortWire.Pack expected){if(pending==expected)pending=null;}
+        public boolean acceptBatteryStep(BatteryPortWire.Pack expected,BatteryPhysics.Step step,double v,double i){
+            assertTrue(expected==pending&&expected==pack);
+            var s=BatteryPhysics.advance(pack.chemistry(),step,v,i,25);
+            pack=new BatteryPortWire.Pack(pack.chemistry(),s);pending=null;this.v=v;this.i=i;commits++;return true;
+        }
+    }
+    private static FloatingNode node(ElectricalNetwork n){var x=new FloatingNode();n.addNode(x);return x;}
+    private static void solve(ElectricalNetwork n){n.calculate(1);assertTrue(n.isConverged());}
+    @Test void fourChemistriesSupplyPassiveLoad(){
+        for(var p:BatteryChemistry.values()){
+            var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);
+            n.addWire(new ElectricWire(1,b,null));
+            var host=new Host(p,.7);var port=new BatteryPortWire(host,a,b);
+            n.addWire(port);n.addWire(new ElectricWire(1,a,b));n.warmUp(-1);
+            for(int j=0;j<12;j++)solve(n);
+            assertTrue(host.commits>0);assertTrue(host.i>0);assertEquals(host.v,host.i,1e-5);
+            assertTrue(host.pack.state().soc()<.7);
+            assertEquals(a.getVoltage()-b.getVoltage(),host.v,1e-5);
+        }
+    }
+    @Test void externalVoltageChargesAndReversesCurrent(){
+        var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);
+        n.addWire(new ElectricWire(1,b,null));
+        var source=new VoltageSourceCoupling(a,b,14,0);n.addNode(source);
+        var host=new Host(BatteryChemistry.LFP,.5);n.addWire(new BatteryPortWire(host,a,b));n.warmUp(-1);
+        for(int j=0;j<8;j++)solve(n);
+        assertTrue(host.commits>0);assertTrue(host.i<0);assertTrue(host.pack.state().soc()>.5);
+        source.setVoltage(12);
+        for(int j=0;j<8;j++)solve(n);
+        assertTrue(host.i>0);
+    }
+    @Test void parallelPacksEqualizeAndSeriesPacksAddVoltage(){
+        var p=BatteryChemistry.LEAD_AGM;
+        var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);
+        n.addWire(new ElectricWire(1,b,null));
+        var hi=new Host(p,.9);var lo=new Host(p,.3);
+        n.addWire(new BatteryPortWire(hi,a,b));n.addWire(new BatteryPortWire(lo,a,b));n.warmUp(-1);
+        for(int j=0;j<8;j++)solve(n);
+        assertTrue(hi.i>0&&lo.i<0);assertEquals(hi.i,-lo.i,1e-5);
+        assertTrue(hi.pack.state().soc()<.9&&lo.pack.state().soc()>.3);
+
+        var s=new ElectricalNetwork(true);var top=node(s);var mid=node(s);var bottom=node(s);
+        s.addWire(new ElectricWire(1,bottom,null));
+        var h1=new Host(p,.8);var h2=new Host(p,.8);
+        s.addWire(new BatteryPortWire(h1,top,mid));s.addWire(new BatteryPortWire(h2,mid,bottom));
+        s.addWire(new ElectricWire(2,top,bottom));s.warmUp(-1);
+        for(int j=0;j<8;j++)solve(s);
+        assertTrue(h1.i>0&&h2.i>0);assertEquals(h1.i,h2.i,1e-5);
+        assertEquals(h1.v+h2.v,top.getVoltage()-bottom.getVoltage(),1e-5);
+        assertEquals((h1.v+h2.v)/2,h1.i,1e-5);
+    }
+}

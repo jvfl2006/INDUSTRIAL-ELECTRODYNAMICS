@@ -29,6 +29,10 @@ Positive I = discharge. V = OCV - I R0 - Vp. RC solved analytically for constant
 
 Tests exercise charge, discharge, energy accounting, RC recovery, empty/full boundaries, abuse/failure, profile references and equalization. Full Forge integration still requires game tests.
 
+## Build 105 review
+
+Added deterministic 84,000-step randomized energy-ledger coverage (all four chemistries, seven initial SOCs), long-rest self-discharge and resistance checks, and rejection of inconsistent terminal solutions. RC endpoint update uses expm1 to avoid loss of precision at tiny time steps. The MNA adapter is now decoupled from the Minecraft block entity by a host interface and has direct Power Grid JUnit circuit tests for four loaded chemistries, charging/reversal, parallel equalization and series operation. These solver tests require the Forge/Power Grid dependencies. Experimental commissioning is rejected during an active solve; missing/nonfinite persisted fields fail closed to an empty failed pack. State is marked dirty each game tick. No new production batteries or balance changes were introduced.
+
 ## Experimental block
 
 ID: industrialelectrodynamics:battery_core_test, Laboratory tab. The existing laboratory terminal convention is A positive / B negative. The GUI permits creative operators to select chemistry and initialize SOC explicitly (resets the entire test state); ordinary players can inspect only. No survival recipe or loot. State survives save/reload while placed; breaking the test fixture intentionally discards it. Measured current is signed discharge current, and net terminal joules are signed output. Fixed 25 C ambient in this stage. The final family and item-state persistence, detailed effects, climate and charger/BMS are separate work. The adapter stamps one equivalent per pack, no earth reference, and commits only converged solver steps.

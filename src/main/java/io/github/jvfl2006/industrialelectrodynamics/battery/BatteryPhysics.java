@@ -29,7 +29,7 @@ public final class BatteryPhysics {
      */
     public static Step prepare(BatteryChemistry p,State s,double dt){
         if(!Double.isFinite(dt)||dt<=0)throw new IllegalArgumentException("Invalid battery step");
-        double x=dt/p.tau,one=-Math.expm1(-x),average=one/x;
+        double x=dt/p.tau,one=-Math.expm1(-x),average=x==0?1:one/x;
         double guard=.5*p.maxSlope()*dt/capacityC(p,s);
         return s.failed?new Step(s,dt,0,OPEN_R,1-one):
             new Step(s,dt,p.voltage(s.soc)-average*s.polarization,
@@ -39,9 +39,16 @@ public final class BatteryPhysics {
     public static State advance(BatteryChemistry p,Step step,double terminalV,double dischargeA,double ambient){
         if(!Double.isFinite(terminalV)||!Double.isFinite(dischargeA)||!Double.isFinite(ambient))throw new IllegalArgumentException("Invalid battery measurement");
         State s=step.initial;double dt=step.dt, i=dischargeA, q=capacityC(p,s);
+        // Do not accept a solved point inconsistent with the stamped electrical port.
+        // Zero-current idle has no terminal work and may be evaluated without a network.
+        double expected=terminalV(step,i);
+        double voltageTolerance=1e-7+1e-8*Math.max(Math.abs(step.emf),Math.abs(i*step.resistance));
+        if(i!=0&&(!Double.isFinite(expected)||Math.abs(terminalV-expected)>voltageTolerance))
+            throw new IllegalArgumentException("Inconsistent battery terminal solution");
         double work=terminalV*i*dt;
         if(!Double.isFinite(work))throw new IllegalArgumentException("Invalid battery work");
-        double vp=s.polarization*step.decay+(s.failed?0:i*p.r1*(1-step.decay));
+        double one=-Math.expm1(-dt/p.tau);
+        double vp=s.polarization+(s.failed?-s.polarization:i*p.r1-s.polarization)*one;
         double soc=s.soc,soh=s.soh,cycles=s.cycles,damage=s.damage;
         if(!s.failed){
             double dq=-i*dt*(i<0?p.efficiency:1);

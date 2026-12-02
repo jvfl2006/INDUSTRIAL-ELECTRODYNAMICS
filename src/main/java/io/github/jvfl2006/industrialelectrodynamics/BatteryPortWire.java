@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics;
+import io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry;
 import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.sim.node.ITimeAwareWire;
@@ -10,12 +11,18 @@ import org.patryk3211.powergrid.electricity.sim.solver.IResidualAdder;
 
 /** Bidirectional Norton companion; both terminals float. No independent earth reference. */
 final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWire,IOuterHook,IStaticResidual {
-    private final LabDeviceEntity owner;
-    private LabDeviceEntity.BatteryPack pack;
+    record Pack(BatteryChemistry chemistry,BatteryPhysics.State state){}
+    interface Host {
+        Pack beginBatteryStep();
+        void cancelBatteryStep(Pack expected);
+        boolean acceptBatteryStep(Pack expected,BatteryPhysics.Step step,double v,double i);
+    }
+    private final Host owner;
+    private Pack pack;
     private BatteryPhysics.Step step;
     private double g=100,historyCurrent;
     private int orientation=1;
-    BatteryPortWire(LabDeviceEntity owner,IElectricNode positive,IElectricNode negative){super(positive,negative);this.owner=owner;}
+    BatteryPortWire(Host owner,IElectricNode positive,IElectricNode negative){super(positive,negative);this.owner=owner;}
     @Override public boolean isSource(){return true;}
     @Override public double conductance(){return g;}
     private boolean active(){return network!=null&&(node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))
@@ -23,15 +30,15 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
     @Override public void preSolve(){
         if(pack!=null)owner.cancelBatteryStep(pack);
         double dt=getDeltaTime();
-        if(!Double.isFinite(dt)||dt<=0){step=null;historyCurrent=0;return;}
+        if(!Double.isFinite(dt)||dt<=0){step=null;historyCurrent=0;double old=g;g=1/BatteryPhysics.OPEN_R;if(network!=null&&old!=g)network.updateConductance(this,g-old);return;}
         pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.chemistry(),pack.state(),dt);
         double old=g;g=1/step.resistance();
         if(network!=null&&g!=old)network.updateConductance(this,g-old);
         historyCurrent=-orientation*g*step.emf();
     }
     @Override public void addStaticResidual(IResidualAdder rhs){
-        if(node1!=null)rhs.add(node1.getIndex(),-historyCurrent);
-        if(node2!=null)rhs.add(node2.getIndex(),historyCurrent);
+        if(node1!=null&&node1.getIndex()>=0)rhs.add(node1.getIndex(),-historyCurrent);
+        if(node2!=null&&node2.getIndex()>=0)rhs.add(node2.getIndex(),historyCurrent);
     }
     @Override public double current(){return active()?super.current()+historyCurrent:0;}
     @Override public void postUpperSolve(){

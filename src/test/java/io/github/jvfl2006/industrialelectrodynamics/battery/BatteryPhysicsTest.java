@@ -72,6 +72,38 @@ class BatteryPhysicsTest {
             assertTrue(s.heatJ()>0);assertTrue(s.soc()>=0&&s.soc()<=1);
         }
     }
+    @Test void inconsistentTerminalSolutionRejected(){
+        var p=BatteryChemistry.LEAD_AGM;
+        var b=BatteryPhysics.prepare(p,BatteryPhysics.fresh(.5),.05);
+        assertThrows(IllegalArgumentException.class,()->BatteryPhysics.advance(p,b,100,1,25));
+        assertThrows(IllegalArgumentException.class,()->BatteryPhysics.advance(p,b,Double.NaN,1,25));
+    }
+    @Test void randomizedPassiveLedgerAndExtremeStates(){
+        var random=new java.util.Random(105);
+        for(var p:BatteryChemistry.values())for(double initial:new double[]{0,.0001,.01,.5,.99,.9999,1}){
+            var s=BatteryPhysics.fresh(initial);
+            double start=BatteryPhysics.storedJ(p,s);
+            for(int j=0;j<3000;j++){
+                double dt=Math.pow(10,-5+4*random.nextDouble());
+                var b=BatteryPhysics.prepare(p,s,dt);
+                double external=(random.nextDouble()-.5)*4*p.nominalV;
+                double i=(b.emf()-external)/(b.resistance()+.001+random.nextDouble());
+                s=step(p,s,i,dt);
+                assertTrue(Double.isFinite(s.celsius())&&s.soc()>=0&&s.soc()<=1);
+            }
+            assertEquals(start-BatteryPhysics.storedJ(p,s),s.terminalJ()+s.heatJ(),.002);
+        }
+    }
+    @Test void longRestAndColdResistance(){
+        for(var p:BatteryChemistry.values()){
+            var s=BatteryPhysics.fresh(.8);
+            var rested=BatteryPhysics.idle(p,s,30*86400,25);
+            assertEquals(.8*(1-p.monthlyLoss),rested.soc(),1e-10);
+            assertTrue(p.resistance(.5,0,1)>p.resistance(.5,25,1));
+            assertTrue(p.resistance(.5,25,.8)>p.resistance(.5,25,1));
+            assertTrue(rested.heatJ()>0);
+        }
+    }
     @Test void dataAndRestore(){
         assertEquals(84,BatteryChemistry.NICD.ah,0);
         assertEquals(3584,BatteryChemistry.LFP.nominalWh(),1e-9);
