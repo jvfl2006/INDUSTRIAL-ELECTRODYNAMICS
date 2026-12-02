@@ -206,5 +206,7 @@
   "ied.cable.resistance": "Resistência a 20 °C: %s mΩ/m",
   "ied.cable.ampacity": "Corrente nominal do jogo: %s A",
   "ied.cable.insulated": "Isolado; calor pode expor o condutor",
-  "ied.cable.bare": "Condutor nu; risco de contato energizado"
+  "ied.cable.bare": "Condutor nu; risco de contato energizado",
+  "block.industrialelectrodynamics.ied_terminal": "Terminal industrial de cobre",
+  "block.industrialelectrodynamics.ied_junction": "Conector industrial de quatro vias"
 }

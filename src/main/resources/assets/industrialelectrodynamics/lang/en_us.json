@@ -206,5 +206,7 @@
   "ied.cable.resistance": "Resistance at 20 °C: %s mΩ/m",
   "ied.cable.ampacity": "Nominal game current: %s A",
   "ied.cable.insulated": "Insulated; heat can expose conductor",
-  "ied.cable.bare": "Bare conductor; live contact hazard"
+  "ied.cable.bare": "Bare conductor; live contact hazard",
+  "block.industrialelectrodynamics.ied_terminal": "Industrial Copper Terminal",
+  "block.industrialelectrodynamics.ied_junction": "Industrial Four-Way Connector"
 }

@@ -58,7 +58,7 @@ public final class IndustrialCableRuntime {
         }
         return lines;
     }
-    private static final String FAILED="ied_cable_insulation_failed";
+    public static final String FAILED="ied_cable_insulation_failed";
     private IndustrialCableRuntime(){}
     public static CableProfile profile(BaseWireEntity cable){
         return cable.getItem() instanceof IndustrialCableItem item?item.profile:null;
@@ -96,8 +96,11 @@ public final class IndustrialCableRuntime {
         if(cable.level().isClientSide||!cable.isAlive())return;
         CableProfile profile=profile(cable);
         if(profile==null)return;
-        if(profile.insulated&&cable.getTemperature()>=profile.insulationTemperature)
+        if(!failed(cable)&&io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature())){
             cable.getPersistentData().putBoolean(FAILED,true);
+            // PG already sends its additional NBT to tracking clients and on spawn.
+            cable.sendExtraData();
+        }
         if(!(cable instanceof WireEntity entity))return;
         var wire=entity.getWire();
         if(wire==null)return;

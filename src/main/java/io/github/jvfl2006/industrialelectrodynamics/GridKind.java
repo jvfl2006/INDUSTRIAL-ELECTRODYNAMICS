@@ -24,12 +24,15 @@ public enum GridKind {
  BREAKER_EHV("ehv_breaker",0.0006,2400,550000,2,true,false),
  DISCONNECT_EHV("ehv_disconnector",0.0002,2400,550000,2,true,true),
  PILOT("hv_pilot_relay",0.5,20,36000,2,true,false),
- FUSE("industrial_fuse",0.002,100,1000,2,false,false);
+ FUSE("industrial_fuse",0.002,100,1000,2,false,false),
+ IED_TERMINAL("ied_terminal",0.0002,600,36000,2,false,false),
+ IED_JUNCTION("ied_junction",0.0002,600,36000,4,false,false);
  public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air){this.id=id;resistance=r;rating=i;voltage=v;terminals=n;switching=sw;airSwitch=air;}
  public boolean bus(){return this==BUS||this==BUS_AL||this==BUS_JUNCTION;}
- public boolean junction(){return this==BUS_JUNCTION||this==MESH;}
- public boolean exposed(){return bus()||this==ANCHOR||this==POST||this==SUSPENSION||this==BUSHING||this==BUSHING_MV||this==BUSHING_EHV||this==POST_EHV||this==ANCHOR_EHV||airSwitch;}
+ public boolean junction(){return this==BUS_JUNCTION||this==MESH||this==IED_JUNCTION;}
+ public boolean compactConnector(){return this==IED_TERMINAL||this==IED_JUNCTION;}
+ public boolean exposed(){return compactConnector()||bus()||this==ANCHOR||this==POST||this==SUSPENSION||this==BUSHING||this==BUSHING_MV||this==BUSHING_EHV||this==POST_EHV||this==ANCHOR_EHV||airSwitch;}
  public boolean breaker(){return this==BREAKER||this==BREAKER_EHV;}
  public boolean pilot(){return this==PILOT;}
  public boolean protection(){return breaker()||this==RELAY||pilot();}
