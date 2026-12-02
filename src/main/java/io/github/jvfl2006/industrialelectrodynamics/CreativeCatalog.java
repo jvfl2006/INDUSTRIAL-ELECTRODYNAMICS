@@ -34,20 +34,20 @@ public final class CreativeCatalog {
                 family("Tesla coil assembly", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top")
             );
             case INFRASTRUCTURE -> List.of(
-                family("Instrument transformers", "hv_current_transformer", "hv_voltage_transformer"),
+                family("Instrument transformers", "mv_current_transformer", "hv_current_transformer", "hv245_current_transformer", "ehv_current_transformer", "mv_voltage_transformer", "hv_voltage_transformer", "hv245_voltage_transformer", "ehv_voltage_transformer"),
                 family("Modular transformer system", "transformer_supervisor", "linked_primary_coil", "linked_secondary_coil", "module_core_straight", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
                 family("Legacy transformer assembly", "transformer_controller", "module_winding", "module_secondary_winding"),
                 family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
                 family("Machine supports", "module_base", "module_frame"),
-                family("High voltage circuit breakers", "hv_breaker", "ehv_breaker"),
-                family("Disconnectors", "hv_disconnector", "ehv_disconnector"),
-                family("Earthing switches", "hv_earth_switch"),
+                family("High voltage circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker"),
+                family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector"),
+                family("Earthing switches", "mv_earth_switch", "hv_earth_switch", "hv245_earth_switch", "ehv_earth_switch"),
                 family("Busbars", "hv_busbar", "hv_aluminium_busbar", "hv_busbar_junction"),
                 family("Transmission lines", "three_phase_line"),
-                family("Bushings", "mv_bushing", "hv_bushing", "ehv_bushing"),
-                family("Post insulators", "hv_post_insulator", "ehv_post_insulator"),
-                family("Suspension insulators", "hv_suspension"),
-                family("Strain insulators", "hv_anchor", "ehv_anchor"),
+                family("Bushings", "mv_bushing", "hv145_bushing", "hv_bushing", "ehv_bushing"),
+                family("Post insulators", "mv_post_insulator", "hv_post_insulator", "hv245_post_insulator", "ehv_post_insulator"),
+                family("Suspension insulators", "mv_suspension", "hv145_suspension", "hv_suspension", "ehv_suspension"),
+                family("Strain insulators", "mv_anchor", "hv145_anchor", "hv_anchor", "ehv_anchor"),
                 family("Earthing", "hv_ground_rod", "earth_mesh"),
                 family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace")
             );
@@ -57,7 +57,7 @@ public final class CreativeCatalog {
                 family("Residual current devices", "residual_current_breaker_2p", "residual_current_breaker_4p"),
                 family("Overcurrent and pilot relays", "hv_overcurrent_relay", "hv_pilot_relay"),
                 family("Other protection relays", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
-                family("Surge protection", "surge_protection_device", "hv_arrester")
+                family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester")
             );
             case COMPONENTS -> List.of(
                 family("Passive components", "industrial_capacitor", "industrial_reactor"),

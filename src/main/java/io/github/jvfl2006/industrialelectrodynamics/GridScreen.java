@@ -57,7 +57,7 @@ public final class GridScreen extends Screen {
  private void coil(GuiGraphics g,int a,int b,int c){for(int j=0;j<4;j++){int yy=b+j*8;line(g,a,yy,a+6,yy+4,c);line(g,a+6,yy+4,a,yy+8,c);}}
  private void overview(GuiGraphics g){
    String id=data.getString("device");boolean m=data.getBoolean("measured"),trip=data.getBoolean("tripped"),failed=data.getBoolean("failed"),closed=data.getBoolean("closed"),arc=data.getBoolean("arc"),armed=data.getBoolean("requested");
-   boolean ct=id.equals("hv_current_transformer"),pt=id.equals("hv_voltage_transformer");
+   boolean ct=id.endsWith("_current_transformer"),pt=id.endsWith("_voltage_transformer");
    if(ct||pt){
      status(g,m?"MEASURING":"AWAITING SAMPLE",m?GREEN:AMBER);panel(g,10,67,296,76);
      if(ct){line(g,22,88,294,88,AMBER);g.fill(x+138,y+73,x+178,y+77,GRAY);g.fill(x+138,y+100,x+178,y+104,GRAY);g.fill(x+138,y+77,x+142,y+100,GRAY);g.fill(x+174,y+77,x+178,y+100,GRAY);for(int j=0;j<5;j++){int xx=140+j*8;line(g,xx,100,xx+3,111,GREEN);}line(g,140,111,118,126,GREEN);line(g,175,111,197,126,GREEN);text(g,"P1",22,73,AMBER);text(g,"P2",278,73,AMBER);text(g,"S1",105,128,GREEN);text(g,"S2",198,128,GREEN);}
@@ -66,7 +66,7 @@ public final class GridScreen extends Screen {
      metric(g,ct?"SECONDARY CURRENT":"SECONDARY VOLTAGE",ct?read("auxI","A",data.getBoolean("secondaryMeasured")):read("auxV","V",data.getBoolean("aux")),164,150,GREEN);
      text(g,"Nominal ratio 100:1",14,182,TEXT);text(g,"f "+hz(),164,182,TEXT);text(g,ct?"Internal burden: 1 ohm":"Secondary voltage measurement",14,199,GRAY);return;
    }
-   if(id.equals("hv_arrester")){
+   if(id.endsWith("_arrester")){
      status(g,failed?"FAILED":data.getBoolean("conducting")?"CLAMPING":"STANDBY",failed?RED:data.getBoolean("conducting")?AMBER:GREEN);
      panel(g,10,67,92,125);line(g,55,73,55,91,AMBER);g.fill(x+43,y+91,x+67,y+140,GRAY);g.fill(x+46,y+94,x+64,y+137,0xff293438);line(g,38,143,72,88,AMBER);line(g,55,140,55,164,GREEN);line(g,38,164,72,164,GREEN);line(g,43,169,67,169,GREEN);line(g,49,174,61,174,GREEN);
      metric(g,"TERMINAL VOLTAGE",read("vrms","V",m),113,70,AMBER);metric(g,"DISCHARGE CURRENT",read("irms","A",m),113,99,GREEN);metric(g,"KNEE (PEAK)",units(data.getDouble("clampKnee"),"V"),113,128,TEXT);metric(g,"ABSORBED ENERGY",units(data.getDouble("loss"),"J"),113,157,TEXT);bar(g,113,185,186,data.getDouble("loss")/Math.max(1,data.getDouble("energyLimit")),failed?RED:AMBER);return;

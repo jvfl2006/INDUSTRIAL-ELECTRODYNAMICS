@@ -16,7 +16,7 @@ import net.minecraft.world.phys.shapes.*;
 import org.patryk3211.powergrid.electricity.base.*;
 /** Sections never own circuit nodes; all placement forwards to original master. */
 final class LargeEquipmentSection extends Block implements IElectric {
- static final IntegerProperty CELL=IntegerProperty.create("cell",1,111);
+ static final IntegerProperty CELL=IntegerProperty.create("cell",1,LargeEquipmentLayout.MAX_CELLS-1);
  static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
  final LargeEquipmentLayout layout;
  LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(CELL,1));}

@@ -35,6 +35,25 @@ tasks.register('generateLargeEquipment') {
                 if(i>0)directions.eachWithIndex{f,r->multipart<<[when:[cell:"${i}",facing:f],apply:[model:ns+':block/'+model,y:r*90]]}
             }
             save("assets/${ns}/blockstates/${k.id}_large_section.json",[multipart:multipart])
+            if(k.generatedMaster){
+                def states=[:]
+                directions.eachWithIndex{f,r->
+                    states["facing=${f},industrial_large=true"]=[model:ns+':block/large_equipment/'+k.id+'/0',y:r*90]
+                    states["facing=${f},industrial_large=false"]=[model:ns+':block/'+k.id,y:r*90]
+                }
+                save("assets/${ns}/blockstates/${k.id}.json",[variants:states])
+                def scale=14d/(16d*Math.max(k.w,Math.max(k.h,k.d)))
+                def shift=[(16d-k.w*16d*scale)/2d,1d,(16d-k.d*16d*scale)/2d]
+                def textures=[particle:ns+':block/atelier/steel']
+                k.boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
+                def miniature=k.boxes.collect{b->
+                    def faces=[:];['north','south','east','west','up','down'].each{face->faces[face]=[texture:'#'+b[6]]}
+                    [from:(0..2).collect{j->shift[j]+b[j].doubleValue()*scale},to:(0..2).collect{j->shift[j]+b[j+3].doubleValue()*scale},faces:faces]
+                }
+                save("assets/${ns}/models/block/${k.id}.json",[parent:'minecraft:block/block',textures:textures,elements:miniature])
+                save("assets/${ns}/models/item/${k.id}.json",[parent:ns+':block/'+k.id])
+                save("data/${ns}/loot_tables/blocks/${k.id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+k.id]],conditions:[[condition:'minecraft:survives_explosion']]]]])
+            }
         }
     }
 }

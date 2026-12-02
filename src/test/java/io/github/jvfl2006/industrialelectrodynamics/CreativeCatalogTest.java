@@ -8,16 +8,20 @@ class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
         Set<String> ids=Set.of(
             "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
-            "ehv_breaker", "ehv_bushing", "ehv_disconnector", "ehv_post_insulator", "faraday_boots", "faraday_helmet",
-            "faraday_jacket", "faraday_leggings", "heavy_copper_cable", "hot_stick", "hv_aluminium_busbar", "hv_anchor",
-            "hv_arrester", "hv_breaker", "hv_busbar", "hv_busbar_junction", "hv_bushing", "hv_current_transformer",
-            "hv_disconnector", "hv_earth_switch", "hv_ground_rod", "hv_overcurrent_relay", "hv_pilot_relay", "hv_post_insulator",
-            "hv_suspension", "hv_voltage_transformer", "ied_aluminium_240", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_2_5",
-            "ied_copper_70", "ied_junction", "ied_terminal", "industrial_capacitor", "industrial_fuse", "industrial_reactor",
-            "insulated_control_cable", "insulating_boots", "insulating_gloves", "insulating_shield", "inverter_single_phase", "inverter_three_phase",
-            "linked_primary_coil", "linked_secondary_coil", "module_base", "module_bearing", "module_busbar", "module_bushing",
-            "module_core_straight", "module_frame", "module_radiator", "module_rotor", "module_secondary_winding", "module_stator",
-            "module_tank_panel", "module_winding", "multimeter", "mv_bushing", "oscilloscope", "overhead_aluminium",
+            "ehv_arrester", "ehv_breaker", "ehv_bushing", "ehv_current_transformer", "ehv_disconnector", "ehv_earth_switch",
+            "ehv_post_insulator", "ehv_suspension", "ehv_voltage_transformer", "faraday_boots", "faraday_helmet", "faraday_jacket",
+            "faraday_leggings", "heavy_copper_cable", "hot_stick", "hv145_anchor", "hv145_bushing", "hv145_suspension",
+            "hv245_arrester", "hv245_breaker", "hv245_current_transformer", "hv245_disconnector", "hv245_earth_switch", "hv245_post_insulator",
+            "hv245_voltage_transformer", "hv_aluminium_busbar", "hv_anchor", "hv_arrester", "hv_breaker", "hv_busbar",
+            "hv_busbar_junction", "hv_bushing", "hv_current_transformer", "hv_disconnector", "hv_earth_switch", "hv_ground_rod",
+            "hv_overcurrent_relay", "hv_pilot_relay", "hv_post_insulator", "hv_suspension", "hv_voltage_transformer", "ied_aluminium_240",
+            "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_2_5", "ied_copper_70", "ied_junction", "ied_terminal",
+            "industrial_capacitor", "industrial_fuse", "industrial_reactor", "insulated_control_cable", "insulating_boots", "insulating_gloves",
+            "insulating_shield", "inverter_single_phase", "inverter_three_phase", "linked_primary_coil", "linked_secondary_coil", "module_base",
+            "module_bearing", "module_busbar", "module_bushing", "module_core_straight", "module_frame", "module_radiator",
+            "module_rotor", "module_secondary_winding", "module_stator", "module_tank_panel", "module_winding", "multimeter",
+            "mv_anchor", "mv_arrester", "mv_breaker", "mv_bushing", "mv_current_transformer", "mv_disconnector",
+            "mv_earth_switch", "mv_post_insulator", "mv_suspension", "mv_voltage_transformer", "oscilloscope", "overhead_aluminium",
             "phase_monitor_relay", "programmable_source", "protection_link", "rectifier_single_phase", "rectifier_three_phase", "residual_current_breaker_2p",
             "residual_current_breaker_4p", "surge_protection_device", "tesla_base", "tesla_controller", "tesla_primary", "tesla_secondary",
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
@@ -29,9 +33,9 @@ class CreativeCatalogTest {
     }
     @Test void familyOrderAndNoOrphans() {
         var infrastructure=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);
-        assertEquals(List.of("mv_bushing","hv_bushing","ehv_bushing"),infrastructure.subList(infrastructure.indexOf("mv_bushing"),infrastructure.indexOf("mv_bushing")+3));
-        assertEquals(infrastructure.indexOf("hv_breaker")+1,infrastructure.indexOf("ehv_breaker"));
-        assertEquals(infrastructure.indexOf("hv_disconnector")+1,infrastructure.indexOf("ehv_disconnector"));
+        assertEquals(List.of("mv_bushing","hv145_bushing","hv_bushing","ehv_bushing"),infrastructure.subList(infrastructure.indexOf("mv_bushing"),infrastructure.indexOf("mv_bushing")+4));
+        assertEquals(infrastructure.indexOf("hv_breaker")+2,infrastructure.indexOf("ehv_breaker"));
+        assertEquals(infrastructure.indexOf("hv_disconnector")+2,infrastructure.indexOf("ehv_disconnector"));
         var components=CreativeCatalog.items(CreativeCatalog.Section.COMPONENTS);
         assertEquals(List.of("ied_copper_2_5","ied_copper_16_bare","ied_copper_16_insulated","ied_copper_70"),components.subList(components.indexOf("ied_copper_2_5"),components.indexOf("ied_copper_2_5")+4));
         var ids=new ArrayList<String>();for(var s:CreativeCatalog.Section.values())ids.addAll(CreativeCatalog.items(s));
