@@ -18,8 +18,8 @@ class UniversalArcTest {
  @Test void sharedAirBreakdownAndWetness(){
   var dry=new ArcPhysics.Gap(36e3,1,false,false,1);
   var wet=new ArcPhysics.Gap(550e3,1,true,false,1);
-  assertFalse(ArcPhysics.canStrike(125000,dry));assertTrue(ArcPhysics.canStrike(75000,wet));
-  assertEquals(ArcPhysics.canStrike(75000,wet),GridProtection.flashover(75000,36e3,1,true));
+  assertFalse(ArcPhysics.canStrike(125000,dry));assertFalse(ArcPhysics.canStrike(99000,wet));assertTrue(ArcPhysics.canStrike(125000,wet));
+  assertEquals(ArcPhysics.canStrike(125000,wet),GridProtection.flashover(125000,36e3,1,true));
  }
  @Test void calibratedFieldAndZeroCrossing(){
   assertEquals(500000,DischargeDynamics.airInception(1,false,1));assertEquals(100000,DischargeDynamics.airInception(1,true,1));
