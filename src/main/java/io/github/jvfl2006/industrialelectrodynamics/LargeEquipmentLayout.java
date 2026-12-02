@@ -55,7 +55,7 @@ enum LargeEquipmentLayout {
  SUSPENSION_145("hv145_suspension",1,2,1,false,false,false,SUSPENSION_145Boxes(),new double[][]{{4,1,6,7.5,5,10},{8.5,1,6,12,5,10}},new String[]{"CONDUCTOR 1","CONDUCTOR 2"}),
  SUSPENSION_550("ehv_suspension",2,7,2,false,false,false,SUSPENSION_550Boxes(),new double[][]{{4,1,6,7.5,5,10},{8.5,1,6,12,5,10}},new String[]{"CONDUCTOR 1","CONDUCTOR 2"}),
  ANCHOR_36("mv_anchor",2,1,1,false,false,false,ANCHOR_36Boxes(),new double[][]{{27,6,4,31,10,7.5},{27,6,8.5,31,10,12}},new String[]{"CONDUCTOR 1","CONDUCTOR 2"}),
- ANCHOR_145("hv145_anchor",3,1,1,false,false,false,ANCHOR_145Boxes(),new double[][]{{43,6,4,47,10,7.5},{43,6,8.5,47,10,12}},new String[]{"CONDUCTOR 1","CONDUCTOR 2"}),
+ ANCHOR_145("hv145_anchor",3,1,1,false,false,false,ANCHOR_145Boxes(),new double[][]{{43,6,4,47,10,7.5},{43,6,8.5,47,10,12}},new String[]{"CONDUCTOR 1","CONDUCTOR 2"});
  static final int MAX_CELLS=324;
  final String id;final int width,height,depth;final boolean down,airSwitch,tower;
  private final double[][] ports;private final String[] labels;private final VoxelShape[][] shapes;
