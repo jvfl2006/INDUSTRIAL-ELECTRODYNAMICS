@@ -223,13 +223,11 @@
   "item.industrialelectrodynamics.lead_separator_stock": "Estoque de separadores (5 m2)",
   "item.industrialelectrodynamics.lead_electrolyte_stock": "Estoque de eletrólito selado (10 L)",
   "item.industrialelectrodynamics.lead_partition_stock": "Estoque de divisórias isolantes (5 m2)",
-  "item.industrialelectrodynamics.lead_busbar_stock": "Estoque de barramentos de cobre (10 kg)"
-,
+  "item.industrialelectrodynamics.lead_busbar_stock": "Estoque de barramentos de cobre (10 kg)",
   "item.industrialelectrodynamics.dm300": "IED DM-300 Industrial True RMS",
   "ied.dm300.red": "DM-300: ponta vermelha conectada",
   "ied.dm300.black": "DM-300: ponta COM conectada",
-  "ied.dm300.clamp": "DM-300: alicate conectado"
-,
+  "ied.dm300.clamp": "DM-300: alicate conectado",
   "key.ied.dm300.help": "Ajuda do DM-300",
   "key.categories.ied": "Industrial Electrodynamics",
   "ied.dm300.tooltip.inventory": "Botão direito no inventário para configurar",
@@ -239,7 +237,7 @@
   "ied.dm300.help.prev": "Anterior",
   "ied.dm300.help.next": "Próximo",
   "ied.dm300.help.controls.title": "1. Controles básicos",
-  "ied.dm300.help.controls.body": "Clique com o botão direito no item do inventário ou agache e clique no ar para configurar. Escolha o modo e feche a interface. Mire no cabo e clique para conectar o alicate. Nos modos com pontas, clique no terminal para VERMELHA; agache e clique para COM. Use Disconnect em Meter para desconectar. Segure o aparelho para ver a leitura no LCD ou HUD.",
+  "ied.dm300.help.controls.body": "Clique com o botão direito no item do inventário ou agache e clique no ar para configurar. Gire o seletor em Modes clicando ou rolando. SELECT alterna as funções secundárias. Feche a interface. Mire no cabo e clique para conectar o alicate. Nos modos com pontas, clique no terminal para VERMELHA; agache e clique para COM. Use Disconnect em Meter para desconectar. Segure o aparelho para ver a leitura no LCD ou HUD.",
   "ied.dm300.help.voltage.title": "2. Tensão / frequência",
   "ied.dm300.help.voltage.body": "Selecione V DC, V AC ou V AC+DC. Conecte VERMELHA e COM entre os dois pontos (em paralelo). Hz usa as mesmas pontas. Limite de 2000 V CC / 1500 V CA. Impedância de entrada de 10 Mohm. O circuito precisa estar resolvido pelo solver.",
   "ied.dm300.help.current.title": "3. Corrente / alicate",
@@ -251,5 +249,14 @@
   "ied.dm300.help.display.title": "6. Display / configuração",
   "ied.dm300.help.display.body": "Meter mostra leitura, HOLD e histórico. Setup configura TC/TP, continuidade, escala e atualização do display (novas amostras normalmente a cada 0,2 s). Display altera posição e tamanho do HUD e iluminação. A escala manual vale para a entrada real, não o valor multiplicado. Pressione a tecla de ajuda ou Concluir para retornar.",
   "ied.dm300.help.errors.title": "7. Estados e limitações",
-  "ied.dm300.help.errors.body": "CONNECT: conecte os terminais/cabo. SAMPLING: aguarde uma janela resolvida. OL: fora do limite. FUSE: proteção do shunt; use Disconnect ou Reset protection. LIVE em teste passivo: desligue. BANDWIDTH: resolução insuficiente. NCV, corrente de partida e trifásico ainda indisponíveis. Instrumento de jogo, não equipamento de segurança."
+  "ied.dm300.help.errors.body": "CONNECT: conecte os terminais/cabo. SAMPLING: aguarde uma janela resolvida. OL: fora do limite. FUSE: proteção do shunt; use Disconnect ou Reset protection. LIVE em teste passivo: desligue. BANDWIDTH: resolução insuficiente. NCV, corrente de partida e trifásico ainda indisponíveis. Instrumento de jogo, não equipamento de segurança.",
+  "ied.dm300.dial.title": "Seletor rotativo",
+  "ied.dm300.dial.select": "SELECT",
+  "ied.dm300.dial.selected": "Função selecionada",
+  "ied.dm300.dial.off": "Instrumento desligado.",
+  "ied.dm300.dial.both": "Conecte as pontas e o alicate.",
+  "ied.dm300.dial.clamp": "Conecte o alicate a um cabo.",
+  "ied.dm300.dial.probes": "Conecte VERMELHA e COM.",
+  "ied.dm300.dial.unavailable": "Ainda não implementado.",
+  "ied.dm300.dial.scroll": "Role para girar."
 }

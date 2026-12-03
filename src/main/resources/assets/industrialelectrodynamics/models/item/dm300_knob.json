@@ -1,0 +1,79 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "yellow": "industrialelectrodynamics:item/dm300/yellow",
+    "rubber": "industrialelectrodynamics:item/dm300/rubber",
+    "grey": "industrialelectrodynamics:item/dm300/grey",
+    "lcd": "industrialelectrodynamics:item/dm300/lcd",
+    "metal": "industrialelectrodynamics:item/dm300/metal",
+    "red": "industrialelectrodynamics:item/dm300/red",
+    "white": "industrialelectrodynamics:item/dm300/white",
+    "particle": "industrialelectrodynamics:item/dm300/yellow"
+  },
+  "elements": [
+    {
+      "from": [
+        7.6,
+        2.2,
+        3.8
+      ],
+      "to": [
+        8.4,
+        4.6,
+        4.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        7.6,
+        4.4,
+        3.65
+      ],
+      "to": [
+        8.4,
+        4.7,
+        3.85
+      ],
+      "faces": {
+        "north": {
+          "texture": "#white"
+        },
+        "south": {
+          "texture": "#white"
+        },
+        "east": {
+          "texture": "#white"
+        },
+        "west": {
+          "texture": "#white"
+        },
+        "up": {
+          "texture": "#white"
+        },
+        "down": {
+          "texture": "#white"
+        }
+      }
+    }
+  ]
+}

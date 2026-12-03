@@ -10,14 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 final class DM300Screen extends Screen {
-    private final int slot;private int x,y,w,h,page,modePage;private CompoundTag cfg;
+    private final int slot;private int x,y,w,h,page;private CompoundTag cfg;
     private EditBox tc,tp,range,continuity;private String error="";
     private static final int GOLD=0xffd8a72e, BODY=0xff252c31, TEXT=0xffe7edef, MUTED=0xffa6b3b8;
     DM300Screen(int slot){super(Component.literal("IED DM-300 | True RMS"));this.slot=slot;cfg=DM300Item.data(stack()).copy();}
     private ItemStack stack(){var mc=net.minecraft.client.Minecraft.getInstance();return mc.player==null?ItemStack.EMPTY:mc.player.getInventory().getItem(slot);}
     private void send(CompoundTag t){if(cfg.hasUUID("instrument"))t.putUUID("instrument",cfg.getUUID("instrument"));DM300Network.send(slot,t);}
     private void toggle(String key){boolean b=!cfg.getBoolean(key);cfg.putBoolean(key,b);var t=new CompoundTag();t.putBoolean(key,b);send(t);rebuildWidgets();}
-    private void choose(DM300Mode mode){cfg.putString("mode",mode.name());var t=new CompoundTag();t.putString("mode",mode.name());send(t);rebuildWidgets();}
+    private void choose(DM300Mode mode){if(DM300Mode.read(cfg.getString("mode"))==mode)return;cfg.putString("mode",mode.name());var t=new CompoundTag();t.putString("mode",mode.name());send(t);}
     private void cycle(String key,int n){int next=(Math.max(0,cfg.getInt(key))+1)%n;cfg.putInt(key,next);var t=new CompoundTag();t.putInt(key,next);send(t);rebuildWidgets();}
     private void tab(int p){page=p;rebuildWidgets();}
     private void button(String text,int dx,int dy,int width,Runnable f){addRenderableWidget(Button.builder(Component.literal(text),b->f.run()).bounds(x+dx,y+dy,width,18).build());}
@@ -34,18 +34,18 @@ final class DM300Screen extends Screen {
             button("Reset protection",14+bw,h-25,bw,()->{var t=new CompoundTag();t.putBoolean("reset",true);send(t);});
             button("Close",18+2*bw,h-25,bw,this::onClose);
         }else if(page==1){
-            int cols=4,cw=(w-14)/cols;var modes=DM300Mode.values();
-            int rows=Math.max(1,(h-87)/22),count=rows*cols,pages=(modes.length+count-1)/count;
-            modePage=Math.min(modePage,pages-1);
-            for(int i=modePage*count;i<Math.min(modes.length,(modePage+1)*count);i++){var m=modes[i];int j=i-modePage*count;button(m.label,7+(j%cols)*cw,46+(j/cols)*22,cw-2,()->choose(m));}
-            button("Previous",10,h-25,(w-30)/2,()->{modePage=(modePage+pages-1)%pages;rebuildWidgets();});
-            button("Next",20+(w-30)/2,h-25,(w-30)/2,()->{modePage=(modePage+1)%pages;rebuildWidgets();});
+            int diameter=dialDiameter();
+            var dial=addRenderableWidget(new DM300DialWidget(x+8,y+45,diameter,()->DM300Mode.read(cfg.getString("mode")),this::choose));
+            setInitialFocus(dial);
+            int sx=diameter+18,sw=w-sx-9;
+            button("SELECT",sx,h-52,sw,()->{var m=DM300Mode.read(cfg.getString("mode"));choose(DM300Selector.position(m).next(m,1));});
+            button("Back",sx,h-28,sw,()->tab(0));
         }else if(page==3){
             button(cfg.getBoolean("hudOff")?"HUD OFF":"HUD ON",10,48,w-20,()->toggle("hudOff"));
             button(cfg.getBoolean("backlightOff")?"LCD BACKLIGHT OFF":"LCD BACKLIGHT ON",10,72,w-20,()->toggle("backlightOff"));
             String[] locations={"Bottom right","Bottom left","Top right","Top left"};
-            button("HUD: "+locations[Math.max(0,Math.min(3,cfg.getInt("hudPos")))],10,96,w-20,()->cycle("hudPos",4));
-            button("HUD size: "+(100+25*Math.max(0,Math.min(2,cfg.getInt("hudSize"))))+"%",10,120,w-20,()->cycle("hudSize",3));
+            button("HUD: "+locations[DM300Client.hudPosition(cfg)],10,96,w-20,()->{cfg.putInt("hudPos",DM300Client.hudPosition(cfg));cycle("hudPos",4);});
+            button("HUD size: "+(75+25*Math.max(0,Math.min(2,cfg.getInt("hudSize"))))+"%",10,120,w-20,()->cycle("hudSize",3));
             button("Back",10,h-25,w-20,()->tab(0));
         }else{
             int bw=(w-30)/2;
@@ -61,6 +61,7 @@ final class DM300Screen extends Screen {
             });button("Back",20+bw,h-25,bw,()->tab(0));
         }
     }
+    private int dialDiameter(){return Math.max(68,Math.min(h-54,(int)(w*.57)));}
     @Override public boolean keyPressed(int key,int scan,int mods){if(DM300Keys.HELP.matches(key,scan)&&(getFocused()==null||!(getFocused() instanceof EditBox))){minecraft.setScreen(new DM300HelpScreen(this));return true;}return super.keyPressed(key,scan,mods);}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){if(!(stack().getItem() instanceof DM300Item))onClose();}
@@ -83,8 +84,18 @@ final class DM300Screen extends Screen {
                 for(int j=0;j<a.size();j++){int px=gx+2+j*(gw-4)/(a.size()-1),py=gy+gh-2-(int)((a.get(j)-lo)/span*Math.max(1,gh-16));g.fill(px,py,px+2,py+2,0xff83d9b2);}
             }
         }else if(page==1){
-            String info=mode.supported()?"Selected: "+mode.label:"Selected: "+mode.label+" (not implemented)";
-            g.drawString(font,info,x+9,y+h-36,MUTED,false);
+            int sx=x+dialDiameter()+18,sw=x+w-9-sx;
+            g.fill(sx,y+47,sx+sw,y+90,0xffb8d1a2);
+            g.drawString(font,Component.translatable("ied.dm300.dial.selected"),sx+5,y+52,0xff32442f,false);
+            g.drawString(font,font.plainSubstrByWidth(mode.label,sw-10),sx+5,y+66,0xff263729,false);
+            var position=DM300Selector.position(mode);
+            String count=(position.index(mode)+1)+" / "+position.modes.length;
+            g.drawString(font,count,sx+sw-5-font.width(count),y+79,0xff32442f,false);
+            int iy=y+98;
+            for(var line:font.split(Component.translatable(mode.supported()?(mode==DM300Mode.OFF?"ied.dm300.dial.off":mode.clamp&&mode.probes?"ied.dm300.dial.both":mode.clamp?"ied.dm300.dial.clamp":"ied.dm300.dial.probes"):"ied.dm300.dial.unavailable"),sw-4)){
+                if(iy>y+h-74)break;g.drawString(font,line,sx+2,iy,mode.supported()?MUTED:0xffe6ad71,false);iy+=11;
+            }
+            if(iy+11<y+h-56)g.drawString(font,Component.translatable("ied.dm300.dial.scroll"),sx+2,iy+3,MUTED,false);
         }else if(page==2){
             int bw=(w-30)/2;g.drawString(font,"TC primary / secondary",x+10,y+94,MUTED,false);g.drawString(font,"TP primary / secondary",x+20+bw,y+94,MUTED,false);
             g.drawString(font,"Manual full-scale",x+10,y+133,MUTED,false);g.drawString(font,"Continuity threshold (ohm)",x+20+bw,y+133,MUTED,false);

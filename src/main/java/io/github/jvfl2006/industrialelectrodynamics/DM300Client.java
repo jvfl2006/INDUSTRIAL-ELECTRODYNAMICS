@@ -75,6 +75,7 @@ public final class DM300Client {
             e.setCanceled(true);open(s.getContainerSlot());
         }
     }
+    static int hudPosition(CompoundTag cfg){return cfg.contains("hudPos")?Math.max(0,Math.min(3,cfg.getInt("hudPos"))):3;}
     @SubscribeEvent public static void hud(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.options.hideGui||mc.screen!=null)return;
         int s=mc.player.getInventory().selected;var stack=mc.player.getMainHandItem();
@@ -82,10 +83,10 @@ public final class DM300Client {
         if(!(stack.getItem() instanceof DM300Item))return;
         var cfg=DM300Item.data(stack);if(cfg.getBoolean("hudOff"))return;
         var mode=DM300Item.mode(stack);var r=reading(s,cfg);GuiGraphics g=e.getGuiGraphics();
-        float scale=1+Math.max(0,Math.min(2,cfg.getInt("hudSize")))*.25f;
-        int position=Math.max(0,Math.min(3,cfg.getInt("hudPos"))),sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
+        float scale=.75f+Math.max(0,Math.min(2,cfg.getInt("hudSize")))*.25f;
+        int position=hudPosition(cfg),sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
         int left=position==1||position==3?8:sw-(int)(138*scale)-8;
-        int top=position>=2?8:sh-(int)(80*scale)-25;
+        int top=position>=2?20:sh-(int)(80*scale)-25;
         g.pose().pushPose();g.pose().translate(left,top,0);g.pose().scale(scale,scale,1);
         int x=0,y=0;
         g.fill(x,y,x+138,y+80,0xffd6a52d);g.fill(x+4,y+4,x+134,y+76,0xff242b30);

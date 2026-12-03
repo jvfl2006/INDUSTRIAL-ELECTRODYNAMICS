@@ -40,7 +40,7 @@ public final class DM300LeadRenderer {
             Root root=root(p,partial,local,side);
             for(int j=0;j<2;j++){
                 boolean red=j==0;String key=red?"red":"black";
-                Vec3 plug=root.hand.add(root.right.scale(red?.09:-.07));
+                Vec3 plug=root.hand.add(root.right.scale(local?(red?-.033:.033):(red?.06:-.05)));
                 Vec3 target=target(p,cfg,key);
                 if(target!=null&&!DM300LeadGeometry.reachable(p.getEyePosition(partial),target))target=null;
                 Vec3 tip=target==null?root.hand.add(root.right.scale(red?.24:-.21)).add(root.forward.scale(.12)).add(0,-.23,0):target;
@@ -63,7 +63,8 @@ public final class DM300LeadRenderer {
         if(right.lengthSqr()<1e-6)right=new Vec3(1,0,0);
         if(first){
             // World-space counterpart of the held-item pose. The item itself has baked plugs.
-            return new Root(p.getEyePosition(partial).add(forward.scale(.66)).add(right.scale(.34*side)).add(0,-.42,0),right,forward);
+            Vec3 up=right.cross(forward).normalize();
+            return new Root(p.getEyePosition(partial).add(forward.scale(.70)).add(right.scale(.29*side-.035)).add(up.scale(-.43)),right,forward);
         }
         double yaw=Math.toRadians(net.minecraft.util.Mth.rotLerp(partial,p.yBodyRotO,p.yBodyRot));
         forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));right=new Vec3(-forward.z,0,forward.x);
