@@ -72,8 +72,15 @@ public final class BatteryPhysics {
             // calibration: 20% capacity loss in 90 days at zero SOC and 25 C.
             if(p.constructedLead&&soc<.5)
                 soh=clamp(soh-.2*dt/(90*86400)*Math.pow((.5-soc)/.5,2)*agingTemp,.05,1);
-            double overCurrent=Math.max(0,Math.abs(i)/(i<0?p.maxCharge:p.continuous)-1);
-            double overPulse=i>0?Math.max(0,i/p.pulse-1):0;
+            // Constructed flooded lead packs have no current trip or calibrated pulse-to-failure
+            // curve. Their continuous/pulse ratings are advisory: a discharge short must
+            // dissipate actual energy and discharge the reservoir, not trigger an arbitrary
+            // quadratic damage latch while the pack remains near ambient temperature.
+            // Retain the provisional abuse law for the other reference chemistry fixtures,
+            // and retain charge abuse, reversal, exhaustion and thermal failure for lead.
+            boolean leadDischarge=p.chemistry==BatteryChemistry.LEAD_AGM&&i>0;
+            double overCurrent=leadDischarge?0:Math.max(0,Math.abs(i)/(i<0?p.maxCharge:p.continuous)-1);
+            double overPulse=i>0&&!leadDischarge?Math.max(0,i/p.pulse-1):0;
             double overVoltage=i<0?Math.max(0,terminalV/p.chargeV-1):0;
             double reverse=Math.max(0,-terminalV/p.nominalV);
             double temperatureExcess=i<0?Math.max(0,Math.max(p.chargeMinC-s.celsius,s.celsius-p.chargeMaxC)):

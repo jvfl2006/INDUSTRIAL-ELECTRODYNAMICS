@@ -36,3 +36,7 @@ Added deterministic 84,000-step randomized energy-ledger coverage (all four chem
 ## Experimental block
 
 ID: industrialelectrodynamics:battery_core_test, Laboratory tab. The existing laboratory terminal convention is A positive / B negative. The GUI permits creative operators to select chemistry and initialize SOC explicitly (resets the entire test state); ordinary players can inspect only. No survival recipe or loot. State survives save/reload while placed; breaking the test fixture intentionally discards it. Measured current is signed discharge current, and net terminal joules are signed output. Fixed 25 C ambient in this stage. The final family and item-state persistence, detailed effects, climate and charger/BMS are separate work. The adapter stamps one equivalent per pack, no earth reference, and commits only converged solver steps.
+
+## Lead-acid discharge abuse revision
+
+The direct squared overcurrent/pulse damage term is disabled during lead-acid discharge (constructed packs and the AGM reference). Continuous/pulse values remain advisory; charging abuse and other chemistries retain their existing provisional laws. Short-circuit behavior uses the unchanged Norton equivalent, RC polarization, charge depletion and conserved energy/heat accounting. Bulk overheating can still cause latched failure; short-duration local conductor or plate failures are not separately modeled. Regression tests cover short/recovery, multiple busbar areas, solver step sizes, energy balance and actual thermal failure.

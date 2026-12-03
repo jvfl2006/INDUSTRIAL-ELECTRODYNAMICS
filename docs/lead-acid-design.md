@@ -9,3 +9,7 @@ Six stackable bulk material items are registered. The Materials tab computes the
 
 ## Draft and diagnostics
 Valid unfinished layouts may be saved without consuming material or creating charge. The draft is persisted alongside staged materials; final assembly clears it. The Metrics tab shows nominal/terminal voltage, current, power, OCV, effective R0, polarization, capacity, chemical/RC energy, cumulative heat and terminal energy, ratings, cycles, and solve step duration. The case compiler reserves 16 cm for horizontal walls and 40 cm vertically for the base, lid, bushings and service clearance. Existing constructed packs are locked; changing dimensions requires building a new enclosure.
+
+## Short-circuit damage correction
+
+Lead-acid discharge current is not clamped by its continuous or pulse rating. Exceeding these provisional ratings no longer directly increments quadratic electrical-abuse damage in the lead chemistry. A short draws current from the existing equivalent circuit, depletes charge, builds polarization and dissipates energy into the thermal ledger. The existing bulk thermal failure threshold, temperature stress, reverse voltage, exhaustion and charge-abuse mechanisms remain. This is a lumped game model: local strap melting, internal hot spots, gas generation and detailed plate damage are not resolved. Previously latched failures are not silently cleared.
