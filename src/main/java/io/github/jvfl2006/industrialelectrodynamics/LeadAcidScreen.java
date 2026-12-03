@@ -34,7 +34,7 @@ final class LeadAcidScreen extends Screen {
    else if(plan.busbarMm2()!=area)plan=new LeadAcidLayout(d,area,plan.slots());
    return plan;
  }
- private void updateSocControls(){if(setSoc==null)return;boolean show=diagnosticsMode&&data.getBoolean("configured")&&data.getBoolean("creativeCommission")&&!data.getBoolean("failed");creativeSoc.visible=show;setSoc.visible=show;setSoc.active=show&&!data.getBoolean("wired");}
+ private void updateSocControls(){if(setSoc==null)return;boolean show=diagnosticsMode&&data.getBoolean("configured")&&data.getBoolean("creativeCommission")&&!data.getBoolean("failed");boolean isolated=data.getBoolean("isolated");creativeSoc.visible=show&&!isolated;setSoc.visible=show;setSoc.active=show&&!data.getBoolean("wired");setSoc.setMessage(Component.literal(isolated?"Reset numeric fault":"Set SOC % (creative)"));}
  private void showTab(){
   for(var f:fields)f.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;polarity.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   busbar.visible=layoutMode;for(var b:layoutButtons)b.visible=layoutMode;deposit.visible=materialsMode;withdraw.visible=materialsMode;
@@ -63,7 +63,7 @@ final class LeadAcidScreen extends Screen {
   withdraw=addRenderableWidget(Button.builder(Component.literal("Withdraw excess"),b->{var t=new CompoundTag();t.putBoolean("withdraw",true);LabNetwork.request(pos,true,t);}).bounds(x+164,y+139,146,18).build());
   saveDraft=addRenderableWidget(Button.builder(Component.literal("Save draft"),b->{try{var l=plan();l.compile(enclosure);var t=LeadAcidNbt.write(l);t.putBoolean("saveDraft",true);LabNetwork.request(pos,true,t);}catch(IllegalArgumentException ignored){}}).bounds(x+164,y+H-22,81,18).build());
   creativeSoc=new EditBox(font,x+8,y+173,48,15,Component.literal("Creative SOC %"));creativeSoc.setValue("50");creativeSoc.setMaxLength(6);addRenderableWidget(creativeSoc);
-  setSoc=addRenderableWidget(Button.builder(Component.literal("Set SOC % (creative)"),b->{try{var t=new CompoundTag();t.putDouble("creativeSoc",Double.parseDouble(creativeSoc.getValue().replace(',','.'))/100);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){}}).bounds(x+60,y+173,130,15).build());
+  setSoc=addRenderableWidget(Button.builder(Component.literal("Set SOC % (creative)"),b->{try{var t=new CompoundTag();if(data.getBoolean("isolated"))t.putBoolean("resetNumericalFault",true);else t.putDouble("creativeSoc",Double.parseDouble(creativeSoc.getValue().replace(',','.'))/100);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){}}).bounds(x+60,y+173,130,15).build());
   addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(x+249,y+H-22,62,18).build());updateEditable();showTab();
  }
  private void inspectNav(String text,int bx,int by,Runnable action){inspectButtons.add(addRenderableWidget(Button.builder(Component.literal(text),b->{try{action.run();}catch(IllegalArgumentException ignored){}}).bounds(x+bx,y+by,52,18).build()));}
@@ -149,7 +149,7 @@ final class LeadAcidScreen extends Screen {
  @Override public boolean isPauseScreen(){return false;}
  @Override public void render(GuiGraphics g,int mx,int my,float partial){
   renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff62727e);g.fill(x,y,x+W,y+H,0xff202c34);g.fill(x,y,x+W,y+24,0xff3b4c58);
-  g.drawString(font,title,x+8,y+8,FG,false);String status=data.getBoolean("configured")?data.getString("state"):data.getBoolean("invalidLeadSave")?"INVALID":"OPEN / EDIT";g.drawString(font,status,x+242-font.width(status),y+8,data.getBoolean("failed")&&data.getBoolean("configured")?BAD:OK,false);
+  g.drawString(font,title,x+8,y+8,FG,false);String status=data.getBoolean("configured")?data.getString("state"):data.getBoolean("invalidLeadSave")?"INVALID":"OPEN / EDIT";g.drawString(font,status,x+242-font.width(status),y+8,(data.getBoolean("failed")||data.getBoolean("isolated"))&&data.getBoolean("configured")?BAD:OK,false);
   if(inspectMode){renderInspect(g);}else if(diagnosticsMode){renderDiagnostics(g);}else if(materialsMode){renderMaterials(g);}else if(layoutMode){renderLayout(g);}else{
   for(int i=0;i<8;i++)g.drawString(font,LABELS[i],x+8+(i%2)*77,y+27+(i/2)*28,MUTED,false);
   int px=x+166,py=y+30;g.fill(px,py,px+144,py+66,0xff101a20);

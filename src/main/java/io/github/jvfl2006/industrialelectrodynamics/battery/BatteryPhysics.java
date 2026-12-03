@@ -18,7 +18,9 @@ public final class BatteryPhysics {
 
     public record State(double soc,double soh,double polarization,double celsius,double cycles,
                         double damage,double heatJ,double terminalJ,boolean failed){}
-    public record Step(State initial,double dt,double emf,double resistance,double decay){}
+    public record Step(State initial,double dt,double emf,double resistance,double decay,boolean isolated){
+        public Step(State initial,double dt,double emf,double resistance,double decay){this(initial,dt,emf,resistance,decay,initial.failed());}
+    }
     public static State fresh(double soc){return restore(soc,1,0,AMBIENT,0,0,0,0,false);}
     private static double finite(double v,double fallback){return Double.isFinite(v)?v:fallback;}
     private static double clamp(double v,double lo,double hi){return Math.max(lo,Math.min(hi,v));}
@@ -36,11 +38,13 @@ public final class BatteryPhysics {
      * A tiny positive numerical resistance bounds frozen-OCV work even across SOC endpoints.
      * This is conservative, not a physical extra resistor; its energy is explicitly accounted.
      */
-    public static Step prepare(BatteryProfile p,State s,double dt){
+    public static Step prepare(BatteryProfile p,State s,double dt){return prepare(p,s,dt,false);}
+    /** Numerical isolation is separate from irreversible physical damage. */
+    public static Step prepare(BatteryProfile p,State s,double dt,boolean isolated){
         if(!Double.isFinite(dt)||dt<=0)throw new IllegalArgumentException("Invalid battery step");
         double x=dt/p.tau,one=-Math.expm1(-x),average=x==0?1:one/x;
         double guard=.5*p.maxSlope()*dt/capacityC(p,s);
-        return s.failed?new Step(s,dt,0,OPEN_R,1-one):
+        return s.failed||isolated?new Step(s,dt,0,OPEN_R,1-one,true):
             new Step(s,dt,p.voltage(s.soc)-average*s.polarization,
                 p.resistance(s.soc,s.celsius,s.soh)+p.r1*Math.max(0,1-average)+guard,1-one);
     }
@@ -57,15 +61,17 @@ public final class BatteryPhysics {
         double work=terminalV*i*dt;
         if(!Double.isFinite(work))throw new IllegalArgumentException("Invalid battery work");
         double one=-Math.expm1(-dt/p.tau);
-        double vp=s.polarization+(s.failed?-s.polarization:i*p.r1-s.polarization)*one;
+        boolean isolated=step.isolated||s.failed;
+        double chemicalI=isolated?0:i;
+        double vp=s.polarization+(isolated?-s.polarization:chemicalI*p.r1-s.polarization)*one;
         double soc=s.soc,soh=s.soh,cycles=s.cycles,damage=s.damage;
         if(!s.failed){
-            double dq=-i*dt*(i<0?p.efficiency:1);
+            double dq=-chemicalI*dt*(chemicalI<0?p.efficiency:1);
             soc=clamp(soc+dq/q,0,1);
             double agingTemp=Math.exp(clamp((s.celsius-25)*Math.log(2.4)/20,-3,5));
             double selfRate=-Math.log1p(-p.monthlyLoss)/(30*86400);
             soc*=Math.exp(-selfRate*agingTemp*dt);
-            double equivalent=Math.abs(i)*dt/(2*p.ah*3600);
+            double equivalent=Math.abs(chemicalI)*dt/(2*p.ah*3600);
             cycles+=equivalent;
             soh=clamp(soh-.2*equivalent*agingTemp/p.cycleLife,.05,1);
             // Low-charge calendar sulfation in constructed flooded packs. Estimated game
@@ -78,22 +84,22 @@ public final class BatteryPhysics {
             // quadratic damage latch while the pack remains near ambient temperature.
             // Retain the provisional abuse law for the other reference chemistry fixtures,
             // and retain charge abuse, reversal, exhaustion and thermal failure for lead.
-            boolean leadDischarge=p.chemistry==BatteryChemistry.LEAD_AGM&&i>0;
-            double overCurrent=leadDischarge?0:Math.max(0,Math.abs(i)/(i<0?p.maxCharge:p.continuous)-1);
-            double overPulse=i>0&&!leadDischarge?Math.max(0,i/p.pulse-1):0;
-            double overVoltage=i<0?Math.max(0,terminalV/p.chargeV-1):0;
-            double reverse=Math.max(0,-terminalV/p.nominalV);
-            double temperatureExcess=i<0?Math.max(0,Math.max(p.chargeMinC-s.celsius,s.celsius-p.chargeMaxC)):
+            boolean leadDischarge=p.chemistry==BatteryChemistry.LEAD_AGM&&chemicalI>0;
+            double overCurrent=leadDischarge?0:Math.max(0,Math.abs(chemicalI)/(chemicalI<0?p.maxCharge:p.continuous)-1);
+            double overPulse=chemicalI>0&&!leadDischarge?Math.max(0,chemicalI/p.pulse-1):0;
+            double overVoltage=chemicalI<0?Math.max(0,terminalV/p.chargeV-1):0;
+            double reverse=isolated?0:Math.max(0,-terminalV/p.nominalV);
+            double temperatureExcess=chemicalI<0?Math.max(0,Math.max(p.chargeMinC-s.celsius,s.celsius-p.chargeMaxC)):
                 Math.max(0,Math.max(p.dischargeMinC-s.celsius,s.celsius-p.dischargeMaxC));
-            double overflow=i<0?Math.max(0,s.soc+dq/q-1):0;
-            double underflow=i>0?Math.max(0,-(s.soc+dq/q)):0;
+            double overflow=chemicalI<0?Math.max(0,s.soc+dq/q-1):0;
+            double underflow=chemicalI>0?Math.max(0,-(s.soc+dq/q)):0;
             double chemicalStress=p.chemistry==BatteryChemistry.NICD?.15:p.chemistry==BatteryChemistry.LEAD_AGM?.5:1;
             damage=clamp(damage+dt*(overCurrent*overCurrent/7200+overPulse*overPulse/30+
                 chemicalStress*overVoltage*overVoltage/30+reverse*reverse/20+
-                Math.abs(i)/p.ah*temperatureExcess/360000)
+                Math.abs(chemicalI)/p.ah*temperatureExcess/360000)
                 +chemicalStress*(overflow+underflow)*.5,0,1);
             // Depth-of-discharge abuse also ages lead, not the recoverable charge reservoir.
-            if(p.chemistry==BatteryChemistry.LEAD_AGM&&i>0&&soc<.2)
+            if(p.chemistry==BatteryChemistry.LEAD_AGM&&chemicalI>0&&soc<.2)
                 soh=clamp(soh-.001*equivalent*(.2-soc)/.2,.05,1);
         }
         // Phenomenological exothermic decomposition for lithium packs. The rate is

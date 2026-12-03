@@ -78,9 +78,16 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private boolean batteryWired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
     public synchronized void configureBattery(CompoundTag t,ServerPlayer actor){
         if(kind().leadBattery()){
+            if(t.getBoolean("resetNumericalFault")){
+                if(!actor.isCreative()||!actor.hasPermissions(2))throw new IllegalArgumentException("Creative operator only");
+                var b=battery();
+                if(!b.isolated()||b.state().failed()||leadLayout==null||invalidLeadSave)throw new IllegalArgumentException("No recoverable numerical isolation");
+                if(pendingBatteryStep!=null||batteryWired())throw new IllegalArgumentException("Disconnect all battery cables before reset");
+                batteryPack=b.withIsolation(false);batteryFault=null;batteryReading=null;solvedSeconds=0;setChanged();return;
+            }
             if(t.contains("creativeSoc",99)){
                 if(!actor.isCreative()||!actor.hasPermissions(2))throw new IllegalArgumentException("Creative operator only");
-                if(leadLayout==null||invalidLeadSave||battery().state().failed())throw new IllegalArgumentException("Assembled healthy battery required");
+                if(leadLayout==null||invalidLeadSave||battery().state().failed()||battery().isolated())throw new IllegalArgumentException("Assembled healthy battery required");
                 if(pendingBatteryStep!=null||batteryWired())throw new IllegalArgumentException("Disconnect all battery cables before setting test SOC");
                 double soc=t.getDouble("creativeSoc");if(!Double.isFinite(soc)||soc<0||soc>1)throw new IllegalArgumentException("SOC must be 0 to 100%");
                 var b=battery();var old=b.state();
@@ -114,9 +121,9 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         pendingBatteryStep=null;
         try{
             batteryPack=expected.withState(BatteryPhysics.advance(expected.profile(),step,v,i,BatteryPhysics.AMBIENT));
-            batteryReading=new BatteryReading(v,i,step.dt());solvedSeconds+=step.dt();return true;
+            batteryReading=expected.isolated()?null:new BatteryReading(v,i,step.dt());solvedSeconds+=step.dt();return true;
         }catch(IllegalArgumentException ex){
-            var s=expected.state();batteryPack=expected.withState(BatteryPhysics.restore(s.soc(),s.soh(),s.polarization(),s.celsius(),s.cycles(),1,s.heatJ(),s.terminalJ(),true));
+            batteryPack=expected.withIsolation(true);
             batteryReading=null;batteryFault="NUMERICAL FAULT";dirty=true;return false;
         }
     }
@@ -237,8 +244,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
                 synchronized(this){
                     if(kind().leadBattery()){
                         var c=LeadAcidDesign.Case.byId(kind().id);var d=LeadAcidNbt.readLayout(n.getCompound("design"),c);var r=d.compile(c);
-                        leadLayout=d;leadDraft=null;invalidLeadSave=false;batteryPack=new BatteryPortWire.Pack(r.profile(),s,d.design().reversed());
-                    }else batteryPack=new BatteryPortWire.Pack(p,s);
+                        leadLayout=d;leadDraft=null;invalidLeadSave=false;batteryPack=new BatteryPortWire.Pack(r.profile(),s,d.design().reversed(),n.getBoolean("isolated"));
+                    }else batteryPack=new BatteryPortWire.Pack(p,s).withIsolation(n.getBoolean("isolated"));
                     pendingBatteryStep=null;batteryReading=null;batteryFault=n.getString("fault");
                 }
             }catch(IllegalArgumentException e){
@@ -267,7 +274,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             var b=battery();var s=b.state();var n=new CompoundTag();
             n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
             n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());
-            n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());
+            n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());n.putBoolean("isolated",b.isolated());
             n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));else if(leadDraft!=null)n.put("draft",LeadAcidNbt.write(leadDraft));n.putBoolean("invalidLeadSave",invalidLeadSave);n.putIntArray("stock",stock().clone());}t.put("IEDBattery",n);return;
         }
         var s=settings();var n=new CompoundTag();
@@ -307,13 +314,13 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         t.putString("kind","battery_core_test");t.putString("chemistry",p.chemistry.name());t.putString("reference",p.reference);
         t.putDouble("soc",s.soc());t.putDouble("soh",s.soh());t.putDouble("ocv",p.voltage(s.soc()));t.putDouble("polarization",s.polarization());
         t.putDouble("capacity",p.ah*s.soh());t.putDouble("remainingAh",p.ah*s.soh()*s.soc());t.putDouble("nominalV",p.nominalV);
-        t.putDouble("resistance",p.resistance(s.soc(),s.celsius(),s.soh()));t.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p,s));
+        t.putDouble("resistance",s.failed()||b.isolated()?BatteryPhysics.OPEN_R:p.resistance(s.soc(),s.celsius(),s.soh()));t.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p,s));
         t.putDouble("rcJ",BatteryPhysics.polarizationJ(p,s));t.putDouble("heatJ",s.heatJ());t.putDouble("terminalJ",s.terminalJ());
         t.putDouble("temperature",s.celsius());t.putDouble("cycles",s.cycles());t.putDouble("damage",s.damage());
         t.putDouble("chargeV",p.chargeV);t.putDouble("cutV",p.cutV);t.putDouble("maxCharge",p.maxCharge);t.putDouble("continuous",p.continuous);
-        t.putBoolean("failed",s.failed());t.putString("fault",batteryFault==null?"":batteryFault);t.putBoolean("measured",m!=null);
+        t.putBoolean("failed",s.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",batteryFault==null?"":batteryFault);t.putBoolean("measured",m!=null);
         if(m!=null){t.putDouble("voltage",m.voltage());t.putDouble("current",m.discharge());t.putDouble("power",m.voltage()*m.discharge());t.putDouble("dt",m.dt());}
-        t.putString("state",s.failed()?"FAILED":m==null||Math.abs(m.discharge())<.001?"IDLE":m.discharge()>0?"DISCHARGE":"CHARGE");
+        t.putString("state",s.failed()?"FAILED":b.isolated()?"NUM FAULT":m==null||Math.abs(m.discharge())<.001?"IDLE":m.discharge()>0?"DISCHARGE":"CHARGE");
         if(kind().leadBattery()){
             t.putString("kind","lead_battery");t.putString("case",kind().id);
             t.putBoolean("wired",batteryWired());t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);t.putIntArray("stock",stock().clone());

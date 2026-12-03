@@ -12,10 +12,12 @@ import org.patryk3211.powergrid.electricity.sim.solver.IResidualAdder;
 
 /** Bidirectional Norton companion; both terminals float. No independent earth reference. */
 final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWire,IOuterHook,IStaticResidual {
-    record Pack(BatteryProfile profile,BatteryPhysics.State state,boolean reversed){
+    record Pack(BatteryProfile profile,BatteryPhysics.State state,boolean reversed,boolean isolated){
+        Pack(BatteryProfile profile,BatteryPhysics.State state,boolean reversed){this(profile,state,reversed,false);}
         Pack(BatteryChemistry chemistry,BatteryPhysics.State state){this(BatteryProfile.reference(chemistry),state,false);}
         BatteryChemistry chemistry(){return profile.chemistry;}
-        Pack withState(BatteryPhysics.State next){return new Pack(profile,next,reversed);}
+        Pack withState(BatteryPhysics.State next){return new Pack(profile,next,reversed,isolated);}
+        Pack withIsolation(boolean value){return new Pack(profile,state,reversed,value);}
     }
     interface Host {
         Pack beginBatteryStep();
@@ -36,7 +38,7 @@ final class BatteryPortWire extends AbstractElectricWire implements ITimeAwareWi
         if(pack!=null)owner.cancelBatteryStep(pack);
         double dt=getDeltaTime();
         if(!Double.isFinite(dt)||dt<=0){step=null;historyCurrent=0;double old=g;g=1/BatteryPhysics.OPEN_R;if(network!=null&&old!=g)network.updateConductance(this,g-old);return;}
-        pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.profile(),pack.state(),dt);
+        pack=owner.beginBatteryStep();step=BatteryPhysics.prepare(pack.profile(),pack.state(),dt,pack.isolated());
         double old=g;g=1/step.resistance();
         if(network!=null&&g!=old)network.updateConductance(this,g-old);
         historyCurrent=-polarity()*g*step.emf();
