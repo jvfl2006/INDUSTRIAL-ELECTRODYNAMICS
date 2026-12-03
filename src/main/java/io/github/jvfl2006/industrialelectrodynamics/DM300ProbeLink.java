@@ -35,7 +35,7 @@ final class DM300ProbeLink implements AutoCloseable {
         private final IElectricNode red,black;private final DM300Mode mode;
         private int stage;private volatile String fault="";private volatile boolean ready;
         private volatile Result result=Result.state("SAMPLING");
-        private double elapsed,peak,emf,historyCurrent,testR=3000,testHz,angle,settle,measure;
+        private double elapsed,peak,emf,historyCurrent,testR=3000,testHz,angle,settle,measure,shuntSquare;
         private double vSum,iSum,vMin=Double.POSITIVE_INFINITY,vMax=Double.NEGATIVE_INFINITY,vr,vi,ir,ii;
         Branch(IElectricNode red,IElectricNode black,DM300Mode mode){super(INPUT_R,red,black);this.red=red;this.black=black;this.mode=mode;}
         @Override public boolean isSource(){return mode.activeTest();}
@@ -86,6 +86,7 @@ final class DM300ProbeLink implements AutoCloseable {
             if(mode.shunt()){
                 double max=mode==DM300Mode.SHUNT_DC?20:20*Math.sqrt(2);
                 if(Math.abs(i)>max){fail("FUSE");return;}
+                elapsed+=dt;shuntSquare+=i*i*dt;if(elapsed>=.1){if(Math.sqrt(shuntSquare/elapsed)>20){fail("FUSE");return;}elapsed=shuntSquare=0;}
                 return;
             }
             // Reject voltage inconsistent with the limited internal excitation.
@@ -102,7 +103,7 @@ final class DM300ProbeLink implements AutoCloseable {
                 result=Result.state("UNSTABLE");resetWindow();return;
             }
             double value=mode==DM300Mode.DIODE?(av<=2.7&&ai>=1e-5?Math.max(0,av):Double.NaN):DM300ProbeMath.resistance(av,ai);
-            String status=Double.isFinite(value)&&value<=mode.limit?"LIVE":"OL";
+            String status=Double.isFinite(value)&&value<=mode.limit?"TEST OK":"OL";
             result=new Result(status,value,av,ai,0,System.nanoTime());resetWindow();
         }
         private void resetWindow(){measure=vSum=iSum=vr=vi=ir=ii=0;vMin=Double.POSITIVE_INFINITY;vMax=Double.NEGATIVE_INFINITY;}
@@ -117,7 +118,7 @@ final class DM300ProbeLink implements AutoCloseable {
             if(measure<3/testHz-1e-10)return;
             var z=DM300ProbeMath.impedance(vr,vi,ir,ii);
             double value=mode==DM300Mode.CAP?DM300ProbeMath.capacitance(z.reactance(),testHz):DM300ProbeMath.inductance(z.reactance(),testHz);
-            String status=!Double.isFinite(value)?"NO REACTANCE":value>mode.limit?"OL":"LIVE";
+            String status=!Double.isFinite(value)?"NO REACTANCE":value>mode.limit?"OL":"TEST OK";
             result=new Result(status,value,Math.hypot(vr,vi)*2/measure,Math.hypot(ir,ii)*2/measure,testHz,System.nanoTime());resetWindow();
         }
     }

@@ -29,9 +29,9 @@ public final class DM300Runtime {
         boolean sameTarget(Input b){return level==b.level&&network==b.network&&red==b.red&&black==b.black&&Objects.equals(clampId,b.clampId)&&reverse==b.reverse;}
     }
     private static final class Session {
-        final ItemStack stack;final int slot;final DM300Mode mode;volatile Input input;final DM300Math math=new DM300Math();final DM300ProbeLink probe;
+        final ItemStack stack;final int slot;final DM300Mode mode;volatile Input input;final DM300Math math;final DM300ProbeLink probe;
         private DM300Math.Reading reading;private long updated;private long sent;
-        Session(ItemStack stack,int slot,DM300Mode mode,Input input){this.stack=stack;this.slot=slot;this.mode=mode;this.input=input;this.probe=mode.probes?DM300ProbeLink.create(input.level,input.redEndpoint,input.blackEndpoint,mode):null;}
+        Session(ItemStack stack,int slot,DM300Mode mode,Input input){this.stack=stack;this.slot=slot;this.mode=mode;this.input=input;this.math=new DM300Math(mode.spectralHarmonics(),mode==DM300Mode.DUTY);this.probe=mode.probes?DM300ProbeLink.create(input.level,input.redEndpoint,input.blackEndpoint,mode):null;}
         void close(){if(probe!=null)probe.close();}
         synchronized void sample(ElectricalNetwork n){
             var in=input;if(n!=in.network||!n.isConverged()||mode.activeTest())return;
@@ -142,21 +142,21 @@ public final class DM300Runtime {
         if(s.probe!=null&&s.probe.branch.failed()){DM300Network.snapshot(p,slot,status(mode,s.probe.branch.fault()));return;}
         if(mode.activeTest()){
             var test=s.probe.branch.result();var out=status(mode,test.status());
-            if(test.status().equals("LIVE")&&Double.isFinite(test.value())){out.putBoolean("valid",true);out.putDouble("value",test.value());out.putDouble("raw",test.value());}
+            if(test.status().equals("TEST OK")&&Double.isFinite(test.value())){out.putBoolean("valid",true);out.putDouble("value",test.value());out.putDouble("raw",test.value());}
             out.putDouble("testV",test.volts());out.putDouble("testI",test.amps());out.putDouble("testHz",test.hz());
             DM300Network.snapshot(p,slot,out);return;
         }
         var r=s.latest();var out=status(mode,r==null?"SAMPLING":"LIVE");
         if(r!=null){
             double value=mode.value(r),vr=DM300Item.ratio(t,"tp"),ir=DM300Item.ratio(t,"tc");
-            double scale=switch(mode){case DCV,ACV,AC_DC_V,PEAK_V->vr;case DCA,ACA,AC_DC_I,PEAK_I->ir;case WATTS,VA,ENERGY->vr*ir;case IMPEDANCE->vr/ir;default->1;};
+            double scale=switch(mode){case DCV,ACV,AC_DC_V,PEAK_V->vr;case DCA,ACA,AC_DC_I,PEAK_I->ir;case WATTS,VA,VAR,ENERGY->vr*ir;case IMPEDANCE->vr/ir;default->1;};
             boolean overload=mode.probes&&(r.peakV()>Math.sqrt(2)*1500||r.vac()>1500||Math.abs(r.vdc())>2000)||mode.clamp&&(r.peakI()>Math.sqrt(2)*2000||r.irms()>2000)||Math.abs(value)>mode.limit;
             if(mode.shunt()&&r.irms()>20)out.putString("status","FUSE");
             else if(overload)out.putString("status","OL");
             else if(!Double.isFinite(value))out.putString("status","NO SIGNAL / BANDWIDTH");
             else {out.putDouble("value",value*scale);out.putDouble("raw",value);out.putBoolean("valid",true);}
             out.putDouble("dt",r.dt());out.putInt("samples",r.samples());out.putDouble("v",r.vrms());out.putDouble("i",r.irms());
-            out.putDouble("p",r.watts());out.putDouble("s",r.va());
+            out.putDouble("p",r.watts());out.putDouble("s",r.va());out.putInt("harmonics",r.spectral().harmonics());
         }
         DM300Network.snapshot(p,slot,out);
     }

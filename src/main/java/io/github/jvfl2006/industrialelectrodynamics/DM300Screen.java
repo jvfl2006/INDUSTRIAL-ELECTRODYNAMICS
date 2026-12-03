@@ -69,11 +69,13 @@ final class DM300Screen extends Screen {
             g.drawString(font,mode.label+" | "+(cfg.getBoolean("hold")?"HOLD":cfg.getBoolean("manual")?"MANUAL":"AUTO"),x+16,y+51,0xff2d4030,false);
             var v=DM300Client.display(r,mode,cfg);g.pose().pushPose();g.pose().translate(x+w-16,y+64,0);g.pose().scale(1.8f,1.8f,1);g.drawString(font,v,-font.width(v),0,0xff27392b,false);g.pose().popPose();
             String status=r.getString("status");if(status.isEmpty())status="Hold instrument to sample";if(mode.activeTest()&&r.getBoolean("valid"))status=String.format(Locale.ROOT,"Test %.4g V / %.4g A",r.getDouble("testV"),r.getDouble("testI"));
+            if(mode==DM300Mode.THD&&r.getBoolean("valid"))status="Voltage harmonics H2-H"+r.getInt("harmonics");
             g.drawString(font,status,x+12,y+119,MUTED,false);
             var a=DM300Client.history(slot);int gx=x+12,gy=y+132,gw=w-24,gh=Math.max(12,h-162);
             g.fill(gx,gy,gx+gw,gy+gh,0xff11191d);
             if(a.size()>1){
                 double lo=Collections.min(a),hi=Collections.max(a),span=Math.max(1e-9,hi-lo);
+                g.drawString(font,String.format(Locale.ROOT,"MIN %.4g | MAX %.4g | AVG %.4g",lo,hi,a.stream().mapToDouble(Double::doubleValue).average().orElse(0)),gx+3,gy+3,MUTED,false);
                 for(int j=0;j<a.size();j++){int px=gx+2+j*(gw-4)/(a.size()-1),py=gy+gh-2-(int)((a.get(j)-lo)/span*(gh-4));g.fill(px,py,px+2,py+2,0xff83d9b2);}
             }
         }else if(page==1){

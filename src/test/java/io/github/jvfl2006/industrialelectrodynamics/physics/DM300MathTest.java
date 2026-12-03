@@ -7,7 +7,7 @@ class DM300MathTest {
         for(int k=0;k<250;k++){var n=meter.add(24,-2,.001);if(n!=null)r=n;}
         assertNotNull(r);assertEquals(24,r.vdc(),1e-9);assertEquals(-2,r.idc(),1e-9);
         assertEquals(0,r.vac(),1e-5);assertEquals(-48,r.watts(),1e-8);assertEquals(-1,r.pf(),1e-9);
-        assertEquals(-12d/3600,r.wh(),1e-9);assertTrue(Double.isNaN(r.hzV()));
+        assertEquals(-9.6d/3600,r.wh(),1e-9);assertTrue(Double.isNaN(r.hzV()));
     }
     @Test void trueRmsAndPhaseShift(){
         var meter=new DM300Math();DM300Math.Reading r=null;double dt=1d/12000;

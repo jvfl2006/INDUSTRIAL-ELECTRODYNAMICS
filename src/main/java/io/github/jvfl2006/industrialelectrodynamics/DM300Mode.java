@@ -13,20 +13,22 @@ enum DM300Mode {
     OHMS("Resistance","ohm",60e6,true,false), CONT("Continuity","ohm",60e6,true,false),
     DIODE("Diode","V",3,true,false), CAP("Capacitance","F",.1,true,false), IND("Inductance","H",100,true,false),
     DUTY("Duty cycle","%",100,true,false), NCV("NCV","",0,false,false), INRUSH("Inrush","A",2000,false,true),
-    VAR("Reactive Q","var",3e6,true,true), PHASE("Phase","deg",180,true,true), THD("THD","%",0,true,false),
+    VAR("Reactive Q","var",3e6,true,true), PHASE("Phase","deg",180,true,true), THD("THD","%",Double.MAX_VALUE,true,false),
     THREE_PHASE("3-phase","",0,true,true), SHUNT_DC("Shunt DC","A",20,true,false), SHUNT_AC("Shunt AC","A",20,true,false);
     final String label,unit;final double limit;final boolean probes,clamp;
     DM300Mode(String label,String unit,double limit,boolean probes,boolean clamp){this.label=label;this.unit=unit;this.limit=limit;this.probes=probes;this.clamp=clamp;}
     static DM300Mode read(String name){try{return valueOf(name);}catch(IllegalArgumentException e){return DCA;}}
     boolean activeTest(){return this==OHMS||this==CONT||this==DIODE||this==CAP||this==IND;}
     boolean shunt(){return this==SHUNT_DC||this==SHUNT_AC;}
-    boolean supported(){return ordinal()<=IMPEDANCE.ordinal()||activeTest()||shunt();}
+    int spectralHarmonics(){return this==THD?20:this==VAR||this==PHASE?1:0;}
+    boolean supported(){return ordinal()<=IMPEDANCE.ordinal()||activeTest()||shunt()||this==DUTY||spectralHarmonics()>0;}
     double value(DM300Math.Reading r){return switch(this){
         case DCV->r.vdc();case ACV->r.vac();case AC_DC_V->r.vrms();
         case DCA,SHUNT_DC->r.idc();case ACA,SHUNT_AC->r.iac();case AC_DC_I->r.irms();
         case HZ->r.hzV();case HZ_I->r.hzI();case PEAK_V->r.peakV();case PEAK_I->r.peakI();
         case WATTS->r.watts();case VA->r.va();case PF->r.pf();case ENERGY->r.wh();
         case IMPEDANCE->r.irms()>1e-9?r.vrms()/r.irms():Double.NaN;
+        case VAR->r.spectral().fundamentalVar();case PHASE->r.spectral().phaseDegrees();case THD->r.spectral().thdPercent();case DUTY->r.spectral().duty();
         default->Double.NaN;
     };}
 }
