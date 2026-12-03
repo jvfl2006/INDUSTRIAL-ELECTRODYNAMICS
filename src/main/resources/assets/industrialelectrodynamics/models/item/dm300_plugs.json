@@ -1,0 +1,143 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "yellow": "industrialelectrodynamics:item/dm300/yellow",
+    "rubber": "industrialelectrodynamics:item/dm300/rubber",
+    "grey": "industrialelectrodynamics:item/dm300/grey",
+    "lcd": "industrialelectrodynamics:item/dm300/lcd",
+    "metal": "industrialelectrodynamics:item/dm300/metal",
+    "red": "industrialelectrodynamics:item/dm300/red",
+    "white": "industrialelectrodynamics:item/dm300/white",
+    "particle": "industrialelectrodynamics:item/dm300/yellow"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        -0.65,
+        4
+      ],
+      "to": [
+        8.5,
+        0.72,
+        5.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        10,
+        -0.65,
+        4
+      ],
+      "to": [
+        11,
+        0.72,
+        5.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red"
+        },
+        "south": {
+          "texture": "#red"
+        },
+        "east": {
+          "texture": "#red"
+        },
+        "west": {
+          "texture": "#red"
+        },
+        "up": {
+          "texture": "#red"
+        },
+        "down": {
+          "texture": "#red"
+        }
+      }
+    },
+    {
+      "from": [
+        7.65,
+        -1.25,
+        4.2
+      ],
+      "to": [
+        8.35,
+        -0.65,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        10.15,
+        -1.25,
+        4.2
+      ],
+      "to": [
+        10.85,
+        -0.65,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red"
+        },
+        "south": {
+          "texture": "#red"
+        },
+        "east": {
+          "texture": "#red"
+        },
+        "west": {
+          "texture": "#red"
+        },
+        "up": {
+          "texture": "#red"
+        },
+        "down": {
+          "texture": "#red"
+        }
+      }
+    }
+  ]
+}

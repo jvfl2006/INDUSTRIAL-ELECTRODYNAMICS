@@ -24,7 +24,8 @@ final class DM300Screen extends Screen {
     private EditBox field(String name,String key,int dx,int dy,int width){var box=new EditBox(font,x+dx,y+dy,width,18,Component.literal(name));box.setMaxLength(16);box.setValue(Double.toString(DM300Item.ratio(cfg,key)));addRenderableWidget(box);return box;}
     @Override protected void init(){
         w=Math.min(356,width-12);h=Math.min(230,height-12);x=(width-w)/2;y=(height-h)/2;
-        int third=(w-18)/4;button("Meter",6,24,third,()->tab(0));button("Modes",8+third,24,third,()->tab(1));button("Setup",10+2*third,24,third,()->tab(2));button("Display",12+3*third,24,third,()->tab(3));
+        int third=(w-20)/5;button("Meter",6,24,third,()->tab(0));button("Modes",8+third,24,third,()->tab(1));button("Setup",10+2*third,24,third,()->tab(2));button("Display",12+3*third,24,third,()->tab(3));
+        button("?",14+4*third,24,third,()->minecraft.setScreen(new DM300HelpScreen(this)));
         if(page==0){
             button(cfg.getBoolean("hold")?"HOLD ON":"HOLD",10,96,(w-30)/2,()->toggle("hold"));
             button(cfg.getBoolean("reverse")?"CLAMP -":"CLAMP +",20+(w-30)/2,96,(w-30)/2,()->toggle("reverse"));

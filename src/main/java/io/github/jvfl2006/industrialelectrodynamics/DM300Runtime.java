@@ -92,11 +92,11 @@ public final class DM300Runtime {
     }
     private static boolean select(ServerPlayer p,ItemStack stack,WireEntity w){
         if(!reachable(p,w))return false;var t=DM300Item.edit(stack);DM300Item.dimension(p,t);
-        t.putUUID("wire",w.getUUID());invalidate(p);
+        t.putUUID("wire",w.getUUID());t.putLong("jawUntil",p.level().getGameTime()+10);p.getInventory().setChanged();invalidate(p);
         p.displayClientMessage(Component.translatable("ied.dm300.clamp"),true);return true;
     }
     @SubscribeEvent public static void entityClick(PlayerInteractEvent.EntityInteract event){
-        if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof DM300Item)||!(event.getTarget() instanceof WireEntity w)||p.isSpectator())return;
+        if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof DM300Item)||!(event.getTarget() instanceof WireEntity w)||p.isSpectator()||!DM300Item.mode(event.getItemStack()).clamp)return;
         if(aimed(p)==w&&select(p,event.getItemStack(),w)){event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);event.setCanceled(true);}
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){release(e.getEntity().getUUID());}

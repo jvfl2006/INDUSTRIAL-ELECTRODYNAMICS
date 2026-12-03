@@ -20,7 +20,9 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
 public final class DM300Renderer extends BlockEntityWithoutLevelRenderer {
     private static final ResourceLocation BODY=new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"item/dm300_body");
-    @SubscribeEvent public static void model(ModelEvent.RegisterAdditional e){e.register(BODY);}
+    private static final ResourceLocation JAW=new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"item/dm300_jaw");
+    private static final ResourceLocation PLUGS=new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"item/dm300_plugs");
+    @SubscribeEvent public static void model(ModelEvent.RegisterAdditional e){e.register(BODY);e.register(JAW);e.register(PLUGS);}
     DM300Renderer(){super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),Minecraft.getInstance().getEntityModels());}
     @Override public void renderByItem(ItemStack stack,ItemDisplayContext context,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         var mc=Minecraft.getInstance();var baked=mc.getModelManager().getModel(BODY);
@@ -29,6 +31,15 @@ public final class DM300Renderer extends BlockEntityWithoutLevelRenderer {
         mc.getItemRenderer().render(stack,ItemDisplayContext.NONE,false,pose,buffers,light,overlay,baked);
         pose.popPose();
         var cfg=DM300Item.data(stack);var mode=DM300Item.mode(stack);
+        float jawAngle=0;
+        if(mc.level!=null&&cfg.contains("jawUntil")){
+            double remaining=cfg.getLong("jawUntil")-mc.level.getGameTime()-mc.getFrameTime();
+            if(remaining>0&&remaining<10)jawAngle=(float)(-37*Math.sin(Math.PI*remaining/10));
+        }
+        pose.pushPose();pose.translate(11.4/16d,10.9/16d,8/16d);
+        pose.mulPose(Axis.ZP.rotationDegrees(jawAngle));pose.translate(-11.4/16d,-10.9/16d,-8/16d);
+        drawModel(mc,stack,JAW,pose,buffers,light,overlay);pose.popPose();
+        if(mode.probes)drawModel(mc,stack,PLUGS,pose,buffers,light,overlay);
         boolean first=context==ItemDisplayContext.FIRST_PERSON_RIGHT_HAND||context==ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         String value=mode==DM300Mode.OFF?"OFF":"---";
         if(first&&mc.player!=null){
@@ -40,6 +51,11 @@ public final class DM300Renderer extends BlockEntityWithoutLevelRenderer {
         int lcdLight=cfg.getBoolean("backlightOff")?light:LightTexture.FULL_BRIGHT;
         text(mc.font,mode.label,pose,buffers,10.4/16d,8.5/16d,3.98/16d,.0036f,.30f,lcdLight,0xff304130);
         text(mc.font,value,pose,buffers,10.4/16d,7.6/16d,3.97/16d,.0081f,.30f,lcdLight,0xff243627);
+    }
+    private static void drawModel(Minecraft mc,ItemStack stack,ResourceLocation model,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
+        pose.pushPose();pose.translate(.5,.5,.5);
+        mc.getItemRenderer().render(stack,ItemDisplayContext.NONE,false,pose,buffers,light,overlay,mc.getModelManager().getModel(model));
+        pose.popPose();
     }
     private static void text(Font font,String text,PoseStack pose,MultiBufferSource buffers,double x,double y,double z,float scale,float maxWidth,int light,int color){
         if(text.isEmpty())return;float width=Math.max(1,font.width(text));scale=Math.min(scale,maxWidth/width);

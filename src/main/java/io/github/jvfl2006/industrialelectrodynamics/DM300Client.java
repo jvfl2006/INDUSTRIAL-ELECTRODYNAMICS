@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -54,6 +55,15 @@ public final class DM300Client {
         }
         return String.format(Locale.ROOT,"%.5g%s",v,unit.isEmpty()?"":" "+prefix+unit);
     }
+    @SubscribeEvent public static void keys(net.minecraftforge.event.TickEvent.ClientTickEvent e){
+        if(e.phase!=net.minecraftforge.event.TickEvent.Phase.END)return;
+        var mc=Minecraft.getInstance();
+        while(DM300Keys.HELP.consumeClick()){
+            if(mc.player==null)continue;
+            if(mc.screen instanceof DM300HelpScreen help){help.onClose();continue;}
+            if(mc.screen instanceof DM300Screen||mc.player.getMainHandItem().getItem() instanceof DM300Item||mc.player.getOffhandItem().getItem() instanceof DM300Item)mc.setScreen(new DM300HelpScreen(mc.screen));
+        }
+    }
     @SubscribeEvent public static void inventory(ScreenEvent.MouseButtonPressed.Pre e){
         if(e.getButton()!=1||!(e.getScreen() instanceof InventoryScreen screen))return;
         var mc=Minecraft.getInstance();var s=screen.getSlotUnderMouse();
@@ -81,6 +91,9 @@ public final class DM300Client {
         var value=display(r,mode,cfg);g.drawString(mc.font,value,x+124-mc.font.width(value),y+40,0xff26362a,false);
         String state=cfg.getBoolean("hold")?"HOLD":r.getString("status");
         if(state.isEmpty())state="CONNECT";
-        g.drawString(mc.font,state,x+10,y+62,0xffd0d8d8,false);g.pose().popPose();
+        g.drawString(mc.font,state,x+10,y+62,0xffd0d8d8,false);
+        var help=Component.translatable("ied.dm300.hud.help",DM300Keys.HELP.getTranslatedKeyMessage());
+        g.drawString(mc.font,help,x+10,y-12,0xffe9d18d,true);
+        g.pose().popPose();
     }
 }

@@ -1,0 +1,111 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "yellow": "industrialelectrodynamics:item/dm300/yellow",
+    "rubber": "industrialelectrodynamics:item/dm300/rubber",
+    "grey": "industrialelectrodynamics:item/dm300/grey",
+    "lcd": "industrialelectrodynamics:item/dm300/lcd",
+    "metal": "industrialelectrodynamics:item/dm300/metal",
+    "red": "industrialelectrodynamics:item/dm300/red",
+    "white": "industrialelectrodynamics:item/dm300/white",
+    "particle": "industrialelectrodynamics:item/dm300/yellow"
+  },
+  "elements": [
+    {
+      "from": [
+        11,
+        11,
+        5.5
+      ],
+      "to": [
+        13.2,
+        14.4,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        8.1,
+        14.4,
+        5.5
+      ],
+      "to": [
+        12.2,
+        16,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        10.75,
+        11.3,
+        6
+      ],
+      "to": [
+        11.2,
+        14.1,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ]
+}

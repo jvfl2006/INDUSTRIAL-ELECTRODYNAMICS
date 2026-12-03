@@ -36,7 +36,7 @@ final class DM300Item extends Item {
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
         var s=player.getItemInHand(hand);
         if(player instanceof ServerPlayer p){
-            if(!DM300Runtime.selectClamp(p,s))DM300Network.open(p,slot(p,hand));
+            if(p.isShiftKeyDown()||!mode(s).clamp||!DM300Runtime.selectClamp(p,s))DM300Network.open(p,slot(p,hand));
         }
         return InteractionResultHolder.sidedSuccess(s,level.isClientSide);
     }
@@ -44,7 +44,7 @@ final class DM300Item extends Item {
         if(c.getLevel().isClientSide)return InteractionResult.SUCCESS;
         if(!(c.getPlayer() instanceof ServerPlayer p)||p.isSpectator())return InteractionResult.FAIL;
         var s=c.getItemInHand();var mode=mode(s);
-        if(mode.clamp&&!mode.probes&&DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
+        if(mode.clamp&&!mode.probes){if(DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;}
         var l=p.serverLevel();var pos=c.getClickedPos();var electric=IElectric.getAt(l,pos);
         if(electric!=null){
             int index=-1;double best=.65*.65;Vec3 hit=c.getClickLocation();
@@ -55,18 +55,23 @@ final class DM300Item extends Item {
             if(index>=0){
                 var master=LargeEquipmentAssembly.master(l,pos);
                 var ep=new BlockWireEndpoint(master,index);
-                if(ep.isValid(l)){
+                if(ep.isValid(l)&&DM300LeadGeometry.reachable(p.getEyePosition(),ep.getExactPosition(l))){
                     var t=edit(s);dimension(p,t);var target=new CompoundTag();
                     target.putLong("pos",master.asLong());target.putInt("terminal",index);
-                    boolean black=p.isShiftKeyDown();t.put(black?"black":"red",target);
+                    boolean black=p.isShiftKeyDown();t.put(black?"black":"red",target);p.getInventory().setChanged();
                     DM300Runtime.invalidate(p);
                     p.displayClientMessage(Component.translatable(black?"ied.dm300.black":"ied.dm300.red"),true);
                     return InteractionResult.SUCCESS;
                 }
             }
         }
-        if(DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
+        if(mode.clamp&&DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
         DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;
+    }
+    @Override public void appendHoverText(ItemStack stack,Level level,java.util.List<Component> lines,TooltipFlag flag){
+        lines.add(Component.translatable("ied.dm300.tooltip.inventory").withStyle(net.minecraft.ChatFormatting.GRAY));
+        lines.add(Component.translatable("ied.dm300.tooltip.help").withStyle(net.minecraft.ChatFormatting.GOLD));
+        lines.add(Component.literal(mode(stack).label).withStyle(net.minecraft.ChatFormatting.AQUA));
     }
     @Override public boolean shouldCauseReequipAnimation(ItemStack oldStack,ItemStack newStack,boolean slotChanged){return slotChanged||oldStack.getItem()!=newStack.getItem();}
 }
