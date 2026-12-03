@@ -1,0 +1,45 @@
+name: Physics discrepancy
+description: Report a measurable or mathematical inconsistency.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Exact build and dependencies
+      description: Include the JAR version and solver sampling settings if known.
+    validations:
+      required: true
+  - type: textarea
+    id: circuit
+    attributes:
+      label: Circuit and configuration
+      description: Topology, component parameters, terminal connections, AC/DC, frequency, load and measurement window.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected values and derivation
+      description: Include equations, units, assumptions and numerical values.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed values
+      description: Include measured values, signs, units, screenshots and whether readings are steady or transient.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Describe a minimal test and any reset or save/reload steps.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional evidence
+      description: Include tolerances, energy boundary, stored energy changes, logs or diagrams if relevant.
+    validations:
+      required: false
