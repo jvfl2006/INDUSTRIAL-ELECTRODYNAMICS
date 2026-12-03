@@ -1,6 +1,6 @@
 # Contributing and closed-alpha feedback
 
-Thank you for helping test IED. Technical criticism is welcome, including critiques of AI-assisted code, model assumptions, numerical methods and user interaction. Evidence and reproducibility matter more than whether an issue appears minor.
+Thank you for helping test IED. Technical criticism is welcome, including critiques of code, model assumptions, numerical methods and user interaction. Evidence and reproducibility matter more than whether an issue appears minor.
 
 1. Use the pinned build and dependency versions in [Installation](docs/INSTALLATION.md).
 2. Search existing issues, then select bug, physics discrepancy or feature request.

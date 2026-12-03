@@ -4,7 +4,7 @@
 
 ![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-green) ![Forge 47.4.28](https://img.shields.io/badge/Forge-47.4.28-orange) ![Java 17](https://img.shields.io/badge/Java-17-blue) ![Status](https://img.shields.io/badge/Status-Closed%20Alpha-yellow)
 
-IED is an educational laboratory and industrial power-system addon built on Create: Power Grid. Its goal is to make electrical engineering concepts tangible through configurable circuits, instrumentation and large-scale equipment, while preserving the enjoyment of Minecraft. The project uses AI-assisted development; technical review, reproducible experiments and correction of implementation errors are central to its development.
+IED is an educational laboratory and industrial power-system addon built on Create: Power Grid. Its goal is to make electrical engineering concepts tangible through configurable circuits, instrumentation and large-scale equipment, while preserving the enjoyment of Minecraft. Technical review, reproducible experiments and correction of implementation errors are central to its development.
 
 ## Start here — closed alpha
 
