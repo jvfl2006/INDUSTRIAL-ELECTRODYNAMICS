@@ -8,11 +8,13 @@ IED is an educational laboratory and industrial power-system addon built on Crea
 
 ## Start here — closed alpha
 
-The current testing baseline is **Alpha 7, development build 114 (attempt 1 if the original run was not retried)**, from commit `d1fb5e5e6e07`. CI completed successfully; this does not establish physical accuracy or full game compatibility.
+The current test build is **Alpha 7, development build 123.1**, from commit `6cd2ec04ed44`. CI completed successfully; this does not establish physical accuracy or full game compatibility.
 
-- [Build 114 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/46967923734) (sign in; download the artifact if available and extract the JAR).
+- [Build 123.1 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47227510124) (sign in; download the artifact if available and extract the JAR).
 - [Installation and first circuit](docs/INSTALLATION.md)
 - [Experimental test protocol](docs/TESTING.md)
+
+**Latest tested CI artifact:** `industrial-electrodynamics-0.5.0-alpha.7-tesla-dev.123.1-47227510124-1`. Open the Actions run, sign in with repository access if required, download the artifact ZIP and extract the JAR. The artifact is retained until March 3, 2027 (unless removed earlier). This is a development build, not a published release.
 
 Use a separate creative test world, keep backups and report the exact JAR version. Do not assume that worlds created in one experimental build can safely be opened in another.
 
@@ -20,7 +22,7 @@ Use a separate creative test world, keep backups and report the exact JAR versio
 
 | System | Implemented families / experimental features |
 | --- | --- |
-| Laboratory | Programmable AC/DC and three-phase sources, resistors, capacitors, reactors, block-based voltage/frequency and current meters, oscilloscope |
+| Laboratory | Programmable AC/DC and three-phase sources, resistors, capacitors, reactors, block-based voltage/frequency and current meters, oscilloscope, portable DM-300 clamp multimeter |
 | Transformers | Compact and modular assemblies, configurable windings, magnetic coupling, approximate saturation |
 | Three-phase power | Star/delta boards, neutral connections, line models and diagnostics |
 | Power conversion | Single/three-phase diode rectifiers and averaged inverters |

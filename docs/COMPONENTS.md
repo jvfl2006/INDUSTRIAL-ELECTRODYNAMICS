@@ -16,4 +16,4 @@ This is an inventory overview, not certification that every configuration works.
 
 The [creative catalog](creative-inventory-catalog.md) records an earlier inventory snapshot; the live creative inventory is authoritative. Some rotating-machine parts are construction modules, not proof of a validated complete motor or generator.
 
-Portable IED multimeter tiers, expanded probe readouts and additional energy/efficiency diagnostics are roadmap items, not features promised in build 114.
+The portable **DM-300 Industrial True RMS** is included in build 123.1. It has a rotary selector, contextual subfunction panel, clamp and probe measurements, live LCD/HUD, visible test leads and an in-game guide. Its supported modes include DC/AC voltage and current, passive component tests, frequency, power, energy, fundamental phase and harmonic analysis subject to solver resolution. NCV, inrush and simultaneous three-phase analysis remain unavailable. Additional instrument tiers and energy/efficiency diagnostics remain roadmap items.

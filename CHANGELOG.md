@@ -1,5 +1,14 @@
 # Changelog
 
+## Alpha 7 — development build 123.1 (DM-300)
+
+- Portable DM-300 clamp multimeter with solver-derived readings, physical probe branches, True RMS and electrical diagnostics.
+- Live held-item LCD, configurable HUD, 3D test leads and animated clamp.
+- Connection lifetime and measurement validation revisions; localized in-game help.
+- Compact held-item pose, 12-position rotary selector, selectable subfunctions, active-sector markings, mode-specific connection instructions and ratings.
+- NCV, inrush and simultaneous three-phase analysis are not yet implemented.
+- [CI build 123.1](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47227510124) succeeded; full in-game validation remains pending.
+
 ## Alpha 7 — 0.5.0-alpha.7-tesla, build 114 baseline
 
 Development snapshot through commit `d1fb5e5e6e07`. This consolidates feature families for closed testing, not a claim of completed independent validation.
