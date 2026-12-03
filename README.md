@@ -13,7 +13,6 @@ The current testing baseline is **Alpha 7, development build 114 (attempt 1 if t
 - [Build 114 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/46967923734) (sign in; download the artifact if available and extract the JAR).
 - [Installation and first circuit](docs/INSTALLATION.md)
 - [Experimental test protocol](docs/TESTING.md)
-- [Known issues and model boundaries](KNOWN_ISSUES.md)
 
 Use a separate creative test world, keep backups and report the exact JAR version. Do not assume that worlds created in one experimental build can safely be opened in another.
 
