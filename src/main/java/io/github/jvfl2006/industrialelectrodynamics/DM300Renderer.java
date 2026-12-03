@@ -1,0 +1,50 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Static baked housing plus a live emissive LCD in first person. */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
+public final class DM300Renderer extends BlockEntityWithoutLevelRenderer {
+    private static final ResourceLocation BODY=new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"item/dm300_body");
+    @SubscribeEvent public static void model(ModelEvent.RegisterAdditional e){e.register(BODY);}
+    DM300Renderer(){super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),Minecraft.getInstance().getEntityModels());}
+    @Override public void renderByItem(ItemStack stack,ItemDisplayContext context,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
+        var mc=Minecraft.getInstance();var baked=mc.getModelManager().getModel(BODY);
+        pose.pushPose();
+        pose.translate(.5,.5,.5);
+        mc.getItemRenderer().render(stack,ItemDisplayContext.NONE,false,pose,buffers,light,overlay,baked);
+        pose.popPose();
+        var cfg=DM300Item.data(stack);var mode=DM300Item.mode(stack);
+        boolean first=context==ItemDisplayContext.FIRST_PERSON_RIGHT_HAND||context==ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+        String value=mode==DM300Mode.OFF?"OFF":"---";
+        if(first&&mc.player!=null){
+            boolean right=context==ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+            boolean main=right==(mc.player.getMainArm()==HumanoidArm.RIGHT);
+            int slot=main?mc.player.getInventory().selected:40;
+            value=DM300Client.display(DM300Client.reading(slot,cfg),mode,cfg);
+        }
+        int lcdLight=cfg.getBoolean("backlightOff")?light:LightTexture.FULL_BRIGHT;
+        text(mc.font,mode.label,pose,buffers,10.4/16d,8.5/16d,3.98/16d,.0036f,.30f,lcdLight,0xff304130);
+        text(mc.font,value,pose,buffers,10.4/16d,7.6/16d,3.97/16d,.0081f,.30f,lcdLight,0xff243627);
+    }
+    private static void text(Font font,String text,PoseStack pose,MultiBufferSource buffers,double x,double y,double z,float scale,float maxWidth,int light,int color){
+        if(text.isEmpty())return;float width=Math.max(1,font.width(text));scale=Math.min(scale,maxWidth/width);
+        pose.pushPose();pose.translate(x,y,z);pose.mulPose(Axis.YP.rotationDegrees(180));pose.scale(scale,-scale,scale);
+        font.drawInBatch(text,0,0,color,false,pose.last().pose(),buffers,Font.DisplayMode.NORMAL,0,light);
+        pose.popPose();
+    }
+}

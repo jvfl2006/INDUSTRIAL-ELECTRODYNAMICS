@@ -62,14 +62,19 @@ public final class DM300Client {
         if(!(stack.getItem() instanceof DM300Item))return;
         var cfg=DM300Item.data(stack);if(cfg.getBoolean("hudOff"))return;
         var mode=DM300Item.mode(stack);var r=reading(s,cfg);GuiGraphics g=e.getGuiGraphics();
-        int x=mc.getWindow().getGuiScaledWidth()-146,y=mc.getWindow().getGuiScaledHeight()-105;
+        float scale=1+Math.max(0,Math.min(2,cfg.getInt("hudSize")))*.25f;
+        int position=Math.max(0,Math.min(3,cfg.getInt("hudPos"))),sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
+        int left=position==1||position==3?8:sw-(int)(138*scale)-8;
+        int top=position>=2?8:sh-(int)(80*scale)-25;
+        g.pose().pushPose();g.pose().translate(left,top,0);g.pose().scale(scale,scale,1);
+        int x=0,y=0;
         g.fill(x,y,x+138,y+80,0xffd6a52d);g.fill(x+4,y+4,x+134,y+76,0xff242b30);
         g.drawString(mc.font,"IED  DM-300",x+10,y+9,0xffebedef,false);
         g.drawString(mc.font,mode.label,x+10,y+21,0xffefca65,false);
-        g.fill(x+9,y+32,x+129,y+56,0xffbbd1a5);
+        g.fill(x+9,y+32,x+129,y+56,cfg.getBoolean("backlightOff")?0xff899a78:0xffbbd1a5);
         var value=display(r,mode,cfg);g.drawString(mc.font,value,x+124-mc.font.width(value),y+40,0xff26362a,false);
         String state=cfg.getBoolean("hold")?"HOLD":r.getString("status");
         if(state.isEmpty())state="CONNECT";
-        g.drawString(mc.font,state,x+10,y+62,0xffd0d8d8,false);
+        g.drawString(mc.font,state,x+10,y+62,0xffd0d8d8,false);g.pose().popPose();
     }
 }

@@ -107,7 +107,7 @@ public final class DM300Runtime {
         if(mode.clamp){
             if(!t.hasUUID("wire")||!(p.serverLevel().getEntity(t.getUUID("wire")) instanceof WireEntity w)||!reachable(p,w))return null;
             wire=w.getWire();if(wire==null)return null;
-            var ep=w.getEndpoint1();if(ep==null||!ep.isValid(p.level()))return null;
+            if(!(w.getEndpoint1() instanceof BlockWireEndpoint ep)||!ep.isValid(p.level()))return null;
             var node=ep.getNode(p.level());if(node==null||node.getNetwork()==null)return null;
             if(n!=null&&n!=node.getNetwork())return null;n=node.getNetwork();
         }
@@ -134,7 +134,7 @@ public final class DM300Runtime {
         if(r!=null){
             double value=mode.value(r),vr=DM300Item.ratio(t,"tp"),ir=DM300Item.ratio(t,"tc");
             double scale=switch(mode){case DCV,ACV,AC_DC_V,PEAK_V->vr;case DCA,ACA,AC_DC_I,PEAK_I->ir;case WATTS,VA,ENERGY->vr*ir;case IMPEDANCE->vr/ir;default->1;};
-            boolean overload=mode.probes&&(r.peakV()>2000||r.vac()>1500||Math.abs(r.vdc())>2000)||mode.clamp&&(r.peakI()>2000||r.irms()>2000)||Math.abs(value)>mode.limit;
+            boolean overload=mode.probes&&(r.peakV()>Math.sqrt(2)*1500||r.vac()>1500||Math.abs(r.vdc())>2000)||mode.clamp&&(r.peakI()>Math.sqrt(2)*2000||r.irms()>2000)||Math.abs(value)>mode.limit;
             if(overload)out.putString("status","OL");
             else if(!Double.isFinite(value))out.putString("status","NO SIGNAL / BANDWIDTH");
             else {out.putDouble("value",value*scale);out.putDouble("raw",value);out.putBoolean("valid",true);}

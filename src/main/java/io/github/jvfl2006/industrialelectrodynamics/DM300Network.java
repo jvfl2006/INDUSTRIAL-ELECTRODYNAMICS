@@ -31,10 +31,12 @@ final class DM300Network {
             String mode=in.getString("mode");
             if(!mode.isEmpty())t.putString("mode",DM300Mode.read(mode).name());
             if(in.contains("rate"))t.putInt("rate",DM300Item.rate(in));
-            for(String key:new String[]{"hudOff","reverse","hold","manual"})if(in.contains(key))t.putBoolean(key,in.getBoolean(key));
+            for(String key:new String[]{"hudOff","reverse","hold","manual","backlightOff"})if(in.contains(key))t.putBoolean(key,in.getBoolean(key));
             for(String key:new String[]{"tc","tp","range"})if(in.contains(key))t.putDouble(key,DM300Item.ratio(in,key));
             if(in.getBoolean("clear")){t.remove("red");t.remove("black");t.remove("wire");}
-            DM300Runtime.invalidate(p);p.getInventory().setChanged();
+            if(in.contains("hudPos"))t.putInt("hudPos",Math.max(0,Math.min(3,in.getInt("hudPos"))));
+            if(in.contains("hudSize"))t.putInt("hudSize",Math.max(0,Math.min(2,in.getInt("hudSize"))));
+            if(in.getBoolean("clear"))DM300Runtime.invalidate(p);p.getInventory().setChanged();
         });c.setPacketHandled(true);
     }
     private static void receive(Snapshot m,Supplier<NetworkEvent.Context> context){

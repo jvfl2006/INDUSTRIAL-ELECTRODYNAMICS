@@ -14,6 +14,14 @@ import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 
 final class DM300Item extends Item {
     DM300Item(Properties p){super(p);}
+    @Override public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer){
+        consumer.accept(new net.minecraftforge.client.extensions.common.IClientItemExtensions(){
+            private net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer renderer;
+            @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer(){
+                if(renderer==null)renderer=new DM300Renderer();return renderer;
+            }
+        });
+    }
     static CompoundTag data(ItemStack s){var t=s.getTag();return t==null?new CompoundTag():t.getCompound("DM300");}
     static CompoundTag edit(ItemStack s){var root=s.getOrCreateTag();if(!root.contains("DM300",10))root.put("DM300",new CompoundTag());return root.getCompound("DM300");}
     static DM300Mode mode(ItemStack s){return DM300Mode.read(data(s).getString("mode"));}

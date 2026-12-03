@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 final class DM300Screen extends Screen {
-    private final int slot;private int x,y,w,h,page;private CompoundTag cfg;
+    private final int slot;private int x,y,w,h,page,modePage;private CompoundTag cfg;
     private EditBox tc,tp,range;
     private static final int GOLD=0xffd8a72e, BODY=0xff252c31, TEXT=0xffe7edef, MUTED=0xffa6b3b8;
     DM300Screen(int slot){super(Component.literal("IED DM-300 | True RMS"));this.slot=slot;cfg=DM300Item.data(stack()).copy();}
@@ -18,20 +18,31 @@ final class DM300Screen extends Screen {
     private void send(CompoundTag t){DM300Network.send(slot,t);}
     private void toggle(String key){boolean b=!cfg.getBoolean(key);cfg.putBoolean(key,b);var t=new CompoundTag();t.putBoolean(key,b);send(t);rebuildWidgets();}
     private void choose(DM300Mode mode){cfg.putString("mode",mode.name());var t=new CompoundTag();t.putString("mode",mode.name());send(t);rebuildWidgets();}
+    private void cycle(String key,int n){int next=(Math.max(0,cfg.getInt(key))+1)%n;cfg.putInt(key,next);var t=new CompoundTag();t.putInt(key,next);send(t);rebuildWidgets();}
     private void tab(int p){page=p;rebuildWidgets();}
     private void button(String text,int dx,int dy,int width,Runnable f){addRenderableWidget(Button.builder(Component.literal(text),b->f.run()).bounds(x+dx,y+dy,width,18).build());}
     private EditBox field(String name,String key,int dx,int dy,int width){var box=new EditBox(font,x+dx,y+dy,width,18,Component.literal(name));box.setMaxLength(16);box.setValue(Double.toString(DM300Item.ratio(cfg,key)));addRenderableWidget(box);return box;}
     @Override protected void init(){
         w=Math.min(356,width-12);h=Math.min(230,height-12);x=(width-w)/2;y=(height-h)/2;
-        int third=(w-16)/3;button("Meter",6,24,third,()->tab(0));button("Modes",8+third,24,third,()->tab(1));button("Setup",10+2*third,24,third,()->tab(2));
+        int third=(w-18)/4;button("Meter",6,24,third,()->tab(0));button("Modes",8+third,24,third,()->tab(1));button("Setup",10+2*third,24,third,()->tab(2));button("Display",12+3*third,24,third,()->tab(3));
         if(page==0){
             button(cfg.getBoolean("hold")?"HOLD ON":"HOLD",10,96,(w-30)/2,()->toggle("hold"));
             button(cfg.getBoolean("reverse")?"CLAMP -":"CLAMP +",20+(w-30)/2,96,(w-30)/2,()->toggle("reverse"));
             button("Clear connections",10,h-25,(w-30)/2,()->{var t=new CompoundTag();t.putBoolean("clear",true);send(t);});
             button("Close",20+(w-30)/2,h-25,(w-30)/2,this::onClose);
         }else if(page==1){
-            int cols=5,cw=(w-14)/cols;var modes=DM300Mode.values();
-            for(int i=0;i<modes.length;i++){var m=modes[i];button(m.label,7+(i%cols)*cw,46+(i/cols)*22,cw-2,()->choose(m));}
+            int cols=4,cw=(w-14)/cols;var modes=DM300Mode.values();
+            int rows=Math.max(1,(h-87)/22),count=rows*cols,pages=(modes.length+count-1)/count;
+            modePage=Math.min(modePage,pages-1);
+            for(int i=modePage*count;i<Math.min(modes.length,(modePage+1)*count);i++){var m=modes[i];int j=i-modePage*count;button(m.label,7+(j%cols)*cw,46+(j/cols)*22,cw-2,()->choose(m));}
+            button("Previous",10,h-25,(w-30)/2,()->{modePage=(modePage+pages-1)%pages;rebuildWidgets();});
+            button("Next",20+(w-30)/2,h-25,(w-30)/2,()->{modePage=(modePage+1)%pages;rebuildWidgets();});
+        }else if(page==3){
+            button(cfg.getBoolean("hudOff")?"HUD OFF":"HUD ON",10,48,w-20,()->toggle("hudOff"));
+            button(cfg.getBoolean("backlightOff")?"LCD BACKLIGHT OFF":"LCD BACKLIGHT ON",10,72,w-20,()->toggle("backlightOff"));
+            String[] locations={"Bottom right","Bottom left","Top right","Top left"};
+            button("HUD: "+locations[Math.max(0,Math.min(3,cfg.getInt("hudPos")))],10,96,w-20,()->cycle("hudPos",4));
+            button("HUD size: "+(100+25*Math.max(0,Math.min(2,cfg.getInt("hudSize"))))+"%",10,120,w-20,()->cycle("hudSize",3));
             button("Back",10,h-25,w-20,()->tab(0));
         }else{
             int bw=(w-30)/2;
@@ -54,7 +65,7 @@ final class DM300Screen extends Screen {
         g.drawString(font,title,x+10,y+10,TEXT,false);
         var mode=DM300Mode.read(cfg.getString("mode"));var r=DM300Client.reading(slot,cfg);
         if(page==0){
-            g.fill(x+10,y+47,x+w-10,y+91,0xffbbd1a5);
+            g.fill(x+10,y+47,x+w-10,y+91,cfg.getBoolean("backlightOff")?0xff899a78:0xffbbd1a5);
             g.drawString(font,mode.label+" | "+(cfg.getBoolean("hold")?"HOLD":cfg.getBoolean("manual")?"MANUAL":"AUTO"),x+16,y+51,0xff2d4030,false);
             var v=DM300Client.display(r,mode,cfg);g.pose().pushPose();g.pose().translate(x+w-16,y+64,0);g.pose().scale(1.8f,1.8f,1);g.drawString(font,v,-font.width(v),0,0xff27392b,false);g.pose().popPose();
             String status=r.getString("status");if(status.isEmpty())status="Hold instrument to sample";
@@ -68,7 +79,7 @@ final class DM300Screen extends Screen {
         }else if(page==1){
             String info=mode.supported()?"Selected: "+mode.label:"Selected: "+mode.label+" (not implemented)";
             g.drawString(font,info,x+9,y+h-36,MUTED,false);
-        }else{
+        }else if(page==2){
             int bw=(w-30)/2;g.drawString(font,"TC primary / secondary",x+10,y+94,MUTED,false);g.drawString(font,"TP primary / secondary",x+20+bw,y+94,MUTED,false);
             g.drawString(font,"Manual full-scale (raw input)",x+10,y+133,MUTED,false);
             g.drawString(font,"Right click cable / red terminal; sneak for COM",x+10,y+169,MUTED,false);
