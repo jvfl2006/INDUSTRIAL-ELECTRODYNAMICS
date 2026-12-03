@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an educational or gameplay improvement.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or learning objective
+      description: What does the current implementation lack?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Explain interaction, expected behavior and technical assumptions.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and tradeoffs
+      description: Discuss performance, realism and usability if relevant.
+    validations:
+      required: false

@@ -1,3 +1,18 @@
+# Changelog
+
+## Alpha 7 — 0.5.0-alpha.7-tesla, build 114 baseline
+
+Development snapshot through commit `d1fb5e5e6e07`. This consolidates feature families for closed testing, not a claim of completed independent validation.
+
+- Modular Tesla coil, high-voltage/discharge and contact work.
+- Industrial cable profiles, connectors and insulation-state migration.
+- Extended infrastructure, resistors and equipment assemblies.
+- Inherited rectifiers, averaged inverters, protection and three-phase diagnostics.
+- Configurable lead-acid construction, materials, layout and metrics; powered CC/CV bench charger and creative commissioning.
+- CI build 114 succeeded. In-game independent testing pending.
+
+## Historical development log
+
 # 0.4.0-alpha.2 — Heavy grid integration
 - Independent modular windings, closed magnetic paths in three dimensions, passive shared coupling and approximate saturation.
 - Bus junctions and automatic connections, ground meshes, MV/EHV variants and linked pilot protection.
@@ -45,3 +60,4 @@
 - Documentação, roadmap e protocolo de aceitação.
 - Nenhuma alteração da rede Power Grid e nenhum bloco novo nesta versão.
 - Build e execução no Minecraft dependem de validação.
+

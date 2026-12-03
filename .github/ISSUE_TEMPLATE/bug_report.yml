@@ -1,0 +1,38 @@
+name: Bug report
+description: Report crashes, incorrect behavior, UI or world issues.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Exact build and dependencies
+      description: Include IED JAR version, Forge, Create, Power Grid and Architectury.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Describe a minimal reproducible setup.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior
+      description: What actually happens?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Remove credentials and personal information before attaching.
+    validations:
+      required: false
