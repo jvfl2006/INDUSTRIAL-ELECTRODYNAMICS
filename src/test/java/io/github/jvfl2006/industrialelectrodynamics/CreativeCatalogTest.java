@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
         Set<String> ids=Set.of(
-            "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
+            "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
             "ehv_arrester", "ehv_breaker", "ehv_bushing", "ehv_current_transformer", "ehv_disconnector", "ehv_earth_switch",
             "ehv_post_insulator", "ehv_suspension", "ehv_voltage_transformer", "faraday_boots", "faraday_helmet", "faraday_jacket",
             "faraday_leggings", "heavy_copper_cable", "hot_stick", "hv145_anchor", "hv145_bushing", "hv145_suspension",

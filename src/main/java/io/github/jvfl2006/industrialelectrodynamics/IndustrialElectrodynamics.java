@@ -19,6 +19,7 @@ public final class IndustrialElectrodynamics {
         LabRegistry.TABS.register(bus);
         ElectricalSounds.EVENTS.register(bus);
         LabNetwork.init();
+        DM300Network.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);
         LOGGER.info("Industrial Electrodynamics 0.4.0-alpha.4: continuous windings and automatic core detection");

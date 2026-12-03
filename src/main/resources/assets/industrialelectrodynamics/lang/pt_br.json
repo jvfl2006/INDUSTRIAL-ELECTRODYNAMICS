@@ -224,4 +224,9 @@
   "item.industrialelectrodynamics.lead_electrolyte_stock": "Estoque de eletrólito selado (10 L)",
   "item.industrialelectrodynamics.lead_partition_stock": "Estoque de divisórias isolantes (5 m2)",
   "item.industrialelectrodynamics.lead_busbar_stock": "Estoque de barramentos de cobre (10 kg)"
+,
+  "item.industrialelectrodynamics.dm300": "IED DM-300 Industrial True RMS",
+  "ied.dm300.red": "DM-300: ponta vermelha conectada",
+  "ied.dm300.black": "DM-300: ponta COM conectada",
+  "ied.dm300.clamp": "DM-300: alicate conectado"
 }

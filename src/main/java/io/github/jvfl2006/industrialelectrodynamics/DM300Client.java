@@ -1,0 +1,75 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class DM300Client {
+    private static CompoundTag latest=new CompoundTag(), frozen=new CompoundTag();
+    private static int slot=-1;private static long received;
+    private static net.minecraft.client.multiplayer.ClientLevel world;
+    private static final ArrayDeque<Double> history=new ArrayDeque<>();
+    private static boolean holding;
+    static void receive(DM300Network.Snapshot m){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return;
+        if(m.open()){open(m.slot());return;}
+        if(m.data()==null)return;
+        if(world!=mc.level||slot!=m.slot()||!latest.getString("mode").equals(m.data().getString("mode"))){
+            history.clear();frozen=new CompoundTag();holding=false;
+        }
+        world=mc.level;slot=m.slot();latest=m.data();received=System.nanoTime();
+        if(latest.getBoolean("valid")){history.addLast(latest.getDouble("value"));while(history.size()>120)history.removeFirst();}
+    }
+    static void open(int slot){var mc=Minecraft.getInstance();if(mc.player!=null&&mc.player.getInventory().getItem(slot).getItem() instanceof DM300Item)mc.setScreen(new DM300Screen(slot));}
+    static CompoundTag reading(int s,CompoundTag settings){
+        var mc=Minecraft.getInstance();if(mc.level!=world||slot!=s||System.nanoTime()-received>1_500_000_000L)return new CompoundTag();
+        boolean hold=settings.getBoolean("hold");
+        if(hold&&!holding)frozen=latest.copy();holding=hold;
+        return hold?frozen:latest;
+    }
+    static List<Double> history(int s){return s==slot&&Minecraft.getInstance().level==world&&System.nanoTime()-received<=1_500_000_000L?List.copyOf(history):List.of();}
+    static String display(CompoundTag r,DM300Mode mode,CompoundTag cfg){
+        if(mode==DM300Mode.OFF)return "OFF";
+        if(!r.getString("mode").equals(mode.name()))return "---";
+        if(!r.getBoolean("valid"))return r.getString("status").equals("OL")?"OL":"---";
+        double v=r.getDouble("value"),raw=r.getDouble("raw");
+        if(cfg.getBoolean("manual")&&Math.abs(raw)>DM300Item.ratio(cfg,"range"))return "OL";
+        double a=Math.abs(v);String prefix="",unit=mode.unit;
+        if(!unit.isEmpty()){
+            if(a>=1e6){v/=1e6;prefix="M";}else if(a>=1e3){v/=1e3;prefix="k";}else if(a>0&&a<.001){v*=1e6;prefix="u";}else if(a>0&&a<1){v*=1e3;prefix="m";}
+        }
+        return String.format(Locale.ROOT,"%.5g%s",v,unit.isEmpty()?"":" "+prefix+unit);
+    }
+    @SubscribeEvent public static void inventory(ScreenEvent.MouseButtonPressed.Pre e){
+        if(e.getButton()!=1||!(e.getScreen() instanceof InventoryScreen screen))return;
+        var mc=Minecraft.getInstance();var s=screen.getSlotUnderMouse();
+        if(mc.player!=null&&s!=null&&s.container==mc.player.getInventory()&&screen.getMenu().getCarried().isEmpty()&&s.getItem().getItem() instanceof DM300Item){
+            e.setCanceled(true);open(s.getContainerSlot());
+        }
+    }
+    @SubscribeEvent public static void hud(RenderGuiEvent.Post e){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.options.hideGui||mc.screen!=null)return;
+        int s=mc.player.getInventory().selected;var stack=mc.player.getMainHandItem();
+        if(!(stack.getItem() instanceof DM300Item)){s=40;stack=mc.player.getOffhandItem();}
+        if(!(stack.getItem() instanceof DM300Item))return;
+        var cfg=DM300Item.data(stack);if(cfg.getBoolean("hudOff"))return;
+        var mode=DM300Item.mode(stack);var r=reading(s,cfg);GuiGraphics g=e.getGuiGraphics();
+        int x=mc.getWindow().getGuiScaledWidth()-146,y=mc.getWindow().getGuiScaledHeight()-105;
+        g.fill(x,y,x+138,y+80,0xffd6a52d);g.fill(x+4,y+4,x+134,y+76,0xff242b30);
+        g.drawString(mc.font,"IED  DM-300",x+10,y+9,0xffebedef,false);
+        g.drawString(mc.font,mode.label,x+10,y+21,0xffefca65,false);
+        g.fill(x+9,y+32,x+129,y+56,0xffbbd1a5);
+        var value=display(r,mode,cfg);g.drawString(mc.font,value,x+124-mc.font.width(value),y+40,0xff26362a,false);
+        String state=cfg.getBoolean("hold")?"HOLD":r.getString("status");
+        if(state.isEmpty())state="CONNECT";
+        g.drawString(mc.font,state,x+10,y+62,0xffd0d8d8,false);
+    }
+}

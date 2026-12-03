@@ -10,5 +10,5 @@ public abstract class SolverVoltageHistoryMixin {
  @Inject(method="prepare",at=@At("HEAD"),remap=false)
  private void ied$begin(int steps,CallbackInfo ci){SolverVoltageHistory.begin((ElectricalNetwork)(Object)this,steps);}
  @Inject(method="singleTick",at=@At("RETURN"),remap=false)
- private void ied$sample(CallbackInfo ci){SolverVoltageHistory.sample((ElectricalNetwork)(Object)this);}
+ private void ied$sample(CallbackInfo ci){SolverVoltageHistory.sample((ElectricalNetwork)(Object)this);io.github.jvfl2006.industrialelectrodynamics.DM300Runtime.sample((ElectricalNetwork)(Object)this);}
 }
