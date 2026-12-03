@@ -22,7 +22,10 @@ public final class DM300Math {
                           double watts,double va,double pf,double wh,double hzV,double hzI,
                           double peakV,double peakI,double dt,int samples,DM300Spectral.Result spectral) {}
     public Reading add(double v,double i,double dt){
-        if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||dt>.25)return null;
+        if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||dt>.25||!Double.isFinite(v*v)||!Double.isFinite(i*i)||!Double.isFinite(v*i)){
+            window=new MeasurementWindow();elapsed=periodV=periodI=peakV=peakI=maxDt=0;periodsV=periodsI=samples=traceCount=0;traceOverflow=false;
+            lastV=lastI=crossV=crossI=Double.NaN;return null;
+        }
         double t=time+dt;
         double a=v-centerV,b=i-centerI;
         if(Double.isFinite(lastV)&&lastV<=0&&a>0&&a-lastV>1e-8){

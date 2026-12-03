@@ -53,11 +53,12 @@ public final class DM300Runtime {
         }
         synchronized void close(){closed=true;if(probe!=null)probe.close();}
         synchronized void sample(ElectricalNetwork n){
-            var in=input;if(closed||n!=in.network||!n.isConverged()||mode.activeTest())return;
+            var in=input;if(closed||n!=in.network||mode.activeTest())return;
+            if(!n.isConverged()){if(reading!=null||sequence!=0)reset();return;}
             if(mode.shunt()&&(probe==null||!probe.branch.ready()))return;
             if(probe!=null&&probe.branch.failed())return;
             if(in.red!=null&&(in.red.getNetwork()!=n||in.black.getNetwork()!=n))return;
-            if(in.clamp!=null&&(in.clampNode==null||in.clampNode.getNetwork()!=n||!in.clamp.isConverged()))return;
+            if(in.clamp!=null&&(in.clampNode==null||in.clampNode.getNetwork()!=n||!in.clamp.isConverged())){if(reading!=null||sequence!=0)reset();return;}
             double v=in.red==null?0:in.red.getVoltage()-in.black.getVoltage();
             int direction=in.clamp!=null&&in.clamp.getNode2()==in.clampNode?-1:1;
             double i=mode.shunt()?probe.branch.amps():in.clamp==null?0:in.clamp.current()*direction*(in.reverse?-1:1);
@@ -173,7 +174,7 @@ public final class DM300Runtime {
         var t=DM300Item.edit(stack);
         if(!t.hasUUID("instrument")){t.putUUID("instrument",UUID.randomUUID());p.getInventory().setChanged();}
         boolean disconnected=prune(p,stack,t);var mode=DM300Item.mode(stack);int interval=20/DM300Item.rate(t);
-        boolean send=p.tickCount%interval==0;
+        boolean send=disconnected||p.tickCount%interval==0;
         if(mode==DM300Mode.OFF||!mode.supported()){
             release(id);if(send)publish(p,slot,t,status(mode,mode==DM300Mode.OFF?"OFF":"NOT IMPLEMENTED"));return;
         }

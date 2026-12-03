@@ -61,6 +61,7 @@ final class DM300Screen extends Screen {
             });button("Back",20+bw,h-25,bw,()->tab(0));
         }
     }
+    @Override public boolean keyPressed(int key,int scan,int mods){if(DM300Keys.HELP.matches(key,scan)&&(getFocused()==null||!(getFocused() instanceof EditBox))){minecraft.setScreen(new DM300HelpScreen(this));return true;}return super.keyPressed(key,scan,mods);}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){if(!(stack().getItem() instanceof DM300Item))onClose();}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){

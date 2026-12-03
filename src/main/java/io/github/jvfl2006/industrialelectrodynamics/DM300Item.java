@@ -69,6 +69,15 @@ final class DM300Item extends Item {
         if(mode.clamp&&DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
         DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;
     }
+    @Override public void inventoryTick(ItemStack stack,Level level,net.minecraft.world.entity.Entity entity,int slot,boolean selected){
+        if(level.isClientSide||!(entity instanceof ServerPlayer p))return;
+        ItemStack active=p.getMainHandItem().getItem() instanceof DM300Item?p.getMainHandItem():p.getOffhandItem();
+        if(active!=stack||p.isSpectator()||!p.isAlive()){
+            var t=data(stack);if(t.contains("red")||t.contains("black")||t.contains("wire")){
+                t.remove("red");t.remove("black");t.remove("wire");p.getInventory().setChanged();
+            }
+        }
+    }
     @Override public void appendHoverText(ItemStack stack,Level level,java.util.List<Component> lines,TooltipFlag flag){
         lines.add(Component.translatable("ied.dm300.tooltip.inventory").withStyle(net.minecraft.ChatFormatting.GRAY));
         lines.add(Component.translatable("ied.dm300.tooltip.help").withStyle(net.minecraft.ChatFormatting.GOLD));
