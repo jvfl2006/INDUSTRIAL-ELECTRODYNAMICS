@@ -50,15 +50,15 @@ public final class ConventionalContacts {
   }
   void clear(ServerLevel l){
    var global=GlobalElectricNetworks.getWorldNetworks(l);var n=node.getNetwork();
-   for(var b:ports.values())b.remove();ports.clear();if(ground!=null){ground.remove();ground=null;}
+   for(var b:ports.values())if(b.getNetwork()!=null)b.remove();ports.clear();if(ground!=null){if(ground.getNetwork()!=null)ground.remove();ground=null;}
    if(n!=null){node.remove();global.scheduleIslandDiscovery(n);global.setDirty();}
   }
   void refresh(ServerLevel l,Set<BlockWireEndpoint> wanted,LivingEntity e,double soil){
    gear=SafetyGear.profile(e);path=wanted.size()>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
    var global=GlobalElectricNetworks.getWorldNetworks(l);
    for(var it=ports.entrySet().iterator();it.hasNext();){var p=it.next();var b=p.getValue();
-    if(!wanted.contains(p.getKey())||!p.getKey().isValid(l)||p.getKey().getNode(l)!=b.getNode1()||b.getNetwork()==null||b.getNetwork()!=node.getNetwork()){
-     var n=b.getNetwork();b.remove();global.scheduleIslandDiscovery(n);it.remove();
+    if(!wanted.contains(p.getKey())||!p.getKey().isValid(l)||(p.getKey().getNode(l)!=b.getNode1()&&p.getKey().getNode(l)!=b.getNode2())||b.getNetwork()==null||b.getNetwork()!=node.getNetwork()){
+     var n=b.getNetwork();if(n!=null){b.remove();global.scheduleIslandDiscovery(n);global.setDirty();}it.remove();
     }}
    double resistance=ExposureProfile.resistance(gear,false,path,1);
    for(var p:wanted){if(ports.containsKey(p)){var branch=ports.get(p);if(branch.getResistance()!=resistance)branch.setResistance(resistance);continue;}
@@ -68,9 +68,9 @@ public final class ConventionalContacts {
    }
    if(soil>0&&!ports.isEmpty()&&node.getNetwork()!=null){
     double resistanceEarth=ExposureProfile.resistance(gear,true,path,Math.sqrt(soil));
-    if(ground==null||ground.getNetwork()!=node.getNetwork()){if(ground!=null)ground.remove();ground=new Branch(node,null,resistanceEarth);node.getNetwork().addWire(ground);}
+    if(ground==null||ground.getNetwork()!=node.getNetwork()){if(ground!=null&&ground.getNetwork()!=null)ground.remove();ground=new Branch(node,null,resistanceEarth);node.getNetwork().addWire(ground);}
     else if(ground.getResistance()!=resistanceEarth)ground.setResistance(resistanceEarth);
-   }else if(ground!=null){var n=ground.getNetwork();ground.remove();ground=null;global.scheduleIslandDiscovery(n);}
+   }else if(ground!=null){var n=ground.getNetwork();if(n!=null){ground.remove();global.scheduleIslandDiscovery(n);global.setDirty();}ground=null;}
   }
  }
  private static void add(World w,LivingEntity e,BlockWireEndpoint p){
@@ -94,7 +94,7 @@ public final class ConventionalContacts {
     var placement=electric.terminal(state,i);if(placement==null)continue;
     boolean touching=false;
     if(placement instanceof TerminalBoundingBox terminal){for(var shape:terminal.getShape().toAabbs())if(shape.move(p).intersects(box)){touching=true;break;}}
-    else touching=box.contains(IElectric.getTerminalPos(l,p,i));
+    else {var terminal=IElectric.getTerminalPos(l,p,i);touching=terminal!=null&&box.contains(terminal);}
     if(touching){var endpoint=new BlockWireEndpoint(master.immutable(),i);if(endpoint.isValid(l))add(world(l),e,endpoint);}
    }
   }

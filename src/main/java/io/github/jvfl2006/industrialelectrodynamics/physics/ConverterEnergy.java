@@ -8,6 +8,13 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class ConverterEnergy {
     private ConverterEnergy(){}
     public record Step(double storedJ,double deliveredJ,double dissipatedJ){}
+    /** Conservative reservation forfeiture when solved work is unknown.
+     * Reserved energy is unverified, not a measured thermal loss. */
+    public static double afterUnresolvedExport(double stored,double plannedExport,double efficiency){
+        if(!Double.isFinite(stored)||stored<0||!Double.isFinite(plannedExport)||plannedExport<0||
+            !Double.isFinite(efficiency)||efficiency<=0||efficiency>1)throw new IllegalArgumentException("Invalid reservation");
+        return Math.max(0,stored-plannedExport/efficiency);
+    }
     public static Step step(double storedJ,double capacityJ,double inputJ,double requestedJ,
                             double efficiency) {
         return step(storedJ,capacityJ,inputJ,requestedJ,efficiency,0);

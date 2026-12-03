@@ -12,7 +12,7 @@ import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 /** Four-terminal powered DC-DC charger. Only measured input energy funds output. */
 public final class LeadChargerEntity extends ElectricBlockEntity {
     private volatile LeadChargerControl.Settings settings=new LeadChargerControl.Settings(14.4,13.6,20,false);
-    private volatile double storedJ,lossJ;
+    private volatile double storedJ,lossJ,unresolvedJ;
     private volatile String fault="",status="OFF";
     private volatile Reading reading;
     private IElectricNode inP,inN,outP,outN;
@@ -59,18 +59,18 @@ public final class LeadChargerEntity extends ElectricBlockEntity {
             if(getNetwork()==null)return;double dt=getNetwork().getDeltaTime();
             if(!Double.isFinite(dt)||dt<=0)return;
             if(!isConverged()){
-                storedJ=Math.max(0,budget-planned/LeadChargerControl.EFFICIENCY);
-                lossJ+=Math.max(0,budget-storedJ);lastOut=0;reading=null;status="SOLVER RECOVERY";return;
+                storedJ=ConverterEnergy.afterUnresolvedExport(budget,planned,LeadChargerControl.EFFICIENCY);
+                unresolvedJ+=Math.max(0,budget-storedJ);lastOut=0;reading=null;status="SOLVER RECOVERY";return;
             }
             double v=inP.getVoltage()-inN.getVoltage(),i=orientedCurrent();
             double ov=outP.getVoltage()-outN.getVoltage(),oi=output.orientedCurrent();
             if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(ov)||!Double.isFinite(oi)){
-                storedJ=Math.max(0,budget-planned/LeadChargerControl.EFFICIENCY);lossJ+=Math.max(0,budget-storedJ);
+                storedJ=ConverterEnergy.afterUnresolvedExport(budget,planned,LeadChargerControl.EFFICIENCY);unresolvedJ+=Math.max(0,budget-storedJ);
                 fault="INVALID SOLVER SAMPLE";reading=null;lastOut=0;return;
             }
             bus=v;
             double drawn=Math.max(0,v*i)*dt;
-            double input=live&&v>0?drawn:0;
+            double input=live&&LeadChargerControl.validInput(v)?drawn:0;
             double delivered=Math.max(0,-ov*oi)*dt, absorbed=Math.max(0,ov*oi)*dt;
             var step=ConverterEnergy.step(budget,LeadChargerControl.CAPACITY_J,input,delivered,LeadChargerControl.EFFICIENCY);
             storedJ=step.storedJ();lossJ+=step.dissipatedJ()+absorbed+Math.max(0,drawn-input);
@@ -95,14 +95,14 @@ public final class LeadChargerEntity extends ElectricBlockEntity {
         catch(IllegalArgumentException e){settings=new LeadChargerControl.Settings(14.4,13.6,20,false);}
         double j=n.getDouble("storedJ"),l=n.getDouble("lossJ");
         storedJ=Double.isFinite(j)?Math.max(0,Math.min(LeadChargerControl.CAPACITY_J,j)):0;
-        lossJ=Double.isFinite(l)?Math.max(0,l):0;fault=n.getString("fault");
+        lossJ=Double.isFinite(l)?Math.max(0,l):0;double u=n.getDouble("unresolvedJ");unresolvedJ=Double.isFinite(u)?Math.max(0,u):0;fault=n.getString("fault");
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);var n=new CompoundTag();var s=settings;n.putDouble("volts",s.absorptionV());n.putDouble("floatV",s.floatV());n.putDouble("amps",s.amps());n.putBoolean("enabled",s.enabled());n.putDouble("storedJ",storedJ);n.putDouble("lossJ",lossJ);n.putString("fault",fault);t.put("IEDLeadCharger",n);
+        super.write(t,client);var n=new CompoundTag();var s=settings;n.putDouble("volts",s.absorptionV());n.putDouble("floatV",s.floatV());n.putDouble("amps",s.amps());n.putBoolean("enabled",s.enabled());n.putDouble("storedJ",storedJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putString("fault",fault);t.put("IEDLeadCharger",n);
     }
     CompoundTag panelData(){
         var t=new CompoundTag();var s=settings;t.putString("kind","lead_charger");t.putDouble("volts",s.absorptionV());t.putDouble("floatV",s.floatV());t.putDouble("amps",s.amps());
-        t.putBoolean("enabled",s.enabled()&&fault.isEmpty());t.putString("status",status);t.putString("fault",fault);t.putDouble("storedJ",storedJ);t.putDouble("lossJ",lossJ);
+        t.putBoolean("enabled",s.enabled()&&fault.isEmpty());t.putString("status",status);t.putString("fault",fault);t.putDouble("storedJ",storedJ);t.putDouble("lossJ",lossJ);t.putDouble("unresolvedJ",unresolvedJ);
         var r=reading;t.putBoolean("measured",r!=null);if(r!=null){t.putDouble("inV",r.inV());t.putDouble("inA",r.inA());t.putDouble("outV",r.outV());t.putDouble("outA",r.outA());t.putDouble("target",r.target());t.putDouble("limit",r.limit());}
         return t;
     }

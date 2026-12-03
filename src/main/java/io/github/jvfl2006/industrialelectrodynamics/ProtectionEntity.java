@@ -23,6 +23,9 @@ public final class ProtectionEntity extends ElectricBlockEntity {
     private volatile String cause;
     private volatile double testRemaining;
     private Monitor monitor;
+    private double monitorSolvedSeconds;
+    private double[] pendingHeat;
+    private Cause pendingCause;
     private Pole[] poles;
     private IElectricNode[] inputs;
     private double[] volts,amps;
@@ -37,6 +40,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
         if(k.surge()){b.add(new ClampBranch(b.terminalNode(0),b.terminalNode(1)));return;}
         double[] oldHeat=new double[0];Cause oldCause=Cause.NONE;
         if(monitor!=null){synchronized(monitor){oldHeat=monitor.heatState();oldCause=monitor.cause();}}
+        if(pendingHeat!=null){oldHeat=pendingHeat;oldCause=pendingCause;pendingHeat=null;pendingCause=null;}
         monitor=new Monitor(k.mode,k.poles);monitor.restore(oldHeat,oldCause);poles=new Pole[k.poles];inputs=new IElectricNode[k.poles];volts=new double[k.poles];amps=new double[k.poles];
         for(int j=0;j<k.poles;j++)inputs[j]=b.terminalNode(j);
         for(int j=0;j<k.poles;j++){
@@ -55,6 +59,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
         }
         var next=new Settings(t.getDouble("amps"),t.getDouble("leakage"),t.getDouble("nominal"),t.getDouble("delay"),t.getDouble("imbalance"),t.getBoolean("reverse"));
         if(next.amps()>kind().rating)throw new IllegalArgumentException("Above nominal device current");
+        if(monitor==null)throw new IllegalArgumentException("Protection circuit not initialized");
         synchronized(monitor){
             if(t.getBoolean("reset")){
                 requested=false;
@@ -76,9 +81,11 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             if(index==0)closed=r==CONTACT_R;
         }
         @Override public void postUpperSolve(){
-            if(index!=0||getNetwork()==null||!isConverged())return;
+            if(index!=0)return;
+            if(getNetwork()==null||!isConverged()){synchronized(monitor){monitor.clearWindow();reading=null;}return;}
             double dt=getNetwork().getDeltaTime();
-            for(var w:poles)if(w.getNetwork()!=getNetwork())return;
+            for(var w:poles)if(w.getNetwork()!=getNetwork()){synchronized(monitor){monitor.clearWindow();reading=null;}return;}
+            if(!Double.isFinite(dt)||dt<=0)return;
             double reference=kind().poles==3?0:inputs[inputs.length-1].getVoltage(),loss=0;
             for(int j=0;j<poles.length;j++){
                 volts[j]=inputs[j].getVoltage()-reference;amps[j]=poles[j].oriented();
@@ -86,7 +93,7 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             }
             if(Double.isFinite(loss)&&dt>0)lossJ=Math.min(1e15,lossJ+loss*dt);
             synchronized(monitor){
-                Cause c=monitor.sample(cfg(),volts,amps,dt,closed);
+                monitorSolvedSeconds+=dt;Cause c=monitor.sample(cfg(),volts,amps,dt,closed);
                 reading=monitor.reading();
                 if(c!=Cause.NONE){tripped=true;cause=c.name();requested=false;testRemaining=0;}
             }
@@ -119,7 +126,14 @@ public final class ProtectionEntity extends ElectricBlockEntity {
             if(surgeEnergy>=CLAMP.energyLimit()){tripped=true;cause="SURGE_WEAR";}
         }
     }
-    @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}
+    @Override public void tick(){
+        super.tick();if(level==null)return;
+        if(level.isClientSide){visual.tick(getBlockState().getValue(GridBlock.MOTION));return;}
+        var m=monitor;if(m!=null)synchronized(m){
+            if(monitorSolvedSeconds<=0){m.idle(.05);reading=null;}
+            monitorSolvedSeconds=0;
+        }
+    }
     float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
@@ -135,10 +149,11 @@ public final class ProtectionEntity extends ElectricBlockEntity {
         surgeEnergy=Math.max(0,Math.min(CLAMP.energyLimit(),n.getDouble("surgeEnergy")));if(!Double.isFinite(surgeEnergy))surgeEnergy=0;
         lossJ=n.getDouble("lossJ");if(!Double.isFinite(lossJ)||lossJ<0)lossJ=0;
         try{settings=new Settings(n.getDouble("amps"),n.getDouble("leakage"),n.getDouble("nominal"),n.getDouble("delay"),n.getDouble("imbalance"),n.getBoolean("reverse"));if(!kind().surge()&&settings.amps()>kind().rating)settings=null;}catch(IllegalArgumentException ex){settings=null;}
-        if(monitor!=null){
+        if(!kind().surge()){
             double[] h=new double[kind().poles];var a=n.getLongArray("thermal");for(int j=0;j<Math.min(a.length,h.length);j++)h[j]=Double.longBitsToDouble(a[j]);
             Cause c=Cause.NONE;try{c=Cause.valueOf(cause);}catch(IllegalArgumentException ignored){}
-            synchronized(monitor){monitor.restore(h,tripped?c:Cause.NONE);}
+            if(monitor!=null){synchronized(monitor){monitor.restore(h,tripped?c:Cause.NONE);}}
+            else{pendingHeat=h;pendingCause=tripped?c:Cause.NONE;}
         }
     }
     @Override protected void write(CompoundTag t,boolean client){

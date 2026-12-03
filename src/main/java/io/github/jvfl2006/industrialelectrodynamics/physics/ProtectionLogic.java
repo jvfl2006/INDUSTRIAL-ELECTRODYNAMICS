@@ -38,11 +38,20 @@ public final class ProtectionLogic {
             latched=Cause.NONE;clearWindow();return true;
         }
         public void clearWindow(){java.util.Arrays.fill(i2,0);java.util.Arrays.fill(v2,0);elapsed=residual2=area=absArea=ab2=bc2=ca2=badTime=0;prior=false;pending=Cause.NONE;}
+        /** No solved current: cool the thermal memory, without inventing a measurement. */
+        public void idle(double dt){
+            if(!Double.isFinite(dt)||dt<=0)return;
+            if(mode==Mode.BREAKER||mode==Mode.THERMAL){
+                double decay=Math.exp(-dt/(mode==Mode.THERMAL?8:2));
+                for(int j=0;j<poles;j++)thermal[j]*=decay;
+            }
+            clearWindow();
+        }
         private void nextWindow(){java.util.Arrays.fill(i2,0);java.util.Arrays.fill(v2,0);elapsed=residual2=area=absArea=ab2=bc2=ca2=0;prior=false;}
         private Cause latch(Cause c){if(latched==Cause.NONE&&c!=Cause.NONE)latched=c;return latched;}
         public Cause sample(Settings s,double[] volts,double[] amps,double dt,boolean closed){
-            if(volts.length!=poles||amps.length!=poles||!Double.isFinite(dt)||dt<=0)return latched;
-            for(int j=0;j<poles;j++)if(!Double.isFinite(volts[j])||!Double.isFinite(amps[j]))return latched;
+            if(volts.length!=poles||amps.length!=poles||!Double.isFinite(dt)||dt<=0){clearWindow();return latched;}
+            for(int j=0;j<poles;j++)if(!Double.isFinite(volts[j])||!Double.isFinite(amps[j])){clearWindow();return latched;}
             double sum=0;int phases=mode==Mode.PHASE?3:mode==Mode.VOLTAGE?1:poles;
             for(int j=0;j<poles;j++){
                 double i=amps[j],v=volts[j];sum+=i;i2[j]+=i*i*dt;v2[j]+=v*v*dt;
