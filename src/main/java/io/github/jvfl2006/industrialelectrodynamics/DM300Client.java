@@ -18,6 +18,7 @@ public final class DM300Client {
     private static net.minecraft.client.multiplayer.ClientLevel world;
     private static final ArrayDeque<Double> history=new ArrayDeque<>();
     private static boolean holding;
+    private static long beep;
     static void receive(DM300Network.Snapshot m){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return;
         if(m.open()){open(m.slot());return;}
@@ -26,7 +27,12 @@ public final class DM300Client {
             history.clear();frozen=new CompoundTag();holding=false;
         }
         world=mc.level;slot=m.slot();latest=m.data();received=System.nanoTime();
-        if(latest.getBoolean("valid")){history.addLast(latest.getDouble("value"));while(history.size()>120)history.removeFirst();}
+        if(latest.getBoolean("valid")){history.addLast(latest.getDouble("value"));while(history.size()>120)history.removeFirst();
+            var stack=mc.player.getInventory().getItem(m.slot());var cfg=DM300Item.data(stack);
+            if(stack.getItem() instanceof DM300Item&&DM300Item.mode(stack)==DM300Mode.CONT&&latest.getDouble("raw")<DM300Item.continuity(cfg)&&System.nanoTime()-beep>220_000_000L){
+                beep=System.nanoTime();mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,1.8f,.35f));
+            }
+        }
     }
     static void open(int slot){var mc=Minecraft.getInstance();if(mc.player!=null&&mc.player.getInventory().getItem(slot).getItem() instanceof DM300Item)mc.setScreen(new DM300Screen(slot));}
     static CompoundTag reading(int s,CompoundTag settings){
@@ -39,7 +45,7 @@ public final class DM300Client {
     static String display(CompoundTag r,DM300Mode mode,CompoundTag cfg){
         if(mode==DM300Mode.OFF)return "OFF";
         if(!r.getString("mode").equals(mode.name()))return "---";
-        if(!r.getBoolean("valid"))return r.getString("status").equals("OL")?"OL":"---";
+        if(!r.getBoolean("valid"))return switch(r.getString("status")){case "OL","FUSE","LIVE"->r.getString("status");default->"---";};
         double v=r.getDouble("value"),raw=r.getDouble("raw");
         if(cfg.getBoolean("manual")&&Math.abs(raw)>DM300Item.ratio(cfg,"range"))return "OL";
         double a=Math.abs(v);String prefix="",unit=mode.unit;

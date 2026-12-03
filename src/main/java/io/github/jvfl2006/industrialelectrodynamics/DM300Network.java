@@ -34,6 +34,7 @@ final class DM300Network {
             for(String key:new String[]{"hudOff","reverse","hold","manual","backlightOff"})if(in.contains(key))t.putBoolean(key,in.getBoolean(key));
             for(String key:new String[]{"tc","tp","range"})if(in.contains(key))t.putDouble(key,DM300Item.ratio(in,key));
             if(in.getBoolean("clear")){t.remove("red");t.remove("black");t.remove("wire");}
+            if(in.contains("continuity"))t.putDouble("continuity",DM300Item.continuity(in));
             if(in.contains("hudPos"))t.putInt("hudPos",Math.max(0,Math.min(3,in.getInt("hudPos"))));
             if(in.contains("hudSize"))t.putInt("hudSize",Math.max(0,Math.min(2,in.getInt("hudSize"))));
             if(in.getBoolean("clear"))DM300Runtime.invalidate(p);p.getInventory().setChanged();

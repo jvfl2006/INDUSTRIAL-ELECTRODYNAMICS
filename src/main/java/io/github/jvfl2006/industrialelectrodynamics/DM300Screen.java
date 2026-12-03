@@ -11,7 +11,7 @@ import net.minecraft.world.item.ItemStack;
 
 final class DM300Screen extends Screen {
     private final int slot;private int x,y,w,h,page,modePage;private CompoundTag cfg;
-    private EditBox tc,tp,range;
+    private EditBox tc,tp,range,continuity;
     private static final int GOLD=0xffd8a72e, BODY=0xff252c31, TEXT=0xffe7edef, MUTED=0xffa6b3b8;
     DM300Screen(int slot){super(Component.literal("IED DM-300 | True RMS"));this.slot=slot;cfg=DM300Item.data(stack()).copy();}
     private ItemStack stack(){var mc=net.minecraft.client.Minecraft.getInstance();return mc.player==null?ItemStack.EMPTY:mc.player.getInventory().getItem(slot);}
@@ -50,10 +50,10 @@ final class DM300Screen extends Screen {
             button(cfg.getBoolean("manual")?"MANUAL RANGE":"AUTO RANGE",20+bw,47,bw,()->toggle("manual"));
             button("Refresh: "+DM300Item.rate(cfg)+" Hz",10,70,w-20,()->{int old=DM300Item.rate(cfg),next=old==2?5:old==5?10:old==10?20:2;cfg.putInt("rate",next);var t=new CompoundTag();t.putInt("rate",next);send(t);rebuildWidgets();});
             tc=field("TC ratio","tc",10,105,(w-30)/2);tp=field("TP ratio","tp",20+bw,105,bw);
-            range=field("Range","range",10,144,w-20);
+            range=field("Range","range",10,144,bw);continuity=field("Continuity","continuity",20+bw,144,bw);continuity.setValue(Double.toString(DM300Item.continuity(cfg)));
             button("Apply",10,h-25,bw,()->{
-                try{var t=new CompoundTag();for(var entry:Map.of("tc",tc,"tp",tp,"range",range).entrySet()){
-                    double n=Double.parseDouble(entry.getValue().getValue().replace(',','.'));if(!Double.isFinite(n)||n<=0||n>1e6)return;t.putDouble(entry.getKey(),n);
+                try{var t=new CompoundTag();for(var entry:Map.of("tc",tc,"tp",tp,"range",range,"continuity",continuity).entrySet()){
+                    double n=Double.parseDouble(entry.getValue().getValue().replace(',','.'));if(!Double.isFinite(n)||n<=0||n>(entry.getKey().equals("continuity")?1000:1e6))return;t.putDouble(entry.getKey(),n);
                 }cfg.merge(t);send(t);tab(0);}catch(NumberFormatException ignored){}
             });button("Back",20+bw,h-25,bw,()->tab(0));
         }
@@ -68,7 +68,7 @@ final class DM300Screen extends Screen {
             g.fill(x+10,y+47,x+w-10,y+91,cfg.getBoolean("backlightOff")?0xff899a78:0xffbbd1a5);
             g.drawString(font,mode.label+" | "+(cfg.getBoolean("hold")?"HOLD":cfg.getBoolean("manual")?"MANUAL":"AUTO"),x+16,y+51,0xff2d4030,false);
             var v=DM300Client.display(r,mode,cfg);g.pose().pushPose();g.pose().translate(x+w-16,y+64,0);g.pose().scale(1.8f,1.8f,1);g.drawString(font,v,-font.width(v),0,0xff27392b,false);g.pose().popPose();
-            String status=r.getString("status");if(status.isEmpty())status="Hold instrument to sample";
+            String status=r.getString("status");if(status.isEmpty())status="Hold instrument to sample";if(mode.activeTest()&&r.getBoolean("valid"))status=String.format(Locale.ROOT,"Test %.4g V / %.4g A",r.getDouble("testV"),r.getDouble("testI"));
             g.drawString(font,status,x+12,y+119,MUTED,false);
             var a=DM300Client.history(slot);int gx=x+12,gy=y+132,gw=w-24,gh=Math.max(12,h-162);
             g.fill(gx,gy,gx+gw,gy+gh,0xff11191d);
@@ -81,7 +81,7 @@ final class DM300Screen extends Screen {
             g.drawString(font,info,x+9,y+h-36,MUTED,false);
         }else if(page==2){
             int bw=(w-30)/2;g.drawString(font,"TC primary / secondary",x+10,y+94,MUTED,false);g.drawString(font,"TP primary / secondary",x+20+bw,y+94,MUTED,false);
-            g.drawString(font,"Manual full-scale (raw input)",x+10,y+133,MUTED,false);
+            g.drawString(font,"Manual full-scale",x+10,y+133,MUTED,false);g.drawString(font,"Continuity threshold (ohm)",x+20+bw,y+133,MUTED,false);
             g.drawString(font,"Right click cable / red terminal; sneak for COM",x+10,y+169,MUTED,false);
         }
         super.render(g,mx,my,pt);

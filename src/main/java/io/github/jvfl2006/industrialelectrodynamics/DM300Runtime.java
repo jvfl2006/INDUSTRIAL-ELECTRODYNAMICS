@@ -20,29 +20,34 @@ import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.wire.*;
 
-/** Read-only instrument adapter. No new circuit branches in this milestone. */
+/** Server-authoritative portable measurement sessions. Probe branches are ephemeral. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class DM300Runtime {
     private static final int MAX_SESSIONS=128;
     private static final Map<UUID,Session> sessions=new ConcurrentHashMap<>();
-    private record Input(ElectricalNetwork network,IElectricNode red,IElectricNode black,AbstractElectricWire clamp,boolean reverse){}
+    private record Input(ServerLevel level,ElectricalNetwork network,IElectricNode red,IElectricNode black,AbstractElectricWire clamp,UUID clampId,boolean reverse,BlockWireEndpoint redEndpoint,BlockWireEndpoint blackEndpoint){
+        boolean sameTarget(Input b){return level==b.level&&network==b.network&&red==b.red&&black==b.black&&Objects.equals(clampId,b.clampId)&&reverse==b.reverse;}
+    }
     private static final class Session {
-        final ItemStack stack;final int slot;final DM300Mode mode;final Input input;final DM300Math math=new DM300Math();
+        final ItemStack stack;final int slot;final DM300Mode mode;volatile Input input;final DM300Math math=new DM300Math();final DM300ProbeLink probe;
         private DM300Math.Reading reading;private long updated;private long sent;
-        Session(ItemStack stack,int slot,DM300Mode mode,Input input){this.stack=stack;this.slot=slot;this.mode=mode;this.input=input;}
+        Session(ItemStack stack,int slot,DM300Mode mode,Input input){this.stack=stack;this.slot=slot;this.mode=mode;this.input=input;this.probe=mode.probes?DM300ProbeLink.create(input.level,input.redEndpoint,input.blackEndpoint,mode):null;}
+        void close(){if(probe!=null)probe.close();}
         synchronized void sample(ElectricalNetwork n){
-            if(n!=input.network||!n.isConverged())return;
+            var in=input;if(n!=in.network||!n.isConverged()||mode.activeTest())return;
+            if(mode.shunt()&&(probe==null||!probe.branch.ready()))return;
             if(input.red!=null&&(input.red.getNetwork()!=n||input.black.getNetwork()!=n))return;
             if(input.clamp!=null&&!input.clamp.isConverged())return;
             double v=input.red==null?0:input.red.getVoltage()-input.black.getVoltage();
-            double i=input.clamp==null?0:input.clamp.current()*(input.reverse?-1:1);
+            double i=mode.shunt()?probe.branch.amps():input.clamp==null?0:input.clamp.current()*(input.reverse?-1:1);
             var r=math.add(v,i,n.getDeltaTime());
             if(r!=null){reading=r;updated=System.nanoTime();}
         }
         synchronized DM300Math.Reading latest(){return System.nanoTime()-updated>1_500_000_000L?null:reading;}
     }
     private DM300Runtime(){}
-    static void invalidate(ServerPlayer p){sessions.remove(p.getUUID());}
+    private static void release(UUID id){var old=sessions.remove(id);if(old!=null)old.close();}
+    static void invalidate(ServerPlayer p){release(p.getUUID());}
     public static void sample(ElectricalNetwork network){for(var s:sessions.values())if(s.input.network==network)s.sample(network);}
     private static ItemStack held(ServerPlayer p){return p.getMainHandItem().getItem() instanceof DM300Item?p.getMainHandItem():p.getOffhandItem();}
     private static int heldSlot(ServerPlayer p){return p.getMainHandItem().getItem() instanceof DM300Item?p.getInventory().selected:40;}
@@ -94,48 +99,60 @@ public final class DM300Runtime {
         if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof DM300Item)||!(event.getTarget() instanceof WireEntity w)||p.isSpectator())return;
         if(aimed(p)==w&&select(p,event.getItemStack(),w)){event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);event.setCanceled(true);}
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){sessions.remove(e.getEntity().getUUID());}
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){sessions.remove(e.getEntity().getUUID());}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){release(e.getEntity().getUUID());}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){release(e.getEntity().getUUID());}
+    @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l)for(var entry:sessions.entrySet())if(entry.getValue().input.level==l)release(entry.getKey());}
     private static Input input(ServerPlayer p,CompoundTag t,DM300Mode mode){
         if(!p.level().dimension().location().toString().equals(t.getString("dimension")))return null;
-        ElectricalNetwork n=null;IElectricNode a=null,b=null;AbstractElectricWire wire=null;
+        ElectricalNetwork n=null;IElectricNode a=null,b=null;AbstractElectricWire wire=null;BlockWireEndpoint red=null,black=null;UUID clampId=null;
         if(mode.probes){
-            var red=endpoint(p,t,"red");var black=endpoint(p,t,"black");
+            red=endpoint(p,t,"red");black=endpoint(p,t,"black");
             if(red==null||black==null)return null;a=red.getNode(p.level());b=black.getNode(p.level());
             if(a==null||b==null||a.getNetwork()==null||a.getNetwork()!=b.getNetwork())return null;n=a.getNetwork();
         }
         if(mode.clamp){
             if(!t.hasUUID("wire")||!(p.serverLevel().getEntity(t.getUUID("wire")) instanceof WireEntity w)||!reachable(p,w))return null;
-            wire=w.getWire();if(wire==null)return null;
+            wire=w.getWire();clampId=w.getUUID();if(wire==null)return null;
             if(!(w.getEndpoint1() instanceof BlockWireEndpoint ep)||!ep.isValid(p.level()))return null;
             var node=ep.getNode(p.level());if(node==null||node.getNetwork()==null)return null;
             if(n!=null&&n!=node.getNetwork())return null;n=node.getNetwork();
         }
-        return n==null?null:new Input(n,a,b,wire,t.getBoolean("reverse"));
+        return n==null?null:new Input(p.serverLevel(),n,a,b,wire,clampId,t.getBoolean("reverse"),red,black);
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
         var stack=held(p);int slot=heldSlot(p);var id=p.getUUID();
-        if(!(stack.getItem() instanceof DM300Item)||p.isSpectator()||!p.isAlive()){sessions.remove(id);return;}
+        if(!(stack.getItem() instanceof DM300Item)||p.isSpectator()||!p.isAlive()){release(id);return;}
         var t=DM300Item.data(stack);var mode=DM300Item.mode(stack);int interval=20/DM300Item.rate(t);
         boolean send=p.tickCount%interval==0;
         if(mode==DM300Mode.OFF||!mode.supported()){
-            sessions.remove(id);if(send)DM300Network.snapshot(p,slot,status(mode,mode==DM300Mode.OFF?"OFF":"NOT IMPLEMENTED"));return;
+            release(id);if(send)DM300Network.snapshot(p,slot,status(mode,mode==DM300Mode.OFF?"OFF":"NOT IMPLEMENTED"));return;
         }
         var in=input(p,t,mode);
-        if(in==null){sessions.remove(id);if(send)DM300Network.snapshot(p,slot,status(mode,"CONNECT / RANGE"));return;}
+        if(in==null){release(id);if(send)DM300Network.snapshot(p,slot,status(mode,"CONNECT / RANGE"));return;}
         var s=sessions.get(id);
-        if(s==null||s.stack!=stack||s.slot!=slot||s.mode!=mode||!s.input.equals(in)){
+        if(s==null||s.stack!=stack||s.slot!=slot||s.mode!=mode||!s.input.sameTarget(in)){
             if(s==null&&sessions.size()>=MAX_SESSIONS){if(send)DM300Network.snapshot(p,slot,status(mode,"BUSY"));return;}
-            s=new Session(stack,slot,mode,in);sessions.put(id,s);
-        }
+            release(id);s=new Session(stack,slot,mode,in);sessions.put(id,s);
+        }else s.input=in;
         if(!send)return;
+        if(mode.probes&&s.probe==null&&(mode.activeTest()||mode.shunt()||in.red!=in.black)){
+            DM300Network.snapshot(p,slot,status(mode,"PROBE CONNECTION"));return;
+        }
+        if(s.probe!=null&&s.probe.branch.failed()){DM300Network.snapshot(p,slot,status(mode,s.probe.branch.fault()));return;}
+        if(mode.activeTest()){
+            var test=s.probe.branch.result();var out=status(mode,test.status());
+            if(test.status().equals("LIVE")&&Double.isFinite(test.value())){out.putBoolean("valid",true);out.putDouble("value",test.value());out.putDouble("raw",test.value());}
+            out.putDouble("testV",test.volts());out.putDouble("testI",test.amps());out.putDouble("testHz",test.hz());
+            DM300Network.snapshot(p,slot,out);return;
+        }
         var r=s.latest();var out=status(mode,r==null?"SAMPLING":"LIVE");
         if(r!=null){
             double value=mode.value(r),vr=DM300Item.ratio(t,"tp"),ir=DM300Item.ratio(t,"tc");
             double scale=switch(mode){case DCV,ACV,AC_DC_V,PEAK_V->vr;case DCA,ACA,AC_DC_I,PEAK_I->ir;case WATTS,VA,ENERGY->vr*ir;case IMPEDANCE->vr/ir;default->1;};
             boolean overload=mode.probes&&(r.peakV()>Math.sqrt(2)*1500||r.vac()>1500||Math.abs(r.vdc())>2000)||mode.clamp&&(r.peakI()>Math.sqrt(2)*2000||r.irms()>2000)||Math.abs(value)>mode.limit;
-            if(overload)out.putString("status","OL");
+            if(mode.shunt()&&r.irms()>20)out.putString("status","FUSE");
+            else if(overload)out.putString("status","OL");
             else if(!Double.isFinite(value))out.putString("status","NO SIGNAL / BANDWIDTH");
             else {out.putDouble("value",value*scale);out.putDouble("raw",value);out.putBoolean("valid",true);}
             out.putDouble("dt",r.dt());out.putInt("samples",r.samples());out.putDouble("v",r.vrms());out.putDouble("i",r.irms());
