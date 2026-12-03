@@ -79,7 +79,11 @@ final class DM300ProbeLink implements AutoCloseable {
         @Override public double current(){return super.current()+historyCurrent;}
         @Override public void flipNodes(){super.flipNodes();historyCurrent=-historyCurrent;}
         @Override public void postUpperSolve(){
-            if(getNetwork()==null||!isConverged()||failed())return;
+            if(failed())return;
+            if(getNetwork()==null||!isConverged()){
+                if(mode.activeTest()||mode.shunt()){stage=0;ready=false;elapsed=peak=settle=shuntSquare=0;angle=testHz=0;testR=3000;resetWindow();result=Result.state("SAMPLING");}
+                return;
+            }
             double dt=getNetwork().getDeltaTime(),v=voltage(),i=amps();
             if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0){fail("UNSTABLE");return;}
             if(!mode.activeTest()&&!mode.shunt()){

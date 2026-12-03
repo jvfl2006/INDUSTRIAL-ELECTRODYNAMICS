@@ -24,6 +24,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private volatile double actualStep;
     private volatile String state = "OFF";
     private volatile MeasurementWindow.Reading reading;
+    private volatile long lastSolvedTick=Long.MIN_VALUE;
 
     public ProgrammableSourceEntity(BlockPos pos, BlockState blockState) {
         super(LabRegistry.SOURCE_ENTITY.get(), pos, blockState);
@@ -47,6 +48,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
 
     @Override public void electricalTick() {
         if(level instanceof net.minecraft.server.level.ServerLevel l)earthQuality=EarthNetwork.at(l,worldPosition.below());
+        if(level!=null&&lastSolvedTick!=Long.MIN_VALUE&&level.getGameTime()-lastSolvedTick>5)reading=null;
         if (savedTrip != tripped) {
             savedTrip = tripped;
             setChanged();
@@ -148,11 +150,14 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
             float r = energized ? (float)s.resistance() : 1.0e6f;
             if (getResistance() != r) setResistance(r);
             setVoltage(energized ? s.emf(angle) : 0);
-            if (dt > 0) angle = Math.IEEEremainder(angle + 2 * Math.PI * s.hz() * dt, 2 * Math.PI);
+            if (Double.isFinite(dt)&&dt > 0) angle = Math.IEEEremainder(angle + 2 * Math.PI * s.hz() * dt, 2 * Math.PI);
             if (!energized) { reading = null; elapsed = 0; window = new MeasurementWindow(); }
         }
         @Override public void postUpperSolve() {
-            if (!energized || getNetwork() == null || !getNetwork().isConverged()) return;
+            if (!energized || getNetwork() == null || !getNetwork().isConverged()) {
+                reading=null;elapsed=0;window=new MeasurementWindow();return;
+            }
+            if(level!=null)lastSolvedTick=level.getGameTime();
             double v = getPositive().getVoltage() - getNegative().getVoltage();
             // Power Grid coupling equation: Vterminal - R*I = E.
             // Coupling I enters the positive terminal; negate for power delivered.

@@ -83,7 +83,9 @@ public final class IndustrialCableRuntime {
         if(cable instanceof org.patryk3211.powergrid.electricity.wire.BlockWireEntity routed&&routed.getTotalLength()>0)return routed.getTotalLength();
         // Fallback if geometry is not yet available. Exact routed geometry
         // is a separate adapter milestone; one item currently represents two metres.
-        return Math.max(0.01,Math.max(1,cable.getWireCount())/Math.max(.001,cable.getWireEntry().itemsPerMeter()));
+        var entry=cable.getWireEntry();
+        double itemsPerMeter=entry==null?.5:entry.itemsPerMeter();
+        return Math.max(0.01,Math.max(1,cable.getWireCount())/Math.max(.001,itemsPerMeter));
     }
     public static float resistance(BaseWireEntity cable,CableProfile profile){
         double temp=cable.getTemperature();
@@ -96,7 +98,7 @@ public final class IndustrialCableRuntime {
     public static void update(BaseWireEntity cable){
         if(cable.level().isClientSide||!cable.isAlive())return;
         CableProfile profile=profile(cable);
-        if(profile==null)return;
+        if(profile==null||cable.getWireEntry()==null)return;
         if(profile==CableProfile.IED_COPPER_16_INSULATED&&(failed(cable)||io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature()))){
             // Distinct bare item identity persists across drops, cuts and reinstallation.
             // Same section and resistance; no replacement of the installed graph edge.

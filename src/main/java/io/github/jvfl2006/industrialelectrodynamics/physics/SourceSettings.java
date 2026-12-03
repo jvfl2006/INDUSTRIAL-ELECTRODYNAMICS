@@ -13,6 +13,6 @@ public record SourceSettings(boolean enabled, double dc, double rms, double hz, 
         if(!Double.isFinite(tripAmps)||tripAmps<.01||tripAmps>10000)throw new IllegalArgumentException("Peak trip current must be 0.01-10000 A");
     }
     public SourceSettings withEnabled(boolean on) { return new SourceSettings(on, dc, rms, hz, phaseDegrees, resistance, tripAmps); }
-    public boolean adequateStep(double dt) { return dt > 0 && (rms == 0 || hz * dt <= 0.050000001); }
-    public double emf(double electricalAngle) { return dc + Math.sqrt(2) * rms * Math.sin(electricalAngle); }
+    public boolean adequateStep(double dt) { return Double.isFinite(dt) && dt > 0 && (rms == 0 || hz * dt <= 0.050000001); }
+    public double emf(double electricalAngle) { return rms==0?dc:dc + Math.sqrt(2) * rms * Math.sin(electricalAngle); }
 }

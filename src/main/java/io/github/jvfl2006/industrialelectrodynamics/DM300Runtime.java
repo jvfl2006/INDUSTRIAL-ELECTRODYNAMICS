@@ -37,7 +37,7 @@ public final class DM300Runtime {
     private record Publication(DM300Math.Reading value,long sample,long serial){}
     private static final class Session {
         final ItemStack stack;final int slot;final DM300Mode mode;volatile Input input;final DM300ProbeLink probe;
-        private DM300Math math;private DM300Math.Reading reading;private long updated,sequence,serial;private boolean closed;
+        private DM300Math math;private DM300Math.Reading reading;private long updated,sequence,serial;private boolean closed,hasSamples;
         final int createdTick;
         Session(ItemStack stack,int slot,DM300Mode mode,Input input,int tick){
             this.stack=stack;this.slot=slot;this.mode=mode;createdTick=tick;
@@ -45,7 +45,7 @@ public final class DM300Runtime {
             this.input=probe==null?input:input.withNetwork(probe.branch.getNetwork());
             reset();
         }
-        private void reset(){math=new DM300Math(mode.spectralHarmonics(),mode==DM300Mode.DUTY);reading=null;updated=sequence=0;serial=SERIALS.incrementAndGet();}
+        private void reset(){math=new DM300Math(mode.spectralHarmonics(),mode==DM300Mode.DUTY);reading=null;hasSamples=false;updated=sequence=0;serial=SERIALS.incrementAndGet();}
         synchronized void rebind(Input in){
             var n=probe==null?in.network:probe.branch.getNetwork();in=in.withNetwork(n);
             if(input.network!=n||input.clamp!=in.clamp||input.clampNode!=in.clampNode)reset();
@@ -54,15 +54,16 @@ public final class DM300Runtime {
         synchronized void close(){closed=true;if(probe!=null)probe.close();}
         synchronized void sample(ElectricalNetwork n){
             var in=input;if(closed||n!=in.network||mode.activeTest())return;
-            if(!n.isConverged()){if(reading!=null||sequence!=0)reset();return;}
+            if(!n.isConverged()){if(hasSamples)reset();return;}
             if(mode.shunt()&&(probe==null||!probe.branch.ready()))return;
             if(probe!=null&&probe.branch.failed())return;
-            if(in.red!=null&&(in.red.getNetwork()!=n||in.black.getNetwork()!=n))return;
-            if(in.clamp!=null&&(in.clampNode==null||in.clampNode.getNetwork()!=n||!in.clamp.isConverged())){if(reading!=null||sequence!=0)reset();return;}
+            if(in.red!=null&&(in.red.getNetwork()!=n||in.black.getNetwork()!=n)){if(hasSamples)reset();return;}
+            if(in.clamp!=null&&(in.clampNode==null||in.clampNode.getNetwork()!=n||!in.clamp.isConverged())){if(hasSamples)reset();return;}
             double v=in.red==null?0:in.red.getVoltage()-in.black.getVoltage();
             int direction=in.clamp!=null&&in.clamp.getNode2()==in.clampNode?-1:1;
             double i=mode.shunt()?probe.branch.amps():in.clamp==null?0:in.clamp.current()*direction*(in.reverse?-1:1);
-            var r=math.add(v,i,n.getDeltaTime());
+            double dt=n.getDeltaTime();if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0||dt>.25){if(hasSamples)reset();return;}
+            hasSamples=true;var r=math.add(v,i,dt);
             if(r!=null){reading=r;updated=System.nanoTime();sequence++;}
         }
         synchronized Publication latest(){return new Publication(System.nanoTime()-updated>1_500_000_000L?null:reading,sequence,serial);}

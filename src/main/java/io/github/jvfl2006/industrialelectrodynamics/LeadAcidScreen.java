@@ -34,7 +34,7 @@ final class LeadAcidScreen extends Screen {
    else if(plan.busbarMm2()!=area)plan=new LeadAcidLayout(d,area,plan.slots());
    return plan;
  }
- private void updateSocControls(){if(setSoc==null)return;boolean show=diagnosticsMode&&data.getBoolean("configured")&&data.getBoolean("creativeCommission")&&!data.getBoolean("failed");creativeSoc.visible=show;setSoc.visible=show;setSoc.active=show&&!data.getBoolean("measured");}
+ private void updateSocControls(){if(setSoc==null)return;boolean show=diagnosticsMode&&data.getBoolean("configured")&&data.getBoolean("creativeCommission")&&!data.getBoolean("failed");creativeSoc.visible=show;setSoc.visible=show;setSoc.active=show&&!data.getBoolean("wired");}
  private void showTab(){
   for(var f:fields)f.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;polarity.visible=!layoutMode&&!materialsMode&&!diagnosticsMode&&!inspectMode;
   busbar.visible=layoutMode;for(var b:layoutButtons)b.visible=layoutMode;deposit.visible=materialsMode;withdraw.visible=materialsMode;

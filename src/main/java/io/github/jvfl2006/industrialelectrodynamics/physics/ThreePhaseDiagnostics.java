@@ -11,11 +11,13 @@ public final class ThreePhaseDiagnostics {
     private double lastX,lastY,area,absArea;
     private boolean previous;
     private final double[][] ring=new double[3][256];
-    private int cursor,count;
+    private int cursor,count;private double traceDt;
     public Reading add(double a,double b,double c,double ia,double ib,double ic,double in,double dt){
         if(!Double.isFinite(a)||!Double.isFinite(b)||!Double.isFinite(c)
             ||!Double.isFinite(ia)||!Double.isFinite(ib)||!Double.isFinite(ic)||!Double.isFinite(in)
-            ||!Double.isFinite(dt)||dt<=0)return null;
+            ||!Double.isFinite(dt)||dt<=0){reset();return null;}
+        if(traceDt>0&&Math.abs(dt-traceDt)>Math.max(1e-12,traceDt*1e-6))cursor=count=0;
+        traceDt=dt;
         double ab=a-b,bc=b-c,ca=c-a;
         a2+=a*a*dt;b2+=b*b*dt;c2+=c*c*dt;ab2+=ab*ab*dt;bc2+=bc*bc*dt;ca2+=ca*ca*dt;
         ia2+=ia*ia*dt;ib2+=ib*ib*dt;ic2+=ic*ic*dt;n2+=in*in*dt;p+=(a*ia+b*ib+c*ic)*dt;
@@ -38,6 +40,7 @@ public final class ThreePhaseDiagnostics {
         elapsed=a2=b2=c2=ab2=bc2=ca2=ia2=ib2=ic2=n2=p=area=absArea=0;previous=false;
         return result;
     }
+    public void reset(){elapsed=a2=b2=c2=ab2=bc2=ca2=ia2=ib2=ic2=n2=p=area=absArea=traceDt=0;previous=false;cursor=count=0;}
     private double[] trace(int phase){
         int n=Math.min(count,128);double[] out=new double[n];
         for(int j=0;j<n;j++)out[j]=ring[phase][(cursor-n+j+256)%256];

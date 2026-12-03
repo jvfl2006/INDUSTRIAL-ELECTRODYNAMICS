@@ -26,6 +26,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private record Settings(double value,double resistance){}
     private volatile Settings config;
     private volatile SignalSampler.Snapshot snapshot;
+    private volatile long lastSampleTick=Long.MIN_VALUE;
     // No field initializer: ElectricBehaviour builds the circuit during super construction.
     private volatile State history;
     private Reactive reactiveWire;
@@ -74,12 +75,13 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public synchronized void cancelBatteryStep(BatteryPortWire.Pack expected){
         if(pendingBatteryStep==expected)pendingBatteryStep=null;
     }
+    private boolean batteryWired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
     public synchronized void configureBattery(CompoundTag t,ServerPlayer actor){
         if(kind().leadBattery()){
             if(t.contains("creativeSoc",99)){
                 if(!actor.isCreative()||!actor.hasPermissions(2))throw new IllegalArgumentException("Creative operator only");
                 if(leadLayout==null||invalidLeadSave||battery().state().failed())throw new IllegalArgumentException("Assembled healthy battery required");
-                if(pendingBatteryStep!=null||batteryReading!=null)throw new IllegalArgumentException("Disconnect all battery cables before setting test SOC");
+                if(pendingBatteryStep!=null||batteryWired())throw new IllegalArgumentException("Disconnect all battery cables before setting test SOC");
                 double soc=t.getDouble("creativeSoc");if(!Double.isFinite(soc)||soc<0||soc>1)throw new IllegalArgumentException("SOC must be 0 to 100%");
                 var b=battery();var old=b.state();
                 batteryPack=b.withState(BatteryPhysics.restore(soc,old.soh(),0,old.celsius(),old.cycles(),old.damage(),old.heatJ(),old.terminalJ(),false));
@@ -177,6 +179,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public void electricalTick(){if(dirty){dirty=false;setChanged();}}
     @Override public void tick(){
         super.tick();
+        if(level instanceof ServerLevel&&lastSampleTick!=Long.MIN_VALUE&&level.getGameTime()-lastSampleTick>5)snapshot=null;
         if(kind().battery()){if(level instanceof ServerLevel server)batteryTick(server);return;}
         if(!kind().resistive()||!(level instanceof ServerLevel server))return;
         ResistorPhysics.State state;boolean idle;
@@ -205,7 +208,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         ResistorBranch(double r,IElectricNode a,IElectricNode b){super(r,a,b);}
         @Override public void preSolve(){double r=ResistorPhysics.resistance(kind().resistor,settings().resistance(),heat());if(r!=getResistance())setResistance(r);}
         @Override public void postUpperSolve(){
-            if(getNetwork()==null||!isConverged())return;
+            if(getNetwork()==null||!isConverged()){sampler.reset();snapshot=null;return;}
             double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime();
             if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return;
             synchronized(LabDeviceEntity.this){
@@ -313,20 +316,22 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         t.putString("state",s.failed()?"FAILED":m==null||Math.abs(m.discharge())<.001?"IDLE":m.discharge()>0?"DISCHARGE":"CHARGE");
         if(kind().leadBattery()){
             t.putString("kind","lead_battery");t.putString("case",kind().id);
-            t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);t.putIntArray("stock",stock().clone());
+            t.putBoolean("wired",batteryWired());t.putBoolean("configured",leadLayout!=null);t.putBoolean("invalidLeadSave",invalidLeadSave);t.putIntArray("stock",stock().clone());
             t.put("design",LeadAcidNbt.write(leadLayout!=null?leadLayout:leadDraft!=null?leadDraft:LeadAcidLayout.auto(LeadAcidDesign.defaults(),LeadAcidDesign.Case.byId(kind().id),50)));
             if(leadLayout==null){t.putString("state",invalidLeadSave?"INVALID SAVE":leadDraft!=null?"DRAFT":"EMPTY");t.putBoolean("measured",false);}
         }
         return t;
     }
     private void sample(SignalSampler sampler,double v,double i,double dt){
+        if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0){sampler.reset();snapshot=null;return;}
+        if(level!=null){long now=level.getGameTime();if(lastSampleTick!=Long.MIN_VALUE&&now-lastSampleTick>5)sampler.reset();lastSampleTick=now;}
         var result=sampler.add(v,i,dt);if(result!=null)snapshot=result;
     }
     private final class Meter extends ElectricWire implements IOuterHook {
         final SignalSampler sampler=new SignalSampler();
         Meter(double r,IElectricNode a,IElectricNode b){super(r,a,b);}
         @Override public void postUpperSolve(){
-            if(getNetwork()!=null&&isConverged())sample(sampler,potentialDifference(),current(),getNetwork().getDeltaTime());
+            if(getNetwork()!=null&&isConverged())sample(sampler,potentialDifference(),current(),getNetwork().getDeltaTime());else{sampler.reset();snapshot=null;}
         }
     }
     private final class Reactive extends TrapezoidalReactiveWire {
