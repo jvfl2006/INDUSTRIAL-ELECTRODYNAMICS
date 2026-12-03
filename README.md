@@ -19,7 +19,6 @@ The initial test baseline is Alpha 7, build 114, from commit [d1fb5e5e6e07](http
 | [Component guide](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/COMPONENTS.md) | Current equipment and development notes |
 | [Physics reference](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/PHYSICS.md) | Equations, model assumptions and numerical boundaries |
 | [Test protocol](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/TESTING.md) | Reproducible circuits with theoretical references |
-| [Known issues](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/KNOWN_ISSUES.md) | Limitations and pending validation |
 | [Changelog](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/CHANGELOG.md) | Development history |
 | [Roadmap](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/ROADMAP.md) | Planned work |
 | [Report an issue](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/issues/new/choose) | Bugs, physical discrepancies and suggestions |
