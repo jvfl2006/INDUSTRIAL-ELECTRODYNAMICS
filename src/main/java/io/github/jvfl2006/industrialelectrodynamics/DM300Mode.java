@@ -6,7 +6,7 @@ enum DM300Mode {
     OFF("OFF","",0,false,false), DCV("V DC","V",2000,true,false), ACV("V AC","V",1500,true,false),
     AC_DC_V("V AC+DC","V",2000,true,false), DCA("A DC","A",2000,false,true), ACA("A AC","A",2000,false,true),
     AC_DC_I("A AC+DC","A",2000,false,true), HZ("Hz","Hz",1e6,true,false), HZ_I("Hz (clamp)","Hz",1e6,false,true),
-    PEAK_V("Peak V","V",2000,true,false), PEAK_I("Peak A","A",2000,false,true),
+    PEAK_V("Peak V","V",Math.sqrt(2)*1500,true,false), PEAK_I("Peak A","A",Math.sqrt(2)*2000,false,true),
     WATTS("Active P","W",3e6,true,true), VA("Apparent S","VA",3e6,true,true),
     PF("Power factor","",1,true,true), ENERGY("Energy","Wh",Double.MAX_VALUE,true,true),
     IMPEDANCE("Magnitude Z","ohm",60e6,true,true),

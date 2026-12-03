@@ -27,6 +27,7 @@ final class DM300Item extends Item {
     static DM300Mode mode(ItemStack s){return DM300Mode.read(data(s).getString("mode"));}
     static double continuity(CompoundTag t){double v=t.getDouble("continuity");return Double.isFinite(v)&&v>0&&v<=1000?v:30;}
     static int rate(CompoundTag t){int n=t.getInt("rate");return n==2||n==5||n==10||n==20?n:10;}
+    static double manualRange(CompoundTag t,DM300Mode mode){double n=t.getDouble("range");return Double.isFinite(n)&&n>0&&n<=1e12?n:Math.max(1,Math.min(1e12,mode.limit));}
     static double ratio(CompoundTag t,String key){double n=t.getDouble(key);return Double.isFinite(n)&&n>0&&n<=1e6?n:1;}
     static int slot(Player p,InteractionHand hand){return hand==InteractionHand.OFF_HAND?40:p.getInventory().selected;}
     static void dimension(ServerPlayer p,CompoundTag t){
@@ -57,7 +58,7 @@ final class DM300Item extends Item {
                 var ep=new BlockWireEndpoint(master,index);
                 if(ep.isValid(l)&&DM300LeadGeometry.reachable(p.getEyePosition(),ep.getExactPosition(l))){
                     var t=edit(s);dimension(p,t);var target=new CompoundTag();
-                    target.putLong("pos",master.asLong());target.putInt("terminal",index);
+                    target.putLong("pos",master.asLong());target.putInt("terminal",index);target.putString("block",net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(l.getBlockState(master).getBlock()).toString());
                     boolean black=p.isShiftKeyDown();t.put(black?"black":"red",target);p.getInventory().setChanged();
                     DM300Runtime.invalidate(p);
                     p.displayClientMessage(Component.translatable(black?"ied.dm300.black":"ied.dm300.red"),true);

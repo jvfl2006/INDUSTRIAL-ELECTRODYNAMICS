@@ -11,11 +11,11 @@ import net.minecraft.world.item.ItemStack;
 
 final class DM300Screen extends Screen {
     private final int slot;private int x,y,w,h,page,modePage;private CompoundTag cfg;
-    private EditBox tc,tp,range,continuity;
+    private EditBox tc,tp,range,continuity;private String error="";
     private static final int GOLD=0xffd8a72e, BODY=0xff252c31, TEXT=0xffe7edef, MUTED=0xffa6b3b8;
     DM300Screen(int slot){super(Component.literal("IED DM-300 | True RMS"));this.slot=slot;cfg=DM300Item.data(stack()).copy();}
     private ItemStack stack(){var mc=net.minecraft.client.Minecraft.getInstance();return mc.player==null?ItemStack.EMPTY:mc.player.getInventory().getItem(slot);}
-    private void send(CompoundTag t){DM300Network.send(slot,t);}
+    private void send(CompoundTag t){if(cfg.hasUUID("instrument"))t.putUUID("instrument",cfg.getUUID("instrument"));DM300Network.send(slot,t);}
     private void toggle(String key){boolean b=!cfg.getBoolean(key);cfg.putBoolean(key,b);var t=new CompoundTag();t.putBoolean(key,b);send(t);rebuildWidgets();}
     private void choose(DM300Mode mode){cfg.putString("mode",mode.name());var t=new CompoundTag();t.putString("mode",mode.name());send(t);rebuildWidgets();}
     private void cycle(String key,int n){int next=(Math.max(0,cfg.getInt(key))+1)%n;cfg.putInt(key,next);var t=new CompoundTag();t.putInt(key,next);send(t);rebuildWidgets();}
@@ -29,8 +29,10 @@ final class DM300Screen extends Screen {
         if(page==0){
             button(cfg.getBoolean("hold")?"HOLD ON":"HOLD",10,96,(w-30)/2,()->toggle("hold"));
             button(cfg.getBoolean("reverse")?"CLAMP -":"CLAMP +",20+(w-30)/2,96,(w-30)/2,()->toggle("reverse"));
-            button("Clear connections",10,h-25,(w-30)/2,()->{var t=new CompoundTag();t.putBoolean("clear",true);send(t);});
-            button("Close",20+(w-30)/2,h-25,(w-30)/2,this::onClose);
+            int bw=(w-32)/3;
+            button("Disconnect",10,h-25,bw,()->{var t=new CompoundTag();t.putBoolean("clear",true);send(t);});
+            button("Reset protection",14+bw,h-25,bw,()->{var t=new CompoundTag();t.putBoolean("reset",true);send(t);});
+            button("Close",18+2*bw,h-25,bw,this::onClose);
         }else if(page==1){
             int cols=4,cw=(w-14)/cols;var modes=DM300Mode.values();
             int rows=Math.max(1,(h-87)/22),count=rows*cols,pages=(modes.length+count-1)/count;
@@ -51,11 +53,11 @@ final class DM300Screen extends Screen {
             button(cfg.getBoolean("manual")?"MANUAL RANGE":"AUTO RANGE",20+bw,47,bw,()->toggle("manual"));
             button("Refresh: "+DM300Item.rate(cfg)+" Hz",10,70,w-20,()->{int old=DM300Item.rate(cfg),next=old==2?5:old==5?10:old==10?20:2;cfg.putInt("rate",next);var t=new CompoundTag();t.putInt("rate",next);send(t);rebuildWidgets();});
             tc=field("TC ratio","tc",10,105,(w-30)/2);tp=field("TP ratio","tp",20+bw,105,bw);
-            range=field("Range","range",10,144,bw);continuity=field("Continuity","continuity",20+bw,144,bw);continuity.setValue(Double.toString(DM300Item.continuity(cfg)));
+            range=field("Range","range",10,144,bw);range.setValue(Double.toString(DM300Item.manualRange(cfg,DM300Mode.read(cfg.getString("mode")))));continuity=field("Continuity","continuity",20+bw,144,bw);continuity.setValue(Double.toString(DM300Item.continuity(cfg)));
             button("Apply",10,h-25,bw,()->{
                 try{var t=new CompoundTag();for(var entry:Map.of("tc",tc,"tp",tp,"range",range,"continuity",continuity).entrySet()){
-                    double n=Double.parseDouble(entry.getValue().getValue().replace(',','.'));if(!Double.isFinite(n)||n<=0||n>(entry.getKey().equals("continuity")?1000:1e6))return;t.putDouble(entry.getKey(),n);
-                }cfg.merge(t);send(t);tab(0);}catch(NumberFormatException ignored){}
+                    double n=Double.parseDouble(entry.getValue().getValue().replace(',','.'));if(!Double.isFinite(n)||n<=0||n>(entry.getKey().equals("continuity")?1000:entry.getKey().equals("range")?1e12:1e6)){error="Invalid setting";return;}t.putDouble(entry.getKey(),n);
+                }error="";cfg.merge(t);send(t);tab(0);}catch(NumberFormatException ignored){error="Invalid number";}
             });button("Back",20+bw,h-25,bw,()->tab(0));
         }
     }
@@ -77,7 +79,7 @@ final class DM300Screen extends Screen {
             if(a.size()>1){
                 double lo=Collections.min(a),hi=Collections.max(a),span=Math.max(1e-9,hi-lo);
                 g.drawString(font,String.format(Locale.ROOT,"MIN %.4g | MAX %.4g | AVG %.4g",lo,hi,a.stream().mapToDouble(Double::doubleValue).average().orElse(0)),gx+3,gy+3,MUTED,false);
-                for(int j=0;j<a.size();j++){int px=gx+2+j*(gw-4)/(a.size()-1),py=gy+gh-2-(int)((a.get(j)-lo)/span*(gh-4));g.fill(px,py,px+2,py+2,0xff83d9b2);}
+                for(int j=0;j<a.size();j++){int px=gx+2+j*(gw-4)/(a.size()-1),py=gy+gh-2-(int)((a.get(j)-lo)/span*Math.max(1,gh-16));g.fill(px,py,px+2,py+2,0xff83d9b2);}
             }
         }else if(page==1){
             String info=mode.supported()?"Selected: "+mode.label:"Selected: "+mode.label+" (not implemented)";
@@ -85,7 +87,7 @@ final class DM300Screen extends Screen {
         }else if(page==2){
             int bw=(w-30)/2;g.drawString(font,"TC primary / secondary",x+10,y+94,MUTED,false);g.drawString(font,"TP primary / secondary",x+20+bw,y+94,MUTED,false);
             g.drawString(font,"Manual full-scale",x+10,y+133,MUTED,false);g.drawString(font,"Continuity threshold (ohm)",x+20+bw,y+133,MUTED,false);
-            g.drawString(font,"Right click cable / red terminal; sneak for COM",x+10,y+169,MUTED,false);
+            g.drawString(font,error.isEmpty()?"Right click cable / red terminal; sneak for COM":error,x+10,y+169,error.isEmpty()?MUTED:0xffff8877,false);
         }
         super.render(g,mx,my,pt);
     }

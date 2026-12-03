@@ -12,7 +12,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class DM300Network {
-    private static final String VERSION="1";
+    private static final String VERSION="2";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"dm300"),()->VERSION,VERSION::equals,VERSION::equals);
     record Config(int slot,CompoundTag data){}
     record Snapshot(int slot,boolean open,CompoundTag data){}
@@ -28,16 +28,19 @@ final class DM300Network {
             var p=c.getSender();if(p==null||p.isSpectator()||m.data==null||m.slot<0||(m.slot>=36&&m.slot!=40))return;
             var stack=p.getInventory().getItem(m.slot);if(!(stack.getItem() instanceof DM300Item))return;
             var t=DM300Item.edit(stack);var in=m.data;
+            if(in.hasUUID("instrument")&&t.hasUUID("instrument")&&!in.getUUID("instrument").equals(t.getUUID("instrument")))return;
+            if(!t.hasUUID("instrument"))t.putUUID("instrument",java.util.UUID.randomUUID());
             String mode=in.getString("mode");
             if(!mode.isEmpty())t.putString("mode",DM300Mode.read(mode).name());
             if(in.contains("rate"))t.putInt("rate",DM300Item.rate(in));
             for(String key:new String[]{"hudOff","reverse","hold","manual","backlightOff"})if(in.contains(key))t.putBoolean(key,in.getBoolean(key));
-            for(String key:new String[]{"tc","tp","range"})if(in.contains(key))t.putDouble(key,DM300Item.ratio(in,key));
+            for(String key:new String[]{"tc","tp"})if(in.contains(key))t.putDouble(key,DM300Item.ratio(in,key));
+            if(in.contains("range"))t.putDouble("range",DM300Item.manualRange(in,DM300Item.mode(stack)));
             if(in.getBoolean("clear")){t.remove("red");t.remove("black");t.remove("wire");}
             if(in.contains("continuity"))t.putDouble("continuity",DM300Item.continuity(in));
             if(in.contains("hudPos"))t.putInt("hudPos",Math.max(0,Math.min(3,in.getInt("hudPos"))));
             if(in.contains("hudSize"))t.putInt("hudSize",Math.max(0,Math.min(2,in.getInt("hudSize"))));
-            if(in.getBoolean("clear"))DM300Runtime.invalidate(p);p.getInventory().setChanged();
+            if(in.getBoolean("clear")||in.getBoolean("reset"))DM300Runtime.invalidate(p);p.getInventory().setChanged();
         });c.setPacketHandled(true);
     }
     private static void receive(Snapshot m,Supplier<NetworkEvent.Context> context){

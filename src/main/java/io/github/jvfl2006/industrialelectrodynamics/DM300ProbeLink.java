@@ -18,10 +18,16 @@ final class DM300ProbeLink implements AutoCloseable {
         var ba=a.getElectricBehaviour(l);var bb=b.getElectricBehaviour(l);
         if(ba==null||bb==null||ba.isPaused()||bb.isPaused())return null;
         var x=a.getNode(l);var y=b.getNode(l);
-        if(x==null||y==null||x==y||x.getNetwork()==null||x.getNetwork()!=y.getNetwork())return null;
+        if(x==null||y==null||x==y)return null;
         var world=GlobalElectricNetworks.getWorldNetworks(l);var network=world.prepareForConnection(a,b);
         if(network==null)return null;var branch=new Branch(x,y,mode);network.addWire(branch);world.setDirty();
         return new DM300ProbeLink(l,branch);
+    }
+    boolean valid(ServerLevel l,BlockWireEndpoint a,BlockWireEndpoint b){
+        if(closed||l!=level||a==null||b==null||!l.hasChunkAt(a.getPos())||!l.hasChunkAt(b.getPos()))return false;
+        var ba=a.getElectricBehaviour(l);var bb=b.getElectricBehaviour(l);
+        var n=branch.getNetwork();return ba!=null&&bb!=null&&!ba.isPaused()&&!bb.isPaused()&&n!=null
+            &&a.getNode(l)==branch.red&&b.getNode(l)==branch.black&&branch.red.getNetwork()==n&&branch.black.getNetwork()==n;
     }
     @Override public void close(){
         if(closed)return;closed=true;var network=branch.getNetwork();
@@ -51,14 +57,14 @@ final class DM300ProbeLink implements AutoCloseable {
         }
         private void fail(String s){fault=s;ready=false;result=Result.state(s);}
         @Override public void preSolve(){
-            double r=INPUT_R;emf=0;
+            double r=failed()?1e12:INPUT_R;emf=0;
             if(!failed()&&stage==1){
                 if(mode.shunt())r=SHUNT_R;
                 else if(mode.activeTest()){
                     if(mode==DM300Mode.CAP||mode==DM300Mode.IND){
                         r=10;double dt=getNetwork().getDeltaTime();
                         if(testHz==0&&dt>0)testHz=Math.min(10,1/(32*dt));
-                        if(testHz>0&&testHz*dt>1d/24){fail("BANDWIDTH");r=INPUT_R;}else emf=Math.sin(angle);
+                        if(testHz>0&&testHz*dt>1d/24){fail("BANDWIDTH");r=1e12;}else emf=Math.sin(angle);
                     }else{r=testR;emf=3;}
                 }
             }
@@ -73,13 +79,17 @@ final class DM300ProbeLink implements AutoCloseable {
         @Override public double current(){return super.current()+historyCurrent;}
         @Override public void flipNodes(){super.flipNodes();historyCurrent=-historyCurrent;}
         @Override public void postUpperSolve(){
-            if(getNetwork()==null||!isConverged()||failed()||(!mode.activeTest()&&!mode.shunt()))return;
+            if(getNetwork()==null||!isConverged()||failed())return;
             double dt=getNetwork().getDeltaTime(),v=voltage(),i=amps();
             if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0){fail("UNSTABLE");return;}
+            if(!mode.activeTest()&&!mode.shunt()){
+                if(Math.abs(v)>Math.sqrt(2)*1500){fail("OL");return;}
+                return;
+            }
             if(stage==0){
                 elapsed+=dt;peak=Math.max(peak,Math.abs(v));
-                if(mode.activeTest()&&peak>.5){fail("LIVE");return;}
-                if(mode.shunt()&&peak>2000){fail("OL");return;}
+                if(mode.activeTest()&&peak>.1){fail("LIVE");return;}
+                if(mode.shunt()&&peak>50){fail("OL");return;}
                 if(elapsed>=.25){stage=1;elapsed=0;ready=mode.shunt();}
                 return;
             }
