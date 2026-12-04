@@ -30,10 +30,14 @@ public final class PersistentGridRuntime {
     private PersistentGridRuntime(){}
     public static boolean enabled(){return ENABLED;}
     private static final class Record {
-        final ComponentCatalog.Id id;final String type;final UUID token;
+        final ComponentCatalog.Id id;final String type;final UUID token;final int terminals;
         CompoundTag state;ComponentCatalog.Lease lease;PersistentGridDevice device;
         boolean wasDetached,eligible,connected;
-        Record(ComponentCatalog.Id id,String type,UUID token,CompoundTag state,boolean detached){this.id=id;this.type=type;this.token=token;this.state=state;wasDetached=detached;eligible=detached;}
+        Record(ComponentCatalog.Id id,String type,UUID token,int terminals,CompoundTag state,boolean detached){
+            this.id=id;this.type=type;this.token=token;this.terminals=terminals;this.state=state;wasDetached=detached;eligible=detached;
+        }
+        PersistentGridFootprint footprint(){return PersistentGridFootprint.read(state);}
+        boolean verified(){return state.getBoolean("IEDFootprintVerified")&&!state.getBoolean("IEDStructureInvalidated");}
         BlockPos pos(){return BlockPos.of(id.position());}
         BlockWireEndpoint endpoint(int i){return new BlockWireEndpoint(pos(),i);}
     }
@@ -45,9 +49,9 @@ public final class PersistentGridRuntime {
             for(var e:data.snapshot().entries()){
                 try{
                     var t=decode(e.state());
-                    if(e.terminals()!=2||!t.hasUUID("Token")||!t.contains("State",10))throw new IllegalArgumentException("invalid detached record");
-                    var r=new Record(e.id(),e.type(),t.getUUID("Token"),t.getCompound("State"),t.getBoolean("Detached"));
-                    if(r.wasDetached)r.device=PersistentGridDevice.create(r.type,r.state);
+                    if(e.terminals()!=PersistentGridDevice.terminals(e.type())||!t.hasUUID("Token")||!t.contains("State",10))throw new IllegalArgumentException("invalid detached record");
+                    var r=new Record(e.id(),e.type(),t.getUUID("Token"),e.terminals(),t.getCompound("State"),t.getBoolean("Detached"));
+                    if(r.wasDetached&&r.verified()&&r.footprint().master()==e.id().position())r.device=PersistentGridDevice.create(r.type,r.state);
                     records.put(e.id().position(),r);
                 }catch(IllegalArgumentException ex){ /* Invalid record remains on disk but never energizes. */ }
             }
@@ -58,15 +62,22 @@ public final class PersistentGridRuntime {
         if(e instanceof ProgrammableSourceEntity)return "source";
         if(e instanceof LabDeviceEntity d){
             var k=d.deviceKind();
-            // Multi-cell master/section invalidation is not implemented in this increment.
-            var layout=LargeEquipmentAssembly.layout(e.getBlockState());
-            if(layout!=null&&layout.cells()>1)return null;
-            if(k.resistive()||k.passive()||k==LabKind.BATTERY_TEST)return k.name();
+            if(k.resistive()||k.passive()||k.battery())return k.name();
         }
         return null;
     }
     private static UUID token(ElectricBlockEntity e){return e instanceof ProgrammableSourceEntity s?s.persistentGridToken():((LabDeviceEntity)e).persistentGridToken();}
-    private static CompoundTag capture(ElectricBlockEntity e){var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else ((LabDeviceEntity)e).writeDeviceState(t);return t;}
+    private static CompoundTag capture(ElectricBlockEntity e,CompoundTag previous){
+        var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
+        var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
+        boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
+        if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
+            try{verified=f.equals(PersistentGridFootprint.read(previous));}catch(IllegalArgumentException ignored){}
+        }
+        t.put("IEDFootprint",f.write());t.putBoolean("IEDFootprintVerified",verified);
+        if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
+        return t;
+    }
     private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     private static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
@@ -89,24 +100,26 @@ public final class PersistentGridRuntime {
         if(r==null){
             // A rejected saved entry must not be silently reused as a new generation.
             if(d.data.snapshot().entries().stream().anyMatch(x->x.id().position()==pos))return;
-            var state=capture(e);var entry=d.data.place(pos,type,2,encode(token,state,false));
-            r=new Record(entry.id(),type,token,state,false);d.records.put(pos,r);
+            var state=capture(e,null);int terminals=PersistentGridDevice.terminals(type);var entry=d.data.place(pos,type,terminals,encode(token,state,false));
+            r=new Record(entry.id(),type,token,terminals,state,false);d.records.put(pos,r);
             e.setChanged();
         }
         if(r.lease!=null)return;
         if(r.device!=null){
             r.state=r.device.snapshot();disconnect(l,r);r.device=null;
             restore(e,r.state);e.setChanged();
-        }
-        r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,2);r.state=capture(e);save(d,r);
+        }else if(r.state.getBoolean("IEDStructureInvalidated")){restore(e,r.state);e.setChanged();}
+        r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);save(d,r);
     }
     public static void pause(ElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         try{
-            r.state=capture(e);var device=PersistentGridDevice.create(r.type,r.state);
-            d.data.detach(r.lease);r.lease=null;r.device=device;r.eligible=true;r.wasDetached=true;save(d,r);
+            r.state=capture(e,r.state);
+            d.data.detach(r.lease);r.lease=null;r.wasDetached=true;
+            r.device=r.verified()?PersistentGridDevice.create(r.type,r.state):null;
+            r.eligible=r.device!=null;save(d,r);
         }catch(IllegalArgumentException ex){
             discard(l,d,r);
         }
@@ -116,7 +129,7 @@ public final class PersistentGridRuntime {
         var d=DIMENSIONS.get(l);if(d==null)return;var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         // Only record a loaded view. A detached snapshot is never overwritten by stale chunk NBT.
-        if(l.getGameTime()%20==0){r.state=capture(e);save(d,r);}
+        if(l.getGameTime()%20==0){r.state=capture(e,r.state);save(d,r);}
     }
     public static void removed(ElectricBlockEntity e){
         if(!server(e)||type(e)==null)return;var l=(ServerLevel)e.getLevel();var d=DIMENSIONS.get(l);if(d==null)return;
@@ -125,9 +138,8 @@ public final class PersistentGridRuntime {
     private static void disconnect(ServerLevel l,Record r){
         if(r.device!=null&&r.connected){
             var g=GlobalElectricNetworks.getWorldNetworks(l);
-            var a=g.globalExternalNodes.get(r.endpoint(0));var b=g.globalExternalNodes.get(r.endpoint(1));
             r.device.unbind();r.connected=false;
-            if(a!=null)g.scheduleIslandDiscovery(a.getNetwork());if(b!=null)g.scheduleIslandDiscovery(b.getNetwork());
+            for(int i=0;i<r.terminals;i++){var node=g.globalExternalNodes.get(r.endpoint(i));if(node!=null)g.scheduleIslandDiscovery(node.getNetwork());}
         }
     }
     private static void discard(ServerLevel l,Dimension d,Record r){
@@ -136,9 +148,22 @@ public final class PersistentGridRuntime {
         d.records.remove(r.id.position(),r);
     }
     public static boolean detachedTerminal(Level world,IWireEndpoint endpoint){
-        if(!ENABLED||!(world instanceof ServerLevel l)||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0||b.getTerminal()>1)return false;
+        if(!ENABLED||!(world instanceof ServerLevel l)||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
         var d=DIMENSIONS.get(l);if(d==null)return false;var r=d.records.get(b.getPos().asLong());
-        return r!=null&&r.lease==null&&r.eligible&&r.device!=null;
+        return r!=null&&b.getTerminal()<r.terminals&&r.lease==null&&r.eligible&&r.device!=null;
+    }
+    /** Loaded section destruction invalidates an unloaded master immediately. */
+    static void sectionRemoved(Level world,BlockPos master,BlockPos section){
+        if(!ENABLED||!(world instanceof ServerLevel l))return;
+        var d=DIMENSIONS.get(l);if(d==null)return;
+        var r=d.records.get(master.asLong());if(r!=null&&r.lease==null&&r.verified()&&r.footprint().contains(section.asLong()))invalidate(l,d,r);
+    }
+    private static void invalidate(ServerLevel l,Dimension d,Record r){
+        if(r.device!=null){r.state=r.device.snapshot();disconnect(l,r);r.device=null;}
+        r.eligible=false;r.state.putBoolean("IEDStructureInvalidated",true);r.state.putBoolean("IEDFootprintVerified",false);
+        if(r.state.contains("IEDDevice",10)){var t=r.state.getCompound("IEDDevice");t.putBoolean("failed",true);t.putDouble("damage",1);}
+        if(r.state.contains("IEDBattery",10)){var t=r.state.getCompound("IEDBattery");t.putBoolean("failed",true);t.putBoolean("isolated",true);t.putDouble("damage",1);t.putString("fault","STRUCTURE INVALIDATED");}
+        save(d,r);
     }
     /** Runs before Power Grid's native topology discovery / solve. */
     public static void beforeSolve(WorldNetworks graph){
@@ -148,21 +173,24 @@ public final class PersistentGridRuntime {
         // energized until a verified block view attaches; only previously detached snapshots resume.
         var ready=new ArrayList<Record>();
         for(var r:d.records.values()){
-            if(r.lease!=null||r.connected||!r.eligible||r.device==null)continue;
+            if(r.lease!=null||!r.eligible||r.device==null)continue;
+            if(r.footprint().verify(l)==PersistentGridFootprint.Status.BROKEN){invalidate(l,d,r);continue;}
+            if(r.connected)continue;
             // A saved detached record with a currently loaded chunk must await block initialization.
             // A normal runtime pause may be in a loaded but non-ticking chunk (nodes already exist).
             if(l.hasChunkAt(r.pos())&&!graph.globalExternalNodes.containsKey(r.endpoint(0)))continue;
-            graph.holderOrPlaceholderNode(r.endpoint(0));graph.holderOrPlaceholderNode(r.endpoint(1));ready.add(r);
+            for(int i=0;i<r.terminals;i++)graph.holderOrPlaceholderNode(r.endpoint(i));ready.add(r);
         }
         for(var r:ready){
-            var a=graph.globalExternalNodes.get(r.endpoint(0));var b=graph.globalExternalNodes.get(r.endpoint(1));
-            if(a==null||b==null)continue;
-            // Put the detached component in the real graph before line optimization can treat a
-            // component terminal as a passive through-junction.
-            var network=graph.prepareForConnection(r.endpoint(0),r.endpoint(1));
+            // Merge solver ownership (not an electrical short) for the component's terminals.
+            org.patryk3211.powergrid.electricity.sim.ElectricalNetwork network=null;
+            for(int i=1;i<r.terminals;i++){network=graph.prepareForConnection(r.endpoint(0),r.endpoint(i));if(network==null)break;}
             if(network==null)continue;
-            r.device.bind(network,a,b);r.connected=true;
-            graph.nodeHolderAdded(a,true);graph.nodeHolderAdded(b,true);
+            var nodes=new OwnedFloatingNode[r.terminals];
+            boolean valid=true;for(int i=0;i<r.terminals;i++){nodes[i]=graph.globalExternalNodes.get(r.endpoint(i));if(nodes[i]==null||nodes[i].getNetwork()!=network){valid=false;break;}}
+            if(!valid)continue;
+            r.device.bind(network,nodes);r.connected=true;
+            for(var node:nodes)graph.nodeHolderAdded(node,true);
         }
     }
     @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent ev){

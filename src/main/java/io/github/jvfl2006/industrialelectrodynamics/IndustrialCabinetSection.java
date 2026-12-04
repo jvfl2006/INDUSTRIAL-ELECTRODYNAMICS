@@ -32,7 +32,7 @@ final class IndustrialCabinetSection extends Block {
     private BlockPos master(BlockPos p,BlockState s){return CabinetAssembly.master(p,s.getValue(FACING),layout,s.getValue(CELL));}
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
         if(!s.is(next.getBlock())&&!l.isClientSide){
-            var q=master(p,s);if(l.hasChunkAt(q)){
+            var q=master(p,s);PersistentGridRuntime.sectionRemoved(l,q,p);if(l.hasChunkAt(q)){
                 var m=l.getBlockState(q);
                 if(CabinetAssembly.layout(m)==layout&&m.getValue(FACING)==s.getValue(FACING))l.destroyBlock(q,true);
             }

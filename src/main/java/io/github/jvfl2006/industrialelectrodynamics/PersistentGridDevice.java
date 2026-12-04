@@ -6,21 +6,54 @@ import net.minecraft.nbt.CompoundTag;
 import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
 import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
+import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
+import org.patryk3211.powergrid.electricity.sim.node.INode;
+import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
+import net.minecraft.core.BlockPos;
+import java.util.*;
 
 /** Detached adapters use the production MNA branches. No BlockEntity, Level or chunk reference. */
 abstract class PersistentGridDevice {
     final CompoundTag saved;
     PersistentGridDevice(CompoundTag payload){saved=payload.copy();}
     abstract void bind(ElectricalNetwork network,IElectricNode a,IElectricNode b);
+    void bind(ElectricalNetwork network,OwnedFloatingNode[] nodes){if(nodes.length!=2)throw new IllegalArgumentException("two-terminal device");bind(network,nodes[0],nodes[1]);}
     abstract void unbind();
     void endTick(long tick){}
     abstract CompoundTag snapshot();
+    static int terminals(String type){return 2;}
+    /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
+    abstract static class Built extends PersistentGridDevice {
+        final ArrayList<INode> internal=new ArrayList<>();
+        final ArrayList<AbstractElectricWire> wires=new ArrayList<>();
+        private boolean bound;
+        Built(CompoundTag state){super(state);}
+        abstract void build(CircuitBuilder builder);
+        @Override final void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){throw new UnsupportedOperationException("use terminal array");}
+        @Override final void bind(ElectricalNetwork n,OwnedFloatingNode[] nodes){
+            if(bound)throw new IllegalStateException("duplicate circuit");
+            var external=new ArrayList<>(Arrays.asList(nodes));var pos=((org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint)nodes[0].endpoint).getPos();
+            var builder=new CircuitBuilder(pos,external,internal,wires);builder.rebuildExternal(false);
+            build(builder);
+            if(external.size()!=nodes.length)throw new IllegalStateException("terminal layout changed");
+            try{
+                for(var node:internal)n.addNode(node);
+                for(var wire:wires)n.addWire(wire);
+                bound=true;
+            }catch(RuntimeException ex){unbind();throw ex;}
+        }
+        @Override final void unbind(){
+            for(var wire:wires)if(wire.getNetwork()!=null)wire.remove();
+            for(int i=internal.size()-1;i>=0;i--)if(internal.get(i).getNetwork()!=null)internal.get(i).remove();
+            internal.clear();wires.clear();bound=false;
+        }
+    }
     static PersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
         LabKind kind=LabKind.valueOf(type);
         if(kind.resistive())return new Resistor(kind,state);
         if(kind.passive())return new Reactive(kind,state);
-        if(kind==LabKind.BATTERY_TEST)return new Battery(state);
+        if(kind.battery())return new Battery(kind,state);
         throw new IllegalArgumentException("unsupported detached device "+type);
     }
     static double number(CompoundTag t,String k){
@@ -71,11 +104,18 @@ abstract class PersistentGridDevice {
     static final class Battery extends PersistentGridDevice implements BatteryPortWire.Host {
         BatteryPortWire.Pack pack,pending;BatteryPortWire wire;double solved;
         String fault;
-        Battery(CompoundTag state){
+        Battery(LabKind kind,CompoundTag state){
             super(state);var c=saved.getCompound("IEDBattery");
             var chemistry=BatteryChemistry.valueOf(c.getString("chemistry"));
             var h=BatteryPhysics.restore(number(c,"soc"),number(c,"soh"),number(c,"polarization"),number(c,"temperature"),number(c,"cycles"),number(c,"damage"),number(c,"heatJ"),number(c,"terminalJ"),c.getBoolean("failed"));
-            pack=new BatteryPortWire.Pack(chemistry,h).withIsolation(c.getBoolean("isolated"));fault=c.getString("fault");
+            if(kind.leadBattery()&&c.contains("design",10)&&!c.getBoolean("invalidLeadSave")){
+                var box=LeadAcidDesign.Case.byId(kind.id);
+                var design=LeadAcidNbt.readLayout(c.getCompound("design"),box);
+                pack=new BatteryPortWire.Pack(design.compile(box).profile(),h,design.design().reversed(),c.getBoolean("isolated"));
+            }else if(kind.leadBattery()){
+                pack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true)).withIsolation(true);
+            }else pack=new BatteryPortWire.Pack(chemistry,h).withIsolation(c.getBoolean("isolated"));
+            fault=c.getString("fault");
         }
         void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){if(wire!=null)throw new IllegalStateException("duplicate battery");wire=new BatteryPortWire(this,a,b);n.addWire(wire);}
         void unbind(){if(wire!=null){wire.remove();wire=null;}pending=null;}

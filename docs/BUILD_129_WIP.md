@@ -56,3 +56,9 @@ Implemented the opt-in runtime path (-Died.persistentGrid=true): hooks around Po
 - Added a pure thermal regression test; CI/runtime mixin verification remains necessary.
 
 - Pinned binary ABI audit confirmed the native field names and 22 C STANDARD_TEMPERATURE (not the newer upstream BASE_TEMPERATURE). Corrected the mismatch.
+
+
+## Sixth increment: verified multiblock footprint
+- Added a bounded structural footprint recording master and section coordinates, block identity, facing and cell index. Unloaded chunks are not treated as destruction; loaded mismatches invalidate detached devices before the solver runs. Section removal callbacks invalidate an unloaded master without forcing chunks.
+- Supported detached lead-acid enclosures now reconstruct the actual configured profile and polarity from their validated design, and large resistors use the same thermal model. Invalidated enclosures preserve damage/isolation state for reload. Empty battery cases cannot generate.
+- Generalized native circuit attachment to multiple terminals and added a builder-based adapter for forthcoming transformer/converter/protection models. Current code still needs runtime testing; old experimental records without footprint metadata remain non-energized.
