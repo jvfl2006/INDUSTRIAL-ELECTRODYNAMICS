@@ -71,6 +71,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
             CompoundTag cfg = tag.getCompound("IEDSource");
             try {
                 earthReference=!cfg.contains("EarthReference")||cfg.getBoolean("EarthReference");
+                earthQuality=SourceEarthReference.quality(cfg);
                 var settings = new SourceSettings(cfg.getBoolean("Enabled"), cfg.getDouble("DC"), cfg.getDouble("RMS"),
                         cfg.getDouble("Hz"), cfg.getDouble("Phase"), cfg.getDouble("Resistance"), cfg.getDouble("TripAmps"));
                 boolean tripped = cfg.getBoolean("Tripped");
@@ -100,7 +101,12 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         var snapshot = sourceModel().snapshot();
         SourceSettings s = snapshot.settings();
         CompoundTag cfg = new CompoundTag();
-        cfg.putBoolean("EarthReference",earthReference);cfg.putBoolean("Enabled", s.enabled()); cfg.putBoolean("Tripped", snapshot.tripped());
+        cfg.putBoolean("EarthReference",earthReference);
+        // Capture the last qualified terrain while available, never load a remote chunk.
+        double quality=earthQuality;
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&l.hasChunkAt(worldPosition.below()))quality=EarthNetwork.at(l,worldPosition.below());
+        cfg.putDouble("EarthQuality",quality);
+        cfg.putBoolean("Enabled", s.enabled()); cfg.putBoolean("Tripped", snapshot.tripped());
         cfg.putInt("ModelSchema",1); cfg.putDouble("Angle",snapshot.angle());
         cfg.putDouble("DeliveredJ",snapshot.deliveredJ()); cfg.putDouble("InternalLossJ",snapshot.internalLossJ());
         cfg.putDouble("DC", s.dc()); cfg.putDouble("RMS", s.rms()); cfg.putDouble("Hz", s.hz());
@@ -149,7 +155,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private final class EarthReference extends MonitoredResistance implements org.patryk3211.powergrid.electricity.sim.solver.IOuterHook {
         EarthReference(IElectricNode node){super(io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R,node,null);}
         @Override public void preSolve(){
-            double next=earthReference&&earthQuality>0?2/earthQuality:io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R;
+            double next=SourceEarthReference.resistance(earthReference,earthQuality);
             if(next!=getResistance())setResistance(next);
         }
     }
