@@ -58,8 +58,8 @@ final class NativeDeviceEntity extends BlockEntity {
         if(!data.available())return;
         var g=data.grid();
         for(int i=0;i<kind().terminals;i++){
-            var id=terminal(i);
-            if(g.terminal(id).map(t->t.point().equals(point(i))).orElse(false))g.removeTerminal(id);
+            var id=terminal(i);var expected=point(i);
+            if(g.terminal(id).map(t->t.point().equals(expected)).orElse(false))g.removeTerminal(id);
         }
         data.setDirty();
     }
