@@ -221,6 +221,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     void readDeviceState(CompoundTag t,boolean clientPacket){
         if(kind().battery()&&t.contains("IEDBattery")){
             var n=t.getCompound("IEDBattery");
+            double elapsed=n.getDouble("solvedSeconds");solvedSeconds=Double.isFinite(elapsed)?Math.max(0,Math.min(.05,elapsed)):0;
             try{
                 if(kind().leadBattery())leadStock=n.contains("stock")?LeadAcidMaterial.restore(n.getIntArray("stock")):new int[LeadAcidMaterial.values().length];
                 if(kind().leadBattery()&&!n.contains("design",10)){
@@ -272,7 +273,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     synchronized void writeDeviceState(CompoundTag t){
         if(kind().battery()){
             var b=battery();var s=b.state();var n=new CompoundTag();
-            n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
+            n.putInt("schema",1);n.putDouble("solvedSeconds",solvedSeconds);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());
             n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());
             n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());n.putBoolean("isolated",b.isolated());
             n.putString("fault",batteryFault==null?"":batteryFault);if(kind().leadBattery()){if(leadLayout!=null)n.put("design",LeadAcidNbt.write(leadLayout));else if(leadDraft!=null)n.put("draft",LeadAcidNbt.write(leadDraft));n.putBoolean("invalidLeadSave",invalidLeadSave);n.putIntArray("stock",stock().clone());}t.put("IEDBattery",n);return;

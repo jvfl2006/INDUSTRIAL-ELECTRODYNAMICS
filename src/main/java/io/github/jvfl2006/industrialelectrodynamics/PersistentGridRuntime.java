@@ -33,10 +33,11 @@ public final class PersistentGridRuntime {
         final ComponentCatalog.Id id;final String type;final UUID token;final int terminals;
         CompoundTag state;ComponentCatalog.Lease lease;PersistentGridDevice device;
         boolean wasDetached,eligible,connected,fromDisk;
+        PersistentGridFootprint cachedFootprint;
         Record(ComponentCatalog.Id id,String type,UUID token,int terminals,CompoundTag state,boolean detached){
             this.id=id;this.type=type;this.token=token;this.terminals=terminals;this.state=state;wasDetached=detached;eligible=detached;
         }
-        PersistentGridFootprint footprint(){return PersistentGridFootprint.read(state);}
+        PersistentGridFootprint footprint(){if(cachedFootprint==null)cachedFootprint=PersistentGridFootprint.read(state);return cachedFootprint;}
         boolean verified(){return state.getBoolean("IEDFootprintVerified")&&!state.getBoolean("IEDStructureInvalidated");}
         BlockPos pos(){return BlockPos.of(id.position());}
         BlockWireEndpoint endpoint(int i){return new BlockWireEndpoint(pos(),i);}
@@ -116,14 +117,14 @@ public final class PersistentGridRuntime {
             r.state=r.device.snapshot();disconnect(l,r);r.device=null;
             if(useRemote){restore(e,r.state);e.setChanged();}
         }else if(r.state.getBoolean("IEDStructureInvalidated")){restore(e,r.state);e.setChanged();}
-        r.fromDisk=false;r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);save(d,r);
+        r.fromDisk=false;r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);
     }
     public static void pause(ElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         try{
-            r.state=capture(e,r.state);
+            r.state=capture(e,r.state);r.cachedFootprint=null;
             d.data.detach(r.lease);r.lease=null;r.wasDetached=true;
             r.device=r.verified()?PersistentGridDevice.create(r.type,r.state):null;
             r.eligible=r.device!=null;save(d,r);
@@ -136,7 +137,7 @@ public final class PersistentGridRuntime {
         var d=DIMENSIONS.get(l);if(d==null)return;var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         // Only record a loaded view. A detached snapshot is never overwritten by stale chunk NBT.
-        if(l.getGameTime()%20==0){r.state=capture(e,r.state);save(d,r);}
+        if(l.getGameTime()%20==0){r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);}
     }
     public static void removed(ElectricBlockEntity e){
         if(!server(e)||type(e)==null)return;var l=(ServerLevel)e.getLevel();var d=DIMENSIONS.get(l);if(d==null)return;
@@ -185,8 +186,8 @@ public final class PersistentGridRuntime {
     public static void beforeSolve(WorldNetworks graph){
         if(!ENABLED||!(graph.world instanceof ServerLevel l)||!l.getServer().isSameThread())return;
         var d=dimension(l);if(d.data.quarantined())return;
-        // Restore all placeholders before tracing any line. Restored loaded snapshots are not
-        // energized until a verified block view attaches; only previously detached snapshots resume.
+        // Restore all placeholders before tracing any line. Disk snapshots in loaded chunks
+        // wait for their block view; verified snapshots in unloaded chunks may resume.
         var ready=new ArrayList<Record>();
         for(var r:d.records.values()){
             if(r.lease!=null||!r.eligible||r.device==null)continue;
@@ -205,7 +206,7 @@ public final class PersistentGridRuntime {
             var nodes=new OwnedFloatingNode[r.terminals];
             boolean valid=true;for(int i=0;i<r.terminals;i++){nodes[i]=graph.globalExternalNodes.get(r.endpoint(i));if(nodes[i]==null||nodes[i].getNetwork()!=network){valid=false;break;}}
             if(!valid)continue;
-            r.device.bind(network,nodes);r.connected=true;r.wasDetached=true;r.fromDisk=false;
+            try{r.device.bind(network,nodes);}catch(RuntimeException ex){invalidate(l,d,r);continue;}r.connected=true;r.wasDetached=true;r.fromDisk=false;
             for(var node:nodes)graph.nodeHolderAdded(node,true);
         }
     }

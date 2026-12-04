@@ -11,18 +11,18 @@ final class TransformerCircuitModel{
     volatile double magEnergy;
     private boolean damp;
     private TrapezoidalReactiveWire primaryPort,secondaryPort,magPort;
-    private CompoundTag pending=new CompoundTag();
+    private CompoundTag pending=new CompoundTag();private boolean pendingRestore;
     private State history(String name){return ReactiveCompanion.initialState(new State(pending.getDouble(name+"V"),pending.getDouble(name+"I")));}
-    void read(CompoundTag tag){pending=tag.copy();}
-    void clear(){pending=new CompoundTag();}
+    void read(CompoundTag tag){pending=tag.copy();pendingRestore=true;}
+    void clear(){pending=new CompoundTag();pendingRestore=true;}
     CompoundTag state(){
         var t=pending.copy();
-        if(primaryPort!=null){put(t,"p",primaryPort.history());put(t,"s",secondaryPort.history());put(t,"m",magPort.history());}
+        if(primaryPort!=null&&!pendingRestore){put(t,"p",primaryPort.history());put(t,"s",secondaryPort.history());put(t,"m",magPort.history());}
         return t;
     }
     private static void put(CompoundTag t,String k,State s){t.putDouble(k+"V",s.voltage());t.putDouble(k+"I",s.current());}
     void build(CircuitBuilder b,TransformerDesign d,boolean damp){
-        b.setTerminalCount(4);primaryReading=secondaryReading=null;magEnergy=0;primaryPort=secondaryPort=magPort=null;if(d==null)return;this.damp=damp;
+        if(!pendingRestore)pending=state();b.setTerminalCount(4);primaryReading=secondaryReading=null;magEnergy=0;primaryPort=secondaryPort=magPort=null;if(d==null)return;this.damp=damp;
         var p1=b.terminalNode(0);var p2=b.terminalNode(1);var s1=b.terminalNode(2);var s2=b.terminalNode(3);
         var pi=b.addInternalNode();var si=b.addInternalNode();
         primaryPort=new Port(d.primaryLeakage(),d.primaryR(),p1,pi,p1,p2,true,history("p"));b.add(primaryPort);
@@ -30,7 +30,7 @@ final class TransformerCircuitModel{
         // A finite magnetizing branch makes steady DC transformation vanish in the linear limit.
         magPort=new TrapezoidalReactiveWire(Kind.INDUCTOR,d.magnetizing(),.001,history("m"),pi,p2,damp){
             @Override protected void onSolved(double v,double i,double dt,State s){magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),s);}
-        };b.add(magPort);magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),magPort.history());pending=new CompoundTag();
+        };b.add(magPort);magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),magPort.history());pending=new CompoundTag();pendingRestore=false;
         // Power Grid's passive MNA transformer coupling transfers load current to the primary.
         b.couple((float)d.ratio(),.001f,pi,p2,si,s2);
     }

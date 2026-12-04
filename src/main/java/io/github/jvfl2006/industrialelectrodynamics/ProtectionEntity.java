@@ -1,5 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.UUID;
+import io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;

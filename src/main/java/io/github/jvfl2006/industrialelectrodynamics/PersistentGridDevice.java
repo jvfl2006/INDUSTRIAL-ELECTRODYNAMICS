@@ -145,7 +145,7 @@ abstract class PersistentGridDevice {
             }else if(kind.leadBattery()){
                 pack=new BatteryPortWire.Pack(BatteryChemistry.LEAD_AGM,BatteryPhysics.restore(0,1,0,25,0,1,0,0,true)).withIsolation(true);
             }else pack=new BatteryPortWire.Pack(chemistry,h).withIsolation(c.getBoolean("isolated"));
-            fault=c.getString("fault");
+            fault=c.getString("fault");double elapsed=c.getDouble("solvedSeconds");solved=Double.isFinite(elapsed)?Math.max(0,Math.min(.05,elapsed)):0;
         }
         void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){if(wire!=null)throw new IllegalStateException("duplicate battery");wire=new BatteryPortWire(this,a,b);n.addWire(wire);}
         void unbind(){if(wire!=null){wire.remove();wire=null;}pending=null;}
@@ -157,6 +157,6 @@ abstract class PersistentGridDevice {
             catch(IllegalArgumentException ex){pack=pack.withIsolation(true);fault="NUMERICAL FAULT";return false;}
         }
         synchronized void endTick(long tick){if(pending!=null)return;pack=pack.withState(BatteryPhysics.idle(pack.profile(),pack.state(),Math.max(0,.05-solved),BatteryPhysics.AMBIENT));solved=0;}
-        synchronized CompoundTag snapshot(){var c=saved.getCompound("IEDBattery");var h=pack.state();c.putDouble("soc",h.soc());c.putDouble("soh",h.soh());c.putDouble("polarization",h.polarization());c.putDouble("temperature",h.celsius());c.putDouble("cycles",h.cycles());c.putDouble("damage",h.damage());c.putDouble("heatJ",h.heatJ());c.putDouble("terminalJ",h.terminalJ());c.putBoolean("failed",h.failed());c.putBoolean("isolated",pack.isolated());c.putString("fault",fault);saved.put("IEDBattery",c);return saved.copy();}
+        synchronized CompoundTag snapshot(){var c=saved.getCompound("IEDBattery");var h=pack.state();c.putDouble("soc",h.soc());c.putDouble("soh",h.soh());c.putDouble("polarization",h.polarization());c.putDouble("temperature",h.celsius());c.putDouble("cycles",h.cycles());c.putDouble("damage",h.damage());c.putDouble("heatJ",h.heatJ());c.putDouble("terminalJ",h.terminalJ());c.putBoolean("failed",h.failed());c.putBoolean("isolated",pack.isolated());c.putString("fault",fault);c.putDouble("solvedSeconds",solved);saved.put("IEDBattery",c);return saved.copy();}
     }
 }
