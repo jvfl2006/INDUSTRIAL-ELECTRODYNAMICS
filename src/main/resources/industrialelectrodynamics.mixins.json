@@ -9,7 +9,8 @@
     "ElectricDischargeMixin",
     "SolverVoltageHistoryMixin",
     "PersistentElectricBehaviourMixin",
-    "PersistentWorldNetworksMixin"
+    "PersistentWorldNetworksMixin",
+    "PersistentCablePartMixin"
   ],
   "injectors": {
     "defaultRequire": 1

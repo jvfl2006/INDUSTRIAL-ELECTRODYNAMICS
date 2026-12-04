@@ -35,7 +35,7 @@ public final class IndustrialCableRuntime {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
         var m=LOADED.get(l);if(m==null)return;
-        for(var cable:m.values())update(cable);
+        for(var cable:List.copyOf(m.values()))update(cable);
     }
     /** Read-only diagnostics for the in-world acceptance test. */
     static java.util.List<String> report(ServerLevel level,Vec3 origin){
@@ -59,6 +59,7 @@ public final class IndustrialCableRuntime {
         return lines;
     }
     public static final String FAILED="ied_cable_insulation_failed";
+    public static final String CONDUCTOR_FAILED="ied_cable_conductor_failed";
     private IndustrialCableRuntime(){}
     public static CableProfile profile(BaseWireEntity cable){
         return cable.getItem() instanceof IndustrialCableItem item?item.profile:null;
@@ -88,6 +89,7 @@ public final class IndustrialCableRuntime {
         return Math.max(0.01,Math.max(1,cable.getWireCount())/Math.max(.001,itemsPerMeter));
     }
     public static float resistance(BaseWireEntity cable,CableProfile profile){
+        if(cable.getPersistentData().getBoolean(CONDUCTOR_FAILED))return (float)io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.OPEN_R;
         double temp=cable.getTemperature();
         if(!Double.isFinite(temp))temp=20;
         return (float)profile.resistance(length(cable,profile),temp);
@@ -99,6 +101,7 @@ public final class IndustrialCableRuntime {
         if(cable.level().isClientSide||!cable.isAlive())return;
         CableProfile profile=profile(cable);
         if(profile==null||cable.getWireEntry()==null)return;
+        if(cable.getPersistentData().getBoolean(CONDUCTOR_FAILED)){cable.kill();return;}
         if(profile==CableProfile.IED_COPPER_16_INSULATED&&(failed(cable)||io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature()))){
             // Distinct bare item identity persists across drops, cuts and reinstallation.
             // Same section and resistance; no replacement of the installed graph edge.

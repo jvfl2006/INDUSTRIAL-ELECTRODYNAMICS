@@ -3,6 +3,12 @@ package io.github.jvfl2006.industrialelectrodynamics.mixin;
 import io.github.jvfl2006.industrialelectrodynamics.IndustrialCableRuntime;
 import org.patryk3211.powergrid.electricity.wire.BaseWireEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Final;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import io.github.jvfl2006.industrialelectrodynamics.CableThermalView;
+import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
+import org.patryk3211.powergrid.electricity.base.ThermalBehaviour;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.nbt.CompoundTag;
@@ -14,7 +20,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** IED cable physics through the existing entity lifecycle and contact adapter. */
 @Mixin(value=BaseWireEntity.class,remap=false)
-public abstract class IndustrialCableMixin {
+public abstract class IndustrialCableMixin implements CableThermalView {
+    @Shadow @Final protected static EntityDataAccessor<Float> TEMPERATURE;
+    @Shadow @Final protected static EntityDataAccessor<Byte> OVERHEAT_TICKS;
+    @Shadow private float thermalMass;
+    @Shadow private float dissipationFactor;
+    @Shadow protected float overheatTemperature;
+    @Override public RemoteCableThermal.State ied$captureThermal(){
+        var cable=(BaseWireEntity)(Object)this;var p=IndustrialCableRuntime.profile(cable);
+        if(p==null||thermalMass<=0||!Float.isFinite(thermalMass)||!Float.isFinite(dissipationFactor)||dissipationFactor<0)return null;
+        int limit=ThermalBehaviour.OVERHEAT_TICKS;
+        int ticks=Math.max(0,Math.min(limit,cable.getEntityData().get(OVERHEAT_TICKS)));
+        return new RemoteCableThermal.State(p,IndustrialCableRuntime.length(cable,p),cable.getTemperature(),thermalMass,dissipationFactor,
+            ThermalBehaviour.BASE_TEMPERATURE,overheatTemperature,ticks,limit,IndustrialCableRuntime.failed(cable),cable.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED)||ticks>=limit);
+    }
+    @Override public void ied$restoreThermal(RemoteCableThermal.State state){
+        var cable=(BaseWireEntity)(Object)this;
+        cable.getEntityData().set(TEMPERATURE,(float)state.temperature());
+        cable.getEntityData().set(OVERHEAT_TICKS,(byte)state.overheatTicks());
+        if(state.insulationFailed())cable.getPersistentData().putBoolean(IndustrialCableRuntime.FAILED,true);
+        if(state.conductorFailed())cable.getPersistentData().putBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED,true);
+    }
     @Unique private WireItemEntry ied$originalVisual;
     @Unique private WireItemEntry ied$failedVisual;
     @Unique private static final ResourceLocation IED_EXPOSED_COPPER=new ResourceLocation("powergrid","textures/special/copper_wire.png");
@@ -26,12 +52,14 @@ public abstract class IndustrialCableMixin {
         var cable=(BaseWireEntity)(Object)this;
         if(IndustrialCableRuntime.profile(cable)!=null)
             tag.putBoolean(IndustrialCableRuntime.FAILED,IndustrialCableRuntime.failed(cable));
+        if(cable.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED))tag.putBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED,true);
     }
     @Inject(method={"readAdditionalSaveData","m_7378_"},at=@At("RETURN"),remap=false)
     private void ied$readInsulation(CompoundTag tag,CallbackInfo ci){
         var cable=(BaseWireEntity)(Object)this;
         if(IndustrialCableRuntime.profile(cable)!=null&&tag.getBoolean(IndustrialCableRuntime.FAILED))
             cable.getPersistentData().putBoolean(IndustrialCableRuntime.FAILED,true);
+        if(tag.getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED))cable.getPersistentData().putBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED,true);
     }
     // Presentation-only replacement: no item swap, no new graph edge, no changed thermal mass.
     // PG's hanging and routed renderers both obtain their texture from getWireEntry().

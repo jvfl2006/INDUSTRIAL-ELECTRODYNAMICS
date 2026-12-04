@@ -28,6 +28,7 @@ public final class PersistentGridRuntime {
     private static final boolean ENABLED=Boolean.getBoolean("ied.persistentGrid");
     private static final Map<ServerLevel,Dimension> DIMENSIONS=new IdentityHashMap<>();
     private PersistentGridRuntime(){}
+    public static boolean enabled(){return ENABLED;}
     private static final class Record {
         final ComponentCatalog.Id id;final String type;final UUID token;
         CompoundTag state;ComponentCatalog.Lease lease;PersistentGridDevice device;

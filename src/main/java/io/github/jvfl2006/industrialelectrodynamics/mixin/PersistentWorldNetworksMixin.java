@@ -5,11 +5,25 @@ import org.patryk3211.powergrid.electricity.WorldNetworks;
 import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
 import org.patryk3211.powergrid.electricity.wire.IWireEndpoint;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Final;
+import java.util.Map;
+import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
+import io.github.jvfl2006.industrialelectrodynamics.PersistentCablePart;
+import org.patryk3211.powergrid.collections.ModdedConfigs;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=WorldNetworks.class,remap=false)
 public abstract class PersistentWorldNetworksMixin {
+    @Shadow @Final private Map<WorldNetworks.PartId,TransmissionLinePart> lineParts;
+    @Inject(method="postTick",at=@At("HEAD"),remap=false)
+    private void ied$heatDetachedCables(CallbackInfo ci){
+        if(!PersistentGridRuntime.enabled()||!(((WorldNetworks)(Object)this).world instanceof net.minecraft.server.level.ServerLevel))return;
+        boolean enabled=ModdedConfigs.server().electricity.wireOverheating.get();
+        for(var part:lineParts.values())if(part.owner==null&&part instanceof PersistentCablePart p)p.ied$thermalTick(enabled);
+        if(!lineParts.isEmpty())((WorldNetworks)(Object)this).setDirty();
+    }
     @Inject(method="preTick",at=@At("HEAD"),remap=false)
     private void ied$beforeSolve(CallbackInfo ci){PersistentGridRuntime.beforeSolve((WorldNetworks)(Object)this);}
     @Inject(method="nodeHolderUnloaded",at=@At("HEAD"),cancellable=true,remap=false)
