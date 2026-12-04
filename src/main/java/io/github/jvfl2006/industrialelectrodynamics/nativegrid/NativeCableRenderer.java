@@ -1,6 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics.nativegrid;
 
-import io.github.jvfl2006.industrialelectrodynamics.IndustrialElectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
@@ -17,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /** Native world-pass cable mesh. No EntityRenderer, tracking distance or Power Grid types. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+@Mod.EventBusSubscriber(modid=NativeGridMod.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderer {
     private static final MultiBufferSource.BufferSource BUFFER=MultiBufferSource.immediate(new BufferBuilder(65536));
     private static ClientLevel world;
