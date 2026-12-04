@@ -1,0 +1,27 @@
+name: Native grid independent acceptance
+on:
+  push:
+    branches: [build-130-native-grid]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-grid-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  independent-java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile without Forge, Create or Power Grid
+        run: |
+          set -euo pipefail
+          src=src/main/java/io/github/jvfl2006/industrialelectrodynamics
+          out=$(mktemp -d)
+          javac --release 17 -d "$out" "$src"/physics/{CableProfile,SourceSettings,PersistentSourceModel,MeasurementWindow}.java "$src"/nativegrid/{CableGeometry,NativeNodalSolver,NativeGrid,NativeGridCodec,NativeBench}.java src/test/java/io/github/jvfl2006/industrialelectrodynamics/nativegrid/NativeGridSmoke.java
+          java -cp "$out" io.github.jvfl2006.industrialelectrodynamics.nativegrid.NativeGridSmoke
