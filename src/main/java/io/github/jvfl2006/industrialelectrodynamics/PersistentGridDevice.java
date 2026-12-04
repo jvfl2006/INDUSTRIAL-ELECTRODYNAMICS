@@ -21,7 +21,7 @@ abstract class PersistentGridDevice {
     abstract void unbind();
     void endTick(long tick){}
     abstract CompoundTag snapshot();
-    static int terminals(String type){if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends PersistentGridDevice {
         final ArrayList<INode> internal=new ArrayList<>();
@@ -51,6 +51,12 @@ abstract class PersistentGridDevice {
     static PersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
         if(type.startsWith("grid:"))return new PersistentGridSeriesDevice(GridKind.valueOf(type.substring(5)),state);
+        if(type.startsWith("phase:"))return new Built(state){
+            final PhaseModel model=new PhaseModel(PhaseKind.valueOf(type.substring(6)));{model.readState(saved);model.cabinetReady(true);}
+            void build(CircuitBuilder b){model.buildCircuit(b);}
+            void endTick(long tick){model.endTick(tick);}
+            CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
+        };
         if(type.startsWith("transformer:"))return new Built(state){
             final TransformerCircuitModel model=new TransformerCircuitModel();
             final boolean modular=type.equals("transformer:modular");
