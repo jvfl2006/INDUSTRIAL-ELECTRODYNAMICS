@@ -9,6 +9,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Final;
 import java.util.Map;
+import java.util.List;
+import io.github.jvfl2006.industrialelectrodynamics.StartupLineReplay;
+import org.spongepowered.asm.mixin.gen.Invoker;
+import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
+import net.minecraft.server.level.ServerLevel;
 import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
 import io.github.jvfl2006.industrialelectrodynamics.PersistentCablePart;
 import org.patryk3211.powergrid.collections.ModdedConfigs;
@@ -30,7 +35,29 @@ public abstract class PersistentWorldNetworksMixin {
     @Inject(method="readNbt",at=@At("RETURN"),remap=false)
     private void ied$afterGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.afterGraphRead((WorldNetworks)(Object)this);}
     @Inject(method="preTick",at=@At("HEAD"),remap=false)
-    private void ied$beforeSolve(CallbackInfo ci){PersistentGridRuntime.beforeSolve((WorldNetworks)(Object)this);}
+    private void ied$beforeSolve(CallbackInfo ci){
+        var graph=(WorldNetworks)(Object)this;
+        PersistentGridRuntime.beforeSolve(graph);
+        var anchors=PersistentGridRuntime.startupReplayAnchors(graph);
+        if(anchors.isEmpty()||!(graph.world instanceof ServerLevel level))return;
+        // Reuse native saved parts and native transmission-line construction.
+        // Loaded invalid endpoints are not resurrected. Unloaded block endpoints
+        // may use their existing saved placeholders, without loading terrain.
+        var result=StartupLineReplay.replay(anchors,List.copyOf(lineParts.values()),
+            TransmissionLinePart::getEndpoint1,TransmissionLinePart::getEndpoint2,
+            ep->ep instanceof BlockWireEndpoint block
+                &&(level.hasChunkAt(block.getPos())?block.isValid(level):graph.globalExternalNodes.containsKey(ep)),
+            part->part.getLine()!=null,
+            part->{
+                if(part.getEndpoint1().getNode(level)==null||part.getEndpoint2().getNode(level)==null)return false;
+                return ied$makeSavedLine(part);
+            },4096);
+        if(result.attempted()>0||result.deferred()>0)
+            com.mojang.logging.LogUtils.getLogger().info("IED startup saved lines: anchors={}, visited={}, attempted={}, resolved={}, deferred={}",
+                anchors.size(),result.visited(),result.attempted(),result.resolved(),result.deferred());
+    }
+    @Invoker("makeTransmissionLine")
+    protected abstract boolean ied$makeSavedLine(TransmissionLinePart part);
     @Inject(method="nodeHolderUnloaded",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$preserveDetachedEnd(OwnedFloatingNode node,CallbackInfo ci){
         if(PersistentGridRuntime.detachedTerminal(((WorldNetworks)(Object)this).world,node.endpoint))ci.cancel();
