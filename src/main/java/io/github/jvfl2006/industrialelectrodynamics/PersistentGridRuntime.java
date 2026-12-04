@@ -3,6 +3,9 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.persistence.*;
 import java.io.*;
 import java.util.*;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -21,11 +24,12 @@ import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
 
 /** Experimental detached two-terminal devices. All ownership changes occur on the server thread.
  * No chunk ticket, no retained BlockEntity, no secondary electrical solver.
- * Opt-in until real Forge world lifecycle tests pass (-Died.persistentGrid=true).
+ * Enabled by default. -Died.persistentGrid=false is an emergency compatibility override.
  */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class PersistentGridRuntime {
-    private static final boolean ENABLED=Boolean.getBoolean("ied.persistentGrid");
+    private static final Logger LOG=LogUtils.getLogger();
+    private static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("ied.persistentGrid","true"));
     private static final Map<ServerLevel,Dimension> DIMENSIONS=new IdentityHashMap<>();
     private PersistentGridRuntime(){}
     public static boolean enabled(){return ENABLED;}
@@ -44,9 +48,10 @@ public final class PersistentGridRuntime {
     }
     private static final class Dimension {
         final ComponentCatalogSavedData data;final Map<Long,Record> records=new HashMap<>();
+        boolean replayPending=true; int replayPass; long nextReplay;
         Dimension(ServerLevel level){
             data=ComponentCatalogSavedData.open(level);
-            if(data.quarantined())return;
+            if(data.quarantined()){LOG.error("IED persistent grid catalogue quarantined in {}",level.dimension().location());return;}
             for(var e:data.snapshot().entries()){
                 try{
                     var t=decode(e.state());
@@ -55,11 +60,21 @@ public final class PersistentGridRuntime {
                     r.fromDisk=true;
                     if(r.verified()&&r.footprint().master()==e.id().position()){r.device=PersistentGridDevice.create(r.type,r.state);r.eligible=true;}
                     records.put(e.id().position(),r);
-                }catch(IllegalArgumentException ex){ /* Invalid record remains on disk but never energizes. */ }
+                }catch(IllegalArgumentException ex){LOG.warn("IED rejected saved component {} at {}: {}",e.type(),BlockPos.of(e.id().position()),ex.getMessage());}
             }
+            LOG.info("IED persistent grid restored {} records ({} eligible) in {}",records.size(),records.values().stream().filter(r->r.eligible).count(),level.dimension().location());
         }
     }
     private static Dimension dimension(ServerLevel l){return DIMENSIONS.computeIfAbsent(l,Dimension::new);}
+    /** Called before native SavedData reconstructs transmission parts; no recursive graph lookup. */
+    public static void beforeGraphRead(WorldNetworks graph){
+        if(ENABLED&&graph.world instanceof ServerLevel l&&l.getServer().isSameThread())dimension(l);
+    }
+    public static void afterGraphRead(WorldNetworks graph){
+        if(ENABLED&&graph.world instanceof ServerLevel l&&l.getServer().isSameThread()){
+            var d=dimension(l);d.replayPending=true;d.replayPass=0;d.nextReplay=0;
+        }
+    }
     private static String type(ElectricBlockEntity e){
         if(e instanceof ProgrammableSourceEntity)return "source";
         if(e instanceof PhaseEntity p)return "phase:"+p.kind().name();
@@ -157,8 +172,8 @@ public final class PersistentGridRuntime {
         d.records.remove(r.id.position(),r);
     }
     public static boolean detachedTerminal(Level world,IWireEndpoint endpoint){
-        if(!ENABLED||!(world instanceof ServerLevel l)||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
-        var d=DIMENSIONS.get(l);if(d==null)return false;var r=d.records.get(b.getPos().asLong());
+        if(!ENABLED||!(world instanceof ServerLevel l)||!l.getServer().isSameThread()||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
+        var d=dimension(l);if(d.data.quarantined())return false;var r=d.records.get(b.getPos().asLong());
         return r!=null&&b.getTerminal()<r.terminals&&r.lease==null&&r.eligible&&r.device!=null;
     }
     /** Loaded section destruction invalidates an unloaded master immediately. */
@@ -200,19 +215,42 @@ public final class PersistentGridRuntime {
             if(l.hasChunkAt(r.pos())&&(r.fromDisk||!graph.globalExternalNodes.containsKey(r.endpoint(0))))continue;
             for(int i=0;i<r.terminals;i++)graph.holderOrPlaceholderNode(r.endpoint(i));ready.add(r);
         }
+        var attached=new ArrayList<Record>();
         for(var r:ready){
             // Merge solver ownership (not an electrical short) for the component's terminals.
             org.patryk3211.powergrid.electricity.sim.ElectricalNetwork network=null;
-            for(int i=1;i<r.terminals;i++){network=graph.prepareForConnection(r.endpoint(0),r.endpoint(i));if(network==null)break;}
+            var first=graph.globalExternalNodes.get(r.endpoint(0));
+            if(first==null)continue;
+            for(int i=1;i<r.terminals;i++){
+                var next=graph.globalExternalNodes.get(r.endpoint(i));
+                if(next==null){network=null;break;}
+                network=graph.prepareForConnection(first,next);if(network==null)break;
+            }
             if(network==null)continue;
             var nodes=new OwnedFloatingNode[r.terminals];
             boolean valid=true;for(int i=0;i<r.terminals;i++){nodes[i]=graph.globalExternalNodes.get(r.endpoint(i));if(nodes[i]==null||nodes[i].getNetwork()!=network){valid=false;break;}}
             if(!valid)continue;
-            try{r.device.bind(network,nodes);}catch(RuntimeException ex){invalidate(l,d,r);continue;}r.connected=true;r.wasDetached=true;r.fromDisk=false;
-            for(var node:nodes)graph.nodeHolderAdded(node,true);
+            try{r.device.bind(network,nodes);}catch(RuntimeException ex){LOG.error("IED failed to bind {} at {}",r.type,r.pos(),ex);invalidate(l,d,r);continue;}
+            boolean restored=r.fromDisk;r.connected=true;r.wasDetached=true;r.fromDisk=false;save(d,r);attached.add(r);
+            if(restored)LOG.info("IED restored remote {} at {} with {} terminals",r.type,r.pos(),r.terminals);
+        }
+        // All remote circuit branches must exist before any saved line is resolved.
+        for(var r:attached)resolve(graph,r);
+        // Native chunk/entity initialization can straddle the first ticks. Re-run native
+        // line discovery over restored holders on a bounded startup schedule, never force-load.
+        if(d.replayPending&&l.getGameTime()>=d.nextReplay){
+            for(var r:d.records.values())if(r.connected&&r.lease==null)resolve(graph,r);
+            if(++d.replayPass>=4){d.replayPending=false;LOG.info("IED grid startup replay complete: {} remote devices connected",d.records.values().stream().filter(r->r.connected).count());}
+            else d.nextReplay=l.getGameTime()+20L;
         }
     }
-    @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent ev){
+    private static void resolve(WorldNetworks graph,Record r){
+        for(int i=0;i<r.terminals;i++){
+            var node=graph.globalExternalNodes.get(r.endpoint(i));
+            if(node!=null)graph.nodeHolderAdded(node,true);
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void levelTick(TickEvent.LevelTickEvent ev){
         if(!ENABLED||!(ev.level instanceof ServerLevel l)||!l.getServer().isSameThread())return;
         if(ev.phase==TickEvent.Phase.START){
             var d=dimension(l);if(!d.records.isEmpty())GlobalElectricNetworks.getWorldNetworks(l);
@@ -231,6 +269,9 @@ public final class PersistentGridRuntime {
         if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof GridEntity g){g.remoteTrip();return;}
         var d=DIMENSIONS.get(level);if(d==null)return;var r=d.records.get(pos.asLong());
         if(r!=null&&r.device instanceof PersistentGridSeriesDevice g&&g.kind.breaker()){g.trip();r.state=g.snapshot();save(d,r);}
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void levelLoad(LevelEvent.Load ev){
+        if(ENABLED&&ev.getLevel() instanceof ServerLevel l&&l.getServer().isSameThread())dimension(l);
     }
     @SubscribeEvent public static void levelUnload(LevelEvent.Unload ev){if(ev.getLevel() instanceof ServerLevel l)DIMENSIONS.remove(l);}
 }
