@@ -30,8 +30,16 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
             var n=saved.getCompound("IEDGrid");magnetizing=new TrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.add(magnetizing);
             b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.connect(kind.currentTransformer()?1f:10000000f,s1,s2);
         }else if(kind.arrester()){
-            var clamp=GridEntity.clampFor(kind);b.add(new SurgeClampWire(clamp,a,z){
-                @Override protected boolean failed(){return state.failed();}
+            b.add(new Arrester(a,z));
+        }else if(kind.junction()){
+            var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.add(new Series(kind.resistance*.5,b.terminalNode(j),hub));
+        }else b.add(new Series(kind.switching&&!kind.pilot()?GridProtection.OPEN_R:kind.resistance,a,z));
+        if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.add(new Corona(b.terminalNode(j)));
+    }
+    private final class Arrester extends SurgeClampWire implements IOuterHook{
+        final SurgeClamp clamp=GridEntity.clampFor(kind);
+        Arrester(IElectricNode a,IElectricNode z){super(GridEntity.clampFor(kind),a,z);}
+        @Override protected boolean failed(){return state.failed();}
                 @Override public void postUpperSolve(){
                     if(network==null||!isConverged())return;
                     double dt=network.getDeltaTime(),v=potentialDifference(),i=current();if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return;
@@ -39,11 +47,7 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
                     double t=Math.max(0,state.temperature()+e/kind.thermalCapacity()-state.temperature()*dt*.03);
                     state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed()||loss>=clamp.energyLimit()||t>350,state.flashLatched(),t,state.stress(),state.fuseHeat(),loss,state.wear());
                 }
-            });
-        }else if(kind.junction()){
-            var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.add(new Series(kind.resistance*.5,b.terminalNode(j),hub));
-        }else b.add(new Series(kind.switching&&!kind.pilot()?GridProtection.OPEN_R:kind.resistance,a,z));
-        if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.add(new Corona(b.terminalNode(j)));
+            
     }
     private final class Series extends MonitoredResistance implements IOuterHook{
         final GridBranchDynamics dynamics=new GridBranchDynamics();

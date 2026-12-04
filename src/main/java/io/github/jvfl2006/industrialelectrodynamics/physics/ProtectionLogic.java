@@ -33,6 +33,15 @@ public final class ProtectionLogic {
         public double heat(){double h=0;for(double x:thermal)h=Math.max(h,x);return h;}
         public double[] heatState(){return thermal.clone();}
         public void restore(double[] h,Cause c){for(int j=0;j<poles;j++)thermal[j]=j<h.length&&Double.isFinite(h[j])?Math.max(0,Math.min(100,h[j])):0;latched=c==null?Cause.NONE:c;clearWindow();}
+        public double[] dynamicState(){
+            double[] a=new double[3*poles+13];System.arraycopy(i2,0,a,0,poles);System.arraycopy(v2,0,a,poles,poles);System.arraycopy(thermal,0,a,2*poles,poles);
+            double[] tail={elapsed,residual2,badTime,lastX,lastY,area,absArea,ab2,bc2,ca2,prior?1:0,pending.ordinal(),latched.ordinal()};System.arraycopy(tail,0,a,3*poles,tail.length);return a;
+        }
+        public void restoreDynamics(double[] a){
+            if(a.length!=3*poles+13)return;for(double v:a)if(!Double.isFinite(v))return;int j=3*poles;int p=(int)a[j+11],l=(int)a[j+12];if(p<0||p>=Cause.values().length||l<0||l>=Cause.values().length)return;
+            for(int k=0;k<poles;k++){i2[k]=Math.max(0,a[k]);v2[k]=Math.max(0,a[poles+k]);thermal[k]=Math.max(0,Math.min(100,a[2*poles+k]));}
+            elapsed=Math.max(0,a[j]);residual2=Math.max(0,a[j+1]);badTime=Math.max(0,a[j+2]);lastX=a[j+3];lastY=a[j+4];area=a[j+5];absArea=Math.max(0,a[j+6]);ab2=Math.max(0,a[j+7]);bc2=Math.max(0,a[j+8]);ca2=Math.max(0,a[j+9]);prior=a[j+10]==1;pending=Cause.values()[p];latched=Cause.values()[l];
+        }
         public boolean reset(){
             if((mode==Mode.BREAKER||mode==Mode.THERMAL)&&heat()>.85)return false;
             latched=Cause.NONE;clearWindow();return true;

@@ -22,6 +22,8 @@ public final class InverterProtection {
         if(live&&rms>continuous*1.10)return new Fault("INV-008 OVERLOAD RMS",phase,rms,continuous*1.10);
         return null;
     }
+    public double[] state(){double[] a=new double[shortTime.length*2];System.arraycopy(shortTime,0,a,0,shortTime.length);System.arraycopy(meanSquare,0,a,shortTime.length,meanSquare.length);return a;}
+    public void restore(double[] a){if(a.length!=2*shortTime.length)return;for(double v:a)if(!Double.isFinite(v)||v<0)return;System.arraycopy(a,0,shortTime,0,shortTime.length);System.arraycopy(a,shortTime.length,meanSquare,0,meanSquare.length);}
     public void clearShort(){java.util.Arrays.fill(shortTime,0);}
     public static double conductionJ(double current,double dt){return CONDUCTION_R*current*current*dt;}
     /** Reserve enough energy for both worst-case AC export and conduction loss. */

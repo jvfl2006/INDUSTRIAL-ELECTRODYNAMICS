@@ -9,6 +9,8 @@ public final class InverterStartup {
     private double stableSeconds, failedSeconds, demandA, lastOutputW, softStart;
     private boolean running;
     public record Command(double peak,double chargeA,String status){}
+    public double[] state(){return new double[]{stableSeconds,failedSeconds,demandA,lastOutputW,softStart,running?1:0};}
+    public void restore(double[] s){if(s.length!=6)return;for(double v:s)if(!Double.isFinite(v)||v<0)return;stableSeconds=Math.min(1,s[0]);failedSeconds=s[1];demandA=s[2];lastOutputW=s[3];softStart=Math.min(1,s[4]);running=s[5]==1;}
     public void reset(){stableSeconds=failedSeconds=demandA=lastOutputW=softStart=0;running=false;}
     public Command command(double bus,double stored,double capacity,double requestedRms,
                            boolean three,double rating,double efficiency,double dt){
