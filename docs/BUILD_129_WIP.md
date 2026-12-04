@@ -20,3 +20,13 @@ This branch is not a playable build 129 and does not change existing runtime beh
 6. Run all acceptance tests in LONG_DISTANCE_GRID.md. Do not increment mod_version or mark as release until runtime integration and build validation succeed.
 
 No force-load tickets, no new remote infrastructure, no change to the stable branch.
+
+
+## Second increment: source ownership and storage adapter
+
+- The existing programmable source now uses the independent PersistentSourceModel and a native Power Grid coupling that holds no world/block entity references.
+- Source configuration, trip state, AC phase, signed terminal energy and internal Joule losses have a backward-compatible NBT snapshot. Loaded ground-reference logic remains separate and is not inferred for unloaded terrain.
+- Existing source MNA equations and timestep/frequency guard remain in use. Duplicate and stale substep completions are rejected. Measurements remain transient.
+- Local Java 17-compatible source-model smoke test passed: 24,000 AC substeps and 649 snapshot handoffs with matching phase/energy, no duplicate energy, RMS, DC overcurrent trip, nonconvergence, invalid and stale callbacks. This is a pure model test, not a live Power Grid or Forge test.
+- ComponentCatalogSavedData supplies an unregistered per-dimension storage adapter with dirty tracking and quarantine for parseable corrupt payloads. A disk read failure outside the codec still needs an explicit guard before runtime activation.
+- Detached solver ownership and terminal handoff are NOT yet implemented. Sources still stop when their chunk unloads. No change in released version or stable branch.
