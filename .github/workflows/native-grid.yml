@@ -25,3 +25,41 @@ jobs:
           out=$(mktemp -d)
           javac --release 17 -d "$out" "$src"/physics/{CableProfile,SourceSettings,PersistentSourceModel,MeasurementWindow}.java "$src"/nativegrid/{CableGeometry,NativeNodalSolver,NativeGrid,NativeGridCodec,NativeBench}.java src/test/java/io/github/jvfl2006/industrialelectrodynamics/nativegrid/NativeGridSmoke.java
           java -cp "$out" io.github.jvfl2006.industrialelectrodynamics.nativegrid.NativeGridSmoke
+  standalone-forge:
+    needs: independent-java
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build Forge-only native prototype
+        run: gradle -p native130 --no-daemon --stacktrace clean build
+      - name: Verify standalone JAR
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, re
+          jars=list(pathlib.Path('native130/build/libs').glob('industrial-electrodynamics-native-*.jar'))
+          assert len(jars)==1,jars
+          with zipfile.ZipFile(jars[0]) as z:
+              names=set(z.namelist())
+              meta=z.read('META-INF/mods.toml').decode()
+              assert set(re.findall(r'^modId="([^"]+)"',meta,re.M))=={'iednative','forge','minecraft'}
+              root='io/github/jvfl2006/industrialelectrodynamics/'
+              assert all(root+'nativegrid/'+k+'.class' in names for k in ['NativeGridMod','NativeGrid','NativeCableItem','NativeCableRenderer','NativeGridSavedData','NativeDeviceEntity'])
+              assert root+'IndustrialElectrodynamics.class' not in names
+              assert not any(b'org/patryk3211/powergrid' in z.read(n) for n in names if n.endswith('.class'))
+              assert not any('mixins.json' in n for n in names)
+              assert 'assets/iednative/models/block/source.json' in names
+              print('Standalone Forge-only native prototype verified:',jars[0].name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-grid-130-prototype-${{ github.run_id }}
+          path: native130/build/libs/industrial-electrodynamics-native-*.jar
+          if-no-files-found: error
