@@ -112,4 +112,30 @@ final class PersistentTwoTerminalCircuitTest {
             detached.unbind();
         }
     }
+
+    @Test void detachedGroundReferenceSuppliesDynamicEarthReturnButFloatingDoesNot(){
+        for(boolean ac:new boolean[]{false,true})for(boolean grounded:new boolean[]{false,true}){
+            var state=new CompoundTag();var c=new CompoundTag();
+            c.putBoolean("Enabled",true);c.putBoolean("EarthReference",grounded);c.putDouble("EarthQuality",.6);
+            c.putDouble("DC",ac?0:240);c.putDouble("RMS",ac?240:0);c.putDouble("Hz",ac?60:0);
+            c.putDouble("Phase",0);c.putDouble("Resistance",.1);c.putDouble("TripAmps",100);
+            state.put("IEDSource",c);
+            var source=(PersistentGridDevice.Source)PersistentGridDevice.create("source",state);
+            var network=new ElectricalNetwork(true);
+            var a=new FloatingNode();var b=new FloatingNode();var far=new FloatingNode();
+            network.addNode(a);network.addNode(b);network.addNode(far);
+            var line=new Cable(.2,a,far);network.addWire(line);
+            source.bind(network,a,b);network.warmUp(-1);network.calculate(128);
+            // Late attachment: a generic resistive earth-return load (not a biological model).
+            var contact=new Cable(1000,far,null);network.addWire(contact);
+            network.warmUp(-1);network.calculate(128);
+            assertTrue(network.isConverged());
+            if(grounded)assertTrue(contact.joules>1,"grounded detached source must supply late earth load");
+            else assertTrue(contact.joules<.001,"floating source must not supply sustained earth load");
+            var restored=(PersistentGridDevice.Source)PersistentGridDevice.create("source",source.snapshot());
+            assertEquals(source.earthResistance,restored.earthResistance,0);
+            contact.remove();source.unbind();assertNull(source.wire);
+        }
+        assertEquals(GridProtection.OPEN_R,SourceEarthReference.resistance(true,SourceEarthReference.quality(new CompoundTag())),0);
+    }
 }
