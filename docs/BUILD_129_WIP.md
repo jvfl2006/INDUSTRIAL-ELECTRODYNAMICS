@@ -40,3 +40,5 @@ No force-load tickets, no new remote infrastructure, no change to the stable bra
 - Loaded resistor configuration, thermal simulation, and panel measurements now use this same model. World-only visuals/particles remain on the block entity. Existing NBT fields remain readable; added partial-tick solver time to avoid counting cooling twice.
 - Local Java 17-compatible smoke test passed: 8,000 powered solver-model steps, 200 idle ticks, 62 partial-tick state handoffs, duplicate callback rejection, comparison to original thermal trajectory and permanent failure. No real chunk unload or MNA integration is tested by this smoke test.
 - The graph attachment and detached tick scheduler are still missing; these changes do not yet permit remote power or temperature evolution in unloaded chunks.
+
+- Added a native Power Grid MNA test with real source/resistor branches and cable resistance for 2/10/50 km, AC/DC and repeated explicit branch removal/rebinding. It checks phase, current, thermal state and energy balance. This is a solver-only test, not a Minecraft chunk-lifecycle test; CI validation is required.
