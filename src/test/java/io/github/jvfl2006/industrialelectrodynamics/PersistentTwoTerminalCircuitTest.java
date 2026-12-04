@@ -1,6 +1,9 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import io.github.jvfl2006.industrialelectrodynamics.persistence.*;
+import net.minecraft.nbt.CompoundTag;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
 import org.patryk3211.powergrid.electricity.sim.node.FloatingNode;
@@ -76,6 +79,37 @@ final class PersistentTwoTerminalCircuitTest {
             double cableEnergy=continuous.outgoing.joules+continuous.returning.joules-startCable;
             assertTrue(delivered>0&&loadEnergy>0&&cableEnergy>0);
             equal(delivered,loadEnergy+cableEnergy);
+        }
+    }
+
+    @Test void savedDetachedSourceRestoresIntoNewNativeCircuit() {
+        for(boolean ac:new boolean[]{false,true}){
+            var continuous=new Circuit(2000,ac);
+            for(int tick=0;tick<4;tick++)continuous.tick(tick);
+            var snap=continuous.source.snapshot();var cfg=snap.settings();
+            var state=new CompoundTag();var c=new CompoundTag();
+            c.putBoolean("Enabled",cfg.enabled());c.putBoolean("Tripped",snap.tripped());
+            c.putDouble("DC",cfg.dc());c.putDouble("RMS",cfg.rms());c.putDouble("Hz",cfg.hz());
+            c.putDouble("Phase",cfg.phaseDegrees());c.putDouble("Resistance",cfg.resistance());c.putDouble("TripAmps",cfg.tripAmps());
+            c.putDouble("Angle",snap.angle());c.putDouble("DeliveredJ",snap.deliveredJ());c.putDouble("InternalLossJ",snap.internalLossJ());
+            state.put("IEDSource",c);var token=UUID.randomUUID();
+            var catalog=new ComponentCatalog("minecraft:overworld");
+            var entry=catalog.place(42,"source",2,PersistentGridRuntime.encode(token,state,true));
+            var saved=ComponentCatalogNbt.write(catalog.snapshot());
+            var fresh=ComponentCatalog.restore("minecraft:overworld",ComponentCatalogNbt.read("minecraft:overworld",saved));
+            var record=PersistentGridRuntime.decode(fresh.find(entry.id()).orElseThrow().state());
+            assertEquals(token,record.getUUID("Token"));assertTrue(record.getBoolean("Detached"));
+            var detached=(PersistentGridDevice.Source)PersistentGridDevice.create("source",record.getCompound("State"));
+            assertEquals(snap,detached.model.snapshot());
+            // No loaded source object from the old network is reused.
+            var newNetwork=new ElectricalNetwork(true);
+            var a=new FloatingNode();var b=new FloatingNode();newNetwork.addNode(a);newNetwork.addNode(b);
+            var load=new Cable(100,a,b);newNetwork.addWire(load);
+            detached.bind(newNetwork,a,b);newNetwork.warmUp(-1);
+            newNetwork.calculate(128);assertTrue(newNetwork.isConverged());
+            assertTrue(detached.model.snapshot().deliveredJ()>snap.deliveredJ());
+            assertTrue(load.joules>0);
+            detached.unbind();
         }
     }
 }
