@@ -210,9 +210,16 @@ public final class PersistentGridRuntime {
             if(r.lease!=null||!r.eligible||r.device==null)continue;
             if(r.footprint().verify(l)==PersistentGridFootprint.Status.BROKEN){invalidate(l,d,r);continue;}
             if(r.connected)continue;
-            // A saved detached record with a currently loaded chunk must await block initialization.
-            // A normal runtime pause may be in a loaded but non-ticking chunk (nodes already exist).
-            if(l.hasChunkAt(r.pos())&&(r.fromDisk||!graph.globalExternalNodes.containsKey(r.endpoint(0))))continue;
+            // A loaded chunk is not necessarily ticking. A disk record can use an
+            // already verified, paused holder, but must never compete with a live circuit.
+            if(l.hasChunkAt(r.pos())){
+                if(r.fromDisk){
+                    if(!(l.getBlockEntity(r.pos()) instanceof ElectricBlockEntity e)
+                        ||!r.type.equals(type(e))||!r.token.equals(token(e)))continue;
+                    var behaviour=r.endpoint(0).getElectricBehaviour(l);
+                    if(behaviour==null||!behaviour.isPaused())continue;
+                }else if(!graph.globalExternalNodes.containsKey(r.endpoint(0)))continue;
+            }
             for(int i=0;i<r.terminals;i++)graph.holderOrPlaceholderNode(r.endpoint(i));ready.add(r);
         }
         var attached=new ArrayList<Record>();
@@ -232,7 +239,7 @@ public final class PersistentGridRuntime {
             if(!valid)continue;
             try{r.device.bind(network,nodes);}catch(RuntimeException ex){LOG.error("IED failed to bind {} at {}",r.type,r.pos(),ex);invalidate(l,d,r);continue;}
             boolean restored=r.fromDisk;r.connected=true;r.wasDetached=true;r.fromDisk=false;save(d,r);attached.add(r);
-            if(restored)LOG.info("IED restored remote {} at {} with {} terminals",r.type,r.pos(),r.terminals);
+            if(restored){graph.setDirty();LOG.info("IED restored remote {} at {} with {} terminals",r.type,r.pos(),r.terminals);}
         }
         // All remote circuit branches must exist before any saved line is resolved.
         for(var r:attached)resolve(graph,r);
@@ -250,7 +257,7 @@ public final class PersistentGridRuntime {
             if(node!=null)graph.nodeHolderAdded(node,true);
         }
     }
-    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void levelTick(TickEvent.LevelTickEvent ev){
+    @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent ev){
         if(!ENABLED||!(ev.level instanceof ServerLevel l)||!l.getServer().isSameThread())return;
         if(ev.phase==TickEvent.Phase.START){
             var d=dimension(l);if(!d.records.isEmpty())GlobalElectricNetworks.getWorldNetworks(l);
