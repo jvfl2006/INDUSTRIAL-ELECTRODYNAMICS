@@ -74,3 +74,8 @@ apply from: 'gradle/atelier.gradle'
 apply from: 'gradle/industrial_cabinets.gradle'
 
 apply from: 'gradle/large_equipment.gradle'
+
+// The native 130 prototype has its own Forge-only target under native130.
+// Keep the preserved legacy build from accidentally packaging a second @Mod entrypoint.
+sourceSets.main.java.exclude 'io/github/jvfl2006/industrialelectrodynamics/nativegrid/**'
+sourceSets.test.java.exclude 'io/github/jvfl2006/industrialelectrodynamics/nativegrid/**'
