@@ -96,7 +96,7 @@ final class PersistentTwoTerminalCircuitTest {
             var catalog=new ComponentCatalog("minecraft:overworld");
             var entry=catalog.place(42,"source",2,PersistentGridRuntime.encode(token,state,true));
             var saved=ComponentCatalogNbt.write(catalog.snapshot());
-            var fresh=ComponentCatalog.restore("minecraft:overworld",ComponentCatalogNbt.read("minecraft:overworld",saved));
+            var fresh=ComponentCatalogNbt.read("minecraft:overworld",saved);
             var record=PersistentGridRuntime.decode(fresh.find(entry.id()).orElseThrow().state());
             assertEquals(token,record.getUUID("Token"));assertTrue(record.getBoolean("Detached"));
             var detached=(PersistentGridDevice.Source)PersistentGridDevice.create("source",record.getCompound("State"));
