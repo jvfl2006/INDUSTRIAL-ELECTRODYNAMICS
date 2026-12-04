@@ -102,12 +102,12 @@ public final class PersistentGridRuntime {
         return t;
     }
     private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
-    private static byte[] encode(UUID token,CompoundTag state,boolean detached){
+    static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
         try{var b=new ByteArrayOutputStream();try(var out=new DataOutputStream(b)){NbtIo.write(root,out);}return b.toByteArray();}
         catch(IOException ex){throw new IllegalStateException("encode persistent grid",ex);}
     }
-    private static CompoundTag decode(byte[] bytes){
+    static CompoundTag decode(byte[] bytes){
         try(var in=new DataInputStream(new ByteArrayInputStream(bytes))){var t=NbtIo.read(in);if(t==null||in.available()!=0)throw new IllegalArgumentException("invalid persistent grid payload");return t;}
         catch(IOException ex){throw new IllegalArgumentException("decode persistent grid",ex);}
     }
