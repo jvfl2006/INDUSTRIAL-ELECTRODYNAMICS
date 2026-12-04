@@ -40,6 +40,30 @@ jobs:
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
+      - name: Inspect pinned Power Grid ABI
+        if: always() && github.ref_name == 'build-129-persistent-grid'
+        shell: bash
+        run: |
+          set -e
+          jar=$(python3 - <<'PY'
+          import pathlib, zipfile
+          base=pathlib.Path.home()/'.gradle'/'caches'
+          for p in sorted(base.rglob('*.jar'), key=lambda p: ('mapped_official' not in str(p),len(str(p)))):
+              if not any(s in str(p).lower() for s in ('ewibl','powergrid','power-grid','cbww1upo')): continue
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      if 'org/patryk3211/powergrid/electricity/base/ElectricBehaviour.class' in z.namelist():
+                          print(p);break
+              except (OSError,zipfile.BadZipFile): pass
+          PY
+          )
+          test -n "$jar"
+          echo "Power Grid binary: $jar"
+          prefix=org.patryk3211.powergrid.electricity
+          for class in base.ElectricBehaviour base.ThermalBehaviour WorldNetworks sim.special.TransmissionLinePart wire.BaseWireEntity; do
+            javap -classpath "$jar" -p -s -constants "$prefix.$class"
+          done
+          javap -classpath "$jar" -p -c "$prefix.wire.BaseWireEntity" | sed -n '/private void temperatureUpdate()/,/public boolean isOverheated()/p'
       - name: Verify development packaged JAR
         if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla'
         run: |
