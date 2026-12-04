@@ -15,6 +15,7 @@ minecraft {
             property 'forge.logging.console.level', 'info'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            arg '-mixin.config=industrialelectrodynamics.mixins.json'
             mods {
                 industrialelectrodynamics { source sourceSets.main }
             }
@@ -26,7 +27,10 @@ minecraft {
 repositories {
     mavenCentral()
     maven { url = 'https://maven.createmod.net' }
-    maven { url = 'https://maven.ithundxr.dev/mirror' }
+    maven {
+        url = 'https://maven.ithundxr.dev/mirror'
+        content { excludeGroup 'org.apache.logging.log4j' }
+    }
     maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
     maven {
         url = 'https://api.modrinth.com/maven'

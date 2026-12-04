@@ -25,7 +25,11 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha6-development" ] || [ "$GITHUB_REF_NAME" = "alpha7-tesla" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ]; then
+            # Logical build numbers are explicit in source; Actions run numbers never reset.
+            version="${version}.${GITHUB_RUN_ATTEMPT}"
+            sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
+          elif [ "$GITHUB_REF_NAME" = "alpha6-development" ]; then
             version="${version%-dev.*}-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
           fi
@@ -45,6 +49,10 @@ jobs:
           jar = pathlib.Path('build/libs') / f'industrial-electrodynamics-{version}.jar'
           with zipfile.ZipFile(jar) as z:
               names = set(z.namelist())
+              assert not any('iedlaboratory' in n.lower() or 'remotelab' in n.lower() for n in names), 'Unexpected remote laboratory content'
+              assert not any(b'pfastasvlnyaxfqtsoay.supabase.co' in z.read(n) for n in names if n.endswith(('.class','.json','.toml'))), 'Unexpected remote endpoint'
+              assert 'io/github/jvfl2006/industrialelectrodynamics/mixin/CableRenderDistanceMixin.class' in names
+              assert 'CableRenderDistanceMixin' in z.read('industrialelectrodynamics.mixins.json').decode()
               metadata = z.read('META-INF/mods.toml').decode()
               assert f'version="{version}"' in metadata, metadata
               manifest = z.read('META-INF/MANIFEST.MF').decode()

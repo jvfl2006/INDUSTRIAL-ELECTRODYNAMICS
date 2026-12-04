@@ -6,6 +6,10 @@ No release dates are promised. Prioritize physical correctness, reproducibility,
 
 Freeze a reproducible build, verify installation, collect independent DC/AC, transformer, three-phase, battery, converter and cable results. Triage crashes, numerical conservation errors and world persistence before cosmetic work.
 
+## Current engineering priority — long-distance grid
+
+See [long-distance grid design and acceptance gates](LONG_DISTANCE_GRID.md). Client cable visibility is the first isolated change; persistent component/thermal/protection simulation and optional Distant Horizons integration remain implementation milestones.
+
 ## Next development priorities
 
 - Audit solver measurements, sampling, numerical stability and energy budgets including stored-energy changes.

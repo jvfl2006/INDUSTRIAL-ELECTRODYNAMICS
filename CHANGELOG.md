@@ -1,5 +1,22 @@
 # Changelog
 
+## Alpha 7 — build 128.1 candidate (clean 127.1 baseline)
+
+- Client-only IED cable render-distance override using effective chunk distance and existing geometry-aware bounds; retain upstream hanging cable LOD.
+- Add visibility geometry regression tests and document reproduced long-distance failure and acceptance gates.
+- Persistent unloaded component/thermal/protection simulation, expanded server tracking and Distant Horizons support are not implemented in this candidate.
+- Rebuilt directly on build 127.1; only selected cable visibility and build-system changes carried forward. Client acceptance and CI pending.
+
+## Alpha 7 — development builds 124–127 (pre-alpha reliability audit)
+
+- Lead-acid discharge: remove uncalibrated direct overcurrent/pulse damage; retain physical energy, thermal and chemical accounting and failure criteria.
+- Separate recoverable numerical battery isolation from irreversible physical failure; creative reset after disconnecting all cables.
+- Correct variable-step and offset frequency measurement, uniform trace handling, invalid measurement windows and stale data.
+- Validate source settings and battery commissioning; improve cable initialization and contact cleanup across topology changes.
+- Conservatively debit unresolved converter export reservations, reject invalid charger inputs and preserve distinct unresolved energy counters; improve converter and protection cooling.
+- Add 14 regression tests across builds 125–127, including native Power Grid MNA battery and DM-300 circuits, in addition to build 124 regressions.
+- [CI build 127.1](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207) succeeded, including packaged JAR and asset checks. In-game acceptance remains pending.
+
 ## Alpha 7 — development build 123.1 (DM-300)
 
 - Portable DM-300 clamp multimeter with solver-derived readings, physical probe branches, True RMS and electrical diagnostics.

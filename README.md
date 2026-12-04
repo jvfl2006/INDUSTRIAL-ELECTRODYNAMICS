@@ -8,13 +8,15 @@ IED is an educational laboratory and industrial power-system addon built on Crea
 
 ## Start here — closed alpha
 
-The current test build is **Alpha 7, development build 123.1**, from commit `6cd2ec04ed44`. CI completed successfully; this does not establish physical accuracy or full game compatibility.
+**Current development candidate: Alpha 7, build 128.1**, rebuilt directly from the recommended build 127.1. This is the main development version; installation is pending CI and client validation.
 
-- [Build 123.1 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47227510124) (sign in; download the artifact if available and extract the JAR).
+- [Current build and CI](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/workflows/build.yml?query=branch%3Aalpha7-tesla)
+- [Build 127.1 fallback](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207/artifacts/15785094226)
 - [Installation and first circuit](docs/INSTALLATION.md)
 - [Experimental test protocol](docs/TESTING.md)
+- [Long-distance grid changes and remaining work](docs/LONG_DISTANCE_GRID.md)
 
-**Latest tested CI artifact:** `industrial-electrodynamics-0.5.0-alpha.7-tesla-dev.123.1-47227510124-1`. Open the Actions run, sign in with repository access if required, download the artifact ZIP and extract the JAR. The artifact is retained until March 3, 2027 (unless removed earlier). This is a development build, not a published release.
+Build 128.1 preserves the 127.1 electrical implementation and adds client cable visibility and related tests. It contains no remote testing addon or Supabase integration. Independent graphical validation is pending. Persistent simulation of unloaded electrical components and Distant Horizons compatibility remain future work. Logical build numbers are set in gradle.properties; Actions run numbers are separate.
 
 Use a separate creative test world, keep backups and report the exact JAR version. Do not assume that worlds created in one experimental build can safely be opened in another.
 
@@ -45,7 +47,7 @@ Screenshots and annotated circuit diagrams will be added after the test round; s
 
 ## Build from source
 
-JDK 17, Gradle 8.8 and the pinned dependencies are required. Use the [CI workflow](.github/workflows/build.yml) as the build reference, including electrical audio generation. Run `gradle --no-daemon clean build` after preparing the required assets. CI development versions include the workflow run number and attempt.
+JDK 17, Gradle 8.8 and the pinned dependencies are required. Use the [CI workflow](.github/workflows/build.yml) as the build reference, including electrical audio generation. Run `gradle --no-daemon clean build` after preparing the required assets. CI development versions use the logical build number in gradle.properties and the workflow attempt; artifact names also include the unique workflow run ID.
 
 ## Project status and safety
 
