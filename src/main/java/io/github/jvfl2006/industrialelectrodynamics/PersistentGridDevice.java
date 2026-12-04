@@ -99,14 +99,26 @@ abstract class PersistentGridDevice {
     static final class Source extends PersistentGridDevice {
         final PersistentSourceModel model=new PersistentSourceModel();
         PersistentSourceCoupling wire;
+        private MonitoredResistance earth;
+        final double earthResistance;
         Source(CompoundTag state){
             super(state);var c=saved.getCompound("IEDSource");
+            earthResistance=SourceEarthReference.resistance(!c.contains("EarthReference")||c.getBoolean("EarthReference"),SourceEarthReference.quality(c));
             var s=new SourceSettings(c.getBoolean("Enabled"),number(c,"DC"),number(c,"RMS"),number(c,"Hz"),number(c,"Phase"),number(c,"Resistance"),number(c,"TripAmps"));
             double angle=c.contains("Angle")?number(c,"Angle"):Math.toRadians(s.phaseDegrees());
             model.restore(new PersistentSourceModel.Snapshot(s,c.getBoolean("Tripped"),angle,c.contains("DeliveredJ")?number(c,"DeliveredJ"):0,c.contains("InternalLossJ")?number(c,"InternalLossJ"):0));
         }
-        void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){if(wire!=null)throw new IllegalStateException("duplicate source");wire=new PersistentSourceCoupling(model,a,b);n.addNode(wire);}
-        void unbind(){if(wire!=null){wire.remove();wire=null;}}
+        void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){
+            if(wire!=null||earth!=null)throw new IllegalStateException("duplicate source");
+            try{
+                wire=new PersistentSourceCoupling(model,a,b);n.addNode(wire);
+                earth=new MonitoredResistance(earthResistance,b,null){};n.addWire(earth);
+            }catch(RuntimeException ex){unbind();throw ex;}
+        }
+        void unbind(){
+            if(earth!=null){if(earth.getNetwork()!=null)earth.remove();earth=null;}
+            if(wire!=null){if(wire.getNetwork()!=null)wire.remove();wire=null;}
+        }
         CompoundTag snapshot(){var c=saved.getCompound("IEDSource");var s=model.snapshot();c.putInt("ModelSchema",1);c.putBoolean("Tripped",s.tripped());c.putDouble("Angle",s.angle());c.putDouble("DeliveredJ",s.deliveredJ());c.putDouble("InternalLossJ",s.internalLossJ());saved.put("IEDSource",c);return saved.copy();}
     }
     static final class Resistor extends PersistentGridDevice {
