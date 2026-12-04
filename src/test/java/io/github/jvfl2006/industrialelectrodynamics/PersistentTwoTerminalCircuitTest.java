@@ -129,9 +129,11 @@ final class PersistentTwoTerminalCircuitTest {
             // Late attachment: a generic resistive earth-return load (not a biological model).
             var contact=new Cable(1000,far,null);network.addWire(contact);
             network.warmUp(-1);network.calculate(128);
-            assertTrue(network.isConverged());
-            if(grounded)assertTrue(contact.joules>1,"grounded detached source must supply late earth load");
-            else assertTrue(contact.joules<.001,"floating source must not supply sustained earth load");
+            // Exclude topology-change and warm-up transients from steady-state energy.
+            contact.joules=0;
+            network.calculate(128);assertTrue(network.isConverged());
+            if(grounded)assertTrue(contact.joules>1,"grounded detached source must supply late earth load: "+contact.joules);
+            else assertTrue(contact.joules<.001,"floating source must not supply sustained earth load: "+contact.joules+" J, V="+contact.potentialDifference()+", I="+contact.current()+", source earth R="+source.earthResistance);
             var restored=(PersistentGridDevice.Source)PersistentGridDevice.create("source",source.snapshot());
             assertEquals(source.earthResistance,restored.earthResistance,0);
             contact.remove();source.unbind();assertNull(source.wire);
