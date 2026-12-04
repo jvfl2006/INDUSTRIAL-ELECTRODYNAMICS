@@ -8,22 +8,27 @@ Industrial Electrodynamics (IED) is an educational laboratory and industrial pow
 
 ## Closed-alpha testing — start here
 
+> **Recommended closed-alpha baseline: build 127.1 (pre-remote-laboratory).**
+> [Download build 127.1](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207/artifacts/15785094226) · [Pinned source](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/tree/de491ca1d8254c5f58846d772d519dabb8fe9700) · [Installation guide](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/INSTALLATION.md)
+>
+> Builds 128 onward are internal development/testing builds and are not recommended for ordinary testers at this time. The optional IED Laboratory addon and remote-testing infrastructure are experimental; do not install them for ordinary play. A successful CI run does not constitute a stable public release. Build 127.1 is the recommended pre-laboratory baseline, not a guarantee of bug-free gameplay.
+
 **The current development branch is [alpha7-tesla](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/tree/alpha7-tesla).** This default branch contains an older implementation; it is not the current test source.
 
-The current test build is **Alpha 7, build 127.1**, from commit [de491ca1d825](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/commit/de491ca1d8254c5f58846d772d519dabb8fe9700). CI completed successfully; full independent physical and in-game validation remains pending.
+The recommended pre-laboratory test build is **Alpha 7, build 127.1**, from commit [de491ca1d825](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/commit/de491ca1d8254c5f58846d772d519dabb8fe9700). CI completed successfully; full independent physical and in-game validation remains pending.
 
 | Resource | Purpose |
 | --- | --- |
-| [Build 127.1 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207) | Download the current mod JAR artifact while available |
-| [Installation](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/INSTALLATION.md) | Exact dependencies and setup |
-| [Component guide](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/COMPONENTS.md) | Current equipment and development notes |
-| [Physics reference](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/PHYSICS.md) | Equations, model assumptions and numerical boundaries |
-| [Test protocol](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/TESTING.md) | Reproducible circuits with theoretical references |
-| [Changelog](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/CHANGELOG.md) | Development history |
-| [Roadmap](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/alpha7-tesla/docs/ROADMAP.md) | Planned work |
+| [Build 127.1 — Actions](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207) | Download the recommended pre-laboratory JAR while available |
+| [Installation](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/INSTALLATION.md) | Exact dependencies and setup |
+| [Component guide](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/COMPONENTS.md) | Current equipment and development notes |
+| [Physics reference](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/PHYSICS.md) | Equations, model assumptions and numerical boundaries |
+| [Test protocol](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/TESTING.md) | Reproducible circuits with theoretical references |
+| [Changelog](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/CHANGELOG.md) | Development history |
+| [Roadmap](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/de491ca1d8254c5f58846d772d519dabb8fe9700/docs/ROADMAP.md) | Planned work |
 | [Report an issue](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/issues/new/choose) | Bugs, physical discrepancies and suggestions |
 
-**Latest tested CI artifact:** `industrial-electrodynamics-0.5.0-alpha.7-tesla-dev.127.1-47231612207-1`. Open the Actions run, sign in with repository access if required, download the artifact ZIP and extract the JAR. The artifact is retained until March 3, 2027 (unless removed earlier). This is a development build, not a published release.
+**Recommended baseline artifact:** `industrial-electrodynamics-0.5.0-alpha.7-tesla-dev.127.1-47231612207-1`. Open the Actions run, sign in with repository access if required, download the artifact ZIP and extract the JAR. The artifact is retained until March 3, 2027 (unless removed earlier). This is a development build, not a published release.
 
 The active branch includes programmable AC/DC sources, passive components, block instruments, the portable DM-300 clamp multimeter, transformers, three-phase equipment, power conversion, protection, cable profiles, infrastructure, lead-acid battery construction and charging, and modular Tesla coils with experimental discharge models.
 
