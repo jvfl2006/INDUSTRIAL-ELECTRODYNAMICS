@@ -30,3 +30,5 @@ No force-load tickets, no new remote infrastructure, no change to the stable bra
 - Local Java 17-compatible source-model smoke test passed: 24,000 AC substeps and 649 snapshot handoffs with matching phase/energy, no duplicate energy, RMS, DC overcurrent trip, nonconvergence, invalid and stale callbacks. This is a pure model test, not a live Power Grid or Forge test.
 - ComponentCatalogSavedData supplies an unregistered per-dimension storage adapter with dirty tracking and quarantine for parseable corrupt payloads. A disk read failure outside the codec still needs an explicit guard before runtime activation.
 - Detached solver ownership and terminal handoff are NOT yet implemented. Sources still stop when their chunk unloads. No change in released version or stable branch.
+
+- CI is enabled for the isolated work branch; JAR artifact upload is suppressed there until acceptance gates are satisfied.

@@ -1,7 +1,7 @@
 name: Build Forge addon
 on:
   push:
-    branches: [main, develop, experimental, alpha6-development, alpha7-tesla]
+    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -137,6 +137,7 @@ jobs:
           path: build/reports/tests/test/
           if-no-files-found: ignore
       - name: Upload mod JAR
+        if: github.ref_name != 'build-129-persistent-grid'
         uses: actions/upload-artifact@v4
         with:
           name: industrial-electrodynamics-${{ steps.version.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
