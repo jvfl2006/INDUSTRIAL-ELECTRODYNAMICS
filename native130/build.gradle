@@ -1,0 +1,66 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+group = 'io.github.jvfl2006.industrialelectrodynamics'
+version = '130-native-prototype.1'
+base { archivesName = 'industrial-electrodynamics-native' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            mods { iednative { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+sourceSets.main.java {
+    srcDir '../src/main/java'
+    include 'io/github/jvfl2006/industrialelectrodynamics/nativegrid/**'
+    include 'io/github/jvfl2006/industrialelectrodynamics/physics/CableProfile.java'
+    include 'io/github/jvfl2006/industrialelectrodynamics/physics/SourceSettings.java'
+    include 'io/github/jvfl2006/industrialelectrodynamics/physics/PersistentSourceModel.java'
+    include 'io/github/jvfl2006/industrialelectrodynamics/physics/MeasurementWindow.java'
+}
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.4.28' }
+tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
+tasks.named('jar', Jar) {
+    manifest { attributes('Implementation-Title':'Industrial Electrodynamics Native Grid', 'Implementation-Version':project.version) }
+    finalizedBy 'reobfJar'
+}
+tasks.register('nativeAssets') {
+    def dir=layout.buildDirectory.dir('generated/nativeAssets')
+    outputs.dir(dir)
+    doLast {
+        def root=dir.get().asFile
+        def put={String path, Object value->
+            def f=new File(root,path);f.parentFile.mkdirs();f.text=groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(value))
+        }
+        def names=[source:'Native AC source (240 V)',load:'Native load (100 ohm)',junction:'Native junction']
+        def tex=[source:'iron_block',load:'copper_block',junction:'stone']
+        def lang=[:]
+        names.each { id,name->
+            put("assets/iednative/blockstates/${id}.json",[variants:['':[model:"iednative:block/${id}"]]])
+            def boxes=[[from:[0,0,0],to:[16,16,16],faces:['down','up','north','south','west','east'].collectEntries{[(it):[texture:'#body']] }]]
+            def terminals=id=='junction'?[[6,16,6,10,18,10,'#positive']]:[[10,16,6,14,18,10,'#positive'],[2,16,6,6,18,10,'#negative']]
+            terminals.each { t->
+                boxes.add([from:t[0..2],to:t[3..5],faces:['down','up','north','south','west','east'].collectEntries{[(it):[texture:t[6]]]}])
+            }
+            put("assets/iednative/models/block/${id}.json",[parent:'block/block',textures:[particle:"minecraft:block/${tex[id]}",body:"minecraft:block/${tex[id]}",positive:'minecraft:block/red_concrete',negative:'minecraft:block/blue_concrete'],elements:boxes])
+            put("assets/iednative/models/item/${id}.json",[parent:"iednative:block/${id}"])
+            lang["block.iednative.${id}"]=name
+        }
+        ['ied_copper_2_5','ied_copper_16_insulated','ied_copper_16_bare','ied_copper_70','ied_aluminium_240'].each { id->
+            def texName=id.contains('aluminium')?'iron_ingot':'copper_ingot'
+            put("assets/iednative/models/item/${id}.json",[parent:'minecraft:item/generated',textures:[layer0:"minecraft:item/${texName}"]])
+            lang["item.iednative.${id}"]="Native cable: "+id.replace('ied_','').replace('_',' ')
+        }
+        put('assets/iednative/lang/en_us.json',lang)
+    }
+}
+sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/nativeAssets'))
+tasks.named('processResources') { dependsOn 'nativeAssets' }
