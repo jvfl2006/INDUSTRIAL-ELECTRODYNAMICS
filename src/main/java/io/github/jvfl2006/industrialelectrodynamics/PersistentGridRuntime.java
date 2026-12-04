@@ -32,7 +32,7 @@ public final class PersistentGridRuntime {
     private static final class Record {
         final ComponentCatalog.Id id;final String type;final UUID token;final int terminals;
         CompoundTag state;ComponentCatalog.Lease lease;PersistentGridDevice device;
-        boolean wasDetached,eligible,connected;
+        boolean wasDetached,eligible,connected,fromDisk;
         Record(ComponentCatalog.Id id,String type,UUID token,int terminals,CompoundTag state,boolean detached){
             this.id=id;this.type=type;this.token=token;this.terminals=terminals;this.state=state;wasDetached=detached;eligible=detached;
         }
@@ -51,7 +51,8 @@ public final class PersistentGridRuntime {
                     var t=decode(e.state());
                     if(e.terminals()!=PersistentGridDevice.terminals(e.type())||!t.hasUUID("Token")||!t.contains("State",10))throw new IllegalArgumentException("invalid detached record");
                     var r=new Record(e.id(),e.type(),t.getUUID("Token"),e.terminals(),t.getCompound("State"),t.getBoolean("Detached"));
-                    if(r.wasDetached&&r.verified()&&r.footprint().master()==e.id().position())r.device=PersistentGridDevice.create(r.type,r.state);
+                    r.fromDisk=true;
+                    if(r.verified()&&r.footprint().master()==e.id().position()){r.device=PersistentGridDevice.create(r.type,r.state);r.eligible=true;}
                     records.put(e.id().position(),r);
                 }catch(IllegalArgumentException ex){ /* Invalid record remains on disk but never energizes. */ }
             }
@@ -60,6 +61,7 @@ public final class PersistentGridRuntime {
     private static Dimension dimension(ServerLevel l){return DIMENSIONS.computeIfAbsent(l,Dimension::new);}
     private static String type(ElectricBlockEntity e){
         if(e instanceof ProgrammableSourceEntity)return "source";
+        if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
         if(e instanceof ConverterEntity c)return "converter:"+c.kind().name();
         if(e instanceof ProtectionEntity p)return "protection:"+p.kind().name();
         if(e instanceof GridEntity g&&g.gridKind()!=GridKind.GROUND&&g.gridKind()!=GridKind.MESH&&!g.gridKind().airSwitch)return "grid:"+g.gridKind().name();
@@ -69,19 +71,20 @@ public final class PersistentGridRuntime {
         }
         return null;
     }
-    private static UUID token(ElectricBlockEntity e){if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
+    private static UUID token(ElectricBlockEntity e){if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
     private static CompoundTag capture(ElectricBlockEntity e,CompoundTag previous){
-        var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g)g.writeGridState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
+        var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g)g.writeGridState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
         boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
         if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
             try{verified=f.equals(PersistentGridFootprint.read(previous));}catch(IllegalArgumentException ignored){}
         }
+        if(e instanceof TransformerEntity tr&&tr.modular()&&(tr.coreFootprint()==null||tr.design()==null))verified=false;
         t.put("IEDFootprint",f.write());t.putBoolean("IEDFootprintVerified",verified);
         if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
         return t;
     }
-    private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
+    private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     private static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
         try{var b=new ByteArrayOutputStream();try(var out=new DataOutputStream(b)){NbtIo.write(root,out);}return b.toByteArray();}
@@ -109,10 +112,11 @@ public final class PersistentGridRuntime {
         }
         if(r.lease!=null)return;
         if(r.device!=null){
+            boolean useRemote=r.wasDetached||r.connected;
             r.state=r.device.snapshot();disconnect(l,r);r.device=null;
-            restore(e,r.state);e.setChanged();
+            if(useRemote){restore(e,r.state);e.setChanged();}
         }else if(r.state.getBoolean("IEDStructureInvalidated")){restore(e,r.state);e.setChanged();}
-        r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);save(d,r);
+        r.fromDisk=false;r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);save(d,r);
     }
     public static void pause(ElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
@@ -172,6 +176,7 @@ public final class PersistentGridRuntime {
         if(r.state.contains("IEDDevice",10)){var t=r.state.getCompound("IEDDevice");t.putBoolean("failed",true);t.putDouble("damage",1);}
         if(r.state.contains("IEDBattery",10)){var t=r.state.getCompound("IEDBattery");t.putBoolean("failed",true);t.putBoolean("isolated",true);t.putDouble("damage",1);t.putString("fault","STRUCTURE INVALIDATED");}
         if(r.state.contains("IEDGrid",10)){var t=r.state.getCompound("IEDGrid");t.putBoolean("failed",true);t.putBoolean("tripped",true);t.putBoolean("closed",false);}
+        if(r.state.contains("IEDTransformer",10)){var t=r.state.getCompound("IEDTransformer");t.putBoolean("formed",false);t.remove("IEDFootprint");t.remove("dynamics");t.remove("w");}
         if(r.state.contains("IEDConverter",10)){var t=r.state.getCompound("IEDConverter");t.putBoolean("fault",true);t.putBoolean("enabled",false);t.putBoolean("formed",false);t.putString("faultCode","STRUCTURE INVALIDATED");}
         if(r.state.contains("IEDProtection",10)){var t=r.state.getCompound("IEDProtection");t.putBoolean("requested",false);t.putBoolean("tripped",true);t.putBoolean("cabinetReady",false);t.putString("cause","STRUCTURE INVALIDATED");}
         save(d,r);
@@ -189,7 +194,7 @@ public final class PersistentGridRuntime {
             if(r.connected)continue;
             // A saved detached record with a currently loaded chunk must await block initialization.
             // A normal runtime pause may be in a loaded but non-ticking chunk (nodes already exist).
-            if(l.hasChunkAt(r.pos())&&!graph.globalExternalNodes.containsKey(r.endpoint(0)))continue;
+            if(l.hasChunkAt(r.pos())&&(r.fromDisk||!graph.globalExternalNodes.containsKey(r.endpoint(0))))continue;
             for(int i=0;i<r.terminals;i++)graph.holderOrPlaceholderNode(r.endpoint(i));ready.add(r);
         }
         for(var r:ready){
@@ -200,7 +205,7 @@ public final class PersistentGridRuntime {
             var nodes=new OwnedFloatingNode[r.terminals];
             boolean valid=true;for(int i=0;i<r.terminals;i++){nodes[i]=graph.globalExternalNodes.get(r.endpoint(i));if(nodes[i]==null||nodes[i].getNetwork()!=network){valid=false;break;}}
             if(!valid)continue;
-            r.device.bind(network,nodes);r.connected=true;
+            r.device.bind(network,nodes);r.connected=true;r.wasDetached=true;r.fromDisk=false;
             for(var node:nodes)graph.nodeHolderAdded(node,true);
         }
     }
@@ -211,7 +216,7 @@ public final class PersistentGridRuntime {
             return;
         }
         var d=DIMENSIONS.get(l);if(d==null)return;
-        for(var r:d.records.values())if(r.device!=null&&r.lease==null){
+        for(var r:d.records.values())if(r.device!=null&&r.lease==null&&r.connected){
             r.device.endTick(l.getGameTime());r.state=r.device.snapshot();save(d,r);
             if(r.device instanceof PersistentGridSeriesDevice g&&g.pilotTripped()){
                 var tag=r.state.getCompound("IEDGrid");if(tag.contains("pilotTarget"))remoteTrip(l,BlockPos.of(tag.getLong("pilotTarget")));

@@ -21,7 +21,7 @@ abstract class PersistentGridDevice {
     abstract void unbind();
     void endTick(long tick){}
     abstract CompoundTag snapshot();
-    static int terminals(String type){if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends PersistentGridDevice {
         final ArrayList<INode> internal=new ArrayList<>();
@@ -51,6 +51,14 @@ abstract class PersistentGridDevice {
     static PersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
         if(type.startsWith("grid:"))return new PersistentGridSeriesDevice(GridKind.valueOf(type.substring(5)),state);
+        if(type.startsWith("transformer:"))return new Built(state){
+            final TransformerCircuitModel model=new TransformerCircuitModel();
+            final boolean modular=type.equals("transformer:modular");
+            final TransformerDesign design=transformerDesign(saved,modular);
+            {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
+            void build(CircuitBuilder b){model.build(b,design,!modular);}
+            CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
+        };
         if(type.startsWith("converter:"))return new Built(state){
             final ConverterModel model=new ConverterModel(ConverterKind.valueOf(type.substring(10)));{model.readState(saved);model.formed(true);}
             void build(CircuitBuilder b){model.buildCircuit(b);}
@@ -68,6 +76,15 @@ abstract class PersistentGridDevice {
         if(kind.passive())return new Reactive(kind,state);
         if(kind.battery())return new Battery(kind,state);
         throw new IllegalArgumentException("unsupported detached device "+type);
+    }
+    private static TransformerDesign transformerDesign(CompoundTag state,boolean modular){
+        var n=state.getCompound("IEDTransformer");int p=n.getInt("p"),s=n.getInt("s");
+        if(p<10||s<10||p>(modular?200:800)||s>(modular?200:800))throw new IllegalArgumentException("transformer turns");
+        if(!modular)return TransformerDesign.compact(p,s);
+        if(!n.getBoolean("formed"))throw new IllegalArgumentException("unformed transformer");
+        int w=n.getInt("w"),h=n.getInt("h"),pc=n.getInt("pc"),sc=n.getInt("sc");
+        if(w<3||w>32||h<3||h>32||pc<1||sc<1||pc+sc>2*(h-2))throw new IllegalArgumentException("invalid core");
+        return TransformerDesign.modular(pc*p,sc*s,2*(w+h)-4);
     }
     static double number(CompoundTag t,String k){
         if(!t.contains(k,99)||!Double.isFinite(t.getDouble(k)))throw new IllegalArgumentException("invalid "+k);

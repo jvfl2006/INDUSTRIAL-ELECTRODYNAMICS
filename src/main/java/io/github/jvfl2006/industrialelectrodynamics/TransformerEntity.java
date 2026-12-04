@@ -18,8 +18,10 @@ public final class TransformerEntity extends ElectricBlockEntity {
     private String diagnosis="No adjacent magnetic core";
     private boolean pendingReload;
     private int primarySetting,secondarySetting,age;
-    private volatile SignalSampler.Snapshot primaryReading,secondaryReading;
-    private volatile double magEnergy;
+    private TransformerCircuitModel model;private UUID gridToken;private PersistentGridFootprint coreFootprint;
+    private synchronized TransformerCircuitModel circuit(){if(model==null)model=new TransformerCircuitModel();return model;}
+    UUID persistentGridToken(){if(gridToken==null)gridToken=UUID.randomUUID();return gridToken;}
+    PersistentGridFootprint coreFootprint(){return coreFootprint;}
     public TransformerEntity(BlockPos p,BlockState s){super(LabRegistry.TRANSFORMER_ENTITY.get(),p,s);}
     boolean modular(){return ((TransformerBlock)getBlockState().getBlock()).modular;}
     int primarySetting(){return primarySetting>0?primarySetting:modular()?100:200;}
@@ -31,22 +33,25 @@ public final class TransformerEntity extends ElectricBlockEntity {
     boolean wired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(s->!s.isEmpty());}
     public void configure(double p,double s){
         int limit=modular()?200:800;
-        if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>limit||s>limit||wired()||magEnergy>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
+        if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>limit||s>limit||wired()||circuit().magEnergy>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
         primarySetting=(int)p;secondarySetting=(int)s;rebuild();setChanged();
     }
-    private void rebuild(){primaryReading=null;secondaryReading=null;magEnergy=0;if(getElectricBehaviour()!=null)getElectricBehaviour().rebuildCircuit(false);}
+    private void rebuild(){circuit().clear();rebuildSaved();}
+    private void rebuildSaved(){if(getElectricBehaviour()!=null)getElectricBehaviour().rebuildCircuit(false);}
     @Override public boolean isNoisy(){return false;}
     @Override public void tick(){
         super.tick();
         if(level==null||level.isClientSide)return;
-        if(pendingReload){pendingReload=false;if(!modular()){rebuild();return;}}
+        if(pendingReload){pendingReload=false;if(!modular()||formed!=null)rebuildSaved();}
+        PersistentGridRuntime.checkpointLoaded(this);
         if(!modular())return;
         if(++age%10==0){
+            if(formed!=null&&coreFootprint!=null&&coreFootprint.verify(level)==PersistentGridFootprint.Status.UNLOADED)return;
             Layout next=scan();
             // Restore a saved, unchanged structure after validating its loaded blocks.
             // Newly changed structures may form only with all cables detached.
             if(formed==null&&next!=null&&Objects.equals(savedLayout,next)){
-                formed=next;savedLayout=null;rebuild();setChanged();
+                formed=next;savedLayout=null;rebuildSaved();setChanged();
             }else if(!Objects.equals(formed,next)){
                 if(formed!=null||!wired()){
                     formed=wired()?null:next;savedLayout=null;rebuild();setChanged();
@@ -93,51 +98,35 @@ public final class TransformerEntity extends ElectricBlockEntity {
             if(u!=0&&u!=w-1&&y!=0&&y!=h-1)return fail("Core not on rectangle perimeter",p);
         }
         if(pc==0||sc==0)return fail("Missing primary or secondary winding",start);
+        var checked=new HashSet<BlockPos>(ring);for(var q:ring)for(var dir:Direction.values())checked.add(q.relative(dir));for(var dir:Direction.values())checked.add(worldPosition.relative(dir));checked.remove(worldPosition);
+        var cells=new ArrayList<PersistentGridFootprint.Cell>();cells.add(PersistentGridFootprint.Cell.expected(worldPosition,getBlockState().getBlock(),null,-1,-1));
+        var ordered=new ArrayList<>(checked);ordered.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:ordered){var st=state(q);if(st==null)return fail("Chunk not loaded",q);cells.add(PersistentGridFootprint.Cell.expected(q,st.getBlock(),null,-1,-1));}
+        coreFootprint=new PersistentGridFootprint(cells);
         diagnosis="Closed magnetic path / "+ring.size()+" segments";
         return new Layout(w,h,pc,sc,ring.size());
     }
-    @Override public void buildCircuit(CircuitBuilder b){
-        b.setTerminalCount(4);var d=design();if(d==null)return;
-        var p1=b.terminalNode(0);var p2=b.terminalNode(1);var s1=b.terminalNode(2);var s2=b.terminalNode(3);
-        var pi=b.addInternalNode();var si=b.addInternalNode();
-        b.add(new Port(d.primaryLeakage(),d.primaryR(),p1,pi,p1,p2,true));
-        b.add(new Port(d.secondaryLeakage(),d.secondaryR(),s1,si,s1,s2,false));
-        // A finite magnetizing branch makes steady DC transformation vanish in the linear limit.
-        b.add(new TrapezoidalReactiveWire(Kind.INDUCTOR,d.magnetizing(),.001,State.ZERO,pi,p2,!modular()){
-            @Override protected void onSolved(double v,double i,double dt,State s){magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),s);}
-        });
-        // Power Grid's passive MNA transformer coupling transfers load current to the primary.
-        b.couple((float)d.ratio(),.001f,pi,p2,si,s2);
-    }
-    private final class Port extends TrapezoidalReactiveWire {
-        private final IElectricNode pos,neg;private final boolean primary;
-        private SignalSampler sampler=new SignalSampler();
-        Port(double l,double r,IElectricNode a,IElectricNode b,IElectricNode pos,IElectricNode neg,boolean primary){
-            super(Kind.INDUCTOR,l,r,State.ZERO,a,b,!TransformerEntity.this.modular());this.pos=pos;this.neg=neg;this.primary=primary;
-        }
-        @Override protected void onSolved(double v,double i,double dt,State s){
-            double oriented=getNode1()==pos?i:-i;
-            var snap=sampler.add(pos.getVoltage()-neg.getVoltage(),primary?oriented:-oriented,dt);
-            if(snap!=null){if(primary)primaryReading=snap;else secondaryReading=snap;}
-        }
-        @Override protected void onInvalid(){sampler=new SignalSampler();if(primary)primaryReading=null;else secondaryReading=null;}
-    }
+    @Override public void buildCircuit(CircuitBuilder b){circuit().build(b,design(),!modular());}
     @Override protected void read(CompoundTag t,boolean client){
-        super.read(t,client);var tag=t.getCompound("IEDTransformer");int p=tag.getInt("p"),s=tag.getInt("s"),max=modular()?200:800;
+        super.read(t,client);if(t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");readTransformerState(t,client);
+    }
+    void readTransformerState(CompoundTag t,boolean client){var tag=t.getCompound("IEDTransformer");int p=tag.getInt("p"),s=tag.getInt("s"),max=modular()?200:800;
         if(p>=10&&p<=max)primarySetting=p;if(s>=10&&s<=max)secondarySetting=s;
         if(!client){
-            pendingReload=true;
+            pendingReload=true;circuit().read(tag.getCompound("dynamics"));formed=null;savedLayout=null;coreFootprint=null;
             if(modular()&&tag.contains("w")){
                 int w=tag.getInt("w"),h=tag.getInt("h"),pc=tag.getInt("pc"),sc=tag.getInt("sc");
                 if(w>=3&&w<=32&&h>=3&&h<=32&&pc>=1&&sc>=1&&pc<=2*(h-2)&&sc<=2*(h-2)&&pc+sc<=2*(h-2))
                     savedLayout=new Layout(w,h,pc,sc,2*(w+h)-4);
+                if(savedLayout!=null&&PersistentGridRuntime.enabled()&&tag.contains("IEDFootprint",9)){try{coreFootprint=PersistentGridFootprint.read(tag);if(coreFootprint.master()==worldPosition.asLong()&&level!=null&&coreFootprint.verify(level)!=PersistentGridFootprint.Status.BROKEN)formed=savedLayout;}catch(IllegalArgumentException ignored){}}
             }
         }
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);var tag=new CompoundTag();tag.putInt("p",primarySetting());tag.putInt("s",secondarySetting());Layout f=formed!=null?formed:savedLayout;
+        super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());writeTransformerState(t);
+    }
+    void writeTransformerState(CompoundTag t){var tag=new CompoundTag();tag.putInt("p",primarySetting());tag.putInt("s",secondarySetting());Layout f=formed!=null?formed:savedLayout;
         if(f!=null){tag.putInt("w",f.width);tag.putInt("h",f.height);tag.putInt("pc",f.primary);tag.putInt("sc",f.secondary);}
-        t.put("IEDTransformer",tag);
+        tag.putBoolean("formed",design()!=null);tag.put("dynamics",circuit().state());if(coreFootprint!=null)tag.put("IEDFootprint",coreFootprint.write());t.put("IEDTransformer",tag);
     }
     private static void reading(CompoundTag t,String k,SignalSampler.Snapshot s){
         if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
@@ -148,6 +137,6 @@ public final class TransformerEntity extends ElectricBlockEntity {
         if(f!=null){t.putInt("width",f.width);t.putInt("height",f.height);t.putInt("pc",f.primary);t.putInt("sc",f.secondary);}
         var d=design();t.putBoolean("formed",d!=null);
         if(d!=null){t.putInt("np",d.primaryTurns());t.putInt("ns",d.secondaryTurns());t.putDouble("area",d.area());t.putDouble("lm",d.magnetizing());t.putDouble("rp",d.primaryR());t.putDouble("rs",d.secondaryR());}
-        t.putDouble("energy",magEnergy);reading(t,"p",primaryReading);reading(t,"s",secondaryReading);return t;
+        t.putDouble("energy",circuit().magEnergy);reading(t,"p",circuit().primaryReading);reading(t,"s",circuit().secondaryReading);return t;
     }
 }
