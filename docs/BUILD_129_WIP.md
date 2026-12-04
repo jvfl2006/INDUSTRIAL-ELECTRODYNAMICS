@@ -85,3 +85,13 @@ Implemented the opt-in runtime path (-Died.persistentGrid=true): hooks around Po
 3. Verify CA and CC at 2 km first, then 10 and 50 km. Test separate poles/conductors and use suitable in-game load and cable parameters. Do not infer performance from a mathematically equivalent pi section alone.
 4. Test charge/discharge, capacitor voltage, inductor current, transformer windings, rectifier/inverter buffer and trips, fuses and breakers. Destroy one loaded section of a remote multiblock. Confirm no phantom supply or duplicate terminal ownership after reload.
 5. Save, close and reopen while endpoints are unloaded. Repeat detach/attach several times, log server tick performance and report errors. Revert to backup if the graph becomes inconsistent.
+
+## Build 129.1 preview — world reopen correction
+
+World acceptance of 129 preview: with the JVM property actually set, the 1.75 km line recovered 240 V after a short interruption when force-loading was removed. Reopening the world at the far end produced 0 V until the source chunk was force-loaded again. The original cable culling correction also failed the visual acceptance test.
+
+- Persistent grid now defaults to enabled; no launcher argument is required. An emergency compatibility override remains `-Died.persistentGrid=false`.
+- Catalogue initialization precedes the native saved transmission-part read. Restore all eligible remote branch nodes before tracing, use the native node-based connection overload and replay native line discovery during the initial ticks. A verified paused holder in a loaded but non-ticking chunk may restore without competing with an active loaded circuit. Log catalogue counts, rejected records and restored remote devices for diagnosis.
+- Cable visibility is decided at the client entity render dispatcher, for installed native Power Grid and IED cable entities, with chunk-distance and frustum checks. It does not synthesize unloaded entities or change server entity tracking.
+- Added a solver/NBT restart regression test. This does not simulate Forge world lifecycle, actual wire entity persistence or server tracking. CI and in-world acceptance remain required.
+- No forced chunks, no remote laboratory integration, no stable release. Test on a backup. At the far end, save and reopen without visiting the source; check voltage, current and power across a load, then repeat with a complete JVM restart. Observe whether the momentary measurement drop persists. Test entity distance independently of chunk render distance.
