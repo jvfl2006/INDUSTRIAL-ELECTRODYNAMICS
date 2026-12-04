@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ]; then
             # Logical build numbers are explicit in source; Actions run numbers never reset.
             version="${version}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
@@ -65,7 +65,7 @@ jobs:
           done
           javap -classpath "$jar" -p -c "$prefix.wire.BaseWireEntity" | sed -n '/private void temperatureUpdate()/,/public boolean isOverheated()/p'
       - name: Verify development packaged JAR
-        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla'
+        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
@@ -161,7 +161,6 @@ jobs:
           path: build/reports/tests/test/
           if-no-files-found: ignore
       - name: Upload mod JAR
-        if: github.ref_name != 'build-129-persistent-grid'
         uses: actions/upload-artifact@v4
         with:
           name: industrial-electrodynamics-${{ steps.version.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}

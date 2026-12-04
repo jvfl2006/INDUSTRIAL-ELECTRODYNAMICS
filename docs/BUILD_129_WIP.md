@@ -69,3 +69,19 @@ Implemented the opt-in runtime path (-Died.persistentGrid=true): hooks around Po
 - Native multi-terminal detached adapters cover busbars, anchors, suspension/post insulators, terminals, junctions, enclosed breakers, relay/pilot, CT/PT and surge arresters. Pilot trips can target another detached breaker. No entity or world access in the detached solver.
 - Ground rods, earth mesh, moving air switches, world contact paths and adjacency-only metal links remain excluded from detached adapters. Remote corona uses the last verified weather; physical visual effects are not emitted into unloaded chunks. Runtime world/graph acceptance is not established.
 - Added fuse and breaker continuity regression tests.
+
+
+## Eighth increment: 129 experimental preview
+
+- Converter and protection models are shared between loaded and detached instances. Inverter phase, startup, current protection, DC-link reserve, thermal state and losses are saved; protection integrates thermal and delayed trip history. Compact and verified modular transformer models retain all three winding-branch histories. Three-phase source, pi line, star/delta boards and breaker adapters retain source phase, reactive state and pole stress/arc history. Battery tick bookkeeping is preserved. Verified snapshots may resume in unloaded chunks after a server restart; loaded chunks wait for ownership reconciliation.
+- The native 2/10/50 km AC/DC branch-rebinding tests passed before these additions; build 150 also passed after converter, protection and transformer integration. The full current preview must pass CI to upload a JAR.
+- Preview only: opt in with JVM argument `-Died.persistentGrid=true` on the server JVM (including the Minecraft JVM for single-player). Use a copy of the world, never the only copy. Do not force-load any chunks in the test. The stable 128.1 branch is unchanged.
+- Known limits: real-world chunk lifecycle and mixin application have not been tested here; no benchmark at 50 km of actual installed segments; cable heating currently uses native instantaneous samples, not integrated substep RMS; ground rods, mesh, air switches, adjacency-only metal links and other unsupported equipment are excluded from remote simulation. Visual/physical effects occur only when the chunk is present. Modular core verification is deliberately conservative; changing an inspected neighboring block can invalidate the remote core. Crash-consistent checkpoints and scalability need testing. Do not call this a stable build or claim all acceptance gates passed.
+
+## First world acceptance
+
+1. Back up the world; install the preview JAR instead of 128.1, not alongside it, with matching dependencies and the JVM switch. Start with a fresh test circuit.
+2. Record voltage, current, frequency, source trip/energy, resistor temperature and battery SOC while loaded. Then leave the source, intermediate cables and load chunks separately, with no `/forceload`. Return and compare state.
+3. Verify CA and CC at 2 km first, then 10 and 50 km. Test separate poles/conductors and use suitable in-game load and cable parameters. Do not infer performance from a mathematically equivalent pi section alone.
+4. Test charge/discharge, capacitor voltage, inductor current, transformer windings, rectifier/inverter buffer and trips, fuses and breakers. Destroy one loaded section of a remote multiblock. Confirm no phantom supply or duplicate terminal ownership after reload.
+5. Save, close and reopen while endpoints are unloaded. Repeat detach/attach several times, log server tick performance and report errors. Revert to backup if the graph becomes inconsistent.
