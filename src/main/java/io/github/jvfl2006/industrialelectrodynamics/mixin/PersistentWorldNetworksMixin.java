@@ -56,7 +56,7 @@ public abstract class PersistentWorldNetworksMixin {
             com.mojang.logging.LogUtils.getLogger().info("IED startup saved lines: anchors={}, visited={}, attempted={}, resolved={}, deferred={}",
                 anchors.size(),result.visited(),result.attempted(),result.resolved(),result.deferred());
     }
-    @Invoker("makeTransmissionLine")
+    @Invoker(value="makeTransmissionLine",remap=false)
     protected abstract boolean ied$makeSavedLine(TransmissionLinePart part);
     @Inject(method="nodeHolderUnloaded",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$preserveDetachedEnd(OwnedFloatingNode node,CallbackInfo ci){
