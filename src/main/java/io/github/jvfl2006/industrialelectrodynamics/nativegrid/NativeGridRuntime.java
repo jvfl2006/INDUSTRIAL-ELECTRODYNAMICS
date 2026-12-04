@@ -1,6 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics.nativegrid;
 
-import io.github.jvfl2006.industrialelectrodynamics.IndustrialElectrodynamics;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,7 @@ import java.util.Comparator;
 import java.util.Locale;
 
 /** Isolated in-world acceptance path; does not touch the legacy equipment or cable graph. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+@Mod.EventBusSubscriber(modid=NativeGridMod.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeGridRuntime {
     private NativeGridRuntime(){}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
