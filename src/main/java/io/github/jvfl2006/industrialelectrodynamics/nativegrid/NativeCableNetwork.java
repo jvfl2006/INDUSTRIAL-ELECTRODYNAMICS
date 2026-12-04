@@ -1,6 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics.nativegrid;
 
-import io.github.jvfl2006.industrialelectrodynamics.IndustrialElectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +17,7 @@ public final class NativeCableNetwork {
     private static final int MAX=8192;
     private static final String VERSION="1";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"native_cables"),()->VERSION,VERSION::equals,VERSION::equals);
+        new ResourceLocation(NativeGridMod.MOD_ID,"native_cables"),()->VERSION,VERSION::equals,VERSION::equals);
     private record Sent(Frame frame,long tick){}
     // ServerPlayer identity is scoped to its connection; weak keys release disconnected players.
     private static final Map<ServerPlayer,Sent> SENT=new WeakHashMap<>();
