@@ -32,7 +32,7 @@ public abstract class IndustrialCableMixin implements CableThermalView {
         int limit=ThermalBehaviour.OVERHEAT_TICKS;
         int ticks=Math.max(0,Math.min(limit,cable.getEntityData().get(OVERHEAT_TICKS)));
         return new RemoteCableThermal.State(p,IndustrialCableRuntime.length(cable,p),cable.getTemperature(),thermalMass,dissipationFactor,
-            ThermalBehaviour.BASE_TEMPERATURE,overheatTemperature,ticks,limit,IndustrialCableRuntime.failed(cable),cable.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED)||ticks>=limit);
+            ThermalBehaviour.STANDARD_TEMPERATURE,overheatTemperature,ticks,limit,IndustrialCableRuntime.failed(cable),cable.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED)||ticks>=limit);
     }
     @Override public void ied$restoreThermal(RemoteCableThermal.State state){
         var cable=(BaseWireEntity)(Object)this;

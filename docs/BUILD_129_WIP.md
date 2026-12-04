@@ -54,3 +54,5 @@ Implemented the opt-in runtime path (-Died.persistentGrid=true): hooks around Po
 - A conductor that fails remotely is represented by the same high-impedance convention (1 Gohm) until the physical entity returns, when it is removed. Insulation failure transfers back to the physical entity. This is experimental and needs world testing, including rebuild and entity destruction.
 - Uses native instantaneous current samples, matching the existing loaded thermal tick; an accurate AC RMS/energy integration per optimized line is still a separate issue. Existing installed cables only acquire metadata when seen/saved with the feature enabled. No upstream wire other than IED cable profiles is modified.
 - Added a pure thermal regression test; CI/runtime mixin verification remains necessary.
+
+- Pinned binary ABI audit confirmed the native field names and 22 C STANDARD_TEMPERATURE (not the newer upstream BASE_TEMPERATURE). Corrected the mismatch.
