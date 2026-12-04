@@ -48,7 +48,7 @@ public final class PersistentGridRuntime {
     }
     private static final class Dimension {
         final ComponentCatalogSavedData data;final Map<Long,Record> records=new HashMap<>();
-        boolean replayPending=true; int replayPass; long nextReplay;
+        boolean replayPending=true,replayDue; int replayPass; long nextReplay;
         Dimension(ServerLevel level){
             data=ComponentCatalogSavedData.open(level);
             if(data.quarantined()){LOG.error("IED persistent grid catalogue quarantined in {}",level.dimension().location());return;}
@@ -202,7 +202,7 @@ public final class PersistentGridRuntime {
     /** Runs before Power Grid's native topology discovery / solve. */
     public static void beforeSolve(WorldNetworks graph){
         if(!ENABLED||!(graph.world instanceof ServerLevel l)||!l.getServer().isSameThread())return;
-        var d=dimension(l);if(d.data.quarantined())return;
+        var d=dimension(l);d.replayDue=false;if(d.data.quarantined())return;
         // Restore all placeholders before tracing any line. Disk snapshots in loaded chunks
         // wait for their block view; verified snapshots in unloaded chunks may resume.
         var ready=new ArrayList<Record>();
@@ -246,10 +246,26 @@ public final class PersistentGridRuntime {
         // Native chunk/entity initialization can straddle the first ticks. Re-run native
         // line discovery over restored holders on a bounded startup schedule, never force-load.
         if(d.replayPending&&l.getGameTime()>=d.nextReplay){
+            d.replayDue=true;
             for(var r:d.records.values())if(r.connected&&r.lease==null)resolve(graph,r);
-            if(++d.replayPass>=4){d.replayPending=false;LOG.info("IED grid startup replay complete: {} remote devices connected",d.records.values().stream().filter(r->r.connected).count());}
+            if(++d.replayPass>=8){d.replayPending=false;LOG.info("IED grid startup replay complete: {} remote devices connected",d.records.values().stream().filter(r->r.connected).count());}
             else d.nextReplay=l.getGameTime()+20L;
         }
+    }
+    /** Consume one startup replay window after all eligible device branches have been bound. */
+    public static Set<IWireEndpoint> startupReplayAnchors(WorldNetworks graph){
+        if(!ENABLED||!(graph.world instanceof ServerLevel l)||!l.getServer().isSameThread())return Set.of();
+        var d=DIMENSIONS.get(l);
+        if(d==null||!d.replayDue||d.data.quarantined())return Set.of();
+        d.replayDue=false;
+        var anchors=new HashSet<IWireEndpoint>();
+        for(var r:d.records.values())if(r.connected&&r.lease==null&&r.eligible){
+            for(int i=0;i<r.terminals;i++){
+                var ep=r.endpoint(i);var node=graph.globalExternalNodes.get(ep);
+                if(node!=null&&node.getNetwork()!=null)anchors.add(ep);
+            }
+        }
+        return anchors;
     }
     private static void resolve(WorldNetworks graph,Record r){
         for(int i=0;i<r.terminals;i++){
