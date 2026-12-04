@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics.mixin;
 import io.github.jvfl2006.industrialelectrodynamics.PersistentGridRuntime;
 import net.minecraft.world.level.Level;
+import net.minecraft.nbt.CompoundTag;
 import org.patryk3211.powergrid.electricity.WorldNetworks;
 import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
 import org.patryk3211.powergrid.electricity.wire.IWireEndpoint;
@@ -24,6 +25,10 @@ public abstract class PersistentWorldNetworksMixin {
         for(var part:lineParts.values())if(part.owner==null&&part instanceof PersistentCablePart p)p.ied$thermalTick(enabled);
         if(!lineParts.isEmpty())((WorldNetworks)(Object)this).setDirty();
     }
+    @Inject(method="readNbt",at=@At("HEAD"),remap=false)
+    private void ied$beforeGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.beforeGraphRead((WorldNetworks)(Object)this);}
+    @Inject(method="readNbt",at=@At("RETURN"),remap=false)
+    private void ied$afterGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.afterGraphRead((WorldNetworks)(Object)this);}
     @Inject(method="preTick",at=@At("HEAD"),remap=false)
     private void ied$beforeSolve(CallbackInfo ci){PersistentGridRuntime.beforeSolve((WorldNetworks)(Object)this);}
     @Inject(method="nodeHolderUnloaded",at=@At("HEAD"),cancellable=true,remap=false)
