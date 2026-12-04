@@ -32,3 +32,11 @@ No force-load tickets, no new remote infrastructure, no change to the stable bra
 - Detached solver ownership and terminal handoff are NOT yet implemented. Sources still stop when their chunk unloads. No change in released version or stable branch.
 
 - CI is enabled for the isolated work branch; JAR artifact upload is suppressed there until acceptance gates are satisfied.
+
+
+## Third increment: resistive load ownership
+
+- Extracted the resistive load thermal state and measurement sampler into PersistentResistorModel, with the existing ResistorPhysics unchanged. Native solver branch no longer references the block entity.
+- Loaded resistor configuration, thermal simulation, and panel measurements now use this same model. World-only visuals/particles remain on the block entity. Existing NBT fields remain readable; added partial-tick solver time to avoid counting cooling twice.
+- Local Java 17-compatible smoke test passed: 8,000 powered solver-model steps, 200 idle ticks, 62 partial-tick state handoffs, duplicate callback rejection, comparison to original thermal trajectory and permanent failure. No real chunk unload or MNA integration is tested by this smoke test.
+- The graph attachment and detached tick scheduler are still missing; these changes do not yet permit remote power or temperature evolution in unloaded chunks.

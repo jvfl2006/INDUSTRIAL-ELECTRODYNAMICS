@@ -8,6 +8,7 @@ import io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
+import io.github.jvfl2006.industrialelectrodynamics.physics.PersistentResistorModel;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.particles.ParticleTypes;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion;
@@ -33,7 +34,11 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     private State savedHistory(){return ReactiveCompanion.initialState(history);}
     private volatile boolean dirty;
     // No initializer: the electric superclass may construct the branch before subclass fields initialize.
-    private volatile ResistorPhysics.State resistorHeat;
+    private PersistentResistorModel resistorModel;
+    synchronized PersistentResistorModel resistorModel() {
+        if (resistorModel==null) resistorModel=new PersistentResistorModel(kind().resistor);
+        return resistorModel;
+    }
     // Atomic pair: chemistry and saved state always belong to the same pack.
     record BatteryReading(double voltage,double discharge,double dt){}
     private volatile BatteryPortWire.Pack batteryPack;
@@ -157,15 +162,14 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     private double solvedSeconds;
     private int idleTicks,resistorTicks;
-    private ResistorPhysics.State heat(){var s=resistorHeat;return s==null?ResistorPhysics.State.COLD:s;}
+    private ResistorPhysics.State heat(){return resistorModel().heat();}
     LabKind deviceKind(){return kind();}
     public LabDeviceEntity(BlockPos pos,BlockState state){super(LabRegistry.DEVICE_ENTITY.get(),pos,state);}
     private LabKind kind(){return ((LabDeviceBlock)getBlockState().getBlock()).kind;}
-    private Settings settings(){var s=config;return s!=null?s:new Settings(kind().defaultValue,kind().defaultResistance);}
+    private Settings settings(){if(kind().resistive())return new Settings(0,resistorModel().baseOhms());var s=config;return s!=null?s:new Settings(kind().defaultValue,kind().defaultResistance);}
     public void configure(double value,double resistance){
         if(kind().resistive()){
-            if(heat().failed()||!kind().resistor.valid(resistance))throw new IllegalArgumentException("Invalid resistance or permanently failed resistor");
-            config=new Settings(0,resistance);snapshot=null;setChanged();return;
+            resistorModel().configure(resistance);snapshot=null;setChanged();return;
         }
         if(!kind().passive()||!Double.isFinite(value)||!Double.isFinite(resistance)
                 ||value<1e-6||value>10||resistance<0.001||resistance>1000)throw new IllegalArgumentException("Invalid component settings");
@@ -175,7 +179,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public void buildCircuit(CircuitBuilder b){
         b.setTerminalCount(2);var a=b.terminalNode(0);var z=b.terminalNode(1);var s=settings();
         if(kind().battery()){b.add(new BatteryPortWire(this,a,z));return;}
-        if(kind().resistive()){b.add(new ResistorBranch(s.resistance(),a,z));return;}
+        if(kind().resistive()){b.add(new PersistentResistorBranch(resistorModel(),a,z));return;}
         switch(kind()){
             case CAPACITOR -> {reactiveWire=new Reactive(Kind.CAPACITOR,s,a,z);b.add(reactiveWire);}
             case REACTOR -> {reactiveWire=new Reactive(Kind.INDUCTOR,s,a,z);b.add(reactiveWire);}
@@ -189,12 +193,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(level instanceof ServerLevel&&lastSampleTick!=Long.MIN_VALUE&&level.getGameTime()-lastSampleTick>5)snapshot=null;
         if(kind().battery()){if(level instanceof ServerLevel server)batteryTick(server);return;}
         if(!kind().resistive()||!(level instanceof ServerLevel server))return;
-        ResistorPhysics.State state;boolean idle;
-        synchronized(this){
-            double elapsed=solvedSeconds;solvedSeconds=0;idle=elapsed<=0;
-            resistorHeat=ResistorPhysics.advance(kind().resistor,heat(),0,0,Math.max(0,.05-elapsed));state=heat();
-        }
-        if(idle){if(++idleTicks>=5)snapshot=null;}else idleTicks=0;
+        var model=resistorModel();model.endTick(server.getGameTime());
+        var state=model.heat();
         var bs=getBlockState();boolean hot=state.celsius()>=525;
         if(bs.getValue(ResistorBlock.HOT)!=hot||bs.getValue(ResistorBlock.FAILED)!=state.failed()){
             server.setBlock(worldPosition,bs.setValue(ResistorBlock.HOT,hot).setValue(ResistorBlock.FAILED,state.failed()),3);setChanged();
@@ -209,20 +209,6 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         var bs=getBlockState();var l=LargeEquipmentAssembly.layout(bs);
         if(l==null)return super.getRenderBoundingBox();
         return new net.minecraft.world.phys.AABB(worldPosition).minmax(new net.minecraft.world.phys.AABB(l.cell(worldPosition,bs.getValue(ResistorBlock.HORIZONTAL_FACING),l.cells()-1))).inflate(1);
-    }
-    private final class ResistorBranch extends MonitoredResistance implements IOuterHook {
-        final SignalSampler sampler=new SignalSampler(true);
-        ResistorBranch(double r,IElectricNode a,IElectricNode b){super(r,a,b);}
-        @Override public void preSolve(){double r=ResistorPhysics.resistance(kind().resistor,settings().resistance(),heat());if(r!=getResistance())setResistance(r);}
-        @Override public void postUpperSolve(){
-            if(getNetwork()==null||!isConverged()){sampler.reset();snapshot=null;return;}
-            double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime();
-            if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return;
-            synchronized(LabDeviceEntity.this){
-                resistorHeat=ResistorPhysics.advance(kind().resistor,heat(),v,i,dt);solvedSeconds+=dt;
-            }
-            sample(sampler,v,i,dt);
-        }
     }
     @Override protected void read(CompoundTag t,boolean clientPacket){
         super.read(t,clientPacket);
@@ -255,8 +241,11 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         if(t.contains("IEDDevice")){
             var n=t.getCompound("IEDDevice");double v=n.getDouble("value"),r=n.getDouble("resistance");
             if(kind().resistive()){
-                if(kind().resistor.valid(r))config=new Settings(0,r);
-                if(n.contains("temperature"))resistorHeat=ResistorPhysics.restore(n.getDouble("temperature"),n.getDouble("dissipated"),n.getDouble("damage"),n.getBoolean("failed"),kind().resistor);
+                var p=kind().resistor; var model=resistorModel();
+                double base=p.valid(r)?r:p.defaultOhms();
+                var state=n.contains("temperature")?ResistorPhysics.restore(n.getDouble("temperature"),n.getDouble("dissipated"),n.getDouble("damage"),n.getBoolean("failed"),p):ResistorPhysics.State.COLD;
+                double elapsed=n.getDouble("resistorSolvedSeconds");if(!Double.isFinite(elapsed)||elapsed<0||elapsed>.1)elapsed=0;
+                model.restore(new PersistentResistorModel.Snapshot(base,state,elapsed));
             }
             if(kind().passive()&&Double.isFinite(v)&&v>=1e-6&&v<=10&&Double.isFinite(r)&&r>=0.001&&r<=1000)config=new Settings(v,r);
             double e=n.getDouble("stored");e=Double.isFinite(e)?e:0;
@@ -280,7 +269,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         var s=settings();var n=new CompoundTag();
         var h=savedHistory();
         n.putDouble("value",s.value());n.putDouble("resistance",s.resistance());
-        if(kind().resistive()){var state=heat();n.putDouble("temperature",state.celsius());n.putDouble("dissipated",state.energy());n.putDouble("damage",state.damage());n.putBoolean("failed",state.failed());}
+        if(kind().resistive()){var saved=resistorModel().snapshot();var state=saved.heat();n.putDouble("resistance",saved.baseOhms());n.putDouble("temperature",state.celsius());n.putDouble("dissipated",state.energy());n.putDouble("damage",state.damage());n.putBoolean("failed",state.failed());n.putDouble("resistorSolvedSeconds",saved.solvedSeconds());}
         n.putDouble("stored",kind()==LabKind.REACTOR?h.current():h.voltage());
         n.putDouble("reactiveVoltage",h.voltage());n.putDouble("reactiveCurrent",h.current());t.put("IEDDevice",n);
     }
@@ -291,7 +280,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         var h=savedHistory();
         t.putDouble("stored",k==LabKind.REACTOR?h.current():h.voltage());
         if(k.passive())t.putDouble("energy",ReactiveCompanion.energy(k==LabKind.REACTOR?Kind.INDUCTOR:Kind.CAPACITOR,s.value(),h));
-        var m=snapshot;
+        var m=k.resistive()?resistorModel().reading():snapshot;
         t.putString("state",m==null?"PENDING":"ON");
         if(k.resistive()){
             var p=k.resistor;var state=heat();
