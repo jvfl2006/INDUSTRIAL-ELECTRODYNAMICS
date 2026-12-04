@@ -21,7 +21,7 @@ abstract class PersistentGridDevice {
     abstract void unbind();
     void endTick(long tick){}
     abstract CompoundTag snapshot();
-    static int terminals(String type){return 2;}
+    static int terminals(String type){if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends PersistentGridDevice {
         final ArrayList<INode> internal=new ArrayList<>();
@@ -50,6 +50,7 @@ abstract class PersistentGridDevice {
     }
     static PersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
+        if(type.startsWith("grid:"))return new PersistentGridSeriesDevice(GridKind.valueOf(type.substring(5)),state);
         LabKind kind=LabKind.valueOf(type);
         if(kind.resistive())return new Resistor(kind,state);
         if(kind.passive())return new Reactive(kind,state);

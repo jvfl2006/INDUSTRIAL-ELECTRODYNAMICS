@@ -60,15 +60,16 @@ public final class PersistentGridRuntime {
     private static Dimension dimension(ServerLevel l){return DIMENSIONS.computeIfAbsent(l,Dimension::new);}
     private static String type(ElectricBlockEntity e){
         if(e instanceof ProgrammableSourceEntity)return "source";
+        if(e instanceof GridEntity g&&g.gridKind()!=GridKind.GROUND&&g.gridKind()!=GridKind.MESH&&!g.gridKind().airSwitch)return "grid:"+g.gridKind().name();
         if(e instanceof LabDeviceEntity d){
             var k=d.deviceKind();
             if(k.resistive()||k.passive()||k.battery())return k.name();
         }
         return null;
     }
-    private static UUID token(ElectricBlockEntity e){return e instanceof ProgrammableSourceEntity s?s.persistentGridToken():((LabDeviceEntity)e).persistentGridToken();}
+    private static UUID token(ElectricBlockEntity e){if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
     private static CompoundTag capture(ElectricBlockEntity e,CompoundTag previous){
-        var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
+        var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g)g.writeGridState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
         boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
         if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
@@ -78,7 +79,7 @@ public final class PersistentGridRuntime {
         if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
         return t;
     }
-    private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
+    private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     private static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
         try{var b=new ByteArrayOutputStream();try(var out=new DataOutputStream(b)){NbtIo.write(root,out);}return b.toByteArray();}
@@ -163,6 +164,7 @@ public final class PersistentGridRuntime {
         r.eligible=false;r.state.putBoolean("IEDStructureInvalidated",true);r.state.putBoolean("IEDFootprintVerified",false);
         if(r.state.contains("IEDDevice",10)){var t=r.state.getCompound("IEDDevice");t.putBoolean("failed",true);t.putDouble("damage",1);}
         if(r.state.contains("IEDBattery",10)){var t=r.state.getCompound("IEDBattery");t.putBoolean("failed",true);t.putBoolean("isolated",true);t.putDouble("damage",1);t.putString("fault","STRUCTURE INVALIDATED");}
+        if(r.state.contains("IEDGrid",10)){var t=r.state.getCompound("IEDGrid");t.putBoolean("failed",true);t.putBoolean("tripped",true);t.putBoolean("closed",false);}
         save(d,r);
     }
     /** Runs before Power Grid's native topology discovery / solve. */
@@ -202,7 +204,16 @@ public final class PersistentGridRuntime {
         var d=DIMENSIONS.get(l);if(d==null)return;
         for(var r:d.records.values())if(r.device!=null&&r.lease==null){
             r.device.endTick(l.getGameTime());r.state=r.device.snapshot();save(d,r);
+            if(r.device instanceof PersistentGridSeriesDevice g&&g.pilotTripped()){
+                var tag=r.state.getCompound("IEDGrid");if(tag.contains("pilotTarget"))remoteTrip(l,BlockPos.of(tag.getLong("pilotTarget")));
+            }
         }
+    }
+    static void remoteTrip(ServerLevel level,BlockPos pos){
+        if(!ENABLED)return;
+        if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof GridEntity g){g.remoteTrip();return;}
+        var d=DIMENSIONS.get(level);if(d==null)return;var r=d.records.get(pos.asLong());
+        if(r!=null&&r.device instanceof PersistentGridSeriesDevice g&&g.kind.breaker()){g.trip();r.state=g.snapshot();save(d,r);}
     }
     @SubscribeEvent public static void levelUnload(LevelEvent.Unload ev){if(ev.getLevel() instanceof ServerLevel l)DIMENSIONS.remove(l);}
 }

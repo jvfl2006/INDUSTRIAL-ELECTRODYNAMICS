@@ -8,6 +8,11 @@ public final class ArcPhysics {
  public static boolean canStrike(double v,Gap g){return DischargeDynamics.canStrike(v,g.inception());}
  public static final class Channel {
   private double ion,age,quiet,previousI,energy,unsupported;private boolean active;
+  public record Snapshot(double ion,double age,double quiet,double previousI,double energy,double unsupported,boolean active){
+   public Snapshot{if(!Double.isFinite(ion)||ion<0||ion>1||!Double.isFinite(age)||age<0||!Double.isFinite(quiet)||quiet<0||!Double.isFinite(previousI)||!Double.isFinite(energy)||energy<0||!Double.isFinite(unsupported)||unsupported<0)throw new IllegalArgumentException("arc state");}
+  }
+  public Snapshot snapshot(){return new Snapshot(ion,age,quiet,previousI,energy,unsupported,active);}
+  public void restore(Snapshot s){ion=s.ion();age=s.age();quiet=s.quiet();previousI=s.previousI();energy=s.energy();unsupported=s.unsupported();active=s.active();}
   public boolean active(){return active;}public double energy(){return energy;}
   public void strike(){if(!active){active=true;ion=Math.max(.18,ion);age=quiet=previousI=unsupported=0;}}
   public void clear(){active=false;ion=age=quiet=previousI=unsupported=0;}

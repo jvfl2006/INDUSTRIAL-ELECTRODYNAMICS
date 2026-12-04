@@ -1,0 +1,75 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import net.minecraft.nbt.*;
+import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
+import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
+import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
+
+/** Detached grid components, with the same series dynamics and no terrain/entity callbacks. */
+final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
+    final GridKind kind; GridBranchDynamics.State state;
+    final double limit,physicalGap;int motion;final boolean wet;
+    final ArrayList<Series> branches=new ArrayList<>();final ArrayList<Corona> corona=new ArrayList<>();
+    TrapezoidalReactiveWire magnetizing;
+    final ListTag savedBranches,savedCorona;
+    PersistentGridSeriesDevice(GridKind kind,CompoundTag payload){
+        super(payload);this.kind=kind;var n=saved.getCompound("IEDGrid");
+        state=new GridBranchDynamics.State(n.getBoolean("closed"),n.getBoolean("tripped"),n.getBoolean("failed"),n.getBoolean("flashLatched"),number(n,"heat"),n.getDouble("stress"),number(n,"fuseHeat"),number(n,"loss"),number(n,"insulationWear"));
+        limit=number(n,"limit");motion=Math.max(0,Math.min(MotionProfile.STEPS,n.getInt("motion")));wet=n.getBoolean("weatherWet");physicalGap=n.contains("gap")?Math.max(.001,number(n,"gap")):1;
+        savedBranches=n.getList("branches",10);savedCorona=n.getList("corona",10);
+    }
+    ArcPhysics.Gap gap(){return GridBranchDynamics.gap(kind,physicalGap,motion,wet,state.wear());}
+    @Override void build(CircuitBuilder b){
+        b.setTerminalCount(kind.terminals);branches.clear();corona.clear();magnetizing=null;
+        var a=b.terminalNode(0);var z=kind.terminals==1?null:b.terminalNode(1);
+        if(kind.currentTransformer()||kind.voltageTransformer()){
+            var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var inner=b.addInternalNode();
+            b.connect(1e-6f,externalS1,s1);b.connect((float)GridProtection.OPEN_R,a,z);
+            b.add(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
+            var n=saved.getCompound("IEDGrid");magnetizing=new TrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.add(magnetizing);
+            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.connect(kind.currentTransformer()?1f:10000000f,s1,s2);
+        }else if(kind.arrester()){
+            var clamp=GridEntity.clampFor(kind);b.add(new SurgeClampWire(clamp,a,z){
+                @Override protected boolean failed(){return state.failed();}
+                @Override public void postUpperSolve(){
+                    if(network==null||!isConverged())return;
+                    double dt=network.getDeltaTime(),v=potentialDifference(),i=current();if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return;
+                    double e=GridProtection.dissipated(v,i,dt),loss=Math.min(1e15,state.loss()+e);
+                    double t=Math.max(0,state.temperature()+e/kind.thermalCapacity()-state.temperature()*dt*.03);
+                    state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed()||loss>=clamp.energyLimit()||t>350,state.flashLatched(),t,state.stress(),state.fuseHeat(),loss,state.wear());
+                }
+            });
+        }else if(kind.junction()){
+            var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.add(new Series(kind.resistance*.5,b.terminalNode(j),hub));
+        }else b.add(new Series(kind.switching&&!kind.pilot()?GridProtection.OPEN_R:kind.resistance,a,z));
+        if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.add(new Corona(b.terminalNode(j)));
+    }
+    private final class Series extends MonitoredResistance implements IOuterHook{
+        final GridBranchDynamics dynamics=new GridBranchDynamics();
+        Series(double r,IElectricNode a,IElectricNode z){super(r,a,z);int i=branches.size();branches.add(this);if(i<savedBranches.size())dynamics.load(savedBranches.getCompound(i));}
+        @Override public void preSolve(){double r=dynamics.resistance(kind,state,0,false,motion,gap());if(r!=getResistance())setResistance(r);}
+        @Override public void postUpperSolve(){if(getNetwork()!=null&&isConverged())state=dynamics.advance(kind,state,limit,potentialDifference(),current(),getNetwork().getDeltaTime(),gap()).state();}
+    }
+    private final class Corona extends MonitoredResistance implements IOuterHook{
+        double previous,peak;
+        Corona(IElectricNode a){super(GridProtection.OPEN_R,a,null);int i=corona.size();corona.add(this);if(i<savedCorona.size()){var c=savedCorona.getCompound(i);previous=c.getDouble("V");peak=c.getDouble("Peak");}}
+        @Override public void preSolve(){double r=InsulationPhysics.coronaResistance(previous,kind.voltage,wet,state.wear());if(Math.abs(Math.log(r/getResistance()))>.12)setResistance(r);}
+        @Override public void postUpperSolve(){
+            if(getNetwork()==null||!isConverged())return;
+            previous=potentialDifference();double dt=getNetwork().getDeltaTime();peak=Math.max(Math.abs(previous),peak*Math.exp(-dt*5));
+            if(getResistance()<GridProtection.OPEN_R*.9){double e=GridProtection.dissipated(previous,current(),dt);
+                state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed(),state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),Math.min(1e15,state.loss()+e),InsulationPhysics.advanceWear(state.wear(),e,kind.voltage));}
+        }
+    }
+    @Override void endTick(long tick){if(kind.switching)motion=MotionProfile.advance(motion,state.requested()&&!state.tripped()&&!state.failed(),kind.airSwitch?1:kind.breaker()?5:4);}
+    void trip(){if(kind.breaker()&&!state.failed())state=new GridBranchDynamics.State(false,true,false,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),state.loss(),state.wear());}
+    boolean pilotTripped(){return kind.pilot()&&state.tripped();}
+    @Override CompoundTag snapshot(){
+        var n=saved.getCompound("IEDGrid");n.putBoolean("closed",state.requested());n.putBoolean("tripped",state.tripped());n.putBoolean("failed",state.failed());n.putBoolean("flashLatched",state.flashLatched());n.putDouble("heat",state.temperature());n.putDouble("stress",state.stress());n.putDouble("fuseHeat",state.fuseHeat());n.putDouble("loss",state.loss());n.putDouble("insulationWear",state.wear());n.putInt("motion",motion);
+        if(!branches.isEmpty()){var list=new ListTag();for(var branch:branches)list.add(branch.dynamics.save());n.put("branches",list);}
+        if(!corona.isEmpty()){var list=new ListTag();for(var branch:corona){var c=new CompoundTag();c.putDouble("V",branch.previous);c.putDouble("Peak",branch.peak);list.add(c);}n.put("corona",list);}
+        if(magnetizing!=null){var h=magnetizing.history();n.putDouble("magV",h.voltage());n.putDouble("magI",h.current());}
+        saved.put("IEDGrid",n);return saved.copy();
+    }
+}

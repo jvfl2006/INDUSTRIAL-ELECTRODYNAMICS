@@ -62,3 +62,10 @@ Implemented the opt-in runtime path (-Died.persistentGrid=true): hooks around Po
 - Added a bounded structural footprint recording master and section coordinates, block identity, facing and cell index. Unloaded chunks are not treated as destruction; loaded mismatches invalidate detached devices before the solver runs. Section removal callbacks invalidate an unloaded master without forcing chunks.
 - Supported detached lead-acid enclosures now reconstruct the actual configured profile and polarity from their validated design, and large resistors use the same thermal model. Invalidated enclosures preserve damage/isolation state for reload. Empty battery cases cannot generate.
 - Generalized native circuit attachment to multiple terminals and added a builder-based adapter for forthcoming transformer/converter/protection models. Current code still needs runtime testing; old experimental records without footprint metadata remain non-energized.
+
+
+## Seventh increment: native grid equipment
+- Extracted GridBranchDynamics so loaded and detached fuses, enclosed HV/MV breakers, passive conductors and relay branches use the same thermal/trip/arc equations. State now includes overload memory, fuse heat, branch arc history, motion and last verified weather.
+- Native multi-terminal detached adapters cover busbars, anchors, suspension/post insulators, terminals, junctions, enclosed breakers, relay/pilot, CT/PT and surge arresters. Pilot trips can target another detached breaker. No entity or world access in the detached solver.
+- Ground rods, earth mesh, moving air switches, world contact paths and adjacency-only metal links remain excluded from detached adapters. Remote corona uses the last verified weather; physical visual effects are not emitted into unloaded chunks. Runtime world/graph acceptance is not established.
+- Added fuse and breaker continuity regression tests.
