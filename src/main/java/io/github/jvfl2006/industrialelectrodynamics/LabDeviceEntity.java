@@ -25,6 +25,8 @@ import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 
 public final class LabDeviceEntity extends ElectricBlockEntity implements BatteryPortWire.Host {
     private record Settings(double value,double resistance){}
+    private java.util.UUID gridToken;
+    java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
     private volatile Settings config;
     private volatile SignalSampler.Snapshot snapshot;
     private volatile long lastSampleTick=Long.MIN_VALUE;
@@ -191,8 +193,8 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     @Override public void tick(){
         super.tick();
         if(level instanceof ServerLevel&&lastSampleTick!=Long.MIN_VALUE&&level.getGameTime()-lastSampleTick>5)snapshot=null;
-        if(kind().battery()){if(level instanceof ServerLevel server)batteryTick(server);return;}
-        if(!kind().resistive()||!(level instanceof ServerLevel server))return;
+        if(kind().battery()){if(level instanceof ServerLevel server){batteryTick(server);PersistentGridRuntime.checkpointLoaded(this);}return;}
+        if(!kind().resistive()||!(level instanceof ServerLevel server)){PersistentGridRuntime.checkpointLoaded(this);return;}
         var model=resistorModel();model.endTick(server.getGameTime());
         var state=model.heat();
         var bs=getBlockState();boolean hot=state.celsius()>=525;
@@ -204,6 +206,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
             server.sendParticles(ParticleTypes.SMOKE,c.x,c.y,c.z,3,.15,.15,.15,.015);
         }
         if(resistorTicks%20==0)setChanged();
+        PersistentGridRuntime.checkpointLoaded(this);
     }
     @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){
         var bs=getBlockState();var l=LargeEquipmentAssembly.layout(bs);
@@ -212,6 +215,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     @Override protected void read(CompoundTag t,boolean clientPacket){
         super.read(t,clientPacket);
+        if(!clientPacket&&t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");
+        readDeviceState(t,clientPacket);
+    }
+    void readDeviceState(CompoundTag t,boolean clientPacket){
         if(kind().battery()&&t.contains("IEDBattery")){
             var n=t.getCompound("IEDBattery");
             try{
@@ -259,6 +266,10 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     }
     @Override protected synchronized void write(CompoundTag t,boolean clientPacket){
         super.write(t,clientPacket);
+        if(!clientPacket)t.putUUID("IEDGridToken",persistentGridToken());
+        writeDeviceState(t);
+    }
+    synchronized void writeDeviceState(CompoundTag t){
         if(kind().battery()){
             var b=battery();var s=b.state();var n=new CompoundTag();
             n.putInt("schema",1);n.putString("chemistry",b.chemistry().name());n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());

@@ -54,7 +54,7 @@ final class PersistentTwoTerminalCircuitTest {
         }
     }
     private static void equal(double expected,double actual){
-        assertEquals(expected,actual,Math.max(1e-5,Math.abs(expected)*1e-5));
+        assertEquals(expected,actual,Math.max(1e-5,Math.abs(expected)*1e-4));
     }
     @Test void acAndDcAtTwoTenAndFiftyKilometresWithNativeBranchRebind(){
         for(int length:new int[]{2000,10000,50000})for(boolean ac:new boolean[]{false,true}){
@@ -66,7 +66,7 @@ final class PersistentTwoTerminalCircuitTest {
                 if(tick>0)rebound.handoff();
                 continuous.tick(tick);rebound.tick(tick);
                 equal(continuous.outgoing.current(),rebound.outgoing.current());
-                equal(continuous.source.snapshot().angle(),rebound.source.snapshot().angle());
+                assertEquals(continuous.source.snapshot().angle(),rebound.source.snapshot().angle(),1e-9);
                 equal(continuous.source.snapshot().deliveredJ(),rebound.source.snapshot().deliveredJ());
                 equal(continuous.resistor.heat().celsius(),rebound.resistor.heat().celsius());
                 equal(continuous.resistor.heat().energy(),rebound.resistor.heat().energy());

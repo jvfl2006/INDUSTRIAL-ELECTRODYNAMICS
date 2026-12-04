@@ -23,6 +23,8 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     private volatile double earthQuality;
     boolean physicallyGrounded(){return earthReference&&earthQuality>0;}
     public void earthReference(boolean value){earthReference=value;setChanged();}
+    private java.util.UUID gridToken;
+    java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
     private boolean savedTrip;
     private long lastSolvedTick=Long.MIN_VALUE, observedSamples;
     private int saveTicks;
@@ -46,6 +48,7 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
 
     @Override public void electricalTick() {
         if(level instanceof net.minecraft.server.level.ServerLevel l)earthQuality=EarthNetwork.at(l,worldPosition.below());
+        PersistentGridRuntime.checkpointLoaded(this);
         var model = sourceModel();
         long samples = model.solvedSamples();
         if (samples != observedSamples && level != null) {
@@ -60,6 +63,10 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
 
     @Override protected void read(CompoundTag tag, boolean clientPacket) {
         super.read(tag, clientPacket);
+        if(!clientPacket&&tag.hasUUID("IEDGridToken"))gridToken=tag.getUUID("IEDGridToken");
+        readSourceState(tag);
+    }
+    void readSourceState(CompoundTag tag){
         if (tag.contains("IEDSource")) {
             CompoundTag cfg = tag.getCompound("IEDSource");
             try {
@@ -86,6 +93,10 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
     }
     @Override protected void write(CompoundTag tag, boolean clientPacket) {
         super.write(tag, clientPacket);
+        if(!clientPacket)tag.putUUID("IEDGridToken",persistentGridToken());
+        writeSourceState(tag);
+    }
+    void writeSourceState(CompoundTag tag){
         var snapshot = sourceModel().snapshot();
         SourceSettings s = snapshot.settings();
         CompoundTag cfg = new CompoundTag();

@@ -7,7 +7,9 @@
     "HangingContactMixin",
     "IndustrialCableMixin",
     "ElectricDischargeMixin",
-    "SolverVoltageHistoryMixin"
+    "SolverVoltageHistoryMixin",
+    "PersistentElectricBehaviourMixin",
+    "PersistentWorldNetworksMixin"
   ],
   "injectors": {
     "defaultRequire": 1
