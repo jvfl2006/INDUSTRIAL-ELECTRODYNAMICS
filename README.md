@@ -6,11 +6,11 @@
 
 Industrial Electrodynamics (IED) is an educational laboratory and industrial power-system addon for Create: Power Grid. It explores circuit physics, electrical instrumentation, configurable power equipment and electromechanics through Minecraft. Reproducible tests and independent technical criticism are essential.
 
-## Latest development — build 136.1 candidate
+## Latest development — build 137.1 candidate
 
-[Current source](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/tree/675f63fcf1ce3bcb7d3ace5c2d3d5b26880b7543) · [Build 136.1 CI](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47416583960) · [Long-distance grid design and test gates](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/675f63fcf1ce3bcb7d3ace5c2d3d5b26880b7543/docs/LONG_DISTANCE_GRID.md).
+[Current source](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/tree/67c4fd87118dcb0ca3b1c73ce654964986cbd823) · [Build 137.1 CI](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47416885411) · [Long-distance grid design and test gates](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/blob/675f63fcf1ce3bcb7d3ace5c2d3d5b26880b7543/docs/LONG_DISTANCE_GRID.md).
 
-This candidate changes client cable visibility only. CI and graphical validation are pending; persistent unloaded electrical/thermal components, expanded server tracking and Distant Horizons remain open. The optional Laboratory is not required for normal play. The recommended closed-alpha installation remains 127.1 until a replacement is validated.
+This candidate changes client cable visibility only. Build 136.1 was blocked by an external Maven HTTP 502 during dependency resolution; build 137.1 excludes Log4j metadata from that mirror. CI and graphical validation are pending; persistent unloaded electrical/thermal components, expanded server tracking and Distant Horizons remain open. The optional Laboratory is not required for normal play. The recommended closed-alpha installation remains 127.1 until a replacement is validated.
 
 ## Closed-alpha testing — start here
 
