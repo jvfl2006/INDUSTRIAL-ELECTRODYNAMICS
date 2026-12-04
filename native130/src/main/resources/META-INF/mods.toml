@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved (project license pending)"
+[[mods]]
+modId="iednative"
+version="130-native-prototype.1"
+displayName="Industrial Electrodynamics - Native Grid Prototype"
+description='''Independent cable and linear AC/DC test grid. Not the full legacy mod or a world migration.'''
+[[dependencies.iednative]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,48)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.iednative]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
