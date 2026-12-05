@@ -3,8 +3,8 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime')
-modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve')
+modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
     git('diff','--exit-code',base,'HEAD','--','solver-lab','build.gradle','gradle')
@@ -26,4 +26,6 @@ else:
         mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']
         for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):assert n in mixins
         assert pkg+'WorldTopologySavedData$Graph.class' in z.namelist()
-        print('Live Java adapter, mixin registrations, passive meter and persistent world topology packaged.')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableVisual.class')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableCurve.class')
+        print('Live Java adapter, native cable geometry, passive meter and persistent world topology packaged.')
