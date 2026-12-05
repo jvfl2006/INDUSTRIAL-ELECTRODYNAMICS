@@ -12,9 +12,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-public final class ProgrammableSourceBlock extends HorizontalElectricBlock implements IBE<ProgrammableSourceEntity> {
+public final class ProgrammableSourceBlock extends IedHorizontalElectricBlock implements IBE<ProgrammableSourceEntity> {
     public ProgrammableSourceBlock(BlockBehaviour.Properties properties) {
         super(properties);
     }

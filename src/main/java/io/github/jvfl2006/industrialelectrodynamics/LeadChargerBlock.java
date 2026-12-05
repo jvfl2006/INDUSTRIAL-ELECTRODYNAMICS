@@ -11,9 +11,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-final class LeadChargerBlock extends HorizontalElectricBlock implements IBE<LeadChargerEntity> {
+final class LeadChargerBlock extends IedHorizontalElectricBlock implements IBE<LeadChargerEntity> {
     LeadChargerBlock(Properties p){super(p);}
     void initializeTerminals(){
         var a=new IedTerminalBox(Component.literal("DC IN +"),2,9,0,6,13,3).withColor(0xc54e43);

@@ -15,9 +15,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-final class ProtectionBlock extends HorizontalElectricBlock implements IBE<ProtectionEntity>{
+final class ProtectionBlock extends IedHorizontalElectricBlock implements IBE<ProtectionEntity>{
     static final BooleanProperty TRIPPED=BooleanProperty.create("tripped");
     final ProtectionKind kind;
     ProtectionBlock(Properties p,ProtectionKind k){

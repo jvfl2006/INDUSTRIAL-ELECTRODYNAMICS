@@ -11,8 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-final class TeslaBlock extends HorizontalElectricBlock implements IBE<TeslaEntity>{
+final class TeslaBlock extends IedHorizontalElectricBlock implements IBE<TeslaEntity>{
  TeslaBlock(Properties p){super(p);}
  void initializeTerminals(){
   var a=new IedTerminalBox(Component.literal("AC / DC input 1"),2.5,3,0,6.5,7,2).withColor(0xc96c4e);

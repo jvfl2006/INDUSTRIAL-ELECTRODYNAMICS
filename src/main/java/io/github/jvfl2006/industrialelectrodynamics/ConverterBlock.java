@@ -19,9 +19,8 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-final class ConverterBlock extends HorizontalElectricBlock implements IBE<ConverterEntity> {
+final class ConverterBlock extends IedHorizontalElectricBlock implements IBE<ConverterEntity> {
     static final IntegerProperty FAN=IntegerProperty.create("fan",0,3);
     static final BooleanProperty FAULT=BooleanProperty.create("fault");
     final ConverterKind kind;

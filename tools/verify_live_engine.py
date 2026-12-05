@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock')
 modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin','ProgrammableSourceBlock','LabDeviceBlock','TransformerBlock','GridBlock','LeadChargerBlock','ConverterBlock','TeslaBlock','SupervisorBlock','PhaseBlock','ProtectionBlock','LinkedCoilBlock','TransformerConductorBlock','PortGeometry','visual/CableVisualPart')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:

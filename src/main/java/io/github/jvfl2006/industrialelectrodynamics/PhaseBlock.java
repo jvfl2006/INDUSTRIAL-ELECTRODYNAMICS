@@ -12,8 +12,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-public final class PhaseBlock extends HorizontalElectricBlock implements IBE<PhaseEntity>{
+public final class PhaseBlock extends IedHorizontalElectricBlock implements IBE<PhaseEntity>{
  final PhaseKind kind;
  public PhaseBlock(Properties p,PhaseKind kind){super(p);this.kind=kind;registerDefaultState(defaultBlockState().setValue(GridBlock.MOTION,0).setValue(CabinetAssembly.LARGE,false));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(GridBlock.MOTION,CabinetAssembly.LARGE);}

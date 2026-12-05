@@ -11,9 +11,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-public class LabDeviceBlock extends HorizontalElectricBlock implements IBE<LabDeviceEntity> {
+public class LabDeviceBlock extends IedHorizontalElectricBlock implements IBE<LabDeviceEntity> {
     public final LabKind kind;
     public LabDeviceBlock(BlockBehaviour.Properties properties, LabKind kind) { super(properties); this.kind=kind; }
     public void initializeTerminals() {

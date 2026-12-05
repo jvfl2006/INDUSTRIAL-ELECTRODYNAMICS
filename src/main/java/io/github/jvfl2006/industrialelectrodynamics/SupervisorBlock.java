@@ -8,10 +8,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
 /** The control panel exposes no physical power terminals. */
-public final class SupervisorBlock extends HorizontalElectricBlock implements IBE<SupervisorEntity>{
+public final class SupervisorBlock extends IedHorizontalElectricBlock implements IBE<SupervisorEntity>{
  public SupervisorBlock(Properties p){super(p);}
  void initializeTerminals(){setTerminalCollection(LegacyTerminalAdapter.horizontal(this,new IedTerminalBox[0],box(2,0,2,14,12,14)));}
  @Override public Class<SupervisorEntity> getBlockEntityClass(){return SupervisorEntity.class;}

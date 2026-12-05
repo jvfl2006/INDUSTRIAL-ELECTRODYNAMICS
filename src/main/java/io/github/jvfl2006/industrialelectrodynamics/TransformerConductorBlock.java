@@ -19,11 +19,10 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.ElectricBlock;
 import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection;
 
 /** A single pole through a transformer wall or a rigid conductor segment. */
-public final class TransformerConductorBlock extends ElectricBlock implements IBE<TransformerConductorEntity> {
+public final class TransformerConductorBlock extends IedElectricBlock implements IBE<TransformerConductorEntity> {
  public static final DirectionProperty FACING=BlockStateProperties.FACING;
  private static final int[] INNER={5,0,5,11,2,11},OUTER={5,14,5,11,16,11};
  private static final int[] FLANGE={1,4,1,15,6,15},INSULATOR={3,2,3,13,14,13},BAR={6,2,6,10,14,10};

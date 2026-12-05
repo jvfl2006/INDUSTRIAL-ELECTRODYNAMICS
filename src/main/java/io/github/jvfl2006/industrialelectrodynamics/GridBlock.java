@@ -15,9 +15,8 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-public final class GridBlock extends HorizontalElectricBlock implements IBE<GridEntity>{
+public final class GridBlock extends IedHorizontalElectricBlock implements IBE<GridEntity>{
  public static final BooleanProperty CLOSED=BooleanProperty.create("closed");
  public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile.STEPS);
  final GridKind kind;

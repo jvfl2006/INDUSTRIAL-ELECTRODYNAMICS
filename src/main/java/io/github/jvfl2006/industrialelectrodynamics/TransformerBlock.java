@@ -11,9 +11,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 
-public final class TransformerBlock extends HorizontalElectricBlock implements IBE<TransformerEntity> {
+public final class TransformerBlock extends IedHorizontalElectricBlock implements IBE<TransformerEntity> {
     final boolean modular;
     public TransformerBlock(Properties p,boolean modular){super(p);this.modular=modular;}
     public void initializeTerminals(){
