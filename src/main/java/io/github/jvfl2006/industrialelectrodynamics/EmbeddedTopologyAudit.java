@@ -35,6 +35,8 @@ final class EmbeddedTopologyAudit {
             if(e.token()==null||!tokens.add(e.token()))issues.add("missing/duplicate device UUID at "+e.pos());
             if(!e.verified())issues.add("unverified device at "+e.pos());
             try{
+                if(e.type().startsWith("transformer:")&&!e.type().equals("transformer:compact")&&!e.type().equals("transformer:modular"))
+                    throw new IllegalArgumentException("unknown transformer variant");
                 int count=EmbeddedPersistentGridDevice.terminals(e.type());
                 if(count<1||count>32)throw new IllegalArgumentException("terminal count");
                 // Instantiate the detached model to check the supported kind and payload.
@@ -45,7 +47,7 @@ final class EmbeddedTopologyAudit {
         }
         for(var p:parts){
             if(p.id()==null||!ids.add(p.id()))issues.add("missing/duplicate cable UUID "+p.id());
-            if(!p.supported()||p.thermal()==null)issues.add("unsupported cable or missing thermal state "+p.id());
+            if(!p.supported()||p.thermal()==null||p.thermal().conductorFailed())issues.add("unsupported cable or missing/failed thermal state "+p.id());
             if(!Double.isFinite(p.resistance())||p.resistance()<=0)issues.add("invalid resistance "+p.id());
             if(p.a()!=null&&p.a().equals(p.b()))issues.add("identical cable endpoints "+p.id());
             endpoint(p.a(),terminalCounts,issues,p.id());
