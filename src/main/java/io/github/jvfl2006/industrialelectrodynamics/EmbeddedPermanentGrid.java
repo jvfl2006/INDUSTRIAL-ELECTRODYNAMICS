@@ -354,7 +354,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
         try{
             for(var i:islands){
-                i.sampled=false;
+                i.sampled=false;i.effects.expire(solvedTicks);
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
                 var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
                 i.voltageSweep.begin(watched,multiTicks);
@@ -405,7 +405,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
         if(spec.soil()>0&&!physicallyGrounded(island))throw new IllegalArgumentException("no verified earth return");
         for(var other:islands)if(other!=island&&other.effects.hasContact(spec.entity()))throw new IllegalArgumentException("contact identity in another island");
-        island.effects.contact(spec,nodes);island.sampled=false;
+        if(island.effects.contact(spec,nodes,solvedTicks))island.sampled=false;
     }
     void arcEffect(EmbeddedTransientEffects.ArcSpec spec){
         editable();var i=effectIsland(spec.a());
@@ -415,7 +415,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var a=i.nodes.get(spec.a());var b=spec.b()==null?null:i.nodes.get(spec.b());
         if(!i.effects.hasArc(spec.id())&&!i.sampled)throw new IllegalStateException("arc needs converged voltage");
         double instant=a.getVoltage()-(b==null?0:b.getVoltage());
-        i.effects.arc(spec,a,b,i.voltageSweep.peak(spec.a(),spec.b(),instant));i.sampled=false;
+        if(i.effects.arc(spec,a,b,i.voltageSweep.peak(spec.a(),spec.b(),instant),solvedTicks))i.sampled=false;
     }
     void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
     void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}

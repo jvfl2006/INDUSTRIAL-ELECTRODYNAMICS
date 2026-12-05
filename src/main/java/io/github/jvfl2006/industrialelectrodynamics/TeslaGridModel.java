@@ -55,7 +55,7 @@ final class TeslaGridModel {
         if(!rfArmed){input.rejectPending();rfReady=false;}
         rfArmed=true;input.demandW(demandW);
     }
-    void cancelRF(){input.demandW(0);input.rejectPending();rfReady=rfArmed=false;}
+    void cancelRF(){input.demandW(0);if(rfReady||rfArmed)input.rejectPending();rfReady=rfArmed=false;}
     void beginTick(){
         if(rfReady){input.rejectPending();rfReady=false;}
         // A restored pending reserve has no surviving world target lease.

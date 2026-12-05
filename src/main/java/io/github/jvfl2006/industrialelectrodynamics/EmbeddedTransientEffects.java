@@ -75,20 +75,23 @@ final class EmbeddedTransientEffects implements AutoCloseable {
     private final ElectricalNetwork network;
     private final Map<UUID,Contact> contacts=new LinkedHashMap<>();
     private final Map<UUID,Arc> arcs=new LinkedHashMap<>();
+    private final Map<UUID,Long> contactLeases=new HashMap<>(),arcLeases=new HashMap<>();
     EmbeddedTransientEffects(ElectricalNetwork network){this.network=network;}
-    void contact(ContactSpec spec,List<IElectricNode> nodes){
+    boolean contact(ContactSpec spec,List<IElectricNode> nodes,long tick){
         var old=contacts.get(spec.entity());
-        if(old!=null&&old.spec.equals(spec))return;
+        if(old!=null&&old.spec.equals(spec)){contactLeases.put(spec.entity(),tick);return false;}
         if(old==null&&contacts.size()>=MAX_CONTACTS)throw new IllegalStateException("contact capacity");
         var next=new Contact(spec,network,nodes);
         if(old!=null)old.close();
-        contacts.put(spec.entity(),next);
+        contacts.put(spec.entity(),next);contactLeases.put(spec.entity(),tick);return true;
     }
-    void arc(ArcSpec spec,IElectricNode a,IElectricNode b,double peak){
+    boolean arc(ArcSpec spec,IElectricNode a,IElectricNode b,double peak,long tick){
         var old=arcs.get(spec.id());
         if(old!=null){
             if(!old.spec.a().equals(spec.a())||!Objects.equals(old.spec.b(),spec.b()))throw new IllegalArgumentException("arc identity changed");
-            old.wire.gap(spec.gap());old.wire.returnResistance(spec.returnOhms());arcs.put(spec.id(),new Arc(spec,old.wire));return;
+            arcLeases.put(spec.id(),tick);
+            if(old.spec.equals(spec))return false;
+            old.wire.gap(spec.gap());old.wire.returnResistance(spec.returnOhms());arcs.put(spec.id(),new Arc(spec,old.wire));return true;
         }
         if(arcs.size()>=MAX_ARCS)throw new IllegalStateException("arc capacity");
         for(var other:arcs.values()){
@@ -98,25 +101,30 @@ final class EmbeddedTransientEffects implements AutoCloseable {
         }
         if(!ArcPhysics.canStrike(peak,spec.gap()))throw new IllegalArgumentException("insufficient strike voltage");
         var wire=new EmbeddedArcChannelWire(a,b,spec.gap());wire.returnResistance(spec.returnOhms());wire.initialVoltage(peak);
-        network.addWire(wire);network.setDirty();arcs.put(spec.id(),new Arc(spec,wire));
+        network.addWire(wire);network.setDirty();arcs.put(spec.id(),new Arc(spec,wire));arcLeases.put(spec.id(),tick);return true;
     }
     boolean hasContact(UUID id){return contacts.containsKey(id);}
     boolean hasArc(UUID id){return arcs.containsKey(id);}
-    void removeContact(UUID id){var c=contacts.remove(id);if(c!=null)c.close();}
-    void removeArc(UUID id){var a=arcs.remove(id);if(a!=null){remove(a.wire);network.setDirty();}}
+    void removeContact(UUID id){contactLeases.remove(id);var c=contacts.remove(id);if(c!=null)c.close();}
+    void removeArc(UUID id){arcLeases.remove(id);var a=arcs.remove(id);if(a!=null){remove(a.wire);network.setDirty();}}
+    /** Geometry/entity evidence is valid for one logical solve tick only. */
+    void expire(long tick){
+        for(var id:List.copyOf(contactLeases.keySet()))if(contactLeases.get(id)<tick)removeContact(id);
+        for(var id:List.copyOf(arcLeases.keySet()))if(arcLeases.get(id)<tick)removeArc(id);
+    }
     Frame drain(){
         var cs=new ArrayList<ContactSample>();var as=new ArrayList<ArcSample>();
         for(var c:contacts.values())cs.add(c.drain());
         for(var it=arcs.entrySet().iterator();it.hasNext();){
             var a=it.next().getValue();var energy=a.wire.model.drain();boolean live=a.wire.live();
             as.add(new ArcSample(a.spec.id(),energy.channelJ(),energy.returnJ(),live));
-            if(!live){remove(a.wire);network.setDirty();it.remove();}
+            if(!live){arcLeases.remove(a.spec.id());remove(a.wire);network.setDirty();it.remove();}
         }
         return new Frame(cs,as);
     }
     private static void remove(AbstractElectricWire w){if(w!=null&&w.getNetwork()!=null)w.remove();}
     @Override public void close(){
         for(var c:contacts.values())c.close();contacts.clear();
-        for(var a:arcs.values())remove(a.wire);arcs.clear();network.setDirty();
+        for(var a:arcs.values())remove(a.wire);arcs.clear();contactLeases.clear();arcLeases.clear();network.setDirty();
     }
 }

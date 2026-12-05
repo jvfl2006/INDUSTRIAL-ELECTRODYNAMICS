@@ -21,9 +21,9 @@ class NativeElectricalEffectsTest {
         return new EmbeddedTransientEffects.ContactSpec(id(2),ports,path,gear,soil,coupling,suit);
     }
     private static double measuredContact(EmbeddedPermanentGrid g,EmbeddedTransientEffects.ContactSpec spec){
-        g.contactEffect(spec);double sum=0;
+        double sum=0;
         for(int t=1;t<=20;t++){
-            g.tick(t,16);var frame=g.drainEffects();assertEquals(1,frame.contacts().size());
+            g.contactEffect(spec);g.tick(t,16);var frame=g.drainEffects();assertEquals(1,frame.contacts().size());
             var c=frame.contacts().get(0);assertTrue(c.joules()>=c.bodyJ()&&c.bodyJ()>=0);sum+=c.bodyJ();
             assertTrue(g.drainEffects().contacts().isEmpty());
         }
@@ -37,6 +37,14 @@ class NativeElectricalEffectsTest {
             double j=measuredContact(g,contact(List.of(port(0),port(1),port(0)),ContactPhysics.Path.HAND_HAND,BARE,0,1,false));assertTrue(j>0);
             g.removeContactEffect(id(2));g.tick(21,16);assertTrue(g.drainEffects().contacts().isEmpty());
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){restored.tick(22,16);assertTrue(restored.drainEffects().contacts().isEmpty());}
+        }
+    }
+    @Test void staleContactExpiresAndDoesNotReappearAfterCheckpoint(){
+        try(var g=grid(100,0,0,true)){
+            g.tick(0,16);g.contactEffect(contact(List.of(port(0)),ContactPhysics.Path.HAND_GROUND,BARE,1,1,false));
+            g.tick(1,16);assertTrue(g.drainEffects().contacts().get(0).joules()>0);
+            var state=g.save();g.tick(2,16);assertTrue(g.drainEffects().contacts().isEmpty());
+            try(var restored=EmbeddedPermanentGrid.restore(state)){restored.tick(2,16);assertTrue(restored.drainEffects().contacts().isEmpty());}
         }
     }
     @Test void groundedContactRespectsPpeAndStepCoupling(){
@@ -58,15 +66,16 @@ class NativeElectricalEffectsTest {
             g.monitorEffectTerminals(List.of(port(0),port(1)));g.tick(0,64);
             var gap=new ArcPhysics.Gap(1,.1,false,false,1);
             assertThrows(IllegalArgumentException.class,()->g.arcEffect(new EmbeddedTransientEffects.ArcSpec(id(3),port(0),port(1),new ArcPhysics.Gap(1,6,false,false,1),0)));
-            g.arcEffect(new EmbeddedTransientEffects.ArcSpec(id(3),port(0),port(1),gap,100));
-            g.tick(1,64);double sum=0;
-            for(int t=2;t<10;t++){
-                g.tick(t,64);for(var a:g.drainEffects().arcs()){sum+=a.channelJ()+a.returnJ();assertTrue(a.channelJ()>=0&&a.returnJ()>=0);}
+            var spec=new EmbeddedTransientEffects.ArcSpec(id(3),port(0),port(1),gap,100);
+            double sum=0;
+            for(int t=1;t<10;t++){
+                g.arcEffect(spec);g.tick(t,64);for(var a:g.drainEffects().arcs()){sum+=a.channelJ()+a.returnJ();assertTrue(a.channelJ()>=0&&a.returnJ()>=0);}
                 assertTrue(g.drainEffects().arcs().isEmpty());
             }
             assertTrue(sum>0);
             if(g.effectPeak(port(0),port(1)).isPresent())assertThrows(IllegalArgumentException.class,()->g.arcEffect(new EmbeddedTransientEffects.ArcSpec(id(4),port(1),port(0),gap,100)));
-            g.removeArcEffect(id(3));g.tick(10,64);assertTrue(g.drainEffects().arcs().isEmpty());
+            // No new target validation: stale lease disappears before next solve.
+            g.tick(10,64);assertTrue(g.drainEffects().arcs().isEmpty());
         }
     }
     @Test void alternatingVoltageHistoryUsesConvergedPeakNotFinalInstant(){
