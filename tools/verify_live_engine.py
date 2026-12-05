@@ -4,7 +4,7 @@ base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
 added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin')
-modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands')
+modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
     git('diff','--exit-code',base,'HEAD','--','solver-lab','build.gradle','gradle')
@@ -17,11 +17,12 @@ if len(sys.argv)==1:
     assert 'System.getProperty("ied.embeddedLiveJava", "true")' in (root/src/'EmbeddedLiveMna.java').read_text()
     for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
     assert old==new
-    print('Original equations, equipment, textures, native topology and solver source unchanged; default-enabled adapter and meter additions only.')
+    print('Original equipment, textures, PG world topology and solver source unchanged; embedded adapter, meters and detached topology lifecycle changes are scoped.')
 else:
     with zipfile.ZipFile(sys.argv[1]) as z:
         for n in added:assert pkg+n+'.class' in z.namelist(),n
         assert pkg+'EmbeddedPermanentGrid$CableReading.class' in z.namelist()
+        assert pkg+'EmbeddedGridSavedData$ViewLease.class' in z.namelist()
         mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']
         for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):assert n in mixins
         print('Live Java adapter, mixin registrations and passive meter packaged.')
