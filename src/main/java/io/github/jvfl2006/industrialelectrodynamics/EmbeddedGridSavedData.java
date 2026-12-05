@@ -60,6 +60,8 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
     void connectPhysical(EmbeddedPermanentGrid.Cable cable,PhysicalCableSnapshot physical){
         grid().connectPhysical(cable,physical);setDirty();
     }
+    void attachInstallation(NativeCableViewState state){grid().attachInstallation(state);setDirty();}
+    void recolorCable(UUID id,int color){grid().recolorCable(id,color);setDirty();}
     void disconnectPhysical(UUID id){
         var g=grid();
         if(g.physicalCable(id).isEmpty())throw new IllegalArgumentException("not a physical cable");

@@ -36,6 +36,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     void attach(NativeCableViewOwner authority){
         if(level().isClientSide||state==null||lease!=null||isRemoved())throw new IllegalStateException("invalid native cable attachment");
         var next=authority.attach(state);owner=authority;lease=next;
+        apply(authority.snapshot(next).orElseThrow());
     }
     private void apply(NativeCableViewState next){
         if(!getUUID().equals(next.id()))throw new IllegalArgumentException("entity UUID mismatch");
@@ -55,14 +56,26 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public boolean isPickable(){return state!=null&&!isRemoved();}
     @Override public boolean isPushable(){return false;}
     @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
+    @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
+        if(state==null||player.isSpectator())return net.minecraft.world.InteractionResult.PASS;
+        var item=player.getItemInHand(hand).getItem();
+        if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
+            if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
+            if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
+            var rgb=dye.getDyeColor().getTextureDiffuseColors();int color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
+            if(owner.recolor(lease,color)){apply(owner.snapshot(lease).orElseThrow());sendFrame();return net.minecraft.world.InteractionResult.SUCCESS;}
+        }
+        return net.minecraft.world.InteractionResult.PASS;
+    }
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){
         super.tick();
-        if(level().isClientSide||owner==null||!owner.owns(lease)||state==null)return;
+        if(level().isClientSide||owner==null||state==null)return;
+        if(!owner.owns(lease)){discard();return;}
         var snapshot=owner.snapshot(lease);
         if(snapshot.isEmpty()){discard();return;}
-        var next=state.withPhysical(snapshot.get());
-        if(!next.equals(state)){apply(next);sendFrame();}
+        var next=snapshot.get();
+        if(!next.equals(state)){if(!next.visual().equals(state.visual()))apply(next);else state=next;sendFrame();}
         // The graph already opened a failed conductor. Never heat it again here.
         if(next.physical().thermal().conductorFailed())discard();
     }

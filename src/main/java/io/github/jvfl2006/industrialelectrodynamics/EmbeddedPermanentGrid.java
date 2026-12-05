@@ -224,6 +224,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(c==null||!Objects.equals(byPosition.get(install.a().pos().asLong()),c.a().device())||install.a().terminal()!=c.a().index()||!Objects.equals(byPosition.get(install.b().pos().asLong()),c.b().device())||install.b().terminal()!=c.b().index()||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");
         if(installations.putIfAbsent(id,install)!=null)throw new IllegalArgumentException("duplicate cable installation");
     }
+    void recolorCable(UUID id,int color){
+        editable();var v=cableView(id).orElseThrow();var old=v.installation();var heat=v.physical().thermal();
+        if(!heat.profile().insulated||heat.insulationFailed()||heat.conductorFailed())throw new IllegalArgumentException("cable is not dyeable");
+        var visual=v.visual();geometry.put(id,new CableVisual(id,visual.a(),visual.b(),visual.horizontal(),visual.vertical(),visual.thickness(),visual.texture(),color));
+        installations.put(id,new CableSavedState(old.a(),old.b(),old.item(),old.count(),color,old.temperature(),old.overheatTicks(),old.insulationFailed(),old.conductorFailed(),old.lastPosition(),old.pointA(),old.pointB()));
+    }
     Optional<NativeCableViewState> cableView(UUID id){
         check();var install=installations.get(id);if(install==null)return Optional.empty();
         var physical=physicalCable(id).orElseThrow();return new NativeCableViewState(id,install,physical).withPhysical(physical);
@@ -570,7 +576,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
             throw new IllegalArgumentException("invalid grid checkpoint schema");
-        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();var visuals=new HashMap<UUID,CableVisual>();
+        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();var visuals=new HashMap<UUID,CableVisual>();var installs=new HashMap<UUID,CableSavedState>();
         for(var elem:ds){
             if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Type",Tag.TAG_STRING)||!t.contains("State",Tag.TAG_COMPOUND))
                 throw new IllegalArgumentException("invalid device checkpoint");
@@ -582,9 +588,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             c.add(new Cable(t.getUUID("Id"),new Terminal(t.getUUID("A"),t.getInt("ATerm")),new Terminal(t.getUUID("B"),t.getInt("BTerm")),t.getDouble("R")));
             if(t.contains("Thermal")){if(!t.contains("Thermal",Tag.TAG_COMPOUND))throw new IllegalArgumentException("invalid thermal tag");heat.put(t.getUUID("Id"),EmbeddedCableThermal.load(t.getCompound("Thermal")));}
             if(t.contains("Visual")){if(!t.contains("Visual",Tag.TAG_COMPOUND)||!heat.containsKey(t.getUUID("Id")))throw new IllegalArgumentException("visual without thermal state");var v=CableVisual.read(t.getCompound("Visual"));if(!v.id().equals(t.getUUID("Id")))throw new IllegalArgumentException("visual identity");visuals.put(v.id(),v);}
+            if(t.contains("Installation")){if(!t.contains("Installation",Tag.TAG_COMPOUND)||!visuals.containsKey(t.getUUID("Id")))throw new IllegalArgumentException("installation without physical view");installs.put(t.getUUID("Id"),CableSavedState.read(t.getCompound("Installation")));}
         }
         var result=new EmbeddedPermanentGrid();
-        try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());result.geometry.putAll(visuals);return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
+        try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());result.geometry.putAll(visuals);for(var e:installs.entrySet())result.attachInstallation(new NativeCableViewState(e.getKey(),e.getValue(),result.physicalCable(e.getKey()).orElseThrow()));return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
         check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
