@@ -1,0 +1,12 @@
+# Backlog (historical requests, verify current implementation)
+Priority now: topology ownership, persistence, regression automation, equipment migration, no-PG launch. No new content until foundation stable.
+- Cables: own physical entities/terminals/connectors, render state after burn, temperature resistivity, grounding, TOP own data, geometry and long-distance persistence.
+- Arcs: universal voltage-based inception/extinction, intelligent paths, weather thresholds, corona, step voltage, PPE, entity contact; switch rod 3D render and thermal limits, eliminate unrealistic low-voltage long arcs.
+- HV arrester: bottom terminal accessible, remove meaningless open/close UI.
+- Fuses: multiple current ratings, I²t, compact 1x1x1, coordinate source protection.
+- Resistors: industrial values/powers, remove floating bars and copper intersecting fins, own UI, 100% damage after failure.
+- Lead-acid: dynamic 2D cell architecture, series/parallel, plates, thickness, separators, spacing, electrolyte, dimensions, zoom/cell selection/cutaway, diagnosis; open editable vs closed case models, red positive black negative; large cases beyond 2x2x2; short failure; charger energy/efficiency UI.
+- Transformers: compact and modular matching UI, large structures up to 10 blocks/550 kV envisioned, verify load stability and terminals.
+- DM300: handheld clamp meter, selector wheel, readings without GUI, visible probes, position/size polish, no battery/wear bureaucracy, advanced model later; network meter, TOP integration, press ~ for help (verify binding).
+- Substations/transmission: industrial scale, identity audit, legacy tags temporary, pórticos, isolators, busbars, disconnects, grounding rods, animation and thermal checks.
+- Audit models, textures, GUI, animations, terminal placement, inventory, recipes, TOP, localization. In-game tutorials and commands. Local automated test world/bridge; external remote tooling deferred. HBM deferred. Preserve FE/IE compatibility.
