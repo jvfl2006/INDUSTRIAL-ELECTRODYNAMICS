@@ -30,6 +30,7 @@ final class EmbeddedWorldCommands {
                     source.sendFailure(Component.literal("IED topology preflight failed: "+ex.getMessage()));return 0;
                 }
             }))
+            .then(Commands.literal("prepare").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.prepareCheckpoint(c.getSource().getLevel()))))
             .then(Commands.literal("capture").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.capture(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("run").then(Commands.argument("ticks",IntegerArgumentType.integer(1,200)).executes(c->

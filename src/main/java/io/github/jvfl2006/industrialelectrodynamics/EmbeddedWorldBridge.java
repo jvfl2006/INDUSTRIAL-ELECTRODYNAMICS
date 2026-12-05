@@ -93,6 +93,23 @@ public final class EmbeddedWorldBridge {
         check(level);
         return EmbeddedTopologyAudit.inspect(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level));
     }
+    static String prepareCheckpoint(ServerLevel level){
+        check(level);
+        // Explicit migration rehearsal. Preserve the live graph and any prior
+        // checkpoint if construction or restoration fails.
+        try(var next=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level))){
+            var saved=next.grid().save();
+            try(var restored=EmbeddedGridSavedData.load(saved)){
+                if(restored.quarantined())throw new IllegalStateException(restored.error());
+                if(!saved.equals(restored.save(new net.minecraft.nbt.CompoundTag())))
+                    throw new IllegalStateException("native checkpoint round-trip changed state");
+            }
+            EmbeddedMigrationCheckpoint.open(level).replace(saved);
+            var g=next.grid().status();
+            return "IED migration checkpoint prepared | devices="+g.devices()+" cables="+g.cables()
+                +" islands="+g.islands()+" | not activated; legacy owns live circuits";
+        }
+    }
     static String capture(ServerLevel level,BlockPos seed){
         check(level);
         var next=EmbeddedWorldSnapshot.build(seed.asLong(),PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level));

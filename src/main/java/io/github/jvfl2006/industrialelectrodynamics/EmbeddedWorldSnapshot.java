@@ -21,6 +21,32 @@ final class EmbeddedWorldSnapshot {
         @Override public void close(){grid.close();}
     }
     private EmbeddedWorldSnapshot(){}
+    /** Prepare the whole dimension as a single candidate; never activate or
+     * tick it alongside the live backend. All catalogue entries, even isolated
+     * equipment, and every physical line part must survive the preflight. */
+    static Capture buildAll(Collection<Entry> catalog,Collection<Part> physical){
+        var audit=EmbeddedTopologyAudit.inspect(catalog,physical);
+        if(audit.problems()!=0)throw new IllegalArgumentException(audit.summary());
+        var positions=new LinkedHashMap<Long,UUID>();var parts=new LinkedHashMap<UUID,Part>();
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();var cables=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        for(var e:catalog){
+            positions.put(e.pos(),e.token());
+            devices.add(new EmbeddedPermanentGrid.Device(e.token(),e.pos(),e.type(),e.state()));
+        }
+        for(var p:physical){
+            parts.put(p.id(),p);
+            cables.add(new EmbeddedPermanentGrid.Cable(p.id(),
+                new EmbeddedPermanentGrid.Terminal(positions.get(p.a().pos()),p.a().terminal()),
+                new EmbeddedPermanentGrid.Terminal(positions.get(p.b().pos()),p.b().terminal()),p.resistance()));
+        }
+        var grid=new EmbeddedPermanentGrid();
+        try{
+            grid.importAll(devices,cables);
+            for(var p:physical)grid.attachPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),p.visual()));
+            for(var e:catalog)grid.viewPresent(e.token(),e.resident());
+            return new Capture(grid,positions,parts);
+        }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}
+    }
     /** Include the whole cable-connected component; never silently truncate or
      * substitute an unknown device or external wire endpoint. */
     static Capture build(long seed,Collection<Entry> catalog,Collection<Part> physical){
