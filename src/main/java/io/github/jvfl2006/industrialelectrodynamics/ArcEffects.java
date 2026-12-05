@@ -12,6 +12,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.ContactPhysics;
 final class ArcEffects{
  static void corona(ServerLevel level,Vec3 p,double joules,int tick){
   if(!Double.isFinite(joules)||joules<=0||tick%2!=0)return;
+  RuntimeTelemetry.arc(level,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.CORONA_EMISSION,p,joules,false);
   level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,Math.min(4,1+(int)Math.log1p(joules)),.05,.04,.05,.015);
  }
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal){emit(level,owner,a,b,joules,tick,thermal,-1);}
@@ -20,6 +21,7 @@ final class ArcEffects{
    if(!Double.isFinite(joules)||joules<=0||a.distanceToSqr(b)>64)return;
    double intensity=Math.min(1,Math.log1p(joules)/8);
    LabNetwork.arc(level,owner,a,b,(float)intensity);Vec3 mid=a.lerp(b,.5);
+   RuntimeTelemetry.arc(level,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.ARC_EMISSION,a,joules,rf);
    // Sound and geometry are managed by the client from the same bounded arc packet.
    // A few endpoint sparks supplement the channel; no repeated flash/explosion sprites.
    if(tick%4==0&&intensity>.45)level.sendParticles(ParticleTypes.ELECTRIC_SPARK,b.x,b.y,b.z,2,.03,.03,.03,.025);
