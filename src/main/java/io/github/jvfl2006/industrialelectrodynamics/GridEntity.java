@@ -342,6 +342,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));
    t.putInt("motion",motionFrame);t.putBoolean("arc",arcing);t.putBoolean("conducting",conducting);
    t.putBoolean("earth",groundValid);t.putDouble("earthQuality",earthQuality);
+   if(k==GridKind.GROUND){t.putBoolean("earthSampled",earthSampled);t.putDouble("earthResistance",new GroundElectrodeState(earthQuality,earthSampled).resistance());}
    t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());
    t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("insulationWear",insulationWear);t.putDouble("peak",potentialPeak);
    var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());t.putDouble("dt",r.dt());}

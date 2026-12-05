@@ -128,13 +128,30 @@ class EmbeddedEquipmentParityTest {
             attachDetach(b);
         }
         for(var kind:GridKind.values()){
-            if(kind==GridKind.GROUND||kind==GridKind.MESH||kind.airSwitch)continue;
+            if(kind.airSwitch)continue;
             var cfg=new CompoundTag();cfg.putDouble("heat",20);cfg.putDouble("fuseHeat",0);cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",kind.rating);
             var d=EmbeddedPersistentGridDevice.create("grid:"+kind.name(),tag("IEDGrid",cfg));
             var n=new ElectricalNetwork(true);var nodes=new IElectricNode[kind.terminals];
             for(int i=0;i<nodes.length;i++){nodes[i]=new FloatingNode();n.addNode(nodes[i]);}
             d.bind(n,nodes);d.unbind();assertEquals(nodes.length,n.size(),kind.name());n.cleanup();
         }
+    }
+    @Test void groundAndMeshFiniteCircuitMatchesLegacyModel(){
+        var p=new Pair(6);
+        try{
+            p.device("source",source(24,0,0),0,1);
+            p.device("RESISTOR_BENCH",resistor(),0,2);
+            var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);c.putDouble("fuseHeat",0);c.putDouble("loss",0);c.putDouble("insulationWear",0);c.putDouble("limit",500);
+            new GroundElectrodeState(.5,true).write(c);
+            p.device("grid:GROUND",tag("IEDGrid",c),1);
+            var mesh=c.copy();mesh.putDouble("limit",1800);
+            p.device("grid:MESH",tag("IEDGrid",mesh),2,3,4,5);
+            new GroundElectrodeState(.8,true).write(c);
+            p.device("grid:GROUND",tag("IEDGrid",c),3);
+            for(int t=0;t<20;t++)p.solve(t,8);
+            assertTrue(p.own.isConverged());
+            assertTrue(Math.abs(p.nodes.get(0).getVoltage()-p.nodes.get(2).getVoltage())>10);
+        }finally{p.close();}
     }
     private static void attachDetach(EmbeddedCircuitAccess b){
         var n=new ElectricalNetwork(true);for(var t:b.terminals())n.addNode(t);

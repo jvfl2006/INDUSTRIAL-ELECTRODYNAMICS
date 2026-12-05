@@ -42,6 +42,7 @@ final class EmbeddedTopologyAudit {
                 // Instantiate the detached model to check the supported kind and payload.
                 // Do not bind it to a solver or run an electrical tick.
                 EmbeddedPersistentGridDevice.create(e.type(),e.state());
+                if(e.type().equals("grid:MESH"))NativeEarthTopology.mesh(e.token(),e.pos(),e.state());
                 terminalCounts.put(e.pos(),count);
             }catch(RuntimeException ex){issues.add("unsupported/invalid device at "+e.pos()+": "+ex.getClass().getSimpleName());}
         }
