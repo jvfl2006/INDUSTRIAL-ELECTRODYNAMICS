@@ -9,7 +9,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * IED-owned durable structural catalogue for the real world. Contains no solver,
- * BlockEntity, native wire object or electrical state. The legacy adapter feeds
+ * BlockEntity, native wire object or active electrical simulation. The legacy adapter feeds
  * complete observations until ownership of physical equipment is transferred.
  * Never use this checkpoint alone as authorization to activate a second solver.
  */
@@ -23,8 +23,9 @@ final class WorldTopologySavedData extends SavedData {
         Endpoint {if(terminal<0)throw new IllegalArgumentException("terminal index");}
     }
     // Unknown/non-block endpoints are retained as null, never silently dropped.
-    record Cable(UUID id,Endpoint a,Endpoint b) {
-        Cable {Objects.requireNonNull(id);}
+    record Cable(UUID id,Endpoint a,Endpoint b,PhysicalCableSnapshot physical) {
+        Cable(UUID id,Endpoint a,Endpoint b){this(id,a,b,null);}
+        Cable {Objects.requireNonNull(id);if(physical!=null&&!id.equals(physical.id()))throw new IllegalArgumentException("cable physical identity");}
     }
     record Graph(Map<Long,Device> devices,Map<UUID,Cable> cables,int unidentifiedParts){
         Graph {
@@ -92,7 +93,7 @@ final class WorldTopologySavedData extends SavedData {
     }
     @Override public CompoundTag save(CompoundTag ignored){
         if(quarantined())return rejected.copy();
-        var out=new CompoundTag();out.putInt("Schema",1);out.putLong("Revision",revision);
+        var out=new CompoundTag();out.putInt("Schema",2);out.putLong("Revision",revision);
         out.putInt("UnidentifiedParts",graph.unidentifiedParts());
         var ds=new ListTag();
         graph.devices().values().stream().sorted(Comparator.comparingLong(Device::pos)).forEach(d->{
@@ -101,13 +102,13 @@ final class WorldTopologySavedData extends SavedData {
         });out.put("Devices",ds);
         var cs=new ListTag();
         graph.cables().values().stream().sorted(Comparator.comparing(Cable::id)).forEach(c->{
-            var t=new CompoundTag();t.putUUID("Id",c.id());writeEndpoint(t,"A",c.a());writeEndpoint(t,"B",c.b());cs.add(t);
+            var t=new CompoundTag();t.putUUID("Id",c.id());writeEndpoint(t,"A",c.a());writeEndpoint(t,"B",c.b());if(c.physical()!=null)t.put("Physical",c.physical().save());cs.add(t);
         });out.put("Cables",cs);return out;
     }
     static WorldTopologySavedData load(CompoundTag tag){
         var data=new WorldTopologySavedData();
         try{
-            if(!tag.contains("Schema",Tag.TAG_INT)||tag.getInt("Schema")!=1
+            if(!tag.contains("Schema",Tag.TAG_INT)||(tag.getInt("Schema")!=1&&tag.getInt("Schema")!=2)
                 ||!tag.contains("Revision",Tag.TAG_LONG)||tag.getLong("Revision")<0
                 ||!tag.contains("UnidentifiedParts",Tag.TAG_INT)
                 ||!(tag.get("Devices") instanceof ListTag ds)||!(tag.get("Cables") instanceof ListTag cs))
@@ -121,7 +122,9 @@ final class WorldTopologySavedData extends SavedData {
             }
             for(var e:cs){
                 if(!(e instanceof CompoundTag c)||!c.hasUUID("Id"))throw new IllegalArgumentException("cable checkpoint");
-                cables.add(new Cable(c.getUUID("Id"),readEndpoint(c,"A"),readEndpoint(c,"B")));
+                if(c.contains("Physical")&&!c.contains("Physical",Tag.TAG_COMPOUND))throw new IllegalArgumentException("physical payload");
+                cables.add(new Cable(c.getUUID("Id"),readEndpoint(c,"A"),readEndpoint(c,"B"),
+                    c.contains("Physical")?PhysicalCableSnapshot.load(c.getCompound("Physical")):null));
             }
             data.reconcile(devices,cables,tag.getInt("UnidentifiedParts"));
             data.revision=tag.getLong("Revision");data.setDirty(false);return data;
