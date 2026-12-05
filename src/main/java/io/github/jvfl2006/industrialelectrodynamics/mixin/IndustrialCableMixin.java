@@ -23,9 +23,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class IndustrialCableMixin implements CableThermalView {
     @Shadow @Final protected static EntityDataAccessor<Float> TEMPERATURE;
     @Shadow @Final protected static EntityDataAccessor<Byte> OVERHEAT_TICKS;
+    @Shadow private boolean overheated;
     @Shadow private float thermalMass;
     @Shadow private float dissipationFactor;
     @Shadow protected float overheatTemperature;
+    // Only the new IED entity uses the native loaded thermal step. Legacy
+    // entities remain on their original tick path for old-world compatibility.
+    @Inject(method="temperatureUpdate",at=@At("HEAD"),cancellable=true,remap=false)
+    private void ied$nativeThermalStep(CallbackInfo ci){
+        var cable=(BaseWireEntity)(Object)this;
+        if(!(cable instanceof io.github.jvfl2006.industrialelectrodynamics.IedHangingCableEntity))return;
+        ci.cancel();
+        if(!org.patryk3211.powergrid.collections.ModdedConfigs.server().electricity.wireOverheating.get())return;
+        int ticks=cable.getEntityData().get(OVERHEAT_TICKS);
+        overheated=ticks>=ThermalBehaviour.OVERHEAT_TICKS;
+        if(cable.level().isClientSide||cable.getWireEntry()==null)return;
+        var next=io.github.jvfl2006.industrialelectrodynamics.physics.LoadedCableThermal.step(
+            cable.getTemperature(),ticks,ThermalBehaviour.OVERHEAT_TICKS,cable.current(),cable.getResistance(),
+            dissipationFactor,ThermalBehaviour.getAmbientTemperature(cable.level(),cable.blockPosition()),thermalMass,overheatTemperature);
+        overheated=next.overheated();
+        cable.getEntityData().set(OVERHEAT_TICKS,(byte)next.overheatTicks());
+        cable.getEntityData().set(TEMPERATURE,next.temperature());
+    }
     @Override public RemoteCableThermal.State ied$captureThermal(){
         var cable=(BaseWireEntity)(Object)this;var p=IndustrialCableRuntime.profile(cable);
         if(p==null||thermalMass<=0||!Float.isFinite(thermalMass)||!Float.isFinite(dissipationFactor)||dissipationFactor<0)return null;
