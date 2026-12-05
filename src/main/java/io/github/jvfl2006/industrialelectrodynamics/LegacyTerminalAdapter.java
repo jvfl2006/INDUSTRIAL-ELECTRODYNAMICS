@@ -1,19 +1,14 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.network.chat.Component;
-import net.createmod.catnip.math.VoxelShaper;
 import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
-import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection;
-import java.util.function.UnaryOperator;
 
-/** The legacy terminal collection receives a delegate, not an independent copy
+/** Legacy terminal queries receive a delegate, not an independent copy
  * of the geometry. All position and rotation math belongs to IED. */
 final class LegacyTerminalAdapter extends TerminalBoundingBox {
     private final IedTerminalBox box;
@@ -25,19 +20,6 @@ final class LegacyTerminalAdapter extends TerminalBoundingBox {
         var result=new TerminalBoundingBox[boxes.length];
         for(int i=0;i<boxes.length;i++)if(boxes[i]!=null)result[i]=new LegacyTerminalAdapter(boxes[i]);
         return result;
-    }
-    static TerminalBoundingBox[] each(IedTerminalBox[] boxes,UnaryOperator<IedTerminalBox> transform){
-        var result=new IedTerminalBox[boxes.length];
-        for(int i=0;i<boxes.length;i++)if(boxes[i]!=null)result[i]=transform.apply(boxes[i]);
-        return wrap(result);
-    }
-    static BlockStateTerminalCollection horizontal(Block block,IedTerminalBox[] boxes,VoxelShape northShape){
-        var shaper=VoxelShaper.forHorizontal(northShape,Direction.NORTH);
-        return BlockStateTerminalCollection.builder(block)
-            .forAllStates(s->each(boxes,t->switch(s.getValue(BlockStateProperties.HORIZONTAL_FACING)){
-                case NORTH->t;case EAST->t.rotateAroundY(90);case SOUTH->t.rotateAroundY(180);
-                case WEST->t.rotateAroundY(-90);default->throw new IllegalStateException();
-            })).withShapeMapper(s->shaper.get(s.getValue(BlockStateProperties.HORIZONTAL_FACING))).build();
     }
     @Override public VoxelShape getShape(){return box.getShape();}
     @Override public boolean check(Vec3 p){return box.check(p);}

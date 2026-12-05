@@ -32,4 +32,17 @@ class IedTerminalBoxTest {
         }
         assertNull(LegacyTerminalAdapter.wrap(new IedTerminalBox[]{null})[0]);
     }
+    @Test void nativeCollectionPreservesAbsentPortsAndOrdering(){
+        var a=new IedTerminalBox(Component.literal("A"),1,2,3,4,5,6);
+        var b=new IedTerminalBox(Component.literal("B"),9,10,11,12,13,14);
+        var input=new IedTerminalBox[]{a,null,b};
+        var rotated=IedTerminalCollection.each(input,p->p.rotateAroundY(90));
+        assertEquals(3,rotated.length);
+        assertNull(rotated[1]);
+        assertEquals(a.rotateAroundY(90).getOrigin(),rotated[0].getOrigin());
+        assertEquals(b.rotateAroundY(90).getOrigin(),rotated[2].getOrigin());
+        assertSame(a,input[0]);assertSame(b,input[2]);
+        assertEquals(a.getOrigin(),LegacyTerminalAdapter.single(a).getOrigin());
+        assertNull(LegacyTerminalAdapter.single(null));
+    }
 }
