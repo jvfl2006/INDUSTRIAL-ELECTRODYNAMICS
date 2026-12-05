@@ -41,6 +41,15 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
         }else b.addWire(new Series((kind.switching&&!kind.pilot())||kind==GridKind.GROUND?GridProtection.OPEN_R:kind.resistance,a,z));
         if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.addWire(new Corona(b.terminalNode(j)));
     }
+    private final class InstrumentSense extends MonitoredResistance implements IOuterHook {
+        final SignalSampler sampler=new SignalSampler(true);final int channel;
+        InstrumentSense(double r,IElectricNode a,IElectricNode b,int channel){super(r,a,b);this.channel=channel;}
+        @Override public void postUpperSolve(){
+            if(getNetwork()==null||!isConverged()){sampler.reset();set(null);return;}
+            var result=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(result!=null)set(result);
+        }
+        private void set(SignalSampler.Snapshot result){switch(channel){case 0->primaryVoltageReading=result;case 1->secondaryCurrentReading=result;default->auxReading=result;}}
+    }
     private final class Arrester extends SurgeClampWire implements IOuterHook{
         final SurgeClamp clamp=GridEntity.clampFor(kind);
         Arrester(IElectricNode a,IElectricNode z){super(GridEntity.clampFor(kind),a,z);}
