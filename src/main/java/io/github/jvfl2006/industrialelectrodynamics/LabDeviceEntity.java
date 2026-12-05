@@ -285,6 +285,23 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         n.putDouble("stored",kind()==LabKind.REACTOR?h.current():h.voltage());
         n.putDouble("reactiveVoltage",h.voltage());n.putDouble("reactiveCurrent",h.current());t.put("IEDDevice",n);
     }
+    /** API probe: avoid lazy model/stock allocation in the existing GUI path. */
+    synchronized CompoundTag apiPanel(){
+        if(kind().battery()){
+            if(batteryPack==null)return null;
+            var b=batteryPack;var h=b.state();var t=new CompoundTag();
+            t.putString("kind","battery");t.putString("chemistry",b.profile().chemistry.name());
+            t.putDouble("soc",h.soc());t.putDouble("soh",h.soh());t.putDouble("polarization",h.polarization());
+            t.putDouble("temperature",h.celsius());t.putDouble("cycles",h.cycles());t.putDouble("damage",h.damage());
+            t.putDouble("heatJ",h.heatJ());t.putDouble("terminalJ",h.terminalJ());
+            t.putBoolean("failed",h.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",batteryFault==null?"":batteryFault);
+            boolean configured=!kind().leadBattery()||leadLayout!=null;t.putBoolean("configured",configured);
+            var m=batteryReading;if(configured&&m!=null){t.putBoolean("measured",true);t.putDouble("voltage",m.voltage());t.putDouble("current",m.discharge());t.putDouble("dt",m.dt());}
+            return t;
+        }
+        if(kind().resistive()&&resistorModel==null)return null;
+        return panelData();
+    }
     public CompoundTag panelData(){
         if(kind().battery())return batteryPanel();
         var t=new CompoundTag();var s=settings();var k=kind();
