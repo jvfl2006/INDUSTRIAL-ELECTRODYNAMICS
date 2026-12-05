@@ -7,6 +7,10 @@ version = mod_version
 base { archivesName = 'industrial-electrodynamics' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
+// One canonical source tree: the tested isolated Java engine enters the playable JAR.
+sourceSets.main.java.srcDir('solver-lab/src/main/java')
+sourceSets.test.java.srcDirs('solver-lab/src/test/java', 'solver-lab/src/referenceTest/java')
+
 minecraft {
     mappings channel: 'official', version: minecraft_version
     runs {
@@ -48,7 +52,14 @@ dependencies {
     implementation fg.deobf('maven.modrinth:lhGA9TYQ:1MKTLiiG')
     implementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
-    // Power Grid bundles EJML for Forge; plain JUnit does not load nested mod libraries.
+    // Exact EJML version used by the isolated engine and bundled by mandatory Power Grid 0.6.2.
+    // Do not bundle a competing EJML copy while PG is mandatory. Own library packaging
+    // is a separate gate before removing the PG runtime dependency.
+    compileOnly 'org.ejml:ejml-core:0.44.0'
+    compileOnly 'org.ejml:ejml-ddense:0.44.0'
+    compileOnly 'org.ejml:ejml-dsparse:0.44.0'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    // Plain JUnit does not load nested mod libraries.
     testImplementation 'org.ejml:ejml-core:0.44.0'
     testImplementation 'org.ejml:ejml-simple:0.44.0'
     testImplementation 'org.ejml:ejml-ddense:0.44.0'
@@ -65,6 +76,10 @@ tasks.named('processResources') {
     filesMatching('META-INF/mods.toml') { expand(mod_version: mod_version) }
 }
 tasks.named('jar', Jar) {
+    from('solver-lab/LICENSE') { into 'META-INF/licenses/PowerGrid' }
+    from('solver-lab/NOTICE') { into 'META-INF/licenses/PowerGrid' }
+    from('solver-lab/upstream.json') { into 'META-INF/licenses/PowerGrid' }
+    from('solver-lab/NETWORK_129_8.md') { into 'META-INF/licenses/PowerGrid' }
     manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version, 'MixinConfigs': 'industrialelectrodynamics.mixins.json') }
     finalizedBy 'reobfJar'
 }
