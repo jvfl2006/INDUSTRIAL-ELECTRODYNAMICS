@@ -47,15 +47,17 @@ public final class EmbeddedWorldBridge {
         else if(p.persistentOwnerId instanceof WorldNetworks.ComplexId complex)
             id=UUID.nameUUIDFromBytes(("IED:PG:complex:"+complex.id()+":"+complex.sub()).getBytes(StandardCharsets.UTF_8));
         boolean supported=false;
+        io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal=null;
         if(p.owner!=null){
             supported=IndustrialCableRuntime.profile(p.owner)!=null
                 && !p.owner.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED);
+            if(supported&&p.owner instanceof CableThermalView view)thermal=view.ied$captureThermal();
         }else if(p instanceof PersistentCablePart view){
-            var thermal=view.ied$apiThermal();supported=thermal!=null&&!thermal.conductorFailed();
+            thermal=view.ied$apiThermal();supported=thermal!=null&&!thermal.conductorFailed();
         }
         double r=p.getResistance();
         return new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
-            supported&&Double.isFinite(r)&&r>0);
+            supported&&thermal!=null&&!thermal.conductorFailed()&&Double.isFinite(r)&&r>0,thermal);
     }
     static String capture(ServerLevel level,BlockPos seed){
         check(level);
@@ -97,7 +99,9 @@ public final class EmbeddedWorldBridge {
         var matches=s.capture.parts().values().stream().filter(c->c.a().pos()==p||c.b().pos()==p).sorted(Comparator.comparing(c->c.id().toString())).toList();
         for(var c:matches.stream().limit(12).toList()){
             var sample=s.capture.grid().cableCurrent(c.id());
-            out.add(c.id()+" | R="+c.resistance()+" ohm | "+(sample.isPresent()?String.format(Locale.ROOT,"%+.6f A",sample.getAsDouble()):"no converged sample"));
+            var heat=s.capture.grid().cableThermal(c.id());
+            out.add(c.id()+" | initial R="+c.resistance()+" ohm | "+(sample.isPresent()?String.format(Locale.ROOT,"%+.6f A",sample.getAsDouble()):"no converged sample")
+                +heat.map(h->String.format(Locale.ROOT," | %.2f C | model R=%.8f ohm | insulation failed=%s | conductor failed=%s",h.temperature(),h.resistance(),h.insulationFailed(),h.conductorFailed())).orElse(" | no thermal state"));
         }
         return "IED isolated cables ("+matches.size()+", showing "+out.size()+")\n"+String.join("\n",out);
     }
@@ -116,7 +120,7 @@ public final class EmbeddedWorldBridge {
         try{
             for(var e:s.capture.positions().entrySet())s.capture.grid().viewPresent(e.getValue(),
                 PersistentGridRuntime.embeddedViewPresent(l,e.getKey(),e.getValue()));
-            s.capture.grid().tick(time,s.substeps);s.remaining--;
+            s.capture.grid().tick(time,s.substeps,org.patryk3211.powergrid.collections.ModdedConfigs.server().electricity.wireOverheating.get());s.remaining--;
         }catch(RuntimeException|LinkageError ex){
             s.remaining=0;s.error="isolated run failed: "+ex.getClass().getSimpleName();
             LoggerFactory.getLogger(EmbeddedWorldBridge.class).error("IED isolated world copy failed; live PG circuits untouched",ex);
