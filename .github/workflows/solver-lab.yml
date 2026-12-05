@@ -1,7 +1,7 @@
 name: IED isolated solver lab
 on:
   push:
-    branches: [build-129.7-solver-isolation]
+    branches: [build-129.8-network-isolation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,7 @@ jobs:
           git -C "$RUNNER_TEMP/pg-upstream" fetch --depth=1 https://github.com/patryk3211/PowerGrid.git d681ac986adb92553ed4177c57e2e02bedb01672
           git -C "$RUNNER_TEMP/pg-upstream" checkout --detach FETCH_HEAD
           python3 solver-lab/verify_upstream.py "$RUNNER_TEMP/pg-upstream"
+          python3 solver-lab/verify_network_upstream.py "$RUNNER_TEMP/pg-upstream"
       - name: Build and test isolated Java solver without Minecraft or Power Grid
         run: gradle --no-daemon -p solver-lab clean test jar
       - name: Verify standalone jar boundary
@@ -53,7 +54,7 @@ jobs:
               print('No Minecraft, Forge, Create or Power Grid class dependency in isolated library:',p)
           PY
       - name: Compare bit patterns against pinned Power Grid JavaMNA binary
-        run: gradle --no-daemon --stacktrace --init-script solver-lab/reference.init.gradle test --tests '*PinnedJavaMnaParityTest'
+        run: gradle --no-daemon --stacktrace --init-script solver-lab/reference.init.gradle test --tests '*PinnedJavaMnaParityTest' --tests '*FullNetworkParityTest'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,6 +64,6 @@ jobs:
             build/test-results/test/
       - uses: actions/upload-artifact@v4
         with:
-          name: ied-129.7-isolated-solver-lab-not-a-mod
+          name: ied-129.8-isolated-network-lab-not-a-mod
           path: solver-lab/build/libs/*.jar
           if-no-files-found: error
