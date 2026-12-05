@@ -339,7 +339,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             if(d.type().equals("grid:MESH"))meshes.add(NativeEarthTopology.mesh(d.id(),d.position(),d.state()));
         }
-        var contacts=NativeEarthTopology.contacts(meshes);
+        var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));
         for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
         var contactsByRoot=new HashMap<UUID,List<NativeEarthTopology.Contact>>();
         for(var link:contacts)contactsByRoot.computeIfAbsent(find(parent,link.a().device()),k->new ArrayList<>()).add(link);

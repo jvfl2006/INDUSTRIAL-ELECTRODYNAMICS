@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(supportsSwitchControl(type)||type.equals("grid:GROUND")||type.equals("grid:FUSE")||type.startsWith("grid:CT")||type.startsWith("grid:PT")||type.startsWith("grid:ARRESTER")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){

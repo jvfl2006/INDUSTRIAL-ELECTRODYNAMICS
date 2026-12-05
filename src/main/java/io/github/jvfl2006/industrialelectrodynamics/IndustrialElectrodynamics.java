@@ -38,7 +38,7 @@ public final class IndustrialElectrodynamics {
             LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
             LabRegistry.TRANSFORMER.get().initializeTerminals();
             LabRegistry.CONTROLLER.get().initializeTerminals();
-            LabRegistry.GRID.values().forEach(b -> b.get().initializeTerminals());
+            LabRegistry.GRID.forEach((k,b)->GridGeometry.initialize(b.get(),k));
             LabRegistry.LINKED_PRIMARY.get().initializeTerminals();LabRegistry.LINKED_SECONDARY.get().initializeTerminals();LabRegistry.SUPERVISOR.get().initializeTerminals();LabRegistry.PHASE.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.CONVERTERS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.PROTECTIONS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));
             ((TransformerConductorBlock)LabRegistry.PARTS.get("module_bushing").get()).initializeTerminals();
             ((TransformerConductorBlock)LabRegistry.PARTS.get("module_busbar").get()).initializeTerminals();

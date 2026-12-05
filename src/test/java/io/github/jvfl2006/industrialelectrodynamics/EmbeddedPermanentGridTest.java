@@ -32,6 +32,16 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void adjacentBusbarsUseFiniteContactAndRetainTopologyWhenDetached(){
+        var n=new CompoundTag();for(String key:List.of("heat","stress","fuseHeat","loss","insulationWear"))n.putDouble(key,0);n.putDouble("limit",1800);
+        var a=state("IEDGrid",n);var b=state("IEDGrid",n.copy());long pa=new BlockPos(0,64,0).asLong(),pb=new BlockPos(1,64,0).asLong();
+        for(var entry:List.of(Map.entry(a,pa),Map.entry(b,pb))){var c=new CompoundTag();c.putLong("Pos",entry.getValue());c.putString("Facing","north");c.putInt("Large",0);var cells=new ListTag();cells.add(c);entry.getKey().put("IEDFootprint",cells);}
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),pa,"grid:BUS",a),new EmbeddedPermanentGrid.Device(id(2),pb,"grid:BUS",b)),List.of());
+            assertEquals(1,g.status().islands());assertEquals(1,g.meshContactCount());
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertEquals(1,restored.status().islands());assertEquals(1,restored.meshContactCount());restored.removeDevice(id(2));assertEquals(0,restored.meshContactCount());}
+        }
+    }
     @Test void sourceEarthControlRegroupsIslandsAndPreservesSourceEnergy(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,1),ground(3,new BlockPos(0,64,2),.5)),List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));

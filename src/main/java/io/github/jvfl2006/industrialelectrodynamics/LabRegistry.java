@@ -54,7 +54,7 @@ public final class LabRegistry {
     }
     public static final RegistryObject<BlockEntityType<TransformerConductorEntity>> TRANSFORMER_CONDUCTOR_ENTITY=ENTITIES.register("transformer_conductor",
       ()->BlockEntityType.Builder.of(TransformerConductorEntity::new,PARTS.get("module_bushing").get(),PARTS.get("module_busbar").get()).build(null));
-    public static final java.util.Map<GridKind,RegistryObject<GridBlock>> GRID=new java.util.EnumMap<>(GridKind.class);
+    public static final java.util.Map<GridKind,RegistryObject<IedDeviceBlock>> GRID=new java.util.EnumMap<>(GridKind.class);
     public static final java.util.Map<String,RegistryObject<Item>> GRID_ITEMS=new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Block>> TOWER=new java.util.LinkedHashMap<>();
     public static final RegistryObject<Item> DM300=ITEMS.register("dm300",()->new DM300Item(new Item.Properties().stacksTo(1)));
@@ -72,7 +72,7 @@ public final class LabRegistry {
     public static final RegistryObject<Item> PROTECTION_LINK=ITEMS.register("protection_link",()->new ProtectionLinkItem(new Item.Properties().stacksTo(1)));
     static {
         for(GridKind k:GridKind.values()){
-            GRID.put(k,BLOCKS.register(k.id,()->new GridBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
+            GRID.put(k,BLOCKS.register(k.id,()->GridViewFactory.block(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
             GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(GRID.get(k).get(),new Item.Properties())));
         }
         for(String id:new String[]{"tower_column","tower_crossarm","tower_brace","tower_foundation"}){
@@ -86,8 +86,8 @@ public final class LabRegistry {
     }
     static final java.util.Map<LargeEquipmentLayout,RegistryObject<IedLargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
     static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->IedLargeEquipmentSection.createRegistered(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
-    public static final RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
-      ()->BlockEntityType.Builder.of(GridEntity::new,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
+      ()->BlockEntityType.Builder.of(GridViewFactory::entity,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<LinkedCoilBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));
     public static final RegistryObject<LinkedCoilBlock> LINKED_SECONDARY=BLOCKS.register("linked_secondary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),true));
     public static final RegistryObject<SupervisorBlock> SUPERVISOR=BLOCKS.register("transformer_supervisor",()->new SupervisorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));

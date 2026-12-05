@@ -47,5 +47,28 @@ final class NativeEarthTopology {
         }
         return List.copyOf(result);
     }
+    private record Face(long position,Direction direction){}
+    private record BusPort(UUID device,long master,int terminal,BlockPos cell,Direction direction){}
+    static List<Contact> busContacts(Collection<EmbeddedPermanentGrid.Device> devices){
+        var ports=new ArrayList<BusPort>();var faces=new HashMap<Face,BusPort>();
+        for(var d:devices){
+            if(!d.type().startsWith("grid:"))continue;var kind=GridKind.valueOf(d.type().substring(5));if(!kind.bus())continue;
+            var cells=d.state().getList("IEDFootprint",Tag.TAG_COMPOUND);if(cells.isEmpty())continue;
+            var root=cells.getCompound(0);var front=Direction.byName(root.getString("Facing"));
+            if(front==null||!front.getAxis().isHorizontal()||root.getLong("Pos")!=d.position())throw new IllegalArgumentException("invalid bus footprint");
+            var layout=root.getInt("Large")==1?LargeEquipmentLayout.of(kind):null;
+            if(root.getInt("Large")==1&&layout==null)throw new IllegalArgumentException("invalid large bus layout");
+            for(var dir:Direction.Plane.HORIZONTAL){
+                int i=terminal(front,dir);if(i>=kind.terminals)continue;
+                var master=BlockPos.of(d.position());var cell=layout==null?master:layout.cell(master,front,layout.portCell(i));
+                var port=new BusPort(d.id(),d.position(),i,cell,dir);if(faces.putIfAbsent(new Face(cell.asLong(),dir),port)!=null)throw new IllegalArgumentException("overlapping bus ports");ports.add(port);
+            }
+        }
+        ports.sort(Comparator.comparingLong(BusPort::master).thenComparingInt(BusPort::terminal));
+        var result=new ArrayList<Contact>();
+        for(var p:ports){var q=faces.get(new Face(p.cell().relative(p.direction()).asLong(),p.direction().getOpposite()));
+            if(q!=null&&p.master()<q.master())result.add(new Contact(new EmbeddedPermanentGrid.Terminal(p.device(),p.terminal()),new EmbeddedPermanentGrid.Terminal(q.device(),q.terminal())));
+        }return List.copyOf(result);
+    }
     private NativeEarthTopology(){}
 }

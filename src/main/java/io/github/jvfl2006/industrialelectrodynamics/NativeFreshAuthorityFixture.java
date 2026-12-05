@@ -79,7 +79,7 @@ public final class NativeFreshAuthorityFixture {
                 NativePanelDispatch.apply(level,switchView,control);
                 require(grid.livePanel(switchId).getBoolean("requested")&&grid.livePanel(switchId).getDouble("limit")==400,"native breaker panel command not applied");
                 require(switchView.saveWithoutMetadata().getCompound("IEDGrid").getDouble("limit")==400,"native breaker projection stale");
-                ((GridEntity)switchView).toggle();
+                require(switchView instanceof NativeGridEntity,"grid still uses legacy inheritance");((NativeGridEntity)switchView).toggle();
                 require(!grid.livePanel(switchId).getBoolean("requested"),"native breaker direct toggle not applied");
                 require(level.removeBlock(switchPos,false)&&grid.deviceAt(switchPos.asLong()).isEmpty(),"native breaker removal failed");
                 LogUtils.getLogger().info("IED_NATIVE_SWITCH_CONTROL_PASS: actual placed breaker, stamped panel command, checkpoint projection and direct toggle");

@@ -72,9 +72,9 @@ public final class MechanicalRenderers{
       ps.popPose();
    }
  }
- private static final class GridRenderer implements BlockEntityRenderer<GridEntity>{
-   @Override public void render(GridEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
-      var k=e.gridKind();if(!k.switching)return;
+ private static final class GridRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
+      var k=GridKind.valueOf(e.nativeDeviceType().substring(5));if(!k.switching)return;
       var s=e.getBlockState();float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.CLOSED);
       ps.pushPose();orient(ps,s);
       var layout=LargeEquipmentAssembly.layout(s);
@@ -95,7 +95,7 @@ public final class MechanicalRenderers{
       ps.popPose();
    }
    // Blade can extend above the interim one-block housing. Full collision envelope is part of multiblock revision.
-   @Override public boolean shouldRenderOffScreen(GridEntity e){return e.gridKind().airSwitch;}
+   @Override public boolean shouldRenderOffScreen(IedDeviceBlockEntity e){return GridKind.valueOf(e.nativeDeviceType().substring(5)).airSwitch;}
    @Override public int getViewDistance(){return 256;}
  }
  private static final class ProtectionRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
