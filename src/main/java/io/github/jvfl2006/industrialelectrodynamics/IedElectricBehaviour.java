@@ -19,20 +19,25 @@ public final class IedElectricBehaviour extends ElectricBehaviour {
     public IedElectricBehaviour(IedElectricBlockEntity device){
         super(device);this.device=device;
     }
+    private boolean nativeOwned(){return NativeAuthorityRuntime.durableOwns(device.getLevel());}
     @Override public void initialize(){
+        if(nativeOwned())return;
         PersistentGridRuntime.resume(device);
         super.initialize();
     }
     @Override public void unpause(){
+        if(nativeOwned())return;
         if(!destroying)PersistentGridRuntime.resume(device);
         super.unpause();
     }
     @Override public void pause(){
+        if(nativeOwned())return;
         super.pause();
         if(!destroying)PersistentGridRuntime.pause(device);
     }
     @Override public void remove(){
         destroying=true;
+        if(nativeOwned())return;
         PersistentGridRuntime.removed(device);
         super.remove();
     }
@@ -52,14 +57,16 @@ public final class IedElectricBehaviour extends ElectricBehaviour {
         if(device.getLevel() instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
     }
     @Override public void rebuildCircuit(boolean rebuildExternal){
+        if(nativeOwned())return;
         super.rebuildCircuit(rebuildExternal);
         if(rebuildExternal)topologyChanged();
     }
     @Override public void addConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
+        if(nativeOwned())return;
         if(ConnectionIndex.attach(getConnections(),endpoint,wire,BaseWireEntity::isRemoved))topologyChanged();
     }
     @Override public void breakConnections(){
-        if(breakingConnections)return;
+        if(breakingConnections||nativeOwned())return;
         var world=device.getLevel();
         if(world==null||world.isClientSide)return;
         breakingConnections=true;
@@ -75,6 +82,7 @@ public final class IedElectricBehaviour extends ElectricBehaviour {
         }
     }
     @Override public void removeConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
+        if(nativeOwned())return;
         if(!breakingConnections&&ConnectionIndex.detach(getConnections(),endpoint,wire))topologyChanged();
     }
 }

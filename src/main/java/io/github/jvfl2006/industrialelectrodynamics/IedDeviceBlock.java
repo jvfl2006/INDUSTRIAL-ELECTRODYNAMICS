@@ -47,6 +47,12 @@ public abstract class IedDeviceBlock extends Block implements IedTerminalProvide
 
     }
 
+    @Override public void onPlace(BlockState state,Level level,BlockPos pos,BlockState old,boolean moving){
+        super.onPlace(state,level,pos,old,moving);
+        if(!state.is(old.getBlock())&&level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server))
+            NativeAuthorityRuntime.queuePlacement(server,pos);
+    }
+
     protected void setTerminalCollection(IedTerminalCollection terminals) {
         this.terminals = terminals;
         var mapper = terminals.shapeMapper();
@@ -56,8 +62,10 @@ public abstract class IedDeviceBlock extends Block implements IedTerminalProvide
 
     @Override
     public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
-        if(!state.is(newState.getBlock())&&world instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)
-                &&world.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)NativeAuthorityRuntime.removing(server,view);
+        if(!state.is(newState.getBlock())&&world instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)){
+            if(world.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)NativeAuthorityRuntime.removing(server,view);
+            else NativeAuthorityRuntime.cancelPlacement(server,pos);
+        }
         IBE.onRemove(state, world, pos, newState);
     }
 

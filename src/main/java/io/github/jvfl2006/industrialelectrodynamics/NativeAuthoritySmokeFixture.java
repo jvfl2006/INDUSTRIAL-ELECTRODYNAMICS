@@ -144,7 +144,13 @@ public final class NativeAuthoritySmokeFixture {
                     NativeAuthorityRuntime.bindNativeCable(l,staleCable);
                     require(staleCable.isRemoved()&&!NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"retired cable resurrected");
                     require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==2,"native removal changed unrelated graph: "+data.failure());
-                    LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command and connected removal");
+                    // A direct setBlock (no player setPlacedBy callback) is queued for
+                    // admission after the complete structure is present. A removed
+                    // pending placement must not leave a phantom graph device.
+                    var transientPos=temporary.offset(0,0,1);
+                    require(l.setBlock(transientPos,placed.defaultBlockState(),3),"queued placement failed");
+                    require(l.removeBlock(transientPos,false)&&grid.deviceAt(transientPos.asLong()).isEmpty()&&data.healthy(),"cancelled placement left phantom device");
+                    LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command, connected removal and pending cancellation");
                     LogUtils.getLogger().info("IED_NATIVE_CONTROL_PASS: source configure, disable, enable and resistor control through loaded block entities");
                     replacedCable=true;
                     LogUtils.getLogger().info("IED_NATIVE_INSTALL_PASS: native graph/entity replacement without legacy placement");

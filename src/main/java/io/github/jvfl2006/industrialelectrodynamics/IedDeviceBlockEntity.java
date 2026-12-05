@@ -31,6 +31,11 @@ public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
     final boolean matchesNativeIdentity(UUID id,String type){
         return !isRemoved()&&type.equals(nativeDeviceType())&&id.equals(nativeDeviceToken());
     }
+    @Override public void setRemoved(){
+        if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server))
+            NativeAuthorityRuntime.detachResident(server,this);
+        super.setRemoved();
+    }
     public void setUnsaved(){
         if(level!=null&&!level.isClientSide)level.blockEntityChanged(worldPosition);
     }

@@ -16,6 +16,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
+    private static final Map<ServerLevel,Set<net.minecraft.core.BlockPos>> pendingPlacements=new IdentityHashMap<>();
     private static volatile AuthorityCompatibility compatibility=AuthorityCompatibility.NONE;
     static void installCompatibility(AuthorityCompatibility adapter){
         Objects.requireNonNull(adapter);
@@ -98,6 +99,28 @@ public final class NativeAuthorityRuntime {
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
         var data=committed.get(l);return data!=null&&data.owns();
     }
+    static void queuePlacement(ServerLevel level,net.minecraft.core.BlockPos pos){
+        check(level);pendingPlacements.computeIfAbsent(level,k->new LinkedHashSet<>()).add(pos.immutable());
+    }
+    static boolean cancelPlacement(ServerLevel level,net.minecraft.core.BlockPos pos){
+        var pending=pendingPlacements.get(level);return pending!=null&&pending.remove(pos);
+    }
+    static void detachResident(ServerLevel level,IedDeviceBlockEntity view){
+        check(level);var data=committed.get(level);if(data==null||!data.healthy())return;
+        long position=view.getBlockPos().asLong();
+        data.grid().deviceAt(position).ifPresent(id->data.deviceViews().detach(position,id,view));
+    }
+    private static void drainPlacements(ServerLevel level,NativeAuthoritySavedData data){
+        var pending=pendingPlacements.get(level);if(pending==null||pending.isEmpty())return;
+        for(var pos:List.copyOf(pending)){
+            if(!level.hasChunkAt(pos))throw new IllegalStateException("pending device placement unloaded before admission: "+pos);
+            if(!(level.getBlockState(pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
+            if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view))
+                throw new IllegalStateException("placed device view unavailable: "+pos);
+            admit(level,data,view);
+            pending.remove(pos);
+        }
+    }
     // Explicit placement and block replacement hooks. Preview admission remains
     // restricted to the validated simple families and disposable committed world.
     static void placed(ServerLevel level,IedDeviceBlockEntity view){
@@ -105,27 +128,40 @@ public final class NativeAuthorityRuntime {
         if(data==null||!data.owns()||!data.healthy())return;
         try{
             if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
-            var type=view.nativeDeviceType();
-            if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
-                throw new IllegalStateException("unsupported native placement");
-            long pos=view.getBlockPos().asLong();var id=view.nativeDeviceToken();
-            var existing=data.grid().deviceAt(pos);
-            if(existing.isPresent()){
-                if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
-                data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
-            }
             var state=view.captureNativeInitialState();
-            if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
-            data.createDevice(new EmbeddedPermanentGrid.Device(id,pos,type,state));
-            data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
+            // Subclasses can complete their assembly after super.setPlacedBy.
+            // Do not commit a partially built footprint.
+            if(!state.getBoolean("IEDFootprintVerified")){queuePlacement(level,view.getBlockPos());return;}
+            admit(level,data,view,state);
+            cancelPlacement(level,view.getBlockPos());
         }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
+    }
+    private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view){
+        admit(level,data,view,view.captureNativeInitialState());
+    }
+    private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
+        var type=view.nativeDeviceType();
+        if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
+            throw new IllegalStateException("unsupported native placement");
+        long pos=view.getBlockPos().asLong();var id=view.nativeDeviceToken();
+        var existing=data.grid().deviceAt(pos);
+        if(existing.isPresent()){
+            if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
+            data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
+        }
+        if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
+        data.createDevice(new EmbeddedPermanentGrid.Device(id,pos,type,state));
+        data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
     }
     static void removing(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy())return;
         try{
             if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
-            long pos=view.getBlockPos().asLong();var id=data.grid().deviceAt(pos).orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
+            boolean pending=cancelPlacement(level,view.getBlockPos());
+            long pos=view.getBlockPos().asLong();var existing=data.grid().deviceAt(pos);
+            if(existing.isEmpty()&&pending)return;
+            var id=existing.orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
             var spec=data.grid().deviceSpec(id).orElseThrow();
             if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
             var plan=NativeDeviceRemoval.prepare(data.grid(),id);
@@ -210,6 +246,7 @@ public final class NativeAuthorityRuntime {
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);
+        drainPlacements(level,data);
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
@@ -250,6 +287,6 @@ public final class NativeAuthorityRuntime {
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);}
     }
 }
