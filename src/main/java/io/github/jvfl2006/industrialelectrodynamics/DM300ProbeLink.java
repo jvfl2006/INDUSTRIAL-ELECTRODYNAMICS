@@ -19,8 +19,8 @@ final class DM300ProbeLink implements AutoCloseable {
         if(ba==null||bb==null||ba.isPaused()||bb.isPaused())return null;
         var x=a.getNode(l);var y=b.getNode(l);
         if(x==null||y==null||x==y)return null;
-        var world=GlobalElectricNetworks.getWorldNetworks(l);var network=world.prepareForConnection(a,b);
-        if(network==null)return null;var branch=new Branch(x,y,mode);network.addWire(branch);world.setDirty();
+        var connections=new PowerGridConnectionAccess(l);var network=connections.prepare(a,b);
+        if(network==null)return null;var branch=new Branch(x,y,mode);connections.attachWire(network,branch);
         return new DM300ProbeLink(l,branch);
     }
     boolean valid(ServerLevel l,BlockWireEndpoint a,BlockWireEndpoint b){
@@ -30,8 +30,8 @@ final class DM300ProbeLink implements AutoCloseable {
             &&a.getNode(l)==branch.red&&b.getNode(l)==branch.black&&branch.red.getNetwork()==n&&branch.black.getNetwork()==n;
     }
     @Override public void close(){
-        if(closed)return;closed=true;var network=branch.getNetwork();
-        if(network!=null){branch.remove();var world=GlobalElectricNetworks.getWorldNetworks(level);world.scheduleIslandDiscovery(network);world.setDirty();}
+        if(closed)return;closed=true;
+        new PowerGridConnectionAccess(level).detachWire(branch);
     }
     record Result(String status,double value,double volts,double amps,double hz,long timestamp){
         static Result state(String s){return new Result(s,Double.NaN,0,0,0,System.nanoTime());}
