@@ -11,3 +11,5 @@ Historical chat observations, not freshly reproduced or independently certified.
 - 129 preview and 130 prototype reported Java tests 2/10/50 km, AC/DC, persistence, break and energy conservation; not equivalent to Minecraft live validation. Prior separate Laboratory build135 reported IED 6/6 and combined 8/8; do not confuse with current branch.
 - Historical log: native PG backend UnsatisfiedLinkError no powergridNative7 in java.library.path.
 - Consolidation: batch test written for rollback, endpoint lookup, cascade removal; not run. Existing permanent grid tests cover remote residency, NBT round trip, island split/merge, invalid saves. Need CI/build, actual Forge launch, baseline comparison, 2/10/50 km, chunk unload/reload, restart, old-world migration, all device classes, visual and UI tests.
+
+Continuation: tests written (0238b68) for stale view leases, unload retaining cables, explicit destruction, same-position replacement, failed edit preserving checkpoint and dirty flag, index restoration and stale session lease rejection. Not executed. GitHub Actions branch query returned no runs. Verifier allowlist and JAR class check updated (6d8ac23), not executed.
