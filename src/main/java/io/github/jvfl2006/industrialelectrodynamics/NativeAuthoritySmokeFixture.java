@@ -58,6 +58,7 @@ public final class NativeAuthoritySmokeFixture {
                 require(source.sourceModel().solvedSamples()>0,"legacy did not solve");
                 require(EmbeddedWorldBridge.preflight(l).problems()==0,"fixture preflight failed");
                 frozenSamples=source.sourceModel().solvedSamples();
+                // The legacy trial is reachable through the registered compatibility contract.
                 NativeAuthorityRuntime.request(l,5,128);phase=3;age=0;return;
             }
             if(phase==3){

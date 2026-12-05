@@ -21,6 +21,19 @@ public final class LegacyAuthorityBridge {
         WorldNetworks graph;
     }
     private LegacyAuthorityBridge(){}
+    static void install(){
+        NativeAuthorityRuntime.installCompatibility(new AuthorityCompatibility(){
+            @Override public String request(ServerLevel l,int ticks,int substeps){return LegacyAuthorityBridge.request(l,ticks,substeps);}
+            @Override public String status(ServerLevel l){return LegacyAuthorityBridge.status(l);}
+            @Override public String cancel(ServerLevel l){return LegacyAuthorityBridge.cancel(l);}
+            @Override public boolean suppressed(ServerLevel l){return LegacyAuthorityBridge.suppressed(l);}
+            @Override public EmbeddedPermanentGrid active(ServerLevel l){return LegacyAuthorityBridge.active(l);}
+            @Override public NativeAuthoritySavedData commitSmoke(ServerLevel l){return LegacyAuthorityBridge.commitSmoke(l);}
+            @Override public boolean overheating(){return LegacyAuthorityBridge.overheating();}
+            @Override public void end(ServerLevel l){LegacyAuthorityBridge.end(l);}
+            @Override public void unload(ServerLevel l){LegacyAuthorityBridge.unload(l);}
+        });
+    }
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean overheating(){return ModdedConfigs.server().electricity.wireOverheating.get();}
     private static Signature signature(ServerLevel level,WorldNetworks graph){

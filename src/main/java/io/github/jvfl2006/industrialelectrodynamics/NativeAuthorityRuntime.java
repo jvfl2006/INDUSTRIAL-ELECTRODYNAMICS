@@ -16,6 +16,12 @@ import net.minecraftforge.fml.common.Mod;
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
+    private static volatile AuthorityCompatibility compatibility=AuthorityCompatibility.NONE;
+    static void installCompatibility(AuthorityCompatibility adapter){
+        Objects.requireNonNull(adapter);
+        if(compatibility!=AuthorityCompatibility.NONE)throw new IllegalStateException("authority compatibility already installed");
+        compatibility=adapter;
+    }
     private NativeAuthorityRuntime(){}
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean eligible(String kind){
@@ -26,23 +32,23 @@ public final class NativeAuthorityRuntime {
     static void noPlayers(ServerLevel level){
         if(!level.players().isEmpty())throw new IllegalStateException("maintenance trial requires a dimension without players");
     }
-    static String request(ServerLevel level,int ticks,int substeps){return LegacyAuthorityBridge.request(level,ticks,substeps);}
+    static String request(ServerLevel level,int ticks,int substeps){return compatibility.request(level,ticks,substeps);}
     static String status(ServerLevel level){
         check(level);var durable=committed.get(level);
         if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+durable.failure();
-        return LegacyAuthorityBridge.status(level);
+        return compatibility.status(level);
     }
-    static String cancel(ServerLevel level){return durableOwns(level)?status(level):LegacyAuthorityBridge.cancel(level);}
+    static String cancel(ServerLevel level){return durableOwns(level)?status(level):compatibility.cancel(level);}
     public static boolean suppressed(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
-        return durableOwns(l)||LegacyAuthorityBridge.suppressed(l);
+        return durableOwns(l)||compatibility.suppressed(l);
     }
     static EmbeddedPermanentGrid active(ServerLevel level){
         var durable=committed.get(level);
-        return durable!=null&&durable.owns()?durable.grid():LegacyAuthorityBridge.active(level);
+        return durable!=null&&durable.owns()?durable.grid():compatibility.active(level);
     }
     static NativeAuthoritySavedData openCommitted(ServerLevel level){check(level);return committed.computeIfAbsent(level,NativeAuthoritySavedData::open);}
-    static NativeAuthoritySavedData commitSmoke(ServerLevel level){return LegacyAuthorityBridge.commitSmoke(level);}
+    static NativeAuthoritySavedData commitSmoke(ServerLevel level){return compatibility.commitSmoke(level);}
     // Legacy hooks may arrive before our level event; SavedData enforces at
     // most one native solve per server tick regardless of callback order.
     static boolean fenceLegacy(ServerLevel level){
@@ -194,7 +200,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,LegacyAuthorityBridge.overheating()))publishNativeGeometry(level,data);}
+        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating()))publishNativeGeometry(level,data);}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
@@ -212,9 +218,9 @@ public final class NativeAuthorityRuntime {
             if(durable.healthy())try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}
             return;
         }
-        LegacyAuthorityBridge.end(l);
+        compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){LegacyAuthorityBridge.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);}
     }
 }
