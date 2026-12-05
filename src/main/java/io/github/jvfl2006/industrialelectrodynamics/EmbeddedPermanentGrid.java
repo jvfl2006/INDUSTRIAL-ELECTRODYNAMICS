@@ -426,6 +426,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
+            tripLinkedPilots();
             advanceThermal(heatEnabled);
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
@@ -508,6 +509,40 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void commandSwitch(UUID id,boolean close,boolean reset,double amps){
         editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device))throw new IllegalArgumentException("not a switch");
         device.command(close,reset,amps);invalidateSamples(id);
+    }
+    void linkPilot(UUID id,UUID target){
+        editable();
+        if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice p)||!p.kind.pilot()||!(model(target) instanceof EmbeddedPersistentGridSeriesDevice b)||!b.kind.breaker())
+            throw new IllegalArgumentException("Expected pilot and breaker");
+        var a=devices.get(id);var z=devices.get(target);
+        if(net.minecraft.core.BlockPos.of(a.position()).distSqr(net.minecraft.core.BlockPos.of(z.position()))>4096)throw new IllegalArgumentException("Pilot link too distant");
+        p.pilotLink().putLong("pilotTarget",z.position());p.pilotLink().putUUID("IEDPilotTargetId",target);
+    }
+    private EmbeddedPersistentGridSeriesDevice pilotTarget(EmbeddedPersistentGridSeriesDevice p,boolean bindLegacy){
+        var n=p.pilotLink();if(!n.contains("pilotTarget",4))return null;
+        var id=byPosition.get(n.getLong("pilotTarget"));if(id==null)return null;
+        if(n.hasUUID("IEDPilotTargetId")&&!id.equals(n.getUUID("IEDPilotTargetId")))return null;
+        if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice b)||!b.kind.breaker())return null;
+        if(bindLegacy&&!n.hasUUID("IEDPilotTargetId"))n.putUUID("IEDPilotTargetId",id);
+        return b;
+    }
+    private void tripLinkedPilots(){
+        for(var entry:devices.values())if(entry.type().equals("grid:PILOT")){
+            var p=(EmbeddedPersistentGridSeriesDevice)model(entry.id());var b=pilotTarget(p,true);
+            if(b!=null&&p.pilotTripped()&&!b.apiPanel().getBoolean("tripped")){b.trip();var target=byPosition.get(p.pilotLink().getLong("pilotTarget"));invalidateSamples(target);}
+        }
+    }
+    void configureSourceEarth(UUID id,boolean grounded,double quality){
+        editable();if(!Double.isFinite(quality)||quality<0||quality>1)throw new IllegalArgumentException("invalid source earth quality");
+        if(!(model(id) instanceof EmbeddedPersistentGridDevice.Source source))throw new IllegalArgumentException("not a programmable source");
+        var spec=devices.get(id);var current=source.saved.getCompound("IEDSource");
+        boolean was=!current.contains("EarthReference")||current.getBoolean("EarthReference");
+        if(was==grounded){
+            if(Double.compare(SourceEarthReference.quality(current),quality)==0)return;
+            source.earthSample(quality);if(!physicallyGrounded(byDevice.get(id)))byDevice.get(id).effects.close();invalidateSamples(id);return;
+        }
+        var state=source.snapshot();var n=state.getCompound("IEDSource");n.putBoolean("EarthReference",grounded);n.putDouble("EarthQuality",quality);
+        var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),state));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateSwitchWeather(UUID id,boolean wet){
         editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device)||!device.kind.airSwitch)throw new IllegalArgumentException("not an air switch");
@@ -607,10 +642,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     CompoundTag livePanel(UUID id){
         var m=model(id);
         if(faulted)throw new IllegalStateException("native grid unavailable");
-        if(m instanceof EmbeddedPersistentGridDevice.Source source)return PanelData.source(source.model);
+        if(m instanceof EmbeddedPersistentGridDevice.Source source){var t=PanelData.source(source.model);var n=source.saved.getCompound("IEDSource");t.putBoolean("earthReference",!n.contains("EarthReference")||n.getBoolean("EarthReference"));t.putDouble("earthQuality",SourceEarthReference.quality(n));return t;}
         if(m instanceof EmbeddedPersistentGridDevice.Resistor resistor)return PanelData.resistor(LabKind.valueOf(devices.get(id).type()),resistor.model);
         var type=devices.get(id).type();
-        if(m instanceof EmbeddedPersistentGridSeriesDevice series&&series.kind.switching&&!series.kind.pilot())return series.livePanel();
+        if(m instanceof EmbeddedPersistentGridSeriesDevice series){
+            var t=series.livePanel();
+            if(series.kind.pilot()){
+                var n=series.pilotLink();if(n.contains("pilotTarget",4))t.putString("pilotTarget",net.minecraft.core.BlockPos.of(n.getLong("pilotTarget")).toShortString());
+                var b=pilotTarget(series,false);if(b!=null){var panel=b.apiPanel();t.putBoolean("pilotAvailable",true);t.putBoolean("pilotClosed",panel.getBoolean("closed"));t.putBoolean("pilotTripped",panel.getBoolean("tripped"));}
+            }return t;
+        }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
         if(supportsFamilyPanel(type)||batteryType(type))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();

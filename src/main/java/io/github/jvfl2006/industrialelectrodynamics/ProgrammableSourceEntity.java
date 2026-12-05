@@ -24,7 +24,7 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity imple
     private volatile double earthQuality;
     boolean physicallyGrounded(){return earthReference&&earthQuality>0;}
     public void earthReference(boolean value){
-        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.suppressed(l))throw new IllegalStateException("native earth-reference control not implemented");
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.sourceEarth(l,this,value))return;
         earthReference=value;setChanged();
     }
     private java.util.UUID gridToken;

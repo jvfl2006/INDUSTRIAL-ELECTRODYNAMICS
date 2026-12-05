@@ -32,6 +32,27 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void sourceEarthControlRegroupsIslandsAndPreservesSourceEnergy(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,1),ground(3,new BlockPos(0,64,2),.5)),List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+            for(int t=0;t<5;t++)g.tick(t,8);
+            double before=energy(g);assertEquals(2,g.status().islands());
+            g.configureSourceEarth(id(1),true,.6);assertEquals(1,g.status().islands());near(before,energy(g));
+            g.configureSourceEarth(id(1),true,.8);near(before,energy(g));assertEquals(.8,g.livePanel(id(1)).getDouble("earthQuality"));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertTrue(restored.livePanel(id(1)).getBoolean("earthReference"));assertEquals(1,restored.status().islands());near(before,energy(restored));}
+            g.configureSourceEarth(id(1),false,.8);assertEquals(2,g.status().islands());near(before,energy(g));
+        }
+    }
+    @Test void pilotLinkRejectsReplacementAndPersistsIdentity(){
+        var n=new CompoundTag();n.putDouble("heat",0);n.putDouble("stress",0);n.putDouble("fuseHeat",0);n.putDouble("loss",0);n.putDouble("insulationWear",0);n.putDouble("limit",20);
+        var b=n.copy();b.putDouble("limit",800);
+        long p=new BlockPos(0,64,0).asLong(),z=new BlockPos(1,64,0).asLong();
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),p,"grid:PILOT",state("IEDGrid",n)),new EmbeddedPermanentGrid.Device(id(2),z,"grid:BREAKER",state("IEDGrid",b))),List.of());
+            g.linkPilot(id(1),id(2));assertTrue(g.livePanel(id(1)).getBoolean("pilotAvailable"));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertTrue(restored.livePanel(id(1)).getBoolean("pilotAvailable"));restored.removeDevice(id(2));restored.putDevice(new EmbeddedPermanentGrid.Device(id(3),z,"grid:BREAKER",state("IEDGrid",b)));assertFalse(restored.livePanel(id(1)).getBoolean("pilotAvailable"));}
+        }
+    }
     @Test void remoteViewsNeverChangeTheElectricalGraph(){
         try(var g=new EmbeddedPermanentGrid();var control=new EmbeddedPermanentGrid()){
             pair(g);pair(control);

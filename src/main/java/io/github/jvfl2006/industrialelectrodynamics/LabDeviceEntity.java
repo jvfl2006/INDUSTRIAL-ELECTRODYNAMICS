@@ -140,9 +140,12 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     }
     private synchronized void syncBatteryVisual(){
         if(!(level instanceof ServerLevel server)||!kind().leadBattery())return;
-        var s=server.getBlockState(worldPosition);if(!(s.getBlock() instanceof BatteryCaseBlock))return;
         boolean sealed=leadLayout!=null||invalidLeadSave;
         boolean reversed=leadLayout!=null?leadLayout.design().reversed():leadDraft!=null&&leadDraft.design().reversed();
+        applyBatteryVisual(server,sealed,reversed);
+    }
+    private void applyBatteryVisual(ServerLevel server,boolean sealed,boolean reversed){
+        var s=server.getBlockState(worldPosition);if(!(s.getBlock() instanceof BatteryCaseBlock))return;
         var next=s.setValue(BatteryCaseBlock.SEALED,sealed).setValue(BatteryCaseBlock.REVERSED,reversed);
         if(next!=s)server.setBlock(worldPosition,next,2);
         var k=LargeEquipmentAssembly.layout(next);if(k==null)return;
@@ -215,6 +218,8 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
         super.nativeVisualTick(server,state);
         if(kind().resistive()){
             var n=state.getCompound("IEDDevice");applyResistorVisual(server,n.getDouble("temperature"),n.getBoolean("failed"));
+        }else if(kind().leadBattery()){
+            var n=state.getCompound("IEDBattery");var design=n.contains("design",10)?n.getCompound("design"):n.getCompound("draft");applyBatteryVisual(server,n.contains("design",10)||n.getBoolean("invalidLeadSave"),design.getBoolean("reversed"));
         }
     }
     private void applyResistorVisual(ServerLevel server,double temperature,boolean failed){

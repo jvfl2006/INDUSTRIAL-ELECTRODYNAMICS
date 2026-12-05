@@ -45,7 +45,7 @@ final class NativeProgrammableSourceEntity extends IedDeviceBlockEntity implemen
         if(!NativeAuthorityRuntime.configureSource(server(),this,settings))throw new IllegalStateException("native source authority unavailable");
     }
     @Override public void setEnabled(boolean enabled){configure(NativeAuthorityRuntime.sourceSettings(server(),this).withEnabled(enabled));}
-    @Override public void earthReference(boolean grounded){throw new IllegalStateException("native earth-reference control not implemented");}
+    @Override public void earthReference(boolean grounded){if(!NativeAuthorityRuntime.sourceEarth(server(),this,grounded))throw new IllegalStateException("native authority unavailable");}
     @Override public Component report(){
         var p=NativeAuthorityRuntime.livePanel(server(),this);
         return Component.literal(String.format(Locale.ROOT,"IED [%s] %.3f V %s | %.2f Hz | R %.4f ohm | trip %.2f A peak | %.3f J delivered",

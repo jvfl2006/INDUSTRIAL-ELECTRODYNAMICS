@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(supportsSwitchControl(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(supportsSwitchControl(type)||type.equals("grid:GROUND")||type.equals("grid:FUSE")||type.startsWith("grid:CT")||type.startsWith("grid:PT")||type.startsWith("grid:ARRESTER")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -314,7 +314,18 @@ public final class NativeAuthorityRuntime {
     }
     static boolean supportsSwitchControl(String type){
         if(!type.startsWith("grid:"))return false;
-        var kind=GridKind.valueOf(type.substring(5));return kind.switching&&!kind.pilot();
+        var kind=GridKind.valueOf(type.substring(5));return kind.switching;
+    }
+    static boolean sourceEarth(ServerLevel level,IedDeviceBlockEntity view,boolean grounded){
+        if(!suppressed(level))return false;
+        double quality=EarthNetwork.at(level,view.getBlockPos().below());
+        return command(level,view,"source"::equals,(data,id)->data.configureSourceEarth(id,grounded,quality));
+    }
+    static boolean linkPilot(ServerLevel level,IedDeviceBlockEntity view,net.minecraft.core.BlockPos target){
+        if(!suppressed(level))return false;
+        if(!(NativeLoadedWorld.entity(level,target) instanceof IedDeviceBlockEntity breaker))throw new IllegalArgumentException("Breaker not loaded");
+        var spec=controlTarget(level,breaker);
+        return command(level,view,"grid:PILOT"::equals,(data,id)->data.linkPilot(id,spec.id()));
     }
     static boolean commandSwitch(ServerLevel level,IedDeviceBlockEntity view,boolean closed,boolean reset,double limit){
         return command(level,view,NativeAuthorityRuntime::supportsSwitchControl,(data,id)->data.commandSwitch(id,closed,reset,limit));
@@ -363,9 +374,27 @@ public final class NativeAuthorityRuntime {
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
         }
     }
+    private static void sampleResidentEnvironment(ServerLevel level,NativeAuthoritySavedData data){
+        var grid=data.grid();
+        for(var binding:data.deviceViews().residentViews()){
+            var view=binding.identity();var pos=view.getBlockPos();if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)continue;
+            var type=view.nativeDeviceType();var id=binding.device();
+            if(type.equals("source")){
+                var p=grid.livePanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
+            }else if(type.startsWith("grid:")){
+                var kind=GridKind.valueOf(type.substring(5));var layout=LargeEquipmentAssembly.layout(view.getBlockState());
+                if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.livePanel(id).getBoolean("weatherWet")!=wet)grid.updateSwitchWeather(id,wet);}
+                if(kind==GridKind.GROUND){
+                    double q=EarthNetwork.at(level,pos.below(layout==null?1:layout.height));
+                    if(layout!=null)for(int j=1;j<layout.height;j++)for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)q=Math.max(q,EarthNetwork.at(level,pos.below(j).relative(dir)));
+                    var p=grid.livePanel(id);if(!p.getBoolean("earthSampled")||p.getDouble("earthQuality")!=q)grid.updateGround(id,new GroundElectrodeState(q,true));
+                }
+            }
+        }
+    }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){publishNativeGeometry(level,data);publishResidentState(level,data);}}
+        try{verifyCommitted(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){publishNativeGeometry(level,data);publishResidentState(level,data);}}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)

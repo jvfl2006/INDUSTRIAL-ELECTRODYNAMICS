@@ -66,13 +66,14 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             
     }
     private final class Series extends EmbeddedMonitoredResistance implements IOuterHook{
-        final GridBranchDynamics dynamics=new GridBranchDynamics();double pendingArc;boolean pendingFlash;
+        final GridBranchDynamics dynamics=new GridBranchDynamics();final SignalSampler sampler=new SignalSampler(true);SignalSampler.Snapshot reading;double pendingArc;boolean pendingFlash,conducting;
         Series(double r,IElectricNode a,IElectricNode z){super(r,a,z);int i=branches.size();branches.add(this);if(i<savedBranches.size())dynamics.load(savedBranches.getCompound(i));}
-        @Override public void preSolve(){double r=dynamics.resistance(kind,state,electrode.quality(),electrode.valid(),motion,gap());if(r!=getResistance())setResistance(r);}
+        @Override public void preSolve(){double r=dynamics.resistance(kind,state,electrode.quality(),electrode.valid(),motion,gap());if(r!=getResistance())setResistance(r);conducting=r<GridProtection.OPEN_R*.5;}
         @Override public void postUpperSolve(){if(getNetwork()!=null&&isConverged()){
             var result=dynamics.advance(kind,state,limit,potentialDifference(),current(),getNetwork().getDeltaTime(),gap());state=result.state();
             pendingArc=Math.min(1e12,pendingArc+result.arcJ());pendingFlash|=result.flash();
-        }}
+            var next=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(next!=null)reading=next;
+        }else{sampler.reset();reading=null;}}
     }
     private final class Corona extends EmbeddedMonitoredResistance implements IOuterHook{
         double previous,peak,pendingJ;
@@ -100,10 +101,15 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
     void weather(boolean raining){wet=raining;}
     void trip(){if(kind.breaker()&&!state.failed())state=new GridBranchDynamics.State(false,true,false,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),state.loss(),state.wear());}
     boolean pilotTripped(){return kind.pilot()&&state.tripped();}
+    CompoundTag pilotLink(){return saved.getCompound("IEDGrid");}
     // GUI metadata is separate from the stable electrical observation API.
     CompoundTag livePanel(){
         var t=apiPanel();t.putString("device",kind.id);t.putBoolean("switching",kind.switching);t.putBoolean("protection",kind.protection());
         t.putDouble("stress",kind==GridKind.FUSE?state.fuseHeat()/ThermalFuse.MELT:state.stress());
+        t.putBoolean("weatherWet",wet);t.putBoolean("conducting",branches.stream().anyMatch(b->b.conducting));
+        if(kind.arrester()){var c=clampFor(kind);t.putDouble("clampKnee",c.knee());t.putDouble("energyLimit",c.energyLimit());}
+        double peak=0;for(var c:corona)peak=Math.max(peak,c.peak);t.putDouble("peak",peak);
+        for(var b:branches)if(b.reading!=null){var r=b.reading;PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());}
         return t;
     }
     @Override CompoundTag apiPanel(){

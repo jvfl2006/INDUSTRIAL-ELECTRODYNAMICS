@@ -72,7 +72,7 @@ public final class GridEntity extends IedElectricBlockEntity {
  public GridEntity(BlockPos p,BlockState s){super(LabRegistry.GRID_ENTITY.get(),p,s);}
  private GridKind kind(){return ((GridBlock)getBlockState().getBlock()).kind;}
  GridKind gridKind(){return kind();}
- void linkBreaker(BlockPos pos){pilotTarget=pos.immutable();setChanged();}
+ void linkBreaker(BlockPos pos){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.linkPilot(server,this,pos))return;pilotTarget=pos.immutable();setChanged();}
  void remoteTrip(){if(kind().breaker()&&!failed){requested=false;tripped=true;dirty=true;}}
  private void clearLinks(){if(metalBridge!=null){metalBridge.close();metalBridge=null;}if(neighbors!=null){neighbors.values().forEach(NativeLink::close);neighbors.clear();}}
  @Override public void paused(){clearLinks();contact=false;contactMask=0;if(contacts!=null)for(var s:contacts)s.assign(null);}

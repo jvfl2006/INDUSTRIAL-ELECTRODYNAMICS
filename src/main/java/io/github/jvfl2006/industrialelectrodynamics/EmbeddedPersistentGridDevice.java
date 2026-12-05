@@ -135,7 +135,7 @@ abstract class EmbeddedPersistentGridDevice {
         final PersistentSourceModel model=new PersistentSourceModel();
         EmbeddedPersistentSourceCoupling wire;
         private EmbeddedMonitoredResistance earth;
-        final double earthResistance;
+        double earthResistance;
         Source(CompoundTag state){
             super(state);var c=saved.getCompound("IEDSource");
             earthResistance=SourceEarthReference.resistance(!c.contains("EarthReference")||c.getBoolean("EarthReference"),SourceEarthReference.quality(c));
@@ -149,6 +149,12 @@ abstract class EmbeddedPersistentGridDevice {
                 wire=new EmbeddedPersistentSourceCoupling(model,a,b);n.addNode(wire);
                 earth=new EmbeddedMonitoredResistance(earthResistance,b,null){};n.addWire(earth);
             }catch(RuntimeException ex){unbind();throw ex;}
+        }
+        void earthSample(double quality){
+            var c=saved.getCompound("IEDSource");
+            earthResistance=SourceEarthReference.resistance(!c.contains("EarthReference")||c.getBoolean("EarthReference"),quality);
+            c.putDouble("EarthQuality",quality);
+            if(earth!=null&&earth.getResistance()!=earthResistance)earth.setResistance(earthResistance);
         }
         void unbind(){
             if(earth!=null){if(earth.getNetwork()!=null)earth.remove();earth=null;}
