@@ -1,0 +1,127 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.*;
+import io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+
+/** Explicit scalar projection. Never retains NBT, calls persistence writers, or fabricates missing data. */
+final class DeviceObservationMapper {
+    private DeviceObservationMapper(){}
+    static final class Values {
+        final Map<String,Double> numbers=new LinkedHashMap<>();
+        final Map<String,Boolean> flags=new LinkedHashMap<>();
+        final Map<String,String> text=new LinkedHashMap<>();
+        void n(String key,double v){if(Double.isFinite(v))numbers.put(key,v);}
+        void b(String key,boolean v){flags.put(key,v);}
+        void s(String key,String v){if(v!=null)text.put(key,v);}
+        void copy(CompoundTag tag,String... pairs){
+            for(String pair:pairs){
+                int colon=pair.indexOf(':');String from=pair.substring(0,colon),to=pair.substring(colon+1);
+                Tag value=tag.get(from);
+                if(value==null)continue;
+                // b/ and s/ mark typed flags and strings, not raw NBT bytes.
+                if(to.startsWith("b/")){if(tag.contains(from,Tag.TAG_BYTE))b(to.substring(2),tag.getBoolean(from));}
+                else if(to.startsWith("s/")){if(tag.contains(from,Tag.TAG_STRING))s(to.substring(2),tag.getString(from));}
+                else if(tag.contains(from,99))n(to,tag.getDouble(from));
+            }
+        }
+        void meter(CompoundTag t,String prefix){
+            if(!t.getBoolean("measured"))return;
+            copy(t,"vrms:"+prefix+"rms_V","irms:"+prefix+"rms_A","vdc:"+prefix+"mean_V","idc:"+prefix+"mean_A",
+                "watts:"+prefix+"active_W","va:"+prefix+"apparent_VA","pf:"+prefix+"power_factor",
+                "joules:"+prefix+"window_J","frequency:"+prefix+"Hz","dt:"+prefix+"step_s",
+                "instantV:"+prefix+"instant_V","instantI:"+prefix+"instant_A");
+        }
+        DeviceObservation finish(String kind,Residency residency,Origin origin,int terminals){
+            return new DeviceObservation(kind,residency,origin,terminals,numbers,flags,text);
+        }
+    }
+    static DeviceObservation panel(String kind,int terminals,Residency residency,CompoundTag t){
+        if(t==null)return new Values().finish(kind,residency,Origin.NONE,terminals);
+        var v=new Values();
+        v.copy(t,"state:s/state","diagnosis:s/diagnosis","faultCode:s/fault_code","cause:s/trip_cause",
+            "formed:b/formed","enabled:b/enabled","tripped:b/tripped","failed:b/failed","requested:b/requested",
+            "closed:b/closed","live:b/live","isolated:b/isolated","wired:b/wired","arc:b/arc","earth:b/earth");
+        switch(t.getString("kind")){
+            case "transformer" -> {
+                v.copy(t,"p:primary_setting_turns","s:secondary_setting_turns","np:primary_turns","ns:secondary_turns",
+                    "rp:primary_ohm","rs:secondary_ohm","lm:magnetizing_H","energy:magnetic_J","modular:b/modular");
+                for(String p:new String[]{"p","s"})if(t.getBoolean(p+"measured")){
+                    String k=p.equals("p")?"primary.":"secondary.";
+                    v.copy(t,p+"v:"+k+"rms_V",p+"i:"+k+"rms_A",p+"p:"+k+"active_W",p+"s:"+k+"apparent_VA",p+"pf:"+k+"power_factor",p+"f:"+k+"Hz");
+                }
+            }
+            case "phase" -> {
+                v.copy(t,"volts:nominal_V","hz:nominal_Hz","resistance:source_ohm","trip:trip_A","length:line_m",
+                    "rp:line_ohm_per_m","lp:line_H_per_m","cp:line_F_per_m","tripCause:s/trip_cause","phaseGuard:b/phase_guard");
+                var phases=t.getList("phases",Tag.TAG_COMPOUND);
+                for(int i=0;i<Math.min(3,phases.size());i++)v.meter(phases.getCompound(i),"phase_"+(i+1)+".");
+                if(t.getBoolean("lineMeasured"))v.copy(t,"vab:line_AB_V","vbc:line_BC_V","vca:line_CA_V","neutral:neutral_A",
+                    "totalW:total_W","totalVA:total_VA","totalPF:total_PF","unbalance:unbalance","sequence:s/sequence","phaseLoss:b/phase_loss");
+                if(t.getBoolean("phasors"))v.copy(t,"phasorHz:phasor_Hz","phasorA:phasor_A_V","phasorB:phasor_B_V",
+                    "phasorC:phasor_C_V","angleB:angle_B_deg","angleC:angle_C_deg");
+            }
+            case "converter" -> {
+                v.copy(t,"fault:b/fault","inverter:b/inverter","volts:nominal_V","hz:nominal_Hz","rating:rated_A",
+                    "heat:thermal_state","load:load","lossJ:loss_J","unresolvedJ:unresolved_J","storedJ:stored_J","capacityJ:capacity_J",
+                    "outputW:output_W","startupStatus:s/startup_status");
+                v.meter(t,"dc.");
+                if(t.getBoolean("measured"))v.copy(t,"ab:ac_AB_V","bc:ac_BC_V","ca:ac_CA_V","lossW:loss_W","inputW:input_W");
+                if(t.getBoolean("acCurrentMeasured"))for(int i=0;i<4;i++)v.copy(t,"acRms"+i+":ac_"+i+".rms_A","acPeak"+i+":ac_"+i+".peak_A");
+            }
+            case "protection" -> {
+                v.copy(t,"mode:s/mode","poles:poles","rating:rated_A","amps:setting_A","leakage:leakage_A",
+                    "nominal:nominal_V","delay:delay_s","lossJ:loss_J","heat:thermal_state","testing:b/testing","surgeEnergy:surge_J");
+                if(t.getBoolean("measured"))v.copy(t,"residual:residual_A","current:max_A","minV:min_V","maxV:max_V","unbalance:unbalance","sequence:s/sequence");
+            }
+            case "battery" -> {
+                v.copy(t,"chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V",
+                    "temperature:temperature_C","cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J",
+                    "fault:s/fault","configured:b/configured");
+                if(t.getBoolean("measured"))v.copy(t,"voltage:terminal_V","current:discharge_A","dt:step_s");
+            }
+            case "grid" -> {
+                v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:temperature_C","loss:loss_J",
+                    "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality");
+                v.meter(t,"main.");
+            }
+            case "tesla" -> v.copy(t,"fault:s/fault","p:primary_turns","s:secondary_turns","stored:stored_J",
+                "heat:heat_J","input:input_W","loss:loss_J","emittedW:emitted_W","discharge:last_discharge_J","arcMode:s/arc_mode");
+            default -> {
+                v.copy(t,"resistance:setting_ohm","actualR:actual_ohm","temperature:temperature_C","energy:energy_J",
+                    "thermalJ:thermal_J","damage:damage","value:component_value","stored:stored_state");
+                v.meter(t,"main.");
+            }
+        }
+        return v.finish(kind,residency,Origin.LIVE_MODEL,terminals);
+    }
+    static DeviceObservation checkpoint(String kind,int terminals,Residency residency,CompoundTag root){
+        var v=new Values();
+        if(root.contains("IEDBattery",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDBattery"),
+            "chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V","temperature:temperature_C",
+            "cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J","failed:b/failed","isolated:b/isolated","fault:s/fault");
+        else if(root.contains("IEDDevice",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDDevice"),
+            "resistance:setting_ohm","value:component_value","temperature:temperature_C","dissipated:energy_J","damage:damage",
+            "failed:b/failed","reactiveVoltage:history_V","reactiveCurrent:history_A");
+        else if(root.contains("IEDTransformer",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDTransformer"),
+            "p:primary_setting_turns","s:secondary_setting_turns","formed:b/formed","w:width_blocks","h:height_blocks","pc:primary_sections","sc:secondary_sections");
+        else if(root.contains("IEDPhase",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDPhase"),
+            "volts:nominal_V","hz:nominal_Hz","resistance:source_ohm","trip:trip_A","length:line_m","rp:line_ohm_per_m","lp:line_H_per_m",
+            "cp:line_F_per_m","enabled:b/enabled","tripped:b/tripped","tripCause:s/trip_cause");
+        else if(root.contains("IEDConverter",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDConverter"),
+            "formed:b/formed","fault:b/fault","enabled:b/enabled","faultCode:s/fault_code","volts:nominal_V","hz:nominal_Hz",
+            "storedJ:stored_J","heat:thermal_state","lossJ:loss_J","unresolvedJ:unresolved_J","load:load");
+        else if(root.contains("IEDProtection",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDProtection"),
+            "requested:b/requested","closed:b/closed","tripped:b/tripped","cause:s/trip_cause","lossJ:loss_J","surgeEnergy:surge_J",
+            "amps:setting_A","leakage:leakage_A","nominal:nominal_V","delay:delay_s");
+        else if(root.contains("IEDGrid",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDGrid"),
+            "closed:b/requested","tripped:b/tripped","failed:b/failed","heat:temperature_C","loss:loss_J","insulationWear:insulation_wear","motion:motion_step");
+        else if(root.contains("IEDSource",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDSource"),
+            "Enabled:b/enabled","Tripped:b/tripped","DC:nominal_dc_V","RMS:nominal_ac_V","Hz:nominal_Hz","Resistance:source_ohm","TripAmps:trip_A",
+            "DeliveredJ:delivered_J","InternalLossJ:loss_J");
+        return v.finish(kind,residency,Origin.CHECKPOINT,terminals);
+    }
+}
