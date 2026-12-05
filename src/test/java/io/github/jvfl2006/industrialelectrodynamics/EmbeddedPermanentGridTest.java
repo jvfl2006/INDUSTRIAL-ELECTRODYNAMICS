@@ -180,4 +180,38 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    private static PhysicalCableSnapshot physical(long n){
+        var profile=io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED;
+        var heat=new io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State(
+            profile,10,20,profile.thermalCapacity(10),1,20,150,0,20,false,false);
+        var visual=new io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual(id(n),
+            new net.minecraft.world.phys.Vec3(0,64,0),new net.minecraft.world.phys.Vec3(0,64,10),
+            1.04,1.04,.035f,new net.minecraft.resources.ResourceLocation("powergrid","textures/special/copper_wire.png"),-1);
+        return new PhysicalCableSnapshot(id(n),heat.resistance(),heat,visual);
+    }
+    @Test void physicalCableOwnerPersistsGeometryAndRemovesItWithTopology(){
+        try(var data=new EmbeddedGridSavedData()){
+            data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,10)),List.of());
+            var p=physical(11);var q=physical(12);
+            data.connectPhysical(cable(11,1,0,2,0,p.resistance()),p);
+            data.connectPhysical(cable(12,1,1,2,1,q.resistance()),q);
+            assertEquals(p,data.grid().physicalCable(id(11)).orElseThrow());
+            var before=data.save(new CompoundTag());data.setDirty(false);
+            assertThrows(IllegalArgumentException.class,()->data.connectPhysical(cable(13,1,0,2,1,p.resistance()),p));
+            assertEquals(before,data.save(new CompoundTag()));assertFalse(data.isDirty());
+            try(var restored=EmbeddedGridSavedData.load(before)){
+                assertFalse(restored.quarantined());
+                assertEquals(p,restored.grid().physicalCable(id(11)).orElseThrow());
+                assertEquals(0,restored.grid().status().residentViews());
+                for(int t=0;t<20;t++)restored.tick(t,8);
+                assertTrue(restored.grid().voltage(term(2,0),term(2,1)).orElseThrow()>230);
+                assertEquals(p.visual(),restored.grid().physicalCable(id(11)).orElseThrow().visual());
+                restored.disconnectPhysical(id(11));
+                assertThrows(IllegalArgumentException.class,()->restored.grid().physicalCable(id(11)));
+                restored.editTopology(List.of(id(2)),List.of(),List.of(),List.of());
+                assertEquals(0,restored.grid().status().cables());
+                assertTrue(restored.save(new CompoundTag()).getList("Cables",10).isEmpty());
+            }
+        }
+    }
 }
