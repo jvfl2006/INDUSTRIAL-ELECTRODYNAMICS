@@ -248,6 +248,21 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
         }
     }
+    void cutPhysical(NativeCableSplit.SegmentCut plan){
+        editable();var old=cableView(plan.original().id()).orElseThrow();
+        if(!old.equals(plan.original()))throw new IllegalArgumentException("stale cable cut");
+        var edge=cables.get(old.id());var ja=plan.leftEnd();var jb=plan.rightEnd();NativeCableJunction.point(ja);NativeCableJunction.point(jb);
+        if(ja.id().equals(jb.id())||devices.containsKey(ja.id())||devices.containsKey(jb.id())||cables.containsKey(plan.left().id())||cables.containsKey(plan.right().id())||plan.left().id().equals(plan.right().id()))throw new IllegalArgumentException("cut identity reused");
+        if(plan.recovered()<0||plan.left().installation().count()+plan.right().installation().count()+plan.recovered()!=old.installation().count())throw new IllegalArgumentException("cut stock mismatch");
+        var ds=new LinkedHashMap<>(devices);ds.put(ja.id(),ja);ds.put(jb.id(),jb);
+        var cs=new LinkedHashMap<>(cables);cs.remove(edge.id());
+        cs.put(plan.left().id(),new Cable(plan.left().id(),edge.a(),new Terminal(ja.id(),0),plan.left().physical().resistance()));
+        cs.put(plan.right().id(),new Cable(plan.right().id(),new Terminal(jb.id(),0),edge.b(),plan.right().physical().resistance()));
+        replace(ds,cs);
+        for(var view:List.of(plan.left(),plan.right())){
+            thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
+        }
+    }
     void attachInstallation(NativeCableViewState state){
         editable();var id=state.id();var c=cables.get(id);var install=state.installation();
         if(c==null||!resolveCableEndpoint(install.a()).equals(c.a())||!resolveCableEndpoint(install.b()).equals(c.b())||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");

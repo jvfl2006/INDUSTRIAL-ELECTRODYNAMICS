@@ -92,9 +92,15 @@ public final class NativeAuthorityRuntime {
         }
     }
     static boolean splitNativeCable(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableSplit plan){
+        return replaceNativeCable(level,original,owner,lease,plan.original,plan.left,plan.right,()->owner.split(lease,plan));
+    }
+    static boolean cutNativeSegment(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableSplit.SegmentCut plan){
+        return replaceNativeCable(level,original,owner,lease,plan.original(),plan.left(),plan.right(),()->owner.cutSegment(lease,plan));
+    }
+    private static boolean replaceNativeCable(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableViewState old,NativeCableViewState leftState,NativeCableViewState rightState,java.util.function.BooleanSupplier transaction){
         check(level);var data=committed.get(level);
-        if(data==null||!data.healthy()||owner!=data.cableOwner()||!owner.owns(lease)||!original.getUUID().equals(plan.original.id()))return false;
-        var left=NativeHangingCableEntity.create(level,plan.left);var right=NativeHangingCableEntity.create(level,plan.right);
+        if(data==null||!data.healthy()||owner!=data.cableOwner()||!owner.owns(lease)||!original.getUUID().equals(old.id()))return false;
+        var left=NativeHangingCableEntity.create(level,leftState);var right=NativeHangingCableEntity.create(level,rightState);
         if(data.retiredCable(left.getUUID())||data.retiredCable(right.getUUID())||level.getEntity(left.getUUID())!=null||level.getEntity(right.getUUID())!=null)return false;
         if(!NativeLoadedWorld.loaded(level,left.blockPosition())||!NativeLoadedWorld.loaded(level,right.blockPosition()))return false;
         boolean committed=false;
@@ -102,7 +108,7 @@ public final class NativeAuthorityRuntime {
             if(!level.tryAddFreshEntityWithPassengers(left)||!level.tryAddFreshEntityWithPassengers(right))return false;
             // Both replacement entities staged on the server thread. No ticks or
             // callbacks may create a second edge before the graph transaction.
-            if(!owner.split(lease,plan))return false;
+            if(!transaction.getAsBoolean())return false;
             committed=true;original.discard();
             if(!data.healthy())return false;
             left.attach(owner);right.attach(owner);publishNativeGeometry(level,data);

@@ -22,7 +22,7 @@ import java.util.OptionalDouble;
  * resistance, heat and survival. No legacy entity, endpoint or network types.
  * This additive entity is intentionally not spawned by compatibility placement. */
 public final class NativeHangingCableEntity extends Entity implements IEntityAdditionalSpawnData,CableFrameReceiver {
-    private static final String KEY="IEDNativeCableView";
+    private static final String KEY="IEDNativeCableView", CUT_SELECTION="IEDNativeCutSelection";
     private NativeCableViewState state;
     private NativeCableViewOwner owner;
     private NativeCableViewOwner.Lease lease;
@@ -68,7 +68,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             boolean spool=true;try{NativeCableMaterial.fromItem(BuiltInRegistries.ITEM.getKey(item));}catch(IllegalArgumentException ex){spool=false;}
             if(spool){
                 if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
-                if(!attached())return net.minecraft.world.InteractionResult.FAIL;
+                if(!attached()||!BuiltInRegistries.ITEM.getKey(item).equals(state.installation().item()))return net.minecraft.world.InteractionResult.FAIL;
                 var hit=routeHit(player);if(hit==null)return net.minecraft.world.InteractionResult.FAIL;
                 var server=(net.minecraft.server.level.ServerLevel)level();
                 if(!server.mayInteract(player,net.minecraft.core.BlockPos.containing(hit.point())))return net.minecraft.world.InteractionResult.FAIL;
@@ -86,6 +86,8 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         if(correct||bad){
             if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
             if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
+            if(correct&&state.visual().routed()&&!player.isShiftKeyDown())return selectCut(player,hand,stack);
+            stack.removeTagKey(CUT_SELECTION);
             var cut=owner.cut(lease,correct,NativeAuthorityRuntime.wireCutThreshold());
             if(cut.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
             var result=cut.get().result();var dropped=BuiltInRegistries.ITEM.get(cut.get().item());
@@ -101,6 +103,38 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(owner.recolor(lease,color)){apply(owner.snapshot(lease).orElseThrow());sendFrame();return net.minecraft.world.InteractionResult.SUCCESS;}
         }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+    private net.minecraft.world.InteractionResult selectCut(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,ItemStack stack){
+        var server=(net.minecraft.server.level.ServerLevel)level();var data=NativeAuthorityRuntime.durable(server);var hit=routeHit(player);
+        if(data==null||!data.healthy()||hit==null||hit.fraction()<=0||hit.fraction()>=1||!server.mayInteract(player,net.minecraft.core.BlockPos.containing(hit.point())))return net.minecraft.world.InteractionResult.FAIL;
+        var old=stack.getTagElement(CUT_SELECTION);
+        if(old==null||!old.hasUUID("Cable")||!old.hasUUID("Generation")||!old.hasUUID("Actor")||!old.getUUID("Cable").equals(getUUID())||!old.getUUID("Generation").equals(data.generation())||!old.getUUID("Actor").equals(player.getUUID())||!old.getString("Dimension").equals(server.dimension().location().toString())){
+            var mark=stack.getOrCreateTagElement(CUT_SELECTION);mark.putUUID("Cable",getUUID());mark.putUUID("Generation",data.generation());mark.putUUID("Actor",player.getUUID());mark.putString("Dimension",server.dimension().location().toString());mark.putInt("Segment",hit.segment());mark.putDouble("Fraction",hit.fraction());
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        stack.removeTagKey(CUT_SELECTION);
+        try{
+            var path=state.visual().route();int segment=old.getInt("Segment");double fraction=old.getDouble("Fraction");
+            if(segment<0||segment>=path.size()-1||!Double.isFinite(fraction)||fraction<=0||fraction>=1)return net.minecraft.world.InteractionResult.FAIL;
+            var first=path.get(segment).lerp(path.get(segment+1),fraction);
+            if(!NativeLoadedWorld.loaded(server,net.minecraft.core.BlockPos.containing(first))||!server.mayInteract(player,net.minecraft.core.BlockPos.containing(first)))return net.minecraft.world.InteractionResult.FAIL;
+            var amps=owner.current(lease);if(amps.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
+            var plan=NativeCableSplit.cut(owner.snapshot(lease).orElseThrow(),segment,fraction,hit.segment(),hit.fraction());
+            // Require permission and loaded chunks along the route, not only at its ends.
+            for(int i=0;i+1<path.size();i++){
+                var a=path.get(i);var b=path.get(i+1);int steps=Math.max(1,(int)Math.ceil(a.distanceTo(b)*2));
+                for(int k=0;k<=steps;k++){var pos=net.minecraft.core.BlockPos.containing(a.lerp(b,k/(double)steps));if(!NativeLoadedWorld.loaded(server,pos)||!server.mayInteract(player,pos))return net.minecraft.world.InteractionResult.FAIL;}
+            }
+            var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(plan.recovered(),amps.getAsDouble(),NativeAuthorityRuntime.wireCutThreshold(),true);
+            if(!NativeAuthorityRuntime.cutNativeSegment(server,this,owner,lease,plan))return net.minecraft.world.InteractionResult.FAIL;
+            if(!player.isCreative()){
+                var dropped=BuiltInRegistries.ITEM.get(plan.original().installation().item());
+                for(int count=result.recovered();count>0;count-=64)player.getInventory().placeItemBackInInventory(new ItemStack(dropped,Math.min(64,count)));
+                if(result.damage()>0)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
+                if(stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
     }
     private record RouteHit(int segment,double fraction,Vec3 point){}
     private RouteHit routeHit(net.minecraft.world.entity.player.Player player){
