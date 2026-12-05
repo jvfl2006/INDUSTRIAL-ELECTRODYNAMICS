@@ -378,6 +378,8 @@ jobs:
         with:
           name: regression-baseline-xml
           path: regression-input/baseline
+      - name: Verify regression reporter detects missing and failed tests
+        run: python3 tools/test_regression_report.py
       - name: Compare original passing test identities and publish report
         run: |
           set +e
