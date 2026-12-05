@@ -3,7 +3,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 final class PortGeometry {
  private PortGeometry(){}
  static int[] point(int x,int y,int z,Direction axis,int spin){
@@ -24,8 +23,8 @@ final class PortGeometry {
    throw new IllegalArgumentException("Invalid port orientation");
  }
  static int spinFor(Direction axis,Direction side){for(int i=0;i<4;i++)if(side(axis,i)==side)return i;return 0;}
- static TerminalBoundingBox terminal(String name,int color,int[] a,Direction axis,int spin){
-   int[] b=bounds(a,axis,spin);return new TerminalBoundingBox(Component.literal(name),b[0],b[1],b[2],b[3],b[4],b[5]).withColor(color);
+ static IedTerminalBox terminal(String name,int color,int[] a,Direction axis,int spin){
+   int[] b=bounds(a,axis,spin);return new IedTerminalBox(Component.literal(name),b[0],b[1],b[2],b[3],b[4],b[5]).withColor(color);
  }
  static VoxelShape shape(int[] a,Direction axis,int spin){
    int[] b=bounds(a,axis,spin);return Block.box(b[0],b[1],b[2],b[3],b[4],b[5]);
