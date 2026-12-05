@@ -1,7 +1,7 @@
 name: Build Forge addon
 on:
   push:
-    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid, build-129.3-cable-render, build-129.4-api-foundation]
+    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid, build-129.3-cable-render, build-129.4-api-foundation, build-129.5-api-observability]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ] || [ "$GITHUB_REF_NAME" = "build-129.3-cable-render" ] || [ "$GITHUB_REF_NAME" = "build-129.4-api-foundation" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ] || [ "$GITHUB_REF_NAME" = "build-129.3-cable-render" ] || [ "$GITHUB_REF_NAME" = "build-129.4-api-foundation" ] || [ "$GITHUB_REF_NAME" = "build-129.5-api-observability" ]; then
             # Logical build numbers are explicit in source; Actions run numbers never reset.
             version="${version}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
@@ -58,10 +58,40 @@ jobs:
               assert deletes=='0', ('existing production code removed',path)
           print('Verified additive source-only API; all other production Java and resource files match 129.3.')
           PY
+      - name: Verify API 0.2 isolation
+        if: github.ref_name == 'build-129.5-api-observability'
+        shell: bash
+        run: |
+          set -e
+          baseline=686fa83bd92a78e022804eacd010a4800f58864c
+          git fetch --depth=1 origin "$baseline"
+          javac -d "$RUNNER_TEMP/ied-api-standalone" src/main/java/io/github/jvfl2006/industrialelectrodynamics/api/*.java
+          python3 - <<'PY'
+          import subprocess
+          base='686fa83bd92a78e022804eacd010a4800f58864c'
+          root='src/main/java/io/github/jvfl2006/industrialelectrodynamics/'
+          allowed=set('api/DeviceReadAccess.java api/ElectricalReadAccess.java DeviceObservationMapper.java DeviceApiCommands.java GridGraphReadView.java PowerGridGraphReader.java PowerGridReadAccess.java ElectricalApiCommands.java LabDeviceEntity.java TransformerEntity.java PhaseEntity.java ConverterEntity.java ProtectionEntity.java GridEntity.java TeslaEntity.java PersistentCablePart.java mixin/PersistentCablePartMixin.java mixin/PersistentWorldNetworksMixin.java PersistentGridRuntime.java PersistentGridDevice.java PersistentGridSeriesDevice.java'.split())
+          old_lines={
+              'api/ElectricalReadAccess.java':{' * Internal IED API, experimental revision 0.1. Pure Java contract.','    String REVISION = "0.1";'},
+              'PowerGridReadAccess.java':{'final class PowerGridReadAccess implements ElectricalReadAccess {'},
+              'ElectricalApiCommands.java':{'                    ElectricalReadAccess.REVISION + " | backend: Power Grid | read-only source diagnostics"), false);'},
+              'mixin/PersistentWorldNetworksMixin.java':{'public abstract class PersistentWorldNetworksMixin {'},
+          }
+          diff=subprocess.check_output(['git','diff','--unified=0',base,'HEAD','--','src/main/java','src/main/resources'],text=True)
+          file=None
+          for line in diff.splitlines():
+              if line.startswith('diff --git '):
+                  path=line.split(' b/',1)[1]
+                  assert path.startswith(root) and path[len(root):] in allowed, ('unexpected production file',path)
+                  file=path[len(root):]
+              elif line.startswith('-') and not line.startswith('---'):
+                  assert line[1:] in old_lines.get(file,set()), ('unexpected removal',file,line)
+          print('Verified no baseline electrical equation, lifecycle statement, registry or resource was removed.')
+          PY
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
       - name: Inspect pinned Power Grid ABI
-        if: always() && (github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation')
+        if: always() && (github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability')
         shell: bash
         run: |
           set -e
@@ -85,7 +115,7 @@ jobs:
           done
           javap -classpath "$jar" -p -c "$prefix.wire.BaseWireEntity" | sed -n '/private void temperatureUpdate()/,/public boolean isOverheated()/p'
       - name: Verify development packaged JAR
-        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation'
+        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
@@ -97,13 +127,16 @@ jobs:
               assert not any(b'pfastasvlnyaxfqtsoay.supabase.co' in z.read(n) for n in names if n.endswith(('.class','.json','.toml'))), 'Unexpected remote endpoint'
               assert 'io/github/jvfl2006/industrialelectrodynamics/mixin/CableRenderDistanceMixin.class' in names
               assert 'CableRenderDistanceMixin' in z.read('industrialelectrodynamics.mixins.json').decode()
-              if '129.3-preview' in version or '129.4-api-preview' in version:
+              if '129.3-preview' in version or '129.4-api-preview' in version or '129.5-api-preview' in version:
                   for c in ('visual/CableVisual','visual/CableVisualServer','visual/CableVisualClient','visual/CableVisualNetwork','mixin/CableVisualPartMixin','mixin/HangingWireVisualMixin'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
                   for c in ('CableVisualPartMixin','CableVisualWorldMixin','HangingWireVisualMixin'):
                       assert c in z.read('industrialelectrodynamics.mixins.json').decode(), c
-              if '129.4-api-preview' in version:
+              if '129.4-api-preview' in version or '129.5-api-preview' in version:
                   for c in ('api/ElectricalReadAccess','SourceObservationMapper','PowerGridReadAccess','ElectricalApiCommands'):
+                      assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
+              if '129.5-api-preview' in version:
+                  for c in ('api/DeviceReadAccess','DeviceObservationMapper','DeviceApiCommands','GridGraphReadView','PowerGridGraphReader'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
               metadata = z.read('META-INF/mods.toml').decode()
               assert f'version="{version}"' in metadata, metadata
