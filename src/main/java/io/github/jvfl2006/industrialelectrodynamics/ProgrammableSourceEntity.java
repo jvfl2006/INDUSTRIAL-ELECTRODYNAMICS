@@ -35,10 +35,11 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         super(LabRegistry.SOURCE_ENTITY.get(), pos, blockState);
     }
 
-    @Override public void buildCircuit(CircuitBuilder builder) {
+    @Override public void buildCircuit(CircuitBuilder nativeBuilder) {
+        var builder=new PowerGridCircuitAccess(nativeBuilder);
         builder.setTerminalCount(2);
-        builder.add(new PersistentSourceCoupling(sourceModel(), builder.terminalNode(0), builder.terminalNode(1)));
-        builder.add(new EarthReference(builder.terminalNode(1)));
+        builder.addComponent(new PersistentSourceCoupling(sourceModel(), builder.terminalNode(0), builder.terminalNode(1)));
+        builder.addWire(new EarthReference(builder.terminalNode(1)));
     }
     @Override public boolean isNoisy() { return false; }
 
