@@ -101,6 +101,19 @@ class NativeCableViewTest {
             assertFalse(owner.destroy(stale[0]));
         }
     }
+    @Test void burntUnloadedCableRetiredByAuthorityNotByEntityTick(){
+        try(var data=fixture();var owner=new NativeAuthoritySavedData()){
+            var view=install(10,CableProfile.IED_COPPER_70);var cables=new NativeCableViewOwner(data);cables.install(view);
+            var h=view.physical().thermal();var failed=new RemoteCableThermal.State(h.profile(),h.length(),200,h.capacity(),h.cooling(),h.ambient(),h.threshold(),h.limit(),h.limit(),false,true);
+            data.grid().attachThermal(id(10),failed);
+            owner.commit(data.save(new CompoundTag()),id(100),0);
+            assertTrue(owner.advance(1,32,true),owner.failure());
+            assertTrue(owner.retiredCable(id(10)));assertTrue(owner.grid().cableSpec(id(10)).isEmpty());
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());assertTrue(restored.retiredCable(id(10)));assertTrue(restored.grid().cableSpec(id(10)).isEmpty());
+            }
+        }
+    }
     @Test void explicitCableDestructionRecordsIdentityBeforeCheckpoint(){
         try(var data=fixture()){
             var retired=new LinkedHashSet<UUID>();var observed=new java.util.concurrent.atomic.AtomicBoolean();

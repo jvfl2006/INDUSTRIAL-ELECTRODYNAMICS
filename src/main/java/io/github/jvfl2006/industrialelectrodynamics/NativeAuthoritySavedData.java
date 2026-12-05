@@ -169,6 +169,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         try{
             data.grid().tick(tick,substeps,heat);
             if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge");
+            // A burnt conductor is removed by the graph owner even when its
+            // entity is not resident. Its late save must never recreate an edge.
+            var failed=data.grid().physicalCableIds().stream().filter(id->data.grid().cableThermal(id).orElseThrow().conductorFailed()).toList();
+            if(!failed.isEmpty()){
+                data.editTopology(java.util.List.of(),failed,java.util.List.of(),java.util.List.of());
+                retiredCables.addAll(failed);
+                if(cableOwner!=null)for(var id:failed)cableOwner.forgetRemoved(id);
+            }
             var next=data.save(new CompoundTag());long count=Math.incrementExact(totalTicks);
             publishCheckpoint(next);totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}

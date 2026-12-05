@@ -299,6 +299,21 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>0,"fresh source energy not delivered");
                 require(level.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"fresh source view replaced by legacy implementation");
                 require(((NativeProgrammableSourceEntity)level.getBlockEntity(a)).report().getString().contains("24.000 V"),"native source report stale");
+                // Recolor and cut through a real registered native entity and
+                // survival actor. Exact one-time drop accounting is covered by
+                // the pure CableCut and NativeCableViewOwner tests as well.
+                var id=grid.physicalCableIds().get(0);var entity=(NativeHangingCableEntity)level.getEntity(id);
+                var actor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000c01"),"IED_Cable_CI"));
+                actor.setPos(entity.getX(),entity.getY(),entity.getZ()+1);actor.getAbilities().mayBuild=true;
+                actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(net.minecraft.world.item.Items.RED_DYE));
+                require(entity.interact(actor,net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction(),"native dye interaction");
+                require(grid.cableView(id).orElseThrow().installation().color()!=0x413c31,"native dye did not change authoritative color");
+                actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(net.minecraft.world.item.Items.SHEARS));
+                require(entity.interact(actor,net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction(),"native cut interaction");
+                require(owner.retiredCable(id)&&grid.cableSpec(id).isEmpty()&&entity.isRemoved(),"native cut did not retire edge");
+                require(!entity.interact(actor,net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction(),"duplicate cut accepted");
+                actor.getInventory().clearContent();
+                LogUtils.getLogger().info("IED_NATIVE_CUT_DYE_PASS: actual entity dye, cut and no repeated retirement");
                 require(level.removeBlock(b,false)&&grid.status().devices()==1&&grid.status().cables()==0,"fresh connected removal failed");
                 require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"fresh replacement placement failed");
                 phase=3;return;

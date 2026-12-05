@@ -99,7 +99,12 @@ public final class NativeAuthoritySmokeFixture {
                     require(first.equals(NativeCablePlacement.Selection.read(first.write())),"native selection codec mismatch");
                     var replacement=NativeCablePlacement.prepare(l,first,second,NativeCableMaterial.fromItem(install.item()),install.color());
                     l.getEntity(oldId).discard();
-                    require(grid.cableSpec(oldId).isEmpty(),"removed native cable still in graph");
+                    require(grid.cableSpec(oldId).isEmpty()&&data.retiredCable(oldId),"removed native cable still in graph or missing retirement");
+                    var late=IedHangingCableEntity.create(l,new BlockWireEndpoint(install.a().pos(),install.a().terminal()),new BlockWireEndpoint(install.b().pos(),install.b().terminal()),new ItemStack(LabRegistry.GRID_ITEMS.get(install.item().getPath()).get(),install.count()));
+                    late.setUUID(oldId);
+                    require(l.tryAddFreshEntityWithPassengers(late),"late legacy view spawn");
+                    LegacyAuthorityBridge.reconcileCables(l,data);
+                    require(late.isRemoved()&&grid.cableSpec(oldId).isEmpty(),"retired legacy cable resurrected");
                     require(NativeAuthorityRuntime.installNativeCable(l,replacement),"native installation transaction failed");
                     require(grid.status().cables()==2&&l.getEntity(replacement.id()) instanceof NativeHangingCableEntity newCable&&newCable.attached(),"replacement graph/view mismatch");
                     try{NativeCablePlacement.prepare(l,new NativeCablePlacement.Selection(first.dimension(),java.util.UUID.randomUUID(),first.device(),first.endpoint()),second,NativeCableMaterial.fromItem(install.item()),install.color());throw new IllegalStateException("stale generation accepted");}catch(IllegalArgumentException expected){}

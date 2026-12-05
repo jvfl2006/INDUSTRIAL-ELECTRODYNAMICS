@@ -43,6 +43,8 @@ public final class LegacyAuthorityBridge {
             @Override public EmbeddedPermanentGrid active(ServerLevel l){return LegacyAuthorityBridge.active(l);}
             @Override public NativeAuthoritySavedData commitSmoke(ServerLevel l){return LegacyAuthorityBridge.commitSmoke(l);}
             @Override public boolean overheating(){return LegacyAuthorityBridge.overheating();}
+            @Override public void reconcileCables(ServerLevel l,NativeAuthoritySavedData owner){LegacyAuthorityBridge.reconcileCables(l,owner);}
+            @Override public float wireCutThreshold(){return ModdedConfigs.server().electricity.wireCutDamageCurrentThreshold.getF();}
             @Override public void end(ServerLevel l){LegacyAuthorityBridge.end(l);}
             @Override public void topologyChanged(ServerLevel l){LegacyTopologyObserver.changed(l);}
             @Override public String topologyStatus(ServerLevel l){return LegacyTopologyObserver.status(l);}
@@ -145,22 +147,39 @@ public final class LegacyAuthorityBridge {
         return durable;
     }
     private static void convertSmokeCables(ServerLevel level,NativeAuthoritySavedData data){
-        try{
-            var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.HangingWireEntity,NativeHangingCableEntity>();
-            for(var id:grid.physicalCableIds()){
-                var view=grid.cableView(id).orElseThrow();var entity=level.getEntity(id);
-                if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity old))throw new IllegalStateException("fixture cable not resident "+id);
-                candidates.put(old,NativeHangingCableEntity.create(level,view));
-            }
-            // All replacements constructed/validated before the first old view is discarded.
-            // Native graph is already authoritative and retains every physical edge.
-            for(var entry:candidates.entrySet()){
-                var old=entry.getKey();var next=entry.getValue();old.discard();
-                if(!level.tryAddFreshEntityWithPassengers(next))throw new IllegalStateException("native cable spawn rejected "+next.getUUID());
-                NativeAuthorityRuntime.bindNativeCable(level,next);if(!next.attached())throw new IllegalStateException("native cable lease not attached");
-            }
-            NativeAuthorityRuntime.publishNativeGeometry(level,data);
-        }catch(RuntimeException|LinkageError ex){data.fail("fixture cable conversion: "+ex.getMessage());throw ex;}
+        try{reconcileCables(level,data);NativeAuthorityRuntime.publishNativeGeometry(level,data);}
+        catch(RuntimeException|LinkageError ex){data.fail("legacy cable conversion: "+ex.getMessage());throw ex;}
+    }
+    /** All unloaded edges stay in SavedData. When their exact old visual entity
+     * becomes resident, replace only that view and never construct another
+     * electrical branch. Retired IDs are removed without item drops. */
+    static void reconcileCables(ServerLevel level,NativeAuthoritySavedData data){
+        check(level);if(!data.healthy()||!NativePreviewPolicy.permitted(level))return;
+        var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.HangingWireEntity,NativeHangingCableEntity>();
+        var retired=new ArrayList<org.patryk3211.powergrid.electricity.wire.BaseWireEntity>();
+        for(var entity:IndustrialCableRuntime.residentLegacyCables(level)){
+            if(entity.isRemoved())continue;var id=entity.getUUID();
+            if(data.retiredCable(id)){retired.add(entity);continue;}
+            var view=grid.cableView(id).orElseThrow(()->new IllegalStateException("legacy cable missing from committed graph "+id));
+            if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity old)
+                ||!(old.getEndpoint1() instanceof BlockWireEndpoint a)||!(old.getEndpoint2() instanceof BlockWireEndpoint b))
+                throw new IllegalStateException("unsupported legacy cable view "+id);
+            var install=view.installation();
+            var x=new CableSavedState.Endpoint(a.getPos(),a.getTerminal());var y=new CableSavedState.Endpoint(b.getPos(),b.getTerminal());
+            var material=IndustrialCableRuntime.profile(old);
+            if(!install.a().equals(x)||!install.b().equals(y)||old.getWireCount()!=install.count()||material==null
+                ||material.material!=view.physical().thermal().profile().material||material.areaMm2!=view.physical().thermal().profile().areaMm2)
+                throw new IllegalStateException("legacy cable installation identity mismatch "+id);
+            candidates.put(old,NativeHangingCableEntity.create(level,view));
+        }
+        // Validate every resident replacement before touching any old entity.
+        // Unloaded entities have no entry in the resident map and need no ticket.
+        for(var entity:retired)entity.discard();
+        for(var entry:candidates.entrySet()){
+            var old=entry.getKey();var next=entry.getValue();old.discard();
+            if(!level.tryAddFreshEntityWithPassengers(next))throw new IllegalStateException("native cable view spawn rejected "+next.getUUID());
+            NativeAuthorityRuntime.bindNativeCable(level,next);if(!next.attached())throw new IllegalStateException("native cable lease not attached");
+        }
     }
     static void end(ServerLevel l){
         var s=sessions.get(l);if(s==null||!s.trial.suppressed(l.getServer().getTickCount()))return;

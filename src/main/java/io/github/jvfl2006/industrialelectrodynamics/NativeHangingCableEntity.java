@@ -69,7 +69,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         if(correct||bad){
             if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
             if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
-            var cut=owner.cut(lease,correct,.2f); // Original default; live authority will supply its configured threshold.
+            var cut=owner.cut(lease,correct,NativeAuthorityRuntime.wireCutThreshold());
             if(cut.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
             var result=cut.get().result();var dropped=BuiltInRegistries.ITEM.get(cut.get().item());
             if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));

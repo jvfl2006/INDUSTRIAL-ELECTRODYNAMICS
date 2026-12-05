@@ -38,6 +38,7 @@ public final class IndustrialCableRuntime {
         var m=LOADED.get(l);if(m==null)return;
         for(var cable:List.copyOf(m.values()))update(cable);
     }
+    static java.util.List<BaseWireEntity> residentLegacyCables(ServerLevel l){var m=LOADED.get(l);return m==null?List.of():List.copyOf(m.values());}
     /** Read-only diagnostics for the in-world acceptance test. */
     static java.util.List<String> report(ServerLevel level,Vec3 origin){
         var map=LOADED.get(level);

@@ -97,6 +97,7 @@ public final class NativeAuthorityRuntime {
         for(var id:previous)if(!next.contains(id))io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualServer.remove(level,id);
         previous.clear();previous.addAll(next);
     }
+    static float wireCutThreshold(){return compatibility.wireCutThreshold();}
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
     static boolean durableOwns(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
@@ -447,7 +448,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){publishNativeGeometry(level,data);publishResidentState(level,data);}}
+        try{verifyCommitted(level,data);compatibility.reconcileCables(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){publishNativeGeometry(level,data);publishResidentState(level,data);}}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)

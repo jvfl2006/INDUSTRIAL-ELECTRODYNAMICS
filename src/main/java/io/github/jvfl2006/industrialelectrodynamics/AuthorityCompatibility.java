@@ -13,6 +13,8 @@ interface AuthorityCompatibility {
     default EmbeddedPermanentGrid active(ServerLevel level){return null;}
     default NativeAuthoritySavedData commitSmoke(ServerLevel level){throw new IllegalStateException("legacy fixture unavailable");}
     default boolean overheating(){return true;}
+    default void reconcileCables(ServerLevel level,NativeAuthoritySavedData owner){}
+    default float wireCutThreshold(){return .2f;}
     default void topologyChanged(ServerLevel level){}
     default String topologyStatus(ServerLevel level){return "IED topology observation unavailable";}
     default void observeTopology(ServerLevel level){}
