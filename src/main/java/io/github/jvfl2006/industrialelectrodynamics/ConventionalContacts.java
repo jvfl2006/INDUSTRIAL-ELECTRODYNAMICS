@@ -30,6 +30,7 @@ public final class ConventionalContacts {
   final Map<Integer,WireEntity> wires=new LinkedHashMap<>();
   int cursor;double joules;int active,ports;long scans;
  }
+ static boolean hasActive(ServerLevel level){var w=WORLDS.get(level);return w!=null&&(!w.bodies.isEmpty()||!w.found.isEmpty());}
  private static World world(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new World());}
  private static final class Branch extends MonitoredResistance implements IOuterHook {
   final ContactEnergyModel model=new ContactEnergyModel();

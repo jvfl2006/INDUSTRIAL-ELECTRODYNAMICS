@@ -20,6 +20,7 @@ public final class ElectricalContactEngine {
   final EntityExposureState state=new EntityExposureState();
   double wear,damagePending;long lastDamage=Long.MIN_VALUE;boolean arc,step;
  }
+ static boolean hasActive(ServerLevel level){var w=WORLDS.get(level);return w!=null&&!w.isEmpty();}
  private static Entry entry(ServerLevel l,LivingEntity e){
   var map=WORLDS.computeIfAbsent(l,k->new HashMap<>());var old=map.get(e.getUUID());if(old!=null)return old;
   if(map.size()>=LIMIT)return null;var next=new Entry();map.put(e.getUUID(),next);return next;

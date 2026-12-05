@@ -39,6 +39,7 @@ public final class NativeAuthorityRuntime {
     }
     private static Signature signature(ServerLevel level,WorldNetworks graph){
         noPlayers(level);
+        if(WorldDischargeEngine.hasActive(level)||ConventionalContacts.hasActive(level)||ElectricalContactEngine.hasActive(level))throw new IllegalStateException("transient legacy electrical effects active");
         if(!PersistentGridRuntime.enabled())throw new IllegalStateException("persistent legacy catalogue disabled");
         var entries=PersistentGridRuntime.migrationEntries(level);
         var parts=EmbeddedWorldBridge.savedParts(level);
@@ -65,7 +66,7 @@ public final class NativeAuthorityRuntime {
         return new Signature(Set.copyOf(ds),Set.copyOf(cs));
     }
     static String request(ServerLevel level,int ticks,int substeps){
-        check(level);noPlayers(level);if(suppressed(level))throw new IllegalStateException("wait until next server tick before requesting another trial");
+        check(level);noPlayers(level);if(PersistentGridRuntime.apiGraph(level)==null)throw new IllegalStateException("legacy graph has not initialized");if(suppressed(level))throw new IllegalStateException("wait until next server tick before requesting another trial");
         var s=sessions.computeIfAbsent(level,k->new Session());s.trial.request(ticks,substeps);s.signature=null;s.graph=null;
         EmbeddedWorldBridge.clear(level);
         NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());
@@ -102,7 +103,7 @@ public final class NativeAuthorityRuntime {
         },ModdedConfigs.server().electricity.wireOverheating.get());
         if(oldPhase!=s.trial.phase()||oldSolved!=s.trial.solved()){
             try{NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());}
-            catch(RuntimeException ex){s.trial.cancel("journal failure");LogUtils.getLogger().error("IED authority journal failed",ex);}
+            catch(RuntimeException ex){s.trial.invalidate("journal failure");LogUtils.getLogger().error("IED authority journal failed",ex);}
         }
         return skip;
     }

@@ -36,6 +36,7 @@ public final class WorldDischargeEngine {
  }
  private static State state(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new State());}
  public static void observe(net.minecraft.world.level.block.entity.BlockEntity be){if(be.getLevel() instanceof ServerLevel l&&!be.isRemoved()){var s=state(l);if(s.blocks.size()<MAX_ORIGINS||s.blocks.containsKey(be.getBlockPos()))s.blocks.put(be.getBlockPos().immutable(),l.getGameTime());}}
+ static boolean hasActive(ServerLevel level){var s=WORLDS.get(level);return s!=null&&!s.active.isEmpty();}
  static boolean active(Level l,BlockPos p){if(!(l instanceof ServerLevel s))return false;var w=WORLDS.get(s);return w!=null&&w.active.values().stream().anyMatch(x->x.source.getPos().equals(p));}
  @SubscribeEvent public static void join(EntityJoinLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity w)state(l).wires.put(w.getId(),w);}
  @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity w){var s=WORLDS.get(l);if(s!=null)s.wires.remove(w.getId());}}
