@@ -289,12 +289,7 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
     synchronized CompoundTag apiPanel(){
         if(kind().battery()){
             if(batteryPack==null)return null;
-            var b=batteryPack;var h=b.state();var t=new CompoundTag();
-            t.putString("kind","battery");t.putString("chemistry",b.profile().chemistry.name());
-            t.putDouble("soc",h.soc());t.putDouble("soh",h.soh());t.putDouble("polarization",h.polarization());
-            t.putDouble("temperature",h.celsius());t.putDouble("cycles",h.cycles());t.putDouble("damage",h.damage());
-            t.putDouble("heatJ",h.heatJ());t.putDouble("terminalJ",h.terminalJ());
-            t.putBoolean("failed",h.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",batteryFault==null?"":batteryFault);
+            var t=DeviceObservationMapper.battery(batteryPack,batteryFault);
             boolean configured=!kind().leadBattery()||leadLayout!=null;t.putBoolean("configured",configured);
             var m=batteryReading;if(configured&&m!=null){t.putBoolean("measured",true);t.putDouble("voltage",m.voltage());t.putDouble("current",m.discharge());t.putDouble("dt",m.dt());}
             return t;
