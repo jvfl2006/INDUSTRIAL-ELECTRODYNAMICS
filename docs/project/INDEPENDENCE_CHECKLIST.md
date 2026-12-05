@@ -2,7 +2,7 @@
 
 Check off only the scoped stage after verified regression evidence. Runtime effects and final world validation are distinct stages.
 - [x] 1. Air switches / earth switches: native electrical and mechanical model, persistent state, command/measurement and tests.
-- [ ] 2. Tesla coils: native oscillating/coupled circuits and discharge energy.
+- [x] 2. Tesla coils: native oscillating/coupled circuits and discharge energy.
 - [ ] 3. World electrical effects: shock, arcs, corona, step potential, moving conductors and flash callbacks.
 - [ ] 4. Native instruments and DM300.
 - [ ] 5. Cable entities, removal of remaining Power Grid superclass/endpoint dependencies.
@@ -13,3 +13,5 @@ Check off only the scoped stage after verified regression evidence. Runtime effe
 Stage 1 electrical/mechanical model validated in run 47552595797 (327/327, 247/247 baseline). Additional diagnostic command and thermal failure test in 58ffebb pending CI 47552721170. Detached model does not execute visual/world effects. Do not check off stage 3 or 6 based on this work.
 
 Stage 1 final follow-up 47552839006 passed. Stage 2: Tesla model and new targeted tests passed; global regression 47553532029 failed unrelated existing switch exact numeric assertion (fixed in 78fb708). Stage 2 check mark awaits corrected full regression. Actual world discharge effects remain stage 3.
+
+Stage 2 confirmed by 47554807396 full regression. Stage 3 electrical transient core passed, actual world effects still pending. Stage 4 native instrumentation model passed 348-test regression; direct additional mode/CT/PT tests pending 47555832099. Live item/API handoff remains pending stage 6. Do not mark stage 3 complete until world dispatch and cross-island behavior are resolved.
