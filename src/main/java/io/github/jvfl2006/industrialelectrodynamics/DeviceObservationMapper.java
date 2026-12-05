@@ -39,6 +39,43 @@ final class DeviceObservationMapper {
             return new DeviceObservation(kind,residency,origin,terminals,numbers,flags,text);
         }
     }
+    static String kindId(String type){
+        if(type.equals("source")||type.startsWith("transformer:"))return type;
+        if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
+        if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
+        if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
+        if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).id;
+        return LabKind.valueOf(type).id;
+    }
+    static DeviceObservation source(io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation observation){
+        var v=new Values();var s=observation.snapshot();
+        if(s.isEmpty())return v.finish("source",observation.residency(),Origin.NONE,2);
+        var data=s.get();v.b("enabled",data.enabled());v.b("tripped",data.tripped());v.s("state",data.operatingState());
+        v.n("nominal_dc_V",data.dcVolts());v.n("nominal_ac_V",data.acRmsVolts());v.n("nominal_Hz",data.frequencyHz());
+        v.n("source_ohm",data.resistanceOhms());v.n("trip_A",data.peakTripAmps());v.n("step_s",data.stepSeconds());
+        v.n("delivered_J",data.deliveredJoules());v.n("loss_J",data.internalLossJoules());
+        data.measurement().ifPresent(m->{v.n("main.rms_V",m.rmsVolts());v.n("main.rms_A",m.rmsAmps());v.n("main.active_W",m.activeWatts());
+            v.n("main.apparent_VA",m.apparentVA());v.n("main.power_factor",m.powerFactor());v.n("main.window_J",m.energyJoules());v.n("main.window_s",m.seconds());});
+        return v.finish("source",observation.residency(),Origin.LIVE_MODEL,2);
+    }
+    static void signal(CompoundTag t,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot m){
+        if(m!=null){PanelData.putReading(t,m.reading());t.putDouble("dt",m.dt());t.putDouble("frequency",m.frequency());t.putDouble("instantV",m.instantaneousV());t.putDouble("instantI",m.instantaneousI());}
+    }
+    static CompoundTag transformer(TransformerCircuitModel model,io.github.jvfl2006.industrialelectrodynamics.physics.TransformerDesign design,boolean modular){
+        var t=new CompoundTag();t.putString("kind","transformer");t.putBoolean("formed",design!=null);t.putBoolean("modular",modular);
+        if(design!=null){t.putInt("np",design.primaryTurns());t.putInt("ns",design.secondaryTurns());t.putDouble("rp",design.primaryR());t.putDouble("rs",design.secondaryR());t.putDouble("lm",design.magnetizing());}
+        t.putDouble("energy",model.magEnergy);
+        transformerReading(t,"p",model.primaryReading);transformerReading(t,"s",model.secondaryReading);return t;
+    }
+    private static void transformerReading(CompoundTag t,String k,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot s){
+        if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
+    }
+    static CompoundTag battery(BatteryPortWire.Pack b,String fault){
+        var h=b.state();var t=new CompoundTag();t.putString("kind","battery");t.putString("chemistry",b.profile().chemistry.name());
+        t.putDouble("soc",h.soc());t.putDouble("soh",h.soh());t.putDouble("polarization",h.polarization());t.putDouble("temperature",h.celsius());
+        t.putDouble("cycles",h.cycles());t.putDouble("damage",h.damage());t.putDouble("heatJ",h.heatJ());t.putDouble("terminalJ",h.terminalJ());
+        t.putBoolean("failed",h.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",fault==null?"":fault);return t;
+    }
     static DeviceObservation panel(String kind,int terminals,Residency residency,CompoundTag t){
         if(t==null)return new Values().finish(kind,residency,Origin.NONE,terminals);
         var v=new Values();
@@ -62,7 +99,7 @@ final class DeviceObservationMapper {
                 if(t.getBoolean("lineMeasured"))v.copy(t,"vab:line_AB_V","vbc:line_BC_V","vca:line_CA_V","neutral:neutral_A",
                     "totalW:total_W","totalVA:total_VA","totalPF:total_PF","unbalance:unbalance","sequence:s/sequence","phaseLoss:b/phase_loss");
                 if(t.getBoolean("phasors"))v.copy(t,"phasorHz:phasor_Hz","phasorA:phasor_A_V","phasorB:phasor_B_V",
-                    "phasorC:phasor_C_V","angleB:angle_B_deg","angleC:angle_C_deg");
+                    "phasorC:phasor_C_V","angleB:angle_B","angleC:angle_C");
             }
             case "converter" -> {
                 v.copy(t,"fault:b/fault","inverter:b/inverter","volts:nominal_V","hz:nominal_Hz","rating:rated_A",
@@ -84,7 +121,7 @@ final class DeviceObservationMapper {
                 if(t.getBoolean("measured"))v.copy(t,"voltage:terminal_V","current:discharge_A","dt:step_s");
             }
             case "grid" -> {
-                v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:temperature_C","loss:loss_J",
+                v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:thermal_state","loss:loss_J",
                     "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality");
                 v.meter(t,"main.");
             }
@@ -92,7 +129,7 @@ final class DeviceObservationMapper {
                 "heat:heat_J","input:input_W","loss:loss_J","emittedW:emitted_W","discharge:last_discharge_J","arcMode:s/arc_mode");
             default -> {
                 v.copy(t,"resistance:setting_ohm","actualR:actual_ohm","temperature:temperature_C","energy:energy_J",
-                    "thermalJ:thermal_J","damage:damage","value:component_value","stored:stored_state");
+                    "thermalJ:thermal_J","damage:damage","value:component_value","stored:stored_state","reactiveVoltage:history_V","reactiveCurrent:history_A");
                 v.meter(t,"main.");
             }
         }
@@ -118,7 +155,7 @@ final class DeviceObservationMapper {
             "requested:b/requested","closed:b/closed","tripped:b/tripped","cause:s/trip_cause","lossJ:loss_J","surgeEnergy:surge_J",
             "amps:setting_A","leakage:leakage_A","nominal:nominal_V","delay:delay_s");
         else if(root.contains("IEDGrid",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDGrid"),
-            "closed:b/requested","tripped:b/tripped","failed:b/failed","heat:temperature_C","loss:loss_J","insulationWear:insulation_wear","motion:motion_step");
+            "closed:b/requested","tripped:b/tripped","failed:b/failed","heat:thermal_state","loss:loss_J","insulationWear:insulation_wear","motion:motion_step");
         else if(root.contains("IEDSource",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDSource"),
             "Enabled:b/enabled","Tripped:b/tripped","DC:nominal_dc_V","RMS:nominal_ac_V","Hz:nominal_Hz","Resistance:source_ohm","TripAmps:trip_A",
             "DeliveredJ:delivered_J","InternalLossJ:loss_J");
