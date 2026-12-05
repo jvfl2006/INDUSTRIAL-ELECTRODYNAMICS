@@ -61,6 +61,9 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
     @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
         if(state==null||player.isSpectator())return net.minecraft.world.InteractionResult.PASS;
+        if(!level().isClientSide){
+            if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||player.level()!=server||!player.getAbilities().mayBuild||!server.mayInteract(player,state.installation().a().pos())||!server.mayInteract(player,state.installation().b().pos())||!withinInteractionRange(player))return net.minecraft.world.InteractionResult.FAIL;
+        }
         var stack=player.getItemInHand(hand);var item=stack.getItem();
         boolean correct=stack.is(CUTTERS)||stack.is(IED_CUTTERS),bad=stack.is(BAD_CUTTERS)||stack.is(net.minecraft.world.item.Items.SHEARS);
         if(correct||bad){
@@ -71,6 +74,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             var result=cut.get().result();var dropped=BuiltInRegistries.ITEM.get(cut.get().item());
             if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
             if(result.damage()>0&&!player.isCreative())player.hurt(ElectricalDamage.source(level(),ElectricalDamage.SHOCK),result.damage());
+            if(!player.isCreative()&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
             discard();return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
@@ -80,6 +84,12 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(owner.recolor(lease,color)){apply(owner.snapshot(lease).orElseThrow());sendFrame();return net.minecraft.world.InteractionResult.SUCCESS;}
         }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+    private boolean withinInteractionRange(net.minecraft.world.entity.player.Player player){
+        var v=state.visual();var origin=position();var eye=player.getEyePosition();final double[] nearest={Double.POSITIVE_INFINITY};
+        var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
+        curve.runForSegments((x,y,z,xx,yy,zz,offset,length)->{var a=origin.add(x,y,z);var b=origin.add(xx,yy,zz);var d=b.subtract(a);double len=d.lengthSqr();double t=len==0?0:Math.max(0,Math.min(1,eye.subtract(a).dot(d)/len));nearest[0]=Math.min(nearest[0],eye.distanceToSqr(a.add(d.scale(t))));},.5);
+        return nearest[0]<=64;
     }
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){

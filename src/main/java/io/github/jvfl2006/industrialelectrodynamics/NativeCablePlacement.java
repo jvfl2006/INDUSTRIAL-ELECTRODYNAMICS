@@ -38,7 +38,7 @@ final class NativeCablePlacement {
     }
     static InteractionResult use(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext ctx){
         var player=ctx.getPlayer();var stack=ctx.getItemInHand();var pos=ctx.getClickedPos();
-        if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||!level.mayInteract(player,pos))return InteractionResult.FAIL;
+        if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level||!level.mayInteract(player,pos)||player.getEyePosition().distanceToSqr(ctx.getClickLocation())>64)return InteractionResult.FAIL;
         final NativeCableMaterial material;
         try{material=NativeCableMaterial.fromItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));}
         catch(IllegalArgumentException ex){return InteractionResult.FAIL;}
@@ -50,7 +50,7 @@ final class NativeCablePlacement {
             if(!level.mayInteract(player,to.endpoint().pos())||!level.mayInteract(player,destination.anchor()))return InteractionResult.FAIL;
             var pending=stack.getTagElement(KEY);
             if(pending==null){
-                stack.removeTagKey("Connection");stack.getOrCreateTag().put(KEY,to.write());return InteractionResult.SUCCESS;
+                stack.removeTagKey("Connection");stack.getOrCreateTag().put(KEY,to.write());player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: select second terminal"),true);return InteractionResult.SUCCESS;
             }
             var from=Selection.read(pending);
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
@@ -58,7 +58,7 @@ final class NativeCablePlacement {
             if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor()))return InteractionResult.FAIL;
             var fromState=NativeLoadedWorld.state(level,from.endpoint().pos());if(fromState==null)return InteractionResult.FAIL;
             if(!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
-            int color=-1;
+            int color=material.profile().insulated?0x413c31:-1;
             if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
                 var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
             }

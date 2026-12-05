@@ -101,6 +101,16 @@ class NativeCableViewTest {
             assertFalse(owner.destroy(stale[0]));
         }
     }
+    @Test void explicitCableDestructionRecordsIdentityBeforeCheckpoint(){
+        try(var data=fixture()){
+            var retired=new LinkedHashSet<UUID>();var observed=new java.util.concurrent.atomic.AtomicBoolean();
+            var owner=new NativeCableViewOwner(data,()->{if(data.grid().cableSpec(id(10)).isEmpty())observed.set(retired.contains(id(10)));},retired::add);
+            var state=install(10,CableProfile.IED_COPPER_70);owner.install(state);var lease=owner.attach(state);
+            assertTrue(owner.detach(lease));assertTrue(retired.isEmpty());
+            var next=owner.attach(state);assertTrue(owner.destroy(next));assertTrue(observed.get());assertEquals(Set.of(id(10)),retired);
+            assertFalse(owner.destroy(next));
+        }
+    }
     @Test void retiredOwnerCannotDeleteOrReattachAView(){
         try(var data=fixture()){
             var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_70);owner.install(state);var lease=owner.attach(state);

@@ -271,11 +271,28 @@ public final class NativeFreshAuthorityFixture {
                 ((NativeLabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
                 require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==24,"fresh source projection stale");
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                var spool=LabRegistry.GRID_ITEMS.get(material.profile().id).get();
+                require(spool instanceof NativeIndustrialCableItem,"registered spool still legacy");
+                var actor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000c01"),"IED_Cable_CI"));
+                actor.getInventory().clearContent();actor.getAbilities().mayBuild=true;
+                require(!actor.isCreative()&&!actor.isSpectator(),"cable survival actor");
+                actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(spool,64));
+                var stack=actor.getMainHandItem();
+                int consumed=0;
                 for(int i=0;i<2;i++){
-                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));
-                    var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(b,i));
-                    require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"fresh native cable install");
+                    for(var pos:java.util.List.of(a,b)){
+                        var state=level.getBlockState(pos);var terminal=((IedTerminalProvider)state.getBlock()).nativeTerminal(state,i);
+                        var point=terminal.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());
+                        actor.setPos(point.x,point.y,point.z+1);
+                        var context=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(point,net.minecraft.core.Direction.UP,pos,false));
+                        require(spool.onItemUseFirst(stack,context).consumesAction(),"native spool use");
+                        require((stack.getTagElement(NativeCablePlacement.KEY)!=null)==pos.equals(a),"native spool selection state");
+                    }
                 }
+                for(var id:grid.physicalCableIds())consumed+=grid.cableView(id).orElseThrow().installation().count();
+                require(actor.getInventory().countItem(spool)==64-consumed,"native spool material conservation");
+                actor.getInventory().clearContent();
+                LogUtils.getLogger().info("IED_NATIVE_SPOOL_PASS: original registered spool, actual two-click survival placement and inventory consumption");
                 startTick=owner.totalTicks();phase=2;return;
             }
             if(phase==2&&owner.totalTicks()>=startTick+5){

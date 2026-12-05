@@ -1,0 +1,47 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.List;
+import java.util.Locale;
+import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+
+/** Real registered IED spool, not a Power Grid WireItem. Original item ID and
+ * physical profile are unchanged. Native ownership is required on the server. */
+final class NativeIndustrialCableItem extends Item {
+    final CableProfile profile;
+    NativeIndustrialCableItem(Properties p,CableProfile profile){super(p);this.profile=java.util.Objects.requireNonNull(profile);}
+    @Override public InteractionResult onItemUseFirst(ItemStack stack,UseOnContext ctx){
+        var level=ctx.getLevel();var state=level.getBlockState(ctx.getClickedPos());
+        if(!(state.getBlock() instanceof IedTerminalProvider provider))return InteractionResult.PASS;
+        // Routed placement must not accidentally create a hanging span.
+        if(ctx.getPlayer()==null||ctx.getPlayer().isShiftKeyDown())return InteractionResult.FAIL;
+        if(level.isClientSide)return provider.nativeTerminalIndexAt(state,ctx.getClickLocation().subtract(ctx.getClickedPos().getX(),ctx.getClickedPos().getY(),ctx.getClickedPos().getZ()))>=0?InteractionResult.SUCCESS:InteractionResult.PASS;
+        if(!(level instanceof ServerLevel server)||!NativeAuthorityRuntime.durableOwns(server))return InteractionResult.FAIL;
+        return NativeCablePlacement.use(server,provider,state,ctx);
+    }
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
+        var stack=player.getItemInHand(hand);
+        if(player.isShiftKeyDown()&&stack.getTagElement(NativeCablePlacement.KEY)!=null){
+            if(!level.isClientSide){stack.removeTagKey(NativeCablePlacement.KEY);stack.removeTagKey("Connection");}
+            return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
+        }
+        return InteractionResultHolder.pass(stack);
+    }
+    @Override public void appendHoverText(ItemStack stack,Level level,List<Component> lines,TooltipFlag flag){
+        super.appendHoverText(stack,level,lines,flag);
+        lines.add(Component.translatable("ied.cable.section",profile.areaMm2));
+        lines.add(Component.translatable("ied.cable.resistance",String.format(Locale.ROOT,"%.4f",profile.resistance(1,20)*1000)));
+        lines.add(Component.translatable("ied.cable.ampacity",(int)profile.nominalAmps));
+        lines.add(Component.translatable(profile.insulated?"ied.cable.insulated":"ied.cable.bare"));
+    }
+}

@@ -13,13 +13,15 @@ final class NativeCableViewOwner {
     }
     private final EmbeddedGridSavedData data;
     private final Runnable changed;
+    private final java.util.function.Consumer<UUID> retired;
     private boolean closed;
     boolean available(){return !closed;}
     void close(){closed=true;leases.clear();}
     private void check(){if(closed)throw new IllegalStateException("native cable owner closed");}
     private final Map<UUID,Lease> leases=new HashMap<>();
     NativeCableViewOwner(EmbeddedGridSavedData data){this(data,()->{});}
-    NativeCableViewOwner(EmbeddedGridSavedData data,Runnable changed){this.data=Objects.requireNonNull(data);this.changed=Objects.requireNonNull(changed);}
+    NativeCableViewOwner(EmbeddedGridSavedData data,Runnable changed){this(data,changed,id->{});}
+    NativeCableViewOwner(EmbeddedGridSavedData data,Runnable changed,java.util.function.Consumer<UUID> retired){this.data=Objects.requireNonNull(data);this.changed=Objects.requireNonNull(changed);this.retired=Objects.requireNonNull(retired);}
     private EmbeddedPermanentGrid grid(){return data.grid();}
     private boolean matches(NativeCableViewState state){
         var g=grid();var spec=g.cableSpec(state.id());if(spec.isEmpty()||g.physicalCable(state.id()).isEmpty())return false;
@@ -81,6 +83,6 @@ final class NativeCableViewOwner {
     boolean destroy(Lease lease){
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
-        data.disconnectPhysical(lease.id);leases.remove(lease.id);changed.run();return true;
+        data.disconnectPhysical(lease.id);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
 }

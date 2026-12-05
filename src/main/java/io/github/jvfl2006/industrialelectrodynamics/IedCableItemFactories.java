@@ -22,5 +22,5 @@ final class IedCableItemFactories {
         return selected;
     }
     static Item legacy(Item.Properties properties){return Objects.requireNonNull(require().legacy().apply(properties));}
-    static Item industrial(Item.Properties properties,CableProfile profile){return Objects.requireNonNull(require().industrial().apply(properties,profile));}
+    static Item industrial(Item.Properties properties,CableProfile profile){return NativePreviewPolicy.freshRegistration()?new NativeIndustrialCableItem(properties,profile):Objects.requireNonNull(require().industrial().apply(properties,profile));}
 }

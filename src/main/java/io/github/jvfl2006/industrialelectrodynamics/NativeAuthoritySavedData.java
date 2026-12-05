@@ -96,7 +96,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         return java.util.Optional.of(projection.state().copy());
     }
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
-    NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
+    NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
     NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
