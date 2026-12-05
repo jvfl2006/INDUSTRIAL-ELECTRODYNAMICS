@@ -1,0 +1,141 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import net.minecraft.server.level.ServerLevel;
+import org.patryk3211.powergrid.electricity.WorldNetworks;
+import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
+import org.patryk3211.powergrid.collections.ModdedConfigs;
+import com.mojang.logging.LogUtils;
+
+/** Transitional PG-only boundary: legacy capture, temporary trial, conversion
+ * of resident fixture cables and inherited overheating configuration. Not
+ * the owner of a durably committed IED graph. */
+public final class LegacyAuthorityBridge {
+    private static final Map<ServerLevel,Session> sessions=new IdentityHashMap<>();
+    private record DeviceKey(UUID token,long pos,String kind,int terminals){}
+    private record EdgeKey(UUID id,EmbeddedWorldSnapshot.Endpoint a,EmbeddedWorldSnapshot.Endpoint b){}
+    private record Signature(Set<DeviceKey> devices,Set<EdgeKey> cables){}
+    private static final class Session {
+        final ExclusiveGridAuthority trial=new ExclusiveGridAuthority();
+        Signature signature;
+        WorldNetworks graph;
+    }
+    private LegacyAuthorityBridge(){}
+    private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
+    static boolean overheating(){return ModdedConfigs.server().electricity.wireOverheating.get();}
+    private static Signature signature(ServerLevel level,WorldNetworks graph){
+        NativeAuthorityRuntime.noPlayers(level);
+        if(WorldDischargeEngine.hasActive(level)||ConventionalContacts.hasActive(level)||ElectricalContactEngine.hasActive(level))throw new IllegalStateException("transient legacy electrical effects active");
+        if(!PersistentGridRuntime.enabled())throw new IllegalStateException("persistent legacy catalogue disabled");
+        var entries=PersistentGridRuntime.migrationEntries(level);
+        var parts=EmbeddedWorldBridge.savedParts(level);
+        if(entries.isEmpty()||parts.isEmpty()||entries.size()>128||parts.size()>256)
+            throw new IllegalStateException("trial requires 1-128 devices and 1-256 cables");
+        var audit=EmbeddedTopologyAudit.inspect(entries,parts);if(audit.problems()!=0)throw new IllegalStateException(audit.summary());
+        var byPos=new HashMap<Long,DeviceKey>();var ds=new HashSet<DeviceKey>();var cs=new HashSet<EdgeKey>();
+        for(var e:entries){
+            if(!NativeAuthorityRuntime.eligible(e.type()))throw new IllegalStateException("world adapter not validated: "+e.type());
+            var d=new DeviceKey(e.token(),e.pos(),e.type(),EmbeddedPersistentGridDevice.terminals(e.type()));ds.add(d);byPos.put(d.pos(),d);
+        }
+        for(var c:parts){
+            if(c.installation()==null)throw new IllegalStateException("missing exact hanging cable installation: "+c.id());
+            cs.add(new EdgeKey(c.id(),c.a(),c.b()));
+        }
+        var represented=Collections.newSetFromMap(new IdentityHashMap<org.patryk3211.powergrid.electricity.sim.ElectricalNetwork,Boolean>());
+        for(var e:graph.globalExternalNodes.entrySet()){
+            if(!(e.getKey() instanceof BlockWireEndpoint b))throw new IllegalStateException("foreign or junction endpoint");
+            var d=byPos.get(b.getPos().asLong());
+            if(d==null||b.getTerminal()<0||b.getTerminal()>=d.terminals())throw new IllegalStateException("unrepresented legacy endpoint "+b);
+            var n=e.getValue().getNetwork();if(n!=null)represented.add(n);
+        }
+        for(var n:graph.subnetworks)if(!n.isEmpty()&&!represented.contains(n))throw new IllegalStateException("unrepresented legacy solver island");
+        return new Signature(Set.copyOf(ds),Set.copyOf(cs));
+    }
+    static String request(ServerLevel level,int ticks,int substeps){
+        check(level);NativeAuthorityRuntime.noPlayers(level);if(PersistentGridRuntime.apiGraph(level)==null)throw new IllegalStateException("legacy graph has not initialized");if(NativeAuthorityRuntime.suppressed(level))throw new IllegalStateException("wait until next server tick before requesting another trial");
+        var s=sessions.computeIfAbsent(level,k->new Session());s.trial.request(ticks,substeps);s.signature=null;s.graph=null;
+        EmbeddedWorldBridge.clear(level);
+        NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());
+        return "IED exclusive maintenance takeover requested at next legacy solve slot; no live gameplay conversion";
+    }
+    static String status(ServerLevel level){
+        check(level);var s=sessions.get(level);
+        if(s==null){var saved=NativeAuthorityJournal.open(level).record();return "Legacy owns live graph | last trial journal="+saved.getString("Phase")+" solved="+saved.getInt("Solved");}
+        return "IED authority trial "+s.trial.phase()+" | solved="+s.trial.solved()+" | remaining="+s.trial.remaining()+" | legacy suppressed this tick="+s.trial.suppressed(level.getServer().getTickCount())+" | "+s.trial.detail();
+    }
+    static String cancel(ServerLevel level){
+        check(level);var s=sessions.get(level);if(s!=null){s.trial.cancel("cancelled by administrator");NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());}return status(level);
+    }
+    static boolean suppressed(ServerLevel level){
+        var s=sessions.get(level);return s!=null&&s.trial.suppressed(level.getServer().getTickCount());
+    }
+    static EmbeddedPermanentGrid active(ServerLevel level){
+        var s=sessions.get(level);return s==null?null:s.trial.activeGrid(level.getServer().getTickCount());
+    }
+    public static boolean beforeLegacyTick(WorldNetworks graph){
+        if(!(graph.world instanceof ServerLevel level))return false;
+        check(level);if(NativeAuthorityRuntime.fenceLegacy(level))return true;
+        var s=sessions.get(level);if(s==null)return false;
+        long tick=level.getServer().getTickCount();s.trial.retire(tick);
+        if(!s.trial.requested()&&!s.trial.suppressed(tick))return false;
+        var oldPhase=s.trial.phase();int oldSolved=s.trial.solved();
+        boolean skip=s.trial.intercept(tick,()->{
+            var input=PersistentGridRuntime.migrationEntries(level);var parts=EmbeddedWorldBridge.savedParts(level);
+            try(var capture=EmbeddedWorldSnapshot.buildAll(input,parts)){return capture.grid().save();}
+        },()->{
+            var now=signature(level,graph);
+            if(s.signature==null){s.signature=now;s.graph=graph;}
+            else if(s.graph!=graph||!s.signature.equals(now))throw new IllegalStateException("legacy topology changed during takeover");
+        },overheating());
+        if(oldPhase!=s.trial.phase()||oldSolved!=s.trial.solved()){
+            try{NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());}
+            catch(RuntimeException ex){s.trial.invalidate("journal failure");LogUtils.getLogger().error("IED authority journal failed",ex);}
+        }
+        return skip;
+    }
+    // Real durable cutover is presently available only to the disposable CI world.
+    // Do not expose it as a production command until world controls/effects and
+    // legacy cable conversion are complete.
+    static NativeAuthoritySavedData commitSmoke(ServerLevel level){
+        check(level);
+        if(!NativeAuthoritySmokeFixture.permitted(level)||!"1".equals(System.getenv("IED_AUTHORITY_SMOKE")))
+            throw new IllegalStateException("persistent activation restricted to disposable CI");
+        if(suppressed(level))throw new IllegalStateException("cannot commit inside prior native solve tick");
+        var s=sessions.get(level);
+        if(s==null||s.trial.phase()!=ExclusiveGridAuthority.Phase.COMPLETE)throw new IllegalStateException("successful exclusive trial required");
+        signature(level,s.graph);
+        var durable=NativeAuthorityRuntime.openCommitted(level);
+        try(var capture=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),EmbeddedWorldBridge.savedParts(level))){
+            durable.commit(capture.grid().save(),UUID.randomUUID(),level.getServer().getTickCount());
+        }
+        // One SavedData envelope carries marker and graph; invalid data cannot
+        // silently reopen the old solver. Minecraft's normal save I/O still applies.
+        level.getDataStorage().save();
+        convertSmokeCables(level,durable);
+        return durable;
+    }
+    private static void convertSmokeCables(ServerLevel level,NativeAuthoritySavedData data){
+        try{
+            var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.HangingWireEntity,NativeHangingCableEntity>();
+            for(var id:grid.physicalCableIds()){
+                var view=grid.cableView(id).orElseThrow();var entity=level.getEntity(id);
+                if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity old))throw new IllegalStateException("fixture cable not resident "+id);
+                candidates.put(old,NativeHangingCableEntity.create(level,view));
+            }
+            // All replacements constructed/validated before the first old view is discarded.
+            // Native graph is already authoritative and retains every physical edge.
+            for(var entry:candidates.entrySet()){
+                var old=entry.getKey();var next=entry.getValue();old.discard();
+                if(!level.tryAddFreshEntityWithPassengers(next))throw new IllegalStateException("native cable spawn rejected "+next.getUUID());
+                NativeAuthorityRuntime.bindNativeCable(level,next);if(!next.attached())throw new IllegalStateException("native cable lease not attached");
+            }
+            NativeAuthorityRuntime.publishNativeGeometry(level,data);
+        }catch(RuntimeException|LinkageError ex){data.fail("fixture cable conversion: "+ex.getMessage());throw ex;}
+    }
+    static void end(ServerLevel l){
+        var s=sessions.get(l);if(s==null||!s.trial.suppressed(l.getServer().getTickCount()))return;
+        try{if(!s.signature.equals(signature(l,s.graph)))throw new IllegalStateException("world changed during exclusive tick");}
+        catch(RuntimeException|LinkageError ex){s.trial.invalidate("world verification: "+ex.getMessage());NativeAuthorityJournal.open(l).update(s.trial,l.getGameTime());}
+    }
+    static void unload(ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();}
+}

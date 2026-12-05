@@ -57,7 +57,7 @@ public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006
     @Inject(method="preTick",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$beforeSolve(CallbackInfo ci){
         var graph=(WorldNetworks)(Object)this;
-        if(io.github.jvfl2006.industrialelectrodynamics.NativeAuthorityRuntime.beforeLegacyTick(graph)){ci.cancel();return;}
+        if(io.github.jvfl2006.industrialelectrodynamics.LegacyAuthorityBridge.beforeLegacyTick(graph)){ci.cancel();return;}
         PersistentGridRuntime.beforeSolve(graph);
         var anchors=PersistentGridRuntime.startupReplayAnchors(graph);
         if(anchors.isEmpty()||!(graph.world instanceof ServerLevel level))return;

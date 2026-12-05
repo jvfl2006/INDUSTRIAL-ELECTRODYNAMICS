@@ -29,7 +29,8 @@
         "mixin/EmbeddedDefaultMnaMixin",
         "mixin/EmbeddedJavaBackendMixin",
         "mixin/PersistentElectricBehaviourMixin",
-        "mixin/PersistentWorldNetworksMixin"
+        "mixin/PersistentWorldNetworksMixin",
+        "LegacyAuthorityBridge"
       ],
       "baseline_classes": [
         "CabinetAssembly.class",
