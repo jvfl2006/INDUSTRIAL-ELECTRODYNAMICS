@@ -35,6 +35,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         var e=new NativeHangingCableEntity(IedCableEntities.NATIVE_HANGING.get(),level);
         e.setUUID(state.id());e.apply(state);return e;
     }
+    boolean attached(){return owner!=null&&owner.owns(lease);}
     void attach(NativeCableViewOwner authority){
         if(level().isClientSide||state==null||lease!=null||isRemoved())throw new IllegalStateException("invalid native cable attachment");
         var next=authority.attach(state);owner=authority;lease=next;
@@ -83,6 +84,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){
         super.tick();
+        if(level() instanceof net.minecraft.server.level.ServerLevel l&&owner==null&&state!=null)NativeAuthorityRuntime.bindNativeCable(l,this);
         if(level().isClientSide||owner==null||state==null)return;
         if(!owner.owns(lease)){discard();return;}
         var snapshot=owner.snapshot(lease);

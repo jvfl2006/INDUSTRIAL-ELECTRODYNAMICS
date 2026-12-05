@@ -220,6 +220,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         attachThermal(id,physical.thermal());
         if(physical.visual()!=null)geometry.put(id,physical.visual());
     }
+    List<UUID> physicalCableIds(){check();return List.copyOf(thermal.keySet());}
     List<Device> deviceSpecs(){check();return List.copyOf(devices.values());}
     int terminalCount(){check();return devices.values().stream().mapToInt(d->EmbeddedPersistentGridDevice.terminals(d.type())).sum();}
     Object cableLifetime(UUID id){check();return cableLifetimes.get(id);}

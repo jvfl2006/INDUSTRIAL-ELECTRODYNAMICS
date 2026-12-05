@@ -20,6 +20,7 @@ import com.mojang.logging.LogUtils;
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,Session> sessions=new IdentityHashMap<>();
     private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
+    private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
     private record DeviceKey(UUID token,long pos,String kind,int terminals){}
     private record EdgeKey(UUID id,EmbeddedWorldSnapshot.Endpoint a,EmbeddedWorldSnapshot.Endpoint b){}
     private record Signature(Set<DeviceKey> devices,Set<EdgeKey> cables){}
@@ -131,7 +132,41 @@ public final class NativeAuthorityRuntime {
         // One SavedData envelope carries marker and graph; invalid data cannot
         // silently reopen the old solver. Minecraft's normal save I/O still applies.
         level.getDataStorage().save();
+        convertSmokeCables(level,durable);
         return durable;
+    }
+    private static void convertSmokeCables(ServerLevel level,NativeAuthoritySavedData data){
+        try{
+            var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.HangingWireEntity,NativeHangingCableEntity>();
+            for(var id:grid.physicalCableIds()){
+                var view=grid.cableView(id).orElseThrow();var entity=level.getEntity(id);
+                if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity old))throw new IllegalStateException("fixture cable not resident "+id);
+                candidates.put(old,NativeHangingCableEntity.create(level,view));
+            }
+            // All replacements constructed/validated before the first old view is discarded.
+            // Native graph is already authoritative and retains every physical edge.
+            for(var entry:candidates.entrySet()){
+                var old=entry.getKey();var next=entry.getValue();old.discard();
+                if(!level.tryAddFreshEntityWithPassengers(next))throw new IllegalStateException("native cable spawn rejected "+next.getUUID());
+                bindNativeCable(level,next);if(!next.attached())throw new IllegalStateException("native cable lease not attached");
+            }
+            publishNativeGeometry(level,data);
+        }catch(RuntimeException|LinkageError ex){data.fail("fixture cable conversion: "+ex.getMessage());throw ex;}
+    }
+    static void bindNativeCable(ServerLevel level,NativeHangingCableEntity entity){
+        var data=committed.get(level);if(data==null||!data.healthy())return;
+        try{entity.attach(data.cableOwner());}catch(RuntimeException ex){data.fail("native cable view identity: "+ex.getMessage());}
+    }
+    private static void publishNativeGeometry(ServerLevel level,NativeAuthoritySavedData data){
+        var previous=published.computeIfAbsent(level,k->new HashSet<>());var next=new HashSet<UUID>();
+        var grid=data.grid();if(grid!=null)for(var id:grid.physicalCableIds()){
+            var physical=grid.physicalCable(id).orElseThrow();
+            if(physical.visual()!=null&&!physical.thermal().conductorFailed()){
+                io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualServer.upsert(level,physical.visual());next.add(id);
+            }
+        }
+        for(var id:previous)if(!next.contains(id))io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualServer.remove(level,id);
+        previous.clear();previous.addAll(next);
     }
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
@@ -146,7 +181,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);data.advance(level.getServer().getTickCount(),128,ModdedConfigs.server().electricity.wireOverheating.get());}
+        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,ModdedConfigs.server().electricity.wireOverheating.get()))publishNativeGeometry(level,data);}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
@@ -169,6 +204,6 @@ public final class NativeAuthorityRuntime {
         catch(RuntimeException|LinkageError ex){s.trial.invalidate("world verification: "+ex.getMessage());NativeAuthorityJournal.open(l).update(s.trial,l.getGameTime());}
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();var data=committed.remove(l);if(data!=null)data.close();}
+        if(e.getLevel() instanceof ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();var data=committed.remove(l);if(data!=null)data.close();published.remove(l);}
     }
 }

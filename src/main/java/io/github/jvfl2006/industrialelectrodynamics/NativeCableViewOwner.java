@@ -12,8 +12,10 @@ final class NativeCableViewOwner {
         private Lease(UUID id,Object lifetime){this.id=id;this.lifetime=lifetime;}
     }
     private final EmbeddedGridSavedData data;
+    private final Runnable changed;
     private final Map<UUID,Lease> leases=new HashMap<>();
-    NativeCableViewOwner(EmbeddedGridSavedData data){this.data=Objects.requireNonNull(data);}
+    NativeCableViewOwner(EmbeddedGridSavedData data){this(data,()->{});}
+    NativeCableViewOwner(EmbeddedGridSavedData data,Runnable changed){this.data=Objects.requireNonNull(data);this.changed=Objects.requireNonNull(changed);}
     private EmbeddedPermanentGrid grid(){return data.grid();}
     private boolean matches(NativeCableViewState state){
         var g=grid();var spec=g.cableSpec(state.id());if(spec.isEmpty()||g.physicalCable(state.id()).isEmpty())return false;
@@ -31,6 +33,7 @@ final class NativeCableViewOwner {
         for(var c:g.incidentCables(a.device()))if(c.a().equals(a)&&c.b().equals(b)||c.a().equals(b)&&c.b().equals(a))throw new IllegalArgumentException("duplicate physical path");
         data.connectPhysical(new EmbeddedPermanentGrid.Cable(view.id(),a,b,view.physical().resistance()),view.physical());
         try{data.attachInstallation(view);}catch(RuntimeException ex){data.disconnectPhysical(view.id());throw ex;}
+        changed.run();
     }
     Lease attach(NativeCableViewState view){
         if(!matches(view))throw new IllegalArgumentException("cable view does not match persistent edge");
@@ -42,7 +45,7 @@ final class NativeCableViewOwner {
     boolean owns(Lease lease){return lease!=null&&leases.get(lease.id)==lease&&grid().cableLifetime(lease.id)==lease.lifetime;}
     boolean detach(Lease lease){if(lease==null||leases.get(lease.id)!=lease)return false;leases.remove(lease.id);return true;}
     Optional<NativeCableViewState> snapshot(Lease lease){return owns(lease)?grid().cableView(lease.id):Optional.empty();}
-    boolean recolor(Lease lease,int color){if(!owns(lease))return false;data.recolorCable(lease.id,color);return true;}
+    boolean recolor(Lease lease,int color){if(!owns(lease))return false;data.recolorCable(lease.id,color);changed.run();return true;}
     OptionalDouble current(Lease lease){
         if(!owns(lease)||grid().cableSpec(lease.id).isEmpty())return OptionalDouble.empty();
         var current=grid().cableCurrent(lease.id);return current.isPresent()?current:grid().lastThermalSample(lease.id).map(s->OptionalDouble.of(s.amps())).orElseGet(OptionalDouble::empty);
@@ -57,6 +60,6 @@ final class NativeCableViewOwner {
     boolean destroy(Lease lease){
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
-        data.disconnectPhysical(lease.id);leases.remove(lease.id);return true;
+        data.disconnectPhysical(lease.id);leases.remove(lease.id);changed.run();return true;
     }
 }

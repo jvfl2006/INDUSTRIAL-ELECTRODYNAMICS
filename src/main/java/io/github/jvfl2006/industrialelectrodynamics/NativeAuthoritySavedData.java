@@ -16,12 +16,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private UUID generation;
     private CompoundTag initial,lastGood,rejected;
     private String failure="";
+    private boolean unreadable;
+    private NativeCableViewOwner cableOwner;
     private long serverTick=Long.MIN_VALUE;
     private long totalTicks;
     private long restoredTicks;
     static NativeAuthoritySavedData open(ServerLevel l){
         if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
-        return l.getDataStorage().computeIfAbsent(NativeAuthoritySavedData::load,NativeAuthoritySavedData::new,ID);
+        var path=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve(ID+".dat");
+        boolean fileMayExist=!java.nio.file.Files.notExists(path);
+        var result=l.getDataStorage().computeIfAbsent(NativeAuthoritySavedData::load,NativeAuthoritySavedData::new,ID);
+        if(fileMayExist&&!result.owns())result.unreadableCheckpoint();
+        return result;
     }
     static NativeAuthoritySavedData load(CompoundTag tag){
         var result=new NativeAuthoritySavedData();
@@ -41,8 +47,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             result.close();result.rejected=tag.copy();result.failure="quarantined: "+ex.getMessage();return result;
         }
     }
-    boolean owns(){return generation!=null||rejected!=null;}
-    boolean healthy(){return owns()&&rejected==null&&failure.isEmpty()&&data!=null&&!data.quarantined();}
+    void unreadableCheckpoint(){if(!owns()){unreadable=true;failure="authority file exists but could not be decoded";setDirty(false);}}
+    boolean owns(){return generation!=null||rejected!=null||unreadable;}
+    boolean healthy(){return owns()&&!unreadable&&rejected==null&&failure.isEmpty()&&data!=null&&!data.quarantined();}
     UUID generation(){return generation;}
     String failure(){return failure;}
     long totalTicks(){return totalTicks;}
@@ -50,6 +57,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     CompoundTag initial(){return initial==null?null:initial.copy();}
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
+    NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
+    private void checkpointMutation(){if(healthy()){lastGood=data.save(new CompoundTag());setDirty();}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
     void commit(CompoundTag candidate,UUID id,long currentTick){
@@ -74,8 +83,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             lastGood=next;totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
     }
-    void fail(String reason){if(owns()&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);setDirty();}}
+    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
+        if(unreadable)throw new IllegalStateException("unreadable authority file must not be overwritten");
         if(rejected!=null)return rejected.copy();
         var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");
         if(owns()){
@@ -84,5 +94,5 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         return t;
     }
-    @Override public void close(){if(data!=null){var old=data;data=null;old.close();}}
+    @Override public void close(){cableOwner=null;if(data!=null){var old=data;data=null;old.close();}}
 }

@@ -12,7 +12,7 @@ import com.mojang.logging.LogUtils;
 
 /** CI-only fixture in a freshly generated, disposable dedicated server.
  * Inert unless BOTH the explicit environment flag and exact test level name match.
- * No public command, player data, production world mutation or persistent activation. */
+ * No public command, player data or production world mutation. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeAuthoritySmokeFixture {
     private static final String MODE=System.getenv("IED_AUTHORITY_SMOKE");
@@ -86,6 +86,7 @@ public final class NativeAuthoritySmokeFixture {
             if(phase==5){
                 var data=NativeAuthorityRuntime.durable(l);require(data!=null&&data.healthy(),"committed authority unhealthy: "+(data==null?"missing":data.failure()));
                 require(NativeAuthorityRuntime.suppressed(l),"durable authority fence absent");
+                for(var id:data.grid().physicalCableIds())require(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached(),"native cable entity conversion failed "+id);
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
                 if(data.totalTicks()>=5){
                     require(!data.initial().equals(data.checkpoint()),"durable state did not advance");
@@ -105,6 +106,7 @@ public final class NativeAuthoritySmokeFixture {
         if(data.totalTicks()<data.restoredTicks()+5)return;
         var grid=data.grid();require(grid!=null&&grid.status().solvedTicks()>=5,"restored grid not solved");
         require(grid.status().devices()==2&&grid.status().cables()==2,"restored topology changed");
+        for(var id:grid.physicalCableIds())if(!(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached()))return;
         for(var d:grid.deviceSpecs())if(d.type().equals("source")){
             var source=grid.observeSource(d.id()).snapshot().orElseThrow();require(source.deliveredJoules()>0,"native restart lost energy");
             if(l.hasChunkAt(BlockPos.of(d.position()))&&l.getBlockEntity(BlockPos.of(d.position())) instanceof ProgrammableSourceEntity legacy){

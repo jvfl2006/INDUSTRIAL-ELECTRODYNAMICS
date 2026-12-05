@@ -117,4 +117,10 @@ class ExclusiveGridAuthorityTest {
             assertFalse(data.owns());assertFalse(data.advance(2,64,true));
         }
     }
+    @Test void unreadableAuthorityFileNeverFallsBackOrOverwrites(){
+        try(var store=new NativeAuthoritySavedData()){
+            store.unreadableCheckpoint();assertTrue(store.owns());assertFalse(store.healthy());assertFalse(store.isDirty());
+            assertThrows(IllegalStateException.class,()->store.save(new CompoundTag()));assertFalse(store.advance(1,64,true));
+        }
+    }
 }
