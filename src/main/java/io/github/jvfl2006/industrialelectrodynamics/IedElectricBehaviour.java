@@ -1,0 +1,65 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import net.minecraft.server.level.ServerLevel;
+import org.patryk3211.powergrid.electricity.base.ElectricBehaviour;
+import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
+import org.patryk3211.powergrid.electricity.wire.BaseWireEntity;
+import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
+
+/**
+ * Active behaviour of IED block entities. IED owns the persistence lifecycle
+ * and terminal queries. The inherited PG storage, circuit builder, sync and
+ * network operations remain the compatibility backend until the graph handoff.
+ * In particular, never create a parallel terminal/node list here.
+ */
+public final class IedElectricBehaviour extends ElectricBehaviour {
+    private final IedElectricBlockEntity device;
+    private boolean destroying;
+    public IedElectricBehaviour(IedElectricBlockEntity device){
+        super(device);this.device=device;
+    }
+    @Override public void initialize(){
+        PersistentGridRuntime.resume(device);
+        super.initialize();
+    }
+    @Override public void unpause(){
+        if(!destroying)PersistentGridRuntime.resume(device);
+        super.unpause();
+    }
+    @Override public void pause(){
+        super.pause();
+        if(!destroying)PersistentGridRuntime.pause(device);
+    }
+    @Override public void remove(){
+        destroying=true;
+        PersistentGridRuntime.removed(device);
+        super.remove();
+    }
+    @Override public OwnedFloatingNode getTerminal(int index){
+        var terminals=getExternalNodes();
+        return index<0||index>=terminals.size()?null:terminals.get(index);
+    }
+    @Override public boolean hasTerminal(int index){return getTerminal(index)!=null;}
+    @Override public boolean hasConnection(BlockWireEndpoint from,BlockWireEndpoint to){
+        var connections=getConnections().get(from);
+        if(connections==null)return false;
+        for(var wire:connections)
+            if(wire.isConnectedTo(to.getPos(),to.getTerminal()))return true;
+        return false;
+    }
+    private void topologyChanged(){
+        if(device.getLevel() instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
+    }
+    @Override public void rebuildCircuit(boolean rebuildExternal){
+        super.rebuildCircuit(rebuildExternal);
+        if(rebuildExternal)topologyChanged();
+    }
+    @Override public void addConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
+        super.addConnection(endpoint,wire);
+        topologyChanged();
+    }
+    @Override public void removeConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
+        super.removeConnection(endpoint,wire);
+        topologyChanged();
+    }
+}

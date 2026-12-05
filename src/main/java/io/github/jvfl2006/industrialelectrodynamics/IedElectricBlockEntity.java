@@ -67,7 +67,7 @@ public abstract class IedElectricBlockEntity extends SmartBlockEntity implements
     }
 
     public ElectricBehaviour specifyElectricBehaviour() {
-        return new ElectricBehaviour(this);
+        return new IedElectricBehaviour(this);
     }
 
     @Nullable

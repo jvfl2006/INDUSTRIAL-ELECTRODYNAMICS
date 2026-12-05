@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity','IedElectricBehaviour')
 modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin','ProgrammableSourceBlock','LabDeviceBlock','TransformerBlock','GridBlock','LeadChargerBlock','ConverterBlock','TeslaBlock','SupervisorBlock','PhaseBlock','ProtectionBlock','LinkedCoilBlock','TransformerConductorBlock','PortGeometry','visual/CableVisualPart','WorldDischargeEngine','ProgrammableSourceEntity','LabDeviceEntity','TransformerEntity','GridEntity','LeadChargerEntity','ConverterEntity','TeslaEntity','SupervisorEntity','PhaseEntity','ProtectionEntity','LinkedCoilEntity','TransformerConductorEntity','mixin/PersistentElectricBehaviourMixin','PersistentGridFootprint','EmbeddedWorldSnapshot')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
@@ -16,6 +16,7 @@ if len(sys.argv)==1:
     new=json.loads((root/'src/main/resources/industrialelectrodynamics.mixins.json').read_text())
     assert 'System.getProperty("ied.embeddedLiveJava", "true")' in (root/src/'EmbeddedLiveMna.java').read_text()
     for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
+    old['mixins'].remove('PersistentElectricBehaviourMixin')
     assert old==new
     print('Equipment geometry ports and lifecycle adapters scoped; original textures, electrical models and solver source unchanged.')
 else:
@@ -25,6 +26,8 @@ else:
         assert pkg+'EmbeddedGridSavedData$ViewLease.class' in z.namelist()
         mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']
         for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):assert n in mixins
+        assert 'PersistentElectricBehaviourMixin' not in mixins
+        assert b'IedElectricBehaviour' in z.read(pkg+'IedElectricBlockEntity.class')
         assert pkg+'WorldTopologySavedData$Graph.class' in z.namelist()
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableVisual.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableCurve.class')
