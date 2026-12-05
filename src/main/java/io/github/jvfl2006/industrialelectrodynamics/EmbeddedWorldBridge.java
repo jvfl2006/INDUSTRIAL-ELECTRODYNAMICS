@@ -90,6 +90,17 @@ public final class EmbeddedWorldBridge {
         return value.isPresent()?String.format(Locale.ROOT,"IED isolated copy %s terminals %d-%d: %+.9f V instantaneous",p,a,b,value.getAsDouble())
             :"IED isolated copy: no converged sample";
     }
+    static String cables(ServerLevel level,BlockPos pos){
+        var s=session(level);long p=pos.asLong();
+        if(!s.capture.positions().containsKey(p))throw new IllegalArgumentException("position not in captured component");
+        var out=new ArrayList<String>();
+        var matches=s.capture.parts().values().stream().filter(c->c.a().pos()==p||c.b().pos()==p).sorted(Comparator.comparing(c->c.id().toString())).toList();
+        for(var c:matches.stream().limit(12).toList()){
+            var sample=s.capture.grid().cableCurrent(c.id());
+            out.add(c.id()+" | R="+c.resistance()+" ohm | "+(sample.isPresent()?String.format(Locale.ROOT,"%+.6f A",sample.getAsDouble()):"no converged sample"));
+        }
+        return "IED isolated cables ("+matches.size()+", showing "+out.size()+")\n"+String.join("\n",out);
+    }
     static String current(ServerLevel level,UUID id){
         var s=session(level);var value=s.capture.grid().cableCurrent(id);
         return value.isPresent()?String.format(Locale.ROOT,"IED isolated cable %s: %+.9f A instantaneous",id,value.getAsDouble()):"IED isolated copy: no converged cable sample";
