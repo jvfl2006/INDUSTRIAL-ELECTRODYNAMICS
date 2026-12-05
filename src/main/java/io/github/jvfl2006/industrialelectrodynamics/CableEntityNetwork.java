@@ -25,7 +25,7 @@ final class CableEntityNetwork {
     private static Update decode(FriendlyByteBuf b){
         return new Update(b.readResourceLocation(),b.readVarInt(),b.readUUID(),CableEntityFrame.read(b.readNbt()));
     }
-    static void send(IedHangingCableEntity entity,CableEntityFrame frame){
+    static void send(net.minecraft.world.entity.Entity entity,CableEntityFrame frame){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->entity),
             new Update(entity.level().dimension().location(),entity.getId(),entity.getUUID(),frame));
     }

@@ -8,7 +8,9 @@ final class CableEntityClient {
     static void accept(CableEntityNetwork.Update message){
         var level=Minecraft.getInstance().level;
         if(level==null||!level.dimension().location().equals(message.dimension()))return;
-        if(level.getEntity(message.entityId()) instanceof IedHangingCableEntity cable&&cable.getUUID().equals(message.identity()))
-            cable.acceptFrame(message.frame());
+        var entity=level.getEntity(message.entityId());
+        if(entity==null||!entity.getUUID().equals(message.identity()))return;
+        if(entity instanceof IedHangingCableEntity cable)cable.acceptFrame(message.frame());
+        else if(entity instanceof NativeHangingCableEntity cable)cable.acceptFrame(message.frame());
     }
 }

@@ -25,6 +25,6 @@ public record NativeCableMaterial(CableProfile profile,float thickness,ResourceL
     public double itemsPerMetre(){return .5;}
     public double massPerItem(){return profile.thermalCapacity(2);}
     public CableVisual visual(UUID id,Vec3 a,Vec3 b,int color,boolean exposed){
-        return new CableVisual(id,a,b,horizontal(),vertical(),thickness,texture,profile.insulated?color:-1);
+        return new CableVisual(id,a,b,horizontal(),vertical(),thickness,exposed&&profile.insulated?new ResourceLocation("powergrid","textures/special/copper_wire.png"):texture,profile.insulated&&!exposed?color:-1);
     }
 }

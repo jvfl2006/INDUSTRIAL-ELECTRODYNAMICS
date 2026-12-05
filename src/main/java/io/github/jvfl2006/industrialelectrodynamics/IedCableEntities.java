@@ -13,5 +13,9 @@ public final class IedCableEntities {
         ()->EntityType.Builder.<IedHangingCableEntity>of(IedHangingCableEntity::new,MobCategory.MISC)
             .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
             .build(IndustrialElectrodynamics.MOD_ID+":hanging_cable"));
+    public static final RegistryObject<EntityType<NativeHangingCableEntity>> NATIVE_HANGING=TYPES.register("native_hanging_cable",
+        ()->EntityType.Builder.<NativeHangingCableEntity>of(NativeHangingCableEntity::new,MobCategory.MISC)
+            .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
+            .build(IndustrialElectrodynamics.MOD_ID+":native_hanging_cable"));
     private IedCableEntities(){}
 }

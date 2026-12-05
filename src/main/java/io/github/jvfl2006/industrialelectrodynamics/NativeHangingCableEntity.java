@@ -1,0 +1,100 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.minecraftforge.network.NetworkHooks;
+import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
+import io.github.jvfl2006.industrialelectrodynamics.visual.CableCurve;
+import java.util.OptionalDouble;
+
+/** Vanilla entity, not a solver edge. The persistent IED graph owns current,
+ * resistance, heat and survival. No legacy entity, endpoint or network types.
+ * This additive entity is intentionally not spawned by compatibility placement. */
+public final class NativeHangingCableEntity extends Entity implements IEntityAdditionalSpawnData {
+    private static final String KEY="IEDNativeCableView";
+    private NativeCableViewState state;
+    private NativeCableViewOwner owner;
+    private NativeCableViewOwner.Lease lease;
+    private long revision,received=-1;
+    private CompoundTag rejected;
+    public NativeHangingCableEntity(EntityType<?> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
+    static NativeHangingCableEntity create(Level level,NativeCableViewState state){
+        var e=new NativeHangingCableEntity(IedCableEntities.NATIVE_HANGING.get(),level);
+        e.setUUID(state.id());e.apply(state);return e;
+    }
+    void attach(NativeCableViewOwner authority){
+        if(level().isClientSide||state==null||lease!=null||isRemoved())throw new IllegalStateException("invalid native cable attachment");
+        var next=authority.attach(state);owner=authority;lease=next;
+    }
+    private void apply(NativeCableViewState next){
+        if(!getUUID().equals(next.id()))throw new IllegalArgumentException("entity UUID mismatch");
+        state=next;var v=next.visual();
+        setPos((v.a().x+v.b().x)*.5,v.a().y,(v.a().z+v.b().z)*.5);
+        var facing=v.b().subtract(v.a()).cross(new Vec3(0,1,0));
+        setYRot((float)(Math.atan2(facing.x,-facing.z)*180/Math.PI));
+        var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
+        var origin=position();final AABB[] bounds={new AABB(v.a(),v.b())};
+        curve.runForSegments((x,y,z,xx,yy,zz,offset,length)->bounds[0]=bounds[0].minmax(new AABB(origin.add(x,y,z),origin.add(xx,yy,zz))),.5);
+        setBoundingBox(bounds[0].inflate(Math.max(.1,v.thickness())));
+    }
+    public CableVisual visual(){return state==null||state.physical().thermal().conductorFailed()?null:state.visual();}
+    public float temperature(){return state==null?20:state.installation().temperature();}
+    public OptionalDouble measuredCurrent(){return owner==null?OptionalDouble.empty():owner.current(lease);}
+    @Override protected void defineSynchedData(){}
+    @Override public boolean isPickable(){return state!=null&&!isRemoved();}
+    @Override public boolean isPushable(){return false;}
+    @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
+    @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
+    @Override public void tick(){
+        super.tick();
+        if(level().isClientSide||owner==null||!owner.owns(lease)||state==null)return;
+        var snapshot=owner.snapshot(lease);
+        if(snapshot.isEmpty()){discard();return;}
+        var next=state.withPhysical(snapshot.get());
+        if(!next.equals(state)){apply(next);sendFrame();}
+        // The graph already opened a failed conductor. Never heat it again here.
+        if(next.physical().thermal().conductorFailed())discard();
+    }
+    @Override public void remove(RemovalReason reason){
+        if(owner!=null&&owner.owns(lease)){
+            // Chunk eviction only releases the visual lease, never the edge.
+            if(reason.shouldDestroy())owner.destroy(lease);else owner.detach(lease);
+        }
+        super.remove(reason);
+    }
+    @Override protected void addAdditionalSaveData(CompoundTag tag){
+        if(state!=null)tag.put(KEY,state.write());else if(rejected!=null)tag.put(KEY,rejected.copy());
+    }
+    @Override protected void readAdditionalSaveData(CompoundTag tag){
+        if(!tag.contains(KEY,10))return;
+        var n=tag.getCompound(KEY);
+        try{apply(NativeCableViewState.read(n));rejected=null;}
+        catch(RuntimeException ex){rejected=n.copy();state=null;}
+    }
+    private CableEntityFrame frame(){
+        var tag=new CompoundTag();addAdditionalSaveData(tag);var v=state==null?null:state.visual();
+        return new CableEntityFrame(revision,tag,v==null?null:v.a(),v==null?null:v.b());
+    }
+    private void sendFrame(){
+        if(!isAddedToWorld()||isRemoved())return;
+        revision=Math.incrementExact(revision);CableEntityNetwork.send(this,frame());
+    }
+    @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
+    @Override public void writeSpawnData(FriendlyByteBuf b){b.writeNbt(frame().write());}
+    @Override public void readSpawnData(FriendlyByteBuf b){acceptFrame(CableEntityFrame.read(b.readNbt()));}
+    void acceptFrame(CableEntityFrame frame){
+        if(!level().isClientSide||!frame.newerThan(received))return;
+        readAdditionalSaveData(frame.state());received=frame.revision();
+    }
+}

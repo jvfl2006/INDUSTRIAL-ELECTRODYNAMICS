@@ -30,14 +30,14 @@ final class NativeCableViewOwner {
     }
     boolean owns(Lease lease){return lease!=null&&leases.get(lease.id)==lease;}
     boolean detach(Lease lease){if(!owns(lease))return false;leases.remove(lease.id);return true;}
-    Optional<PhysicalCableSnapshot> snapshot(Lease lease){return owns(lease)?grid().physicalCable(lease.id):Optional.empty();}
+    Optional<PhysicalCableSnapshot> snapshot(Lease lease){return owns(lease)&&grid().cableSpec(lease.id).isPresent()?grid().physicalCable(lease.id):Optional.empty();}
     OptionalDouble current(Lease lease){
         if(!owns(lease)||grid().cableSpec(lease.id).isEmpty())return OptionalDouble.empty();
         return grid().cableCurrent(lease.id);
     }
     boolean destroy(Lease lease){
         if(!owns(lease))return false;
-        if(grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
+        if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
         data.disconnectPhysical(lease.id);leases.remove(lease.id);return true;
     }
 }

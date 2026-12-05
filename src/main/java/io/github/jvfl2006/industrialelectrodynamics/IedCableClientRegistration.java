@@ -11,5 +11,6 @@ public final class IedCableClientRegistration {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
         // Preserve the entity fallback until the IED chunk-mesh packet arrives.
         event.registerEntityRenderer(IedCableEntities.HANGING.get(),IedHangingCableRenderer::new);
+        event.registerEntityRenderer(IedCableEntities.NATIVE_HANGING.get(),io.github.jvfl2006.industrialelectrodynamics.visual.NativeHangingCableRenderer::new);
     }
 }
