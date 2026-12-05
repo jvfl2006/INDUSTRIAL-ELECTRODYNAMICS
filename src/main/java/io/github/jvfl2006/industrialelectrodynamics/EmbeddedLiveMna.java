@@ -4,7 +4,6 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.JavaMNA;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.MnaHost;
 import org.patryk3211.powergrid.config.CSolver;
 import org.patryk3211.powergrid.collections.ModdedConfigs;
-import org.patryk3211.powergrid.PowerGrid;
 import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
 import org.patryk3211.powergrid.electricity.sim.node.ICouplingNode;
 import org.patryk3211.powergrid.electricity.sim.solver.IMNA;
@@ -46,7 +45,7 @@ public final class EmbeddedLiveMna implements IMNA {
             public boolean hasHooks(){return host.hasHooks();}
             public int maxIterations(boolean hooks){return host.maxIterations.apply(hooks);}
             public void convergenceProblems(double residual,io.github.jvfl2006.industrialelectrodynamics.solverlab.IMatrixAccess vector){host.convergenceProblems(residual,wrap(vector));}
-            public Logger logger(){return PowerGrid.LOGGER;}
+            public Logger logger(){return ElectricalNetwork.LOGGER;}
             public boolean logsEnabled(){return ModdedConfigs.logsEnabled();}
         });
         CREATED.incrementAndGet();ACTIVE.incrementAndGet();
