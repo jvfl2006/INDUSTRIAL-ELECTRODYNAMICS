@@ -33,6 +33,11 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   b.setTerminalCount(MAX_COILS*2);if(core==null)return;
   ports.clear();Arrays.fill(readings,null);var history=settings.getCompound("history");var ref=coils.get(0);
   var commonA=b.addInternalNode();var commonB=b.terminalNode(1);
+  // The controller reserves 32 logical slots, but unused slots are never physical
+  // ports. Anchor those unused rows to the common return through a finite
+  // numerical resistance. With no external connection their branch current is zero.
+  // This adds no earth connection and does not alter any active winding branch.
+  for(int j=coils.size()*2;j<MAX_COILS*2;j++)b.connect(1e8f,b.terminalNode(j),commonB);
   magnetizing=new EmbeddedSaturableCoreWire(core,commonA,commonB);
   magnetizing.restore(history.getDouble("flux"),history.getDouble("voltage"));b.addWire(magnetizing);
   for(int j=0;j<coils.size();j++){
