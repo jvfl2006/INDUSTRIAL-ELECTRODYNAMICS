@@ -56,6 +56,7 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
         var part=ied$self();var line=part.getLine();
         double i=part.isConverged()?part.current():0;
         var next=RemoteCableThermal.advance(ied$state,i,.05,enabled);ied$state=next;
+        if((Object)this instanceof io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualPart v)v.ied$remoteAppearance(next.insulationFailed(),next.conductorFailed());
         double old=part.getResistance(),target=next.resistance();
         if(Math.abs(target-old)<=Math.max(1e-9,old*.001))return;
         if(line==null){part.setResistance(target);return;}
