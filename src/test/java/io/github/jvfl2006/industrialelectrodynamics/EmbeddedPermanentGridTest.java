@@ -265,4 +265,68 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    private static EmbeddedPermanentGrid.Device ground(long n,BlockPos pos,double quality){
+        var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);c.putDouble("fuseHeat",0);c.putDouble("loss",0);
+        c.putDouble("insulationWear",0);c.putDouble("limit",500);
+        new GroundElectrodeState(quality,true).write(c);
+        return new EmbeddedPermanentGrid.Device(id(n),pos.asLong(),"grid:GROUND",state("IEDGrid",c));
+    }
+    private static EmbeddedPermanentGrid.Device mesh(long n,BlockPos pos,String facing){
+        var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);c.putDouble("fuseHeat",0);c.putDouble("loss",0);
+        c.putDouble("insulationWear",0);c.putDouble("limit",1800);
+        var root=state("IEDGrid",c);var footprint=new ListTag();var cell=new CompoundTag();
+        cell.putLong("Pos",pos.asLong());cell.putString("Facing",facing);cell.putInt("Large",0);footprint.add(cell);root.put("IEDFootprint",footprint);
+        return new EmbeddedPermanentGrid.Device(id(n),pos.asLong(),"grid:MESH",root);
+    }
+    @Test void remoteElectrodesCompleteFiniteEarthReturnAndRestore(){
+        try(var g=new EmbeddedPermanentGrid()){
+            var src=source(1,0);var st=src.state();st.getCompound("IEDSource").putDouble("DC",24);
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),st),
+                resistor(2,1750),ground(3,new BlockPos(1,64,0),1),ground(4,new BlockPos(1,64,1750),.5)),
+                List.of(cable(11,1,0,2,0,.01),cable(12,1,1,3,0,.01),cable(13,2,1,4,0,.01)));
+            for(int t=0;t<20;t++)g.tick(t,8);
+            double current=Math.abs(g.cableCurrent(id(11)).orElseThrow());
+            assertEquals(24/(100+2+4+.25+.03),current,.003);
+            assertEquals(4,g.observeDevice(id(4)).numbers().get("earth_ohm"),1e-8);
+            g.updateGround(id(4),new GroundElectrodeState(0,true));
+            assertTrue(g.cableCurrent(id(11)).isEmpty());
+            for(int t=20;t<25;t++)g.tick(t,8);
+            assertTrue(Math.abs(g.cableCurrent(id(11)).orElseThrow())<.0001);
+            g.updateGround(id(4),new GroundElectrodeState(.8,true));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(0,restored.status().residentViews());
+                for(int t=25;t<30;t++)restored.tick(t,8);
+                assertEquals(2.5,restored.observeDevice(id(4)).numbers().get("earth_ohm"),1e-8);
+                assertTrue(Math.abs(restored.cableCurrent(id(11)).orElseThrow())>.22);
+            }
+        }
+    }
+    @Test void earthReferenceJoinsOtherwiseSeparateCableComponents(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(ground(1,new BlockPos(0,64,0),1),ground(2,new BlockPos(500,64,0),.5)),List.of());
+            assertEquals(1,g.status().islands());assertEquals(0,g.status().cables());
+            assertEquals(0,g.meshContactCount());
+        }
+    }
+    @Test void meshContactsAreFiniteMetalConnectionsNotAutomaticEarth(){
+        try(var g=new EmbeddedPermanentGrid()){
+            var a=mesh(1,new BlockPos(0,64,0),"north");var b=mesh(2,new BlockPos(1,64,0),"east");
+            g.importAll(List.of(a,b),List.of());
+            assertEquals(1,g.status().islands());assertEquals(1,g.meshContactCount());assertEquals(0,g.status().cables());
+            assertFalse(g.observeDevice(id(1)).flags().containsKey("earth"));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(1,restored.meshContactCount());assertEquals(0,restored.status().residentViews());
+                restored.removeDevice(id(2));assertEquals(0,restored.meshContactCount());
+            }
+            var link=NativeEarthTopology.contacts(List.of(NativeEarthTopology.mesh(a.id(),a.position(),a.state()),
+                NativeEarthTopology.mesh(b.id(),b.position(),b.state()))).get(0);
+            assertEquals(term(1,1),link.a());assertEquals(term(2,3),link.b());
+        }
+    }
+    @Test void missingSoilNeverCreatesEarth(){
+        var s=GroundElectrodeState.read(new CompoundTag());
+        assertFalse(s.valid());assertEquals(io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R,s.resistance());
+        assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(Double.NaN,true));
+        assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(.5,false));
+    }
 }
