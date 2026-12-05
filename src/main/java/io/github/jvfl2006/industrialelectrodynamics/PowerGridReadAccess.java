@@ -24,6 +24,7 @@ final class PowerGridReadAccess implements io.github.jvfl2006.industrialelectrod
         if(chunk==null)return DeviceObservation.unavailable();
         var e=chunk.getBlockEntities().get(pos);
         if(e==null||e.isRemoved())return DeviceObservation.unavailable();
+        if(e instanceof LeadChargerEntity d)return DeviceObservationMapper.panel("lead_charger",4,Residency.LOADED,d.panelData());
         if(e instanceof LabDeviceEntity d)return DeviceObservationMapper.panel(d.deviceKind().id,2,Residency.LOADED,d.apiPanel());
         if(e instanceof TransformerEntity d)return DeviceObservationMapper.panel(d.modular()?"transformer:modular":"transformer:compact",4,Residency.LOADED,d.apiPanel());
         if(e instanceof PhaseEntity d)return DeviceObservationMapper.panel(d.kind().id,d.kind().count,Residency.LOADED,d.apiPanel());

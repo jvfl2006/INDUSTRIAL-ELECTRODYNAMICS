@@ -1,0 +1,41 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class LeadChargerModelTest {
+    static CompoundTag settings(){
+        var t=new CompoundTag();t.putDouble("volts",14.4);t.putDouble("floatV",13.6);t.putDouble("amps",20);t.putBoolean("enabled",true);return t;
+    }
+    @Test void energyAccountingAndRestoration(){
+        var m=new LeadChargerModel();m.configure(settings());
+        double dt=.001;
+        assertEquals(0,m.prepare(dt).limit());
+        m.finish(dt,true,24,0,0,0);
+        var p=m.prepare(dt);assertTrue(p.inputAmps()>0);assertEquals(0,p.limit());
+        m.finish(dt,true,24,10,0,0);
+        double stored=m.panelData().getDouble("storedJ");assertEquals(24*10*dt*.92,stored,1e-9);
+        var next=m.prepare(dt);assertTrue(next.limit()>0);
+        m.finish(dt,true,24,10,12,-Math.min(next.limit(),1));
+        var data=new CompoundTag();m.writeState(data);
+        var restored=new LeadChargerModel();restored.readState(data);
+        var round=new CompoundTag();restored.writeState(round);assertEquals(data,round);
+        assertFalse(restored.panelData().getBoolean("measured"));
+    }
+    @Test void noInputNoFreeOutputAndBadInputLatchesFault(){
+        var m=new LeadChargerModel();m.configure(settings());
+        for(int j=0;j<20;j++){assertEquals(0,m.prepare(.001).limit());m.finish(.001,true,0,0,0,0);}
+        assertEquals(0,m.panelData().getDouble("storedJ"));
+        m.prepare(.001);m.finish(.001,true,-24,0,0,0);
+        assertEquals("REVERSED INPUT",m.panelData().getString("fault"));
+        assertFalse(m.panelData().getBoolean("enabled"));
+    }
+    @Test void nativeAndLegacyCatalogueRecognizeFourTerminalCharger(){
+        var m=new LeadChargerModel();m.configure(settings());var t=new CompoundTag();m.writeState(t);
+        assertEquals(4,PersistentGridDevice.terminals("lead_charger"));
+        assertEquals(4,EmbeddedPersistentGridDevice.terminals("lead_charger"));
+        var nativeModel=EmbeddedPersistentGridDevice.create("lead_charger",t);
+        assertEquals(t,nativeModel.snapshot());
+        var legacy=PersistentGridDevice.create("lead_charger",t);
+        assertEquals(t,legacy.snapshot());
+    }
+}

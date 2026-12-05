@@ -244,4 +244,25 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void nativeChargerBindsFourTerminalsAndDrawsEnergyFromSource(){
+        try(var grid=new EmbeddedPermanentGrid()){
+            var src=source(1,0);var input=src.state();input.getCompound("IEDSource").putDouble("DC",24);
+            var charger=new LeadChargerModel();charger.configure(LeadChargerModelTest.settings());
+            var tag=new CompoundTag();charger.writeState(tag);
+            grid.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),src.position(),src.type(),input),
+                new EmbeddedPermanentGrid.Device(id(3),new BlockPos(0,64,1).asLong(),"lead_charger",tag),resistor(2,2)),
+                List.of(cable(11,1,0,3,0,.01),cable(12,1,1,3,1,.01),
+                    cable(13,3,2,2,0,.01),cable(14,3,3,2,1,.01)));
+            for(int tick=0;tick<100;tick++)grid.tick(tick,128);
+            assertTrue(energy(grid)>0);
+            var observation=grid.observeDevice(id(3));
+            assertEquals("lead_charger",observation.kind());assertEquals(4,observation.terminalCount());
+            assertTrue(observation.numbers().get("stored_J")>0);
+            assertTrue(grid.voltage(term(2,0),term(2,1)).orElseThrow()>10);
+            var saved=grid.save();
+            try(var restored=EmbeddedPermanentGrid.restore(saved)){
+                assertEquals(grid.deviceState(id(3)),restored.deviceState(id(3)));
+            }
+        }
+    }
 }
