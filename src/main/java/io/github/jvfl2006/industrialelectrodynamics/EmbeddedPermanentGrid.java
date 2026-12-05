@@ -349,6 +349,53 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(faulted||!i.sampled)return OptionalDouble.empty();
         double v=i.branches.get(id).current();return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
     }
+    // Controls mutate the authoritative native model in place, retaining
+    // accumulated energy, thermal damage and other unaffected model identities.
+    private EmbeddedPersistentGridDevice model(UUID id){
+        check();var island=byDevice.get(id);
+        if(island==null)throw new IllegalArgumentException("unknown device "+id);
+        return island.models.get(id);
+    }
+    void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
+        editable();
+        if(!(model(id) instanceof EmbeddedPersistentGridDevice.Source source))
+            throw new IllegalArgumentException("not a programmable source");
+        source.model.configure(settings);
+        invalidateSamples(id);
+    }
+    void configureResistor(UUID id,double resistance){
+        editable();
+        if(!(model(id) instanceof EmbeddedPersistentGridDevice.Resistor resistor))
+            throw new IllegalArgumentException("not a configurable resistor");
+        resistor.model.configure(resistance);
+        invalidateSamples(id);
+    }
+    private void invalidateSamples(UUID id){
+        var island=byDevice.get(id);island.sampled=false;
+        for(var cable:island.cables.keySet()){
+            lastCableSamples.remove(cable);
+            var meter=meters.get(cable);if(meter!=null)meter.reset();
+        }
+    }
+    io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation observeSource(UUID id){
+        var m=model(id);
+        if(faulted||!(m instanceof EmbeddedPersistentGridDevice.Source source))
+            return io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation.unavailable();
+        return SourceObservationMapper.observe(source.model,residency(id));
+    }
+    private io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency residency(UUID id){
+        return resident.contains(id)?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.LOADED:
+            byDevice.get(id).sampled?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_CONNECTED:
+            io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_PENDING;
+    }
+    io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation observeDevice(UUID id){
+        var m=model(id);
+        if(faulted)return io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation.unavailable();
+        if(m instanceof EmbeddedPersistentGridDevice.Source)return DeviceObservationMapper.source(observeSource(id));
+        var spec=devices.get(id);
+        return DeviceObservationMapper.panel(DeviceObservationMapper.kindId(spec.type()),
+            EmbeddedPersistentGridDevice.terminals(spec.type()),residency(id),m.apiPanel());
+    }
     CompoundTag deviceState(UUID id){
         check();var i=byDevice.get(id);if(i==null)throw new IllegalArgumentException("unknown device");
         if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");

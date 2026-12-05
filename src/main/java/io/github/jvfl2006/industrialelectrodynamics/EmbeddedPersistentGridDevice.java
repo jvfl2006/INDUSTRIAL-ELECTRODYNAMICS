@@ -122,7 +122,7 @@ abstract class EmbeddedPersistentGridDevice {
             if(earth!=null){if(earth.getNetwork()!=null)earth.remove();earth=null;}
             if(wire!=null){if(wire.getNetwork()!=null)wire.remove();wire=null;}
         }
-        CompoundTag snapshot(){var c=saved.getCompound("IEDSource");var s=model.snapshot();c.putInt("ModelSchema",1);c.putBoolean("Tripped",s.tripped());c.putDouble("Angle",s.angle());c.putDouble("DeliveredJ",s.deliveredJ());c.putDouble("InternalLossJ",s.internalLossJ());saved.put("IEDSource",c);return saved.copy();}
+        CompoundTag snapshot(){var c=saved.getCompound("IEDSource");var s=model.snapshot();var settings=s.settings();c.putBoolean("Enabled",settings.enabled());c.putDouble("DC",settings.dc());c.putDouble("RMS",settings.rms());c.putDouble("Hz",settings.hz());c.putDouble("Phase",settings.phaseDegrees());c.putDouble("Resistance",settings.resistance());c.putDouble("TripAmps",settings.tripAmps());c.putInt("ModelSchema",1);c.putBoolean("Tripped",s.tripped());c.putDouble("Angle",s.angle());c.putDouble("DeliveredJ",s.deliveredJ());c.putDouble("InternalLossJ",s.internalLossJ());saved.put("IEDSource",c);return saved.copy();}
     }
     static final class Resistor extends EmbeddedPersistentGridDevice {
         final PersistentResistorModel model;EmbeddedPersistentResistorBranch wire;
