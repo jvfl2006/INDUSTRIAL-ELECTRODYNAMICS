@@ -100,7 +100,8 @@ public final class EmbeddedWorldBridge {
         for(var c:matches.stream().limit(12).toList()){
             var sample=s.capture.grid().cableCurrent(c.id());
             var heat=s.capture.grid().cableThermal(c.id());
-            out.add(c.id()+" | initial R="+c.resistance()+" ohm | "+(sample.isPresent()?String.format(Locale.ROOT,"%+.6f A",sample.getAsDouble()):"no converged sample")
+            var last=s.capture.grid().lastThermalSample(c.id());
+            out.add(c.id()+" | initial R="+c.resistance()+" ohm | "+(sample.isPresent()?String.format(Locale.ROOT,"%+.6f A",sample.getAsDouble()):last.map(v->String.format(Locale.ROOT,"last solved tick %d: %+.6f A at R=%.8f ohm",v.tick(),v.amps(),v.resistance())).orElse("no converged sample"))
                 +heat.map(h->String.format(Locale.ROOT," | %.2f C | model R=%.8f ohm | insulation failed=%s | conductor failed=%s",h.temperature(),h.resistance(),h.insulationFailed(),h.conductorFailed())).orElse(" | no thermal state"));
         }
         return "IED isolated cables ("+matches.size()+", showing "+out.size()+")\n"+String.join("\n",out);
