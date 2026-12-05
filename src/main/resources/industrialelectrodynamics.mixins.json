@@ -11,6 +11,8 @@
     "PersistentElectricBehaviourMixin",
     "PersistentWorldNetworksMixin",
     "PersistentCablePartMixin",
+    "EmbeddedJavaBackendMixin",
+    "EmbeddedDefaultMnaMixin",
     "CableVisualPartMixin",
     "CableVisualWorldMixin"
   ],
