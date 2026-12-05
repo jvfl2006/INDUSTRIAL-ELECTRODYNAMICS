@@ -609,15 +609,16 @@ class EmbeddedPermanentGridTest {
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),sourceState),new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"supervisor",state("IEDSupervisor",n)),resistor(3,6)),
             List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01),cable(13,2,2,3,0,.01),cable(14,2,3,3,1,.01)));
-            for(int t=0;t<20;t++)g.tick(t,128);
+            for(int t=0;t<60;t++){g.tick(t,128);assertTrue(g.allIslandsConvergedLastTick(),"supervisor network failed at tick "+t);}
             var panel=g.livePanel(id(2));assertTrue(panel.getBoolean("formed"));assertEquals(2,panel.getList("coils",10).size());
             var primary=panel.getList("coils",10).getCompound(0);var secondary=panel.getList("coils",10).getCompound(1);
-            assertTrue(primary.getDouble("vrms")>0);assertTrue(secondary.getDouble("vrms")>primary.getDouble("vrms")*1.4);
+            assertTrue(primary.getBoolean("measured"),"primary measurement missing: "+primary);assertTrue(secondary.getBoolean("measured"),"secondary measurement missing: "+secondary);
+            assertTrue(primary.getDouble("vrms")>0,"primary "+primary);assertTrue(secondary.getDouble("vrms")>primary.getDouble("vrms")*1.4,"winding ratio: "+primary+" / "+secondary);
             var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
                 assertEquals(panel.getDouble("energy"),restored.livePanel(id(2)).getDouble("energy"),1e-8);
-                for(int t=20;t<25;t++)restored.tick(t,128);
+                for(int t=60;t<65;t++)restored.tick(t,128);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }
         }
