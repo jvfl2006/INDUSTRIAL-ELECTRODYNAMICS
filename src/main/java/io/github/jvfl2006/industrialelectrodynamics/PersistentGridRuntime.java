@@ -166,18 +166,7 @@ public final class PersistentGridRuntime {
     private static String type(IedElectricBlockEntity e){return DeviceIdentity.type(e);}
     static boolean matchesView(IedElectricBlockEntity e,UUID id,String kind){return DeviceIdentity.matchesView(e,id,kind);}
     private static UUID token(IedElectricBlockEntity e){return DeviceIdentity.token(e);}
-    private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){
-        var t=new CompoundTag();if(e instanceof TeslaEntity tesla)tesla.writeTeslaState(t);else if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g){if(g.gridKind()==GridKind.GROUND&&g.getLevel() instanceof ServerLevel level)g.refreshGroundSample(level);g.writeGridState(t);}else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
-        var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
-        boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
-        if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
-            try{verified=f.equals(PersistentGridFootprint.read(previous));}catch(IllegalArgumentException ignored){}
-        }
-        if(e instanceof TransformerEntity tr&&tr.modular()&&(tr.coreFootprint()==null||tr.design()==null))verified=false;
-        t.put("IEDFootprint",f.write());t.putBoolean("IEDFootprintVerified",verified);
-        if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
-        return t;
-    }
+    private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){return DeviceStateCapture.capture(e,previous);}
     private static void restore(IedElectricBlockEntity e,CompoundTag t){if(e instanceof TeslaEntity tesla)tesla.readTeslaState(t);else if(e instanceof LeadChargerEntity charger)charger.readChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);

@@ -76,6 +76,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     void configureResistor(UUID id,double resistance){mutate(d->d.configureResistor(id,resistance));}
     void configureReactive(UUID id,double value,double resistance){mutate(d->d.configureReactive(id,value,resistance));}
+    void createDevice(EmbeddedPermanentGrid.Device device){mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));}
+    void removeIsolatedDevice(UUID id){
+        if(!healthy()||!grid().incidentCables(id).isEmpty())throw new IllegalStateException("connected device destruction requires cable lifecycle integration");
+        mutate(d->d.editTopology(java.util.List.of(id),java.util.List.of(),java.util.List.of(),java.util.List.of()));
+    }
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */

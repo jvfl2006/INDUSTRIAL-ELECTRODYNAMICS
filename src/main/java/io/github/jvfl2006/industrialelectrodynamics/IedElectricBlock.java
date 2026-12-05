@@ -55,6 +55,10 @@ public abstract class IedElectricBlock extends Block implements IElectric {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
+        if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)){
+            if(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)NativeAuthorityRuntime.placed(server,view);
+            return;
+        }
         PGAdvancementBehaviour.setPlacedBy(level, pos, placer);
     }
 
@@ -67,6 +71,8 @@ public abstract class IedElectricBlock extends Block implements IElectric {
 
     @Override
     public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
+        if(!state.is(newState.getBlock())&&world instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)
+                &&world.getBlockEntity(pos) instanceof IedElectricBlockEntity view)NativeAuthorityRuntime.removing(server,view);
         IBE.onRemove(state, world, pos, newState);
     }
 

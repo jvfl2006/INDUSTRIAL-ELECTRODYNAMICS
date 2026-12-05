@@ -194,6 +194,41 @@ public final class NativeAuthorityRuntime {
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
         var data=committed.get(l);return data!=null&&data.owns();
     }
+    // Explicit placement and block replacement hooks. Preview admission remains
+    // restricted to the validated simple families and disposable committed world.
+    static void placed(ServerLevel level,IedElectricBlockEntity view){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.owns()||!data.healthy())return;
+        try{
+            if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
+            var type=DeviceIdentity.type(view);
+            if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
+                throw new IllegalStateException("unsupported native placement");
+            long pos=view.getBlockPos().asLong();var id=DeviceIdentity.token(view);
+            var existing=data.grid().deviceAt(pos);
+            if(existing.isPresent()){
+                if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
+                data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
+            }
+            var state=DeviceStateCapture.capture(view,null);
+            if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
+            data.createDevice(new EmbeddedPermanentGrid.Device(id,pos,type,state));
+            data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
+        }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
+    }
+    static void removing(ServerLevel level,IedElectricBlockEntity view){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.healthy())return;
+        try{
+            if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
+            long pos=view.getBlockPos().asLong();var id=data.grid().deviceAt(pos).orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
+            var spec=data.grid().deviceSpec(id).orElseThrow();
+            if(!DeviceIdentity.matchesView(view,id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
+            if(!data.grid().incidentCables(id).isEmpty())throw new IllegalStateException("connected native device removal not yet supported");
+            data.deviceViews().detach(pos,id,view);
+            data.removeIsolatedDevice(id);
+        }catch(RuntimeException|LinkageError ex){data.fail("native removal: "+ex.getMessage());}
+    }
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
         check(level);
         var data=committed.get(level);

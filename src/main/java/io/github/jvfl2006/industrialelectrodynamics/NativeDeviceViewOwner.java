@@ -33,6 +33,16 @@ final class NativeDeviceViewOwner<V> implements AutoCloseable {
             var v=e.getValue();bindings.put(e.getKey(),new Binding<>(v,data.attachView(e.getKey(),v.device())));
         }
     }
+    void attach(long position,View<V> view){
+        if(closed)throw new IllegalStateException("device view owner closed");
+        var current=bindings.get(position);
+        if(current!=null){if(same(current.view(),view))return;throw new IllegalStateException("different resident view already attached");}
+        bindings.put(position,new Binding<>(view,data.attachView(position,view.device())));
+    }
+    boolean detach(long position,UUID device,V identity){
+        if(!matches(position,device,identity))return false;
+        var current=bindings.remove(position);return data.detachView(current.lease());
+    }
     private static boolean same(View<?> a,View<?> b){return a.device().equals(b.device())&&a.identity()==b.identity();}
     boolean matches(long position,UUID device,V identity){
         var b=bindings.get(position);
