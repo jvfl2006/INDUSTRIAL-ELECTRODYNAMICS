@@ -534,6 +534,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         resistor.model.configure(resistance);
         invalidateSamples(id);
     }
+    void configureReactive(UUID id,double value,double resistance){
+        editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
+        reactive.configure(value,resistance);invalidateSamples(id);
+    }
     private void invalidateSamples(UUID id){
         var island=byDevice.get(id);island.sampled=false;island.voltageSweep.clear();island.closeInstruments();
         for(var cable:island.cables.keySet()){
@@ -565,6 +569,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(faulted)throw new IllegalStateException("native grid unavailable");
         if(m instanceof EmbeddedPersistentGridDevice.Source source)return PanelData.source(source.model);
         if(m instanceof EmbeddedPersistentGridDevice.Resistor resistor)return PanelData.resistor(LabKind.valueOf(devices.get(id).type()),resistor.model);
+        var type=devices.get(id).type();
+        if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
+        if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }
     CompoundTag deviceState(UUID id){

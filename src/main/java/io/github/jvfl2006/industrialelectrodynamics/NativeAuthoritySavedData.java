@@ -68,6 +68,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         data.configureResistor(id,resistance);checkpointMutation();
         if(!healthy())throw new IllegalStateException(failure);
     }
+    void configureReactive(UUID id,double value,double resistance){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        data.configureReactive(id,value,resistance);checkpointMutation();
+        if(!healthy())throw new IllegalStateException(failure);
+    }
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */

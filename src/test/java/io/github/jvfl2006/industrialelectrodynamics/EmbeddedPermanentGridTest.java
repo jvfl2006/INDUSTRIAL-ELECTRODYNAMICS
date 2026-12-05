@@ -244,6 +244,24 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void reactiveControlsPreserveStoredVariableAndCheckpointSettings(){
+        for(var kind:List.of(LabKind.CAPACITOR,LabKind.REACTOR)){
+            var c=new CompoundTag();c.putDouble("value",.1);c.putDouble("resistance",.05);c.putDouble("reactiveVoltage",5);c.putDouble("reactiveCurrent",2);
+            try(var data=new EmbeddedGridSavedData()){
+                var g=data.grid();
+                g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),new BlockPos(0,64,0).asLong(),kind.name(),state("IEDDevice",c))),List.of());
+                double stored=g.livePanel(id(1)).getDouble("stored");
+                data.setDirty(false);var before=data.save(new CompoundTag());
+                assertThrows(IllegalArgumentException.class,()->data.configureReactive(id(1),Double.NaN,.1));assertFalse(data.isDirty());assertEquals(before,data.save(new CompoundTag()));
+                data.configureReactive(id(1),.2,.1);
+                assertTrue(data.isDirty());var panel=g.livePanel(id(1));
+                assertEquals(kind.id,panel.getString("kind"));assertEquals(stored,panel.getDouble("stored"));assertEquals(.2,panel.getDouble("value"));assertEquals(.1,panel.getDouble("resistance"));assertEquals(.5*.2*stored*stored,panel.getDouble("energy"),1e-9);
+                try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                    assertFalse(restored.quarantined(),restored.error());assertEquals(panel,restored.grid().livePanel(id(1)));
+                }
+            }
+        }
+    }
     @Test void nativeChargerBindsFourTerminalsAndDrawsEnergyFromSource(){
         try(var grid=new EmbeddedPermanentGrid()){
             var src=source(1,0);var input=src.state();input.getCompound("IEDSource").putDouble("DC",24);

@@ -218,6 +218,12 @@ public final class NativeAuthorityRuntime {
         var s=committed.get(level).grid().observeSource(spec.id()).snapshot().orElseThrow();
         return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
     }
+    static boolean configureReactive(ServerLevel level,LabDeviceEntity view,double value,double resistance){
+        if(!suppressed(level))return false;
+        var spec=controlTarget(level,view);
+        if(!LabKind.valueOf(spec.type()).passive())throw new IllegalArgumentException("not a native reactive component");
+        committed.get(level).configureReactive(spec.id(),value,resistance);return true;
+    }
     static boolean configureResistor(ServerLevel level,LabDeviceEntity view,double resistance){
         if(!suppressed(level))return false;
         var spec=controlTarget(level,view);

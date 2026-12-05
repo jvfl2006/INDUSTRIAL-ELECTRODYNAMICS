@@ -57,6 +57,7 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
     void configureResistor(UUID id,double resistance){
         grid().configureResistor(id,resistance);setDirty();
     }
+    void configureReactive(UUID id,double value,double resistance){grid().configureReactive(id,value,resistance);setDirty();}
     void connectPhysical(EmbeddedPermanentGrid.Cable cable,PhysicalCableSnapshot physical){
         grid().connectPhysical(cable,physical);setDirty();
     }

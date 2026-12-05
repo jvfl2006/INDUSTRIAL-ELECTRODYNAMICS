@@ -165,8 +165,10 @@ abstract class EmbeddedPersistentGridDevice {
         CompoundTag snapshot(){var c=saved.getCompound("IEDDevice");var s=model.snapshot();var h=s.heat();c.putDouble("resistance",s.baseOhms());c.putDouble("temperature",h.celsius());c.putDouble("dissipated",h.energy());c.putDouble("damage",h.damage());c.putBoolean("failed",h.failed());c.putDouble("resistorSolvedSeconds",s.solvedSeconds());saved.put("IEDDevice",c);return saved.copy();}
     }
     static final class Reactive extends EmbeddedPersistentGridDevice {
-        final ReactiveCompanion.Kind kind;final double value,resistance;
+        final ReactiveCompanion.Kind kind;double value,resistance;
         ReactiveCompanion.State history;EmbeddedTrapezoidalReactiveWire wire;
+        final io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler sampler=new io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler();
+        io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot reading;
         Reactive(LabKind k,CompoundTag state){
             super(state);kind=k==LabKind.REACTOR?ReactiveCompanion.Kind.INDUCTOR:ReactiveCompanion.Kind.CAPACITOR;
             var c=saved.getCompound("IEDDevice");value=number(c,"value");resistance=number(c,"resistance");
@@ -175,16 +177,29 @@ abstract class EmbeddedPersistentGridDevice {
         }
         void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){
             if(wire!=null)throw new IllegalStateException("duplicate reactive branch");
-            wire=new EmbeddedTrapezoidalReactiveWire(kind,value,resistance,history,a,b,kind==ReactiveCompanion.Kind.INDUCTOR);n.addWire(wire);
+            wire=new EmbeddedTrapezoidalReactiveWire(kind,value,resistance,history,a,b,kind==ReactiveCompanion.Kind.INDUCTOR){
+                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){var next=sampler.add(v,i,dt);if(next!=null)reading=next;}
+                @Override protected void onInvalid(){sampler.reset();reading=null;}
+            };n.addWire(wire);
         }
-        void unbind(){if(wire!=null){history=wire.history();wire.remove();wire=null;}}
+        void unbind(){if(wire!=null){history=wire.history();wire.remove();wire=null;}sampler.reset();reading=null;}
+        void configure(double nextValue,double nextResistance){
+            if(!Double.isFinite(nextValue)||!Double.isFinite(nextResistance)||nextValue<1e-6||nextValue>10||nextResistance<.001||nextResistance>1000)throw new IllegalArgumentException("Invalid component settings");
+            if(value==nextValue&&resistance==nextResistance)return;
+            if(wire!=null){wire.configureBranch(nextValue,nextResistance);history=wire.history();}
+            else history=kind==ReactiveCompanion.Kind.INDUCTOR?new ReactiveCompanion.State(0,history.current()):new ReactiveCompanion.State(history.voltage(),0);
+            value=nextValue;resistance=nextResistance;sampler.reset();reading=null;
+        }
         CompoundTag apiPanel(){
             var h=wire==null?history:wire.history();var t=new CompoundTag();
             t.putString("kind",kind==ReactiveCompanion.Kind.INDUCTOR?"reactor":"capacitor");
             t.putDouble("value",value);t.putDouble("resistance",resistance);
-            t.putDouble("reactiveVoltage",h.voltage());t.putDouble("reactiveCurrent",h.current());return t;
+            t.putDouble("reactiveVoltage",h.voltage());t.putDouble("reactiveCurrent",h.current());
+            t.putDouble("stored",kind==ReactiveCompanion.Kind.INDUCTOR?h.current():h.voltage());
+            t.putDouble("energy",ReactiveCompanion.energy(kind,value,h));t.putString("state",reading==null?"PENDING":"ON");
+            DeviceObservationMapper.signal(t,reading);return t;
         }
-        CompoundTag snapshot(){if(wire!=null)history=wire.history();var c=saved.getCompound("IEDDevice");c.putDouble("reactiveVoltage",history.voltage());c.putDouble("reactiveCurrent",history.current());c.putDouble("stored",kind==ReactiveCompanion.Kind.INDUCTOR?history.current():history.voltage());saved.put("IEDDevice",c);return saved.copy();}
+        CompoundTag snapshot(){if(wire!=null)history=wire.history();var c=saved.getCompound("IEDDevice");c.putDouble("value",value);c.putDouble("resistance",resistance);c.putDouble("reactiveVoltage",history.voltage());c.putDouble("reactiveCurrent",history.current());c.putDouble("stored",kind==ReactiveCompanion.Kind.INDUCTOR?history.current():history.voltage());saved.put("IEDDevice",c);return saved.copy();}
     }
     static final class Battery extends EmbeddedPersistentGridDevice implements EmbeddedBatteryPortWire.Host {
         EmbeddedBatteryPortWire.Pack pack,pending;EmbeddedBatteryPortWire wire;double solved;
