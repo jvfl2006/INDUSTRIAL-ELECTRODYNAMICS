@@ -30,7 +30,7 @@ final class NativeCablePlacement {
         var data=NativeAuthorityRuntime.durable(level);
         if(data==null||!data.healthy()||!level.hasChunkAt(endpoint.pos()))throw new IllegalArgumentException("native endpoint unavailable");
         var state=level.getBlockState(endpoint.pos());
-        if(!(state.getBlock() instanceof IedTerminalProvider block)||!(level.getBlockEntity(endpoint.pos()) instanceof IedElectricBlockEntity entity))throw new IllegalArgumentException("not a native terminal block");
+        if(!(state.getBlock() instanceof IedTerminalProvider block)||!(level.getBlockEntity(endpoint.pos()) instanceof IedDeviceBlockEntity entity))throw new IllegalArgumentException("not a native terminal block");
         var spec=NativeAuthorityRuntime.controlTarget(level,entity);
         if(endpoint.terminal()>=EmbeddedPersistentGridDevice.terminals(spec.type()))throw new IllegalArgumentException("terminal outside native device");
         var terminal=block.nativeTerminal(state,endpoint.terminal());

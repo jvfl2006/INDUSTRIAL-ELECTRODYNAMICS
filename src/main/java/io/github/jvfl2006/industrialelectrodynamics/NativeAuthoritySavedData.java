@@ -18,7 +18,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private String failure="";
     private boolean unreadable;
     private NativeCableViewOwner cableOwner;
-    private NativeDeviceViewOwner<IedElectricBlockEntity> deviceViews;
+    private NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews;
     private long serverTick=Long.MIN_VALUE;
     private long totalTicks;
     private long restoredTicks;
@@ -59,7 +59,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
-    NativeDeviceViewOwner<IedElectricBlockEntity> deviceViews(){
+    NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
         return deviceViews;

@@ -63,7 +63,7 @@ public final class LabNetwork {
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
         var be=nearby(p,pos);CompoundTag data;
-        if(be instanceof IedElectricBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
+        if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
             try{data=NativePanelDispatch.read(p.serverLevel(),view);}
             catch(IllegalArgumentException|IllegalStateException ex){if(open)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
         }
@@ -96,7 +96,7 @@ public final class LabNetwork {
         var c=ctx.get();c.enqueueWork(()->{
             var p=c.getSender();var be=nearby(p,m.pos);if(be==null)return;
             boolean nativeOwned=NativeAuthorityRuntime.suppressed(p.level());
-            if(nativeOwned&&be instanceof IedElectricBlockEntity view){
+            if(nativeOwned&&be instanceof IedDeviceBlockEntity view){
                 try{NativePanelDispatch.validate(p.serverLevel(),view,m.config);}
                 catch(IllegalArgumentException|IllegalStateException ex){if(m.apply)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
             }else if(m.config!=null&&m.config.contains(NativePanelStamp.KEY))return;
@@ -104,7 +104,7 @@ public final class LabNetwork {
                 if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
-                    if(be instanceof IedElectricBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t);
+                    if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t);
                     else if(be instanceof ProgrammableSourceEntity s){
                         boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,

@@ -35,7 +35,7 @@ import org.patryk3211.powergrid.utility.sound.SoundScapes;
 
 import java.util.List;
 
-public abstract class IedElectricBlockEntity extends SmartBlockEntity implements IElectricEntity {
+public abstract class IedElectricBlockEntity extends IedDeviceBlockEntity implements IElectricEntity {
     protected ElectricBehaviour electricBehaviour;
     @Nullable
     protected ThermalBehaviour thermalBehaviour;
@@ -46,11 +46,9 @@ public abstract class IedElectricBlockEntity extends SmartBlockEntity implements
         super(type, pos, state);
     }
 
-    public void setUnsaved() {
-        if(level != null && !level.isClientSide) {
-            level.blockEntityChanged(worldPosition);
-        }
-    }
+    @Override final String nativeDeviceType(){return DeviceIdentity.type(this);}
+    @Override final java.util.UUID nativeDeviceToken(){return DeviceIdentity.token(this);}
+    @Override final net.minecraft.nbt.CompoundTag captureNativeInitialState(){return DeviceStateCapture.capture(this,null);}
 
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {

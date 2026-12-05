@@ -44,64 +44,24 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public abstract class IedElectricBlock extends Block implements IElectric,IedTerminalProvider {
-    private IedTerminalCollection terminals = null;
-    private ImmutableMap<BlockState, VoxelShape> outlines = null;
-
-    public IedElectricBlock(Properties settings) {
-        super(settings);
-    }
+public abstract class IedElectricBlock extends IedDeviceBlock implements IElectric {
+    public IedElectricBlock(Properties settings) {super(settings);}
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-        super.setPlacedBy(level, pos, state, placer, stack);
-        if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)){
-            if(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)NativeAuthorityRuntime.placed(server,view);
-            return;
-        }
-        PGAdvancementBehaviour.setPlacedBy(level, pos, placer);
-    }
-
-    protected void setTerminalCollection(IedTerminalCollection terminals) {
-        this.terminals = terminals;
-        var mapper = terminals.shapeMapper();
-        if(mapper != null)
-            outlines = getShapeForEachState(mapper);
-    }
-
-    @Override
-    public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
-        if(!state.is(newState.getBlock())&&world instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server)
-                &&world.getBlockEntity(pos) instanceof IedElectricBlockEntity view)NativeAuthorityRuntime.removing(server,view);
-        IBE.onRemove(state, world, pos, newState);
-    }
-
-    @Override
-    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        if(outlines != null)
-            return outlines.get(state);
-        return super.getShape(state, world, pos, context);
+        super.setPlacedBy(level,pos,state,placer,stack);
+        if(!NativeAuthorityRuntime.durableOwns(level))PGAdvancementBehaviour.setPlacedBy(level,pos,placer);
     }
 
     @Override
     public ITerminalPlacement terminal(BlockState state, int index) {
         return LegacyTerminalAdapter.single(nativeTerminal(state,index));
     }
-    public IedTerminalBox nativeTerminal(BlockState state,int index){
-        return terminals==null?null:terminals.get(state,index);
-    }
     @Override public int terminalIndexAt(BlockState state,net.minecraft.world.phys.Vec3 point){
         return nativeTerminalIndexAt(state,point);
     }
     @Override public ITerminalPlacement terminalAt(BlockState state,net.minecraft.world.phys.Vec3 point){
         return terminal(state,terminalIndexAt(state,point));
-    }
-
-    @Override
-    public int terminalCount() {
-        if(terminals != null)
-            return terminals.count();
-        return 0;
     }
 
     @Override public InteractionResult onWire(BlockState state,UseOnContext context){

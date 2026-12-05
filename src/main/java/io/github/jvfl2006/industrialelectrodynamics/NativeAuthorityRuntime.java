@@ -99,40 +99,40 @@ public final class NativeAuthorityRuntime {
     }
     // Explicit placement and block replacement hooks. Preview admission remains
     // restricted to the validated simple families and disposable committed world.
-    static void placed(ServerLevel level,IedElectricBlockEntity view){
+    static void placed(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);
         if(data==null||!data.owns()||!data.healthy())return;
         try{
             if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
-            var type=DeviceIdentity.type(view);
+            var type=view.nativeDeviceType();
             if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
                 throw new IllegalStateException("unsupported native placement");
-            long pos=view.getBlockPos().asLong();var id=DeviceIdentity.token(view);
+            long pos=view.getBlockPos().asLong();var id=view.nativeDeviceToken();
             var existing=data.grid().deviceAt(pos);
             if(existing.isPresent()){
                 if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
                 data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
             }
-            var state=DeviceStateCapture.capture(view,null);
+            var state=view.captureNativeInitialState();
             if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
             data.createDevice(new EmbeddedPermanentGrid.Device(id,pos,type,state));
             data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
         }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
     }
-    static void removing(ServerLevel level,IedElectricBlockEntity view){
+    static void removing(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy())return;
         try{
             if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
             long pos=view.getBlockPos().asLong();var id=data.grid().deviceAt(pos).orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
             var spec=data.grid().deviceSpec(id).orElseThrow();
-            if(!DeviceIdentity.matchesView(view,id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
+            if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
             if(!data.grid().incidentCables(id).isEmpty())throw new IllegalStateException("connected native device removal not yet supported");
             data.deviceViews().detach(pos,id,view);
             data.removeIsolatedDevice(id);
         }catch(RuntimeException|LinkageError ex){data.fail("native removal: "+ex.getMessage());}
     }
-    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
+    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
         var data=committed.get(level);
         if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable");
@@ -140,13 +140,13 @@ public final class NativeAuthorityRuntime {
         if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpec(id).orElseThrow();
-        if(!DeviceIdentity.matchesView(view,id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
+        if(!view.matchesNativeIdentity(id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
         return spec;
     }
     /** All resident commands use the same exclusive routing and identity gate.
      * Returning false is permitted only when native authority is not active.
      * A fenced but unavailable native model is an error, never a legacy write. */
-    private static boolean command(ServerLevel level,IedElectricBlockEntity view,
+    private static boolean command(ServerLevel level,IedDeviceBlockEntity view,
             java.util.function.Predicate<String> typeCheck,
             java.util.function.BiConsumer<NativeAuthoritySavedData,UUID> action){
         if(!suppressed(level))return false;
@@ -154,42 +154,42 @@ public final class NativeAuthorityRuntime {
         if(!typeCheck.test(spec.type()))throw new IllegalArgumentException("unsupported native control for "+spec.type());
         action.accept(committed.get(level),spec.id());return true;
     }
-    private static <T> T read(ServerLevel level,IedElectricBlockEntity view,
+    private static <T> T read(ServerLevel level,IedDeviceBlockEntity view,
             java.util.function.BiFunction<EmbeddedPermanentGrid,UUID,T> action){
         if(!suppressed(level))return null;
         var spec=controlTarget(level,view);
         return Objects.requireNonNull(action.apply(committed.get(level).grid(),spec.id()));
     }
-    static CompoundTag livePanel(ServerLevel level,IedElectricBlockEntity view){
+    static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){
         return read(level,view,EmbeddedPermanentGrid::livePanel);
     }
-    static boolean configureSource(ServerLevel level,ProgrammableSourceEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
+    static boolean configureSource(ServerLevel level,IedDeviceBlockEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         return command(level,view,"source"::equals,(data,id)->data.configureSource(id,settings));
     }
-    static io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings sourceSettings(ServerLevel level,ProgrammableSourceEntity view){
+    static io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings sourceSettings(ServerLevel level,IedDeviceBlockEntity view){
         return read(level,view,(grid,id)->{
             var s=grid.observeSource(id).snapshot().orElseThrow();
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
         });
     }
-    static boolean configureReactive(ServerLevel level,LabDeviceEntity view,double value,double resistance){
+    static boolean configureReactive(ServerLevel level,IedDeviceBlockEntity view,double value,double resistance){
         return command(level,view,type->LabKind.valueOf(type).passive(),(data,id)->data.configureReactive(id,value,resistance));
     }
-    static boolean configureResistor(ServerLevel level,LabDeviceEntity view,double resistance){
+    static boolean configureResistor(ServerLevel level,IedDeviceBlockEntity view,double resistance){
         return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.configureResistor(id,resistance));
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);
         var grid=data.grid();if(grid==null)return;
-        var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedElectricBlockEntity>>();
+        var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
             var fp=PersistentGridFootprint.read(d.state());
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
             var pos=net.minecraft.core.BlockPos.of(d.position());
             if(level.hasChunkAt(pos)){
-                if(!(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)||!DeviceIdentity.matchesView(view,d.id(),d.type()))
+                if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
                     throw new IllegalStateException("native device identity changed at "+pos);
                 resident.put(d.position(),new NativeDeviceViewOwner.View<>(d.id(),view));
             }
