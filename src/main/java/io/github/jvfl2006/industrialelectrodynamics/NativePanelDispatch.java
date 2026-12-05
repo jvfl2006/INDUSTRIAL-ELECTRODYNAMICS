@@ -22,7 +22,8 @@ final class NativePanelDispatch {
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         stamp(level,spec).require(config==null?null:config.getCompound(NativePanelStamp.KEY));
     }
-    static void apply(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
+    static void apply(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){apply(level,view,config,null);}
+    static void apply(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config,net.minecraft.server.level.ServerPlayer actor){
         validate(level,view,config);
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         var type=spec.type();
@@ -31,6 +32,9 @@ final class NativePanelDispatch {
             if(!NativeAuthorityRuntime.configureSource(level,view,new SourceSettings(config.getBoolean("enabled"),ac?0:v,ac?v:0,ac?config.getDouble("hz"):0,ac?config.getDouble("phase"):0,config.getDouble("resistance"),config.getDouble("trip"))))
                 throw new IllegalStateException("native authority lost");
             return;
+        }
+        if(EmbeddedPermanentGrid.batteryType(type)){
+            if(!NativeAuthorityRuntime.configureBattery(level,view,config,actor))throw new IllegalStateException("native authority lost");return;
         }
         if(EmbeddedPermanentGrid.supportsFamilyPanel(type)){
             if(!NativeAuthorityRuntime.configureFamily(level,view,config))throw new IllegalStateException("native authority lost");

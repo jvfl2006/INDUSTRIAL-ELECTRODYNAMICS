@@ -42,6 +42,29 @@ final class TeslaGridModel {
         n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("loss",s.lossJ());n.putString("fault",s.fault().name());
         n.put("Input",input.save());
     }
+    void configurePanel(CompoundTag t){
+        if(t.getBoolean("reset")){
+            if(!controller.reset())throw new IllegalArgumentException("TESLA: cool down before resetting");
+            command(false);return;
+        }
+        double p=t.getDouble("p"),s=t.getDouble("s"),trim=t.getDouble("trim"),power=t.getDouble("power");
+        if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>800||s>800||!Double.isFinite(trim)||trim<.5||trim>1.5||!Double.isFinite(power)||power<.05||power>1)throw new IllegalArgumentException("Invalid Tesla settings");
+        boolean changed=settings.getInt("p")!=(int)p||settings.getInt("s")!=(int)s||settings.getDouble("trim")!=trim||settings.getDouble("power")!=power;
+        if(t.getBoolean("enabled")&&(!formed||controller.fault()!=TeslaController.Fault.NONE))throw new IllegalArgumentException("Tesla unavailable");
+        if(changed){
+            if(controller.enabled()||controller.snapshot().storedJ()>1e-3)throw new IllegalArgumentException("Switch off and discharge before changing winding or power settings");
+            if(formed){var design=new TeslaDesign(settings.getInt("radius"),settings.getInt("sections"),(int)p,(int)s,trim);if(!controller.reconfigure(design.config(power)))throw new IllegalArgumentException("Tesla must be discharged");}
+            settings.putInt("p",(int)p);settings.putInt("s",(int)s);settings.putDouble("trim",trim);settings.putDouble("power",power);
+        }
+        command(t.getBoolean("enabled"));
+    }
+    CompoundTag livePanel(){
+        var t=panel();var s=controller.snapshot();t.putDouble("trim",settings.getDouble("trim"));t.putDouble("power",settings.getDouble("power"));
+        t.putDouble("amplitude",s.amplitude());t.putDouble("heatLimit",controller.config().heatLimitJ());t.putDouble("internalAvg",controller.internalW());t.putDouble("externalAvg",controller.externalW());t.putDouble("commandW",controller.commandW());
+        t.putDouble("field",RFDischarge.field(s.storedJ()));t.putString("targetReturn","--");t.putString("channelMode","NO WORLD TARGET");
+        if(formed){var d=new TeslaDesign(settings.getInt("radius"),settings.getInt("sections"),settings.getInt("p"),settings.getInt("s"),settings.getDouble("trim"));t.putInt("radius",d.radius());t.putInt("sections",d.secondarySections());t.putDouble("rating",d.ratingW());t.putDouble("capacity",d.capacityJ());t.putDouble("ratio",d.ratio());t.putDouble("tuning",d.tuning());}
+        var m=controller.reading();if(m!=null){t.putBoolean("meter",true);t.putDouble("inputAvg",m.inputW());t.putDouble("arcAvg",m.arcW());t.putDouble("lossAvg",m.lossW());t.putDouble("reserveAvg",m.reserveW());t.putDouble("residual",m.residualW());}return t;
+    }
     void command(boolean enabled){
         if(enabled&&!formed)throw new IllegalArgumentException("Tesla structure not formed");
         if(enabled&&controller.fault()!=TeslaController.Fault.NONE)throw new IllegalArgumentException("Tesla fault latched");

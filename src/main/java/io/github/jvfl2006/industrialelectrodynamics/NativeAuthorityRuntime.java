@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(supportsSwitchControl(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(supportsSwitchControl(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -277,6 +277,36 @@ public final class NativeAuthorityRuntime {
         return read(level,view,(grid,id)->{
             var s=grid.observeSource(id).snapshot().orElseThrow();
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
+        });
+    }
+    static boolean configureBattery(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config,net.minecraft.server.level.ServerPlayer actor){
+        if(!suppressed(level))return false;
+        if(actor==null||actor.serverLevel()!=level||actor.isSpectator()||!actor.getAbilities().mayBuild||!level.mayInteract(actor,view.getBlockPos())
+            ||!LargeEquipmentAssembly.nearby(level,view.getBlockPos(),actor.getX(),actor.getY(),actor.getZ()))throw new IllegalArgumentException("Battery actor not authorized");
+        return command(level,view,EmbeddedPermanentGrid::batteryType,(data,id)->{
+            if(config.getBoolean("deposit")||config.getBoolean("withdraw")){
+                if(config.getBoolean("deposit")&&config.getBoolean("withdraw"))throw new IllegalArgumentException("Conflicting inventory commands");
+                var panel=data.grid().livePanel(id);if(!panel.getString("kind").equals("lead_battery"))throw new IllegalArgumentException("not a lead battery");
+                boolean depositing=config.getBoolean("deposit");
+                if(depositing&&(panel.getBoolean("configured")||panel.getBoolean("invalidLeadSave")))throw new IllegalArgumentException("Case already assembled or damaged");
+                var stock=panel.getIntArray("stock");var inv=actor.getInventory();
+                var before=inv.items.stream().map(net.minecraft.world.item.ItemStack::copy).toList();
+                try{
+                    for(var material:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()){
+                        int index=material.ordinal();var item=LabRegistry.LEAD_MATERIALS.get(material).get();
+                        if(depositing){for(var stack:inv.items)if(stack.is(item)){
+                            int count=Math.min(stack.getCount(),io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.STOCK_LIMIT-stock[index]);
+                            if(count>0){stack.shrink(count);stock[index]+=count;}
+                        }}else for(int pass=0;pass<37&&stock[index]>0;pass++){
+                            var stack=new net.minecraft.world.item.ItemStack(item,Math.min(64,stock[index]));int count=stack.getCount();
+                            inv.add(stack);int moved=count-stack.getCount();stock[index]-=moved;if(moved<count)break;
+                        }
+                    }
+                    data.batteryStock(id,stock,depositing);inv.setChanged();
+                }catch(RuntimeException|LinkageError ex){
+                    for(int i=0;i<before.size();i++)inv.items.set(i,before.get(i));inv.setChanged();throw ex;
+                }
+            }else data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));
         });
     }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){

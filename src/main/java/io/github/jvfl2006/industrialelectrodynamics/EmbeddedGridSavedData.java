@@ -47,6 +47,8 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
         views.entrySet().removeIf(e->!g.deviceAt(e.getKey()).equals(Optional.of(e.getValue().device)));
         setDirty();
     }
+    void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){grid().configureBattery(id,config,creative,operator);setDirty();}
+    void batteryStock(UUID id,int[] stock,boolean depositing){grid().batteryStock(id,stock,depositing);setDirty();}
     void configureFamily(UUID id,CompoundTag config){grid().configureFamily(id,config);setDirty();}
     void commandTesla(UUID id,boolean enable){grid().commandTesla(id,enable);setDirty();}
     void commandSwitch(UUID id,boolean close,boolean reset,double amps){grid().commandSwitch(id,close,reset,amps);setDirty();}

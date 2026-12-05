@@ -215,9 +215,9 @@ abstract class EmbeddedPersistentGridDevice {
     }
     static final class Battery extends EmbeddedPersistentGridDevice implements EmbeddedBatteryPortWire.Host {
         EmbeddedBatteryPortWire.Pack pack,pending;EmbeddedBatteryPortWire wire;double solved;
-        String fault;
+        String fault;final LabKind kind;private double voltage,current,dt;private boolean measured;
         Battery(LabKind kind,CompoundTag state){
-            super(state);var c=saved.getCompound("IEDBattery");
+            super(state);this.kind=kind;var c=saved.getCompound("IEDBattery");
             var chemistry=BatteryChemistry.valueOf(c.getString("chemistry"));
             var h=BatteryPhysics.restore(number(c,"soc"),number(c,"soh"),number(c,"polarization"),number(c,"temperature"),number(c,"cycles"),number(c,"damage"),number(c,"heatJ"),number(c,"terminalJ"),c.getBoolean("failed"));
             if(kind.leadBattery()&&c.contains("design",10)&&!c.getBoolean("invalidLeadSave")){
@@ -235,10 +235,64 @@ abstract class EmbeddedPersistentGridDevice {
         public synchronized void cancelBatteryStep(EmbeddedBatteryPortWire.Pack expected){if(pending==expected)pending=null;}
         public synchronized boolean acceptBatteryStep(EmbeddedBatteryPortWire.Pack expected,BatteryPhysics.Step step,double v,double i){
             if(pending!=expected||pack!=expected)return false;pending=null;
-            try{pack=pack.withState(BatteryPhysics.advance(pack.profile(),step,v,i,BatteryPhysics.AMBIENT));solved+=step.dt();return true;}
-            catch(IllegalArgumentException ex){pack=pack.withIsolation(true);fault="NUMERICAL FAULT";return false;}
+            try{pack=pack.withState(BatteryPhysics.advance(pack.profile(),step,v,i,BatteryPhysics.AMBIENT));solved+=step.dt();measured=!expected.isolated();voltage=v;current=i;dt=step.dt();return true;}
+            catch(IllegalArgumentException ex){pack=pack.withIsolation(true);fault="NUMERICAL FAULT";measured=false;return false;}
         }
-        synchronized void endTick(long tick){if(pending!=null)return;pack=pack.withState(BatteryPhysics.idle(pack.profile(),pack.state(),Math.max(0,.05-solved),BatteryPhysics.AMBIENT));solved=0;}
-        synchronized CompoundTag snapshot(){var c=saved.getCompound("IEDBattery");var h=pack.state();c.putDouble("soc",h.soc());c.putDouble("soh",h.soh());c.putDouble("polarization",h.polarization());c.putDouble("temperature",h.celsius());c.putDouble("cycles",h.cycles());c.putDouble("damage",h.damage());c.putDouble("heatJ",h.heatJ());c.putDouble("terminalJ",h.terminalJ());c.putBoolean("failed",h.failed());c.putBoolean("isolated",pack.isolated());c.putString("fault",fault);c.putDouble("solvedSeconds",solved);saved.put("IEDBattery",c);return saved.copy();}
+        synchronized void endTick(long tick){if(pending!=null)return;if(solved<=0)measured=false;pack=pack.withState(BatteryPhysics.idle(pack.profile(),pack.state(),Math.max(0,.05-solved),BatteryPhysics.AMBIENT));solved=0;}
+        private CompoundTag batteryTag(){return saved.getCompound("IEDBattery");}
+        private boolean configured(){return !kind.leadBattery()||batteryTag().contains("design",10)&&!batteryTag().getBoolean("invalidLeadSave");}
+        private int[] stock(){var n=batteryTag();return n.contains("stock",11)?LeadAcidMaterial.restore(n.getIntArray("stock")):new int[LeadAcidMaterial.values().length];}
+        synchronized void stock(int[] value,boolean depositing){
+            if(!kind.leadBattery()||depositing&&(configured()||batteryTag().getBoolean("invalidLeadSave")))throw new IllegalArgumentException("Case already assembled or damaged");
+            batteryTag().putIntArray("stock",LeadAcidMaterial.restore(value));
+        }
+        synchronized void configureBattery(CompoundTag t,boolean creative,boolean operator,boolean wired){
+            if(pending!=null)throw new IllegalArgumentException("Electrical solve in progress");
+            var n=batteryTag();
+            if(kind.leadBattery()){
+                if(t.getBoolean("resetNumericalFault")){
+                    if(!operator||wired||!configured()||!pack.isolated()||pack.state().failed())throw new IllegalArgumentException("Disconnected recoverable battery and creative operator required");
+                    pack=pack.withIsolation(false);fault="";measured=false;solved=0;return;
+                }
+                if(t.contains("creativeSoc",99)){
+                    if(!operator||wired||!configured()||pack.state().failed()||pack.isolated())throw new IllegalArgumentException("Disconnected healthy battery and creative operator required");
+                    double soc=number(t,"creativeSoc");if(soc<0||soc>1)throw new IllegalArgumentException("SOC must be 0 to 100%");
+                    var old=pack.state();pack=pack.withState(BatteryPhysics.restore(soc,old.soh(),0,old.celsius(),old.cycles(),old.damage(),old.heatJ(),old.terminalJ(),false));
+                    measured=false;solved=0;return;
+                }
+                if(t.getBoolean("deposit")||t.getBoolean("withdraw"))throw new IllegalArgumentException("Inventory command requires resident actor");
+                if(configured()||n.getBoolean("invalidLeadSave"))throw new IllegalArgumentException("Case already assembled or damaged");
+                var box=LeadAcidDesign.Case.byId(kind.id);var layout=LeadAcidNbt.readLayout(t,box);var design=layout.compile(box);
+                if(t.getBoolean("saveDraft")){n.put("draft",LeadAcidNbt.write(layout));return;}
+                int[] nextStock=creative?stock():LeadAcidMaterial.consume(stock(),LeadAcidMaterial.requirements(layout,box));
+                var next=new EmbeddedBatteryPortWire.Pack(design.profile(),BatteryPhysics.fresh(0),layout.design().reversed());
+                n.putIntArray("stock",nextStock);n.put("design",LeadAcidNbt.write(layout));n.remove("draft");
+                pack=next;fault="";measured=false;solved=0;return;
+            }
+            if(!operator||!t.getBoolean("commission")||!t.contains("chemistry",8))throw new IllegalArgumentException("Battery commissioning requires creative operator, chemistry and SOC");
+            var chemistry=BatteryChemistry.valueOf(t.getString("chemistry"));double soc=number(t,"soc");
+            if(soc<0||soc>1)throw new IllegalArgumentException("SOC must be 0 to 100%");
+            pack=new EmbeddedBatteryPortWire.Pack(chemistry,BatteryPhysics.fresh(soc));fault="";measured=false;solved=0;
+        }
+        @Override synchronized CompoundTag livePanel(boolean wired){
+            var p=pack.profile();var s=pack.state();var t=new CompoundTag();
+            t.putString("kind","battery_core_test");t.putString("chemistry",p.chemistry.name());t.putString("reference",p.reference);
+            t.putDouble("soc",s.soc());t.putDouble("soh",s.soh());t.putDouble("ocv",p.voltage(s.soc()));t.putDouble("polarization",s.polarization());
+            t.putDouble("capacity",p.ah*s.soh());t.putDouble("remainingAh",p.ah*s.soh()*s.soc());t.putDouble("nominalV",p.nominalV);
+            t.putDouble("resistance",s.failed()||pack.isolated()?BatteryPhysics.OPEN_R:p.resistance(s.soc(),s.celsius(),s.soh()));
+            t.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p,s));t.putDouble("rcJ",BatteryPhysics.polarizationJ(p,s));
+            t.putDouble("heatJ",s.heatJ());t.putDouble("terminalJ",s.terminalJ());t.putDouble("temperature",s.celsius());t.putDouble("cycles",s.cycles());t.putDouble("damage",s.damage());
+            t.putDouble("chargeV",p.chargeV);t.putDouble("cutV",p.cutV);t.putDouble("maxCharge",p.maxCharge);t.putDouble("continuous",p.continuous);
+            t.putBoolean("failed",s.failed());t.putBoolean("isolated",pack.isolated());t.putString("fault",fault);t.putBoolean("measured",measured&&configured());
+            if(measured&&configured()){t.putDouble("voltage",voltage);t.putDouble("current",current);t.putDouble("power",voltage*current);t.putDouble("dt",dt);}
+            t.putString("state",s.failed()?"FAILED":pack.isolated()?"NUM FAULT":!measured||Math.abs(current)<.001?"IDLE":current>0?"DISCHARGE":"CHARGE");
+            if(kind.leadBattery()){
+                var n=batteryTag();var box=LeadAcidDesign.Case.byId(kind.id);
+                t.putString("kind","lead_battery");t.putString("case",kind.id);t.putBoolean("wired",wired);t.putBoolean("configured",configured());t.putBoolean("invalidLeadSave",n.getBoolean("invalidLeadSave"));t.putIntArray("stock",stock());
+                t.put("design",n.contains("design",10)?n.getCompound("design").copy():n.contains("draft",10)?n.getCompound("draft").copy():LeadAcidNbt.write(LeadAcidLayout.auto(LeadAcidDesign.defaults(),box,50)));
+                if(!configured())t.putString("state",n.getBoolean("invalidLeadSave")?"INVALID SAVE":n.contains("draft",10)?"DRAFT":"EMPTY");
+            }return t;
+        }
+        synchronized CompoundTag snapshot(){var c=saved.getCompound("IEDBattery");var h=pack.state();c.putString("chemistry",pack.chemistry().name());c.putDouble("soc",h.soc());c.putDouble("soh",h.soh());c.putDouble("polarization",h.polarization());c.putDouble("temperature",h.celsius());c.putDouble("cycles",h.cycles());c.putDouble("damage",h.damage());c.putDouble("heatJ",h.heatJ());c.putDouble("terminalJ",h.terminalJ());c.putBoolean("failed",h.failed());c.putBoolean("isolated",pack.isolated());c.putString("fault",fault);c.putDouble("solvedSeconds",solved);saved.put("IEDBattery",c);return saved.copy();}
     }
 }

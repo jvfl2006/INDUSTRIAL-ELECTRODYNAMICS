@@ -459,6 +459,26 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(Double.NaN,true));
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(.5,false));
     }
+    @Test void nativeBatteryCommissioningAndTeslaControlsCheckpoint(){
+        var n=new CompoundTag();n.putString("chemistry","LEAD_AGM");n.putDouble("soc",.5);n.putDouble("soh",1);n.putDouble("temperature",25);
+        for(var key:List.of("polarization","cycles","damage","heatJ","terminalJ"))n.putDouble(key,0);
+        try(var owner=new NativeAuthoritySavedData()){
+            owner.initializeEmpty(id(100),0);
+            owner.createDevice(new EmbeddedPermanentGrid.Device(id(1),new BlockPos(0,64,0).asLong(),"BATTERY_TEST",state("IEDBattery",n)));
+            owner.createDevice(new EmbeddedPermanentGrid.Device(id(2),new BlockPos(1,64,0).asLong(),"tesla",TeslaNativeModelTest.formed(true,2,3,1)));
+            var cmd=new CompoundTag();cmd.putBoolean("commission",true);cmd.putString("chemistry","LEAD_AGM");cmd.putDouble("soc",.7);
+            var before=owner.checkpoint();assertThrows(IllegalArgumentException.class,()->owner.configureBattery(id(1),cmd,false,false));assertEquals(before,owner.checkpoint());
+            owner.configureBattery(id(1),cmd,true,true);assertEquals(.7,owner.grid().livePanel(id(1)).getDouble("soc"),1e-12);
+            var tesla=owner.grid().livePanel(id(2));tesla.putBoolean("enabled",false);owner.configureFamily(id(2),tesla);
+            tesla.putDouble("trim",1.1);owner.configureFamily(id(2),tesla);
+            assertEquals(1.1,owner.grid().livePanel(id(2)).getDouble("trim"),1e-12);
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                assertEquals(.7,restored.grid().livePanel(id(1)).getDouble("soc"),1e-12);
+                assertEquals(1.1,restored.grid().livePanel(id(2)).getDouble("trim"),1e-12);
+            }
+        }
+    }
     @Test void nativeFamilySettingsPersistAndDisconnectedLineCanRebuild(){
         var phase=new CompoundTag();new EmbeddedPhaseModel(PhaseKind.SOURCE).writeState(phase);
         var line=new CompoundTag();new EmbeddedPhaseModel(PhaseKind.LINE).writeState(line);

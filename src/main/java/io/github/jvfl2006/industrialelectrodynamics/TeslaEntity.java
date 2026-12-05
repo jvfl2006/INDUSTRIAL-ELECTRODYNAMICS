@@ -54,6 +54,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
  @Override public boolean isNoisy(){return false;}
  private boolean validTurns(TeslaStructure.Layout l,int p,int s,double t){try{new TeslaDesign(l.radius(),l.secondary(),p,s,t);return true;}catch(IllegalArgumentException e){return false;}}
  void configure(CompoundTag t){
+  if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;
   var c=control();
   if(t.getBoolean("reset")){requested=false;c.enable(false);if(!c.reset())throw new IllegalArgumentException("TESLA: cool down before resetting");setChanged();return;}
   double p=t.getDouble("p"),s=t.getDouble("s"),tr=t.getDouble("trim"),pw=t.getDouble("power");

@@ -10,5 +10,7 @@ final class EmbeddedTeslaDevice extends EmbeddedPersistentGridDevice.Built {
     }
     void endTick(long tick){model.endTick();}
     CompoundTag apiPanel(){return model.panel();}
+    CompoundTag livePanel(boolean wired){return model.livePanel();}
+    void configurePanel(CompoundTag t){model.configurePanel(t);}
     CompoundTag snapshot(){return model.snapshot(saved);}
 }

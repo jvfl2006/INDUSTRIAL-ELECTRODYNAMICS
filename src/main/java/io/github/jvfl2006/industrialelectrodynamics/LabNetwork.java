@@ -104,7 +104,7 @@ public final class LabNetwork {
                 if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
-                    if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t);
+                    if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t,p);
                     else if(be instanceof ProgrammableSourceEntity s){
                         boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,

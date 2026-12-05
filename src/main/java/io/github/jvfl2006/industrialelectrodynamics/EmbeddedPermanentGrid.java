@@ -540,8 +540,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
         reactive.configure(value,resistance);invalidateSamples(id);
     }
+    static boolean batteryType(String type){try{return LabKind.valueOf(type).battery();}catch(IllegalArgumentException ex){return false;}}
+    void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){
+        editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Battery b))throw new IllegalArgumentException("not a battery");
+        b.configureBattery(config.copy(),creative,operator,!incidentCables(id).isEmpty());invalidateSamples(id);
+    }
+    void batteryStock(UUID id,int[] stock,boolean depositing){
+        editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Battery b))throw new IllegalArgumentException("not a battery");b.stock(stock,depositing);
+    }
     static boolean supportsFamilyPanel(String type){
-        return type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     void configureFamily(UUID id,CompoundTag config){
         editable();Objects.requireNonNull(config);
@@ -604,7 +612,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var type=devices.get(id).type();
         if(m instanceof EmbeddedPersistentGridSeriesDevice series&&series.kind.switching&&!series.kind.pilot())return series.livePanel();
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
-        if(supportsFamilyPanel(type))return m.livePanel(!incidentCables(id).isEmpty());
+        if(supportsFamilyPanel(type)||batteryType(type))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }

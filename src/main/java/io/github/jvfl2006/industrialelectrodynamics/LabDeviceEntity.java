@@ -87,6 +87,7 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     }
     private boolean batteryWired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
     public synchronized void configureBattery(CompoundTag t,ServerPlayer actor){
+        if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureBattery(server,this,t,actor))return;
         if(kind().leadBattery()){
             if(t.getBoolean("resetNumericalFault")){
                 if(!actor.isCreative()||!actor.hasPermissions(2))throw new IllegalArgumentException("Creative operator only");
