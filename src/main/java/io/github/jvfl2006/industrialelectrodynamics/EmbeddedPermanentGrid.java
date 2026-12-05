@@ -99,6 +99,41 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(present)resident.add(device);else resident.remove(device);
         // Deliberately no circuit operation, save mutation, or solve here.
     }
+    /** Apply a complete topology transaction without rebuilding unaffected islands.
+     * Removals are explicit; chunk residency never calls this method.
+     * Validate the final graph before publishing it. */
+    void editTopology(Collection<UUID> removeDevices, Collection<UUID> removeCables,
+                      Collection<Device> addDevices, Collection<Cable> addCables){
+        editable();
+        var ds=new LinkedHashMap<>(devices);
+        var cs=new LinkedHashMap<>(cables);
+        for(var id:removeCables)
+            if(cs.remove(id)==null)throw new IllegalArgumentException("unknown cable "+id);
+        for(var id:removeDevices){
+            if(ds.remove(id)==null)throw new IllegalArgumentException("unknown device "+id);
+            cs.values().removeIf(c->c.a().device().equals(id)||c.b().device().equals(id));
+        }
+        for(var d:addDevices){
+            Objects.requireNonNull(d);
+            if(devices.containsKey(d.id())||ds.putIfAbsent(d.id(),d)!=null)
+                throw new IllegalArgumentException("device identity reused "+d.id());
+        }
+        for(var c:addCables){
+            Objects.requireNonNull(c);
+            if(cables.containsKey(c.id())||cs.putIfAbsent(c.id(),c)!=null)
+                throw new IllegalArgumentException("cable identity reused "+c.id());
+        }
+        if(!ds.equals(devices)||!cs.equals(cables))replace(ds,cs);
+    }
+    Optional<UUID> deviceAt(long position){
+        check();
+        return devices.values().stream().filter(d->d.position()==position).map(Device::id).findFirst();
+    }
+    List<Cable> incidentCables(UUID device){
+        check();
+        if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
+        return cables.values().stream().filter(c->c.a().device().equals(device)||c.b().device().equals(device)).toList();
+    }
     void putDevice(Device d){
         editable();Objects.requireNonNull(d);
         if(devices.containsKey(d.id()))throw new IllegalArgumentException("device identity already present");
