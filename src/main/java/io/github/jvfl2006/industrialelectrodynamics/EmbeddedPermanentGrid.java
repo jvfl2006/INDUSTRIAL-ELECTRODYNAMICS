@@ -3,6 +3,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
+import io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -51,6 +52,38 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
+    // Passive measurements use actual solver substeps, not the 20 Hz game clock.
+    record CableReading(io.github.jvfl2006.industrialelectrodynamics.physics.MeasurementWindow.Reading values,
+                        double frequency,long tick){}
+    private static final class CableMeter {
+        final SignalSampler sampler=new SignalSampler(true);
+        CableReading reading;
+        void reset(){sampler.reset();reading=null;}
+    }
+    private final Map<UUID,CableMeter> meters=new HashMap<>();
+    void monitorCable(UUID id){
+        editable();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
+        if(meters.size()>=32&&!meters.containsKey(id))throw new IllegalStateException("maximum 32 meters");
+        meters.computeIfAbsent(id,k->new CableMeter());
+    }
+    void stopMonitor(UUID id){check();meters.remove(id);}
+    Optional<CableReading> meterReading(UUID id){
+        check();var m=meters.get(id);
+        return faulted||m==null?Optional.empty():Optional.ofNullable(m.reading);
+    }
+    private void sampleMeters(Island island,long tick){
+        for(var e:meters.entrySet()){
+            if(!island.branches.containsKey(e.getKey()))continue;
+            var meter=e.getValue();var w=island.branches.get(e.getKey());
+            if(!island.network.isConverged()){meter.reset();continue;}
+            double v=w.potentialDifference(),i=w.current(),dt=island.network.getDeltaTime();
+            if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(v*v)||!Double.isFinite(i*i)||!Double.isFinite(v*i)||!Double.isFinite(dt)||dt<=0){
+                meter.reset();continue;
+            }
+            var reading=meter.sampler.add(v,i,dt);
+            if(reading!=null)meter.reading=new CableReading(reading.reading(),reading.frequency(),tick);
+        }
+    }
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
     private boolean closed,faulted;
@@ -208,6 +241,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());
         lastCableSamples.clear();
+        meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
     }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
@@ -218,7 +252,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         lastTick=gameTick;
         try{
             for(var i:islands){
-                i.sampled=false;i.network.calculate(multiTicks);
+                i.sampled=false;
+                if(meters.isEmpty())i.network.calculate(multiTicks);
+                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);} }
                 for(var model:i.models.values())model.endTick(gameTick);
                 i.sampled=i.network.isConverged();
             }
