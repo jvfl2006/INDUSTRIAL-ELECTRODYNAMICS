@@ -5,5 +5,5 @@ package io.github.jvfl2006.industrialelectrodynamics.api;
  */
 public interface PhysicalCableOperations<C> {
     void removeFailedConductor(C cable);
-    void updateResistance(C cable,double targetOhms);
+    void updateResistance(C cable,java.util.function.DoubleSupplier targetOhms);
 }
