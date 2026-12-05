@@ -50,7 +50,7 @@ final class DM300Item extends Item {
         if(electric!=null){
             int index=-1;double best=.65*.65;Vec3 hit=c.getClickLocation();
             for(int i=0;i<Math.min(32,electric.terminalCount());i++){
-                var v=IElectric.getTerminalPos(l,pos,i);if(v==null)continue;
+                var v=l.getBlockState(pos).getBlock() instanceof IedElectricBlock?NativeEffectGeometry.point(l,pos,i):electric.terminal(l.getBlockState(pos),i)==null?null:IElectric.getTerminalPos(l,pos,i);if(v==null)continue;
                 double d=v.distanceToSqr(hit);if(d<best){best=d;index=i;}
             }
             if(index>=0){

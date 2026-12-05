@@ -87,7 +87,10 @@ public final class DM300Runtime {
         var list=new ArrayList<DischargeConductors.Segment>();
         if(w instanceof HangingWireEntity h&&h.terminalPos1!=null&&h.terminalPos2!=null){
             var points=new ArrayList<Vec3>();points.add(h.terminalPos1);
-            if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(32,(x,y,z)->points.add(h.position().add(x,y,z)));
+            if(h instanceof IedHangingCableEntity&&h.getWireEntry()!=null){
+                var entry=h.getWireEntry();var curve=new io.github.jvfl2006.industrialelectrodynamics.visual.CableCurve(h.terminalPos1,h.terminalPos2,entry.horizontalCoefficient(),entry.verticalCoefficient(),entry.wireThickness());
+                if(!curve.isVertical())curve.runForPoints(32,(x,y,z)->points.add(h.position().add(x,y,z)));
+            }else if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(32,(x,y,z)->points.add(h.position().add(x,y,z)));
             points.add(h.terminalPos2);var axis=h.terminalPos2.subtract(h.terminalPos1);
             points.sort(Comparator.comparingDouble(v->v.subtract(h.terminalPos1).dot(axis)));
             for(int j=1;j<points.size();j++)list.add(new DischargeConductors.Segment(points.get(j-1),points.get(j)));
@@ -193,9 +196,7 @@ public final class DM300Runtime {
         }
         if(s.probe!=null&&s.probe.branch.failed()){publish(p,slot,t,status(mode,s.probe.branch.fault()));return;}
         if(mode.activeTest()){
-            var test=s.probe.branch.result();var out=status(mode,test.status());
-            if(test.status().equals("TEST OK")&&Double.isFinite(test.value())){out.putBoolean("valid",true);out.putDouble("value",test.value());out.putDouble("raw",test.value());}
-            out.putDouble("testV",test.volts());out.putDouble("testI",test.amps());out.putDouble("testHz",test.hz());
+            var test=s.probe.branch.result();var out=DM300Readout.active(mode,test.status(),test.value(),test.volts(),test.amps(),test.hz());
             out.putLong("session",s.serial());out.putLong("sample",test.timestamp());publish(p,slot,t,out);return;
         }
         var publication=s.latest();var r=publication.value();var out=status(mode,r==null?"SAMPLING":"LIVE");

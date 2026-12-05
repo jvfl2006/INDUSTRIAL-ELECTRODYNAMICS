@@ -186,6 +186,22 @@ public final class EmbeddedWorldBridge {
         var s=session(level);var value=s.capture.grid().cableCurrent(id);
         return value.isPresent()?String.format(Locale.ROOT,"IED isolated cable %s: %+.9f A instantaneous",id,value.getAsDouble()):"IED isolated copy: no converged cable sample";
     }
+    private static EmbeddedPermanentGrid.Terminal instrumentTerminal(Session s,BlockPos pos,int index){
+        var device=s.capture.positions().get(pos.asLong());
+        if(device==null)throw new IllegalArgumentException("position not captured");
+        return new EmbeddedPermanentGrid.Terminal(device,index);
+    }
+    static String connectDM300(ServerLevel level,UUID id,String modeName,BlockPos red,int redIndex,BlockPos black,int blackIndex,UUID clamp){
+        var s=session(level);var mode=DM300Mode.valueOf(modeName.toUpperCase(Locale.ROOT));
+        s.capture.grid().connectInstrument(id,new EmbeddedDM300Session.Spec(mode,red==null?null:instrumentTerminal(s,red,redIndex),black==null?null:instrumentTerminal(s,black,blackIndex),clamp,false,1,1));
+        return "IED isolated DM300 "+mode+" connected; live world unchanged";
+    }
+    static String readDM300(ServerLevel level,UUID id){
+        return session(level).capture.grid().readInstrument(id).map(v->"IED isolated DM300 | "+v).orElse("IED isolated DM300 disconnected");
+    }
+    static String stopDM300(ServerLevel level,UUID id){
+        session(level).capture.grid().disconnectInstrument(id);return "IED isolated DM300 disconnected";
+    }
     static String monitor(ServerLevel level,UUID id){
         var s=session(level);s.capture.grid().monitorCable(id);
         return "IED isolated meter enabled for "+id+"; requires a completed one-second solved window.";

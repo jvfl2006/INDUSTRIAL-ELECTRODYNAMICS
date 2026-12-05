@@ -17,6 +17,21 @@ final class EmbeddedWorldCommands {
             source.sendFailure(Component.literal("IED isolated world bridge: "+ex.getMessage()));return 0;
         }
     }
+    private static LiteralArgumentBuilder<CommandSourceStack> dm300(){
+        var root=Commands.literal("dm300");
+        var mode=Commands.argument("mode",com.mojang.brigadier.arguments.StringArgumentType.word());
+        var red=Commands.argument("red",BlockPosArgument.blockPos());
+        var ri=Commands.argument("ri",IntegerArgumentType.integer(0,31));
+        var black=Commands.argument("black",BlockPosArgument.blockPos());
+        var bi=Commands.argument("bi",IntegerArgumentType.integer(0,31));
+        bi.executes(c->report(c.getSource(),()->EmbeddedWorldBridge.connectDM300(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"mode"),BlockPosArgument.getBlockPos(c,"red"),IntegerArgumentType.getInteger(c,"ri"),BlockPosArgument.getBlockPos(c,"black"),IntegerArgumentType.getInteger(c,"bi"),null)));
+        bi.then(Commands.argument("cable",UuidArgument.uuid()).executes(c->report(c.getSource(),()->EmbeddedWorldBridge.connectDM300(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"mode"),BlockPosArgument.getBlockPos(c,"red"),IntegerArgumentType.getInteger(c,"ri"),BlockPosArgument.getBlockPos(c,"black"),IntegerArgumentType.getInteger(c,"bi"),UuidArgument.getUuid(c,"cable")))));
+        root.then(Commands.literal("probe").then(Commands.argument("id",UuidArgument.uuid()).then(mode.then(red.then(ri.then(black.then(bi)))))));
+        root.then(Commands.literal("clamp").then(Commands.argument("id",UuidArgument.uuid()).then(Commands.argument("mode",com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("cable",UuidArgument.uuid()).executes(c->report(c.getSource(),()->EmbeddedWorldBridge.connectDM300(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"mode"),null,0,null,0,UuidArgument.getUuid(c,"cable"))))))));
+        root.then(Commands.literal("read").then(Commands.argument("id",UuidArgument.uuid()).executes(c->report(c.getSource(),()->EmbeddedWorldBridge.readDM300(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))));
+        root.then(Commands.literal("stop").then(Commands.argument("id",UuidArgument.uuid()).executes(c->report(c.getSource(),()->EmbeddedWorldBridge.stopDM300(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))));
+        return root;
+    }
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("world").requires(s->s.hasPermission(2))
             .then(Commands.literal("topology").executes(c->report(c.getSource(),()->WorldTopologyRuntime.status(c.getSource().getLevel()))))
@@ -71,6 +86,7 @@ final class EmbeddedWorldCommands {
                 report(c.getSource(),()->EmbeddedWorldBridge.cables(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("current").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.current(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
+            .then(dm300())
             .then(Commands.literal("monitor").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.monitor(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
             .then(Commands.literal("meter").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
