@@ -42,7 +42,9 @@ final class ExclusiveGridAuthority implements AutoCloseable {
         // The exclusion fence is raised BEFORE touching the native solver.
         blockedTick=tick;
         try{
-            nativeData.grid().tick(tick,substeps,heatEnabled);nativeData.topologyChanged();
+            nativeData.grid().tick(tick,substeps,heatEnabled);
+            if(!nativeData.grid().allIslandsConvergedLastTick())throw new IllegalStateException("one or more native islands did not converge");
+            nativeData.topologyChanged();
             solved++;remaining--;result=nativeData.save(new CompoundTag());
             if(remaining==0){phase=Phase.COMPLETE;detail="bounded exclusive solve completed; legacy resumes next tick";}
         }catch(RuntimeException|LinkageError ex){abort("native solve: "+ex.getMessage());}

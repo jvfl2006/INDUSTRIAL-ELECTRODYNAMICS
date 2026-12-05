@@ -128,6 +128,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private List<DeviceEffect> deviceEffects=List.of();
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
+    private int convergedIslandsLastTick;
+    boolean allIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&convergedIslandsLastTick==islands.size();}
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
     private void check(){
@@ -400,7 +402,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
-        lastTick=gameTick;
+        lastTick=gameTick;convergedIslandsLastTick=0;
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
@@ -417,7 +419,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
                     model.endTick(gameTick);
                 }
-                i.sampled=i.network.isConverged();
+                i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
             advanceThermal(heatEnabled);
