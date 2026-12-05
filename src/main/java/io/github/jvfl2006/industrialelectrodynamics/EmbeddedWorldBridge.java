@@ -143,6 +143,12 @@ public final class EmbeddedWorldBridge {
         s.capture.grid().configureSource(id,new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(enabled,dc,rms,hz,phase,ohms,trip));
         return "IED isolated source settings applied; live world unchanged";
     }
+    static String commandSwitch(ServerLevel level,BlockPos pos,boolean close,boolean reset,double amps){
+        var s=session(level);var id=s.capture.positions().get(pos.asLong());
+        if(id==null)throw new IllegalArgumentException("position not in captured component");
+        s.capture.grid().commandSwitch(id,close,reset,amps);
+        return "IED isolated switch command applied; live world unchanged";
+    }
     static String configureResistor(ServerLevel level,BlockPos pos,double ohms){
         var s=session(level);var id=s.capture.positions().get(pos.asLong());
         if(id==null)throw new IllegalArgumentException("position not in captured component");
