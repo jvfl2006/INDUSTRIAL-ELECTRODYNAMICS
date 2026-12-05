@@ -329,4 +329,36 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(Double.NaN,true));
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(.5,false));
     }
+    @Test void airSwitchContinuesMidStrokeAfterRestoreAndRejectsDamagedCommands(){
+        var cfg=new CompoundTag();cfg.putDouble("heat",0);cfg.putDouble("stress",0);cfg.putDouble("fuseHeat",0);
+        cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",1000);
+        AirSwitchGeometry.of(LargeEquipmentLayout.DISCONNECT).write(cfg);
+        try(var g=new EmbeddedPermanentGrid()){
+            var sw=new EmbeddedPermanentGrid.Device(id(3),new BlockPos(1,64,0).asLong(),"grid:DISCONNECT",state("IEDGrid",cfg));
+            g.importAll(List.of(source(1,0),resistor(2,1750),sw),
+                List.of(cable(11,1,0,3,0,.01),cable(12,3,1,2,0,.01),cable(13,1,1,2,1,.01)));
+            g.commandSwitch(id(3),true,false,1000);
+            for(int t=0;t<10;t++)g.tick(t,16);
+            var before=g.deviceState(id(3)).getCompound("IEDGrid");
+            assertEquals(10,before.getInt("motion"));
+            assertEquals(AirSwitchGeometry.of(LargeEquipmentLayout.DISCONNECT).gap(10),before.getDouble("gap"),1e-12);
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                restored.updateSwitchWeather(id(3),true);
+                assertTrue(restored.observeDevice(id(3)).flags().get("weather_wet"));
+                assertEquals(0,restored.status().residentViews());
+                for(int t=10;t<25;t++)restored.tick(t,16);
+                assertTrue(restored.observeDevice(id(3)).flags().get("closed"));
+                assertTrue(restored.voltage(term(2,0),term(2,1)).orElseThrow()>200);
+                restored.commandSwitch(id(3),false,false,1000);
+                for(int t=25;t<50;t++)restored.tick(t,16);
+                assertFalse(restored.observeDevice(id(3)).flags().get("closed"));
+                assertEquals(0,restored.deviceState(id(3)).getCompound("IEDGrid").getInt("motion"));
+                assertThrows(IllegalArgumentException.class,()->restored.commandSwitch(id(3),true,false,1001));
+            }
+        }
+        cfg.putBoolean("failed",true);
+        var damaged=new EmbeddedPersistentGridSeriesDevice(GridKind.DISCONNECT,state("IEDGrid",cfg));
+        assertThrows(IllegalArgumentException.class,()->damaged.command(true,false,1000));
+        assertThrows(IllegalArgumentException.class,()->damaged.command(false,true,1000));
+    }
 }

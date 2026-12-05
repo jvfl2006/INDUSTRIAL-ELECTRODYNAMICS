@@ -139,7 +139,6 @@ class EmbeddedEquipmentParityTest {
             attachDetach(b);
         }
         for(var kind:GridKind.values()){
-            if(kind.airSwitch)continue;
             var cfg=new CompoundTag();cfg.putDouble("heat",20);cfg.putDouble("fuseHeat",0);cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",kind.rating);
             var d=EmbeddedPersistentGridDevice.create("grid:"+kind.name(),tag("IEDGrid",cfg));
             var n=new ElectricalNetwork(true);var nodes=new IElectricNode[kind.terminals];
@@ -206,6 +205,36 @@ class EmbeddedEquipmentParityTest {
                 System.out.printf(java.util.Locale.ROOT,"REGRESSION_BENCH nodes=%d steps=%d native_ms=%.3f pg_ms=%.3f%n",
                     size+2,p.converged,p.ownNanos/1e6,p.refNanos/1e6);
             }finally{p.close();}
+        }
+    }
+    @Test void airSwitchManoeuvresMatchLegacyAtEverySubstep(){
+        for(var kind:GridKind.values())if(kind.airSwitch){
+            for(boolean large:new boolean[]{false,true}){
+                var p=new Pair(3);
+                try{
+                    p.device("source",source(24,0,0),0,1);
+                    var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);c.putDouble("fuseHeat",0);c.putDouble("loss",0);c.putDouble("insulationWear",0);c.putDouble("limit",kind.rating);
+                    AirSwitchGeometry.of(large?LargeEquipmentLayout.of(kind):null).write(c);
+                    var own=(EmbeddedPersistentGridSeriesDevice)p.device("grid:"+kind.name(),tag("IEDGrid",c),0,2);
+                    var ref=(PersistentGridSeriesDevice)p.originals.get(1);p.load(2,1,10);
+                    own.command(true,false,kind.rating);ref.command(true,false,kind.rating);
+                    boolean arced=false;
+                    for(int t=0;t<70;t++){
+                        if(t==25){own.command(false,false,kind.rating);ref.command(false,false,kind.rating);}
+                        if(t==30){own.weather(true);ref.weather(true);}
+                        if(t==50){own.command(true,false,kind.rating);ref.command(true,false,kind.rating);}
+                        p.solve(t,16);
+                        assertEquals(ref.snapshot(),own.snapshot(),kind+" "+large+" tick "+t);
+                        assertEquals(ref.apiPanel(),own.apiPanel());
+                        if(t==24)assertTrue(own.apiPanel().getBoolean("closed"));
+                        if(t==25)assertFalse(own.apiPanel().getBoolean("closed"));
+                        if(t==49)assertEquals(0,own.motion);
+                        arced|=own.snapshot().getCompound("IEDGrid").getList("branches",10).getCompound(0).getDouble("Energy")>0;
+                    }
+                    assertTrue(arced,"opening under load must create arc energy: "+kind);
+                    assertTrue(p.converged>0);
+                }finally{p.close();}
+            }
         }
     }
     private static void attachDetach(EmbeddedCircuitAccess b){
