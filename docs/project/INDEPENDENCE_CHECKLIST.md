@@ -4,7 +4,7 @@ Check off only the scoped stage after verified regression evidence. Runtime effe
 - [x] 1. Air switches / earth switches: native electrical and mechanical model, persistent state, command/measurement and tests.
 - [x] 2. Tesla coils: native oscillating/coupled circuits and discharge energy.
 - [ ] 3. World electrical effects: shock, arcs, corona, step potential, moving conductors and flash callbacks.
-- [ ] 4. Native instruments and DM300.
+- [x] 4. Native instrument models and DM300 (isolated solver; live item handoff remains stage 6).
 - [ ] 5. Cable entities, removal of remaining Power Grid superclass/endpoint dependencies.
 - [ ] 6. Exclusive native live graph ownership and migration.
 - [ ] 7. Remove mandatory Power Grid dependency, package required libraries.
@@ -15,3 +15,5 @@ Stage 1 electrical/mechanical model validated in run 47552595797 (327/327, 247/2
 Stage 1 final follow-up 47552839006 passed. Stage 2: Tesla model and new targeted tests passed; global regression 47553532029 failed unrelated existing switch exact numeric assertion (fixed in 78fb708). Stage 2 check mark awaits corrected full regression. Actual world discharge effects remain stage 3.
 
 Stage 2 confirmed by 47554807396 full regression. Stage 3 electrical transient core passed, actual world effects still pending. Stage 4 native instrumentation model passed 348-test regression; direct additional mode/CT/PT tests pending 47555832099. Live item/API handoff remains pending stage 6. Do not mark stage 3 complete until world dispatch and cross-island behavior are resolved.
+
+Instrumentation final evidence: CI 47555832099 completed success in all jobs. 351/351 candidate tests passed; 247/247 original baseline tests retained; 104 new passing identities, zero missing or failing original tests. New fixed-meter/CT/PT parity, active L/C probe and power/spectral tests passed. Stage 4 native model scope complete. Stage 3 world effects remains open; physical DM300, GUI and live API handoff and real Forge validation remain stages 6/8.
