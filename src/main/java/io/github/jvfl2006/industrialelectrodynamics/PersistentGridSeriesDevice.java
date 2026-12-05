@@ -20,21 +20,22 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
         savedBranches=n.getList("branches",10);savedCorona=n.getList("corona",10);
     }
     ArcPhysics.Gap gap(){return GridBranchDynamics.gap(kind,physicalGap,motion,wet,state.wear());}
-    @Override void build(CircuitBuilder b){
+    @Override void build(CircuitBuilder nativeBuilder){
+        var b=new PowerGridCircuitAccess(nativeBuilder);
         b.setTerminalCount(kind.terminals);branches.clear();corona.clear();magnetizing=null;
         var a=b.terminalNode(0);var z=kind.terminals==1?null:b.terminalNode(1);
         if(kind.currentTransformer()||kind.voltageTransformer()){
             var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var inner=b.addInternalNode();
             b.connect(1e-6f,externalS1,s1);b.connect((float)GridProtection.OPEN_R,a,z);
-            b.add(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
-            var n=saved.getCompound("IEDGrid");magnetizing=new TrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.add(magnetizing);
+            b.addWire(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
+            var n=saved.getCompound("IEDGrid");magnetizing=new TrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.addWire(magnetizing);
             b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.connect(kind.currentTransformer()?1f:10000000f,s1,s2);
         }else if(kind.arrester()){
-            b.add(new Arrester(a,z));
+            b.addWire(new Arrester(a,z));
         }else if(kind.junction()){
-            var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.add(new Series(kind.resistance*.5,b.terminalNode(j),hub));
-        }else b.add(new Series(kind.switching&&!kind.pilot()?GridProtection.OPEN_R:kind.resistance,a,z));
-        if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.add(new Corona(b.terminalNode(j)));
+            var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.addWire(new Series(kind.resistance*.5,b.terminalNode(j),hub));
+        }else b.addWire(new Series(kind.switching&&!kind.pilot()?GridProtection.OPEN_R:kind.resistance,a,z));
+        if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.addWire(new Corona(b.terminalNode(j)));
     }
     private final class Arrester extends SurgeClampWire implements IOuterHook{
         final SurgeClamp clamp=GridEntity.clampFor(kind);
