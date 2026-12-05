@@ -421,15 +421,18 @@ public final class NativeFreshAuthorityFixture {
                         view=NativeCableInstallation.routed(view.id(),from.endpoint(),to.endpoint(),path,material,0x413c31);
                     }
                     require(NativeAuthorityRuntime.installNativeCable(level,view),"remote cable installation");
-                    if(i==0){
-                        var entity=(NativeHangingCableEntity)level.getEntity(view.id());
-                        var path=view.visual().route();int segment=0;
-                        for(int k=1;k+1<path.size();k++)if(path.get(k).distanceToSqr(path.get(k+1))>path.get(segment).distanceToSqr(path.get(segment+1)))segment=k;
-                        var split=entity.splitAt(segment,.5);remoteCableId=split.left.id();remoteSplitId=split.right.id();remoteJunction=split.junction.id();
-                        require(owner.retiredCable(view.id())&&grid.deviceSpec(remoteJunction).isPresent()&&grid.cableSpec(view.id()).isEmpty(),"routed junction transaction");
-                        LogUtils.getLogger().info("IED_NATIVE_JUNCTION_PASS: actual routed entity split, original cable retired and two graph-owned branches");
-                    }else remoteReturnId=view.id();
+                    if(i==0)remoteCableId=view.id();else remoteReturnId=view.id();
                 }
+                phase=27;return;
+            }
+            if(phase==27){
+                if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity entity)||!entity.attached())return;
+                var original=remoteCableId;
+                var path=grid.physicalCable(original).orElseThrow().visual().route();int segment=0;
+                for(int k=1;k+1<path.size();k++)if(path.get(k).distanceToSqr(path.get(k+1))>path.get(segment).distanceToSqr(path.get(segment+1)))segment=k;
+                var split=entity.splitAt(segment,.5);remoteCableId=split.left.id();remoteSplitId=split.right.id();remoteJunction=split.junction.id();
+                require(owner.retiredCable(original)&&grid.deviceSpec(remoteJunction).isPresent()&&grid.cableSpec(original).isEmpty(),"routed junction transaction");
+                LogUtils.getLogger().info("IED_NATIVE_JUNCTION_PASS: actual routed entity split, original cable retired and two graph-owned branches");
                 startTick=owner.totalTicks();phase=24;return;
             }
             if(phase==24&&owner.totalTicks()>=startTick+5){
