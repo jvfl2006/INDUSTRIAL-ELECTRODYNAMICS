@@ -128,4 +128,56 @@ class EmbeddedPermanentGridTest {
             assertTrue(g.deviceAt(new BlockPos(0,64,30).asLong()).isEmpty());
         }
     }
+    @Test void persistentViewsRejectStaleEventsAndKeepRemoteTopology(){
+        try(var data=new EmbeddedGridSavedData()){
+            var pos=new BlockPos(0,64,0).asLong();
+            data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,1750)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+            assertTrue(data.isDirty());
+            data.setDirty(false);
+            var old=data.attachView(pos,id(1));
+            assertThrows(IllegalStateException.class,()->data.attachView(pos,id(1)));
+            assertFalse(data.isDirty());
+            assertTrue(data.detachView(old));
+            assertFalse(data.isDirty());
+            assertEquals(2,data.grid().status().cables());
+            var current=data.attachView(pos,id(1));
+            assertFalse(data.detachView(old));
+            assertFalse(data.destroyView(old));
+            assertEquals(1,data.grid().status().residentViews());
+            assertTrue(data.destroyView(current));
+            assertTrue(data.isDirty());
+            assertEquals(0,data.grid().status().cables());
+            data.editTopology(List.of(),List.of(),List.of(source(3,0)),List.of());
+            var replacement=data.attachView(pos,id(3));
+            assertFalse(data.destroyView(current));
+            assertThrows(IllegalArgumentException.class,()->data.attachView(pos,id(1)));
+            assertEquals(id(3),data.grid().deviceAt(pos).orElseThrow());
+            assertTrue(data.detachView(replacement));
+            assertEquals(2,data.grid().status().devices());
+        }
+    }
+    @Test void failedPersistentEditLeavesViewAndCheckpointIntact(){
+        try(var data=new EmbeddedGridSavedData()){
+            data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,1750)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+            var g=data.grid();
+            var pos=new BlockPos(0,64,0).asLong();
+            var lease=data.attachView(pos,id(1));
+            data.setDirty(false);
+            var before=data.save(new CompoundTag());
+            assertThrows(IllegalArgumentException.class,()->data.editTopology(List.of(id(1)),List.of(),List.of(),
+                List.of(cable(13,2,0,99,0,1))));
+            assertFalse(data.isDirty());
+            assertEquals(before,data.save(new CompoundTag()));
+            assertEquals(2,g.incidentCables(id(1)).size());
+            assertTrue(data.detachView(lease));
+            try(var restored=EmbeddedGridSavedData.load(before)){
+                assertFalse(restored.quarantined());
+                assertEquals(2,restored.grid().incidentCables(id(1)).size());
+                assertEquals(id(1),restored.grid().deviceAt(pos).orElseThrow());
+                assertFalse(restored.detachView(lease));
+            }
+        }
+    }
 }
