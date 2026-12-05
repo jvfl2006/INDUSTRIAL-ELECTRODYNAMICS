@@ -586,6 +586,25 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     static boolean supportsFamilyPanel(String type){
         return type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
+    void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint footprint){
+        editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("tesla"))throw new IllegalArgumentException("not Tesla");
+        var device=(EmbeddedTeslaDevice)model(id);var root=device.snapshot();var n=root.getCompound("IEDTesla");
+        if(layout==null&&!n.getBoolean("formed"))return;
+        if(layout!=null&&(n.getBoolean("formed")||device.model.controller.enabled()||device.model.controller.snapshot().storedJ()>1e-3))throw new IllegalArgumentException("Tesla must discharge before forming");
+        var fp=layout==null?PersistentGridFootprint.read(root).masterOnly():Objects.requireNonNull(footprint);
+        if(fp.master()!=spec.position())throw new IllegalArgumentException("Tesla footprint identity");
+        // Settle any reserved RF energy before discarding a model. Preserve the
+        // old configuration and stored energy on break, so it decays normally.
+        device.model.command(false);root=device.snapshot();n=root.getCompound("IEDTesla");
+        if(layout!=null){
+            var design=new io.github.jvfl2006.industrialelectrodynamics.physics.TeslaDesign(layout.radius(),layout.secondary(),n.getInt("p"),n.getInt("s"),n.getDouble("trim"));
+            if(!device.model.controller.reconfigure(design.config(n.getDouble("power"))))throw new IllegalStateException("Tesla reconfiguration");
+            TeslaGridModel.writeElectrical(n,device.model.controller,device.model.input);
+            n.putLong("center",layout.center().asLong());n.putInt("radius",layout.radius());n.putInt("sections",layout.secondary());n.put("IEDFootprint",fp.write());
+        }else for(var key:List.of("center","radius","sections","IEDFootprint"))n.remove(key);
+        n.putBoolean("formed",layout!=null);n.putBoolean("enabled",false);root.put("IEDFootprint",fp.write());
+        var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
+    }
     void updateTransformerStructure(UUID id,NativeTransformerStructure.Layout layout){
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("transformer:modular"))throw new IllegalArgumentException("not a modular transformer");
         var root=deviceState(id);var n=root.getCompound("IEDTransformer");var previous=PersistentGridFootprint.read(root);

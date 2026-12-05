@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -345,6 +345,24 @@ public final class NativeAuthorityRuntime {
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
+            if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){
+                var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
+                var n=grid.deviceState(d.id()).getCompound("IEDTesla");
+                if(n.getBoolean("formed")){
+                    var layout=new TeslaStructure.Layout(net.minecraft.core.BlockPos.of(n.getLong("center")),n.getInt("radius"),n.getInt("sections"));
+                    boolean changed=status==PersistentGridFootprint.Status.BROKEN&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN;
+                    if(!changed&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0){
+                        var scan=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH);changed=!layout.equals(scan.layout());
+                    }
+                    if(changed){data.updateTeslaStructure(d.id(),null,null);d=grid.deviceSpec(d.id()).orElseThrow();var controller=TeslaStructure.owner(level,layout.center());if(controller==null||controller.equals(pos))TeslaStructure.clearVisuals(level,layout);}
+                }else if(status==PersistentGridFootprint.Status.COMPLETE&&n.getDouble("stored")<=1e-3&&level.getGameTime()%10==0){
+                    var layout=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH).layout();
+                    if(layout!=null){
+                        boolean valid=true;try{new io.github.jvfl2006.industrialelectrodynamics.physics.TeslaDesign(layout.radius(),layout.secondary(),n.getInt("p"),n.getInt("s"),n.getDouble("trim"));}catch(IllegalArgumentException ex){valid=false;}
+                        if(valid){data.updateTeslaStructure(d.id(),layout,TeslaStructure.footprint(level,pos,layout));d=grid.deviceSpec(d.id()).orElseThrow();}
+                    }
+                }
+            }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
                 if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();}

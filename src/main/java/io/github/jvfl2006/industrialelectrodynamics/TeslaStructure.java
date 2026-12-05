@@ -20,7 +20,7 @@ final class TeslaStructure {
   }
  }
  record Scan(Layout layout,String reason){}
- private static boolean role(Level l,BlockPos p,TeslaModuleBlock.Role role){return l.hasChunkAt(p)&&l.getBlockState(p).getBlock() instanceof TeslaModuleBlock b&&b.role==role;}
+ private static boolean role(Level l,BlockPos p,TeslaModuleBlock.Role role){var s=NativeLoadedWorld.state(l,p);return s!=null&&s.getBlock() instanceof TeslaModuleBlock b&&b.role==role;}
  static boolean valid(Level l,Layout a){
   if(!role(l,a.center(),TeslaModuleBlock.Role.BASE)||!role(l,a.top(),TeslaModuleBlock.Role.TOP))return false;
   for(int j=1;j<=a.secondary();j++)if(!role(l,a.center().above(j),TeslaModuleBlock.Role.SECONDARY))return false;
@@ -36,7 +36,7 @@ final class TeslaStructure {
  static BlockPos owner(Level l,BlockPos center){
   BlockPos best=null;int dBest=Integer.MAX_VALUE;boolean tied=false;
   for(var p:BlockPos.betweenClosed(center.offset(-RANGE,-VERTICAL,-RANGE),center.offset(RANGE,VERTICAL,RANGE))){
-   if(!within(center,p)||!l.hasChunkAt(p)||!(l.getBlockState(p).getBlock() instanceof TeslaBlock))continue;
+   if(!within(center,p))continue;var s=NativeLoadedWorld.state(l,p);if(s==null||!s.is(LabRegistry.TESLA.get()))continue;
    int d=distance(center,p);if(d<dBest){best=p.immutable();dBest=d;tied=false;}else if(d==dBest)tied=true;
   }
   return tied?null:best;
@@ -58,8 +58,16 @@ final class TeslaStructure {
   if(!controller.equals(owner(l,best.center())))return new Scan(null,"TESLA ALREADY CLAIMED / CONTROLLER TIE");
   return new Scan(best,"FORMED");
  }
+ static PersistentGridFootprint footprint(Level l,BlockPos master,Layout a){
+  var s=NativeLoadedWorld.state(l,master);if(s==null)throw new IllegalArgumentException("Tesla master unavailable");
+  var cells=new ArrayList<PersistentGridFootprint.Cell>();cells.add(PersistentGridFootprint.Cell.expected(master,s.getBlock(),s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
+  cells.add(PersistentGridFootprint.Cell.expected(a.center(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.BASE).get(),null,-1,-1));
+  for(var pos:a.primary())cells.add(PersistentGridFootprint.Cell.expected(pos,LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.PRIMARY).get(),null,-1,-1));
+  for(int j=1;j<=a.secondary();j++)cells.add(PersistentGridFootprint.Cell.expected(a.center().above(j),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.SECONDARY).get(),null,-1,-1));
+  cells.add(PersistentGridFootprint.Cell.expected(a.top(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.TOP).get(),null,-1,-1));return new PersistentGridFootprint(cells);
+ }
  private static void bands(Level l,BlockPos p,TeslaModuleBlock.Role role,int bands){
-  if(!role(l,p,role))return;var s=l.getBlockState(p);
+  if(!role(l,p,role))return;var s=NativeLoadedWorld.state(l,p);if(s==null)return;
   if(s.getValue(TeslaModuleBlock.BANDS)!=bands)l.setBlock(p,s.setValue(TeslaModuleBlock.BANDS,bands),3);
  }
  static void syncVisuals(Level l,Layout a,TeslaDesign d){

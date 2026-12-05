@@ -121,8 +121,8 @@ public final class LabRegistry {
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> PROTECTION_ENTITY=ENTITIES.register("protection_device",()->BlockEntityType.Builder.of(CabinetViewFactory::protectionEntity,PROTECTIONS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static final java.util.Map<CabinetLayout,RegistryObject<IndustrialCabinetSection>> CABINET_SECTIONS=new java.util.EnumMap<>(CabinetLayout.class);
     static {for(var k:CabinetLayout.values())CABINET_SECTIONS.put(k,BLOCKS.register(k.id+"_industrial_section",()->new IndustrialCabinetSection(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));}
-    public static final RegistryObject<TeslaBlock> TESLA=BLOCKS.register("tesla_controller",()->new TeslaBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
-    public static final RegistryObject<BlockEntityType<TeslaEntity>> TESLA_ENTITY=ENTITIES.register("tesla_controller",()->BlockEntityType.Builder.of(TeslaEntity::new,TESLA.get()).build(null));
+    public static final RegistryObject<IedDeviceBlock> TESLA=BLOCKS.register("tesla_controller",()->TeslaViewFactory.block(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TESLA_ENTITY=ENTITIES.register("tesla_controller",()->BlockEntityType.Builder.of(TeslaViewFactory::entity,TESLA.get()).build(null));
     static final java.util.Map<TeslaModuleBlock.Role,RegistryObject<TeslaModuleBlock>> TESLA_MODULES=new java.util.EnumMap<>(TeslaModuleBlock.Role.class);
     static {
       GRID_ITEMS.put("tesla_controller",ITEMS.register("tesla_controller",()->new BlockItem(TESLA.get(),new Item.Properties())));

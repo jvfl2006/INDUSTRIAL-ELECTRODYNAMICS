@@ -83,6 +83,36 @@ public final class NativeFreshAuthorityFixture {
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(modularPos.offset(x,y,0),false);
                 require(grid.deviceAt(modularPos.asLong()).isEmpty(),"modular removal left device");
                 LogUtils.getLogger().info("IED_NATIVE_MODULAR_PASS: core formed, invalidated and removed without replacing identity");
+                phase=13;return;
+            }
+            if(phase==13){
+                var pos=modularPos.offset(0,0,5);var center=pos.offset(3,0,0);
+                if(!level.hasChunkAt(pos)||!level.hasChunkAt(center.offset(1,0,1)))return;
+                require(level.setBlock(pos,LabRegistry.TESLA.get().defaultBlockState(),3),"native Tesla controller placement");
+                var layout=new TeslaStructure.Layout(center,1,1);
+                require(level.setBlock(center,LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.BASE).get().defaultBlockState(),3),"Tesla base");
+                for(var q:layout.primary())require(level.setBlock(q,LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.PRIMARY).get().defaultBlockState(),3),"Tesla primary");
+                require(level.setBlock(center.above(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.SECONDARY).get().defaultBlockState(),3),"Tesla secondary");
+                require(level.setBlock(layout.top(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.TOP).get().defaultBlockState(),3),"Tesla top");
+                phase=14;return;
+            }
+            if(phase==14){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                if(!grid.livePanel(id).getBoolean("formed"))return;
+                require(level.getBlockEntity(pos) instanceof NativeTeslaEntity,"Tesla legacy view");
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putBoolean("enabled",true);NativePanelDispatch.apply(level,view,config);
+                require(grid.livePanel(id).getBoolean("enabled"),"Tesla enable");
+                require(level.removeBlock(pos.offset(3,2,0),false),"Tesla top removal");
+                phase=15;return;
+            }
+            if(phase==15){
+                var pos=modularPos.offset(0,0,5);var center=pos.offset(3,0,0);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(!grid.livePanel(id).getBoolean("formed")&&!grid.livePanel(id).getBoolean("enabled"),"broken Tesla remained armed");
+                require(level.removeBlock(pos,false),"Tesla controller removal");
+                for(var q:new TeslaStructure.Layout(center,1,1).primary())level.removeBlock(q,false);
+                level.removeBlock(center,false);level.removeBlock(center.above(),false);
+                require(grid.deviceAt(pos.asLong()).isEmpty(),"Tesla graph removal");
+                LogUtils.getLogger().info("IED_NATIVE_TESLA_STRUCTURE_PASS: registered native controller, formation, enable, break and removal");
                 phase=1;return;
             }
             if(phase==1){
