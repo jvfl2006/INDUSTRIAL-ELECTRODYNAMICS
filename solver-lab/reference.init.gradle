@@ -1,0 +1,9 @@
+// Only the root JUnit classpath is extended. No lab class enters the game JAR.
+gradle.projectsEvaluated {
+    def p = gradle.rootProject
+    p.sourceSets.test.java.srcDir(p.file('solver-lab/src/main/java'))
+    p.sourceSets.test.java.srcDir(p.file('solver-lab/src/referenceTest/java'))
+    p.tasks.named('test', Test).configure {
+        testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+    }
+}
