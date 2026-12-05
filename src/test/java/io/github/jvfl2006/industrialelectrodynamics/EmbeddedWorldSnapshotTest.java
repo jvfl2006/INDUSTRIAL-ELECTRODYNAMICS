@@ -43,4 +43,25 @@ class EmbeddedWorldSnapshotTest {
             new EmbeddedWorldSnapshot.Part(id(12),ep(A,99),ep(B,1),1,true))));
         assertThrows(IllegalArgumentException.class,()->EmbeddedWorldSnapshot.build(A,List.of(s,r),List.of()));
     }
+    @Test void preflightChecksAllSavedPartsIncludingDisconnectedNetworks(){
+        var s=source();var r=resistor();
+        var bad=new EmbeddedWorldSnapshot.Part(id(99),ep(C,0),null,Double.NaN,false);
+        var audit=EmbeddedTopologyAudit.inspect(List.of(s,r),List.of(part(11,0),bad,part(11,1)));
+        assertEquals(2,audit.devices());assertEquals(3,audit.cables());assertEquals(1,audit.resident());
+        assertTrue(audit.problems()>=5);
+        assertTrue(audit.details().stream().anyMatch(v->v.contains("duplicate cable")));
+        assertTrue(audit.details().stream().anyMatch(v->v.contains("unresolved terminal")));
+        assertTrue(audit.details().stream().anyMatch(v->v.contains("external/unknown endpoint")));
+        assertTrue(audit.summary().contains("ownership unchanged"));
+    }
+    @Test void preflightDoesNotMutateCheckpointAndRejectsDuplicateIdentity(){
+        var s=source();var before=s.state();
+        var duplicate=new EmbeddedWorldSnapshot.Entry(s.token(),C,s.type(),s.state(),false,false);
+        var audit=EmbeddedTopologyAudit.inspect(List.of(s,duplicate),List.of());
+        assertEquals(2,audit.problems());
+        assertEquals(before,s.state());
+        var clean=EmbeddedTopologyAudit.inspect(List.of(s,resistor()),List.of());
+        assertEquals(0,clean.problems());
+        assertTrue(clean.summary().contains("not an activation authorization"));
+    }
 }
