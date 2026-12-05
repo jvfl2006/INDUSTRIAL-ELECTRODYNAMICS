@@ -281,8 +281,8 @@ public final class NativeFreshAuthorityFixture {
                 int consumed=0;
                 for(int i=0;i<2;i++){
                     for(var pos:java.util.List.of(a,b)){
-                        var state=level.getBlockState(pos);var terminal=((IedTerminalProvider)state.getBlock()).nativeTerminal(state,i);
-                        var point=terminal.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());
+                        var state=level.getBlockState(pos);var hitTerminal=((IedTerminalProvider)state.getBlock()).nativeTerminal(state,i);
+                        var point=hitTerminal.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());
                         actor.setPos(point.x,point.y,point.z+1);
                         var context=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(point,net.minecraft.core.Direction.UP,pos,false));
                         require(spool.onItemUseFirst(stack,context).consumesAction(),"native spool use");
