@@ -15,7 +15,8 @@ final class RuntimeTelemetry {
     private RuntimeTelemetry(){}
     private static final int CAP=128;
     private static final Map<ServerLevel,Journal> JOURNALS=new WeakHashMap<>();
-    private static final Map<ServerPlayer,InstrumentReading> METERS=new WeakHashMap<>();
+    private record Published(InstrumentReading reading,UUID instrument,String dimension){}
+    private static final Map<ServerPlayer,Published> METERS=new WeakHashMap<>();
     private static final class Journal {
         final ArrayDeque<ElectricalEvent> events=new ArrayDeque<>();
         long discarded;
@@ -33,11 +34,13 @@ final class RuntimeTelemetry {
     }
     private static OptionalDouble finite(double n){return Double.isFinite(n)?OptionalDouble.of(n):OptionalDouble.empty();}
     static void arc(ServerLevel level,EventKind kind,Vec3 pos,double joules,boolean rf){
+        if(!level.getServer().isSameThread())return;
         var j=JOURNALS.get(level);if(j==null)return;
         j.add(new ElectricalEvent(level.getGameTime(),kind,pos.x,pos.y,pos.z,Optional.empty(),finite(joules),
             OptionalDouble.empty(),OptionalDouble.empty(),rf));
     }
     static void exposure(ServerLevel level,EventKind kind,LivingEntity entity,double j,double body,double damage,boolean rf){
+        if(!level.getServer().isSameThread())return;
         var log=JOURNALS.get(level);if(log==null)return;
         log.add(new ElectricalEvent(level.getGameTime(),kind,entity.getX(),entity.getY(),entity.getZ(),Optional.of(entity.getUUID()),
             finite(j),finite(body),finite(damage),rf));
@@ -50,15 +53,18 @@ final class RuntimeTelemetry {
         return new InstrumentReading(tick,slot,out.getString("mode"),out.getString("status"),value.isPresent(),value,metrics);
     }
     static void meter(ServerPlayer player,int slot,CompoundTag out){
-        METERS.put(player,instrumentReading(player.level().getGameTime(),slot,out));
+        if(!out.hasUUID("instrument"))return;
+        METERS.put(player,new Published(instrumentReading(player.level().getGameTime(),slot,out),out.getUUID("instrument"),player.level().dimension().location().toString()));
     }
     static void clearMeter(ServerPlayer player){METERS.remove(player);}
     static Optional<InstrumentReading> meter(ServerLevel level,UUID id){
         var p=level.getServer().getPlayerList().getPlayer(id);
         if(p==null||p.serverLevel()!=level||!p.isAlive()||p.isSpectator())return Optional.empty();
-        var m=METERS.get(p);if(m==null||level.getGameTime()-m.gameTick()>40)return Optional.empty();
+        var publication=METERS.get(p);if(publication==null||!publication.dimension().equals(level.dimension().location().toString()))return Optional.empty();
+        var m=publication.reading();long age=level.getGameTime()-m.gameTick();if(age<0||age>40)return Optional.empty();
         var stack=p.getInventory().getItem(m.slot());
         if(!(stack.getItem() instanceof DM300Item))return Optional.empty();
+        var tag=DM300Item.data(stack);if(!tag.hasUUID("instrument")||!publication.instrument().equals(tag.getUUID("instrument")))return Optional.empty();
         var held=p.getMainHandItem().getItem() instanceof DM300Item?p.getMainHandItem():p.getOffhandItem();
         return held==stack?Optional.of(m):Optional.empty();
     }
