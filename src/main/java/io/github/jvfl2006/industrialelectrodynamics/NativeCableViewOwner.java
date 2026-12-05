@@ -31,14 +31,26 @@ final class NativeCableViewOwner {
         return spec.get().a().equals(ta)&&spec.get().b().equals(tb);
     }
     void install(NativeCableViewState view){
-        check();
+        install(view,()->true);
+    }
+    /** Publish the resident view before committing the graph checkpoint. On rejection,
+     * remove the provisional edge and invalidate any lease obtained by the publisher. */
+    boolean install(NativeCableViewState view,java.util.function.BooleanSupplier publish){
+        check();Objects.requireNonNull(publish);
         var g=grid();var old=view.installation();
         var a=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.a().pos().asLong()).orElseThrow(),old.a().terminal());
         var b=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.b().pos().asLong()).orElseThrow(),old.b().terminal());
         for(var c:g.incidentCables(a.device()))if(c.a().equals(a)&&c.b().equals(b)||c.a().equals(b)&&c.b().equals(a))throw new IllegalArgumentException("duplicate physical path");
         data.connectPhysical(new EmbeddedPermanentGrid.Cable(view.id(),a,b,view.physical().resistance()),view.physical());
-        try{data.attachInstallation(view);}catch(RuntimeException ex){data.disconnectPhysical(view.id());throw ex;}
-        changed.run();
+        boolean accepted=false;
+        try{
+            data.attachInstallation(view);
+            accepted=publish.getAsBoolean();
+        }finally{
+            if(!accepted){leases.remove(view.id());data.disconnectPhysical(view.id());}
+        }
+        if(accepted)changed.run();
+        return accepted;
     }
     Lease attach(NativeCableViewState view){
         check();

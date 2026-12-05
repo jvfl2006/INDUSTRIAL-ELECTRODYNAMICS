@@ -89,6 +89,18 @@ class NativeCableViewTest {
         var wrong=state.installation().write();wrong.getCompound("A").putLong("Pos",BlockPos.ZERO.asLong());
         assertNull(EmbeddedWorldSnapshot.withInstallation(part,wrong).installation());
     }
+    @Test void rejectedPublicationRollsBackEdgeAndLeaseWithoutCheckpoint(){
+        try(var data=fixture()){
+            var changes=new java.util.concurrent.atomic.AtomicInteger();var owner=new NativeCableViewOwner(data,changes::incrementAndGet);
+            var state=install(10,CableProfile.IED_COPPER_70);var stale=new NativeCableViewOwner.Lease[1];
+            assertFalse(owner.install(state,()->{stale[0]=owner.attach(state);return false;}));
+            assertFalse(owner.owns(stale[0]));assertTrue(data.grid().cableSpec(id(10)).isEmpty());assertEquals(0,changes.get());
+            assertThrows(IllegalStateException.class,()->owner.install(state,()->{throw new IllegalStateException("spawn exception");}));
+            assertTrue(data.grid().cableSpec(id(10)).isEmpty());assertEquals(0,changes.get());
+            assertTrue(owner.install(state,()->true));assertEquals(1,changes.get());assertTrue(data.grid().cableView(id(10)).isPresent());
+            assertFalse(owner.destroy(stale[0]));
+        }
+    }
     @Test void retiredOwnerCannotDeleteOrReattachAView(){
         try(var data=fixture()){
             var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_70);owner.install(state);var lease=owner.attach(state);

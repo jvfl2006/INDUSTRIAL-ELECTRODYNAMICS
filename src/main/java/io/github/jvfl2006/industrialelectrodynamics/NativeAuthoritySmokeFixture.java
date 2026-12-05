@@ -22,6 +22,7 @@ public final class NativeAuthoritySmokeFixture {
     private static BlockPos a,b;
     private static long frozenSamples;
     private static int nativeTicks;
+    private static boolean replacedCable;
     private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(!ENABLED||ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||!permitted(l)||phase>=7)return;
@@ -88,6 +89,17 @@ public final class NativeAuthoritySmokeFixture {
                 require(NativeAuthorityRuntime.suppressed(l),"durable authority fence absent");
                 for(var id:data.grid().physicalCableIds())require(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached(),"native cable entity conversion failed "+id);
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
+                if(!replacedCable){
+                    var grid=data.grid();var oldId=grid.physicalCableIds().get(0);
+                    var old=grid.cableView(oldId).orElseThrow();var install=old.installation();
+                    var replacement=NativeCableInstallation.create(java.util.UUID.randomUUID(),install.a(),install.b(),install.pointA(),install.pointB(),NativeCableMaterial.fromItem(install.item()),install.color());
+                    l.getEntity(oldId).discard();
+                    require(grid.cableSpec(oldId).isEmpty(),"removed native cable still in graph");
+                    require(NativeAuthorityRuntime.installNativeCable(l,replacement),"native installation transaction failed");
+                    require(grid.status().cables()==2&&l.getEntity(replacement.id()) instanceof NativeHangingCableEntity newCable&&newCable.attached(),"replacement graph/view mismatch");
+                    replacedCable=true;
+                    LogUtils.getLogger().info("IED_NATIVE_INSTALL_PASS: native graph/entity replacement without legacy placement");
+                }
                 if(data.totalTicks()>=5){
                     require(!data.initial().equals(data.checkpoint()),"durable state did not advance");
                     LogUtils.getLogger().info("IED_AUTHORITY_COMMIT_PASS: native cable UUIDs retained; durable marker and graph saved after "+data.totalTicks()+" exclusive native ticks");

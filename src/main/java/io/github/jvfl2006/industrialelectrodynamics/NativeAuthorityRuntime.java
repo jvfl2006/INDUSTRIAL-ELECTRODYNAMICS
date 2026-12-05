@@ -157,6 +157,27 @@ public final class NativeAuthorityRuntime {
         var data=committed.get(level);if(data==null||!data.healthy())return;
         try{entity.attach(data.cableOwner());}catch(RuntimeException ex){data.fail("native cable view identity: "+ex.getMessage());}
     }
+    /** Server-thread installation boundary for a committed native graph. The caller
+     * must validate player permission, inventory and terminal geometry before use.
+     * No legacy cable factory or legacy network mutation is involved. */
+    static boolean installNativeCable(ServerLevel level,NativeCableViewState state){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.healthy())return false;
+        var owner=data.cableOwner();
+        if(level.getEntity(state.id())!=null)return false;
+        var entity=NativeHangingCableEntity.create(level,state);
+        boolean installed=false;
+        try{
+            installed=owner.install(state,()->{
+                if(!level.tryAddFreshEntityWithPassengers(entity))return false;
+                entity.attach(owner);return entity.attached();
+            });
+            if(installed&&data.healthy())publishNativeGeometry(level,data);
+            return installed&&data.healthy();
+        }finally{
+            if(!installed&&!entity.isRemoved())entity.discard();
+        }
+    }
     private static void publishNativeGeometry(ServerLevel level,NativeAuthoritySavedData data){
         var previous=published.computeIfAbsent(level,k->new HashSet<>());var next=new HashSet<UUID>();
         var grid=data.grid();if(grid!=null)for(var id:grid.physicalCableIds()){
