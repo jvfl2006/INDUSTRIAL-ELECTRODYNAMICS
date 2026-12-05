@@ -13,9 +13,13 @@ class LeadChargerModelTest {
         m.finish(dt,true,24,0,0,0);
         var p=m.prepare(dt);assertTrue(p.inputAmps()>0);assertEquals(0,p.limit());
         m.finish(dt,true,24,10,0,0);
-        double stored=m.panelData().getDouble("storedJ");assertEquals(24*10*dt*.92,stored,1e-9);
+        double stored=m.panelData().getDouble("storedJ");assertEquals(24*10*dt,stored,1e-9); // efficiency is charged on export, not buffer input
         var next=m.prepare(dt);assertTrue(next.limit()>0);
+        double outputJ=12*Math.min(next.limit(),1)*dt;
         m.finish(dt,true,24,10,12,-Math.min(next.limit(),1));
+        var panel=m.panelData();
+        assertEquals(stored+24*10*dt-outputJ/.92,panel.getDouble("storedJ"),1e-9);
+        assertEquals(outputJ*(1/.92-1),panel.getDouble("lossJ"),1e-9);
         var data=new CompoundTag();m.writeState(data);
         var restored=new LeadChargerModel();restored.readState(data);
         var round=new CompoundTag();restored.writeState(round);assertEquals(data,round);
