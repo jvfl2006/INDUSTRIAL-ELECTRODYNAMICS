@@ -12,17 +12,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-public class LabDeviceBlock extends IedHorizontalElectricBlock implements IBE<LabDeviceEntity> {
+public class LabDeviceBlock extends IedHorizontalElectricBlock implements IBE<IedDeviceBlockEntity> {
     public final LabKind kind;
     public LabDeviceBlock(BlockBehaviour.Properties properties, LabKind kind) { super(properties); this.kind=kind; }
-    public void initializeTerminals() {
-        var a=new IedTerminalBox(Component.literal("A / +"),10,12,6,14,16,10).withColor(0xff4444);
-        var b=new IedTerminalBox(Component.literal("B / -"),2,12,6,6,16,10).withColor(0x4444ff);
-        setTerminalCollection(horizontalNorthTerminals(this,new IedTerminalBox[]{a,b},
-                Shapes.or(box(1,0,1,15,12,15),box(10,12,6,14,16,10),box(2,12,6,6,16,10))));
-    }
-    @Override public Class<LabDeviceEntity> getBlockEntityClass(){return LabDeviceEntity.class;}
-    @Override public BlockEntityType<? extends LabDeviceEntity> getBlockEntityType(){return LabRegistry.DEVICE_ENTITY.get();}
+    public void initializeTerminals(){LabDeviceGeometry.initialize(this);}
+    @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
+    @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.DEVICE_ENTITY.get();}
     @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
         if(!player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
         if(!level.isClientSide && player instanceof ServerPlayer sp) LabNetwork.open(sp,pos);

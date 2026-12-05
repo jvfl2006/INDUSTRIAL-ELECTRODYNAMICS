@@ -108,7 +108,8 @@ public final class NativeFreshAuthorityFixture {
                 require(owner.retiredMasters().isEmpty(),"loaded multiblock should not create remote retirement marker");
                 require(level.getBlockState(a).getBlock() instanceof NativeProgrammableSourceBlock&&level.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"fresh source still using transitional superclass");
                 var source=(NativeProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));
-                ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
+                require(level.getBlockEntity(b) instanceof NativeLabDeviceEntity&&level.getBlockState(b).getBlock() instanceof NativeLabDeviceBlock,"native resistor still uses legacy inheritance");
+                ((NativeLabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
                 require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==24,"fresh source projection stale");
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
                 for(int i=0;i<2;i++){
@@ -197,7 +198,7 @@ public final class NativeFreshAuthorityFixture {
                 LogUtils.getLogger().info("IED_NATIVE_REMOTE_MASTER_PASS: real chunk unload, remote section destruction, deferred master teardown without force-loading");
                 // Save a functioning native-source circuit so restart checks both
                 // the stable view identity and continued electrical evolution.
-                ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,20);
+                ((NativeLabDeviceEntity)level.getBlockEntity(b)).configure(0,20);
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
                 for(int i=0;i<2;i++){
                     var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(b,i));

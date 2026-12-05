@@ -11,6 +11,7 @@ final class LargeEquipmentAssembly {
  private LargeEquipmentAssembly(){}
  static LargeEquipmentLayout layout(BlockState s){
   if(!s.hasProperty(LARGE)||!s.getValue(LARGE))return null;
+  if(s.getBlock() instanceof NativeLabDeviceBlock b)return LargeEquipmentLayout.of(b.kind.id);
   if(s.getBlock() instanceof GridBlock g)return LargeEquipmentLayout.of(g.kind);
   if(s.getBlock() instanceof BatteryCaseBlock b)return LargeEquipmentLayout.of(b.kind.id);
   if(s.getBlock() instanceof ResistorBlock r)return LargeEquipmentLayout.of(r.kind.id);

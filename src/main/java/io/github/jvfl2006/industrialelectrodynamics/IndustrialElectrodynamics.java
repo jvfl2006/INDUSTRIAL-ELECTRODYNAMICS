@@ -35,7 +35,7 @@ public final class IndustrialElectrodynamics {
             if(net.minecraftforge.fml.ModList.get().isLoaded("powergrid"))LegacyAuthorityBridge.install();
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             SourceBlockGeometry.initialize(LabRegistry.SOURCE.get());LeadChargerGeometry.initialize(LabRegistry.LEAD_CHARGER.get());LabRegistry.TESLA.get().initializeTerminals();
-            LabRegistry.DEVICES.values().forEach(b -> b.get().initializeTerminals());
+            LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
             LabRegistry.TRANSFORMER.get().initializeTerminals();
             LabRegistry.CONTROLLER.get().initializeTerminals();
             LabRegistry.GRID.values().forEach(b -> b.get().initializeTerminals());

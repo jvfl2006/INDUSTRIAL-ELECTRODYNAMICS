@@ -63,11 +63,12 @@ public final class MechanicalRenderers{
  private static void lamp(PoseStack p,MultiBufferSource b,int l,int o,boolean on,double x,double y,double z,double w,double h,double d){
    cube(p,b,on?0xF000F0:l,o,on?"led":"red",x,y,z,x+w,y+h,z+d);
  }
- private static final class ResistorRenderer implements BlockEntityRenderer<LabDeviceEntity>{
-   @Override public void render(LabDeviceEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
-      var s=e.getBlockState();if(!(s.getBlock() instanceof ResistorBlock)||!s.getValue(ResistorBlock.HOT)||!s.getValue(LargeEquipmentAssembly.LARGE))return;
+ private static final class ResistorRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
+      var s=e.getBlockState();if(!s.hasProperty(ResistorVisualProperties.HOT)||!s.getValue(ResistorVisualProperties.HOT)||!s.getValue(LargeEquipmentAssembly.LARGE))return;
+      var kind=LabKind.valueOf(e.nativeDeviceType());
       ps.pushPose();orient(ps,s);
-      for(var b:ResistorGlow.boxes(e.deviceKind()))cube(ps,buffers,0xF000F0,overlay,"amber",b[0]-.015,b[1]-.015,b[2]-.015,b[3]+.015,b[4]+.015,b[5]+.015);
+      for(var b:ResistorGlow.boxes(kind))cube(ps,buffers,0xF000F0,overlay,"amber",b[0]-.015,b[1]-.015,b[2]-.015,b[3]+.015,b[4]+.015,b[5]+.015);
       ps.popPose();
    }
  }

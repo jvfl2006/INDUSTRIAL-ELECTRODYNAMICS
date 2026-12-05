@@ -26,16 +26,16 @@ public final class LabRegistry {
     public static final RegistryObject<IedDeviceBlock> LEAD_CHARGER=BLOCKS.register("lead_acid_charger",()->LeadChargerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
     public static final RegistryObject<Item> LEAD_CHARGER_ITEM=ITEMS.register("lead_acid_charger",()->new BlockItem(LEAD_CHARGER.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> LEAD_CHARGER_ENTITY=ENTITIES.register("lead_acid_charger",()->BlockEntityType.Builder.of(LeadChargerViewFactory::entity,LEAD_CHARGER.get()).build(null));
-    public static final java.util.Map<LabKind, RegistryObject<LabDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
+    public static final java.util.Map<LabKind, RegistryObject<IedDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {
         for (LabKind kind : LabKind.values()) {
-            DEVICES.put(kind, BLOCKS.register(kind.id, () -> kind.resistive()?new ResistorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion().lightLevel(s->s.getValue(ResistorBlock.HOT)?7:0),kind):kind.leadBattery()?new BatteryCaseBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),kind):new LabDeviceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion(), kind)));
+            DEVICES.put(kind, BLOCKS.register(kind.id, () -> LabDeviceViewFactory.block(kind)));
             DEVICE_ITEMS.put(kind, ITEMS.register(kind.id, () -> new BlockItem(DEVICES.get(kind).get(), kind.leadBattery()?new Item.Properties().stacksTo(1):new Item.Properties())));
         }
     }
-    public static final RegistryObject<BlockEntityType<LabDeviceEntity>> DEVICE_ENTITY = ENTITIES.register("laboratory_device",
-            () -> BlockEntityType.Builder.of(LabDeviceEntity::new, DEVICES.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> DEVICE_ENTITY = ENTITIES.register("laboratory_device",
+            () -> BlockEntityType.Builder.of(LabDeviceViewFactory::entity, DEVICES.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<TransformerBlock> TRANSFORMER = BLOCKS.register("transformer_compact",
             () -> new TransformerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(), false));
     public static final RegistryObject<TransformerBlock> CONTROLLER = BLOCKS.register("transformer_controller",

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.shapes.*;
 import net.minecraft.world.InteractionResult;
 public final class ResistorBlock extends LabDeviceBlock {
- static final BooleanProperty HOT=BooleanProperty.create("hot"), FAILED=BooleanProperty.create("failed");
+ static final BooleanProperty HOT=ResistorVisualProperties.HOT, FAILED=ResistorVisualProperties.FAILED;
  public ResistorBlock(BlockBehaviour.Properties p,LabKind k){
   super(p,k);registerDefaultState(defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,false).setValue(HOT,false).setValue(FAILED,false));
  }

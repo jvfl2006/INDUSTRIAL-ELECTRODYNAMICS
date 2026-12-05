@@ -58,7 +58,7 @@ public final class LabNetwork {
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p,BlockEntity be){
-        if((be instanceof IedDeviceBlockEntity view&&"lead_charger".equals(view.nativeDeviceType()))||(be instanceof LabDeviceEntity d&&d.deviceKind().leadBattery()))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
+        if(be instanceof IedDeviceBlockEntity view&&("lead_charger".equals(view.nativeDeviceType())||view.nativeDeviceType()!=null&&view.nativeDeviceType().startsWith("LEAD_")))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         return p.isCreative()&&p.hasPermissions(2);
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
