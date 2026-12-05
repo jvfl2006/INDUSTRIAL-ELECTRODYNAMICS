@@ -23,6 +23,8 @@ public final class NativeAuthoritySmokeFixture {
     private static long frozenSamples;
     private static int nativeTicks;
     private static boolean replacedCable;
+    private static java.util.UUID routedId;
+    private static java.util.List<net.minecraft.world.phys.Vec3> routedPath;
     private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(!ENABLED||ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||!permitted(l)||phase>=7)return;
@@ -48,8 +50,27 @@ public final class NativeAuthoritySmokeFixture {
                 for(int i=0;i<2;i++){
                     var from=new BlockWireEndpoint(a,i);var to=new BlockWireEndpoint(b,i);
                     require(from.isValid(l)&&to.isValid(l),"fixture terminals not initialized");
-                    var cable=IedHangingCableEntity.create(l,from,to,new ItemStack(LabRegistry.GRID_ITEMS.get("ied_copper_16_insulated").get(),2));
-                    require(l.tryAddFreshEntityWithPassengers(cable),"fixture cable spawn");
+                    var item=LabRegistry.GRID_ITEMS.get("ied_copper_16_insulated").get();
+                    if(i==0){
+                        var cable=IedHangingCableEntity.create(l,from,to,new ItemStack(item,2));
+                        require(l.tryAddFreshEntityWithPassengers(cable),"fixture cable spawn");
+                    }else{
+                        var start=org.patryk3211.powergrid.utility.BlockTrace.alignPosition(from.getExactPosition(l));
+                        var end=org.patryk3211.powergrid.utility.BlockTrace.alignPosition(to.getExactPosition(l));
+                        var d=end.subtract(start);
+                        var parts=new java.util.ArrayList<org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point>();
+                        parts.add(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.y(1));
+                        if(d.x!=0)parts.add(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.x((float)d.x));
+                        if(d.z!=0)parts.add(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.z((float)d.z));
+                        if(d.y!=1)parts.add(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.y((float)(d.y-1)));
+                        double length=parts.stream().mapToDouble(p->p.length()).sum();
+                        var wire=org.patryk3211.powergrid.electricity.wire.BlockWireEntity.create(l,from,new ItemStack(item,Math.max(1,(int)Math.ceil(length*.5))),parts);
+                        wire.setEndpoint2(to);
+                        require(l.tryAddFreshEntityWithPassengers(wire),"fixture routed cable spawn");
+                        var visual=LegacyRoutedGeometry.capture(wire);
+                        require(visual!=null&&visual.routed(),"legacy route capture");
+                        routedId=wire.getUUID();routedPath=visual.route();
+                    }
                 }
                 phase=2;age=0;return;
             }
@@ -93,7 +114,12 @@ public final class NativeAuthoritySmokeFixture {
                 for(var id:data.grid().physicalCableIds())require(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached(),"native cable entity conversion failed "+id);
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
                 if(!replacedCable){
-                    var grid=data.grid();var oldId=grid.physicalCableIds().get(0);
+                    var grid=data.grid();
+                    var route=grid.cableView(routedId).orElseThrow();
+                    require(route.visual().route().equals(routedPath),"legacy routed path not retained");
+                    require(Math.abs(route.physical().thermal().length()-java.util.stream.IntStream.range(1,routedPath.size()).mapToDouble(i->routedPath.get(i).distanceTo(routedPath.get(i-1))).sum())<1e-6,"routed length changed");
+                    LogUtils.getLogger().info("IED_NATIVE_ROUTED_MIGRATION_PASS: original routed UUID and exact path retained");
+                    var oldId=grid.physicalCableIds().stream().filter(id->!id.equals(routedId)).findFirst().orElseThrow();
                     var old=grid.cableView(oldId).orElseThrow();var install=old.installation();
                     var first=NativeCablePlacement.select(l,install.a());var second=NativeCablePlacement.select(l,install.b());
                     require(first.equals(NativeCablePlacement.Selection.read(first.write())),"native selection codec mismatch");
@@ -190,6 +216,7 @@ public final class NativeAuthoritySmokeFixture {
             }
         }
         for(var d:grid.deviceSpecs())if(d.type().equals("RESISTOR_BENCH"))require(grid.deviceState(d.id()).getCompound("IEDDevice").getDouble("resistance")==20,"native restart lost resistor settings");
+        require(grid.physicalCableIds().stream().anyMatch(id->grid.cableView(id).orElseThrow().visual().routed()),"restart lost routed cable path");
         LogUtils.getLogger().info("IED_AUTHORITY_RESTART_PASS: native cable leases restored; generation="+data.generation()+" restoredTicks="+data.restoredTicks()+" total="+data.totalTicks());
         phase=7;l.getDataStorage().save();l.getServer().halt(false);
     }
