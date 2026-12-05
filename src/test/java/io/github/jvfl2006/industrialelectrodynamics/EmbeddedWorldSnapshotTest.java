@@ -64,4 +64,28 @@ class EmbeddedWorldSnapshotTest {
         assertEquals(0,clean.problems());
         assertTrue(clean.summary().contains("not an activation authorization"));
     }
+    @Test void fullMigrationIncludesIsolatedDevicesAndRejectsIncompleteParts(){
+        var s=source();var r=resistor();
+        var isolated=new EmbeddedWorldSnapshot.Entry(id(3),C,r.type(),r.state(),true,false);
+        var profile=io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED;
+        var heat=new io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State(
+            profile,1750,20,profile.thermalCapacity(1750),1,20,175,0,2,false,false);
+        var parts=List.of(new EmbeddedWorldSnapshot.Part(id(11),ep(A,0),ep(B,0),.25,true,heat),
+            new EmbeddedWorldSnapshot.Part(id(12),ep(A,1),ep(B,1),.25,true,heat));
+        try(var capture=EmbeddedWorldSnapshot.buildAll(List.of(s,r,isolated),parts)){
+            assertEquals(3,capture.grid().status().devices());
+            assertEquals(2,capture.grid().status().cables());
+            assertEquals(2,capture.grid().status().islands());
+            assertEquals(0,capture.grid().status().solvedTicks());
+            var saved=capture.grid().save();
+            var checkpoint=new EmbeddedMigrationCheckpoint();
+            checkpoint.replace(saved);
+            var before=checkpoint.save(new CompoundTag());
+            var bad=saved.copy();bad.putInt("Schema",999);
+            assertThrows(IllegalArgumentException.class,()->checkpoint.replace(bad));
+            assertEquals(before,checkpoint.save(new CompoundTag()));
+            assertEquals(before,EmbeddedMigrationCheckpoint.load(before).save(new CompoundTag()));
+        }
+        assertThrows(IllegalArgumentException.class,()->EmbeddedWorldSnapshot.buildAll(List.of(s,r,isolated),List.of(part(11,0))));
+    }
 }
