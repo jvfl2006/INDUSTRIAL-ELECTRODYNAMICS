@@ -1,0 +1,27 @@
+plugins { id 'java-library' }
+group = 'io.github.jvfl2006.industrialelectrodynamics'
+version = '129.7-experimental'
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+repositories { mavenCentral() }
+dependencies {
+    // Exact EJML revision declared by the upstream v0.6.2 build.
+    implementation 'org.ejml:ejml-core:0.44.0'
+    implementation 'org.ejml:ejml-ddense:0.44.0'
+    implementation 'org.ejml:ejml-dsparse:0.44.0'
+    api 'org.slf4j:slf4j-api:2.0.16'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+}
+tasks.named('jar', Jar) {
+    from('LICENSE') { into 'META-INF/licenses/PowerGrid' }
+    from('NOTICE') { into 'META-INF/licenses/PowerGrid' }
+    from('upstream.json') { into 'META-INF/licenses/PowerGrid' }
+    manifest { attributes('Implementation-Title': 'IED isolated Java MNA laboratory', 'Implementation-Version': project.version) }
+}
