@@ -8,3 +8,6 @@
 7. Lead-acid first complete chemistry before adding others; large industrial battery sizes; practical UI and measurement without unnecessary wear.
 8. Physical consequences universal, not Tesla-only; floating single wire not automatically a shock.
 9. Documentation is durable project memory; record uncertainties, failed tests and rationale, not just successes.
+
+### Consolidated migration execution
+Group by shared dependency boundaries and equipment families, with a single comparative regression checkpoint per coherent batch. User requests no early no-PG boot; retain mandatory dependency until the documented preflight gate. Track implementation, executed tests and actual gameplay separately. See MIGRATION_EXECUTION_PLAN.md; do not treat direct-reference count as functional completion.

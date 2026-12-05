@@ -2,6 +2,8 @@
 This does not establish gameplay/electrical parity. Intentional asset or registry
 changes must update the recorded baseline exceptions, not silently skip checks."""
 import argparse
+import json
+from collections import Counter
 import pathlib
 import subprocess
 import zipfile
@@ -28,6 +30,25 @@ with zipfile.ZipFile(args.jar) as jar:
     print(f"IED classes with direct PG bytecode references: {len(legacy)}/{len(classes)}")
     for name in legacy:
         print("PG reference:", name)
+    # Track shared migration workstreams, not misleading percentages of features.
+    plan = json.loads((ROOT / "docs/project/PG_DEPENDENCY_INVENTORY.json").read_text())
+    groups = {}
+    for batch in plan["batches"]:
+        for root in batch["roots"]:
+            assert root not in groups, f"duplicate migration root: {root}"
+            groups[root] = batch["id"]
+    def source_root(name):
+        return name[len(PKG):-len(".class")].split("$", 1)[0]
+    counts = Counter(groups.get(source_root(name), "UNCLASSIFIED") for name in legacy)
+    for batch in plan["batches"]:
+        print(f'Migration batch {batch["id"]}: {counts[batch["id"]]} direct references '
+              f'(snapshot: {len(batch["baseline_classes"])}) — {batch["title"]}')
+    print(f'Unclassified PG references: {counts["UNCLASSIFIED"]}')
+    for name in legacy:
+        if source_root(name) not in groups:
+            print("UNCLASSIFIED PG reference:", name)
+    # Report new dependencies explicitly; do not weaken the existing strict no-PG gate.
+    assert sum(counts.values()) == len(legacy)
     metadata = jar.read("META-INF/mods.toml").decode()
     if args.require_no_pg:
         assert not legacy, "remaining direct PG class references"

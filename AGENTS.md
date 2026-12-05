@@ -9,3 +9,4 @@ Read docs/project/HANDOVER.md first, then all docs/project records and relevant 
 - Update HANDOVER, MIGRATION_STATUS, TEST_HISTORY, BACKLOG and DECISIONS as applicable with every build. Record exact commit, test commands/results, blockers and intentional behavior changes.
 - User-facing help and interfaces should support pt-BR and en-US. Keep realistic physics accessible, avoid needless gameplay bureaucracy.
 - Laboratory is not a required deliverable. HBM is outside initial scope. Do not add new features during ownership migration unless necessary.
+- Follow docs/project/MIGRATION_EXECUTION_PLAN.md for grouped migration and exit gates; consult PG_DEPENDENCY_INVENTORY.json. Keep PG installed until static and behavioral preflight gates are met. No no-PG startup before then. Do not claim complete independence from partial layer checks.

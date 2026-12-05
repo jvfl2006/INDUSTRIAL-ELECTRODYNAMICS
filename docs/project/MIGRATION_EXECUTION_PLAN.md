@@ -1,0 +1,30 @@
+# Consolidated migration execution plan — Build 130
+Decision: migrate by shared dependency, not one equipment at a time. Keep the legacy baseline, assets, IDs and experimental branches. Power Grid stays installed and mandatory until the preflight gate is satisfied. No experimental startup without PG before that gate; no claims of certainty before runtime testing.
+
+## Verified starting point
+Functional revision 5d1440088ddb250c9e67d1a35d88cd627228a79f: [comparative CI 47561180800](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47561180800), 369 passed, 0 failed/skipped, all 247 original 129.3 tests retained, 122 added. The previous native authority/cable server smoke [47560994497](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47560994497) passed startup and restart with PG installed. Documentation head [47561224217](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47561224217) also passed.
+The complete 144/706 class-file audit is recorded in PG_DEPENDENCY_INVENTORY.json, grouped into 86 source-root names (outer and nested class files combined). This is a direct bytecode marker inventory, not a complete dependency graph or proof of functional independence. Resource IDs, reflective references, mixin targets, metadata and transitive linkage must be audited separately.
+
+| Batch | Workstream | Source roots | Direct class refs |
+|---|---|---:|---:|
+| A | Shared equipment lifecycle, registration and authority boundary | 21 | 28 |
+| B | Equipment families, controls and readback | 32 | 72 |
+| C | Cable items, physical ownership and geometry | 13 | 13 |
+| D | World effects, earth and instrumentation | 20 | 31 |
+| Total | | 86 | 144 |
+
+## Execution order and exit gates
+A — Shared equipment boundary first. Trace IedElectricBlock/Entity/Behaviour and registry, separate native terminal resolution, lifecycle, storage, validated device commands/readback and network sync from the compatibility adapter. One owner per dimension; explicit device create/destroy vs chunk load/unload, UUID+generation validation. Preserve original registry IDs, menus, save schemas and placement geometry. Legacy import must remain isolated. Gate: native block/device lifecycle and mutation checkpoint regression, no duplicate solver ticks, controlled Forge world/restart.
+B — Migrate whole equipment families over A: sources/passives/meters, transformers/converters/three-phase, protections/grid switches, batteries/chargers, Tesla and supervisors. Reuse existing embedded physics models rather than rewrite them. Preserve energy, configuration validation, transient state, GUI fields and errors. Record every control and observation path; reject unsupported controls instead of silently changing stale state. Gate: family comparison tests plus real-world device read/write and persistence, explicit unsupported capabilities zero for supported baseline behavior.
+C — Physical cables and topology. Remove shared WireItem/entity/registry requirements, native hanging and routed connection lifecycle, old/unloaded entity conversion, placement inventory and permissions, cutter/dye/thermal handling, original geometry and textures. Gate: native placement, routing, cut, chunk unload/reload, old-world migration and inventory parity; no dangling edges or duplicate item drops. C may proceed alongside B once A contracts are stable; do not remove old registry IDs until conversion is proven.
+D — Effects and instruments. Central native contact/arc/earth path, actual target dispatch, safe cross-island handling, DM300 probes/clamps, corona and step potential, thermal failures. Reuse solver effects and measurement models, preserve visuals/audio, avoid double energy accounting. Gate: gameplay-level checks and solver energy balances, no duplicated damage/ticks, portable instrument modes and fixed meter parity.
+E — Packaging and compatibility closure. Remove residual mandatory PG bytecode from default IED runtime, separate optional interop, inspect mixin descriptors, resources, strings, Gradle and mods.toml; preserve licensed provenance. Review unsupported foreign connections and legacy-world policy. Before first no-PG launch require strict bytecode/metadata gate and resource/registry audit, all A–D behavior gates and full regression. Then run actual no-PG client and dedicated server with fresh and migrated saves; this is verification, not a substitute for migration. Do not label a release independent until it passes.
+
+## Working protocol
+- One coherent functional batch per review, atomic commit(s) and a tested checkpoint. Group related edits; don't run a separate full workflow for trivial changes if they can safely be reviewed together. Keep the previous green revision recoverable.
+- Begin each batch with shared callers and affected invariants; map dependencies before writing; avoid overlapping independent edits to common classes. No unnecessary new features.
+- Reuse current CI; run focused tests and one consolidated full comparative run per batch, plus Forge smoke for world/ownership changes. Report exact commit/run, not speculative results. Failures remain visible; fix root cause before marking verified.
+- Track three independent statuses: implemented, regression-tested, gameplay-verified. Never equate a native mathematical model with complete independence. Counts are diagnostic, not a percentage of overall work.
+- Keep strict structural verifier; when intentionally changing LabRegistry or assets, document and test the exact allowed delta rather than dropping the guard.
+- Record new/unclassified PG roots as they appear; check all 86 source roots and their actual callers before deletion. Legacy adapter classes may remain only where intentionally isolated and optional; the current strict no-PG gate must be addressed explicitly, not disabled silently.
+- Next action: A, consolidate the common lifecycle/command/readback contract and trace the real registry and entity construction paths. Avoid more one-off equipment wrappers until the common boundary is stable.
