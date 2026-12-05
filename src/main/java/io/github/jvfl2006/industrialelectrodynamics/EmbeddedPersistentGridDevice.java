@@ -49,6 +49,20 @@ abstract class EmbeddedPersistentGridDevice {
         if(type.equals("source"))return new Source(state);
         if(type.equals("tesla"))return new EmbeddedTeslaDevice(state);
         if(type.equals("supervisor"))return new EmbeddedSupervisorDevice(state);
+        if(type.equals("conductor:busbar")||type.equals("conductor:bushing"))return new Built(state){
+            final double resistance=type.equals("conductor:bushing")?.0004:.00015;
+            final SignalSampler sampler=new SignalSampler(true);SignalSampler.Snapshot reading;
+            void build(EmbeddedCircuitAccess b){
+                b.setTerminalCount(2);
+                class Branch extends EmbeddedMonitoredResistance implements io.github.jvfl2006.industrialelectrodynamics.solverlab.IOuterHook{
+                    Branch(){super(resistance,b.terminalNode(0),b.terminalNode(1));}
+                    public void postUpperSolve(){if(getNetwork()!=null&&isConverged()){var r=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(r!=null)reading=r;}else{sampler.reset();reading=null;}}
+                }
+                b.addWire(new Branch());
+            }
+            CompoundTag apiPanel(){var t=new CompoundTag();t.putString("kind","conductor");t.putDouble("resistance",resistance);DeviceObservationMapper.signal(t,reading);return t;}
+            CompoundTag snapshot(){return saved.copy();}
+        };
         if(type.equals("lead_charger"))return new Built(state){
             final LeadChargerModel model=new LeadChargerModel();{model.readState(saved);}
             void configurePanel(CompoundTag t){model.configure(t);}

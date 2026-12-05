@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
 /** A single pole through a transformer wall or a rigid conductor segment. */
-public final class TransformerConductorBlock extends IedElectricBlock implements IBE<TransformerConductorEntity> {
+public final class TransformerConductorBlock extends IedElectricBlock implements IBE<IedDeviceBlockEntity> {
  public static final DirectionProperty FACING=BlockStateProperties.FACING;
  private static final int[] INNER={5,0,5,11,2,11},OUTER={5,14,5,11,16,11};
  private static final int[] FLANGE={1,4,1,15,6,15},INSULATOR={3,2,3,13,14,13},BAR={6,2,6,10,14,10};
@@ -33,17 +33,10 @@ public final class TransformerConductorBlock extends IedElectricBlock implements
  @Override public BlockState mirror(BlockState s,Mirror m){return s.setValue(FACING,m.mirror(s.getValue(FACING)));}
  int terminalTowards(BlockState s,Direction d){Direction axis=s.getValue(FACING);return d==axis?1:d==axis.getOpposite()?0:-1;}
  double conductorResistance(){return bushing?.0004:.00015;}
- void initializeTerminals(){
-   setTerminalCollection(IedTerminalCollection.builder(this)
-    .forAllStates(s->{Direction axis=s.getValue(FACING);return new IedTerminalBox[]{
-       PortGeometry.terminal(bushing?"INNER / WINDING":"A",0xd29851,INNER,axis,0),
-       PortGeometry.terminal(bushing?"OUTER / LINE":"B",0xd8bd79,OUTER,axis,0)};})
-    .withShapeMapper(s->{Direction axis=s.getValue(FACING);var ends=Shapes.or(PortGeometry.shape(INNER,axis,0),PortGeometry.shape(OUTER,axis,0));
-       return bushing?Shapes.or(ends,PortGeometry.shape(FLANGE,axis,0),PortGeometry.shape(INSULATOR,axis,0)):Shapes.or(ends,PortGeometry.shape(BAR,axis,0));}).build());
- }
+ void initializeTerminals(){TransformerConductorGeometry.initialize(this,bushing);}
  @Override public boolean accepts(ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
- @Override public Class<TransformerConductorEntity> getBlockEntityClass(){return TransformerConductorEntity.class;}
- @Override public BlockEntityType<? extends TransformerConductorEntity> getBlockEntityType(){return LabRegistry.TRANSFORMER_CONDUCTOR_ENTITY.get();}
+ @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
+ @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.TRANSFORMER_CONDUCTOR_ENTITY.get();}
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
    if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
    if(!l.isClientSide&&player instanceof ServerPlayer sp&&l.getBlockEntity(p) instanceof TransformerConductorEntity e)sp.displayClientMessage(Component.literal(e.description()),true);

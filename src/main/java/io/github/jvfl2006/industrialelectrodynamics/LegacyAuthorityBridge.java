@@ -29,6 +29,7 @@ public final class LegacyAuthorityBridge {
         GridViewFactory.installLegacy(GridBlock::new,GridEntity::new);
         TransformerViewFactory.installLegacy(TransformerBlock::new,TransformerEntity::new);
         TeslaViewFactory.installLegacy(TeslaBlock::new,TeslaEntity::new);
+        TransformerConductorViewFactory.installLegacy(TransformerConductorBlock::new,TransformerConductorEntity::new);
         LabDeviceViewFactory.installLegacy(kind->kind.resistive()?new ResistorBlock(LabDeviceViewFactory.properties(kind),kind):kind.leadBattery()?new BatteryCaseBlock(LabDeviceViewFactory.properties(kind),kind):new LabDeviceBlock(LabDeviceViewFactory.properties(kind),kind),LabDeviceEntity::new);
         IedCableItemFactories.install(org.patryk3211.powergrid.electricity.wire.WireItem::new,IndustrialCableItem::new);
     }

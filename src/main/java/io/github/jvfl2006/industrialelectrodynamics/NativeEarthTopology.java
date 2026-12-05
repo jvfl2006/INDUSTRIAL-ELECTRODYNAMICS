@@ -70,5 +70,20 @@ final class NativeEarthTopology {
             if(q!=null&&p.master()<q.master())result.add(new Contact(new EmbeddedPermanentGrid.Terminal(p.device(),p.terminal()),new EmbeddedPermanentGrid.Terminal(q.device(),q.terminal())));
         }return List.copyOf(result);
     }
+    static List<Contact> conductorContacts(Collection<EmbeddedPermanentGrid.Device> devices){
+        var byPosition=new HashMap<Long,EmbeddedPermanentGrid.Device>();
+        for(var d:devices)if(d.type().startsWith("conductor:"))byPosition.put(d.position(),d);
+        var result=new ArrayList<Contact>();var ordered=new ArrayList<>(byPosition.values());ordered.sort(Comparator.comparingLong(EmbeddedPermanentGrid.Device::position));
+        for(var a:ordered){
+            var axis=Direction.byName(a.state().getCompound("IEDConductor").getString("axis"));if(axis==null)throw new IllegalArgumentException("invalid conductor axis");
+            for(var dir:List.of(axis,axis.getOpposite())){
+                var b=byPosition.get(BlockPos.of(a.position()).relative(dir).asLong());
+                if(b==null||a.position()>=b.position()||a.type().equals("conductor:bushing")&&b.type().equals("conductor:bushing"))continue;
+                var other=Direction.byName(b.state().getCompound("IEDConductor").getString("axis"));if(other==null)throw new IllegalArgumentException("invalid conductor axis");
+                if(other.getAxis()!=dir.getAxis())continue;
+                result.add(new Contact(new EmbeddedPermanentGrid.Terminal(a.id(),dir==axis?1:0),new EmbeddedPermanentGrid.Terminal(b.id(),dir.getOpposite()==other?1:0)));
+            }
+        }return List.copyOf(result);
+    }
     private NativeEarthTopology(){}
 }

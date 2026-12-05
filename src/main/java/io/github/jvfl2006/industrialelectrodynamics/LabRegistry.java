@@ -48,12 +48,12 @@ public final class LabRegistry {
         INDUSTRIAL_ITEMS.put("transformer_compact", ITEMS.register("transformer_compact", () -> new BlockItem(TRANSFORMER.get(),new Item.Properties())));
         INDUSTRIAL_ITEMS.put("transformer_controller", ITEMS.register("transformer_controller", () -> new BlockItem(CONTROLLER.get(),new Item.Properties())));
         for(String id : new String[]{"module_core_straight","module_winding","module_secondary_winding","module_tank_panel","module_radiator","module_bushing","module_base","module_stator","module_rotor","module_bearing","module_busbar","module_frame"}) {
-            PARTS.put(id,BLOCKS.register(id,()->id.equals("module_core_straight")?new MagneticCoreBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):(id.equals("module_bushing")||id.equals("module_busbar"))?new TransformerConductorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id.equals("module_bushing")):new IndustrialPartBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id)));
+            PARTS.put(id,BLOCKS.register(id,()->id.equals("module_core_straight")?new MagneticCoreBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):(id.equals("module_bushing")||id.equals("module_busbar"))?TransformerConductorViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id.equals("module_bushing")):new IndustrialPartBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id)));
             INDUSTRIAL_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(PARTS.get(id).get(),new Item.Properties())));
         }
     }
-    public static final RegistryObject<BlockEntityType<TransformerConductorEntity>> TRANSFORMER_CONDUCTOR_ENTITY=ENTITIES.register("transformer_conductor",
-      ()->BlockEntityType.Builder.of(TransformerConductorEntity::new,PARTS.get("module_bushing").get(),PARTS.get("module_busbar").get()).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_CONDUCTOR_ENTITY=ENTITIES.register("transformer_conductor",
+      ()->BlockEntityType.Builder.of(TransformerConductorViewFactory::entity,PARTS.get("module_bushing").get(),PARTS.get("module_busbar").get()).build(null));
     public static final java.util.Map<GridKind,RegistryObject<IedDeviceBlock>> GRID=new java.util.EnumMap<>(GridKind.class);
     public static final java.util.Map<String,RegistryObject<Item>> GRID_ITEMS=new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Block>> TOWER=new java.util.LinkedHashMap<>();

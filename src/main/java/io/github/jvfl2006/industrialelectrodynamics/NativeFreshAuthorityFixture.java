@@ -113,6 +113,22 @@ public final class NativeFreshAuthorityFixture {
                 level.removeBlock(center,false);level.removeBlock(center.above(),false);
                 require(grid.deviceAt(pos.asLong()).isEmpty(),"Tesla graph removal");
                 LogUtils.getLogger().info("IED_NATIVE_TESLA_STRUCTURE_PASS: registered native controller, formation, enable, break and removal");
+                phase=16;return;
+            }
+            if(phase==16){
+                var pos=modularPos.offset(0,0,5);var bus=LabRegistry.PARTS.get("module_busbar").get();
+                var bush=LabRegistry.PARTS.get("module_bushing").get();
+                require(level.setBlock(pos,bus.defaultBlockState(),3),"native bus placement");
+                require(level.setBlock(pos.above(),bush.defaultBlockState(),3),"native bushing placement");
+                phase=17;return;
+            }
+            if(phase==17){
+                var pos=modularPos.offset(0,0,5);var first=grid.deviceAt(pos.asLong()).orElseThrow();var second=grid.deviceAt(pos.above().asLong()).orElseThrow();
+                require(level.getBlockEntity(pos) instanceof NativeTransformerConductorEntity&&level.getBlockEntity(pos.above()) instanceof NativeTransformerConductorEntity,"conductor legacy views");
+                require(grid.meshContactCount()==1,"adjacent axial conductors not joined");
+                require(level.removeBlock(pos.above(),false)&&grid.meshContactCount()==0,"conductor contact survived removal");
+                require(level.removeBlock(pos,false)&&grid.deviceSpec(first).isEmpty()&&grid.deviceSpec(second).isEmpty(),"conductor graph removal");
+                LogUtils.getLogger().info("IED_NATIVE_CONDUCTOR_PASS: native busbar and bushing contact and removal");
                 phase=1;return;
             }
             if(phase==1){

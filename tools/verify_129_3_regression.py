@@ -44,6 +44,9 @@ for before, after in [["RegistryObject<TransformerBlock> TRANSFORMER","RegistryO
 for before, after in [["RegistryObject<TeslaBlock> TESLA","RegistryObject<IedDeviceBlock> TESLA"],["new TeslaBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion())","TeslaViewFactory.block(BlockBehaviour.Properties.of().strength(4).noOcclusion())"],["RegistryObject<BlockEntityType<TeslaEntity>> TESLA_ENTITY","RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TESLA_ENTITY"],["BlockEntityType.Builder.of(TeslaEntity::new,TESLA.get())","BlockEntityType.Builder.of(TeslaViewFactory::entity,TESLA.get())"]]:
     assert expected.count(before) == 1, before
     expected = expected.replace(before, after)
+for before, after in [["new TransformerConductorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id.equals(\"module_bushing\"))","TransformerConductorViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id.equals(\"module_bushing\"))"],["RegistryObject<BlockEntityType<TransformerConductorEntity>> TRANSFORMER_CONDUCTOR_ENTITY","RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_CONDUCTOR_ENTITY"],["BlockEntityType.Builder.of(TransformerConductorEntity::new,","BlockEntityType.Builder.of(TransformerConductorViewFactory::entity,"]]:
+    assert expected.count(before) == 1, before
+    expected = expected.replace(before, after)
 assert (ROOT / registry_path).read_text() == expected, "unapproved LabRegistry delta"
 print("129.3 structural parity: tracked assets/data unchanged; only exact approved registry factory substitutions.")
 with zipfile.ZipFile(args.jar) as jar:
