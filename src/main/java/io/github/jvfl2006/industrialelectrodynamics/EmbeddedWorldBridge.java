@@ -52,6 +52,16 @@ public final class EmbeddedWorldBridge {
             id=UUID.nameUUIDFromBytes(("IED:PG:complex:"+complex.id()+":"+complex.sub()).getBytes(StandardCharsets.UTF_8));
         return id;
     }
+    static PhysicalCableSnapshot physicalSnapshot(TransmissionLinePart p,UUID id){
+        io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal=null;
+        if(p.owner!=null){
+            if(IndustrialCableRuntime.profile(p.owner)!=null&&p.owner instanceof CableThermalView v)thermal=v.ied$captureThermal();
+        }else if(p instanceof PersistentCablePart v)thermal=v.ied$apiThermal();
+        if(thermal==null||!Double.isFinite(p.getResistance())||p.getResistance()<=0)return null;
+        var visual=p instanceof io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualPart v?v.ied$visualSnapshot():null;
+        if(visual!=null&&!id.equals(visual.id()))visual=null;
+        return new PhysicalCableSnapshot(id,p.getResistance(),thermal,visual);
+    }
     private static EmbeddedWorldSnapshot.Part part(TransmissionLinePart p){
         UUID id=partId(p);
         boolean supported=false;
