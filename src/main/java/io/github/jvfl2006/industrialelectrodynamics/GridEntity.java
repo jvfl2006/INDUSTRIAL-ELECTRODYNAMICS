@@ -323,6 +323,18 @@ public final class GridEntity extends ElectricBlockEntity {
    if(instrumentMagnetizing!=null){var h=instrumentMagnetizing.history();n.putDouble("magV",h.voltage());n.putDouble("magI",h.current());}
    t.put("IEDGrid",n);
  }
+ /** API subset avoids the GUI's world and pilot-target lookups. */
+ CompoundTag apiPanel(){
+   var t=new CompoundTag();var k=kind();t.putString("kind","grid");
+   t.putBoolean("requested",requested);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
+   t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));
+   t.putInt("motion",motionFrame);t.putBoolean("arc",arcing);t.putBoolean("conducting",conducting);
+   t.putBoolean("earth",groundValid);t.putDouble("earthQuality",earthQuality);
+   t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());
+   t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("insulationWear",insulationWear);t.putDouble("peak",potentialPeak);
+   var r=reading;if(r!=null){PanelData.putReading(t,r.reading());t.putDouble("frequency",r.frequency());t.putDouble("instantV",r.instantaneousV());t.putDouble("instantI",r.instantaneousI());t.putDouble("dt",r.dt());}
+   return t;
+ }
  public CompoundTag panelData(){
    var t=new CompoundTag();var k=kind();t.putString("kind","grid");t.putString("device",k.id);t.putBoolean("switching",k.switching);t.putBoolean("protection",k.protection());t.putBoolean("requested",requested);t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));t.putInt("motion",motionFrame);t.putBoolean("tripped",tripped);t.putBoolean("failed",failed);
    if(pilotTarget!=null){t.putString("pilotTarget",pilotTarget.toShortString());if(level!=null&&level.hasChunkAt(pilotTarget)&&level.getBlockEntity(pilotTarget) instanceof GridEntity br&&br.kind().breaker()){t.putBoolean("pilotAvailable",true);t.putBoolean("pilotClosed",br.requested&&!br.tripped&&!br.failed&&br.motionFrame>=MotionProfile.STEPS);t.putBoolean("pilotTripped",br.tripped);}}
