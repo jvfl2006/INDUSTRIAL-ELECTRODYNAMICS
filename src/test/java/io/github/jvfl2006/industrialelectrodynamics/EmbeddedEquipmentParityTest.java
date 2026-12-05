@@ -16,6 +16,9 @@ class EmbeddedEquipmentParityTest {
         final ArrayList<org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode> nativeNodes=new ArrayList<>();
         final List<EmbeddedPersistentGridDevice> devices=new ArrayList<>();
         final List<PersistentGridDevice> originals=new ArrayList<>();
+        final List<ElectricWire> ownLoads=new ArrayList<>();
+        final List<org.patryk3211.powergrid.electricity.sim.ElectricWire> refLoads=new ArrayList<>();
+        long ownNanos,refNanos;int converged;
         Pair(int count){
             for(int i=0;i<count;i++){
                 var a=new FloatingNode();
@@ -32,16 +35,24 @@ class EmbeddedEquipmentParityTest {
             a.bind(own,en);b.bind(ref,rn);devices.add(a);originals.add(b);return a;
         }
         void load(int a,int b,double resistance){
-            own.addWire(new ElectricWire(resistance,nodes.get(a),nodes.get(b)));
-            ref.addWire(new org.patryk3211.powergrid.electricity.sim.ElectricWire(resistance,nativeNodes.get(a),nativeNodes.get(b)));
+            var x=new ElectricWire(resistance,nodes.get(a),nodes.get(b));var y=new org.patryk3211.powergrid.electricity.sim.ElectricWire(resistance,nativeNodes.get(a),nativeNodes.get(b));
+            ownLoads.add(x);refLoads.add(y);own.addWire(x);ref.addWire(y);
         }
         void solve(int tick,int multi){
             own.prepare(multi);ref.prepare(multi);
             for(int t=0;t<multi;t++){
-                own.singleTick();ref.singleTick();
+                long start=System.nanoTime();own.singleTick();ownNanos+=System.nanoTime()-start;
+                start=System.nanoTime();ref.singleTick();refNanos+=System.nanoTime()-start;
                 assertEquals(ref.isConverged(),own.isConverged(),"convergence "+tick+"/"+t);
-                if(own.isConverged())for(int i=1;i<nodes.size();i++)
-                    near(nativeNodes.get(i).getVoltage()-nativeNodes.get(0).getVoltage(),nodes.get(i).getVoltage()-nodes.get(0).getVoltage(),"terminal "+i);
+                if(own.isConverged()){
+                    converged++;
+                    for(int i=1;i<nodes.size();i++)near(nativeNodes.get(i).getVoltage()-nativeNodes.get(0).getVoltage(),nodes.get(i).getVoltage()-nodes.get(0).getVoltage(),"terminal "+i);
+                    for(int i=0;i<ownLoads.size();i++){
+                        var x=ownLoads.get(i);var y=refLoads.get(i);
+                        near(y.current(),x.current(),"load current "+i);
+                        near(y.potentialDifference()*y.current(),x.potentialDifference()*x.current(),"load power "+i);
+                    }
+                }
             }
             for(var a:devices)a.endTick(tick);
             for(var b:originals)b.endTick(tick);
@@ -152,6 +163,49 @@ class EmbeddedEquipmentParityTest {
             assertTrue(p.own.isConverged());
             assertTrue(Math.abs(p.nodes.get(0).getVoltage()-p.nodes.get(2).getVoltage())>10);
         }finally{p.close();}
+    }
+    @Test void chargerAndApiObservationParity(){
+        var p=new Pair(4);
+        try{
+            p.device("source",source(24,0,0),0,1);
+            var m=new LeadChargerModel();m.configure(LeadChargerModelTest.settings());var state=new CompoundTag();m.writeState(state);
+            var charger=p.device("lead_charger",state,0,1,2,3);p.load(2,3,10);
+            for(int t=0;t<40;t++)p.solve(t,64);
+            assertTrue(p.converged>0);
+            var residency=io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_CONNECTED;
+            var own=DeviceObservationMapper.panel("lead_charger",4,residency,charger.apiPanel());
+            var ref=DeviceObservationMapper.panel("lead_charger",4,residency,p.originals.get(1).apiPanel());
+            assertEquals(ref.kind(),own.kind());assertEquals(ref.origin(),own.origin());assertEquals(ref.terminalCount(),own.terminalCount());
+            assertEquals(ref.flags(),own.flags());assertEquals(ref.text(),own.text());assertEquals(ref.numbers().keySet(),own.numbers().keySet());
+            for(var key:ref.numbers().keySet())near(ref.numbers().get(key),own.numbers().get(key),key);
+            assertTrue(own.numbers().containsKey("stored_J"));
+        }finally{p.close();}
+    }
+    @Test void multipleFrequenciesAndLoadPowerParity(){
+        for(double hz:new double[]{0,16.7,50,60,400}){
+            var p=new Pair(3);
+            try{
+                p.device("source",source(hz==0?24:0,hz==0?0:24,hz),0,1);
+                p.device("INDUCTOR",reactive(.02),0,2);p.load(2,1,10);
+                for(int t=0;t<20;t++)p.solve(t,128);
+                assertTrue(p.converged>0,"frequency "+hz);
+            }finally{p.close();}
+        }
+    }
+    @Test void scaledNetworkConvergenceAndTiming(){
+        for(int size:new int[]{16,64,256}){
+            var p=new Pair(size+2);
+            try{
+                p.device("source",source(24,0,0),0,1);
+                for(int i=2;i<size+2;i++){p.load(i==2?0:i-1,i,.05);p.load(i,1,100);}
+                for(int t=0;t<5;t++)p.solve(t,8); // warm-up
+                p.ownNanos=p.refNanos=0;p.converged=0;
+                for(int t=5;t<25;t++)p.solve(t,8);
+                assertEquals(160,p.converged,"all scaled DC substeps converge");
+                System.out.printf(java.util.Locale.ROOT,"REGRESSION_BENCH nodes=%d steps=%d native_ms=%.3f pg_ms=%.3f%n",
+                    size+2,p.converged,p.ownNanos/1e6,p.refNanos/1e6);
+            }finally{p.close();}
+        }
     }
     private static void attachDetach(EmbeddedCircuitAccess b){
         var n=new ElectricalNetwork(true);for(var t:b.terminals())n.addNode(t);
