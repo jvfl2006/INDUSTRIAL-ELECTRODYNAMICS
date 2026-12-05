@@ -46,4 +46,20 @@ final class CableVisualTest {
             }
         }
     }
+    @Test void nativeCatenaryMatchesPinnedLegacyGeometry(){
+        for(var v:List.of(wire(new Vec3(-35,80,-8),new Vec3(35,80,-8)),
+                          wire(new Vec3(-.25,90,-.25),new Vec3(-.25,20,-.25)),
+                          wire(new Vec3(-49,64,-49),new Vec3(49,68,49)),
+                          wire(new Vec3(18,10,15),new Vec3(-32,140,-12)))){
+            var own=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
+            var legacy=new org.patryk3211.powergrid.electricity.wire.CurveParameters(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
+            assertEquals(legacy.cross1,own.cross1);assertEquals(legacy.cross2,own.cross2);
+            for(double step:new double[]{.25,.5,2,4}){
+                var expected=new ArrayList<List<Double>>();var actual=new ArrayList<List<Double>>();
+                legacy.runForSegments((x,y,z,X,Y,Z,o,l)->expected.add(List.of(x,y,z,X,Y,Z,o,l)),step);
+                own.runForSegments((x,y,z,X,Y,Z,o,l)->actual.add(List.of(x,y,z,X,Y,Z,o,l)),step);
+                assertEquals(expected,actual);
+            }
+        }
+    }
 }
