@@ -4,13 +4,13 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Internal IED API, experimental revision 0.1. Pure Java contract.
+ * Internal IED API, experimental internal revision. Pure Java contract.
  * Read on the owning server thread. Never loads chunks, binds circuits,
  * advances the solver or modifies saved state. A location is a lookup
  * address, NOT a persistent component identity.
  */
 public interface ElectricalReadAccess {
-    String REVISION = "0.1";
+    String REVISION = "0.2";
     record Location(String dimension, int x, int y, int z) {
         public Location {
             Objects.requireNonNull(dimension);
