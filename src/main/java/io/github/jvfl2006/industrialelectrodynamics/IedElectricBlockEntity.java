@@ -84,6 +84,7 @@ public abstract class IedElectricBlockEntity extends SmartBlockEntity implements
 
     @Override
     public void tick() {
+        if(NativeAuthorityRuntime.suppressed(level))return;
         if(!level.isClientSide || isVirtual())
             electricalTick();
         super.tick();

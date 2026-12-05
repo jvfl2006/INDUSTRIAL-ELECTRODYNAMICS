@@ -55,7 +55,7 @@ public final class ElectricalContactEngine {
   if(amount>=2)e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,10,0,false,false,true));
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
+  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||NativeAuthorityRuntime.suppressed(l))return;
   var map=WORLDS.get(l);if(map==null)return;long tick=l.getGameTime();
   var iter=map.entrySet().iterator();
   while(iter.hasNext()){

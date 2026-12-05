@@ -81,7 +81,7 @@ public final class ConventionalContacts {
  @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof WireEntity){var w=WORLDS.get(l);if(w!=null)w.wires.remove(ev.getEntity().getId());}}
  @SubscribeEvent public static void unload(LevelEvent.Unload ev){if(ev.getLevel() instanceof ServerLevel l){var w=WORLDS.remove(l);if(w!=null)for(var b:w.bodies.values())b.clear(l);}}
  @SubscribeEvent public static void living(LivingEvent.LivingTickEvent ev){
-  var e=ev.getEntity();if(!(e.level() instanceof ServerLevel l)||!EntityArcTarget.eligible(e))return;
+  var e=ev.getEntity();if(!(e.level() instanceof ServerLevel l)||NativeAuthorityRuntime.suppressed(l)||!EntityArcTarget.eligible(e))return;
   // Local collision queries only, not a global block or terrain scan.
   var box=e.getBoundingBox().inflate(.13);int checked=0;
   for(var p:BlockPos.betweenClosed(BlockPos.containing(box.minX,box.minY,box.minZ),BlockPos.containing(box.maxX,box.maxY,box.maxZ))){
@@ -124,7 +124,7 @@ public final class ConventionalContacts {
    }
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
+  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||NativeAuthorityRuntime.suppressed(l))return;
   var w=WORLDS.get(l);if(w==null)return;
   var wires=new ArrayList<>(w.wires.values());int size=wires.size();
   if(size>0){int count=Math.min(size,MAX_WIRES_PER_TICK);for(int i=0;i<count;i++)cable(l,w,wires.get((w.cursor+i)%size));w.cursor=(w.cursor+count)%size;w.scans+=count;}

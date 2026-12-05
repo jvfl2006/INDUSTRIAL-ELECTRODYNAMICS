@@ -240,7 +240,7 @@ public final class PersistentGridRuntime {
         }
     }
     public static void checkpointLoaded(IedElectricBlockEntity e){
-        if(!server(e))return;var l=(ServerLevel)e.getLevel();if(type(e)==null)return;
+        if(!server(e)||NativeAuthorityRuntime.suppressed(e.getLevel()))return;var l=(ServerLevel)e.getLevel();if(type(e)==null)return;
         var d=DIMENSIONS.get(l);if(d==null)return;var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         // Only record a loaded view. A detached snapshot is never overwritten by stale chunk NBT.
@@ -369,6 +369,7 @@ public final class PersistentGridRuntime {
     }
     @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent ev){
         if(!ENABLED||!(ev.level instanceof ServerLevel l)||!l.getServer().isSameThread())return;
+        if(NativeAuthorityRuntime.suppressed(l))return;
         if(ev.phase==TickEvent.Phase.START){
             var d=dimension(l);if(!d.records.isEmpty())GlobalElectricNetworks.getWorldNetworks(l);
             return;

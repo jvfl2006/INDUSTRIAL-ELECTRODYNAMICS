@@ -24,6 +24,10 @@ public abstract class IndustrialCableMixin implements CableThermalView {
     @Shadow @Final protected static EntityDataAccessor<Float> TEMPERATURE;
     @Shadow @Final protected static EntityDataAccessor<Byte> OVERHEAT_TICKS;
     @Shadow private boolean overheated;
+    @Inject(method={"tick","m_8119_"},at=@At("HEAD"),cancellable=true,remap=false)
+    private void ied$exclusiveTick(CallbackInfo ci){
+        if(io.github.jvfl2006.industrialelectrodynamics.NativeAuthorityRuntime.suppressed(((BaseWireEntity)(Object)this).level()))ci.cancel();
+    }
     @Shadow private float thermalMass;
     @Shadow private float dissipationFactor;
     @Shadow protected float overheatTemperature;

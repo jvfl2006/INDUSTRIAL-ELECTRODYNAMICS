@@ -127,7 +127,7 @@ public final class WorldDischargeEngine {
   return true;
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;var s=WORLDS.get(l);if(s==null)return;long now=l.getGameTime();
+  if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||NativeAuthorityRuntime.suppressed(l))return;var s=WORLDS.get(l);if(s==null)return;long now=l.getGameTime();
   references(l,s);
   for(var it=s.active.values().iterator();it.hasNext();){var x=it.next();if(!update(l,s,x)){x.close(l);it.remove();}}
   if(now%2!=0)return;s.blocks.entrySet().removeIf(e->now-e.getValue()>40);

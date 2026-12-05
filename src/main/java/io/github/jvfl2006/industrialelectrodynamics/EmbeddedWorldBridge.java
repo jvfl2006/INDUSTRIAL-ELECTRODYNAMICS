@@ -121,6 +121,7 @@ public final class EmbeddedWorldBridge {
         return status(level);
     }
     static String run(ServerLevel level,int ticks,int substeps){
+        if(NativeAuthorityRuntime.suppressed(level))throw new IllegalStateException("exclusive authority active");
         var s=session(level);
         if(ticks<1||ticks>200||substeps<1||substeps>256)throw new IllegalArgumentException("bounded run: 1-200 ticks, 1-256 substeps");
         if(!s.error.isEmpty()||s.capture.grid().status().faulted())throw new IllegalStateException("capture again after failure");
@@ -225,6 +226,7 @@ public final class EmbeddedWorldBridge {
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||!l.getServer().isSameThread())return;
+        if(NativeAuthorityRuntime.suppressed(l))return;
         var s=SESSIONS.get(l);if(s==null||s.remaining<=0)return;
         long time=l.getGameTime();if(time<=s.lastTick)return;
         s.lastTick=time;

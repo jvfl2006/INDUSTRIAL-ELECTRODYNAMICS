@@ -191,6 +191,7 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     @Override public boolean isNoisy(){return false;}
     @Override public void electricalTick(){if(dirty){dirty=false;setChanged();}}
     @Override public void tick(){
+        if(NativeAuthorityRuntime.suppressed(level))return;
         super.tick();
         if(level instanceof ServerLevel&&lastSampleTick!=Long.MIN_VALUE&&level.getGameTime()-lastSampleTick>5)snapshot=null;
         if(kind().battery()){if(level instanceof ServerLevel server){batteryTick(server);PersistentGridRuntime.checkpointLoaded(this);}return;}

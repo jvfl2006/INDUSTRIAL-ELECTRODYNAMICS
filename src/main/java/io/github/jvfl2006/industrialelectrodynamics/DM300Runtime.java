@@ -170,6 +170,7 @@ public final class DM300Runtime {
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
+        if(NativeAuthorityRuntime.suppressed(p.level())){release(p.getUUID());RuntimeTelemetry.clearMeter(p);return;}
         var stack=held(p);int slot=heldSlot(p);var id=p.getUUID();var old=sessions.get(id);
         if(!(stack.getItem() instanceof DM300Item)||p.isSpectator()||!p.isAlive()){
             RuntimeTelemetry.clearMeter(p);detachOld(old,p);release(id);return;

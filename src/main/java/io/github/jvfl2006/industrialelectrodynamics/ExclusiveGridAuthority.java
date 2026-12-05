@@ -48,6 +48,7 @@ final class ExclusiveGridAuthority implements AutoCloseable {
         }catch(RuntimeException|LinkageError ex){abort("native solve: "+ex.getMessage());}
         return true;
     }
+    void invalidate(String reason){if(phase==Phase.NATIVE||phase==Phase.COMPLETE)abort(reason);}
     void cancel(String reason){if(phase==Phase.REQUESTED||phase==Phase.NATIVE)abort(reason);}
     private void abort(String reason){phase=Phase.ABORTED;detail=reason;remaining=0;release();}
     private void release(){if(nativeData!=null){nativeData.close();nativeData=null;}}

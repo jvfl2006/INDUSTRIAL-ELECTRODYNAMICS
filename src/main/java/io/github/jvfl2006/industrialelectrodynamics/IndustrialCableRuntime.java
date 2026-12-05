@@ -34,6 +34,7 @@ public final class IndustrialCableRuntime {
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
+        if(NativeAuthorityRuntime.suppressed(l))return;
         var m=LOADED.get(l);if(m==null)return;
         for(var cable:List.copyOf(m.values()))update(cable);
     }

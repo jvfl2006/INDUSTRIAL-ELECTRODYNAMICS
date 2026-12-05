@@ -65,7 +65,7 @@ public final class NativeAuthorityRuntime {
         return new Signature(Set.copyOf(ds),Set.copyOf(cs));
     }
     static String request(ServerLevel level,int ticks,int substeps){
-        check(level);noPlayers(level);
+        check(level);noPlayers(level);if(suppressed(level))throw new IllegalStateException("wait until next server tick before requesting another trial");
         var s=sessions.computeIfAbsent(level,k->new Session());s.trial.request(ticks,substeps);s.signature=null;s.graph=null;
         EmbeddedWorldBridge.clear(level);
         NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());
@@ -74,22 +74,22 @@ public final class NativeAuthorityRuntime {
     static String status(ServerLevel level){
         check(level);var s=sessions.get(level);
         if(s==null){var saved=NativeAuthorityJournal.open(level).record();return "Legacy owns live graph | last trial journal="+saved.getString("Phase")+" solved="+saved.getInt("Solved");}
-        return "IED authority trial "+s.trial.phase()+" | solved="+s.trial.solved()+" | remaining="+s.trial.remaining()+" | legacy suppressed this tick="+s.trial.suppressed(level.getGameTime())+" | "+s.trial.detail();
+        return "IED authority trial "+s.trial.phase()+" | solved="+s.trial.solved()+" | remaining="+s.trial.remaining()+" | legacy suppressed this tick="+s.trial.suppressed(level.getServer().getTickCount())+" | "+s.trial.detail();
     }
     static String cancel(ServerLevel level){
         check(level);var s=sessions.get(level);if(s!=null){s.trial.cancel("cancelled by administrator");NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());}return status(level);
     }
     public static boolean suppressed(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
-        var s=sessions.get(l);return s!=null&&s.trial.suppressed(l.getGameTime());
+        var s=sessions.get(l);return s!=null&&s.trial.suppressed(l.getServer().getTickCount());
     }
     static EmbeddedPermanentGrid active(ServerLevel level){
-        var s=sessions.get(level);return s==null?null:s.trial.activeGrid(level.getGameTime());
+        var s=sessions.get(level);return s==null?null:s.trial.activeGrid(level.getServer().getTickCount());
     }
     public static boolean beforeLegacyTick(WorldNetworks graph){
         if(!(graph.world instanceof ServerLevel level))return false;
         check(level);var s=sessions.get(level);if(s==null)return false;
-        long tick=level.getGameTime();s.trial.retire(tick);
+        long tick=level.getServer().getTickCount();s.trial.retire(tick);
         if(!s.trial.requested()&&!s.trial.suppressed(tick))return false;
         var oldPhase=s.trial.phase();int oldSolved=s.trial.solved();
         boolean skip=s.trial.intercept(tick,()->{
@@ -101,16 +101,16 @@ public final class NativeAuthorityRuntime {
             else if(s.graph!=graph||!s.signature.equals(now))throw new IllegalStateException("legacy topology changed during takeover");
         },ModdedConfigs.server().electricity.wireOverheating.get());
         if(oldPhase!=s.trial.phase()||oldSolved!=s.trial.solved()){
-            try{NativeAuthorityJournal.open(level).update(s.trial,tick);}
+            try{NativeAuthorityJournal.open(level).update(s.trial,level.getGameTime());}
             catch(RuntimeException ex){s.trial.cancel("journal failure");LogUtils.getLogger().error("IED authority journal failed",ex);}
         }
         return skip;
     }
     @SubscribeEvent public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
-        var s=sessions.get(l);if(s==null||!s.trial.requested()||!s.trial.suppressed(l.getGameTime()))return;
+        var s=sessions.get(l);if(s==null||!s.trial.suppressed(l.getServer().getTickCount()))return;
         try{if(!s.signature.equals(signature(l,s.graph)))throw new IllegalStateException("world changed during exclusive tick");}
-        catch(RuntimeException|LinkageError ex){s.trial.cancel("world verification: "+ex.getMessage());NativeAuthorityJournal.open(l).update(s.trial,l.getGameTime());}
+        catch(RuntimeException|LinkageError ex){s.trial.invalidate("world verification: "+ex.getMessage());NativeAuthorityJournal.open(l).update(s.trial,l.getGameTime());}
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
         if(e.getLevel() instanceof ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();}
