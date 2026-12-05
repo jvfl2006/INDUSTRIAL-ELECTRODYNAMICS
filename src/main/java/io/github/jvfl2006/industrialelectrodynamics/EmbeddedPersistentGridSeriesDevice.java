@@ -14,6 +14,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
     final ArrayList<Series> branches=new ArrayList<>();final ArrayList<Corona> corona=new ArrayList<>();
     EmbeddedTrapezoidalReactiveWire magnetizing;
     final ListTag savedBranches,savedCorona;
+    private SignalSampler.Snapshot primaryVoltageReading,secondaryCurrentReading,auxReading;
     EmbeddedPersistentGridSeriesDevice(GridKind kind,CompoundTag payload){
         super(payload);this.kind=kind;var n=saved.getCompound("IEDGrid");
         state=new GridBranchDynamics.State(n.getBoolean("closed"),n.getBoolean("tripped"),n.getBoolean("failed"),n.getBoolean("flashLatched"),number(n,"heat"),n.getDouble("stress"),number(n,"fuseHeat"),number(n,"loss"),number(n,"insulationWear"));
@@ -29,16 +30,25 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         var a=b.terminalNode(0);var z=kind.terminals==1?null:b.terminalNode(1);
         if(kind.currentTransformer()||kind.voltageTransformer()){
             var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var inner=b.addInternalNode();
-            b.connect(1e-6f,externalS1,s1);b.connect((float)GridProtection.OPEN_R,a,z);
+            b.addWire(new InstrumentSense(1e-6,externalS1,s1,1));b.addWire(new InstrumentSense(GridProtection.OPEN_R,a,z,0));
             b.addWire(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
             var n=saved.getCompound("IEDGrid");magnetizing=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.addWire(magnetizing);
-            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.connect(kind.currentTransformer()?1f:10000000f,s1,s2);
+            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.addWire(new InstrumentSense(kind.currentTransformer()?1:10000000,s1,s2,2));
         }else if(kind.arrester()){
             b.addWire(new Arrester(a,z));
         }else if(kind.junction()){
             var hub=b.addInternalNode();for(int j=0;j<kind.terminals;j++)b.addWire(new Series(kind.resistance*.5,b.terminalNode(j),hub));
         }else b.addWire(new Series((kind.switching&&!kind.pilot())||kind==GridKind.GROUND?GridProtection.OPEN_R:kind.resistance,a,z));
         if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.addWire(new Corona(b.terminalNode(j)));
+    }
+    private final class InstrumentSense extends EmbeddedMonitoredResistance implements IOuterHook {
+        final SignalSampler sampler=new SignalSampler(true);final int channel;
+        InstrumentSense(double r,IElectricNode a,IElectricNode b,int channel){super(r,a,b);this.channel=channel;}
+        @Override public void postUpperSolve(){
+            if(getNetwork()==null||!isConverged()){sampler.reset();set(null);return;}
+            var result=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(result!=null)set(result);
+        }
+        private void set(SignalSampler.Snapshot result){switch(channel){case 0->primaryVoltageReading=result;case 1->secondaryCurrentReading=result;default->auxReading=result;}}
     }
     // Exact existing GridEntity.clampFor formula, without a BlockEntity dependency.
     private static SurgeClamp clampFor(GridKind k){return new SurgeClamp(k.voltage*1.7,k.resistance,1e-8,1e6*k.voltage/145000); }
@@ -98,6 +108,9 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
         if(kind==GridKind.GROUND){t.putBoolean("earth",electrode.valid());t.putBoolean("earthSampled",electrode.sampled());t.putDouble("earthQuality",electrode.quality());t.putDouble("earthResistance",electrode.resistance());}
         t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
+        if(primaryVoltageReading!=null){t.putBoolean("primaryMeasured",true);t.putDouble("primaryV",primaryVoltageReading.reading().rmsVolts());}
+        if(secondaryCurrentReading!=null){t.putBoolean("secondaryMeasured",true);t.putDouble("auxI",secondaryCurrentReading.reading().rmsAmps());}
+        if(auxReading!=null){t.putBoolean("aux",true);t.putDouble("auxV",auxReading.reading().rmsVolts());t.putDouble("burdenI",auxReading.reading().rmsAmps());}
         return t;
     }
     @Override CompoundTag snapshot(){

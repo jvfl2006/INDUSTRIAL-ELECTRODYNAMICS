@@ -13,6 +13,7 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
     final ArrayList<Series> branches=new ArrayList<>();final ArrayList<Corona> corona=new ArrayList<>();
     TrapezoidalReactiveWire magnetizing;
     final ListTag savedBranches,savedCorona;
+    private SignalSampler.Snapshot primaryVoltageReading,secondaryCurrentReading,auxReading;
     PersistentGridSeriesDevice(GridKind kind,CompoundTag payload){
         super(payload);this.kind=kind;var n=saved.getCompound("IEDGrid");
         state=new GridBranchDynamics.State(n.getBoolean("closed"),n.getBoolean("tripped"),n.getBoolean("failed"),n.getBoolean("flashLatched"),number(n,"heat"),n.getDouble("stress"),number(n,"fuseHeat"),number(n,"loss"),number(n,"insulationWear"));
@@ -29,10 +30,10 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
         var a=b.terminalNode(0);var z=kind.terminals==1?null:b.terminalNode(1);
         if(kind.currentTransformer()||kind.voltageTransformer()){
             var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var inner=b.addInternalNode();
-            b.connect(1e-6f,externalS1,s1);b.connect((float)GridProtection.OPEN_R,a,z);
+            b.addWire(new InstrumentSense(1e-6,externalS1,s1,1));b.addWire(new InstrumentSense(GridProtection.OPEN_R,a,z,0));
             b.addWire(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
             var n=saved.getCompound("IEDGrid");magnetizing=new TrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.addWire(magnetizing);
-            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.connect(kind.currentTransformer()?1f:10000000f,s1,s2);
+            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.addWire(new InstrumentSense(kind.currentTransformer()?1:10000000,s1,s2,2));
         }else if(kind.arrester()){
             b.addWire(new Arrester(a,z));
         }else if(kind.junction()){
@@ -87,6 +88,9 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
         t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
         if(kind==GridKind.GROUND){t.putBoolean("earth",electrode.valid());t.putBoolean("earthSampled",electrode.sampled());t.putDouble("earthQuality",electrode.quality());t.putDouble("earthResistance",electrode.resistance());}
         t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
+        if(primaryVoltageReading!=null){t.putBoolean("primaryMeasured",true);t.putDouble("primaryV",primaryVoltageReading.reading().rmsVolts());}
+        if(secondaryCurrentReading!=null){t.putBoolean("secondaryMeasured",true);t.putDouble("auxI",secondaryCurrentReading.reading().rmsAmps());}
+        if(auxReading!=null){t.putBoolean("aux",true);t.putDouble("auxV",auxReading.reading().rmsVolts());t.putDouble("burdenI",auxReading.reading().rmsAmps());}
         return t;
     }
     @Override CompoundTag snapshot(){

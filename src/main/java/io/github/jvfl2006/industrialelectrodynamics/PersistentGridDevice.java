@@ -73,7 +73,6 @@ abstract class PersistentGridDevice {
             final TransformerDesign design=transformerDesign(saved,modular);
             {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
             CompoundTag apiPanel(){return DeviceObservationMapper.transformer(model,design,modular);}
-            CompoundTag apiPanel(){return DeviceObservationMapper.transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);}
             void build(CircuitBuilder b){model.build(b,design,!modular);}
             CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
         };

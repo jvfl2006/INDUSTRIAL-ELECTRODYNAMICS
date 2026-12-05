@@ -134,6 +134,9 @@ final class DeviceObservationMapper {
                 v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:thermal_state","loss:loss_J",
                     "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality","earthResistance:earth_ohm","earthSampled:b/earth_sampled","gap:gap_m","weatherWet:b/weather_wet");
                 v.meter(t,"main.");
+                if(t.getBoolean("primaryMeasured"))v.copy(t,"primaryV:primary.rms_V");
+                if(t.getBoolean("secondaryMeasured"))v.copy(t,"auxI:secondary.rms_A");
+                if(t.getBoolean("aux"))v.copy(t,"auxV:secondary.rms_V","burdenI:burden.rms_A");
             }
             case "tesla" -> v.copy(t,"fault:s/fault","p:primary_turns","s:secondary_turns","stored:stored_J",
                 "heat:heat_J","input:input_W","loss:loss_J","emittedW:emitted_W","discharge:last_discharge_J","arcMode:s/arc_mode");
