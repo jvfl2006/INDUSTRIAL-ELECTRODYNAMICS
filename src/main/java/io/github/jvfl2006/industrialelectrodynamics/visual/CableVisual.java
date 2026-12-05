@@ -5,10 +5,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ChunkPos;
-import org.patryk3211.powergrid.electricity.wire.CurveParameters;
-import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 
-/** Immutable presentation snapshot. Native PG remains the electrical authority. */
+/** Immutable IED presentation snapshot, independent of the legacy cable entity type. */
 public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double vertical,
                           float thickness, ResourceLocation texture, int color) {
     public CableVisual {
@@ -20,12 +18,6 @@ public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double ver
             throw new IllegalArgumentException("invalid cable visual");
     }
     private static boolean finite(Vec3 p){return p!=null&&Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z)&&Math.abs(p.x)<=3e7&&Math.abs(p.z)<=3e7&&Math.abs(p.y)<=4096;}
-    public static CableVisual capture(HangingWireEntity h){
-        var e=h.getWireEntry();
-        if(e==null||h.terminalPos1==null||h.terminalPos2==null||h.curveParams==null)return null;
-        try{return new CableVisual(h.getUUID(),h.terminalPos1,h.terminalPos2,e.horizontalCoefficient(),e.verticalCoefficient(),(float)e.wireThickness(),e.texture(),h.getColor()|0xff000000);}
-        catch(IllegalArgumentException invalid){return null;}
-    }
     public CableVisual exposed(){return new CableVisual(id,a,b,horizontal,vertical,thickness,new ResourceLocation("powergrid","textures/special/copper_wire.png"),-1);}
     public CompoundTag write(){
         var t=new CompoundTag();t.putInt("Schema",1);t.putUUID("Id",id);
@@ -46,10 +38,10 @@ public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double ver
     }
     public record Segment(Vec3 a,Vec3 b,float offset,float length){}
     public record Mesh(Vec3 cross1,Vec3 cross2,Map<Long,List<Segment>> columns){}
-    /** Reuse PG's exact catenary; split every chord at chunk-column boundaries.
+    /** Use IED's port of the exact legacy catenary; split every chord at chunk-column boundaries.
      * Cache once per immutable visual/LOD, not once per rendered frame. */
     public Mesh mesh(double step){
-        var curve=new CurveParameters(a,b,horizontal,vertical,thickness);
+        var curve=new CableCurve(a,b,horizontal,vertical,thickness);
         var origin=new Vec3((a.x+b.x)*.5,a.y,(a.z+b.z)*.5);
         var columns=new HashMap<Long,List<Segment>>();
         curve.runForSegments((x1,y1,z1,x2,y2,z2,offset,length)->{
