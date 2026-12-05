@@ -21,8 +21,17 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=WorldNetworks.class,remap=false)
-public abstract class PersistentWorldNetworksMixin {
+public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006.industrialelectrodynamics.GridGraphReadView {
     @Shadow @Final private Map<WorldNetworks.PartId,TransmissionLinePart> lineParts;
+    @Override public io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.GraphObservation ied$apiGraph(){
+        return io.github.jvfl2006.industrialelectrodynamics.PowerGridGraphReader.graph((WorldNetworks)(Object)this,lineParts.values());
+    }
+    @Override public io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.TerminalObservation ied$apiTerminal(io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.TerminalRef terminal){
+        return io.github.jvfl2006.industrialelectrodynamics.PowerGridGraphReader.terminal((WorldNetworks)(Object)this,terminal);
+    }
+    @Override public io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.CableList ied$apiCables(io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Location location){
+        return io.github.jvfl2006.industrialelectrodynamics.PowerGridGraphReader.cables(location,lineParts.values());
+    }
     @Inject(method="postTick",at=@At("HEAD"),remap=false)
     private void ied$heatDetachedCables(CallbackInfo ci){
         if(!PersistentGridRuntime.enabled()||!(((WorldNetworks)(Object)this).world instanceof net.minecraft.server.level.ServerLevel))return;
