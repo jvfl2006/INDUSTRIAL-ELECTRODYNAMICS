@@ -37,6 +37,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     record Status(int devices,int cables,int islands,int residentViews,long solvedTicks,boolean faulted){}
     private static final class Island {
         final ElectricalNetwork network=new ElectricalNetwork(true);
+        final EmbeddedTransientEffects effects=new EmbeddedTransientEffects(network);
         final LinkedHashMap<UUID,Device> specs=new LinkedHashMap<>();
         final LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
@@ -44,7 +45,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final Map<UUID,ElectricWire> branches=new HashMap<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of();
         boolean sampled;
-        void close(){network.cleanup();}
+        void close(){effects.close();network.cleanup();}
     }
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
@@ -92,6 +93,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
     private boolean closed,faulted;
+    private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
     private void check(){
         if(Thread.currentThread()!=owner)throw new IllegalStateException("wrong grid thread");
@@ -324,7 +326,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
         }catch(RuntimeException|LinkageError ex){for(var i:created)i.close();throw ex;}
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
-        for(var old:islands)if(!keep.contains(old))old.close();
+        // Any topology transaction invalidates transient world contact identity.
+        for(var old:islands){if(!keep.contains(old))old.close();else old.effects.close();}
+        effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
@@ -340,6 +344,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
         lastTick=gameTick;
+        effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
+        var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
         try{
             for(var i:islands){
                 i.sampled=false;
@@ -347,13 +353,45 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);} }
                 for(var model:i.models.values())model.endTick(gameTick);
                 i.sampled=i.network.isConverged();
+                var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
             advanceThermal(heatEnabled);
+            effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);
             solvedTicks++;
         }catch(RuntimeException|LinkageError ex){
             faulted=true;for(var i:islands)i.sampled=false;throw ex;
         }
     }
+    // World adapter must prove loaded target/path and renew/remove transient loads.
+    // Cross-island merging is deliberately not implemented here; reject rather
+    // than silently short floating networks through a common reference.
+    private Island effectIsland(Terminal t){validateTerminal(devices,t);return byDevice.get(t.device());}
+    private boolean physicallyGrounded(Island i){
+        for(var model:i.models.values()){
+            if(model instanceof EmbeddedPersistentGridDevice.Source source&&source.earthResistance<io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R*.5)return true;
+            if(model instanceof EmbeddedPersistentGridSeriesDevice g&&g.kind==GridKind.GROUND&&g.electrode.valid())return true;
+        }
+        return false;
+    }
+    void contactEffect(EmbeddedTransientEffects.ContactSpec spec){
+        editable();var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
+        for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
+        if(spec.soil()>0&&!physicallyGrounded(island))throw new IllegalArgumentException("no verified earth return");
+        for(var other:islands)if(other!=island&&other.effects.hasContact(spec.entity()))throw new IllegalArgumentException("contact identity in another island");
+        island.effects.contact(spec,nodes);island.sampled=false;
+    }
+    void arcEffect(EmbeddedTransientEffects.ArcSpec spec){
+        editable();var i=effectIsland(spec.a());
+        if(spec.b()!=null&&effectIsland(spec.b())!=i)throw new IllegalArgumentException("cross-island arc unsupported");
+        if(spec.b()==null&&!physicallyGrounded(i))throw new IllegalArgumentException("no verified earth return");
+        for(var other:islands)if(other!=i&&other.effects.hasArc(spec.id()))throw new IllegalArgumentException("arc identity in another island");
+        var a=i.nodes.get(spec.a());var b=spec.b()==null?null:i.nodes.get(spec.b());
+        if(!i.effects.hasArc(spec.id())&&!i.sampled)throw new IllegalStateException("arc needs converged voltage");
+        i.effects.arc(spec,a,b,a.getVoltage()-(b==null?0:b.getVoltage()));i.sampled=false;
+    }
+    void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
+    void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
+    EmbeddedTransientEffects.Frame drainEffects(){check();var f=effectFrame;effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());return f;}
     OptionalDouble voltage(Terminal a,Terminal b){
         check();validateTerminal(devices,a);validateTerminal(devices,b);
         var i=byDevice.get(a.device());
