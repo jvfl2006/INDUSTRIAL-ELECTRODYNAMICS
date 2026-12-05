@@ -11,3 +11,5 @@ Check off only the scoped stage after verified regression evidence. Runtime effe
 - [ ] 8. Automated and real Minecraft regression, including old worlds and no-PG launch.
 
 Stage 1 electrical/mechanical model validated in run 47552595797 (327/327, 247/247 baseline). Additional diagnostic command and thermal failure test in 58ffebb pending CI 47552721170. Detached model does not execute visual/world effects. Do not check off stage 3 or 6 based on this work.
+
+Stage 1 final follow-up 47552839006 passed. Stage 2: Tesla model and new targeted tests passed; global regression 47553532029 failed unrelated existing switch exact numeric assertion (fixed in 78fb708). Stage 2 check mark awaits corrected full regression. Actual world discharge effects remain stage 3.
