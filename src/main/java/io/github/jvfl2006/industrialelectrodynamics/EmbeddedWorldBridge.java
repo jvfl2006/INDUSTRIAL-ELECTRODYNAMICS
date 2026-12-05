@@ -74,8 +74,10 @@ public final class EmbeddedWorldBridge {
             thermal=view.ied$apiThermal();supported=thermal!=null&&!thermal.conductorFailed();
         }
         double r=p.getResistance();
+        var visual=p instanceof io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualPart v?v.ied$visualSnapshot():null;
+        if(visual!=null&&!Objects.equals(id,visual.id()))visual=null;
         return new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
-            supported&&thermal!=null&&!thermal.conductorFailed()&&Double.isFinite(r)&&r>0,thermal);
+            supported&&thermal!=null&&!thermal.conductorFailed()&&Double.isFinite(r)&&r>0,thermal,visual);
     }
     private static List<EmbeddedWorldSnapshot.Part> savedParts(ServerLevel level){
         check(level);

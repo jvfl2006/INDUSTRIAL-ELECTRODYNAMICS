@@ -2,12 +2,14 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.*;
 import net.minecraft.nbt.CompoundTag;
+import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
 
 /** Immutable copied world catalogue inputs; never holds native circuit objects. */
 final class EmbeddedWorldSnapshot {
     static final int MAX_DEVICES=128,MAX_CABLES=256;
     record Endpoint(long pos,int terminal) {}
-    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal) {
+    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual) {
+        Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal){this(id,a,b,resistance,supported,thermal,null);}
         Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported){this(id,a,b,resistance,supported,null);}
     }
     record Entry(UUID token,long pos,String type,CompoundTag state,boolean verified,boolean resident) {
@@ -56,7 +58,7 @@ final class EmbeddedWorldSnapshot {
         var grid=new EmbeddedPermanentGrid();
         try{
             grid.importAll(ds,cs);
-            for(var p:links.values())if(p.thermal()!=null)grid.attachThermal(p.id(),p.thermal());
+            for(var p:links.values())if(p.thermal()!=null)grid.attachPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),p.visual()));
             for(long pos:ids.keySet())grid.viewPresent(ids.get(pos),entries.get(pos).resident());
             return new Capture(grid,ids,links);
         }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}

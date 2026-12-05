@@ -47,6 +47,14 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
         views.entrySet().removeIf(e->!g.deviceAt(e.getKey()).equals(Optional.of(e.getValue().device)));
         setDirty();
     }
+    void connectPhysical(EmbeddedPermanentGrid.Cable cable,PhysicalCableSnapshot physical){
+        grid().connectPhysical(cable,physical);setDirty();
+    }
+    void disconnectPhysical(UUID id){
+        var g=grid();
+        if(g.physicalCable(id).isEmpty())throw new IllegalArgumentException("not a physical cable");
+        editTopology(List.of(),List.of(id),List.of(),List.of());
+    }
     ViewLease attachView(long position,UUID device){
         var g=grid();
         if(!g.deviceAt(position).equals(Optional.of(Objects.requireNonNull(device))))

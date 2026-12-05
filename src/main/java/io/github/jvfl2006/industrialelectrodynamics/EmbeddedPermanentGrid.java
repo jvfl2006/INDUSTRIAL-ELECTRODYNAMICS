@@ -4,6 +4,7 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
 import io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler;
+import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -54,6 +55,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
+    private final Map<UUID,CableVisual> geometry=new HashMap<>();
     // Passive measurements use actual solver substeps, not the 20 Hz game clock.
     record CableReading(io.github.jvfl2006.industrialelectrodynamics.physics.MeasurementWindow.Reading values,
                         double frequency,long tick){}
@@ -157,6 +159,31 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var lines=new LinkedHashMap<>(cables);
         lines.values().removeIf(c->c.a().device().equals(id)||c.b().device().equals(id));
         replace(next,lines);
+    }
+    /** Native placement commits the branch and its physical payload together.
+     * The caller must already have validated world permissions and geometry. */
+    void connectPhysical(Cable cable,PhysicalCableSnapshot physical){
+        editable();Objects.requireNonNull(cable);Objects.requireNonNull(physical);
+        if(!cable.id().equals(physical.id())||Double.compare(cable.resistance(),physical.resistance())!=0
+            ||physical.thermal().conductorFailed()||physical.visual()==null)
+            throw new IllegalArgumentException("invalid new physical cable");
+        connect(cable);
+        // The state was validated by the immutable record before any topology change.
+        thermal.put(cable.id(),physical.thermal());
+        geometry.put(cable.id(),physical.visual());
+    }
+    void attachPhysical(PhysicalCableSnapshot physical){
+        editable();Objects.requireNonNull(physical);var id=physical.id();
+        var cable=cables.get(id);
+        if(cable==null||Double.compare(cable.resistance(),physical.resistance())!=0)
+            throw new IllegalArgumentException("physical state does not match branch");
+        attachThermal(id,physical.thermal());
+        if(physical.visual()!=null)geometry.put(id,physical.visual());
+    }
+    Optional<PhysicalCableSnapshot> physicalCable(UUID id){
+        check();var cable=cables.get(id);if(cable==null)throw new IllegalArgumentException("unknown cable");
+        var state=thermal.get(id);
+        return state==null?Optional.empty():Optional.of(new PhysicalCableSnapshot(id,cable.resistance(),state,geometry.get(id)));
     }
     void attachThermal(UUID id,RemoteCableThermal.State state){
         editable();Objects.requireNonNull(state);
@@ -284,7 +311,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
         cableIdsByDevice=Map.copyOf(adjacency);
-        resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());
+        resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         lastCableSamples.clear();
         meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
     }
@@ -336,14 +363,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }out.put("Devices",ds);
         var cs=new ListTag();for(var c:cables.values()){
             var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
-            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));cs.add(t);
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());cs.add(t);
         }out.put("Cables",cs);return out;
     }
     static EmbeddedPermanentGrid restore(CompoundTag in){
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
             throw new IllegalArgumentException("invalid grid checkpoint schema");
-        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();
+        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();var visuals=new HashMap<UUID,CableVisual>();
         for(var elem:ds){
             if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Type",Tag.TAG_STRING)||!t.contains("State",Tag.TAG_COMPOUND))
                 throw new IllegalArgumentException("invalid device checkpoint");
@@ -354,9 +381,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 throw new IllegalArgumentException("invalid cable checkpoint");
             c.add(new Cable(t.getUUID("Id"),new Terminal(t.getUUID("A"),t.getInt("ATerm")),new Terminal(t.getUUID("B"),t.getInt("BTerm")),t.getDouble("R")));
             if(t.contains("Thermal")){if(!t.contains("Thermal",Tag.TAG_COMPOUND))throw new IllegalArgumentException("invalid thermal tag");heat.put(t.getUUID("Id"),EmbeddedCableThermal.load(t.getCompound("Thermal")));}
+            if(t.contains("Visual")){if(!t.contains("Visual",Tag.TAG_COMPOUND)||!heat.containsKey(t.getUUID("Id")))throw new IllegalArgumentException("visual without thermal state");var v=CableVisual.read(t.getCompound("Visual"));if(!v.id().equals(t.getUUID("Id")))throw new IllegalArgumentException("visual identity");visuals.put(v.id(),v);}
         }
         var result=new EmbeddedPermanentGrid();
-        try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
+        try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());result.geometry.putAll(visuals);return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
         check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
