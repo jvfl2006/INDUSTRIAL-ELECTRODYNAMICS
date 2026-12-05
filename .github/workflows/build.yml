@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          git fetch --depth=1 origin 0ef9b5d51e76b8f71f30be87328ae6eb801d0b27
+          git fetch --depth=1 origin 0ef9b5d51e76b8f71f30be87328ae6eb801d0b27 f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c
           javac -d "$RUNNER_TEMP/ied-api-standalone" src/main/java/io/github/jvfl2006/industrialelectrodynamics/api/*.java
           python3 tools/verify_api_adapters.py
       - name: Build and test
