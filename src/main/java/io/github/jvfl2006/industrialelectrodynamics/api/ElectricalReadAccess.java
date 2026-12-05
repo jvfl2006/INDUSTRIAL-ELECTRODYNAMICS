@@ -10,7 +10,7 @@ import java.util.Optional;
  * address, NOT a persistent component identity.
  */
 public interface ElectricalReadAccess {
-    String REVISION = "0.2";
+    String REVISION = "0.3";
     record Location(String dimension, int x, int y, int z) {
         public Location {
             Objects.requireNonNull(dimension);
