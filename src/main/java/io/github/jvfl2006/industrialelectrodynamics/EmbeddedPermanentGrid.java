@@ -167,6 +167,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(cables.containsKey(c.id())||cs.putIfAbsent(c.id(),c)!=null)
                 throw new IllegalArgumentException("cable identity reused "+c.id());
         }
+        invalidateRemovedWindings(ds,removeDevices);
         if(!ds.equals(devices)||!cs.equals(cables))replace(ds,cs);
     }
     Optional<UUID> deviceAt(long position){
@@ -198,7 +199,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(next.remove(id)==null)throw new IllegalArgumentException("unknown device");
         var lines=new LinkedHashMap<>(cables);
         lines.values().removeIf(c->c.a().device().equals(id)||c.b().device().equals(id));
-        replace(next,lines);
+        invalidateRemovedWindings(next,List.of(id));replace(next,lines);
     }
     /** Native placement commits the branch and its physical payload together.
      * The caller must already have validated world permissions and geometry. */
@@ -339,7 +340,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             if(d.type().equals("grid:MESH"))meshes.add(NativeEarthTopology.mesh(d.id(),d.position(),d.state()));
         }
-        var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));
+        var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));contacts.addAll(NativeWindingTopology.contacts(ds));
         for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
         var contactsByRoot=new HashMap<UUID,List<NativeEarthTopology.Contact>>();
         for(var link:contacts)contactsByRoot.computeIfAbsent(find(parent,link.a().device()),k->new ArrayList<>()).add(link);
@@ -584,7 +585,38 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Battery b))throw new IllegalArgumentException("not a battery");b.stock(stock,depositing);
     }
     static boolean supportsFamilyPanel(String type){
-        return type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+    }
+    private Device unformedSupervisor(Device spec){
+        var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
+        double loss=m.energy();if(!Double.isFinite(loss))throw new IllegalStateException("invalid magnetic energy");
+        n.putDouble("structureLossJ",n.getDouble("structureLossJ")+loss);
+        for(var key:List.of("coils","path","root","history","IEDFootprint"))n.remove(key);
+        n.putBoolean("formed",false);n.putBoolean("bound",false);n.putInt("segments",0);
+        if(root.contains("IEDFootprint",9))root.put("IEDFootprint",PersistentGridFootprint.read(root).masterOnly().write());
+        return new Device(spec.id(),spec.position(),spec.type(),root);
+    }
+    private void invalidateRemovedWindings(LinkedHashMap<UUID,Device> next,Collection<UUID> removed){
+        if(removed.isEmpty())return;
+        for(var d:List.copyOf(next.values()))if(d.type().equals("supervisor")&&!Collections.disjoint(NativeWindingTopology.members(d.state()),removed))next.put(d.id(),unformedSupervisor(d));
+    }
+    boolean supervisorWired(UUID id){
+        if(!incidentCables(id).isEmpty())return true;
+        for(var member:NativeWindingTopology.members(devices.get(id).state()))if(!incidentCables(member).isEmpty())return true;return false;
+    }
+    int windingVisual(UUID id){return NativeWindingTopology.turns(this,id);}
+    void updateSupervisorStructure(UUID id,NativeSupervisorStructure.Candidate candidate){
+        editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("supervisor"))throw new IllegalArgumentException("not supervisor");
+        var root=deviceState(id);var n=root.getCompound("IEDSupervisor");
+        if(candidate==null&&!n.getBoolean("formed"))return;
+        Device nextSpec;
+        if(candidate==null)nextSpec=unformedSupervisor(spec);
+        else{
+            if(n.getBoolean("formed")||candidate.footprint().master()!=spec.position()||!NativeSupervisorStructure.fits(candidate,n))throw new IllegalArgumentException("invalid supervisor formation");
+            n.merge(candidate.layout().copy());n.put("IEDFootprint",candidate.footprint().write());root.put("IEDFootprint",candidate.footprint().write());
+            nextSpec=new Device(id,spec.position(),spec.type(),root);
+        }
+        var next=new LinkedHashMap<>(devices);next.put(id,nextSpec);replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint footprint){
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("tesla"))throw new IllegalArgumentException("not Tesla");
@@ -626,7 +658,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var m=model(id);var type=spec.type();
         // Pi-model changes rebuild only a disconnected line, transactionally.
         // Do not mutate the live model until the replacement circuit binds.
-        if(type.startsWith("transformer:")){
+        if(type.equals("supervisor")){
+            if(supervisorWired(id)||((EmbeddedSupervisorDevice)m).energy()>1e-4)throw new IllegalArgumentException("Disconnect and discharge before changing windings");
+            var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
+            if(config.getBoolean("select")){
+                root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");
+                if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
+            }else{
+                double p=config.getDouble("p"),s=config.getDouble("s");
+                if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>800||s>800)throw new IllegalArgumentException("Invalid supervisor turns");
+                n.putInt("p",(int)p);n.putInt("s",(int)s);n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
+            }
+            new EmbeddedSupervisorDevice(root); // validate candidate before publishing
+            var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),type,root));replace(next,new LinkedHashMap<>(cables),id);
+        }else if(type.startsWith("transformer:")){
             if(!incidentCables(id).isEmpty()||m.apiPanel().getDouble("energy")>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
             var nextState=m.snapshot();var t=nextState.getCompound("IEDTransformer");
             double p=config.getDouble("p"),s=config.getDouble("s");int limit=type.equals("transformer:modular")?200:800;
@@ -686,7 +731,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }return t;
         }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
-        if(supportsFamilyPanel(type)||batteryType(type)||type.equals("supervisor")||type.startsWith("conductor:"))return m.livePanel(!incidentCables(id).isEmpty());
+        if(type.equals("supervisor"))return m.livePanel(supervisorWired(id));
+        if(supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }

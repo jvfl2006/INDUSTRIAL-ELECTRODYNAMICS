@@ -119,6 +119,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     void commandSwitch(UUID id,boolean closed,boolean reset,double limit){mutate(d->d.commandSwitch(id,closed,reset,limit));}
     void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){mutate(d->d.configureBattery(id,config,creative,operator));}
     void batteryStock(UUID id,int[] stock,boolean depositing){mutate(d->d.batteryStock(id,stock,depositing));}
+    void updateSupervisorStructure(UUID id,NativeSupervisorStructure.Candidate candidate){mutate(d->d.updateSupervisorStructure(id,candidate));}
     void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint fp){mutate(d->d.updateTeslaStructure(id,layout,fp));}
     void updateTransformerStructure(UUID id,NativeTransformerStructure.Layout layout){mutate(d->d.updateTransformerStructure(id,layout));}
     void configureFamily(UUID id,CompoundTag config){mutate(d->d.configureFamily(id,config));}

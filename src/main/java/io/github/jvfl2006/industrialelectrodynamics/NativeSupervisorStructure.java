@@ -1,0 +1,83 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
+/** Bounded, non-loading scan of the same arbitrary planar or 3D closed loop
+ * as the legacy supervisor. UUIDs, axis, terminal orientation and every
+ * member section are captured before publishing a circuit. */
+final class NativeSupervisorStructure {
+ record Candidate(long root,int distance,CompoundTag layout,PersistentGridFootprint footprint){}
+ private NativeSupervisorStructure(){}
+ private static BlockState state(ServerLevel l,BlockPos p){return NativeLoadedWorld.state(l,p);}
+ private static boolean magnetic(ServerLevel l,BlockPos p){var s=state(l,p);return s!=null&&IndustrialPartBlock.magnetic(s);}
+ private static List<BlockPos> neighbors(ServerLevel l,BlockPos p){
+  var out=new ArrayList<BlockPos>();for(var dir:Direction.values()){var q=p.relative(dir);if(magnetic(l,q))out.add(q);}out.sort(Comparator.comparingLong(BlockPos::asLong));return out;
+ }
+ private static Direction direction(BlockPos a,BlockPos b){for(var d:Direction.values())if(a.relative(d).equals(b))return d;throw new IllegalArgumentException("nonadjacent core");}
+ private static Candidate trace(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master,BlockPos seed,Set<BlockPos> seen){
+  var cells=new HashSet<BlockPos>();var todo=new ArrayDeque<BlockPos>();cells.add(seed);seen.add(seed);todo.add(seed);
+  while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:neighbors(l,p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>124)return null;}
+  if(cells.size()<8)return null;
+  var root=cells.stream().min(Comparator.comparingLong(BlockPos::asLong)).orElseThrow();
+  for(var p:cells){
+   var s=state(l,p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return null;
+   for(var dir:Direction.values())if(state(l,p.relative(dir))==null)return null;
+   if(neighbors(l,p).size()!=2)return null;
+   if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(!magnetic(l,p.relative(axis))||!magnetic(l,p.relative(axis.getOpposite())))return null;}
+  }
+  var path=new ArrayList<BlockPos>();BlockPos prev=null,cur=root;
+  do{path.add(cur);var n=neighbors(l,cur);var next=n.get(0).equals(prev)?n.get(1):n.get(0);prev=cur;cur=next;if(path.size()>cells.size())return null;}while(!cur.equals(root));
+  if(path.size()!=cells.size())return null;
+  var grouped=new HashSet<BlockPos>();var groups=new ArrayList<CompoundTag>();
+  for(var q:path){
+   var st=state(l,q);if(!(st.getBlock() instanceof NativeLinkedCoilBlock coil)||grouped.contains(q))continue;
+   var axis=st.getValue(CoilGeometry.AXIS_DIRECTION);BlockPos first=q;
+   while(cells.contains(first.relative(axis.getOpposite()))&&NativeLinkedCoilBlock.joins(st,state(l,first.relative(axis.getOpposite()))))first=first.relative(axis.getOpposite());
+   var positions=new ArrayList<BlockPos>();var cursor=first;
+   while(cells.contains(cursor)&&NativeLinkedCoilBlock.joins(st,state(l,cursor))){if(!grouped.add(cursor))return null;positions.add(cursor);cursor=cursor.relative(axis);}
+   if(groups.size()>=16||positions.isEmpty())return null;
+   var members=new ListTag();
+   for(int j=0;j<positions.size();j++){
+    var pos=positions.get(j);var s=state(l,pos);boolean start=j==0,end=j==positions.size()-1;
+    if(s.getValue(CoilGeometry.START)!=start||s.getValue(CoilGeometry.END)!=end)return null;
+    var id=grid.deviceAt(pos.asLong()).orElse(null);
+    if(id==null||!(NativeLoadedWorld.entity(l,pos) instanceof NativeLinkedCoilEntity view)||!view.nativeDeviceToken().equals(id)||NativeWindingTopology.claimedByAnother(grid,owner,id))return null;
+    for(var cable:grid.incidentCables(id)){if(hidden(cable.a(),id,start,end)||hidden(cable.b(),id,start,end))return null;}
+    var m=new CompoundTag();m.putUUID("id",id);m.putLong("pos",pos.asLong());m.putString("axis",axis.getName());m.putInt("spin",s.getValue(CoilGeometry.PORT_ROTATION));m.putBoolean("start",start);m.putBoolean("end",end);members.add(m);
+   }
+   int i=path.indexOf(first);var c=new CompoundTag();c.putLong("pos",first.asLong());c.putBoolean("secondary",coil.secondary);c.putInt("sections",positions.size());c.putInt("sign",direction(first,path.get((i+1)%path.size()))==axis?1:-1);c.put("members",members);groups.add(c);
+  }
+  if(groups.stream().noneMatch(c->c.getBoolean("secondary"))||groups.stream().allMatch(c->c.getBoolean("secondary")))return null;
+  groups.sort(Comparator.comparingLong(c->c.getLong("pos")));var cs=new ListTag();cs.addAll(groups);
+  var display=new ListTag();for(var q:path){var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",state(l,q).getBlock() instanceof NativeLinkedCoilBlock c?(c.secondary?2:1):0);display.add(cell);}
+  var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
+  var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=state(l,master);if(masterState==null)return null;
+  expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
+  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=state(l,q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));}
+  var layout=new CompoundTag();layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
+  return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,new PersistentGridFootprint(expected));
+ }
+ private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}
+ static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){
+  var seeds=new ArrayList<BlockPos>();for(int x=-4;x<=4;x++)for(int y=-4;y<=4;y++)for(int z=-4;z<=4;z++){if(x*x+y*y+z*z>16)continue;var q=master.offset(x,y,z);if(magnetic(l,q))seeds.add(q);}
+  seeds.sort(Comparator.<BlockPos>comparingDouble(q->q.distSqr(master)).thenComparingLong(BlockPos::asLong));
+  var seen=new HashSet<BlockPos>();var found=new ArrayList<Candidate>();
+  for(var seed:seeds)if(!seen.contains(seed)){var c=trace(l,grid,owner,master,seed,seen);if(c!=null)found.add(c);}
+  return List.copyOf(found);
+ }
+ static Candidate choose(List<Candidate> choices,CompoundTag n){
+  if(n.contains("selected",4)){long selected=n.getLong("selected");return choices.stream().filter(c->c.root()==selected).findFirst().orElse(null);}
+  return choices.size()==1?choices.get(0):null;
+ }
+ static boolean fits(Candidate c,CompoundTag n){for(var tag:c.layout().getList("coils",10)){var coil=(CompoundTag)tag;if(n.getInt(coil.getBoolean("secondary")?"s":"p")>WindingGeometry.capacity(coil.getInt("sections")))return false;}return true;}
+ static boolean matchesLoaded(ServerLevel l,CompoundTag n){
+  for(var tag:n.getList("coils",10))for(var value:((CompoundTag)tag).getList("members",10)){
+   var m=(CompoundTag)value;var pos=BlockPos.of(m.getLong("pos"));var s=state(l,pos);if(s==null)continue;
+   if(!(s.getBlock() instanceof NativeLinkedCoilBlock)||!(NativeLoadedWorld.entity(l,pos) instanceof NativeLinkedCoilEntity view)||!view.nativeDeviceToken().equals(m.getUUID("id"))||!s.getValue(CoilGeometry.AXIS_DIRECTION).getName().equals(m.getString("axis"))||s.getValue(CoilGeometry.PORT_ROTATION)!=m.getInt("spin")||s.getValue(CoilGeometry.START)!=m.getBoolean("start")||s.getValue(CoilGeometry.END)!=m.getBoolean("end"))return false;
+  }return true;
+ }
+ static ListTag choices(List<Candidate> cs){var list=new ListTag();for(var c:cs){var t=new CompoundTag();t.putLong("root",c.root());t.putString("pos",BlockPos.of(c.root()).toShortString());t.putInt("distance",c.distance());list.add(t);}return list;}
+}

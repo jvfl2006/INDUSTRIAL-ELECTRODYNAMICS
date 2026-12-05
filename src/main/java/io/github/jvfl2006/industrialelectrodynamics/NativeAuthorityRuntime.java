@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("conductor:")||type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("coil:")||type.startsWith("conductor:")||type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -268,7 +268,11 @@ public final class NativeAuthorityRuntime {
         return Objects.requireNonNull(action.apply(committed.get(level).grid(),spec.id()));
     }
     static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){
-        return read(level,view,EmbeddedPermanentGrid::livePanel);
+        return read(level,view,(grid,id)->{
+            var panel=grid.livePanel(id);
+            if("supervisor".equals(view.nativeDeviceType())){var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());panel.put("choices",NativeSupervisorStructure.choices(choices));if(!panel.getBoolean("formed")&&choices.size()>1&&!panel.contains("selected",4))panel.putString("diagnosis","Multiple cores found; select one");}
+            return panel;
+        });
     }
     static boolean configureSource(ServerLevel level,IedDeviceBlockEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         return command(level,view,"source"::equals,(data,id)->data.configureSource(id,settings));
@@ -310,7 +314,12 @@ public final class NativeAuthorityRuntime {
         });
     }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
-        return command(level,view,EmbeddedPermanentGrid::supportsFamilyPanel,(data,id)->data.configureFamily(id,config));
+        return command(level,view,EmbeddedPermanentGrid::supportsFamilyPanel,(data,id)->{
+            if("supervisor".equals(view.nativeDeviceType())&&config.getBoolean("select")&&!config.getBoolean("auto")){
+                long root=config.getLong("root");if(NativeSupervisorStructure.scan(level,data.grid(),id,view.getBlockPos()).stream().noneMatch(c->c.root()==root))throw new IllegalArgumentException("Unknown core selection");
+            }
+            data.configureFamily(id,config);
+        });
     }
     static boolean supportsSwitchControl(String type){
         if(!type.startsWith("grid:"))return false;
@@ -345,6 +354,15 @@ public final class NativeAuthorityRuntime {
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
+            if(NativePreviewPolicy.fresh(level)&&d.type().equals("supervisor")){
+                var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
+                if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
+                    data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
+                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%20==0){
+                    var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
+                    if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();}
+                }
+            }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
                 var n=grid.deviceState(d.id()).getCompound("IEDTesla");

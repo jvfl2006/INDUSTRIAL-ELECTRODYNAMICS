@@ -49,7 +49,7 @@ abstract class EmbeddedPersistentGridDevice {
         if(type.equals("source"))return new Source(state);
         if(type.equals("tesla"))return new EmbeddedTeslaDevice(state);
         if(type.equals("supervisor"))return new EmbeddedSupervisorDevice(state);
-        if(type.equals("coil:primary")||type.equals("coil:secondary"))return new Built(state){void build(EmbeddedCircuitAccess b){b.setTerminalCount(2);}CompoundTag snapshot(){return saved.copy();}CompoundTag apiPanel(){var t=new CompoundTag();t.putString("kind","coil");return t;}};
+        if(type.equals("coil:primary")||type.equals("coil:secondary"))return new Built(state){void build(EmbeddedCircuitAccess b){b.setTerminalCount(2);b.connect((float)GridProtection.OPEN_R,b.terminalNode(0),b.terminalNode(1));}CompoundTag snapshot(){return saved.copy();}CompoundTag apiPanel(){var t=new CompoundTag();t.putString("kind","coil");return t;}};
         if(type.equals("conductor:busbar")||type.equals("conductor:bushing"))return new Built(state){
             final double resistance=type.equals("conductor:bushing")?.0004:.00015;
             final SignalSampler sampler=new SignalSampler(true);SignalSampler.Snapshot reading;

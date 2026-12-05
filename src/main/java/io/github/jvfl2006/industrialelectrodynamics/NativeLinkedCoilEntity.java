@@ -15,6 +15,6 @@ final class NativeLinkedCoilEntity extends IedDeviceBlockEntity{
  @Override void writeNativeInitialState(CompoundTag t){t.put("IEDCoil",new CompoundTag());}
  @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(!client&&t.hasUUID("IEDGridToken"))token=t.getUUID("IEDGridToken");if(t.contains("IEDVisualTurns"))turns=Math.max(0,Math.min(400,t.getInt("IEDVisualTurns")));}
  @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDCoil"))writeNativeInitialState(t);t.putInt("IEDVisualTurns",turns);}
- @Override void nativeVisualTick(ServerLevel server,CompoundTag state){super.nativeVisualTick(server,state);}
+ @Override void nativeVisualTick(ServerLevel server,CompoundTag state){super.nativeVisualTick(server,state);if(server.getGameTime()%20==0){var owner=NativeAuthorityRuntime.durable(server);if(owner!=null&&owner.healthy()){int next=owner.grid().windingVisual(nativeDeviceToken());if(next!=turns){turns=next;setChanged();notifyUpdate();}}}}
  String description(){return "Winding section | "+turns+" turns";}
 }
