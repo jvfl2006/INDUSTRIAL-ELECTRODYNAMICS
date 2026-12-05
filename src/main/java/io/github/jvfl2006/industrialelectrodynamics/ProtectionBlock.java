@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 final class ProtectionBlock extends HorizontalElectricBlock implements IBE<ProtectionEntity>{
     static final BooleanProperty TRIPPED=BooleanProperty.create("tripped");
@@ -26,28 +25,28 @@ final class ProtectionBlock extends HorizontalElectricBlock implements IBE<Prote
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(TRIPPED,GridBlock.MOTION,CabinetAssembly.LARGE);}
     void initializeTerminals(){
-        var terminals=new TerminalBoundingBox[kind.terminals()];var shape=box(0,0,0,16,12,16);
+        var terminals=new IedTerminalBox[kind.terminals()];var shape=box(0,0,0,16,12,16);
         int[] colors={0xbd6650,0xd7b958,0x6f96c3,0x999a8c};
         for(int j=0;j<terminals.length;j++){
             int pole=kind.surge()?j:j%kind.poles;
             int x=kind.surge()?4+8*j:kind.x(pole),z=kind.surge()?8:j<kind.poles?3:13;
             String label=kind.surge()?(j==0?"SURGE A":"SURGE B"):(j<kind.poles?"LINE ":"LOAD ")+(kind.poles==2?(pole==0?"L / A":"N / B"):pole==3?"N":String.valueOf((char)('A'+pole)));
-            terminals[j]=new TerminalBoundingBox(Component.literal(label),x-1.5,12,z-1.5,x+1.5,16,z+1.5).withColor(colors[kind.poles==2&&pole==1?3:pole]);
+            terminals[j]=new IedTerminalBox(Component.literal(label),x-1.5,12,z-1.5,x+1.5,16,z+1.5).withColor(colors[kind.poles==2&&pole==1?3:pole]);
             shape=Shapes.or(shape,box(x-1.5,12,z-1.5,x+1.5,16,z+1.5));
         }
-        var large=new TerminalBoundingBox[terminals.length];
+        var large=new IedTerminalBox[terminals.length];
         for(int j=0;j<large.length;j++){
             int cols=large.length>4?large.length/2:large.length;
             int column=j%cols,row=j/cols;
             double xx=cols==4?2+4*column:cols==3?3+5*column:4+8*column;
             double yy=row==0?12:5;
             var label=terminals[j].getName();
-            large[j]=new TerminalBoundingBox(label,xx-1.5,yy-1.8,0,xx+1.5,yy+1.8,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[column]);
+            large[j]=new IedTerminalBox(label,xx-1.5,yy-1.8,0,xx+1.5,yy+1.8,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[column]);
         }
         var legacyShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
         var largeShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
         setTerminalCollection(org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection.builder(this)
-            .forAllStatesExcept(state->org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:terminals,terminal->switch(state.getValue(HORIZONTAL_FACING)){
+            .forAllStatesExcept(state->LegacyTerminalAdapter.each(state.getValue(CabinetAssembly.LARGE)?large:terminals,terminal->switch(state.getValue(HORIZONTAL_FACING)){
                 case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();
             }),GridBlock.MOTION,TRIPPED)
             .withShapeMapper(state->(state.getValue(CabinetAssembly.LARGE)?largeShape:legacyShape).get(state.getValue(HORIZONTAL_FACING))).build());
