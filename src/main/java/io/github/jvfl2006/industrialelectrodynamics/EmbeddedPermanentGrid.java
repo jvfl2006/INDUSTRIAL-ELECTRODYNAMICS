@@ -38,6 +38,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private static final class Island {
         final ElectricalNetwork network=new ElectricalNetwork(true);
         final EmbeddedTransientEffects effects=new EmbeddedTransientEffects(network);
+        final NativeVoltageSweep voltageSweep=new NativeVoltageSweep();
         final LinkedHashMap<UUID,Device> specs=new LinkedHashMap<>();
         final LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
@@ -94,6 +95,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private long lastTick=Long.MIN_VALUE,solvedTicks;
     record DeviceEffect(UUID device,int terminal,double arcJ,double coronaJ,boolean flash,int solvedMotion){}
     private List<DeviceEffect> deviceEffects=List.of();
+    private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
@@ -335,6 +337,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
         cableIdsByDevice=Map.copyOf(adjacency);
+        effectMonitors.removeIf(t->!devices.containsKey(t.device()));for(var island:islands)island.voltageSweep.clear();
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         lastCableSamples.clear();
         meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
@@ -352,8 +355,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         try{
             for(var i:islands){
                 i.sampled=false;
-                if(meters.isEmpty())i.network.calculate(multiTicks);
-                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);} }
+                var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
+                i.voltageSweep.begin(watched,multiTicks);
+                if(meters.isEmpty()&&watched.isEmpty())i.network.calculate(multiTicks);
+                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());} }
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
@@ -380,6 +385,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return false;
     }
+    void monitorEffectTerminals(Collection<Terminal> terminals){
+        editable();var next=new LinkedHashSet<Terminal>(terminals);
+        if(next.size()>4096)throw new IllegalArgumentException("effect terminal capacity");
+        for(var t:next)validateTerminal(devices,t);
+        effectMonitors.clear();effectMonitors.addAll(next);
+        for(var i:islands)i.voltageSweep.clear();
+    }
+    OptionalDouble effectPeak(Terminal a,Terminal b){
+        check();var i=effectIsland(a);
+        if(faulted||!i.sampled||b==null&&!physicallyGrounded(i)||b!=null&&effectIsland(b)!=i)return OptionalDouble.empty();
+        double v=i.nodes.get(a).getVoltage()-(b==null?0:i.nodes.get(b).getVoltage());
+        double peak=i.voltageSweep.peak(a,b,v);
+        return Double.isFinite(peak)?OptionalDouble.of(peak):OptionalDouble.empty();
+    }
     void contactEffect(EmbeddedTransientEffects.ContactSpec spec){
         editable();var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
         for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
@@ -394,7 +413,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var other:islands)if(other!=i&&other.effects.hasArc(spec.id()))throw new IllegalArgumentException("arc identity in another island");
         var a=i.nodes.get(spec.a());var b=spec.b()==null?null:i.nodes.get(spec.b());
         if(!i.effects.hasArc(spec.id())&&!i.sampled)throw new IllegalStateException("arc needs converged voltage");
-        i.effects.arc(spec,a,b,a.getVoltage()-(b==null?0:b.getVoltage()));i.sampled=false;
+        double instant=a.getVoltage()-(b==null?0:b.getVoltage());
+        i.effects.arc(spec,a,b,i.voltageSweep.peak(spec.a(),spec.b(),instant));i.sampled=false;
     }
     void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
     void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
@@ -456,7 +476,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         invalidateSamples(id);
     }
     private void invalidateSamples(UUID id){
-        var island=byDevice.get(id);island.sampled=false;
+        var island=byDevice.get(id);island.sampled=false;island.voltageSweep.clear();
         for(var cable:island.cables.keySet()){
             lastCableSamples.remove(cable);
             var meter=meters.get(cable);if(meter!=null)meter.reset();
