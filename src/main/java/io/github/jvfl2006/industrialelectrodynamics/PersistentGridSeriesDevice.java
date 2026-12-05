@@ -69,6 +69,13 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
     @Override void endTick(long tick){if(kind.switching)motion=MotionProfile.advance(motion,state.requested()&&!state.tripped()&&!state.failed(),kind.airSwitch?1:kind.breaker()?5:4);}
     void trip(){if(kind.breaker()&&!state.failed())state=new GridBranchDynamics.State(false,true,false,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),state.loss(),state.wear());}
     boolean pilotTripped(){return kind.pilot()&&state.tripped();}
+    @Override CompoundTag apiPanel(){
+        var s=state;var t=new CompoundTag();t.putString("kind","grid");t.putBoolean("requested",s.requested());
+        t.putBoolean("tripped",s.tripped());t.putBoolean("failed",s.failed());t.putInt("motion",motion);
+        t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
+        t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
+        return t;
+    }
     @Override CompoundTag snapshot(){
         var n=saved.getCompound("IEDGrid");n.putBoolean("closed",state.requested());n.putBoolean("tripped",state.tripped());n.putBoolean("failed",state.failed());n.putBoolean("flashLatched",state.flashLatched());n.putDouble("heat",state.temperature());n.putDouble("stress",state.stress());n.putDouble("fuseHeat",state.fuseHeat());n.putDouble("loss",state.loss());n.putDouble("insulationWear",state.wear());n.putInt("motion",motion);
         if(!branches.isEmpty()){var list=new ListTag();for(var branch:branches)list.add(branch.dynamics.save());n.put("branches",list);}
