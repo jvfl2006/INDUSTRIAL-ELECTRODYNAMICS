@@ -214,4 +214,34 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void nativeControlsRetainEnergyAndSurviveCheckpoint(){
+        try(var data=new EmbeddedGridSavedData()){
+            var g=data.grid();pair(g);
+            for(int t=0;t<25;t++)data.tick(t,8);
+            double delivered=energy(g);
+            assertTrue(delivered>0);
+            assertTrue(g.observeSource(id(1)).snapshot().orElseThrow().measurement().isPresent());
+            var next=new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,120,0,0,0,.25,1000);
+            data.setDirty(false);
+            data.configureSource(id(1),next);
+            assertTrue(data.isDirty());near(delivered,energy(g));
+            assertTrue(g.voltage(term(2,0),term(2,1)).isEmpty());
+            assertTrue(g.observeSource(id(1)).snapshot().orElseThrow().measurement().isEmpty());
+            data.configureResistor(id(2),200);
+            assertEquals(200,g.deviceState(id(2)).getCompound("IEDDevice").getDouble("resistance"));
+            data.setDirty(false);
+            assertThrows(IllegalArgumentException.class,()->data.configureResistor(id(1),100));
+            assertFalse(data.isDirty());
+            for(int t=25;t<50;t++)data.tick(t,8);
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()>115);
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()<121);
+            assertTrue(energy(g)>delivered);
+            try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                assertFalse(restored.quarantined());
+                assertEquals(120,restored.grid().observeSource(id(1)).snapshot().orElseThrow().dcVolts());
+                assertEquals(200,restored.grid().deviceState(id(2)).getCompound("IEDDevice").getDouble("resistance"));
+                near(energy(g),energy(restored.grid()));
+            }
+        }
+    }
 }
