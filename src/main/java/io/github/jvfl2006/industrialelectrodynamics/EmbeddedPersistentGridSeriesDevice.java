@@ -56,21 +56,30 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             
     }
     private final class Series extends EmbeddedMonitoredResistance implements IOuterHook{
-        final GridBranchDynamics dynamics=new GridBranchDynamics();
+        final GridBranchDynamics dynamics=new GridBranchDynamics();double pendingArc;boolean pendingFlash;
         Series(double r,IElectricNode a,IElectricNode z){super(r,a,z);int i=branches.size();branches.add(this);if(i<savedBranches.size())dynamics.load(savedBranches.getCompound(i));}
         @Override public void preSolve(){double r=dynamics.resistance(kind,state,electrode.quality(),electrode.valid(),motion,gap());if(r!=getResistance())setResistance(r);}
-        @Override public void postUpperSolve(){if(getNetwork()!=null&&isConverged())state=dynamics.advance(kind,state,limit,potentialDifference(),current(),getNetwork().getDeltaTime(),gap()).state();}
+        @Override public void postUpperSolve(){if(getNetwork()!=null&&isConverged()){
+            var result=dynamics.advance(kind,state,limit,potentialDifference(),current(),getNetwork().getDeltaTime(),gap());state=result.state();
+            pendingArc=Math.min(1e12,pendingArc+result.arcJ());pendingFlash|=result.flash();
+        }}
     }
     private final class Corona extends EmbeddedMonitoredResistance implements IOuterHook{
-        double previous,peak;
+        double previous,peak,pendingJ;
         Corona(IElectricNode a){super(GridProtection.OPEN_R,a,null);int i=corona.size();corona.add(this);if(i<savedCorona.size()){var c=savedCorona.getCompound(i);previous=c.getDouble("V");peak=c.getDouble("Peak");}}
         @Override public void preSolve(){double r=InsulationPhysics.coronaResistance(previous,kind.voltage,wet,state.wear());if(Math.abs(Math.log(r/getResistance()))>.12)setResistance(r);}
         @Override public void postUpperSolve(){
             if(getNetwork()==null||!isConverged())return;
             previous=potentialDifference();double dt=getNetwork().getDeltaTime();peak=Math.max(Math.abs(previous),peak*Math.exp(-dt*5));
-            if(getResistance()<GridProtection.OPEN_R*.9){double e=GridProtection.dissipated(previous,current(),dt);
+            if(getResistance()<GridProtection.OPEN_R*.9){double e=GridProtection.dissipated(previous,current(),dt);pendingJ=Math.min(1e9,pendingJ+e);
                 state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed(),state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),Math.min(1e15,state.loss()+e),InsulationPhysics.advanceWear(state.wear(),e,kind.voltage));}
         }
+    }
+    List<EmbeddedPermanentGrid.DeviceEffect> drainEffects(UUID id){
+        var result=new ArrayList<EmbeddedPermanentGrid.DeviceEffect>();
+        for(int i=0;i<branches.size();i++){var b=branches.get(i);if(b.pendingArc>0||b.pendingFlash)result.add(new EmbeddedPermanentGrid.DeviceEffect(id,i,b.pendingArc,0,b.pendingFlash,motion));b.pendingArc=0;b.pendingFlash=false;}
+        for(int i=0;i<corona.size();i++){var b=corona.get(i);if(b.pendingJ>0)result.add(new EmbeddedPermanentGrid.DeviceEffect(id,i,0,b.pendingJ,false,motion));b.pendingJ=0;}
+        return List.copyOf(result);
     }
     @Override void endTick(long tick){if(kind.switching){motion=MotionProfile.advance(motion,state.requested()&&!state.tripped()&&!state.failed(),kind.airSwitch?1:kind.breaker()?5:4);if(airGeometry!=null)physicalGap=airGeometry.gap(motion);}}
     void command(boolean close,boolean reset,double amps){

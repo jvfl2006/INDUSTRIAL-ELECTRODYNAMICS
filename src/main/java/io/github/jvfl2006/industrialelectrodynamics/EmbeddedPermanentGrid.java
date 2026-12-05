@@ -92,6 +92,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
+    record DeviceEffect(UUID device,int terminal,double arcJ,double coronaJ,boolean flash,int solvedMotion){}
+    private List<DeviceEffect> deviceEffects=List.of();
     private boolean closed,faulted;
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
@@ -328,7 +330,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
         // Any topology transaction invalidates transient world contact identity.
         for(var old:islands){if(!keep.contains(old))old.close();else old.effects.close();}
-        effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
+        deviceEffects=List.of();effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
@@ -345,18 +347,23 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
         lastTick=gameTick;
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
+        var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
         try{
             for(var i:islands){
                 i.sampled=false;
                 if(meters.isEmpty())i.network.calculate(multiTicks);
                 else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);} }
-                for(var model:i.models.values())model.endTick(gameTick);
+                for(var entry:i.models.entrySet()){
+                    var model=entry.getValue();
+                    if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
+                    model.endTick(gameTick);
+                }
                 i.sampled=i.network.isConverged();
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
             advanceThermal(heatEnabled);
-            effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);
+            effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
         }catch(RuntimeException|LinkageError ex){
             faulted=true;for(var i:islands)i.sampled=false;throw ex;
@@ -391,6 +398,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
     void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
+    List<DeviceEffect> drainDeviceEffects(){check();var e=deviceEffects;deviceEffects=List.of();return e;}
     EmbeddedTransientEffects.Frame drainEffects(){check();var f=effectFrame;effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());return f;}
     OptionalDouble voltage(Terminal a,Terminal b){
         check();validateTerminal(devices,a);validateTerminal(devices,b);
@@ -428,7 +436,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();Objects.requireNonNull(sample);
         if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice electrode)||electrode.kind!=GridKind.GROUND)
             throw new IllegalArgumentException("not a ground electrode");
-        electrode.electrode=sample;invalidateSamples(id);
+        electrode.electrode=sample;
+        if(!physicallyGrounded(byDevice.get(id)))byDevice.get(id).effects.close();
+        invalidateSamples(id);
     }
     int meshContactCount(){check();return islands.stream().mapToInt(i->i.meshContacts.size()).sum();}
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
