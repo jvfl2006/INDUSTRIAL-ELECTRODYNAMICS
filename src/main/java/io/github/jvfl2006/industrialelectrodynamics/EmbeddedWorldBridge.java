@@ -69,9 +69,9 @@ public final class EmbeddedWorldBridge {
         parts.sort(Comparator.comparing(p->p.id()==null?"":p.id().toString()));
         return List.copyOf(parts);
     }
-    static String preflight(ServerLevel level){
+    static EmbeddedTopologyAudit.Result preflight(ServerLevel level){
         check(level);
-        return EmbeddedTopologyAudit.inspect(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level)).summary();
+        return EmbeddedTopologyAudit.inspect(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level));
     }
     static String capture(ServerLevel level,BlockPos seed){
         check(level);
