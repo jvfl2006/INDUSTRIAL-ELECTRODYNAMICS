@@ -25,7 +25,7 @@ class ApiAdapterTest {
         var n=api.addInternalNode();assertSame(n,internal.get(0));
         var wire=new ElectricWire(.125f,a,n);api.addWire(wire);assertSame(wire,wires.get(0));
         api.connect(.375f,n,b);
-        assertEquals(.375,wires.get(1).getResistance(),0);
+        assertEquals(.375,assertInstanceOf(ElectricWire.class,wires.get(1)).getResistance(),0);
         api.couple(2f,.001f,a,b,api.terminalNode(2),api.terminalNode(3));
         assertEquals(2,internal.size());
         nativeBuilder.rebuildExternal(false);api.setTerminalCount(4);
