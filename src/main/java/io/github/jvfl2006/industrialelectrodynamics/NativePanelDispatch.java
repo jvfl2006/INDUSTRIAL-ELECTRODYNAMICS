@@ -32,6 +32,10 @@ final class NativePanelDispatch {
                 throw new IllegalStateException("native authority lost");
             return;
         }
+        if(EmbeddedPermanentGrid.supportsFamilyPanel(type)){
+            if(!NativeAuthorityRuntime.configureFamily(level,view,config))throw new IllegalStateException("native authority lost");
+            return;
+        }
         if(NativeAuthorityRuntime.supportsSwitchControl(type)){
             if(!config.contains("closed",1)||!config.contains("reset",1)||!config.contains("limit",99))
                 throw new IllegalArgumentException("incomplete native switch command");

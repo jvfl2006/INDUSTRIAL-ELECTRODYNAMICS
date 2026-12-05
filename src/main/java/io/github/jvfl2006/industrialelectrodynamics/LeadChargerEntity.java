@@ -12,7 +12,7 @@ public final class LeadChargerEntity extends IedElectricBlockEntity {
     public LeadChargerEntity(BlockPos p,BlockState s){super(LabRegistry.LEAD_CHARGER_ENTITY.get(),p,s);}
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){LeadChargerCircuit.build(b,model);}
-    public void configure(CompoundTag t){model.configure(t);setChanged();}
+    public void configure(CompoundTag t){if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;model.configure(t);setChanged();}
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
     @Override String nativeDeviceType(){return "lead_charger";}
     @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}

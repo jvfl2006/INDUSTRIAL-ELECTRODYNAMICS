@@ -61,8 +61,8 @@ final class EmbeddedProtectionModel {
         if(monitor==null)throw new IllegalArgumentException("Protection circuit not initialized");
         synchronized(monitor){
             if(t.getBoolean("reset")){
-                requested=false;
                 if(!monitor.reset())throw new IllegalArgumentException("Thermal state must cool");
+                requested=false;
                 tripped=false;cause="NONE";
             }else{
                 requested=t.getBoolean("closed")&&!tripped;

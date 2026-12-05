@@ -26,6 +26,8 @@ abstract class EmbeddedPersistentGridDevice {
     abstract CompoundTag snapshot();
     /** Optional live read-only projection. Never invoke the mutating checkpoint writer for API reads. */
     CompoundTag apiPanel(){return null;}
+    void configurePanel(CompoundTag t){throw new IllegalArgumentException("unsupported native device configuration");}
+    CompoundTag livePanel(boolean wired){return apiPanel();}
     static int terminals(String type){if(type.equals("lead_charger"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends EmbeddedPersistentGridDevice {
@@ -48,6 +50,7 @@ abstract class EmbeddedPersistentGridDevice {
         if(type.equals("tesla"))return new EmbeddedTeslaDevice(state);
         if(type.equals("lead_charger"))return new Built(state){
             final LeadChargerModel model=new LeadChargerModel();{model.readState(saved);}
+            void configurePanel(CompoundTag t){model.configure(t);}
             void build(EmbeddedCircuitAccess b){EmbeddedLeadChargerCircuit.build(b,model);}
             CompoundTag apiPanel(){return model.panelData();}
             CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
@@ -59,6 +62,8 @@ abstract class EmbeddedPersistentGridDevice {
         if(type.startsWith("phase:"))return new Built(state){
             final EmbeddedPhaseModel model=new EmbeddedPhaseModel(PhaseKind.valueOf(type.substring(6)));{model.readState(saved);model.cabinetReady(true);}
             CompoundTag apiPanel(){var t=model.panelData(false);t.remove("wired");return t;}
+            CompoundTag livePanel(boolean wired){return model.panelData(wired);}
+            void configurePanel(CompoundTag t){model.configure(t);}
             void build(EmbeddedCircuitAccess b){model.buildCircuit(b);}
             void endTick(long tick){model.endTick(tick);}
             CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
@@ -74,6 +79,7 @@ abstract class EmbeddedPersistentGridDevice {
         };
         if(type.startsWith("converter:"))return new Built(state){
             final EmbeddedConverterModel model=new EmbeddedConverterModel(ConverterKind.valueOf(type.substring(10)));{model.readState(saved);model.formed(true);}
+            void configurePanel(CompoundTag t){model.configure(t);}
             CompoundTag apiPanel(){return model.panelData();}
             void build(EmbeddedCircuitAccess b){model.buildCircuit(b);}
             void endTick(long tick){model.endTick();}
@@ -81,6 +87,7 @@ abstract class EmbeddedPersistentGridDevice {
         };
         if(type.startsWith("protection:"))return new Built(state){
             final EmbeddedProtectionModel model=new EmbeddedProtectionModel(ProtectionKind.valueOf(type.substring(11)));{model.readState(saved);model.cabinetReady(true);}
+            void configurePanel(CompoundTag t){model.configure(t);}
             CompoundTag apiPanel(){return model.panelData();}
             void build(EmbeddedCircuitAccess b){model.buildCircuit(b);}
             void endTick(long tick){model.endTick();}

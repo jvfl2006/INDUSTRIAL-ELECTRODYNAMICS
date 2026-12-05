@@ -16,7 +16,7 @@ public final class PhaseEntity extends IedElectricBlockEntity{
     @Override void writeNativeInitialState(CompoundTag t){writePhaseState(t);}
 
  private boolean wired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
- public void configure(CompoundTag t){if(kind()==PhaseKind.LINE&&wired())throw new IllegalArgumentException("Disconnect line before modifying its pi model");model().configure(t);setChanged();}
+ public void configure(CompoundTag t){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;if(kind()==PhaseKind.LINE&&wired())throw new IllegalArgumentException("Disconnect line before modifying its pi model");model().configure(t);setChanged();}
  @Override public boolean isNoisy(){return false;}
  @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
  @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}

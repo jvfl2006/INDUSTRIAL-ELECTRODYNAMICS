@@ -279,6 +279,9 @@ public final class NativeAuthorityRuntime {
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
         });
     }
+    static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
+        return command(level,view,EmbeddedPermanentGrid::supportsFamilyPanel,(data,id)->data.configureFamily(id,config));
+    }
     static boolean supportsSwitchControl(String type){
         if(!type.startsWith("grid:"))return false;
         var kind=GridKind.valueOf(type.substring(5));return kind.switching&&!kind.pilot();

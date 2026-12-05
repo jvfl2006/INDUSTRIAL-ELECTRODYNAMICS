@@ -18,7 +18,7 @@ public final class ProtectionEntity extends IedElectricBlockEntity{
 
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
-    public void configure(CompoundTag t){model().configure(t);setChanged();}
+    public void configure(CompoundTag t){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;model().configure(t);setChanged();}
     @Override public void tick(){super.tick();if(level==null)return;if(level.isClientSide){visual.tick(getBlockState().getValue(GridBlock.MOTION));return;}model().endTick();PersistentGridRuntime.checkpointLoaded(this);}
     float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
     @Override public void electricalTick(){

@@ -459,6 +459,40 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(Double.NaN,true));
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(.5,false));
     }
+    @Test void nativeFamilySettingsPersistAndDisconnectedLineCanRebuild(){
+        var phase=new CompoundTag();new EmbeddedPhaseModel(PhaseKind.SOURCE).writeState(phase);
+        var line=new CompoundTag();new EmbeddedPhaseModel(PhaseKind.LINE).writeState(line);
+        var conv=new CompoundTag();new EmbeddedConverterModel(ConverterKind.INVERTER_SINGLE).writeState(conv);
+        var prot=new CompoundTag();new EmbeddedProtectionModel(ProtectionKind.BREAKER).writeState(prot);
+        var charger=new CompoundTag();new LeadChargerModel().writeState(charger);
+        try(var owner=new NativeAuthoritySavedData()){
+            owner.initializeEmpty(id(100),0);
+            String[] types={"phase:SOURCE","phase:LINE","converter:INVERTER_SINGLE","protection:BREAKER","lead_charger"};
+            CompoundTag[] states={phase,line,conv,prot,charger};
+            for(int i=0;i<types.length;i++)owner.createDevice(new EmbeddedPermanentGrid.Device(id(10+i),new BlockPos(i,64,0).asLong(),types[i],states[i]));
+            var g=owner.grid();
+            var s=g.livePanel(id(10));s.putDouble("volts",36);s.putBoolean("enabled",true);
+            owner.configureFamily(id(10),s);assertEquals(36,g.livePanel(id(10)).getDouble("volts"));
+            var l=g.livePanel(id(11));l.putDouble("length",50);owner.configureFamily(id(11),l);
+            assertEquals(50,g.livePanel(id(11)).getDouble("length"));assertFalse(g.livePanel(id(11)).getBoolean("wired"));
+            var c=g.livePanel(id(12));c.putDouble("volts",48);c.putDouble("hz",50);c.putBoolean("enabled",true);
+            owner.configureFamily(id(12),c);assertEquals(48,g.livePanel(id(12)).getDouble("volts"));
+            var p=g.livePanel(id(13));p.putDouble("amps",20);p.putBoolean("closed",true);
+            owner.configureFamily(id(13),p);assertEquals(20,g.livePanel(id(13)).getDouble("amps"));
+            var ch=g.livePanel(id(14));ch.putDouble("amps",15);ch.putBoolean("enabled",true);owner.configureFamily(id(14),ch);
+            assertEquals(15,g.livePanel(id(14)).getDouble("amps"));
+            var before=owner.checkpoint();c.putDouble("hz",Double.NaN);
+            assertThrows(IllegalArgumentException.class,()->owner.configureFamily(id(12),c));assertEquals(before,owner.checkpoint());
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                assertEquals(36,restored.grid().livePanel(id(10)).getDouble("volts"));
+                assertEquals(50,restored.grid().livePanel(id(11)).getDouble("length"));
+                assertEquals(48,restored.grid().livePanel(id(12)).getDouble("volts"));
+                assertEquals(20,restored.grid().livePanel(id(13)).getDouble("amps"));
+                assertEquals(15,restored.grid().livePanel(id(14)).getDouble("amps"));
+            }
+        }
+    }
     @Test void nativeSwitchControlPersistsAndRejectsInvalidCommandsWithoutChangingCheckpoint(){
         var cfg=new CompoundTag();cfg.putDouble("heat",0);cfg.putDouble("stress",0);cfg.putDouble("fuseHeat",0);
         cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",800);

@@ -308,7 +308,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         while(!id.equals(root)){UUID next=parent.get(id);parent.put(id,root);id=next;}
         return root;
     }
-    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs){
+    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs){replace(ds,cs,null);}
+    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild){
         // A multi-terminal device is a single scheduling unit, even when its poles
         // are open. Real conduction remains solely the responsibility of MNA.
         var parent=new HashMap<UUID,UUID>();
@@ -354,7 +355,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var first=specs.keySet().iterator().next();var prior=byDevice.get(first);
                 var meshLinks=List.copyOf(contactsByRoot.getOrDefault(entry.getKey(),List.of()));
                 Island island;
-                if(prior!=null&&prior.specs.equals(specs)&&prior.cables.equals(links)&&prior.meshContacts.equals(meshLinks)){
+                if(prior!=null&&(forceRebuild==null||!specs.containsKey(forceRebuild))&&prior.specs.equals(specs)&&prior.cables.equals(links)&&prior.meshContacts.equals(meshLinks)){
                     island=prior; // Preserve exact model and solver identity for unaffected islands.
                 }else{
                     island=new Island();created.add(island);
@@ -368,7 +369,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     for(var d:specs.values()){
                         var old=byDevice.get(d.id());
                         // State is copied, never advanced in two networks simultaneously.
-                        var state=old!=null&&devices.get(d.id()).equals(d)?old.models.get(d.id()).snapshot():d.state();
+                        var state=old!=null&&!d.id().equals(forceRebuild)&&devices.get(d.id()).equals(d)?old.models.get(d.id()).snapshot():d.state();
                         var model=EmbeddedPersistentGridDevice.create(d.type(),state);
                         var terminals=new IElectricNode[EmbeddedPersistentGridDevice.terminals(d.type())];
                         for(int i=0;i<terminals.length;i++)terminals[i]=island.nodes.get(new Terminal(d.id(),i));
@@ -539,6 +540,28 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
         reactive.configure(value,resistance);invalidateSamples(id);
     }
+    static boolean supportsFamilyPanel(String type){
+        return type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:");
+    }
+    void configureFamily(UUID id,CompoundTag config){
+        editable();Objects.requireNonNull(config);
+        var spec=devices.get(id);
+        if(spec==null||!supportsFamilyPanel(spec.type()))throw new IllegalArgumentException("unsupported native family");
+        var m=model(id);var type=spec.type();
+        // Pi-model changes rebuild only a disconnected line, transactionally.
+        // Do not mutate the live model until the replacement circuit binds.
+        if(type.equals("phase:LINE")){
+            if(!incidentCables(id).isEmpty())throw new IllegalArgumentException("Disconnect line before modifying its pi model");
+            var candidate=EmbeddedPersistentGridDevice.create(type,m.snapshot());
+            candidate.configurePanel(config.copy());
+            var next=new LinkedHashMap<>(devices);
+            next.put(id,new Device(id,spec.position(),type,candidate.snapshot()));
+            replace(next,new LinkedHashMap<>(cables),id);
+        }else{
+            m.configurePanel(config.copy());
+            invalidateSamples(id);
+        }
+    }
     private void invalidateSamples(UUID id){
         var island=byDevice.get(id);island.sampled=false;island.voltageSweep.clear();island.closeInstruments();
         for(var cable:island.cables.keySet()){
@@ -573,6 +596,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var type=devices.get(id).type();
         if(m instanceof EmbeddedPersistentGridSeriesDevice series&&series.kind.switching&&!series.kind.pilot())return series.livePanel();
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
+        if(supportsFamilyPanel(type))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }

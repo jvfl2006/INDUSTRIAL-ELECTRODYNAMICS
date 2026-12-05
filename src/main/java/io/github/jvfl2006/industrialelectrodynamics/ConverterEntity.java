@@ -17,7 +17,7 @@ public final class ConverterEntity extends IedElectricBlockEntity{
 
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
-    public void configure(CompoundTag t){model().configure(t);setChanged();}
+    public void configure(CompoundTag t){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;model().configure(t);setChanged();}
     @Override public void tick(){super.tick();if(level instanceof ServerLevel){model().endTick();PersistentGridRuntime.checkpointLoaded(this);}}
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
