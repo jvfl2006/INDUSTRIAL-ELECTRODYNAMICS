@@ -62,6 +62,8 @@ final class PersistentGridFootprint {
             var part=LabRegistry.CABINET_SECTIONS.get(cabinet);
             if(cabinet.cells()>1&&part==null)throw new IllegalArgumentException("unknown cabinet");
             for(int i=1;i<cabinet.cells();i++)cells.add(Cell.expected(CabinetAssembly.cell(p,facing,cabinet,i),part.get(),facing,i,-1));
+        }else if(s.getBlock() instanceof NativeConverterBlock block){
+            for(int i=1;i<block.kind.cells();i++)cells.add(Cell.expected(NativeConverterBlock.cell(p,facing,block.kind.width,i),LabRegistry.CONVERTER_PARTS.get(block.kind).get(),facing,i,-1));
         }else if(s.getBlock() instanceof ConverterBlock block){
             for(int i=1;i<block.kind.cells();i++)cells.add(Cell.expected(ConverterBlock.cell(p,facing,block.kind.width,i),LabRegistry.CONVERTER_PARTS.get(block.kind).get(),facing,i,-1));
         }

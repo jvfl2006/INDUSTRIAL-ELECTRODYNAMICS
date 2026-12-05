@@ -17,8 +17,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
 public final class GridBlock extends IedHorizontalElectricBlock implements IBE<GridEntity>{
- public static final BooleanProperty CLOSED=BooleanProperty.create("closed");
- public static final IntegerProperty MOTION=IntegerProperty.create("motion",0,io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile.STEPS);
+ public static final BooleanProperty CLOSED=EquipmentMotionProperties.CLOSED;
+ public static final IntegerProperty MOTION=EquipmentMotionProperties.MOTION;
  final GridKind kind;
  public GridBlock(Properties p,GridKind k){super(p);kind=k;registerDefaultState(defaultBlockState().setValue(CLOSED,k==GridKind.FUSE).setValue(MOTION,0).setValue(LargeEquipmentAssembly.LARGE,false));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(CLOSED,MOTION,LargeEquipmentAssembly.LARGE);}

@@ -102,23 +102,23 @@ public final class LabRegistry {
       for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values()){var item=GRID_ITEMS.get(profile.id);if(item.isPresent()&&s.is(item.get()))return true;}
       for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})if(s.is(GRID_ITEMS.get(id).get()))return true;return false;
     }
-    public static final java.util.Map<PhaseKind,RegistryObject<PhaseBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
-    static {for(var k:PhaseKind.values()){PHASE.put(k,BLOCKS.register(k.id,()->new PhaseBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PHASE.get(k).get(),new Item.Properties())));}}
-    public static final RegistryObject<BlockEntityType<PhaseEntity>> PHASE_ENTITY=ENTITIES.register("three_phase_device",()->BlockEntityType.Builder.of(PhaseEntity::new,PHASE.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
-    static final java.util.Map<ConverterKind,RegistryObject<ConverterBlock>> CONVERTERS=new java.util.EnumMap<>(ConverterKind.class);
+    public static final java.util.Map<PhaseKind,RegistryObject<IedDeviceBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
+    static {for(var k:PhaseKind.values()){PHASE.put(k,BLOCKS.register(k.id,()->CabinetViewFactory.block(k,BlockBehaviour.Properties.of().strength(4).noOcclusion())));GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PHASE.get(k).get(),new Item.Properties())));}}
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> PHASE_ENTITY=ENTITIES.register("three_phase_device",()->BlockEntityType.Builder.of(CabinetViewFactory::phaseEntity,PHASE.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    static final java.util.Map<ConverterKind,RegistryObject<IedDeviceBlock>> CONVERTERS=new java.util.EnumMap<>(ConverterKind.class);
     static final java.util.Map<ConverterKind,RegistryObject<ConverterCabinetPart>> CONVERTER_PARTS=new java.util.EnumMap<>(ConverterKind.class);
     static {for(var k:ConverterKind.values()){
-        CONVERTERS.put(k,BLOCKS.register(k.id,()->new ConverterBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
+        CONVERTERS.put(k,BLOCKS.register(k.id,()->CabinetViewFactory.block(k,BlockBehaviour.Properties.of().strength(4).noOcclusion())));
         CONVERTER_PARTS.put(k,BLOCKS.register(k.id+"_cabinet",()->new ConverterCabinetPart(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));
         GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(CONVERTERS.get(k).get(),new Item.Properties())));
     }}
-    public static final RegistryObject<BlockEntityType<ConverterEntity>> CONVERTER_ENTITY=ENTITIES.register("power_converter",()->BlockEntityType.Builder.of(ConverterEntity::new,CONVERTERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
-    static final java.util.Map<ProtectionKind,RegistryObject<ProtectionBlock>> PROTECTIONS=new java.util.EnumMap<>(ProtectionKind.class);
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> CONVERTER_ENTITY=ENTITIES.register("power_converter",()->BlockEntityType.Builder.of(CabinetViewFactory::converterEntity,CONVERTERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    static final java.util.Map<ProtectionKind,RegistryObject<IedDeviceBlock>> PROTECTIONS=new java.util.EnumMap<>(ProtectionKind.class);
     static {for(var k:ProtectionKind.values()){
-        PROTECTIONS.put(k,BLOCKS.register(k.id,()->new ProtectionBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),k)));
+        PROTECTIONS.put(k,BLOCKS.register(k.id,()->CabinetViewFactory.block(k,BlockBehaviour.Properties.of().strength(3).noOcclusion())));
         GRID_ITEMS.put(k.id,ITEMS.register(k.id,()->new BlockItem(PROTECTIONS.get(k).get(),new Item.Properties())));
     }}
-    public static final RegistryObject<BlockEntityType<ProtectionEntity>> PROTECTION_ENTITY=ENTITIES.register("protection_device",()->BlockEntityType.Builder.of(ProtectionEntity::new,PROTECTIONS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> PROTECTION_ENTITY=ENTITIES.register("protection_device",()->BlockEntityType.Builder.of(CabinetViewFactory::protectionEntity,PROTECTIONS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static final java.util.Map<CabinetLayout,RegistryObject<IndustrialCabinetSection>> CABINET_SECTIONS=new java.util.EnumMap<>(CabinetLayout.class);
     static {for(var k:CabinetLayout.values())CABINET_SECTIONS.put(k,BLOCKS.register(k.id+"_industrial_section",()->new IndustrialCabinetSection(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)));}
     public static final RegistryObject<TeslaBlock> TESLA=BLOCKS.register("tesla_controller",()->new TeslaBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion()));

@@ -98,9 +98,9 @@ public final class MechanicalRenderers{
    @Override public boolean shouldRenderOffScreen(GridEntity e){return e.gridKind().airSwitch;}
    @Override public int getViewDistance(){return 256;}
  }
- private static final class ProtectionRenderer implements BlockEntityRenderer<ProtectionEntity>{
-   @Override public void render(ProtectionEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
-      var s=e.getBlockState();var k=e.kind();boolean trip=s.getValue(ProtectionBlock.TRIPPED);float f=e.visualMotion(partial);
+ private static final class ProtectionRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
+      var s=e.getBlockState();var k=ProtectionKind.valueOf(e.nativeDeviceType().substring(11));boolean trip=s.getValue(EquipmentMotionProperties.TRIPPED);float f=e.visualMotion(partial);
       ps.pushPose();orient(ps,s);
       if(s.getValue(CabinetAssembly.LARGE)){cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",13.2,8,0,14.5,9.1,.45);ps.pushPose();ps.translate(0,1.2*f/16,0);cube(ps,b,light,overlay,"silver",6.5,7.2,0,9.5,8.4,.65);ps.popPose();ps.popPose();return;}
       if(!k.surge()){
@@ -113,12 +113,12 @@ public final class MechanicalRenderers{
       ps.popPose();
    }
  }
- private static final class ConverterRenderer implements BlockEntityRenderer<ConverterEntity>{
-   @Override public void render(ConverterEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
-      var s=e.getBlockState();int speed=s.getValue(ConverterBlock.FAN);boolean fault=s.getValue(ConverterBlock.FAULT);
+ private static final class ConverterRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
+      var s=e.getBlockState();int speed=s.getValue(EquipmentMotionProperties.FAN);boolean fault=s.getValue(EquipmentMotionProperties.FAULT);var kind=ConverterKind.valueOf(e.nativeDeviceType().substring(10));
       ps.pushPose();orient(ps,s);
       // Top bay fan on the front face. Angle is local to the client, speed is synchronized by block state.
-      int width=s.getValue(CabinetAssembly.LARGE)?CabinetLayout.of(e.kind()).width:e.kind().width;
+      int width=s.getValue(CabinetAssembly.LARGE)?CabinetLayout.of(kind).width:kind.width;
       int fanY=s.getValue(CabinetAssembly.LARGE)?41:25;
       for(int j=0;j<width;j++){
          ps.pushPose();ps.translate((8+16*j)/16.0,fanY/16.0,1.15/16.0);
@@ -131,11 +131,11 @@ public final class MechanicalRenderers{
       lamp(ps,b,light,overlay,fault,13.7,7,.1,1.2,1.2,.5);
       ps.popPose();
    }
-   @Override public boolean shouldRenderOffScreen(ConverterEntity e){return true;}
+   @Override public boolean shouldRenderOffScreen(IedDeviceBlockEntity e){return true;}
  }
- private static final class PhaseRenderer implements BlockEntityRenderer<PhaseEntity>{
-   @Override public void render(PhaseEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
-      var s=e.getBlockState();var kind=((PhaseBlock)s.getBlock()).kind;
+ private static final class PhaseRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
+      var s=e.getBlockState();var kind=PhaseKind.valueOf(e.nativeDeviceType().substring(6));
       if(kind==PhaseKind.SOURCE&&s.getValue(CabinetAssembly.LARGE)){
           ps.pushPose();orient(ps,s);boolean active=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
           for(int j=0;j<3;j++)lamp(ps,buffers,light,overlay,active,3+4*j,4,.1,1.8,1.2,.45);

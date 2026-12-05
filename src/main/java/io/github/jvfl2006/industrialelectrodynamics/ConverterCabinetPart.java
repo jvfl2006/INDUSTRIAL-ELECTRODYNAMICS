@@ -28,7 +28,7 @@ final class ConverterCabinetPart extends Block {
         if(!s.is(next.getBlock())&&!l.isClientSide){
             var q=master(p,s);NativeAuthorityRuntime.routeSectionRemoved(l,q,p,s);if(l.hasChunkAt(q)){
                 var m=l.getBlockState(q);
-                if(m.getBlock() instanceof ConverterBlock b&&b.kind==kind&&m.getValue(ConverterBlock.HORIZONTAL_FACING)==s.getValue(FACING))l.destroyBlock(q,true);
+                if(m.is(LabRegistry.CONVERTERS.get(kind).get())&&m.getValue(FACING)==s.getValue(FACING))l.destroyBlock(q,true);
             }
         }
         super.onRemove(s,l,p,next,moving);

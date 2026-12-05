@@ -56,6 +56,7 @@ public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
             setChanged();var block=getBlockState();server.sendBlockUpdated(worldPosition,block,block,2);
         }
     }
+    float visualMotion(float partial){return 0;}
     public void setUnsaved(){
         if(level!=null&&!level.isClientSide)level.blockEntityChanged(worldPosition);
     }
