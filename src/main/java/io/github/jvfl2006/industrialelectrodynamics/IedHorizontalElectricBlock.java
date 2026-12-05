@@ -17,9 +17,6 @@
 // IED owns the Minecraft block superclass; PG interfaces remain transitional.
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import org.patryk3211.powergrid.electricity.base.IElectric;
-import org.patryk3211.powergrid.electricity.base.ITerminalPlacement;
-import org.patryk3211.powergrid.electricity.base.ElectricBehaviour;
 
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.MethodsReturnNonnullByDefault;
@@ -58,18 +55,8 @@ public abstract class IedHorizontalElectricBlock extends IedElectricBlock {
         return defaultBlockState().setValue(HORIZONTAL_FACING, player);
     }
 
-    public static IedTerminalCollection horizontalNorthTerminals(Block block, IedTerminalBox[] terminals, VoxelShape northShape) {
-        var shaper = VoxelShaper.forHorizontal(northShape, Direction.NORTH);
-        return IedTerminalCollection.builder(block)
-                .forAllStates(state -> IedTerminalCollection.each(terminals, terminal -> switch(state.getValue(HORIZONTAL_FACING)) {
-                    case NORTH -> terminal;
-                    case SOUTH -> terminal.rotateAroundY(180);
-                    case EAST -> terminal.rotateAroundY(90);
-                    case WEST -> terminal.rotateAroundY(-90);
-                    default -> throw new IllegalStateException();
-                }))
-                .withShapeMapper(state -> shaper.get(state.getValue(HORIZONTAL_FACING)))
-                .build();
+    public static IedTerminalCollection horizontalNorthTerminals(Block block,IedTerminalBox[] terminals,VoxelShape northShape){
+        return IedHorizontalDeviceBlock.horizontalNorthTerminals(block,terminals,northShape);
     }
 
     @Override

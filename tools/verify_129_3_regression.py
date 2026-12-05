@@ -18,12 +18,12 @@ args = parser.parse_args()
 
 subprocess.run(["git", "-C", str(ROOT), "diff", "--exit-code", BASE, "HEAD", "--",
                 "src/main/resources/assets", "src/main/resources/data"], check=True)
-# Exact allowlist for the three registry factory/identity substitutions. All
+# Exact allowlist for the registry factory/identity substitutions. All
 # remaining registrations, item IDs, menu ordering and geometry stay unchanged.
 registry_path = "src/main/java/" + PKG + "LabRegistry.java"
 original = subprocess.check_output(["git", "-C", str(ROOT), "show", BASE + ":" + registry_path]).decode()
 expected = original
-for before, after in [["()->new org.patryk3211.powergrid.electricity.wire.WireItem(new Item.Properties())","()->IedCableItemFactories.legacy(new Item.Properties())"],["()->new IndustrialCableItem(new Item.Properties(),profile)","()->IedCableItemFactories.industrial(new Item.Properties(),profile)"],["      if(s.getItem() instanceof IndustrialCableItem)return true;","      for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values()){var item=GRID_ITEMS.get(profile.id);if(item.isPresent()&&s.is(item.get()))return true;}"]]:
+for before, after in [["()->new org.patryk3211.powergrid.electricity.wire.WireItem(new Item.Properties())","()->IedCableItemFactories.legacy(new Item.Properties())"],["()->new IndustrialCableItem(new Item.Properties(),profile)","()->IedCableItemFactories.industrial(new Item.Properties(),profile)"],["      if(s.getItem() instanceof IndustrialCableItem)return true;","      for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values()){var item=GRID_ITEMS.get(profile.id);if(item.isPresent()&&s.is(item.get()))return true;}"],["public static final RegistryObject<ProgrammableSourceBlock> SOURCE = BLOCKS.register(\"programmable_source\",\n            () -> new ProgrammableSourceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion()));","public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register(\"programmable_source\",\n            () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));"],["public static final RegistryObject<BlockEntityType<ProgrammableSourceEntity>> SOURCE_ENTITY = ENTITIES.register(\"programmable_source\",\n            () -> BlockEntityType.Builder.of(ProgrammableSourceEntity::new, SOURCE.get()).build(null));","public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SOURCE_ENTITY = ENTITIES.register(\"programmable_source\",\n            () -> BlockEntityType.Builder.of(SourceViewFactory::entity, SOURCE.get()).build(null));"]]:
     assert expected.count(before) == 1, before
     expected = expected.replace(before, after)
 assert (ROOT / registry_path).read_text() == expected, "unapproved LabRegistry delta"

@@ -18,11 +18,11 @@ public final class LabRegistry {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, IndustrialElectrodynamics.MOD_ID);
-    public static final RegistryObject<ProgrammableSourceBlock> SOURCE = BLOCKS.register("programmable_source",
-            () -> new ProgrammableSourceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
+    public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
+            () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));
-    public static final RegistryObject<BlockEntityType<ProgrammableSourceEntity>> SOURCE_ENTITY = ENTITIES.register("programmable_source",
-            () -> BlockEntityType.Builder.of(ProgrammableSourceEntity::new, SOURCE.get()).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SOURCE_ENTITY = ENTITIES.register("programmable_source",
+            () -> BlockEntityType.Builder.of(SourceViewFactory::entity, SOURCE.get()).build(null));
     public static final RegistryObject<LeadChargerBlock> LEAD_CHARGER=BLOCKS.register("lead_acid_charger",()->new LeadChargerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
     public static final RegistryObject<Item> LEAD_CHARGER_ITEM=ITEMS.register("lead_acid_charger",()->new BlockItem(LEAD_CHARGER.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<LeadChargerEntity>> LEAD_CHARGER_ENTITY=ENTITIES.register("lead_acid_charger",()->BlockEntityType.Builder.of(LeadChargerEntity::new,LEAD_CHARGER.get()).build(null));

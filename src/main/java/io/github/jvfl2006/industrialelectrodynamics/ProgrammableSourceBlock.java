@@ -13,21 +13,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-public final class ProgrammableSourceBlock extends IedHorizontalElectricBlock implements IBE<ProgrammableSourceEntity> {
+public final class ProgrammableSourceBlock extends IedHorizontalElectricBlock implements IBE<IedDeviceBlockEntity> {
     public ProgrammableSourceBlock(BlockBehaviour.Properties properties) {
         super(properties);
     }
 
     // Power Grid terminal geometry uses Create/Catnip classes; initialize after registries are ready.
     public void initializeTerminals() {
-        var positive = new IedTerminalBox(Component.literal("+ / A"), 10, 12, 6, 14, 16, 10).withColor(0xff4444);
-        var negative = new IedTerminalBox(Component.literal("- / B"), 2, 12, 6, 6, 16, 10).withColor(0x4444ff);
-        setTerminalCollection(horizontalNorthTerminals(this, new IedTerminalBox[]{positive, negative},
-                Shapes.or(box(1, 0, 1, 15, 12, 15), box(10, 12, 6, 14, 16, 10), box(2, 12, 6, 6, 16, 10))));
+        SourceBlockGeometry.initialize(this);
     }
 
-    @Override public Class<ProgrammableSourceEntity> getBlockEntityClass() { return ProgrammableSourceEntity.class; }
-    @Override public BlockEntityType<? extends ProgrammableSourceEntity> getBlockEntityType() { return LabRegistry.SOURCE_ENTITY.get(); }
+    @Override public Class<IedDeviceBlockEntity> getBlockEntityClass() { return IedDeviceBlockEntity.class; }
+    @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType() { return LabRegistry.SOURCE_ENTITY.get(); }
 
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!player.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;

@@ -15,9 +15,9 @@ public final class LabCommands {
     private static final SimpleCommandExceptionType NOT_SOURCE = new SimpleCommandExceptionType(Component.literal("Not an IED programmable source at that position."));
     private static final SimpleCommandExceptionType NOT_CREATIVE = new SimpleCommandExceptionType(Component.literal("Use creative mode to configure experimental sources."));
     private static double d(CommandContext<CommandSourceStack> c, String name) { return DoubleArgumentType.getDouble(c, name); }
-    private static ProgrammableSourceEntity source(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static IedSourceControl source(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         var pos = BlockPosArgument.getLoadedBlockPos(c, "pos");
-        if (c.getSource().getLevel().getBlockEntity(pos) instanceof ProgrammableSourceEntity s) return s;
+        if (c.getSource().getLevel().getBlockEntity(pos) instanceof IedSourceControl s) return s;
         throw NOT_SOURCE.create();
     }
     private static void creative(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {

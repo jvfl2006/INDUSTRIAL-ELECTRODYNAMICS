@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 
-public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
+public final class ProgrammableSourceEntity extends IedElectricBlockEntity implements IedSourceControl {
     // Lazy because the IedElectricBlockEntity constructor may call buildCircuit.
     private PersistentSourceModel model;
     synchronized PersistentSourceModel sourceModel() {
@@ -85,20 +85,7 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
             try {
                 earthReference=!cfg.contains("EarthReference")||cfg.getBoolean("EarthReference");
                 earthQuality=SourceEarthReference.quality(cfg);
-                var settings = new SourceSettings(cfg.getBoolean("Enabled"), cfg.getDouble("DC"), cfg.getDouble("RMS"),
-                        cfg.getDouble("Hz"), cfg.getDouble("Phase"), cfg.getDouble("Resistance"), cfg.getDouble("TripAmps"));
-                boolean tripped = cfg.getBoolean("Tripped");
-                if (cfg.contains("ModelSchema")) {
-                    if (cfg.getInt("ModelSchema") != 1 || !cfg.contains("Angle",6) ||
-                        !cfg.contains("DeliveredJ",6) || !cfg.contains("InternalLossJ",6))
-                        throw new IllegalArgumentException("invalid source model schema");
-                    sourceModel().restore(new PersistentSourceModel.Snapshot(settings,tripped,
-                        cfg.getDouble("Angle"),cfg.getDouble("DeliveredJ"),cfg.getDouble("InternalLossJ")));
-                } else {
-                    sourceModel().restore(new PersistentSourceModel.Snapshot(settings,tripped,
-                        Math.toRadians(settings.phaseDegrees()),0,0));
-                }
-                savedTrip = tripped;
+                var restored=SourceStateCodec.read(cfg);sourceModel().restore(restored);savedTrip=restored.tripped();
             } catch (IllegalArgumentException e) {
                 sourceModel().restore(new PersistentSourceModel.Snapshot(SourceSettings.DEFAULT,true,0,0,0));
                 savedTrip = true;
@@ -111,20 +98,9 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
         if(!writeNativeProjection(tag,"IEDSource"))writeSourceState(tag);
     }
     void writeSourceState(CompoundTag tag){
-        var snapshot = sourceModel().snapshot();
-        SourceSettings s = snapshot.settings();
-        CompoundTag cfg = new CompoundTag();
-        cfg.putBoolean("EarthReference",earthReference);
-        // Capture the last qualified terrain while available, never load a remote chunk.
         double quality=earthQuality;
         if(level instanceof net.minecraft.server.level.ServerLevel l&&l.hasChunkAt(worldPosition.below()))quality=EarthNetwork.at(l,worldPosition.below());
-        cfg.putDouble("EarthQuality",quality);
-        cfg.putBoolean("Enabled", s.enabled()); cfg.putBoolean("Tripped", snapshot.tripped());
-        cfg.putInt("ModelSchema",1); cfg.putDouble("Angle",snapshot.angle());
-        cfg.putDouble("DeliveredJ",snapshot.deliveredJ()); cfg.putDouble("InternalLossJ",snapshot.internalLossJ());
-        cfg.putDouble("DC", s.dc()); cfg.putDouble("RMS", s.rms()); cfg.putDouble("Hz", s.hz());
-        cfg.putDouble("Phase", s.phaseDegrees()); cfg.putDouble("Resistance", s.resistance()); cfg.putDouble("TripAmps", s.tripAmps());
-        tag.put("IEDSource", cfg);
+        tag.put("IEDSource",SourceStateCodec.write(sourceModel().snapshot(),earthReference,quality));
     }
 
     public CompoundTag panelData() {

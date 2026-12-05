@@ -67,7 +67,8 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.status().cables()==0&&owner.retiredCable(sectionCable.id()),"section removal did not retire cable");
                 require(grid.deviceAt(large.asLong()).isEmpty()&&grid.status().devices()==2,"multiblock removal left graph device");
                 require(owner.retiredMasters().isEmpty(),"loaded multiblock should not create remote retirement marker");
-                var source=(ProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));
+                require(level.getBlockState(a).getBlock() instanceof NativeProgrammableSourceBlock&&level.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"fresh source still using transitional superclass");
+                var source=(NativeProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));
                 ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
                 require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==24,"fresh source projection stale");
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
@@ -80,8 +81,8 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==2&&owner.totalTicks()>=startTick+5){
                 require(grid.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>0,"fresh source energy not delivered");
-                var view=(ProgrammableSourceEntity)level.getBlockEntity(a);var model=view.sourceModelIfPresent();
-                require(model==null||model.solvedSamples()==0,"legacy model solved fresh native circuit");
+                require(level.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"fresh source view replaced by legacy implementation");
+                require(((NativeProgrammableSourceEntity)level.getBlockEntity(a)).report().getString().contains("24.000 V"),"native source report stale");
                 require(level.removeBlock(b,false)&&grid.status().devices()==1&&grid.status().cables()==0,"fresh connected removal failed");
                 require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"fresh replacement placement failed");
                 phase=3;return;
@@ -89,7 +90,7 @@ public final class NativeFreshAuthorityFixture {
             if(phase==3){
                 require(grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==0,"fresh replacement topology invalid");
                 require(!grid.deviceAt(b.asLong()).orElseThrow().equals(oldLoad),"replacement reused device identity");
-                LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
+                LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
         }catch(RuntimeException|LinkageError ex){

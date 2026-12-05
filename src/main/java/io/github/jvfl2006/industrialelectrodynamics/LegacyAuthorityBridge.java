@@ -22,6 +22,7 @@ public final class LegacyAuthorityBridge {
     }
     private LegacyAuthorityBridge(){}
     static void installRegistration(){
+        SourceViewFactory.installLegacy(ProgrammableSourceBlock::new,ProgrammableSourceEntity::new);
         IedCableItemFactories.install(org.patryk3211.powergrid.electricity.wire.WireItem::new,IndustrialCableItem::new);
     }
     static void install(){
