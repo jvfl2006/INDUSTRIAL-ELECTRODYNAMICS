@@ -1,7 +1,7 @@
 name: Build Forge addon
 on:
   push:
-    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid]
+    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid, build-129.3-cable-render]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ] || [ "$GITHUB_REF_NAME" = "build-129.3-cable-render" ]; then
             # Logical build numbers are explicit in source; Actions run numbers never reset.
             version="${version}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
@@ -41,7 +41,7 @@ jobs:
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
       - name: Inspect pinned Power Grid ABI
-        if: always() && github.ref_name == 'build-129-persistent-grid'
+        if: always() && (github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render')
         shell: bash
         run: |
           set -e
@@ -65,7 +65,7 @@ jobs:
           done
           javap -classpath "$jar" -p -c "$prefix.wire.BaseWireEntity" | sed -n '/private void temperatureUpdate()/,/public boolean isOverheated()/p'
       - name: Verify development packaged JAR
-        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid'
+        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
@@ -77,6 +77,11 @@ jobs:
               assert not any(b'pfastasvlnyaxfqtsoay.supabase.co' in z.read(n) for n in names if n.endswith(('.class','.json','.toml'))), 'Unexpected remote endpoint'
               assert 'io/github/jvfl2006/industrialelectrodynamics/mixin/CableRenderDistanceMixin.class' in names
               assert 'CableRenderDistanceMixin' in z.read('industrialelectrodynamics.mixins.json').decode()
+              if '129.3-preview' in version:
+                  for c in ('visual/CableVisual','visual/CableVisualServer','visual/CableVisualClient','visual/CableVisualNetwork','mixin/CableVisualPartMixin','mixin/HangingWireVisualMixin'):
+                      assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
+                  for c in ('CableVisualPartMixin','CableVisualWorldMixin','HangingWireVisualMixin'):
+                      assert c in z.read('industrialelectrodynamics.mixins.json').decode(), c
               metadata = z.read('META-INF/mods.toml').decode()
               assert f'version="{version}"' in metadata, metadata
               manifest = z.read('META-INF/MANIFEST.MF').decode()
