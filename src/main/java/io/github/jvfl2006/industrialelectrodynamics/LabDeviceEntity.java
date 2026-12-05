@@ -26,6 +26,10 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     private record Settings(double value,double resistance){}
     private java.util.UUID gridToken;
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return deviceKind().name();}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeDeviceState(t);}
+
     private volatile Settings config;
     private volatile SignalSampler.Snapshot snapshot;
     private volatile long lastSampleTick=Long.MIN_VALUE;

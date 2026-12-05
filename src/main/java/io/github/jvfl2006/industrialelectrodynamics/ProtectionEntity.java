@@ -12,6 +12,10 @@ public final class ProtectionEntity extends IedElectricBlockEntity{
     ProtectionKind kind(){return ((ProtectionBlock)getBlockState().getBlock()).kind;}
     private synchronized ProtectionModel model(){if(model==null)model=new ProtectionModel(kind());return model;}
     UUID persistentGridToken(){if(gridToken==null)gridToken=UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "protection:"+kind().name();}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeProtectionState(t);}
+
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
     public void configure(CompoundTag t){model().configure(t);setChanged();}

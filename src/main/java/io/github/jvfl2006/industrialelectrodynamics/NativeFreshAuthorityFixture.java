@@ -43,6 +43,9 @@ public final class NativeFreshAuthorityFixture {
             if(phase==1){
                 require(grid.status().devices()==3&&grid.status().residentViews()==3,"queued devices not admitted");
                 sourceId=grid.deviceAt(a.asLong()).orElseThrow();oldLoad=grid.deviceAt(b.asLong()).orElseThrow();
+                var sourceView=(IedDeviceBlockEntity)level.getBlockEntity(a);
+                require(sourceView.nativeDeviceType().equals("source")&&sourceId.equals(sourceView.nativeDeviceToken()),"source contract identity");
+                require(sourceView.captureNativeInitialState().contains("IEDSource",10),"source family codec missing");
                 var largeId=grid.deviceAt(large.asLong()).orElseThrow();
                 var fp=PersistentGridFootprint.read(grid.deviceState(largeId));
                 require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"large resistor footprint incomplete");

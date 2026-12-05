@@ -29,6 +29,10 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
     }
     private java.util.UUID gridToken;
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "source";}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeSourceState(t);}
+
     private boolean savedTrip;
     private long lastSolvedTick=Long.MIN_VALUE, observedSamples;
     private int saveTicks;

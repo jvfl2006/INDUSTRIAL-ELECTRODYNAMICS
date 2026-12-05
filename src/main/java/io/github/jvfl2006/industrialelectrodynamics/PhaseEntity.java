@@ -11,6 +11,10 @@ public final class PhaseEntity extends IedElectricBlockEntity{
  PhaseKind kind(){return ((PhaseBlock)getBlockState().getBlock()).kind;}
  private synchronized PhaseModel model(){if(model==null)model=new PhaseModel(kind());return model;}
  UUID persistentGridToken(){if(gridToken==null)gridToken=UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "phase:"+kind().name();}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writePhaseState(t);}
+
  private boolean wired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(v->!v.isEmpty());}
  public void configure(CompoundTag t){if(kind()==PhaseKind.LINE&&wired())throw new IllegalArgumentException("Disconnect line before modifying its pi model");model().configure(t);setChanged();}
  @Override public boolean isNoisy(){return false;}

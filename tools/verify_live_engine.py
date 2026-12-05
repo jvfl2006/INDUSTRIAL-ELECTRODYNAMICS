@@ -67,6 +67,9 @@ else:
         for name in ('EmbeddedDM300Probe','EmbeddedDM300Probe$Branch','DM300Readout','EmbeddedDM300Session','FixedMeterModel'):assert b'org/patryk3211/powergrid' not in z.read(pkg+name+'.class')
         assert b'LegacyAuthorityBridge' not in z.read(pkg+'NativeAuthorityRuntime.class')
         assert b'NativeAuthoritySmokeFixture' not in z.read(pkg+'NativeAuthorityRuntime.class')
+        for n in ('DeviceIdentity','DeviceStateCapture','IedDeviceBlockEntity'):
+            for family in ('ProgrammableSourceEntity','LabDeviceEntity','TransformerEntity','TeslaEntity','GridEntity','LeadChargerEntity','ConverterEntity','PhaseEntity','ProtectionEntity','IedElectricBlockEntity'):
+                assert family.encode() not in z.read(pkg+n+'.class'),(n,family)
         for n in ('NativeAuthorityRuntime','NativeAuthoritySavedData','NativePanelDispatch','IedDeviceBlock','IedDeviceBlockEntity'):
             assert b'IedElectricBlockEntity' not in z.read(pkg+n+'.class'),n
         print('IED cable lifecycle, electrical effects and native instruments packaged.')

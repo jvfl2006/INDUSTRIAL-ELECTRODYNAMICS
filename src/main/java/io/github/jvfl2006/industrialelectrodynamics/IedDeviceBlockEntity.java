@@ -25,11 +25,16 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
     protected IedDeviceBlockEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
-    abstract String nativeDeviceType();
-    abstract UUID nativeDeviceToken();
-    abstract CompoundTag captureNativeInitialState();
+    // Dependent views (linked coils, conductors and supervisors) do not own an
+    // independent circuit yet. They explicitly remain outside admission.
+    String nativeDeviceType(){return null;}
+    UUID nativeDeviceToken(){throw new IllegalStateException("view has no independent device identity");}
+    void writeNativeInitialState(CompoundTag tag){throw new IllegalStateException("view has no independent device state");}
+    PersistentGridFootprint nativeDynamicFootprint(){return null;}
+    boolean nativeStructureReady(){return true;}
+    final CompoundTag captureNativeInitialState(){return DeviceStateCapture.capture(this,null);}
     final boolean matchesNativeIdentity(UUID id,String type){
-        return !isRemoved()&&type.equals(nativeDeviceType())&&id.equals(nativeDeviceToken());
+        return !isRemoved()&&type!=null&&type.equals(nativeDeviceType())&&id.equals(nativeDeviceToken());
     }
     @Override public void remove(){
         if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.durableOwns(server))

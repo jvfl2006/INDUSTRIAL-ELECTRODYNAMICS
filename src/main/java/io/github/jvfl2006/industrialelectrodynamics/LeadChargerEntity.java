@@ -14,6 +14,10 @@ public final class LeadChargerEntity extends IedElectricBlockEntity {
     @Override public void buildCircuit(CircuitBuilder b){LeadChargerCircuit.build(b,model);}
     public void configure(CompoundTag t){model.configure(t);setChanged();}
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "lead_charger";}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeChargerState(t);}
+
     void readChargerState(CompoundTag t){model.readState(t);}
     void writeChargerState(CompoundTag t){model.writeState(t);}
     @Override public void electricalTick(){if(++ticks%20==0)setChanged();PersistentGridRuntime.checkpointLoaded(this);}

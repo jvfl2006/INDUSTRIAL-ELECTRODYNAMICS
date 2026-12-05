@@ -32,6 +32,19 @@ final class TeslaEntity extends IedElectricBlockEntity {
  private static TeslaController.Config defaultConfig(){return TeslaGridModel.defaults();}
  private TeslaInputModel inputModel(){if(inputModel==null)inputModel=new TeslaInputModel(control());return inputModel;}
  java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "tesla";}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeTeslaState(t);}
+    @Override PersistentGridFootprint nativeDynamicFootprint(){
+            var layout=persistentLayout();if(layout==null)return null;var cells=new java.util.ArrayList<PersistentGridFootprint.Cell>();
+            cells.add(PersistentGridFootprint.Cell.expected(getBlockPos(),getBlockState().getBlock(),getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
+            cells.add(PersistentGridFootprint.Cell.expected(layout.center(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.BASE).get(),null,-1,-1));
+            for(var pos:layout.primary())cells.add(PersistentGridFootprint.Cell.expected(pos,LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.PRIMARY).get(),null,-1,-1));
+            for(int i=1;i<=layout.secondary();i++)cells.add(PersistentGridFootprint.Cell.expected(layout.center().above(i),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.SECONDARY).get(),null,-1,-1));
+            cells.add(PersistentGridFootprint.Cell.expected(layout.top(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.TOP).get(),null,-1,-1));
+            return new PersistentGridFootprint(cells);
+    }
+
  TeslaStructure.Layout persistentLayout(){return ready&&design!=null?layout:null;}
  private TeslaController control(){if(controller==null)controller=new TeslaController(defaultConfig());return controller;}
  @Override public void buildCircuit(CircuitBuilder nativeBuilder){

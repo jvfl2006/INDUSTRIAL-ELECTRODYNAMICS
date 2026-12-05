@@ -46,10 +46,6 @@ public abstract class IedElectricBlockEntity extends IedDeviceBlockEntity implem
         super(type, pos, state);
     }
 
-    @Override final String nativeDeviceType(){return DeviceIdentity.type(this);}
-    @Override final java.util.UUID nativeDeviceToken(){return DeviceIdentity.token(this);}
-    @Override final net.minecraft.nbt.CompoundTag captureNativeInitialState(){return DeviceStateCapture.capture(this,null);}
-
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
         electricBehaviour = specifyElectricBehaviour();

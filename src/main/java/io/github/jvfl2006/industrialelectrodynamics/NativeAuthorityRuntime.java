@@ -131,6 +131,7 @@ public final class NativeAuthorityRuntime {
         if(data==null||!data.owns()||!data.healthy())return;
         try{
             if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
+            requireEligibleView(level,view);
             var state=view.captureNativeInitialState();
             // Subclasses can complete their assembly after super.setPlacedBy.
             // Do not commit a partially built footprint.
@@ -140,12 +141,17 @@ public final class NativeAuthorityRuntime {
         }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view){
+        requireEligibleView(level,view);
         admit(level,data,view,view.captureNativeInitialState());
     }
-    private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
+    private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
         if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
+    }
+    private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
+        requireEligibleView(level,view);
+        var type=view.nativeDeviceType();
         long pos=view.getBlockPos().asLong();var id=view.nativeDeviceToken();
         var existing=data.grid().deviceAt(pos);
         if(existing.isPresent()){

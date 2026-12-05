@@ -31,6 +31,10 @@ import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 public final class GridEntity extends IedElectricBlockEntity {
  private java.util.UUID gridToken;
  java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "grid:"+gridKind().name();}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){if(gridKind()==GridKind.GROUND&&getLevel() instanceof net.minecraft.server.level.ServerLevel server)refreshGroundSample(server);writeGridState(t);}
+
  private java.util.List<MainBranch> mainBranches;
  private java.util.List<CoronaBranch> coronaBranches;
  private TrapezoidalReactiveWire instrumentMagnetizing;

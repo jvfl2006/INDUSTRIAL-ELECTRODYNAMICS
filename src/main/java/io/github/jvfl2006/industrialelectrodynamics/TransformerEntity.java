@@ -20,6 +20,12 @@ public final class TransformerEntity extends IedElectricBlockEntity {
     private TransformerCircuitModel model;private UUID gridToken;private PersistentGridFootprint coreFootprint;
     private synchronized TransformerCircuitModel circuit(){if(model==null)model=new TransformerCircuitModel();return model;}
     UUID persistentGridToken(){if(gridToken==null)gridToken=UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "transformer:"+(modular()?"modular":"compact");}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeTransformerState(t);}
+    @Override PersistentGridFootprint nativeDynamicFootprint(){return modular()?coreFootprint():null;}
+    @Override boolean nativeStructureReady(){return !modular()||(coreFootprint()!=null&&design()!=null);}
+
     PersistentGridFootprint coreFootprint(){return coreFootprint;}
     public TransformerEntity(BlockPos p,BlockState s){super(LabRegistry.TRANSFORMER_ENTITY.get(),p,s);}
     boolean modular(){return ((TransformerBlock)getBlockState().getBlock()).modular;}

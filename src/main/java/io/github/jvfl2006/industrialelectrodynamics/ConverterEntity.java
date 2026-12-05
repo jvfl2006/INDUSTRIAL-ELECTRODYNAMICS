@@ -11,6 +11,10 @@ public final class ConverterEntity extends IedElectricBlockEntity{
     ConverterKind kind(){return ((ConverterBlock)getBlockState().getBlock()).kind;}
     private synchronized ConverterModel model(){if(model==null)model=new ConverterModel(kind());return model;}
     UUID persistentGridToken(){if(gridToken==null)gridToken=UUID.randomUUID();return gridToken;}
+    @Override String nativeDeviceType(){return "converter:"+kind().name();}
+    @Override java.util.UUID nativeDeviceToken(){return persistentGridToken();}
+    @Override void writeNativeInitialState(CompoundTag t){writeConverterState(t);}
+
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
     public void configure(CompoundTag t){model().configure(t);setChanged();}
