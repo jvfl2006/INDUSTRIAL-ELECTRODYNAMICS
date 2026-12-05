@@ -101,7 +101,7 @@ public final class IndustrialCableRuntime {
         if(cable.level().isClientSide||!cable.isAlive())return;
         CableProfile profile=profile(cable);
         if(profile==null||cable.getWireEntry()==null)return;
-        if(cable.getPersistentData().getBoolean(CONDUCTOR_FAILED)){cable.kill();return;}
+        if(cable.getPersistentData().getBoolean(CONDUCTOR_FAILED)){PowerGridCableAccess.INSTANCE.removeFailedConductor(cable);return;}
         if(profile==CableProfile.IED_COPPER_16_INSULATED&&(failed(cable)||io.github.jvfl2006.industrialelectrodynamics.physics.CableInsulationState.failedAfterHeating(profile,false,cable.getTemperature()))){
             // Distinct bare item identity persists across drops, cuts and reinstallation.
             // Same section and resistance; no replacement of the installed graph edge.
@@ -111,20 +111,7 @@ public final class IndustrialCableRuntime {
             cable.sendExtraData();
             profile=CableProfile.IED_COPPER_16_BARE;
         }
-        if(!(cable instanceof WireEntity entity))return;
-        var wire=entity.getWire();
-        if(wire==null)return;
-        double target=resistance(cable,profile),old=wire.getResistance();
-        if(Math.abs(target-old)<=Math.max(1e-9,old*.001))return;
-        // PG stores optimized series lines separately from their physical parts.
-        // Update both; changing a part alone does not update the solver.
-        if(wire instanceof TransmissionLinePart part){
-            var line=part.getLine();
-            if(line==null)return;
-            double total=line.getResistance()+target-old;
-            if(!Double.isFinite(total)||total<=0)return;
-            part.setResistance(target);
-            line.setResistance(total);
-        }else wire.setResistance(target);
+        var selectedProfile=profile;
+        PowerGridCableAccess.INSTANCE.updateResistance(cable,()->resistance(cable,selectedProfile));
     }
 }
