@@ -16,6 +16,10 @@ import java.util.function.Supplier;
 
 public final class LabNetwork {
     private static final String VERSION="14";
+    private record OpenNativePanel(BlockPos pos,CompoundTag stamp){}
+    // Client-side state only, replaced on explicit panel open; polling must not
+    // silently adopt a different device at the same coordinates.
+    private static volatile OpenNativePanel openNativePanel;
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lab"),()->VERSION,VERSION::equals,VERSION::equals);
     public static void init(){
@@ -83,10 +87,19 @@ public final class LabNetwork {
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
     }
     public static void open(ServerPlayer p,BlockPos pos){send(p,pos,true);}
-    public static void request(BlockPos pos,boolean apply,CompoundTag config){CHANNEL.sendToServer(new Request(pos,apply,config));}
+    public static void request(BlockPos pos,boolean apply,CompoundTag config){
+        var pending=openNativePanel;var payload=config==null?new CompoundTag():config.copy();
+        if(pending!=null&&pending.pos().equals(pos))payload.put(NativePanelStamp.KEY,pending.stamp().copy());
+        CHANNEL.sendToServer(new Request(pos,apply,payload));
+    }
     private static void handleRequest(Request m,Supplier<NetworkEvent.Context> ctx){
         var c=ctx.get();c.enqueueWork(()->{
             var p=c.getSender();var be=nearby(p,m.pos);if(be==null)return;
+            boolean nativeOwned=NativeAuthorityRuntime.suppressed(p.level());
+            if(nativeOwned&&be instanceof IedElectricBlockEntity view){
+                try{NativePanelDispatch.validate(p.serverLevel(),view,m.config);}
+                catch(IllegalArgumentException|IllegalStateException ex){if(m.apply)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
+            }else if(m.config!=null&&m.config.contains(NativePanelStamp.KEY))return;
             if(m.apply){
                 if(!editable(p,be)||m.config==null)return;
                 try{
@@ -111,6 +124,6 @@ public final class LabNetwork {
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.data()!=null&&"lead_battery".equals(m.data().getString("kind")))LeadAcidScreen.receive(m);else if(m.data()!=null&&"lead_charger".equals(m.data().getString("kind")))LeadChargerScreen.receive(m);else if(m.data()!=null&&"battery_core_test".equals(m.data().getString("kind")))BatteryTestScreen.receive(m);else if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.open()){openNativePanel=m.data()!=null&&m.data().contains(NativePanelStamp.KEY,10)?new OpenNativePanel(m.pos(),m.data().getCompound(NativePanelStamp.KEY).copy()):null;}if(m.data()!=null&&"lead_battery".equals(m.data().getString("kind")))LeadAcidScreen.receive(m);else if(m.data()!=null&&"lead_charger".equals(m.data().getString("kind")))LeadChargerScreen.receive(m);else if(m.data()!=null&&"battery_core_test".equals(m.data().getString("kind")))BatteryTestScreen.receive(m);else if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }

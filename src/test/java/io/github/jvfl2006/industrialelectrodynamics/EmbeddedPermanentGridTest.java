@@ -175,6 +175,15 @@ class EmbeddedPermanentGridTest {
             views.close();assertEquals(0,g.status().residentViews());assertEquals(2,g.status().cables());
         }
     }
+    @Test void nativePanelIdentityRejectsReplacementDimensionAndGeneration(){
+        var stamp=new NativePanelStamp(new net.minecraft.resources.ResourceLocation("minecraft","overworld"),id(100),id(1),123);
+        assertEquals(stamp,NativePanelStamp.read(stamp.write()));assertDoesNotThrow(()->stamp.require(stamp.write()));
+        var replaced=stamp.write();replaced.putUUID("Device",id(2));assertThrows(IllegalArgumentException.class,()->stamp.require(replaced));
+        var generation=stamp.write();generation.putUUID("Generation",id(101));assertThrows(IllegalArgumentException.class,()->stamp.require(generation));
+        var dimension=stamp.write();dimension.putString("Dimension","minecraft:the_nether");assertThrows(IllegalArgumentException.class,()->stamp.require(dimension));
+        var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
+        assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
+    }
     @Test void failedPersistentEditLeavesViewAndCheckpointIntact(){
         try(var data=new EmbeddedGridSavedData()){
             data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,1750)),

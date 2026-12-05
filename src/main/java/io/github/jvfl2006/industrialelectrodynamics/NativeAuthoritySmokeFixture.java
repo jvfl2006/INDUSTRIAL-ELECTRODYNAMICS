@@ -126,6 +126,10 @@ public final class NativeAuthoritySmokeFixture {
                     require(terminals.terminalCount()==2&&terminals.nativeTerminal(l.getBlockState(temporary),0)!=null,"native terminal geometry unavailable");
                     require(grid.status().devices()==3&&grid.status().residentViews()==3,"native placement not attached");
                     var temporaryView=(LabDeviceEntity)l.getBlockEntity(temporary);var config=new net.minecraft.nbt.CompoundTag();config.putDouble("resistance",30);
+                    var stamp=NativePanelDispatch.read(l,temporaryView).getCompound(NativePanelStamp.KEY);
+                    config.put(NativePanelStamp.KEY,stamp.copy());
+                    var wrong=config.copy();wrong.getCompound(NativePanelStamp.KEY).putUUID("Device",java.util.UUID.randomUUID());
+                    try{NativePanelDispatch.apply(l,temporaryView,wrong);throw new IllegalStateException("stale native panel accepted");}catch(IllegalArgumentException expected){}
                     NativePanelDispatch.apply(l,temporaryView,config);
                     require(NativePanelDispatch.read(l,temporaryView).getDouble("resistance")==30,"native placed view control failed");
                     require(l.removeBlock(temporary,false),"native device removal failed");
