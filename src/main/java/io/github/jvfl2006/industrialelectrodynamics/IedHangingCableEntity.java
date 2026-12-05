@@ -128,6 +128,34 @@ public final class IedHangingCableEntity extends HangingWireEntity implements IE
             else {part.unload();setWire(null);}
         }else dropWire();
     }
+    @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
+        var stack=player.getItemInHand(hand);
+        boolean correct=stack.is(org.patryk3211.powergrid.collections.ModdedTags.Item.WIRE_CUTTERS.tag);
+        boolean bad=stack.is(org.patryk3211.powergrid.collections.ModdedTags.Item.BAD_WIRE_CUTTERS.tag);
+        if(correct||bad){
+            if(!level().isClientSide&&!isRemoved()){
+                float threshold=org.patryk3211.powergrid.collections.ModdedConfigs.server().electricity.wireCutDamageCurrentThreshold.getF();
+                var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(getWireCount(),current(),threshold,correct);
+                org.patryk3211.powergrid.collections.ModdedSoundEvents.WIRE_CUT.playAt(level(),position(),.75f,1.25f,false);
+                if(!correct&&!org.patryk3211.powergrid.collections.ModdedAdvancements.WIRE_CUT.isAlreadyAwardedTo(player))
+                    org.patryk3211.powergrid.collections.ModdedAdvancements.WIRE_CUT.awardTo(player);
+                if(result.damage()>0)
+                    player.hurt(org.patryk3211.powergrid.collections.ModdedDamageTypes.LIVE_WIRE_CUTTING.simpleDamageSource(level()),result.damage());
+                itemCount=result.recovered();
+                kill();
+                changed();
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if(stack.getItem() instanceof net.minecraft.world.item.DyeItem dye&&getWireEntry()!=null&&getWireEntry().colorable()){
+            if(!level().isClientSide&&!isRemoved()){
+                setColor(dye.getDyeColor());sendExtraData();changed();
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        // Existing PG instrument and debug interactions still need their adapter.
+        return super.interact(player,hand);
+    }
     @Override public void endpointRemoved(org.patryk3211.powergrid.electricity.wire.IWireEndpoint endpoint){
         if(endpoint.equals(getEndpoint1())||endpoint.equals(getEndpoint2()))kill();
     }
