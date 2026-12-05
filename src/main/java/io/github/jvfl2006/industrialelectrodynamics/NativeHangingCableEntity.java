@@ -64,6 +64,24 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||player.level()!=server||!player.getAbilities().mayBuild||!server.mayInteract(player,state.installation().a().pos())||!server.mayInteract(player,state.installation().b().pos())||!withinInteractionRange(player))return net.minecraft.world.InteractionResult.FAIL;
         }
         var stack=player.getItemInHand(hand);var item=stack.getItem();
+        if(state.visual().routed()){
+            boolean spool=true;try{NativeCableMaterial.fromItem(BuiltInRegistries.ITEM.getKey(item));}catch(IllegalArgumentException ex){spool=false;}
+            if(spool){
+                if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
+                if(!attached())return net.minecraft.world.InteractionResult.FAIL;
+                var hit=routeHit(player);if(hit==null)return net.minecraft.world.InteractionResult.FAIL;
+                var server=(net.minecraft.server.level.ServerLevel)level();
+                if(!server.mayInteract(player,net.minecraft.core.BlockPos.containing(hit.point())))return net.minecraft.world.InteractionResult.FAIL;
+                var install=state.installation();var path=state.visual().route();CableSavedState.Endpoint endpoint=null;
+                if(install.a().junction()!=null&&hit.point().distanceToSqr(path.get(0))<.04)endpoint=install.a();
+                else if(install.b().junction()!=null&&hit.point().distanceToSqr(path.get(path.size()-1))<.04)endpoint=install.b();
+                else {
+                    try{var split=splitAt(hit.segment(),hit.fraction());endpoint=NativeCableJunction.endpoint(split.junction);}
+                    catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
+                }
+                return NativeCablePlacement.useJunction(server,player,stack,endpoint);
+            }
+        }
         boolean correct=stack.is(CUTTERS)||stack.is(IED_CUTTERS),bad=stack.is(BAD_CUTTERS)||stack.is(net.minecraft.world.item.Items.SHEARS);
         if(correct||bad){
             if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
@@ -83,6 +101,23 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(owner.recolor(lease,color)){apply(owner.snapshot(lease).orElseThrow());sendFrame();return net.minecraft.world.InteractionResult.SUCCESS;}
         }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+    private record RouteHit(int segment,double fraction,Vec3 point){}
+    private RouteHit routeHit(net.minecraft.world.entity.player.Player player){
+        var eye=player.getEyePosition();var end=eye.add(player.getViewVector(1).scale(8));var route=state.visual().route();RouteHit result=null;double best=64;
+        for(int i=0;i+1<route.size();i++){
+            var a=route.get(i);var b=route.get(i+1);var hit=new AABB(a,b).inflate(Math.max(.08,state.visual().thickness())).clip(eye,end);
+            if(hit.isEmpty()||hit.get().distanceToSqr(eye)>=best)continue;
+            var delta=b.subtract(a);double t=Math.max(0,Math.min(1,hit.get().subtract(a).dot(delta)/delta.lengthSqr()));
+            best=hit.get().distanceToSqr(eye);result=new RouteHit(i,t,a.lerp(b,t));
+        }
+        return result;
+    }
+    NativeCableSplit splitAt(int segment,double fraction){
+        if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||!attached())throw new IllegalStateException("unattached route");
+        var plan=NativeCableSplit.prepare(owner.snapshot(lease).orElseThrow(),segment,fraction);
+        if(!NativeAuthorityRuntime.splitNativeCable(server,this,owner,lease,plan))throw new IllegalStateException("split rejected");
+        return plan;
     }
     private boolean withinInteractionRange(net.minecraft.world.entity.player.Player player){
         var v=state.visual();var eye=player.getEyePosition();final double[] nearest={Double.POSITIVE_INFINITY};

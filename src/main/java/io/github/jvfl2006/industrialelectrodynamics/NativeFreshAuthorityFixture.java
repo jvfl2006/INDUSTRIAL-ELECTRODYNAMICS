@@ -21,7 +21,7 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> FIXTURE_TICKET=
         net.minecraft.server.level.TicketType.create("ied_native_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
-    private static UUID sourceId,oldLoad,remoteCableId,remoteReturnId,remoteSourceId;
+    private static UUID sourceId,oldLoad,remoteCableId,remoteReturnId,remoteSourceId,remoteSplitId,remoteJunction;
     private static BlockPos cableSource,cableLoad;
     private static net.minecraft.world.level.ChunkPos cableChunk;
     private static double remoteEnergy;
@@ -416,8 +416,19 @@ public final class NativeFreshAuthorityFixture {
                 for(int i=0;i<2;i++){
                     var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(cableSource,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(cableLoad,i));
                     var view=NativeCablePlacement.prepare(level,from,to,material,0x413c31);
+                    if(i==0){
+                        var path=NativeCableRoute.plan(view.visual().a(),view.visual().b(),java.util.List.of(),material.profile().maxSpan,p->true);
+                        view=NativeCableInstallation.routed(view.id(),from.endpoint(),to.endpoint(),path,material,0x413c31);
+                    }
                     require(NativeAuthorityRuntime.installNativeCable(level,view),"remote cable installation");
-                    if(i==0)remoteCableId=view.id();else remoteReturnId=view.id();
+                    if(i==0){
+                        var entity=(NativeHangingCableEntity)level.getEntity(view.id());
+                        var path=view.visual().route();int segment=0;
+                        for(int k=1;k+1<path.size();k++)if(path.get(k).distanceToSqr(path.get(k+1))>path.get(segment).distanceToSqr(path.get(segment+1)))segment=k;
+                        var split=entity.splitAt(segment,.5);remoteCableId=split.left.id();remoteSplitId=split.right.id();remoteJunction=split.junction.id();
+                        require(owner.retiredCable(view.id())&&grid.deviceSpec(remoteJunction).isPresent()&&grid.cableSpec(view.id()).isEmpty(),"routed junction transaction");
+                        LogUtils.getLogger().info("IED_NATIVE_JUNCTION_PASS: actual routed entity split, original cable retired and two graph-owned branches");
+                    }else remoteReturnId=view.id();
                 }
                 startTick=owner.totalTicks();phase=24;return;
             }
@@ -428,8 +439,8 @@ public final class NativeFreshAuthorityFixture {
                 phase=25;return;
             }
             if(phase==25){
-                if(NativeLoadedWorld.loaded(level,cableSource)||level.getEntity(remoteCableId)!=null||level.getEntity(remoteReturnId)!=null)return;
-                require(grid.cableSpec(remoteCableId).isPresent()&&grid.cableSpec(remoteReturnId).isPresent(),"chunk unload destroyed cable edges");
+                if(NativeLoadedWorld.loaded(level,cableSource)||level.getEntity(remoteCableId)!=null||level.getEntity(remoteReturnId)!=null||level.getEntity(remoteSplitId)!=null)return;
+                require(grid.cableSpec(remoteCableId).isPresent()&&grid.cableSpec(remoteReturnId).isPresent()&&grid.cableSpec(remoteSplitId).isPresent()&&grid.deviceSpec(remoteJunction).isPresent(),"chunk unload destroyed cable edges or junction");
                 require(!owner.retiredCable(remoteCableId)&&!owner.retiredCable(remoteReturnId),"chunk unload retired cables");
                 require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"detached cable circuit stopped delivering energy");
                 level.getChunkSource().addRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
@@ -438,10 +449,11 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==26){
                 if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity first)||!first.attached()||!(level.getEntity(remoteReturnId) instanceof NativeHangingCableEntity second)||!second.attached())return;
-                require(grid.status().cables()==2,"reload duplicated cable branches");
+                if(!(level.getEntity(remoteSplitId) instanceof NativeHangingCableEntity split)||!split.attached())return;
+                require(grid.status().cables()==3,"reload duplicated cable branches");
                 require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"remote energy state reset on reattachment");
                 require(level.removeBlock(cableLoad,false)&&level.removeBlock(cableSource,false),"remote cable cleanup");
-                require(grid.status().cables()==0&&owner.retiredCable(remoteCableId)&&owner.retiredCable(remoteReturnId),"remote cable retirement failed");
+                require(grid.status().cables()==0&&owner.retiredCable(remoteCableId)&&owner.retiredCable(remoteReturnId)&&owner.retiredCable(remoteSplitId)&&grid.deviceSpec(remoteJunction).isEmpty(),"remote cable retirement failed");
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
                 LogUtils.getLogger().info("IED_NATIVE_CABLE_UNLOAD_PASS: actual entity unload, detached energy delivery, original UUID reattachment and removal");
                 // Save a functioning native-source circuit so restart checks both

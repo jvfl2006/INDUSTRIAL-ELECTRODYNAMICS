@@ -67,8 +67,20 @@ final class NativeCablePlacement {
         if(!block.acceptsNativeCable(state,material))return InteractionResult.FAIL;
         int index=block.nativeTerminalIndexAt(state,ctx.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
         if(index<0)return InteractionResult.FAIL;
+        return useResolved(level,player,stack,material,new CableSavedState.Endpoint(pos,index),forceRoute);
+    }
+    static InteractionResult useJunction(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,CableSavedState.Endpoint endpoint){
+        if(endpoint.junction()==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level)return InteractionResult.FAIL;
         try{
-            var destination=resolve(level,new CableSavedState.Endpoint(pos,index));var to=destination.selection();
+            var destination=resolve(level,endpoint);
+            if(player.getEyePosition().distanceToSqr(destination.point())>64)return InteractionResult.FAIL;
+            var material=NativeCableMaterial.fromItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            return useResolved(level,player,stack,material,endpoint,true);
+        }catch(IllegalArgumentException|IllegalStateException ex){return InteractionResult.FAIL;}
+    }
+    private static InteractionResult useResolved(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,NativeCableMaterial material,CableSavedState.Endpoint endpoint,boolean forceRoute){
+        try{
+            var destination=resolve(level,endpoint);var to=destination.selection();
             if(!level.mayInteract(player,to.endpoint().pos())||!level.mayInteract(player,destination.anchor()))return InteractionResult.FAIL;
             var pending=stack.getTagElement(KEY);
             if(pending==null){
@@ -77,15 +89,17 @@ final class NativeCablePlacement {
             var from=Selection.read(pending);
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
             var origin=resolve(level,from.endpoint());
-            if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor()))return InteractionResult.FAIL;
-            var fromState=NativeLoadedWorld.state(level,from.endpoint().pos());if(fromState==null)return InteractionResult.FAIL;
-            if(!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
+            if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor())||from.equals(to))return InteractionResult.FAIL;
+            if(from.endpoint().junction()==null){
+                var fromState=NativeLoadedWorld.state(level,from.endpoint().pos());
+                if(fromState==null||!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
+            }
             int color=material.profile().insulated?0x413c31:-1;
             if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
                 var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
             }
             var waypoints=NativeCableRoute.read(stack.getTag());
-            var view=forceRoute||player.isShiftKeyDown()||!waypoints.isEmpty()
+            var view=forceRoute||from.endpoint().junction()!=null||to.endpoint().junction()!=null||player.isShiftKeyDown()||!waypoints.isEmpty()
                 ?NativeCableInstallation.routed(UUID.randomUUID(),from.endpoint(),to.endpoint(),NativeCableRoute.plan(origin.point(),destination.point(),waypoints,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),destination.anchor())),material,color)
                 :prepare(level,from,to,material,color);
             int count=view.installation().count();
@@ -94,8 +108,6 @@ final class NativeCablePlacement {
             CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
             return InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){
-            // No fallback to Power Grid in a native dimension. Clear only native
-            // selection so a moved/replaced endpoint can be chosen afresh.
             stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);return InteractionResult.FAIL;
         }
     }

@@ -91,6 +91,25 @@ public final class NativeAuthorityRuntime {
             if(!installed&&!entity.isRemoved())entity.discard();
         }
     }
+    static boolean splitNativeCable(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableSplit plan){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.healthy()||owner!=data.cableOwner()||!owner.owns(lease)||!original.getUUID().equals(plan.original.id()))return false;
+        var left=NativeHangingCableEntity.create(level,plan.left);var right=NativeHangingCableEntity.create(level,plan.right);
+        if(data.retiredCable(left.getUUID())||data.retiredCable(right.getUUID())||level.getEntity(left.getUUID())!=null||level.getEntity(right.getUUID())!=null)return false;
+        if(!NativeLoadedWorld.loaded(level,left.blockPosition())||!NativeLoadedWorld.loaded(level,right.blockPosition()))return false;
+        boolean committed=false;
+        try{
+            if(!level.tryAddFreshEntityWithPassengers(left)||!level.tryAddFreshEntityWithPassengers(right))return false;
+            // Both replacement entities staged on the server thread. No ticks or
+            // callbacks may create a second edge before the graph transaction.
+            if(!owner.split(lease,plan))return false;
+            committed=true;original.discard();
+            if(!data.healthy())return false;
+            left.attach(owner);right.attach(owner);publishNativeGeometry(level,data);
+            return left.attached()&&right.attached();
+        }catch(RuntimeException|LinkageError ex){if(committed)data.fail("native cable split projection: "+ex.getMessage());throw ex;}
+        finally{if(!committed){if(!left.isRemoved())left.discard();if(!right.isRemoved())right.discard();}}
+    }
     static void publishNativeGeometry(ServerLevel level,NativeAuthoritySavedData data){
         var previous=published.computeIfAbsent(level,k->new HashSet<>());var next=new HashSet<UUID>();
         var grid=data.grid();if(grid!=null)for(var id:grid.physicalCableIds()){
