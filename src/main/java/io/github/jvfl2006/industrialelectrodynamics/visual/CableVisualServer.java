@@ -30,7 +30,7 @@ public final class CableVisualServer {
         var s=state(l);
         if(v.equals(s.values.get(v.id())))return;
         var keys=v.mesh(.5).columns().keySet();
-        if(keys.isEmpty())return;
+        if(keys.isEmpty()){removeIndex(s,v.id());return;}
         removeIndex(s,v.id());
         s.values.put(v.id(),v);s.coverage.put(v.id(),Set.copyOf(keys));
         for(long key:keys)s.columns.computeIfAbsent(key,k->new HashSet<>()).add(v.id());
