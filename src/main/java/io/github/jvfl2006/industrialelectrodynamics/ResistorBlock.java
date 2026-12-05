@@ -17,7 +17,7 @@ public final class ResistorBlock extends LabDeviceBlock {
   super(p,k);registerDefaultState(defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,false).setValue(HOT,false).setValue(FAILED,false));
  }
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(LargeEquipmentAssembly.LARGE,HOT,FAILED);}
- @Override public org.patryk3211.powergrid.electricity.base.ITerminalPlacement terminal(BlockState s,int i){var l=LargeEquipmentAssembly.layout(s);return l==null?super.terminal(s,i):l.terminal(i,s.getValue(HORIZONTAL_FACING));}
+ @Override public IedTerminalBox nativeTerminal(BlockState s,int i){var l=LargeEquipmentAssembly.layout(s);return l==null?super.nativeTerminal(s,i):l.terminal(i,s.getValue(HORIZONTAL_FACING));}
  @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){var k=LargeEquipmentAssembly.layout(s);return k==null?super.getShape(s,l,p,c):k.shape(0,s.getValue(HORIZONTAL_FACING));}
  @Override public BlockState getStateForPlacement(BlockPlaceContext c){return LargeEquipmentAssembly.placement(c,super.getStateForPlacement(c),LargeEquipmentLayout.of(kind.id));}
  @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,LivingEntity e,ItemStack stack){super.setPlacedBy(l,p,s,e,stack);LargeEquipmentAssembly.place(l,p,s);}

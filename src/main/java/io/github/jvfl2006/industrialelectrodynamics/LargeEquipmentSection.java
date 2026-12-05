@@ -38,7 +38,12 @@ class LargeEquipmentSection extends Block implements IElectric {
  private boolean valid(Level l,BlockPos p,BlockState s){var q=master(p,s);return s.getValue(cellProperty())<layout.cells()&&l.hasChunkAt(q)&&LargeEquipmentAssembly.layout(l.getBlockState(q))==layout&&LargeEquipmentAssembly.facing(l.getBlockState(q))==s.getValue(FACING);}
  @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return layout.shape(s.getValue(cellProperty()),s.getValue(FACING));}
  @Override public int terminalCount(){return layout.portCount();}
- @Override public ITerminalPlacement terminal(BlockState s,int i){return hasBatteryVisual()?layout.localBatteryTerminal(i,s.getValue(FACING),s.getValue(cellProperty()),s.getValue(BatteryCaseBlock.REVERSED)):layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
+ public IedTerminalBox nativeTerminal(BlockState s,int i){return hasBatteryVisual()?layout.localBatteryTerminal(i,s.getValue(FACING),s.getValue(cellProperty()),s.getValue(BatteryCaseBlock.REVERSED)):layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
+ @Override public ITerminalPlacement terminal(BlockState s,int i){return LegacyTerminalAdapter.single(nativeTerminal(s,i));}
+ @Override public int terminalIndexAt(BlockState s,net.minecraft.world.phys.Vec3 point){
+    for(int i=0;i<terminalCount();i++){var t=nativeTerminal(s,i);if(t!=null&&t.check(point))return i;}return -1;
+ }
+ @Override public ITerminalPlacement terminalAt(BlockState s,net.minecraft.world.phys.Vec3 point){return terminal(s,terminalIndexAt(s,point));}
  @Override public boolean accepts(ItemStack stack){return !layout.tower&&(LabRegistry.isIndustrialWire(stack)||IElectric.super.accepts(stack));}
  @Override public ElectricBehaviour getBehaviour(Level l,BlockPos p,BlockState s){if(!valid(l,p,s))return null;var q=master(p,s);var e=IElectric.getAt(l,q);return e==null?null:e.getBehaviour(l,q,l.getBlockState(q));}
  @Override public InteractionResult onWire(BlockState s,UseOnContext c){

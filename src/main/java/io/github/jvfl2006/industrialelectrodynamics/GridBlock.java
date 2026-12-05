@@ -52,7 +52,7 @@ public final class GridBlock extends IedHorizontalElectricBlock implements IBE<G
    if(dir==right)return 1;if(dir==right.getOpposite())return 0;
    if(kind.junction()){if(dir==front)return 2;if(dir==front.getOpposite())return 3;}return -1;
  }
- @Override public org.patryk3211.powergrid.electricity.base.ITerminalPlacement terminal(BlockState s,int i){var k=LargeEquipmentAssembly.layout(s);return k==null?super.terminal(s,i):k.terminal(i,s.getValue(HORIZONTAL_FACING));}
+ @Override public IedTerminalBox nativeTerminal(BlockState s,int i){var k=LargeEquipmentAssembly.layout(s);return k==null?super.nativeTerminal(s,i):k.terminal(i,s.getValue(HORIZONTAL_FACING));}
  @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState s,net.minecraft.world.level.BlockGetter l,BlockPos p,net.minecraft.world.phys.shapes.CollisionContext c){var k=LargeEquipmentAssembly.layout(s);return k==null?super.getShape(s,l,p,c):k.shape(0,s.getValue(HORIZONTAL_FACING));}
  @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){return LargeEquipmentAssembly.placement(c,super.getStateForPlacement(c),LargeEquipmentLayout.of(kind));}
  @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,net.minecraft.world.entity.LivingEntity e,net.minecraft.world.item.ItemStack stack){super.setPlacedBy(l,p,s,e,stack);LargeEquipmentAssembly.place(l,p,s);}

@@ -79,9 +79,20 @@ public abstract class IedElectricBlock extends Block implements IElectric {
 
     @Override
     public ITerminalPlacement terminal(BlockState state, int index) {
-        if(terminals != null)
-            return LegacyTerminalAdapter.single(terminals.get(state, index));
-        return null;
+        return LegacyTerminalAdapter.single(nativeTerminal(state,index));
+    }
+    public IedTerminalBox nativeTerminal(BlockState state,int index){
+        return terminals==null?null:terminals.get(state,index);
+    }
+    @Override public int terminalIndexAt(BlockState state,net.minecraft.world.phys.Vec3 point){
+        for(int i=0;i<terminalCount();i++){
+            var t=nativeTerminal(state,i);
+            if(t!=null&&t.check(point))return i;
+        }
+        return -1;
+    }
+    @Override public ITerminalPlacement terminalAt(BlockState state,net.minecraft.world.phys.Vec3 point){
+        return terminal(state,terminalIndexAt(state,point));
     }
 
     @Override

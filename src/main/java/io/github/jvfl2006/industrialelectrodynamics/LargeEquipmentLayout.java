@@ -3,7 +3,6 @@ import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.*;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 /** Dimensions in metres; geometry in sixteenth-block units. */
 enum LargeEquipmentLayout {
  BUS("hv_busbar",3,1,1,false,false,false,BUSBoxes(),new double[][]{{0,10,6,4,14,10},{44,10,6,48,14,10}},new String[]{"A / LINE","B / LOAD"}),
@@ -93,11 +92,11 @@ enum LargeEquipmentLayout {
   case EAST->new double[]{16-Z,y,x,16-z,Y,X};case SOUTH->new double[]{16-X,y,16-Z,16-x,Y,16-z};case WEST->new double[]{z,y,16-X,Z,Y,16-x};default->new double[]{x,y,z,X,Y,Z};};}
  VoxelShape shape(int cell,Direction f){return cell>=0&&cell<cells()?shapes[cell][f.get2DDataValue()]:Shapes.empty();}
  int portCount(){return ports.length;}
- TerminalBoundingBox terminal(int i,Direction f){if(i<0||i>=ports.length)return null;double[] p=ports[i];return new TerminalBoundingBox(Component.literal(labels[i]),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(0xd4ba77).rotateAroundY(angle(f));}
- TerminalBoundingBox batteryTerminal(int i,Direction f,boolean reversed){if(i<0||i>=ports.length)return null;double[] p=ports[i];boolean positive=(i==0)!=reversed;return new TerminalBoundingBox(Component.literal(labels[i]+(positive?" / +":" / -")),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(positive?0xe94b43:0x30343b).rotateAroundY(angle(f));}
- TerminalBoundingBox localBatteryTerminal(int i,Direction f,int cell,boolean reversed){if(portCell(i)!=cell)return null;var o=offset(f,cell);return batteryTerminal(i,f,reversed).offset(-o.getX(),-o.getY(),-o.getZ());}
+ IedTerminalBox terminal(int i,Direction f){if(i<0||i>=ports.length)return null;double[] p=ports[i];return new IedTerminalBox(Component.literal(labels[i]),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(0xd4ba77).rotateAroundY(angle(f));}
+ IedTerminalBox batteryTerminal(int i,Direction f,boolean reversed){if(i<0||i>=ports.length)return null;double[] p=ports[i];boolean positive=(i==0)!=reversed;return new IedTerminalBox(Component.literal(labels[i]+(positive?" / +":" / -")),p[0],p[1],p[2],p[3],p[4],p[5]).withColor(positive?0xe94b43:0x30343b).rotateAroundY(angle(f));}
+ IedTerminalBox localBatteryTerminal(int i,Direction f,int cell,boolean reversed){if(portCell(i)!=cell)return null;var o=offset(f,cell);return batteryTerminal(i,f,reversed).offset(-o.getX(),-o.getY(),-o.getZ());}
  int portCell(int i){if(i<0||i>=ports.length)return -1;double[] p=ports[i];return index((int)Math.floor((p[0]+p[3])/32),(int)Math.floor((p[1]+p[4])/32),(int)Math.floor((p[2]+p[5])/32));}
- TerminalBoundingBox localTerminal(int i,Direction f,int cell){if(portCell(i)!=cell)return null;var o=offset(f,cell);return terminal(i,f).offset(-o.getX(),-o.getY(),-o.getZ());}
+ IedTerminalBox localTerminal(int i,Direction f,int cell){if(portCell(i)!=cell)return null;var o=offset(f,cell);return terminal(i,f).offset(-o.getX(),-o.getY(),-o.getZ());}
  Vec3 portPoint(int i){double[] p=ports[i];return new Vec3((p[0]+p[3])/2,(p[1]+p[4])/2,(p[2]+p[5])/2);}
  Vec3 bladeTip(int i,double fraction){Vec3 a=portPoint(i),b=portPoint(1-i);double angle=Math.toRadians(65*(1-Math.max(0,Math.min(1,fraction))));return a.add((b.x-a.x)*.5*Math.cos(angle),Math.abs(b.x-a.x)*.5*Math.sin(angle),0);}
  Vec3 world(BlockPos master,Direction f,Vec3 p){return MechanismGeometry.world(master,f,p.x,p.y,p.z);}
