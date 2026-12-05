@@ -11,7 +11,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 
 /** A verified master/section footprint; never requests a chunk or retains a block entity. */
 final class PersistentGridFootprint {
@@ -47,7 +46,7 @@ final class PersistentGridFootprint {
     }
     long master(){return cells.get(0).pos();}
     boolean contains(long pos){return cells.stream().anyMatch(c->c.pos()==pos);}
-    static PersistentGridFootprint of(ElectricBlockEntity e){
+    static PersistentGridFootprint of(IedElectricBlockEntity e){
         if(e instanceof TransformerEntity t&&t.modular()&&t.coreFootprint()!=null)return t.coreFootprint();
         var s=e.getBlockState();var p=e.getBlockPos();
         Direction facing=s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?s.getValue(BlockStateProperties.HORIZONTAL_FACING):null;
