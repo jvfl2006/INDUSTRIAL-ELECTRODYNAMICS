@@ -66,6 +66,19 @@ public final class PersistentGridRuntime {
         }
     }
     private static Dimension dimension(ServerLevel l){return DIMENSIONS.computeIfAbsent(l,Dimension::new);}
+    /** Read-only API: never open a catalogue, bind a device, or load terrain. */
+    static Optional<io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation> readDetachedSource(ServerLevel level,BlockPos pos){
+        if(!ENABLED||!level.getServer().isSameThread())return Optional.empty();
+        var d=DIMENSIONS.get(level);if(d==null||d.data.quarantined())return Optional.empty();
+        var r=d.records.get(pos.asLong());
+        if(r==null||!r.type.equals("source")||r.lease!=null)return Optional.empty();
+        if(r.device instanceof PersistentGridDevice.Source source)
+            return Optional.of(SourceObservationMapper.observe(source.model,r.connected
+                ?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_CONNECTED
+                :io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_PENDING));
+        return Optional.of(new io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation(
+            io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.CATALOG_ONLY,Optional.empty()));
+    }
     /** Called before native SavedData reconstructs transmission parts; no recursive graph lookup. */
     public static void beforeGraphRead(WorldNetworks graph){
         if(ENABLED&&graph.world instanceof ServerLevel l&&l.getServer().isSameThread())dimension(l);
