@@ -15,6 +15,7 @@ import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 public final class IedElectricBehaviour extends ElectricBehaviour {
     private final IedElectricBlockEntity device;
     private boolean destroying;
+    private boolean breakingConnections;
     public IedElectricBehaviour(IedElectricBlockEntity device){
         super(device);this.device=device;
     }
@@ -55,11 +56,25 @@ public final class IedElectricBehaviour extends ElectricBehaviour {
         if(rebuildExternal)topologyChanged();
     }
     @Override public void addConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
-        super.addConnection(endpoint,wire);
-        topologyChanged();
+        if(ConnectionIndex.attach(getConnections(),endpoint,wire,BaseWireEntity::isRemoved))topologyChanged();
+    }
+    @Override public void breakConnections(){
+        if(breakingConnections)return;
+        var world=device.getLevel();
+        if(world==null||world.isClientSide)return;
+        breakingConnections=true;
+        try{
+            // Call the original physical removal protocol on a stable copy.
+            // Endpoint removal may reenter connection callbacks.
+            for(var binding:ConnectionIndex.snapshot(getConnections()))
+                binding.connection().endpointRemoved(binding.endpoint());
+            getConnections().clear();
+        }finally{
+            breakingConnections=false;
+            topologyChanged();
+        }
     }
     @Override public void removeConnection(BlockWireEndpoint endpoint,BaseWireEntity wire){
-        super.removeConnection(endpoint,wire);
-        topologyChanged();
+        if(!breakingConnections&&ConnectionIndex.detach(getConnections(),endpoint,wire))topologyChanged();
     }
 }
