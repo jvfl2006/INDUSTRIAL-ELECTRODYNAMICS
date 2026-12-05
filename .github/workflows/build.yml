@@ -302,6 +302,12 @@ jobs:
           python3 tools/verify_permanent_grid.py "$jar"
           python3 tools/verify_embedded_equipment.py "$jar"
           python3 tools/verify_embedded_solver.py "$jar"
+      - name: Verify 129.3 structural parity and inventory remaining Power Grid bytecode
+        if: github.ref_name == 'build-130-consolidation'
+        run: |
+          git fetch --depth=1 origin f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          python3 tools/verify_129_3_regression.py "build/libs/industrial-electrodynamics-${version}.jar"
       - name: Verify substation voltage-class assets
         run: python3 tools/verify_substation_assets.py "$(find build/libs -maxdepth 1 -name 'industrial-electrodynamics-*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
       - name: Upload test reports
