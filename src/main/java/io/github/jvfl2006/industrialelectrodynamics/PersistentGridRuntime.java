@@ -174,7 +174,7 @@ public final class PersistentGridRuntime {
         if(e instanceof GridEntity g)return "grid:"+g.gridKind().name();
         if(e instanceof LabDeviceEntity d){
             var k=d.deviceKind();
-            if(k.resistive()||k.passive()||k.battery())return k.name();
+            if(k.resistive()||k.passive()||k.battery()||k.meter())return k.name();
         }
         return null;
     }

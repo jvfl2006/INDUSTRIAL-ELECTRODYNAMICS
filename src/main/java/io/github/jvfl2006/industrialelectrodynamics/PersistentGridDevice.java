@@ -73,6 +73,7 @@ abstract class PersistentGridDevice {
             final TransformerDesign design=transformerDesign(saved,modular);
             {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
             CompoundTag apiPanel(){return DeviceObservationMapper.transformer(model,design,modular);}
+            CompoundTag apiPanel(){return DeviceObservationMapper.transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);}
             void build(CircuitBuilder b){model.build(b,design,!modular);}
             CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
         };
@@ -94,6 +95,20 @@ abstract class PersistentGridDevice {
         if(kind.resistive())return new Resistor(kind,state);
         if(kind.passive())return new Reactive(kind,state);
         if(kind.battery())return new Battery(kind,state);
+        if(kind.meter())return new Built(state){
+            final FixedMeterModel meter=new FixedMeterModel(kind,saved);
+            void build(CircuitBuilder nativeBuilder){
+                var b=new PowerGridCircuitAccess(nativeBuilder);
+                b.setTerminalCount(2);
+                class Port extends MonitoredResistance implements org.patryk3211.powergrid.electricity.sim.solver.IOuterHook{
+                    Port(){super(meter.resistance,b.terminalNode(0),b.terminalNode(1));}
+                    public void postUpperSolve(){if(getNetwork()!=null)meter.sample(potentialDifference(),current(),getNetwork().getDeltaTime(),isConverged());}
+                }
+                b.addWire(new Port());
+            }
+            CompoundTag apiPanel(){return meter.panel();}
+            CompoundTag snapshot(){return saved.copy();}
+        };
         throw new IllegalArgumentException("unsupported detached device "+type);
     }
     private static TransformerDesign transformerDesign(CompoundTag state,boolean modular){

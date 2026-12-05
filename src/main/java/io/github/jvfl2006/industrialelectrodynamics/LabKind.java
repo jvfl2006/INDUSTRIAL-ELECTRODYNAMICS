@@ -28,5 +28,6 @@ public enum LabKind {
     public boolean leadBattery(){return id.startsWith("lead_battery_");}
     public boolean battery(){return this==BATTERY_TEST||leadBattery();}
     public boolean resistive(){return resistor!=null;}
+    public boolean meter(){return this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
 }

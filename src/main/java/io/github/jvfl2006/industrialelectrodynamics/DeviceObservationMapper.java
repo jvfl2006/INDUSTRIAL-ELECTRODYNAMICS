@@ -62,10 +62,13 @@ final class DeviceObservationMapper {
         if(m!=null){PanelData.putReading(t,m.reading());t.putDouble("dt",m.dt());t.putDouble("frequency",m.frequency());t.putDouble("instantV",m.instantaneousV());t.putDouble("instantI",m.instantaneousI());}
     }
     static CompoundTag transformer(TransformerCircuitModel model,io.github.jvfl2006.industrialelectrodynamics.physics.TransformerDesign design,boolean modular){
+        return transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);
+    }
+    static CompoundTag transformerValues(io.github.jvfl2006.industrialelectrodynamics.physics.TransformerDesign design,boolean modular,double magEnergy,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot primary,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot secondary){
         var t=new CompoundTag();t.putString("kind","transformer");t.putBoolean("formed",design!=null);t.putBoolean("modular",modular);
         if(design!=null){t.putInt("np",design.primaryTurns());t.putInt("ns",design.secondaryTurns());t.putDouble("rp",design.primaryR());t.putDouble("rs",design.secondaryR());t.putDouble("lm",design.magnetizing());}
-        t.putDouble("energy",model.magEnergy);
-        transformerReading(t,"p",model.primaryReading);transformerReading(t,"s",model.secondaryReading);return t;
+        t.putDouble("energy",magEnergy);
+        transformerReading(t,"p",primary);transformerReading(t,"s",secondary);return t;
     }
     private static void transformerReading(CompoundTag t,String k,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot s){
         if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
