@@ -19,6 +19,8 @@ public final class ProgrammableSourceEntity extends ElectricBlockEntity {
         if (model == null) model = new PersistentSourceModel();
         return model;
     }
+    /** Read-only API must not lazily instantiate the model. */
+    synchronized PersistentSourceModel sourceModelIfPresent() { return model; }
     private volatile boolean earthReference = true;
     private volatile double earthQuality;
     boolean physicallyGrounded(){return earthReference&&earthQuality>0;}
