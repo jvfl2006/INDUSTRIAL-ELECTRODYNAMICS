@@ -40,8 +40,9 @@ public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006
     private void ied$topologyChanged(WorldNetworks.PartId id,TransmissionLinePart part,CallbackInfo ci){
         if(((WorldNetworks)(Object)this).world instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
     }
-    @Inject(method="postTick",at=@At("HEAD"),remap=false)
+    @Inject(method="postTick",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$heatDetachedCables(CallbackInfo ci){
+        if(io.github.jvfl2006.industrialelectrodynamics.NativeAuthorityRuntime.suppressed(((WorldNetworks)(Object)this).world)){ci.cancel();return;}
         if(!PersistentGridRuntime.enabled()||!(((WorldNetworks)(Object)this).world instanceof net.minecraft.server.level.ServerLevel))return;
         boolean enabled=ModdedConfigs.server().electricity.wireOverheating.get();
         for(var part:lineParts.values())if(part.owner==null&&part instanceof PersistentCablePart p)p.ied$thermalTick(enabled);
@@ -53,9 +54,10 @@ public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006
     private void ied$afterGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.afterGraphRead((WorldNetworks)(Object)this);
         if(((WorldNetworks)(Object)this).world instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
     }
-    @Inject(method="preTick",at=@At("HEAD"),remap=false)
+    @Inject(method="preTick",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$beforeSolve(CallbackInfo ci){
         var graph=(WorldNetworks)(Object)this;
+        if(io.github.jvfl2006.industrialelectrodynamics.NativeAuthorityRuntime.beforeLegacyTick(graph)){ci.cancel();return;}
         PersistentGridRuntime.beforeSolve(graph);
         var anchors=PersistentGridRuntime.startupReplayAnchors(graph);
         if(anchors.isEmpty()||!(graph.world instanceof ServerLevel level))return;

@@ -34,6 +34,10 @@ final class EmbeddedWorldCommands {
     }
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("world").requires(s->s.hasPermission(2))
+            .then(Commands.literal("authority")
+                .then(Commands.literal("trial").then(Commands.argument("ticks",IntegerArgumentType.integer(1,200)).executes(c->report(c.getSource(),()->NativeAuthorityRuntime.request(c.getSource().getLevel(),IntegerArgumentType.getInteger(c,"ticks"),128)))))
+                .then(Commands.literal("status").executes(c->report(c.getSource(),()->NativeAuthorityRuntime.status(c.getSource().getLevel()))))
+                .then(Commands.literal("cancel").executes(c->report(c.getSource(),()->NativeAuthorityRuntime.cancel(c.getSource().getLevel())))))
             .then(Commands.literal("topology").executes(c->report(c.getSource(),()->WorldTopologyRuntime.status(c.getSource().getLevel()))))
             .then(Commands.literal("preflight").executes(c->{
                 var source=c.getSource();

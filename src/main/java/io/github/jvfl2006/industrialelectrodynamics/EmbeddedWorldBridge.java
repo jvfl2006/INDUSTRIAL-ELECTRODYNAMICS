@@ -81,7 +81,7 @@ public final class EmbeddedWorldBridge {
         var saved=p.owner!=null?LegacyCableInstallationCapture.capture(p):p instanceof PersistentCablePart view?view.ied$installation():null;
         return EmbeddedWorldSnapshot.withInstallation(part,saved);
     }
-    private static List<EmbeddedWorldSnapshot.Part> savedParts(ServerLevel level){
+    static List<EmbeddedWorldSnapshot.Part> savedParts(ServerLevel level){
         check(level);
         var view=PersistentGridRuntime.apiGraph(level);
         if(!(view instanceof EmbeddedWorldGraphView source))throw new IllegalStateException("native saved graph unavailable");
@@ -114,6 +114,7 @@ public final class EmbeddedWorldBridge {
     }
     static String capture(ServerLevel level,BlockPos seed){
         check(level);
+        if(NativeAuthorityRuntime.suppressed(level))throw new IllegalStateException("exclusive authority active");
         var next=EmbeddedWorldSnapshot.build(seed.asLong(),PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level));
         var previous=SESSIONS.put(level,new Session(next,level.getGameTime()));
         if(previous!=null)previous.capture.close();
