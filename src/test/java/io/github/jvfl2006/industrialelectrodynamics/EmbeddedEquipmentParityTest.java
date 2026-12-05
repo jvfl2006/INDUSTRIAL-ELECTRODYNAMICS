@@ -273,6 +273,51 @@ class EmbeddedEquipmentParityTest {
             }finally{p.close();}
         }
     }
+    @Test void fixedMetersAndCtPtPublishEquivalentSolvedValues(){
+        for(var kind:List.of(LabKind.MULTIMETER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
+            var p=new Pair(3);
+            try{
+                p.device("source",source(0,100,60),0,1);
+                var cfg=new CompoundTag();cfg.putDouble("value",kind.defaultValue);cfg.putDouble("resistance",kind.defaultResistance);
+                var m=p.device(kind.name(),tag("IEDDevice",cfg),0,2);p.load(2,1,100);
+                for(int t=0;t<30;t++)p.solve(t,64);
+                var a=m.apiPanel();var b=p.originals.get(1).apiPanel();
+                assertTrue(a.getBoolean("measured"));
+                for(String key:List.of("vrms","irms","watts","va","pf"))near(b.getDouble(key),a.getDouble(key),kind+" "+key);
+                if(kind==LabKind.OSCILLOSCOPE){assertTrue(a.getIntArray("trace").length>0);assertEquals(b.getIntArray("trace").length,a.getIntArray("trace").length);}
+            }finally{p.close();}
+        }
+        for(var kind:GridKind.values())if(kind.currentTransformer()||kind.voltageTransformer()){
+            var p=new Pair(5);
+            try{
+                p.device("source",source(0,100,60),0,1);
+                var cfg=new CompoundTag();cfg.putDouble("heat",0);cfg.putDouble("stress",0);cfg.putDouble("fuseHeat",0);cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",kind.rating);
+                var m=p.device("grid:"+kind.name(),tag("IEDGrid",cfg),0,2,3,4);
+                p.load(2,1,100);p.load(3,4,10);
+                for(int t=0;t<30;t++)p.solve(t,64);
+                var a=m.apiPanel();var b=p.originals.get(1).apiPanel();
+                assertTrue(a.getBoolean("primaryMeasured"));assertTrue(a.getBoolean("secondaryMeasured"));assertTrue(a.getBoolean("aux"));
+                for(String key:List.of("primaryV","auxV","auxI","burdenI"))near(b.getDouble(key),a.getDouble(key),kind+" "+key);
+            }finally{p.close();}
+        }
+    }
+    @Test void activeProbeCapacitanceAndInductanceCompareToLegacy(){
+        for(var mode:List.of(DM300Mode.CAP,DM300Mode.IND)){
+            var p=new Pair(2);
+            try{
+                var a=p.device(mode==DM300Mode.CAP?"CAPACITOR":"REACTOR",reactive(mode==DM300Mode.CAP?.001:.1),0,1);
+                p.own.addWire(new ElectricWire(1,p.nodes.get(1),null));
+                p.ref.addWire(new org.patryk3211.powergrid.electricity.sim.ElectricWire(1,p.nativeNodes.get(1),null));
+                var x=new EmbeddedDM300Probe.Branch(p.nodes.get(0),p.nodes.get(1),mode);
+                var y=new DM300ProbeLink.Branch(p.nativeNodes.get(0),p.nativeNodes.get(1),mode);
+                p.own.addWire(x);p.ref.addWire(y);
+                for(int t=0;t<55;t++)p.solve(t,128);
+                var u=x.result();var v=y.result();assertEquals(v.status(),u.status());assertEquals("TEST OK",u.status());
+                near(v.value(),u.value(),mode+" reading");
+                assertEquals(mode==DM300Mode.CAP?.001:.1,u.value(),mode==DM300Mode.CAP?.0001:.01);
+            }finally{p.close();}
+        }
+    }
     private static void attachDetach(EmbeddedCircuitAccess b){
         var n=new ElectricalNetwork(true);for(var t:b.terminals())n.addNode(t);
         b.attach(n);assertTrue(!b.wires().isEmpty()||!b.internal().isEmpty());

@@ -64,4 +64,18 @@ class EmbeddedInstrumentationTest {
             }
         }
     }
+    @Test void nativePowerFactorApparentPowerEnergyAndSpectralModes(){
+        try(var g=grid(0,100,60)){
+            var modes=List.of(DM300Mode.PF,DM300Mode.VA,DM300Mode.ENERGY,DM300Mode.VAR,DM300Mode.PHASE,DM300Mode.THD);
+            for(int i=0;i<modes.size();i++)g.connectInstrument(id(30+i),spec(modes.get(i),false));
+            for(int i=0;i<30;i++)g.tick(i,128);
+            for(int i=0;i<modes.size();i++){var reading=g.readInstrument(id(30+i)).orElseThrow();assertTrue(reading.getBoolean("valid"),modes.get(i)+" "+reading);}
+            assertEquals(1,g.readInstrument(id(30)).orElseThrow().getDouble("value"),.001);
+            assertTrue(g.readInstrument(id(31)).orElseThrow().getDouble("value")>90);
+            assertTrue(g.readInstrument(id(32)).orElseThrow().getDouble("value")>0);
+            assertEquals(0,g.readInstrument(id(33)).orElseThrow().getDouble("value"),.5);
+            assertEquals(0,g.readInstrument(id(34)).orElseThrow().getDouble("value"),.5);
+            assertTrue(g.readInstrument(id(35)).orElseThrow().getDouble("value")<2);
+        }
+    }
 }
