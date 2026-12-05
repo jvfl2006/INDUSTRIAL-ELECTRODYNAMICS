@@ -31,10 +31,11 @@ with zipfile.ZipFile(args.jar) as jar:
     metadata = jar.read("META-INF/mods.toml").decode()
     if args.require_no_pg:
         assert not legacy, "remaining direct PG class references"
-        import re
-        for stanza in re.split(r"(?m)^\\[\\[dependencies\\.", metadata)[1:]:
-            if re.search(r'(?m)^\\s*modId\\s*=\\s*"powergrid"', stanza):
-                assert not re.search(r"(?m)^\\s*mandatory\\s*=\\s*true", stanza), "PG still mandatory"
+        import tomllib
+        parsed = tomllib.loads(metadata)
+        for dependencies in parsed.get("dependencies", {}).values():
+            for dependency in dependencies:
+                assert dependency.get("modId") != "powergrid" or not dependency.get("mandatory", True), "PG still mandatory"
         print("Static no-PG gate passed; actual Forge startup still required.")
     else:
         print("PG dependency audit only; no independence or live regression certification.")

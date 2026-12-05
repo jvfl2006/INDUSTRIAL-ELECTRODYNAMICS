@@ -310,6 +310,19 @@ jobs:
           python3 tools/verify_129_3_regression.py "build/libs/industrial-electrodynamics-${version}.jar"
       - name: Verify substation voltage-class assets
         run: python3 tools/verify_substation_assets.py "$(find build/libs -maxdepth 1 -name 'industrial-electrodynamics-*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
+      - name: Summarize regression tests from JUnit XML
+        if: always() && github.ref_name == 'build-130-consolidation'
+        run: |
+          python3 tools/regression_report.py build/test-results/test --output regression-current.md
+      - name: Upload candidate regression evidence
+        if: always() && github.ref_name == 'build-130-consolidation'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-candidate-xml
+          path: |
+            build/test-results/test/TEST-*.xml
+            regression-current.md
+          if-no-files-found: error
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -323,3 +336,63 @@ jobs:
           name: industrial-electrodynamics-${{ steps.version.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/libs/industrial-electrodynamics-*.jar
           if-no-files-found: error
+
+  baseline-1293:
+    if: github.ref_name == 'build-130-consolidation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Generate baseline electrical audio
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Run original 129.3 tests without candidate code
+        run: gradle --no-daemon --stacktrace clean test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-baseline-xml
+          path: build/test-results/test/TEST-*.xml
+          if-no-files-found: error
+  regression-report:
+    if: always() && github.ref_name == 'build-130-consolidation'
+    needs: [build, baseline-1293]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: regression-candidate-xml
+          path: regression-input/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: regression-baseline-xml
+          path: regression-input/baseline
+      - name: Compare original passing test identities and publish report
+        run: |
+          set +e
+          python3 tools/regression_report.py regression-input/candidate --baseline regression-input/baseline --output regression-report.md
+          result=$?
+          if [ -f regression-report.md ]; then cat regression-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-report
+          path: regression-report.md
+          if-no-files-found: error
+      - name: Require both builds to succeed
+        if: always()
+        run: |
+          test '${{ needs.build.result }}' = success
+          test '${{ needs.baseline-1293.result }}' = success
