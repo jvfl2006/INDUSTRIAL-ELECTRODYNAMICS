@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.LivingEntity;
-import org.patryk3211.powergrid.electricity.base.IElectric;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -102,7 +101,7 @@ public final class HighVoltageWorld {
     if(difference<=.25)continue;
     Vec3 a=DischargeTargetResolver.surface(l,p,Vec3.atCenterOf(q));
     if(a==null)continue;
-    Vec3 b=terminal?IElectric.getTerminalPos(l,q,0):DischargeTargetResolver.surface(l,q,a);
+    Vec3 b=terminal?NativeEffectGeometry.point(l,q,0):DischargeTargetResolver.surface(l,q,a);
     if(b==null)continue;
     a=DischargeTargetResolver.surface(l,p,b);if(a==null)continue;
     double distance=a.distanceTo(b);if(distance<.05||distance>reach||distance>=difference)continue;

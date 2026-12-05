@@ -9,7 +9,8 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile;
 public final class DischargeConductors {
  private DischargeConductors(){}
  static List<Vec3> points(ServerLevel l,BlockWireEndpoint ep){
-  if(!ep.isValid(l))return List.of();var p=ep.getPos();var s=l.getBlockState(p);var pos=IElectric.getTerminalPos(l,p,ep.getTerminal());
+  if(!ep.isValid(l))return List.of();var p=ep.getPos();var s=l.getBlockState(p);var pos=NativeEffectGeometry.point(l,p,ep.getTerminal());
+  if(pos==null){if(s.getBlock() instanceof IedElectricBlock)return List.of();pos=IElectric.getTerminalPos(l,p,ep.getTerminal());}
   if(!(s.getBlock() instanceof GridBlock g)||!g.kind.airSwitch||ep.getTerminal()>1)return List.of(pos);
   var f=s.getValue(GridBlock.HORIZONTAL_FACING);double t=s.getValue(GridBlock.MOTION)/(double)MotionProfile.STEPS;var layout=LargeEquipmentAssembly.layout(s);
   Vec3 root,tip;
@@ -29,7 +30,10 @@ public final class DischargeConductors {
   if(!w.isAlive()||w.isInsulated())return List.of();List<Segment> result=new ArrayList<>();
   if(w instanceof HangingWireEntity h&&h.terminalPos1!=null&&h.terminalPos2!=null){
    List<Vec3> pts=new ArrayList<>();pts.add(h.terminalPos1);
-   if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(64,(x,y,z)->pts.add(h.position().add(x,y,z)));
+   if(h instanceof IedHangingCableEntity&&h.getWireEntry()!=null){
+    var entry=h.getWireEntry();var curve=new io.github.jvfl2006.industrialelectrodynamics.visual.CableCurve(h.terminalPos1,h.terminalPos2,entry.horizontalCoefficient(),entry.verticalCoefficient(),entry.wireThickness());
+    if(!curve.isVertical())curve.runForPoints(64,(x,y,z)->pts.add(h.position().add(x,y,z)));
+   }else if(h.curveParams!=null&&!h.curveParams.isVertical())h.curveParams.runForPoints(64,(x,y,z)->pts.add(h.position().add(x,y,z)));
    pts.add(h.terminalPos2);Vec3 axis=h.terminalPos2.subtract(h.terminalPos1);
    pts.sort(Comparator.comparingDouble(v->v.subtract(h.terminalPos1).dot(axis)));
    for(int j=1;j<pts.size();j++)result.add(new Segment(pts.get(j-1),pts.get(j)));

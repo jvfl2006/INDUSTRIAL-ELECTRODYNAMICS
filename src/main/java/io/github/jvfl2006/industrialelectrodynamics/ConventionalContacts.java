@@ -91,10 +91,13 @@ public final class ConventionalContacts {
    if(l.getBlockEntity(master) instanceof GridEntity grid&&(grid.gridKind()==GridKind.GROUND||grid.gridKind()==GridKind.MESH))continue;
    var state=l.getBlockState(p);
    for(int i=0;i<Math.min(16,electric.terminalCount());i++){
-    var placement=electric.terminal(state,i);if(placement==null)continue;
     boolean touching=false;
-    if(placement instanceof TerminalBoundingBox terminal){for(var shape:terminal.getShape().toAabbs())if(shape.move(p).intersects(box)){touching=true;break;}}
-    else {var terminal=IElectric.getTerminalPos(l,p,i);touching=terminal!=null&&box.contains(terminal);}
+    if(state.getBlock() instanceof IedElectricBlock block)touching=NativeEffectGeometry.touches(block.nativeTerminal(state,i),p,box);
+    else{
+     var placement=electric.terminal(state,i);if(placement==null)continue;
+     if(placement instanceof TerminalBoundingBox terminal){for(var shape:terminal.getShape().toAabbs())if(shape.move(p).intersects(box)){touching=true;break;}}
+     else {var terminal=IElectric.getTerminalPos(l,p,i);touching=terminal!=null&&box.contains(terminal);}
+    }
     if(touching){var endpoint=new BlockWireEndpoint(master.immutable(),i);if(endpoint.isValid(l))add(world(l),e,endpoint);}
    }
   }

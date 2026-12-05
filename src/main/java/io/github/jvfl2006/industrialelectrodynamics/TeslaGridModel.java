@@ -52,9 +52,10 @@ final class TeslaGridModel {
     void armRF(double demandW){
         if(!formed||!controller.enabled()||!Double.isFinite(demandW)||demandW<0||demandW>controller.config().inputLimitW())
             throw new IllegalArgumentException("invalid RF reservation");
-        if(rfReady){input.rejectPending();rfReady=false;}
+        if(!rfArmed){input.rejectPending();rfReady=false;}
         rfArmed=true;input.demandW(demandW);
     }
+    void cancelRF(){input.demandW(0);input.rejectPending();rfReady=rfArmed=false;}
     void beginTick(){
         if(rfReady){input.rejectPending();rfReady=false;}
         // A restored pending reserve has no surviving world target lease.

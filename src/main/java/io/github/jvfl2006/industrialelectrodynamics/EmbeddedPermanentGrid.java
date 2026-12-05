@@ -337,7 +337,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
         cableIdsByDevice=Map.copyOf(adjacency);
-        effectMonitors.removeIf(t->!devices.containsKey(t.device()));for(var island:islands)island.voltageSweep.clear();
+        effectMonitors.removeIf(t->!devices.containsKey(t.device()));for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         lastCableSamples.clear();
         meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
