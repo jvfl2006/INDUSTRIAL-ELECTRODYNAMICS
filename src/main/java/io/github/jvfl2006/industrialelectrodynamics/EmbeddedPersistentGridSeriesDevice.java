@@ -100,9 +100,14 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
     void weather(boolean raining){wet=raining;}
     void trip(){if(kind.breaker()&&!state.failed())state=new GridBranchDynamics.State(false,true,false,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),state.loss(),state.wear());}
     boolean pilotTripped(){return kind.pilot()&&state.tripped();}
+    // GUI metadata is separate from the stable electrical observation API.
+    CompoundTag livePanel(){
+        var t=apiPanel();t.putString("device",kind.id);t.putBoolean("switching",kind.switching);t.putBoolean("protection",kind.protection());
+        t.putDouble("stress",kind==GridKind.FUSE?state.fuseHeat()/ThermalFuse.MELT:state.stress());
+        return t;
+    }
     @Override CompoundTag apiPanel(){
-        var s=state;var t=new CompoundTag();t.putString("kind","grid");t.putString("device",kind.id);t.putBoolean("switching",kind.switching);t.putBoolean("protection",kind.protection());t.putBoolean("requested",s.requested());
-        t.putDouble("stress",kind==GridKind.FUSE?s.fuseHeat()/ThermalFuse.MELT:s.stress());
+        var s=state;var t=new CompoundTag();t.putString("kind","grid");t.putBoolean("requested",s.requested());
         t.putBoolean("tripped",s.tripped());t.putBoolean("failed",s.failed());t.putInt("motion",motion);
         if(kind.switching){t.putBoolean("closed",MotionProfile.contactClosed(motion,s.requested()&&!s.tripped()&&!s.failed()));t.putBoolean("arc",branches.stream().anyMatch(b->b.dynamics.arcing()));}
         if(airGeometry!=null){t.putDouble("gap",physicalGap);t.putBoolean("weatherWet",wet);}
