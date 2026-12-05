@@ -19,6 +19,7 @@ final class EmbeddedWorldCommands {
     }
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("world").requires(s->s.hasPermission(2))
+            .then(Commands.literal("preflight").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.preflight(c.getSource().getLevel()))))
             .then(Commands.literal("capture").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.capture(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("run").then(Commands.argument("ticks",IntegerArgumentType.integer(1,200)).executes(c->
