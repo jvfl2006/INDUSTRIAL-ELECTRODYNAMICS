@@ -67,7 +67,7 @@ final class EmbeddedCircuitAccess implements CircuitConstruction<IElectricNode,A
         var n=network;
         if(n==null)return;
         for(var w:wires)if(w.getNetwork()==n)w.remove();
-        for(var node:internal)if(node.getNetwork()==n)node.remove();
+        for(int i=internal.size()-1;i>=0;i--)if(internal.get(i).getNetwork()==n)internal.get(i).remove();
         n.setDirty();network=null;
     }
 }
