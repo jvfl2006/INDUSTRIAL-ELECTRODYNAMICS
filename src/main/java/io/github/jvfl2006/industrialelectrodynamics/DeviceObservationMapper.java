@@ -40,7 +40,7 @@ final class DeviceObservationMapper {
         }
     }
     static String kindId(String type){
-        if(type.equals("source")||type.equals("lead_charger")||type.startsWith("transformer:"))return type;
+        if(type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
         if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
@@ -144,7 +144,8 @@ final class DeviceObservationMapper {
     }
     static DeviceObservation checkpoint(String kind,int terminals,Residency residency,CompoundTag root){
         var v=new Values();
-        if(root.contains("IEDLeadCharger",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDLeadCharger"),"volts:absorption_V","floatV:float_V","amps:limit_A","enabled:b/enabled","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J","fault:s/fault");
+        if(root.contains("IEDTesla",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDTesla"),"formed:b/formed","enabled:b/enabled","p:primary_turns","s:secondary_turns","stored:stored_J","heat:heat_J","loss:loss_J","fault:s/fault");
+        else if(root.contains("IEDLeadCharger",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDLeadCharger"),"volts:absorption_V","floatV:float_V","amps:limit_A","enabled:b/enabled","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J","fault:s/fault");
         else if(root.contains("IEDBattery",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDBattery"),
             "chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V","temperature:temperature_C",
             "cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J","failed:b/failed","isolated:b/isolated","fault:s/fault");

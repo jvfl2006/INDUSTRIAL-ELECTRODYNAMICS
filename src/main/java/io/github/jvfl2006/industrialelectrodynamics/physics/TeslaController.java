@@ -17,6 +17,7 @@ public final class TeslaController {
  public synchronized Config config(){return config;}
  public synchronized State snapshot(){return new State(stored,heat,inputW,0,loss,Math.sqrt(stored/config.resonator().capacityJ()),fault);}
  public synchronized boolean reconfigure(Config next){if(enabled||stored>1e-3)return false;heat+=stored;loss+=stored;stored=0;config=next;return true;}
+ public synchronized void restore(Config savedConfig,double storedJ,double heatJ,double lossJ,Fault savedFault){config=java.util.Objects.requireNonNull(savedConfig);restore(storedJ,heatJ,lossJ,savedFault);}
  public synchronized void restore(double storedJ,double heatJ,double lossJ,Fault savedFault){enabled=false;stored=finite(storedJ,config.resonator().capacityJ());heat=finite(heatJ,1e12);loss=finite(lossJ,1e15);fault=savedFault==null?Fault.NONE:savedFault;if(heat>=config.heatLimitJ())fault=Fault.OVERHEAT;inputW=0;}
  private static double finite(double v,double max){return Double.isFinite(v)?Math.max(0,Math.min(max,v)):0;}
  public synchronized void rejectDischarge(double j){if(Double.isFinite(j)&&j>0){loss=Math.min(1e15,loss+j);heat=Math.min(1e12,heat+j);if(heat>=config.heatLimitJ()){fault=Fault.OVERHEAT;enabled=false;}}}

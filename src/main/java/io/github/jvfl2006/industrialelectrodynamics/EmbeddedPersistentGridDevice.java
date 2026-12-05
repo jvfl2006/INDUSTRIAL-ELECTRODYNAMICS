@@ -45,6 +45,7 @@ abstract class EmbeddedPersistentGridDevice {
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
+        if(type.equals("tesla"))return new EmbeddedTeslaDevice(state);
         if(type.equals("lead_charger"))return new Built(state){
             final LeadChargerModel model=new LeadChargerModel();{model.readState(saved);}
             void build(EmbeddedCircuitAccess b){EmbeddedLeadChargerCircuit.build(b,model);}
