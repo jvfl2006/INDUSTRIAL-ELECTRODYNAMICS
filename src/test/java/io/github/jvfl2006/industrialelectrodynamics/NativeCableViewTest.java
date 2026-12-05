@@ -137,6 +137,29 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void routedIntervalCutConservesStockAndCreatesTwoDisconnectedPersistentEnds(){
+        var a=A.getCenter();var b=B.getCenter();var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+        var view=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),List.of(a,b),material,0x123456);
+        try(var data=fixture()){
+            var retired=new LinkedHashSet<UUID>();
+            var owner=new NativeCableViewOwner(data,()->{},retired::add);owner.install(view);var lease=owner.attach(view);
+            assertFalse(owner.cutSegment(lease,NativeCableSplit.cut(owner.snapshot(lease).orElseThrow(),0,.25,0,.75)));
+            data.tick(1,32);var old=owner.snapshot(lease).orElseThrow();
+            assertThrows(IllegalArgumentException.class,()->NativeCableSplit.cut(old,0,.5,0,.5));
+            var plan=NativeCableSplit.cut(old,0,.75,0,.25);
+            assertEquals(old.installation().count(),plan.left().installation().count()+plan.right().installation().count()+plan.recovered());
+            assertEquals(4,plan.recovered());
+            assertNotEquals(plan.leftEnd().id(),plan.rightEnd().id());
+            assertTrue(owner.cutSegment(lease,plan));assertFalse(owner.cutSegment(lease,plan));assertEquals(Set.of(id(10)),retired);
+            data.tick(2,32);assertEquals(0,data.grid().cableCurrent(plan.left().id()).orElseThrow(),1e-7);assertEquals(0,data.grid().cableCurrent(plan.right().id()).orElseThrow(),1e-7);
+            try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                assertFalse(restored.quarantined(),restored.error());
+                assertEquals(plan.leftEnd().id(),restored.grid().resolveCableEndpoint(plan.left().installation().b()).device());
+                assertEquals(plan.rightEnd().id(),restored.grid().resolveCableEndpoint(plan.right().installation().a()).device());
+                assertTrue(restored.grid().cableSpec(id(10)).isEmpty());
+            }
+        }
+    }
     @Test void legacyCableRetainsOriginalPaidResistanceAndMass(){
         for(var p:CableProfile.values())if(p.legacy()){
             var view=install(10,p);var h=view.physical().thermal();
