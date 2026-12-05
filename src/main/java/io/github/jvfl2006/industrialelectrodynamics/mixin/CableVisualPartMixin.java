@@ -33,6 +33,7 @@ public abstract class CableVisualPartMixin implements CableVisualPart {
         try{return new CableVisual(h.getUUID(),h.terminalPos1,h.terminalPos2,e.horizontalCoefficient(),e.verticalCoefficient(),(float)e.wireThickness(),e.texture(),h.getColor()|0xff000000);}
         catch(IllegalArgumentException invalid){return null;}
     }
+    @Override public CableVisual ied$visualSnapshot(){return ied$visual;}
     @Override public void ied$refreshVisual(){
         if(!(global.world instanceof ServerLevel)||!(persistentOwnerId instanceof WorldNetworks.SimpleId id))return;
         if(!(owner instanceof HangingWireEntity h))return;
