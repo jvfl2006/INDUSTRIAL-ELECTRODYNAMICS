@@ -232,7 +232,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     Optional<NativeCableViewState> cableView(UUID id){
         check();var install=installations.get(id);if(install==null)return Optional.empty();
-        var physical=physicalCable(id).orElseThrow();return new NativeCableViewState(id,install,physical).withPhysical(physical);
+        var physical=physicalCable(id).orElseThrow();return Optional.of(new NativeCableViewState(id,install,physical).withPhysical(physical));
     }
     Optional<Cable> cableSpec(UUID id){check();return Optional.ofNullable(cables.get(id));}
     Optional<PhysicalCableSnapshot> physicalCable(UUID id){
