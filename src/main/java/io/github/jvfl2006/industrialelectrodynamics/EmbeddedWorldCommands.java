@@ -34,6 +34,12 @@ final class EmbeddedWorldCommands {
                 report(c.getSource(),()->EmbeddedWorldBridge.cables(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("current").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.current(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
+            .then(Commands.literal("monitor").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.monitor(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
+            .then(Commands.literal("meter").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.meter(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
+            .then(Commands.literal("unmonitor").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.stopMonitor(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
             .then(Commands.literal("clear").executes(c->report(c.getSource(),()->{
                 EmbeddedWorldBridge.clear(c.getSource().getLevel());return "IED isolated copy cleared; live networks untouched.";
             })));
