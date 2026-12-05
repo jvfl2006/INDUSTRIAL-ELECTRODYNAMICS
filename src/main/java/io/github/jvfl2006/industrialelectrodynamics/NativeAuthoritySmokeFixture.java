@@ -15,18 +15,20 @@ import com.mojang.logging.LogUtils;
  * No public command, player data, production world mutation or persistent activation. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeAuthoritySmokeFixture {
-    private static final boolean ENABLED="1".equals(System.getenv("IED_AUTHORITY_SMOKE"));
+    private static final String MODE=System.getenv("IED_AUTHORITY_SMOKE");
+    private static final boolean ENABLED="1".equals(MODE)||"2".equals(MODE);
+    static boolean permitted(ServerLevel l){return ENABLED&&l==l.getServer().overworld()&&l.getServer().isDedicatedServer()&&"ied_authority_smoke_world".equals(l.getServer().getWorldData().getLevelName());}
     private static int phase,age;
     private static BlockPos a,b;
     private static long frozenSamples;
     private static int nativeTicks;
     private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-        if(!ENABLED||ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||l!=l.getServer().overworld()
-            ||!l.getServer().isDedicatedServer()||!"ied_authority_smoke_world".equals(l.getServer().getWorldData().getLevelName())||phase>=5)return;
+        if(!ENABLED||ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||!permitted(l)||phase>=7)return;
         try{
             require(l.players().isEmpty(),"unexpected players in CI fixture");
             age++;
+            if("2".equals(MODE)){restart(l);return;}
             require(age<600,"fixture exceeded tick budget");
             if(phase==0){
                 require(l.getGameTime()<1000,"fixture requires newly generated world");
@@ -79,10 +81,37 @@ public final class NativeAuthoritySmokeFixture {
                 require(source.sourceModel().solvedSamples()>frozenSamples,"legacy source did not resume");
                 require(journal.contains("Initial",10)&&journal.contains("Result",10)&&!journal.getCompound("Initial").equals(journal.getCompound("Result")),"missing native evidence");
                 LogUtils.getLogger().info("IED_AUTHORITY_SMOKE_PASS: 5 native ticks; zero legacy advances while fenced; legacy resumed; checkpoint evidence retained");
-                phase=5;l.getServer().halt(false);
+                frozenSamples=source.sourceModel().solvedSamples();NativeAuthorityRuntime.commitSmoke(l);phase=5;age=0;return;
+            }
+            if(phase==5){
+                var data=NativeAuthorityRuntime.durable(l);require(data!=null&&data.healthy(),"committed authority unhealthy: "+(data==null?"missing":data.failure()));
+                require(NativeAuthorityRuntime.suppressed(l),"durable authority fence absent");
+                var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
+                if(data.totalTicks()>=5){
+                    require(!data.initial().equals(data.checkpoint()),"durable state did not advance");
+                    LogUtils.getLogger().info("IED_AUTHORITY_COMMIT_PASS: durable marker and graph saved after "+data.totalTicks()+" exclusive native ticks");
+                    phase=7;l.getDataStorage().save();l.getServer().halt(false);
+                }
             }
         }catch(RuntimeException|LinkageError ex){
-            phase=5;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);l.getServer().halt(false);
+            phase=7;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);l.getServer().halt(false);
         }
+    }
+    private static void restart(ServerLevel l){
+        var data=NativeAuthorityRuntime.durable(l);require(data!=null&&data.owns()&&data.healthy(),"native restart missing or quarantined");
+        require(data.restoredTicks()>=5,"restart lost committed tick count");
+        require(NativeAuthorityRuntime.suppressed(l),"legacy authority reopened after restart");
+        require(age<600,"restart tick budget");
+        if(data.totalTicks()<data.restoredTicks()+5)return;
+        var grid=data.grid();require(grid!=null&&grid.status().solvedTicks()>=5,"restored grid not solved");
+        require(grid.status().devices()==2&&grid.status().cables()==2,"restored topology changed");
+        for(var d:grid.deviceSpecs())if(d.type().equals("source")){
+            var source=grid.observeSource(d.id()).snapshot().orElseThrow();require(source.deliveredJoules()>0,"native restart lost energy");
+            if(l.hasChunkAt(BlockPos.of(d.position()))&&l.getBlockEntity(BlockPos.of(d.position())) instanceof ProgrammableSourceEntity legacy){
+                var model=legacy.sourceModelIfPresent();require(model==null||model.solvedSamples()==0,"legacy source solved after restart");
+            }
+        }
+        LogUtils.getLogger().info("IED_AUTHORITY_RESTART_PASS: generation="+data.generation()+" restoredTicks="+data.restoredTicks()+" total="+data.totalTicks());
+        phase=7;l.getDataStorage().save();l.getServer().halt(false);
     }
 }

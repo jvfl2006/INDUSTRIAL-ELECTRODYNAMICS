@@ -19,6 +19,7 @@ import com.mojang.logging.LogUtils;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,Session> sessions=new IdentityHashMap<>();
+    private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
     private record DeviceKey(UUID token,long pos,String kind,int terminals){}
     private record EdgeKey(UUID id,EmbeddedWorldSnapshot.Endpoint a,EmbeddedWorldSnapshot.Endpoint b){}
     private record Signature(Set<DeviceKey> devices,Set<EdgeKey> cables){}
@@ -73,7 +74,8 @@ public final class NativeAuthorityRuntime {
         return "IED exclusive maintenance takeover requested at next legacy solve slot; no live gameplay conversion";
     }
     static String status(ServerLevel level){
-        check(level);var s=sessions.get(level);
+        check(level);var durable=committed.get(level);
+        if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+durable.failure();var s=sessions.get(level);
         if(s==null){var saved=NativeAuthorityJournal.open(level).record();return "Legacy owns live graph | last trial journal="+saved.getString("Phase")+" solved="+saved.getInt("Solved");}
         return "IED authority trial "+s.trial.phase()+" | solved="+s.trial.solved()+" | remaining="+s.trial.remaining()+" | legacy suppressed this tick="+s.trial.suppressed(level.getServer().getTickCount())+" | "+s.trial.detail();
     }
@@ -82,14 +84,18 @@ public final class NativeAuthorityRuntime {
     }
     public static boolean suppressed(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
+        var durable=committed.get(l);if(durable!=null&&durable.owns())return true;
         var s=sessions.get(l);return s!=null&&s.trial.suppressed(l.getServer().getTickCount());
     }
     static EmbeddedPermanentGrid active(ServerLevel level){
+        var durable=committed.get(level);if(durable!=null&&durable.owns())return durable.grid();
         var s=sessions.get(level);return s==null?null:s.trial.activeGrid(level.getServer().getTickCount());
     }
     public static boolean beforeLegacyTick(WorldNetworks graph){
         if(!(graph.world instanceof ServerLevel level))return false;
-        check(level);var s=sessions.get(level);if(s==null)return false;
+        check(level);var durable=committed.get(level);
+        if(durable!=null&&durable.owns()){advanceCommitted(level,durable);return true;}
+        var s=sessions.get(level);if(s==null)return false;
         long tick=level.getServer().getTickCount();s.trial.retire(tick);
         if(!s.trial.requested()&&!s.trial.suppressed(tick))return false;
         var oldPhase=s.trial.phase();int oldSolved=s.trial.solved();
@@ -107,13 +113,62 @@ public final class NativeAuthorityRuntime {
         }
         return skip;
     }
+    // Real durable cutover is presently available only to the disposable CI world.
+    // Do not expose it as a production command until world controls/effects and
+    // legacy cable conversion are complete.
+    static NativeAuthoritySavedData commitSmoke(ServerLevel level){
+        check(level);
+        if(!NativeAuthoritySmokeFixture.permitted(level)||!"1".equals(System.getenv("IED_AUTHORITY_SMOKE")))
+            throw new IllegalStateException("persistent activation restricted to disposable CI");
+        if(suppressed(level))throw new IllegalStateException("cannot commit inside prior native solve tick");
+        var s=sessions.get(level);
+        if(s==null||s.trial.phase()!=ExclusiveGridAuthority.Phase.COMPLETE)throw new IllegalStateException("successful exclusive trial required");
+        signature(level,s.graph);
+        var durable=committed.computeIfAbsent(level,NativeAuthoritySavedData::open);
+        try(var capture=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),EmbeddedWorldBridge.savedParts(level))){
+            durable.commit(capture.grid().save(),UUID.randomUUID(),level.getServer().getTickCount());
+        }
+        // One SavedData envelope carries marker and graph; invalid data cannot
+        // silently reopen the old solver. Minecraft's normal save I/O still applies.
+        level.getDataStorage().save();
+        return durable;
+    }
+    static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
+    private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
+        if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
+        noPlayers(level);
+        var grid=data.grid();if(grid==null)return;
+        for(var d:grid.deviceSpecs()){
+            var fp=PersistentGridFootprint.read(d.state());
+            if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
+                throw new IllegalStateException("native device footprint changed at "+d.position());
+        }
+    }
+    private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
+        if(!data.healthy())return;
+        try{verifyCommitted(level,data);data.advance(level.getServer().getTickCount(),128,ModdedConfigs.server().electricity.wireOverheating.get());}
+        catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void load(LevelEvent.Load e){
+        if(e.getLevel() instanceof ServerLevel l){var data=NativeAuthoritySavedData.open(l);committed.put(l,data);}
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void start(TickEvent.LevelTickEvent ev){
+        if(ev.phase!=TickEvent.Phase.START||!(ev.level instanceof ServerLevel l))return;
+        var data=committed.get(l);if(data!=null&&data.owns())advanceCommitted(l,data);
+    }
     @SubscribeEvent public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
+        var durable=committed.get(l);if(durable!=null&&durable.owns()){
+            if(durable.healthy())try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}
+            return;
+        }
         var s=sessions.get(l);if(s==null||!s.trial.suppressed(l.getServer().getTickCount()))return;
         try{if(!s.signature.equals(signature(l,s.graph)))throw new IllegalStateException("world changed during exclusive tick");}
         catch(RuntimeException|LinkageError ex){s.trial.invalidate("world verification: "+ex.getMessage());NativeAuthorityJournal.open(l).update(s.trial,l.getGameTime());}
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();}
+        if(e.getLevel() instanceof ServerLevel l){var s=sessions.remove(l);if(s!=null)s.trial.close();var data=committed.remove(l);if(data!=null)data.close();}
     }
 }

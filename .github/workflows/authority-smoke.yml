@@ -48,13 +48,24 @@ jobs:
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-server.log
           grep -F 'IED_AUTHORITY_SMOKE_PASS:' authority-server.log
+          grep -F 'IED_AUTHORITY_COMMIT_PASS:' authority-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-server.log
+      - name: Restart the same world and verify durable native ownership
+        env:
+          IED_AUTHORITY_SMOKE: '2'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-restart.log
+          grep -F 'IED_AUTHORITY_RESTART_PASS:' authority-restart.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-restart.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: authority-server-logs
           path: |
             authority-server.log
+            authority-restart.log
             run/logs/
             run/crash-reports/
           if-no-files-found: warn

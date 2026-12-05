@@ -52,14 +52,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
-    void commit(CompoundTag candidate,UUID id){
+    void commit(CompoundTag candidate,UUID id,long currentTick){
         if(owns())throw new IllegalStateException("authority already committed or quarantined");
         Objects.requireNonNull(id);var next=EmbeddedGridSavedData.load(candidate);
         try{
             if(next.quarantined()||!candidate.equals(next.save(new CompoundTag())))throw new IllegalArgumentException("candidate cannot round-trip");
             if(next.grid().status().devices()==0||next.grid().status().cables()==0)throw new IllegalArgumentException("empty native authority");
         }catch(RuntimeException ex){next.close();throw ex;}
-        data=next;generation=id;initial=candidate.copy();lastGood=candidate.copy();setDirty();
+        data=next;generation=id;initial=candidate.copy();lastGood=candidate.copy();serverTick=currentTick;setDirty();
     }
     boolean advance(long tick,int substeps,boolean heat){
         if(!owns())return false;
