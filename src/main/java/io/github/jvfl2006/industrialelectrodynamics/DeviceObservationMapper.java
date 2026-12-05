@@ -40,7 +40,7 @@ final class DeviceObservationMapper {
         }
     }
     static String kindId(String type){
-        if(type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
+        if(type.equals("supervisor")||type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
         if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
@@ -138,6 +138,7 @@ final class DeviceObservationMapper {
                 if(t.getBoolean("secondaryMeasured"))v.copy(t,"auxI:secondary.rms_A");
                 if(t.getBoolean("aux"))v.copy(t,"auxV:secondary.rms_V","burdenI:burden.rms_A");
             }
+            case "supervisor" -> {v.copy(t,"p:primary_turns","s:secondary_turns","segments:core_sections","energy:magnetic_J","flux:flux_Wb","saturated:b/saturated");var coils=t.getList("coils",Tag.TAG_COMPOUND);for(int i=0;i<coils.size();i++)v.meter(coils.getCompound(i),"winding_"+(i+1)+".");}
             case "tesla" -> v.copy(t,"fault:s/fault","p:primary_turns","s:secondary_turns","stored:stored_J",
                 "heat:heat_J","input:input_W","loss:loss_J","emittedW:emitted_W","discharge:last_discharge_J","arcMode:s/arc_mode");
             default -> {

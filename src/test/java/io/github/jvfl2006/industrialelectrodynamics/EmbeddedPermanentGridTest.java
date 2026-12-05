@@ -602,6 +602,26 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->damaged.command(true,false,1000));
         assertThrows(IllegalArgumentException.class,()->damaged.command(false,true,1000));
     }
+    @Test void supervisorNativeWindingCircuitPreservesMagneticHistory(){
+        var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
+        var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);
+        var src=source(1,0);var sourceState=src.state();var cfg=sourceState.getCompound("IEDSource");cfg.putDouble("DC",0);cfg.putDouble("RMS",24);cfg.putDouble("Hz",60);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),sourceState),new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"supervisor",state("IEDSupervisor",n)),resistor(3,6)),
+            List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01),cable(13,2,2,3,0,.01),cable(14,2,3,3,1,.01)));
+            for(int t=0;t<20;t++)g.tick(t,128);
+            var panel=g.livePanel(id(2));assertTrue(panel.getBoolean("formed"));assertEquals(2,panel.getList("coils",10).size());
+            var primary=panel.getList("coils",10).getCompound(0);var secondary=panel.getList("coils",10).getCompound(1);
+            assertTrue(primary.getDouble("vrms")>0);assertTrue(secondary.getDouble("vrms")>primary.getDouble("vrms")*1.4);
+            var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
+                assertEquals(panel.getDouble("energy"),restored.livePanel(id(2)).getDouble("energy"),1e-8);
+                for(int t=20;t<25;t++)restored.tick(t,128);
+                assertTrue(restored.allIslandsConvergedLastTick());
+            }
+        }
+    }
     @Test void teslaNativeGridRetainsReservoirAndControlsAcrossSave(){
         try(var g=new EmbeddedPermanentGrid()){
             var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",100);

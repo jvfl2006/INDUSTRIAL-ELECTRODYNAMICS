@@ -1,0 +1,64 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+/** Native 16-winding circuit, not a set of independently powered transformers.
+ * Port order and dot signs follow the validated magnetic loop. World discovery
+ * and physical coil aliases are deliberately separate from this model. */
+final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
+ static final int MAX_COILS=16;
+ record Coil(int turns,int sign,boolean secondary,int sections,long position){
+  Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>124)throw new IllegalArgumentException("invalid winding");}
+ }
+ final List<Coil> coils;final int segments;private final CoreMagnetics core;
+ private final CompoundTag settings;private EmbeddedSaturableCoreWire magnetizing;
+ private final List<EmbeddedTrapezoidalReactiveWire> ports=new ArrayList<>();
+ private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[MAX_COILS];
+ EmbeddedSupervisorDevice(CompoundTag state){
+  super(state);settings=saved.getCompound("IEDSupervisor");
+  int p=settings.getInt("p"),s=settings.getInt("s");if(p<10||p>800||s<10||s>800)throw new IllegalArgumentException("invalid supervisor turns");
+  segments=settings.getInt("segments");var parsed=new ArrayList<Coil>();var tags=settings.getList("coils",10);
+  if(tags.size()>MAX_COILS)throw new IllegalArgumentException("too many windings");
+  var positions=new HashSet<Long>();int sections=0;
+  for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(secondary?s:p,n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
+  coils=List.copyOf(parsed);
+  if(!coils.isEmpty()&&(segments<8||segments>124||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
+  if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
+  core=coils.isEmpty()?null:CoreMagnetics.forCore(coils.get(0).turns(),segments);
+ }
+ private double leakage(Coil c){return Math.max(1e-6,core.inductance()*.005*Math.pow((double)c.turns()/coils.get(0).turns(),2));}
+ @Override void build(EmbeddedCircuitAccess b){
+  b.setTerminalCount(MAX_COILS*2);if(core==null)return;
+  ports.clear();Arrays.fill(readings,null);var history=settings.getCompound("history");var ref=coils.get(0);
+  var commonA=b.addInternalNode();var commonB=b.terminalNode(1);
+  magnetizing=new EmbeddedSaturableCoreWire(core,commonA,commonB);
+  magnetizing.restore(history.getDouble("flux"),history.getDouble("voltage"));b.addWire(magnetizing);
+  for(int j=0;j<coils.size();j++){
+   var c=coils.get(j);var a=b.terminalNode(2*j);var z=b.terminalNode(2*j+1);var inner=j==0?commonA:b.addInternalNode();
+   final int slot=j;var sampler=new SignalSampler();var branch=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,leakage(c),1.72e-8*.4*c.turns()/6e-6,new ReactiveCompanion.State(history.getDouble("v"+j),history.getDouble("i"+j)),a,inner,true){
+    @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){var sample=sampler.add(a.getVoltage()-z.getVoltage(),getNode1()==a?i:-i,dt);if(sample!=null)readings[slot]=sample;}
+    @Override protected void onInvalid(){sampler.reset();readings[slot]=null;}
+   };ports.add(branch);b.addWire(branch);
+   if(j!=0)b.couple((float)((double)c.turns()/ref.turns()*c.sign()*ref.sign()),.001f,commonA,commonB,inner,z);
+  }
+ }
+ double energy(){
+  if(core==null)return 0;var history=settings.getCompound("history");double e=magnetizing==null?core.energy(history.getDouble("flux")):magnetizing.energy();
+  for(int j=0;j<coils.size();j++){double i=ports.size()>j?ports.get(j).history().current():history.getDouble("i"+j);e+=.5*leakage(coils.get(j))*i*i;}return e;
+ }
+ @Override CompoundTag snapshot(){
+  var n=settings.copy();var h=n.getCompound("history");
+  if(magnetizing!=null){h.putDouble("flux",magnetizing.fluxLinkage());h.putDouble("voltage",magnetizing.previousVoltage());}
+  for(int j=0;j<ports.size();j++){var state=ports.get(j).history();h.putDouble("v"+j,state.voltage());h.putDouble("i"+j,state.current());}
+  n.put("history",h);saved.put("IEDSupervisor",n);return saved.copy();
+ }
+ @Override CompoundTag apiPanel(){return livePanel(false);}
+ @Override CompoundTag livePanel(boolean wired){
+  var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");
+  double linkage=magnetizing==null?settings.getCompound("history").getDouble("flux"):magnetizing.fluxLinkage();
+  n.putDouble("flux",core==null?0:linkage/coils.get(0).turns());n.putDouble("energy",energy());n.putBoolean("saturated",core!=null&&Math.abs(linkage)>=core.knee());
+  var list=new ListTag();for(int j=0;j<coils.size();j++){var c=coils.get(j);var t=new CompoundTag();t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}list.add(t);}n.put("coils",list);return n;
+ }
+}

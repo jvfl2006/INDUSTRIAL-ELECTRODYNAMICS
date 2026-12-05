@@ -595,11 +595,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(fp.master()!=spec.position())throw new IllegalArgumentException("Tesla footprint identity");
         // Settle any reserved RF energy before discarding a model. Preserve the
         // old configuration and stored energy on break, so it decays normally.
-        device.model.command(false);root=device.snapshot();n=root.getCompound("IEDTesla");
+        var candidate=new TeslaGridModel(root,true);candidate.command(false);root=candidate.snapshot(root);n=root.getCompound("IEDTesla");
         if(layout!=null){
             var design=new io.github.jvfl2006.industrialelectrodynamics.physics.TeslaDesign(layout.radius(),layout.secondary(),n.getInt("p"),n.getInt("s"),n.getDouble("trim"));
-            if(!device.model.controller.reconfigure(design.config(n.getDouble("power"))))throw new IllegalStateException("Tesla reconfiguration");
-            TeslaGridModel.writeElectrical(n,device.model.controller,device.model.input);
+            if(!candidate.controller.reconfigure(design.config(n.getDouble("power"))))throw new IllegalStateException("Tesla reconfiguration");
+            TeslaGridModel.writeElectrical(n,candidate.controller,candidate.input);
             n.putLong("center",layout.center().asLong());n.putInt("radius",layout.radius());n.putInt("sections",layout.secondary());n.put("IEDFootprint",fp.write());
         }else for(var key:List.of("center","radius","sections","IEDFootprint"))n.remove(key);
         n.putBoolean("formed",layout!=null);n.putBoolean("enabled",false);root.put("IEDFootprint",fp.write());
@@ -686,7 +686,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }return t;
         }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
-        if(supportsFamilyPanel(type)||batteryType(type))return m.livePanel(!incidentCables(id).isEmpty());
+        if(supportsFamilyPanel(type)||batteryType(type)||type.equals("supervisor"))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }
