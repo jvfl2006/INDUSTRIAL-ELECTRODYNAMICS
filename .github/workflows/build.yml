@@ -1,7 +1,7 @@
 name: Build Forge addon
 on:
   push:
-    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid, build-129.3-cable-render, build-129.4-api-foundation, build-129.5-api-observability, build-129.6-api-adapters, build-129.9-embedded-solver, build-129.10-equipment-ports, build-129.11-permanent-topology, build-129.12-world-bridge, build-129.13-cable-physics]
+    branches: [main, develop, experimental, alpha6-development, alpha7-tesla, build-129-persistent-grid, build-129.3-cable-render, build-129.4-api-foundation, build-129.5-api-observability, build-129.6-api-adapters, build-129.9-embedded-solver, build-129.10-equipment-ports, build-129.11-permanent-topology, build-129.12-world-bridge, build-129.13-cable-physics, build-129.14-live-engine]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ] || [ "$GITHUB_REF_NAME" = "build-129.3-cable-render" ] || [ "$GITHUB_REF_NAME" = "build-129.4-api-foundation" ] || [ "$GITHUB_REF_NAME" = "build-129.5-api-observability" ] || [ "$GITHUB_REF_NAME" = "build-129.6-api-adapters" ] || [ "$GITHUB_REF_NAME" = "build-129.9-embedded-solver" ] || [ "$GITHUB_REF_NAME" = "build-129.10-equipment-ports" ] || [ "$GITHUB_REF_NAME" = "build-129.11-permanent-topology" ] || [ "$GITHUB_REF_NAME" = "build-129.12-world-bridge" ] || [ "$GITHUB_REF_NAME" = "build-129.13-cable-physics" ]; then
+          if [ "$GITHUB_REF_NAME" = "alpha7-tesla" ] || [ "$GITHUB_REF_NAME" = "build-129-persistent-grid" ] || [ "$GITHUB_REF_NAME" = "build-129.3-cable-render" ] || [ "$GITHUB_REF_NAME" = "build-129.4-api-foundation" ] || [ "$GITHUB_REF_NAME" = "build-129.5-api-observability" ] || [ "$GITHUB_REF_NAME" = "build-129.6-api-adapters" ] || [ "$GITHUB_REF_NAME" = "build-129.9-embedded-solver" ] || [ "$GITHUB_REF_NAME" = "build-129.10-equipment-ports" ] || [ "$GITHUB_REF_NAME" = "build-129.11-permanent-topology" ] || [ "$GITHUB_REF_NAME" = "build-129.12-world-bridge" ] || [ "$GITHUB_REF_NAME" = "build-129.13-cable-physics" ] || [ "$GITHUB_REF_NAME" = "build-129.14-live-engine" ]; then
             # Logical build numbers are explicit in source; Actions run numbers never reset.
             version="${version}.${GITHUB_RUN_ATTEMPT}"
             sed -i "s/^mod_version=.*/mod_version=$version/" gradle.properties
@@ -121,10 +121,15 @@ jobs:
         run: |
           git fetch --depth=1 origin 43f177ae6c066f21e42d0990e40e5193029d7882
           python3 tools/verify_cable_physics.py
+      - name: Verify live engine source boundary
+        if: github.ref_name == 'build-129.14-live-engine'
+        run: |
+          git fetch --depth=1 origin ccb4cbce800e8fa43852edefad6691d9fa1a42b8
+          python3 tools/verify_live_engine.py
       - name: Build and test
         run: gradle --no-daemon --stacktrace clean build
       - name: Inspect pinned Power Grid ABI
-        if: always() && (github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability' || github.ref_name == 'build-129.6-api-adapters' || github.ref_name == 'build-129.9-embedded-solver' || github.ref_name == 'build-129.10-equipment-ports' || github.ref_name == 'build-129.11-permanent-topology' || github.ref_name == 'build-129.12-world-bridge' || github.ref_name == 'build-129.13-cable-physics')
+        if: always() && (github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability' || github.ref_name == 'build-129.6-api-adapters' || github.ref_name == 'build-129.9-embedded-solver' || github.ref_name == 'build-129.10-equipment-ports' || github.ref_name == 'build-129.11-permanent-topology' || github.ref_name == 'build-129.12-world-bridge' || github.ref_name == 'build-129.13-cable-physics' || github.ref_name == 'build-129.14-live-engine')
         shell: bash
         run: |
           set -e
@@ -148,7 +153,7 @@ jobs:
           done
           javap -classpath "$jar" -p -c "$prefix.wire.BaseWireEntity" | sed -n '/private void temperatureUpdate()/,/public boolean isOverheated()/p'
       - name: Verify development packaged JAR
-        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability' || github.ref_name == 'build-129.6-api-adapters' || github.ref_name == 'build-129.9-embedded-solver' || github.ref_name == 'build-129.10-equipment-ports' || github.ref_name == 'build-129.11-permanent-topology' || github.ref_name == 'build-129.12-world-bridge' || github.ref_name == 'build-129.13-cable-physics'
+        if: github.ref_name == 'alpha6-development' || github.ref_name == 'alpha7-tesla' || github.ref_name == 'build-129-persistent-grid' || github.ref_name == 'build-129.3-cable-render' || github.ref_name == 'build-129.4-api-foundation' || github.ref_name == 'build-129.5-api-observability' || github.ref_name == 'build-129.6-api-adapters' || github.ref_name == 'build-129.9-embedded-solver' || github.ref_name == 'build-129.10-equipment-ports' || github.ref_name == 'build-129.11-permanent-topology' || github.ref_name == 'build-129.12-world-bridge' || github.ref_name == 'build-129.13-cable-physics' || github.ref_name == 'build-129.14-live-engine'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
@@ -160,18 +165,18 @@ jobs:
               assert not any(b'pfastasvlnyaxfqtsoay.supabase.co' in z.read(n) for n in names if n.endswith(('.class','.json','.toml'))), 'Unexpected remote endpoint'
               assert 'io/github/jvfl2006/industrialelectrodynamics/mixin/CableRenderDistanceMixin.class' in names
               assert 'CableRenderDistanceMixin' in z.read('industrialelectrodynamics.mixins.json').decode()
-              if '129.3-preview' in version or '129.4-api-preview' in version or '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version:
+              if '129.3-preview' in version or '129.4-api-preview' in version or '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version or '129.14-live-preview' in version:
                   for c in ('visual/CableVisual','visual/CableVisualServer','visual/CableVisualClient','visual/CableVisualNetwork','mixin/CableVisualPartMixin','mixin/HangingWireVisualMixin'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
                   for c in ('CableVisualPartMixin','CableVisualWorldMixin','HangingWireVisualMixin'):
                       assert c in z.read('industrialelectrodynamics.mixins.json').decode(), c
-              if '129.4-api-preview' in version or '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version:
+              if '129.4-api-preview' in version or '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version or '129.14-live-preview' in version:
                   for c in ('api/ElectricalReadAccess','SourceObservationMapper','PowerGridReadAccess','ElectricalApiCommands'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
-              if '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version:
+              if '129.5-api-preview' in version or '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version or '129.14-live-preview' in version:
                   for c in ('api/DeviceReadAccess','DeviceObservationMapper','DeviceApiCommands','GridGraphReadView','PowerGridGraphReader'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
-              if '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version:
+              if '129.6-api-preview' in version or '129.9-embedded-preview' in version or '129.10-equipment-preview' in version or '129.11-topology-preview' in version or '129.12-world-preview' in version or '129.13-cable-preview' in version or '129.14-live-preview' in version:
                   for c in ('api/CircuitConstruction','api/ConnectionOperations','api/PhysicalCableOperations','api/RuntimeReadAccess','PowerGridCircuitAccess','PowerGridConnectionAccess','PowerGridCableAccess','RuntimeTelemetry','RuntimeApiCommands'):
                       assert 'io/github/jvfl2006/industrialelectrodynamics/'+c+'.class' in names, c
               metadata = z.read('META-INF/mods.toml').decode()
@@ -281,6 +286,17 @@ jobs:
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
           jar="build/libs/industrial-electrodynamics-${version}.jar"
+          python3 tools/verify_cable_physics.py "$jar"
+          python3 tools/verify_world_bridge.py "$jar"
+          python3 tools/verify_permanent_grid.py "$jar"
+          python3 tools/verify_embedded_equipment.py "$jar"
+          python3 tools/verify_embedded_solver.py "$jar"
+      - name: Verify live engine in full JAR
+        if: github.ref_name == 'build-129.14-live-engine'
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          jar="build/libs/industrial-electrodynamics-${version}.jar"
+          python3 tools/verify_live_engine.py "$jar"
           python3 tools/verify_cable_physics.py "$jar"
           python3 tools/verify_world_bridge.py "$jar"
           python3 tools/verify_permanent_grid.py "$jar"
