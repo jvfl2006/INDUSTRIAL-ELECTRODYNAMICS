@@ -243,13 +243,13 @@ public final class PersistentGridRuntime {
         WorldTopologyRuntime.changed(l);
     }
     public static boolean detachedTerminal(Level world,IWireEndpoint endpoint){
-        if(!ENABLED||!(world instanceof ServerLevel l)||!l.getServer().isSameThread()||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
+        if(!ENABLED||!(world instanceof ServerLevel l)||!l.getServer().isSameThread()||NativeAuthorityRuntime.durableOwns(l)||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
         var d=dimension(l);if(d.data.quarantined())return false;var r=d.records.get(b.getPos().asLong());
         return r!=null&&b.getTerminal()<r.terminals&&r.lease==null&&r.eligible&&r.device!=null;
     }
     /** Loaded section destruction invalidates an unloaded master immediately. */
     static void sectionRemoved(Level world,BlockPos master,BlockPos section){
-        if(!ENABLED||!(world instanceof ServerLevel l))return;
+        if(!ENABLED||!(world instanceof ServerLevel l)||NativeAuthorityRuntime.durableOwns(l))return;
         var d=DIMENSIONS.get(l);if(d==null)return;
         var r=d.records.get(master.asLong());if(r!=null&&r.lease==null&&r.verified()&&r.footprint().contains(section.asLong()))invalidate(l,d,r);
     }

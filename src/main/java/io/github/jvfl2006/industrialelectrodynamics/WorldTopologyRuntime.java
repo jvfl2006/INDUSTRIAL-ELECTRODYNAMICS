@@ -24,11 +24,16 @@ public final class WorldTopologyRuntime {
         boolean observed;
     }
     public static void changed(ServerLevel level){
-        if(!level.getServer().isSameThread())return;
+        if(!level.getServer().isSameThread()||NativeAuthorityRuntime.durableOwns(level))return;
         var s=sessions.computeIfAbsent(level,k->new Session());s.dirty=true;
     }
     static String status(ServerLevel level){
         if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");
+        if(NativeAuthorityRuntime.suppressed(level)){
+            var grid=NativeAuthorityRuntime.active(level);
+            if(grid==null)return "IED native world topology unavailable (legacy fenced)";
+            var state=grid.status();return "IED native world topology | devices="+state.devices()+" | cables="+state.cables()+" | islands="+state.islands()+" | resident views="+state.residentViews()+" | native authoritative";
+        }
         var s=sessions.get(level);
         if(s==null||!s.observed||!s.error.isEmpty())
             return "IED topology observation unavailable"+(s==null||s.error.isEmpty()?"":": "+s.error);
@@ -39,7 +44,7 @@ public final class WorldTopologyRuntime {
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)
-            ||!level.getServer().isSameThread()||!PersistentGridRuntime.enabled())return;
+            ||!level.getServer().isSameThread()||NativeAuthorityRuntime.suppressed(level)||!PersistentGridRuntime.enabled())return;
         if(!(PersistentGridRuntime.apiGraph(level) instanceof EmbeddedWorldGraphView graph))return;
         var s=sessions.computeIfAbsent(level,k->new Session());
         long now=level.getGameTime();

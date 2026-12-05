@@ -89,6 +89,7 @@ public final class NativeAuthoritySmokeFixture {
                 var data=NativeAuthorityRuntime.durable(l);require(data!=null&&data.healthy(),"committed authority unhealthy: "+(data==null?"missing":data.failure()));
                 require(NativeAuthorityRuntime.suppressed(l),"durable authority fence absent");
                 require(data.grid().status().residentViews()==2,"committed loaded devices not attached");
+                require(WorldTopologyRuntime.status(l).contains("native authoritative"),"topology diagnostic fell back to legacy");
                 for(var id:data.grid().physicalCableIds())require(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached(),"native cable entity conversion failed "+id);
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
                 if(!replacedCable){
