@@ -61,6 +61,9 @@ final class NativeCableViewOwner {
         var lease=new Lease(view.id(),grid().cableLifetime(view.id()));leases.put(view.id(),lease);return lease;
     }
     boolean owns(Lease lease){return !closed&&lease!=null&&leases.get(lease.id)==lease&&grid().cableLifetime(lease.id)==lease.lifetime;}
+    void forgetRemoved(UUID id){
+        check();if(grid().cableSpec(id).isPresent())throw new IllegalStateException("cannot forget live cable");leases.remove(id);
+    }
     boolean detach(Lease lease){if(lease==null||leases.get(lease.id)!=lease)return false;leases.remove(lease.id);return true;}
     Optional<NativeCableViewState> snapshot(Lease lease){return owns(lease)?grid().cableView(lease.id):Optional.empty();}
     boolean recolor(Lease lease,int color){if(!owns(lease))return false;data.recolorCable(lease.id,color);changed.run();return true;}

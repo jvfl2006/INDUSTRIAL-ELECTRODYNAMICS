@@ -133,9 +133,15 @@ public final class NativeAuthoritySmokeFixture {
                     try{NativePanelDispatch.apply(l,temporaryView,wrong);throw new IllegalStateException("stale native panel accepted");}catch(IllegalArgumentException expected){}
                     NativePanelDispatch.apply(l,temporaryView,config);
                     require(NativePanelDispatch.read(l,temporaryView).getDouble("resistance")==30,"native placed view control failed");
-                    require(l.removeBlock(temporary,false),"native device removal failed");
+                    var tempFrom=NativeCablePlacement.select(l,new CableSavedState.Endpoint(temporary,0));
+                    var tempTo=NativeCablePlacement.select(l,new CableSavedState.Endpoint(b,0));
+                    var temporaryCable=NativeCablePlacement.prepare(l,tempFrom,tempTo,NativeCableMaterial.fromItem(install.item()),install.color());
+                    require(NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"temporary cable install failed");
+                    require(grid.status().cables()==3,"temporary cable absent");
+                    require(l.removeBlock(temporary,false),"native connected device removal failed");
+                    require(grid.cableSpec(temporaryCable.id()).isEmpty()&&l.getEntity(temporaryCable.id())==null,"incident cable remained after device destruction");
                     require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==2,"native removal changed unrelated graph: "+data.failure());
-                    LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command and isolated removal");
+                    LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command and connected removal");
                     LogUtils.getLogger().info("IED_NATIVE_CONTROL_PASS: source configure, disable, enable and resistor control through loaded block entities");
                     replacedCable=true;
                     LogUtils.getLogger().info("IED_NATIVE_INSTALL_PASS: native graph/entity replacement without legacy placement");

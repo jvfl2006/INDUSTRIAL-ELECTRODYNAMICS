@@ -127,9 +127,34 @@ public final class NativeAuthorityRuntime {
             long pos=view.getBlockPos().asLong();var id=data.grid().deviceAt(pos).orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
             var spec=data.grid().deviceSpec(id).orElseThrow();
             if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
-            if(!data.grid().incidentCables(id).isEmpty())throw new IllegalStateException("connected native device removal not yet supported");
+            var plan=NativeDeviceRemoval.prepare(data.grid(),id);
+            var loaded=new ArrayList<NativeHangingCableEntity>();
+            // Until the deferred physical cleanup journal is implemented (batch C),
+            // reject unloaded/foreign views before changing any graph state.
+            for(var cable:plan.cables()){
+                if(!(level.getEntity(cable.id()) instanceof NativeHangingCableEntity entity)||!entity.attached())
+                    throw new IllegalStateException("incident cable view unavailable: "+cable.id());
+                loaded.add(entity);
+                var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
+                if(item==net.minecraft.world.item.Items.AIR)throw new IllegalStateException("unknown cable material");
+            }
+            data.removeDevice(plan);
             data.deviceViews().detach(pos,id,view);
-            data.removeIsolatedDevice(id);
+            for(int i=0;i<loaded.size();i++){
+                var cable=plan.cables().get(i);var entity=loaded.get(i);
+                data.cableOwner().forgetRemoved(cable.id());
+                entity.discard();
+                var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
+                int count=plan.recoverable(cable);
+                // Use the destroyed endpoint for recovery, even when the midpoint
+                // of the old cable is distant. Minecraft block-drop gamerule applies.
+                while(count>0){
+                    var stack=new net.minecraft.world.item.ItemStack(item,Math.min(count,item.getMaxStackSize()));
+                    net.minecraft.world.level.block.Block.popResource(level,view.getBlockPos(),stack);
+                    count-=stack.getCount();
+                }
+            }
+            publishNativeGeometry(level,data);
         }catch(RuntimeException|LinkageError ex){data.fail("native removal: "+ex.getMessage());}
     }
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){

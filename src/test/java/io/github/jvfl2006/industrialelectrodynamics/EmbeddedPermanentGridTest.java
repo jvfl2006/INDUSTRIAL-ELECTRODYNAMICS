@@ -184,6 +184,13 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void nativeRemovalRejectsUnverifiedInstallationsBeforeGraphMutation(){
+        try(var data=new EmbeddedGridSavedData()){
+            pair(data.grid());var before=data.save(new CompoundTag());data.setDirty(false);
+            assertThrows(IllegalStateException.class,()->NativeDeviceRemoval.prepare(data.grid(),id(1)));
+            assertEquals(before,data.save(new CompoundTag()));assertFalse(data.isDirty());
+        }
+    }
     @Test void failedPersistentEditLeavesViewAndCheckpointIntact(){
         try(var data=new EmbeddedGridSavedData()){
             data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,1750)),
