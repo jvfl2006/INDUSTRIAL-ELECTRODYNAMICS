@@ -68,4 +68,25 @@ class NativeCableViewTest {
             assertThrows(IllegalArgumentException.class,()->NativeCableViewState.read(tag));
         }
     }
+    @Test void cutRequiresSolvedCurrentAndRecoversMaterialOnlyOnce(){
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_16_INSULATED);owner.install(state);var lease=owner.attach(state);
+            assertTrue(owner.cut(lease,true,.2f).isEmpty());
+            assertTrue(data.grid().cableSpec(id(10)).isPresent());
+            data.tick(1,32);var result=owner.cut(lease,false,.2f).orElseThrow();
+            assertEquals(6,result.result().recovered());assertTrue(result.result().damage()>0);
+            assertTrue(owner.cut(lease,true,.2f).isEmpty());assertTrue(data.grid().cableSpec(id(10)).isEmpty());
+        }
+    }
+    @Test void migrationKeepsExactCountAndOrientationAndNeverInfersMissingMetadata(){
+        var state=install(10,CableProfile.IED_COPPER_16_INSULATED);
+        var a=new EmbeddedWorldSnapshot.Endpoint(A.asLong(),0);var b=new EmbeddedWorldSnapshot.Endpoint(B.asLong(),0);
+        var part=new EmbeddedWorldSnapshot.Part(id(10),b,a,state.physical().resistance(),true,state.physical().thermal(),state.visual());
+        assertNull(EmbeddedWorldSnapshot.withInstallation(part,null).installation());
+        var converted=EmbeddedWorldSnapshot.withInstallation(part,state.installation().write());
+        assertEquals(a,converted.a());assertEquals(b,converted.b());assertEquals(state.installation().count(),converted.installation().count());
+        assertEquals(state.id(),converted.id());
+        var wrong=state.installation().write();wrong.getCompound("A").putLong("Pos",BlockPos.ZERO.asLong());
+        assertNull(EmbeddedWorldSnapshot.withInstallation(part,wrong).installation());
+    }
 }

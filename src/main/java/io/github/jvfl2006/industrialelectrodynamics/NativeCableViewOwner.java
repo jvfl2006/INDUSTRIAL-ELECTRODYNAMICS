@@ -47,6 +47,13 @@ final class NativeCableViewOwner {
         if(!owns(lease)||grid().cableSpec(lease.id).isEmpty())return OptionalDouble.empty();
         var current=grid().cableCurrent(lease.id);return current.isPresent()?current:grid().lastThermalSample(lease.id).map(s->OptionalDouble.of(s.amps())).orElseGet(OptionalDouble::empty);
     }
+    record Cut(net.minecraft.resources.ResourceLocation item,io.github.jvfl2006.industrialelectrodynamics.physics.CableCut result){}
+    Optional<Cut> cut(Lease lease,boolean properTool,float threshold){
+        var view=snapshot(lease);if(view.isEmpty()||view.get().physical().thermal().conductorFailed())return Optional.empty();
+        var amps=current(lease);if(amps.isEmpty())return Optional.empty();
+        var install=view.get().installation();var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(install.count(),amps.getAsDouble(),threshold,properTool);
+        return destroy(lease)?Optional.of(new Cut(install.item(),result)):Optional.empty();
+    }
     boolean destroy(Lease lease){
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}

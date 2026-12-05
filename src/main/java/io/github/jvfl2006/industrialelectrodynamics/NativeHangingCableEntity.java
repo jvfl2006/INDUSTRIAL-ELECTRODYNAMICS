@@ -28,6 +28,8 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     private NativeCableViewOwner.Lease lease;
     private long revision,received=-1;
     private CompoundTag rejected;
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> CUTTERS=toolTag("powergrid","wire_cutters"),BAD_CUTTERS=toolTag("powergrid","bad_wire_cutters"),IED_CUTTERS=toolTag("industrialelectrodynamics","wire_cutters");
+    private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item> toolTag(String namespace,String name){return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,new net.minecraft.resources.ResourceLocation(namespace,name));}
     public NativeHangingCableEntity(EntityType<?> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
     static NativeHangingCableEntity create(Level level,NativeCableViewState state){
         var e=new NativeHangingCableEntity(IedCableEntities.NATIVE_HANGING.get(),level);
@@ -58,7 +60,18 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
     @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
         if(state==null||player.isSpectator())return net.minecraft.world.InteractionResult.PASS;
-        var item=player.getItemInHand(hand).getItem();
+        var stack=player.getItemInHand(hand);var item=stack.getItem();
+        boolean correct=stack.is(CUTTERS)||stack.is(IED_CUTTERS),bad=stack.is(BAD_CUTTERS)||stack.is(net.minecraft.world.item.Items.SHEARS);
+        if(correct||bad){
+            if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
+            if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
+            var cut=owner.cut(lease,correct,.2f); // Original default; live authority will supply its configured threshold.
+            if(cut.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
+            var result=cut.get().result();var dropped=BuiltInRegistries.ITEM.get(cut.get().item());
+            if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
+            if(result.damage()>0&&!player.isCreative())player.hurt(ElectricalDamage.source(level(),ElectricalDamage.SHOCK),result.damage());
+            discard();return net.minecraft.world.InteractionResult.SUCCESS;
+        }
         if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
             if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
             if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
@@ -75,7 +88,11 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         var snapshot=owner.snapshot(lease);
         if(snapshot.isEmpty()){discard();return;}
         var next=snapshot.get();
-        if(!next.equals(state)){if(!next.visual().equals(state.visual()))apply(next);else state=next;sendFrame();}
+        if(!next.equals(state)){
+            boolean immediate=!next.visual().equals(state.visual())||next.physical().thermal().conductorFailed()!=state.physical().thermal().conductorFailed()||next.physical().thermal().insulationFailed()!=state.physical().thermal().insulationFailed();
+            if(!next.visual().equals(state.visual()))apply(next);else state=next;
+            if(immediate||tickCount%5==0)sendFrame();
+        }
         // The graph already opened a failed conductor. Never heat it again here.
         if(next.physical().thermal().conductorFailed())discard();
     }
