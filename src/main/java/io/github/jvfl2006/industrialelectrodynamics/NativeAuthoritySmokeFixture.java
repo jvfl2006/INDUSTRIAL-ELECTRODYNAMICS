@@ -139,7 +139,10 @@ public final class NativeAuthoritySmokeFixture {
                     require(NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"temporary cable install failed");
                     require(grid.status().cables()==3,"temporary cable absent");
                     require(l.removeBlock(temporary,false),"native connected device removal failed");
-                    require(grid.cableSpec(temporaryCable.id()).isEmpty()&&l.getEntity(temporaryCable.id())==null,"incident cable remained after device destruction");
+                    require(grid.cableSpec(temporaryCable.id()).isEmpty()&&l.getEntity(temporaryCable.id())==null&&data.retiredCable(temporaryCable.id()),"incident cable remained after device destruction");
+                    var staleCable=NativeHangingCableEntity.create(l,temporaryCable);
+                    NativeAuthorityRuntime.bindNativeCable(l,staleCable);
+                    require(staleCable.isRemoved()&&!NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"retired cable resurrected");
                     require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==2,"native removal changed unrelated graph: "+data.failure());
                     LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command and connected removal");
                     LogUtils.getLogger().info("IED_NATIVE_CONTROL_PASS: source configure, disable, enable and resistor control through loaded block entities");

@@ -22,6 +22,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private long serverTick=Long.MIN_VALUE;
     private long totalTicks;
     private long restoredTicks;
+    // Persist retired cable IDs with the authoritative graph; a late unloaded
+    // entity must never recreate an edge or yield a second item recovery.
+    private final java.util.Set<UUID> retiredCables=new java.util.LinkedHashSet<>();
     static NativeAuthoritySavedData open(ServerLevel l){
         if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
         var path=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve(ID+".dat");
@@ -43,6 +46,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             try(var original=EmbeddedGridSavedData.load(result.initial)){if(original.quarantined())throw new IllegalArgumentException("invalid cutover snapshot");}
             result.data=EmbeddedGridSavedData.load(result.lastGood);
             if(result.data.quarantined())throw new IllegalArgumentException(result.data.error());
+            if(tag.contains("RetiredCables")){
+                if(!tag.contains("RetiredCables",9))throw new IllegalArgumentException("invalid retired cable list");
+                var retired=tag.getList("RetiredCables",11);
+                if(retired.size()!=((net.minecraft.nbt.ListTag)tag.get("RetiredCables")).size())throw new IllegalArgumentException("invalid retired cable ID type");
+                for(var entry:retired){var id=net.minecraft.nbt.NbtUtils.loadUUID(entry);
+                    if(!result.retiredCables.add(id)||result.data.grid().cableSpec(id).isPresent())throw new IllegalArgumentException("retired cable still live or duplicate");
+                }
+            }
             return result;
         }catch(RuntimeException|LinkageError ex){
             result.close();result.rejected=tag.copy();result.failure="quarantined: "+ex.getMessage();return result;
@@ -77,7 +88,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     void configureResistor(UUID id,double resistance){mutate(d->d.configureResistor(id,resistance));}
     void configureReactive(UUID id,double value,double resistance){mutate(d->d.configureReactive(id,value,resistance));}
     void createDevice(EmbeddedPermanentGrid.Device device){mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));}
-    void removeDevice(NativeDeviceRemoval plan){mutate(plan::apply);}
+    boolean retiredCable(UUID id){return retiredCables.contains(id);}
+    void removeDevice(NativeDeviceRemoval plan){
+        mutate(d->{
+            for(var id:plan.ids())if(retiredCables.contains(id))throw new IllegalStateException("live cable already retired");
+            plan.apply(d);retiredCables.addAll(plan.ids());
+        });
+    }
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
@@ -111,6 +128,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(owns()){
             t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",lastGood.copy());t.putLong("TotalTicks",totalTicks);
             t.putString("Failure",failure);
+            if(!retiredCables.isEmpty()){
+                var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);
+            }
         }
         return t;
     }

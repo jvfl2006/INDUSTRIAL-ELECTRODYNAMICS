@@ -184,6 +184,27 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void connectedRemovalPersistsRetiredCableIdentityAcrossRestart(){
+        try(var seed=new EmbeddedGridSavedData();var authority=new NativeAuthoritySavedData()){
+            seed.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,10)),List.of());
+            var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+            var from=new CableSavedState.Endpoint(new BlockPos(0,64,0),0);var to=new CableSavedState.Endpoint(new BlockPos(0,64,10),0);
+            var installation=NativeCableInstallation.create(id(11),from,to,new net.minecraft.world.phys.Vec3(0,64,0),new net.minecraft.world.phys.Vec3(0,64,10),material,-1);
+            new NativeCableViewOwner(seed).install(installation);
+            authority.commit(seed.save(new CompoundTag()),id(100),0);
+            var plan=NativeDeviceRemoval.prepare(authority.grid(),id(2));
+            assertEquals(List.of(id(11)),plan.ids());
+            assertEquals(installation.installation().count(),plan.recoverable(plan.cables().get(0)));
+            authority.removeDevice(plan);
+            assertTrue(authority.retiredCable(id(11)));assertEquals(1,authority.grid().status().devices());assertEquals(0,authority.grid().status().cables());
+            var saved=authority.save(new CompoundTag());
+            try(var restored=NativeAuthoritySavedData.load(saved)){
+                assertTrue(restored.healthy(),restored.failure());assertTrue(restored.retiredCable(id(11)));
+                assertEquals(1,restored.grid().status().devices());assertEquals(0,restored.grid().status().cables());
+                assertEquals(saved,restored.save(new CompoundTag()));
+            }
+        }
+    }
     @Test void nativeRemovalRejectsUnverifiedInstallationsBeforeGraphMutation(){
         try(var data=new EmbeddedGridSavedData()){
             pair(data.grid());var before=data.save(new CompoundTag());data.setDirty(false);

@@ -58,6 +58,7 @@ public final class NativeAuthorityRuntime {
     }
     static void bindNativeCable(ServerLevel level,NativeHangingCableEntity entity){
         var data=committed.get(level);if(data==null||!data.healthy())return;
+        if(data.retiredCable(entity.getUUID())){entity.discard();return;}
         try{entity.attach(data.cableOwner());}catch(RuntimeException ex){data.fail("native cable view identity: "+ex.getMessage());}
     }
     /** Server-thread installation boundary for a committed native graph. The caller
@@ -67,7 +68,7 @@ public final class NativeAuthorityRuntime {
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy())return false;
         var owner=data.cableOwner();
-        if(level.getEntity(state.id())!=null)return false;
+        if(data.retiredCable(state.id())||level.getEntity(state.id())!=null)return false;
         var entity=NativeHangingCableEntity.create(level,state);
         boolean installed=false;
         try{
@@ -128,30 +129,33 @@ public final class NativeAuthorityRuntime {
             var spec=data.grid().deviceSpec(id).orElseThrow();
             if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
             var plan=NativeDeviceRemoval.prepare(data.grid(),id);
-            var loaded=new ArrayList<NativeHangingCableEntity>();
-            // Until the deferred physical cleanup journal is implemented (batch C),
-            // reject unloaded/foreign views before changing any graph state.
+            var loaded=new HashMap<UUID,NativeHangingCableEntity>();
             for(var cable:plan.cables()){
-                if(!(level.getEntity(cable.id()) instanceof NativeHangingCableEntity entity)||!entity.attached())
-                    throw new IllegalStateException("incident cable view unavailable: "+cable.id());
-                loaded.add(entity);
+                var resident=level.getEntity(cable.id());
+                if(resident!=null){
+                    if(!(resident instanceof NativeHangingCableEntity entity)||!entity.attached())
+                        throw new IllegalStateException("incident cable view identity mismatch: "+cable.id());
+                    loaded.put(cable.id(),entity);
+                }
                 var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
                 if(item==net.minecraft.world.item.Items.AIR)throw new IllegalStateException("unknown cable material");
             }
+            // Both the graph removal and retired UUIDs are checkpointed together.
+            // Missing views remain retired when their chunks are later loaded.
             data.removeDevice(plan);
             data.deviceViews().detach(pos,id,view);
-            for(int i=0;i<loaded.size();i++){
-                var cable=plan.cables().get(i);var entity=loaded.get(i);
+            for(var cable:plan.cables()){
                 data.cableOwner().forgetRemoved(cable.id());
-                entity.discard();
+                var entity=loaded.get(cable.id());if(entity!=null)entity.discard();
                 var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
                 int count=plan.recoverable(cable);
                 // Use the destroyed endpoint for recovery, even when the midpoint
                 // of the old cable is distant. Minecraft block-drop gamerule applies.
                 while(count>0){
-                    var stack=new net.minecraft.world.item.ItemStack(item,Math.min(count,item.getMaxStackSize()));
+                    int portion=Math.min(count,item.getMaxStackSize());
+                    var stack=new net.minecraft.world.item.ItemStack(item,portion);
                     net.minecraft.world.level.block.Block.popResource(level,view.getBlockPos(),stack);
-                    count-=stack.getCount();
+                    count-=portion;
                 }
             }
             publishNativeGeometry(level,data);
