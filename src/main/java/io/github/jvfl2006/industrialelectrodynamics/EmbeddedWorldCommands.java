@@ -1,0 +1,39 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.UuidArgument;
+import net.minecraft.network.chat.Component;
+import java.util.function.Supplier;
+
+final class EmbeddedWorldCommands {
+    private EmbeddedWorldCommands(){}
+    private static int report(CommandSourceStack source,Supplier<String> action){
+        try{String result=action.get();source.sendSuccess(()->Component.literal(result),false);return 1;}
+        catch(RuntimeException|LinkageError ex){
+            source.sendFailure(Component.literal("IED isolated world bridge: "+ex.getMessage()));return 0;
+        }
+    }
+    static LiteralArgumentBuilder<CommandSourceStack> tree(){
+        return Commands.literal("world").requires(s->s.hasPermission(2))
+            .then(Commands.literal("capture").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.capture(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
+            .then(Commands.literal("run").then(Commands.argument("ticks",IntegerArgumentType.integer(1,200)).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.run(c.getSource().getLevel(),IntegerArgumentType.getInteger(c,"ticks"),128)))
+                .then(Commands.argument("substeps",IntegerArgumentType.integer(1,256)).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.run(c.getSource().getLevel(),IntegerArgumentType.getInteger(c,"ticks"),IntegerArgumentType.getInteger(c,"substeps")))))))
+            .then(Commands.literal("status").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.status(c.getSource().getLevel()))))
+            .then(Commands.literal("voltage").then(Commands.argument("pos",BlockPosArgument.blockPos())
+                .then(Commands.argument("a",IntegerArgumentType.integer(0,31)).then(Commands.argument("b",IntegerArgumentType.integer(0,31)).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.voltage(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),
+                    IntegerArgumentType.getInteger(c,"a"),IntegerArgumentType.getInteger(c,"b"))))))))
+            .then(Commands.literal("current").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.current(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
+            .then(Commands.literal("clear").executes(c->report(c.getSource(),()->{
+                EmbeddedWorldBridge.clear(c.getSource().getLevel());return "IED isolated copy cleared; live networks untouched.";
+            })));
+    }
+}
