@@ -27,6 +27,12 @@ final class NativeCablePlacement {
     }
     private record Resolved(Selection selection,Vec3 point,BlockPos anchor){}
     private static Resolved resolve(ServerLevel level,CableSavedState.Endpoint endpoint){
+        if(endpoint.junction()!=null){
+            var data=NativeAuthorityRuntime.durable(level);
+            if(data==null||!data.healthy()||!NativeLoadedWorld.loaded(level,endpoint.pos()))throw new IllegalArgumentException("junction unavailable");
+            var grid=data.grid();var terminal=grid.resolveCableEndpoint(endpoint);var d=grid.deviceSpec(terminal.device()).orElseThrow();
+            return new Resolved(new Selection(level.dimension().location(),data.generation(),d.id(),endpoint),NativeCableJunction.point(d),endpoint.pos());
+        }
         var terminal=NativeTerminalResolver.resolve(level,endpoint);
         return new Resolved(new Selection(level.dimension().location(),NativeAuthorityRuntime.durable(level).generation(),terminal.device().id(),terminal.endpoint()),terminal.point(),terminal.anchor());
     }

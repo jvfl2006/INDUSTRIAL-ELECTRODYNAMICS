@@ -368,6 +368,7 @@ public final class NativeAuthorityRuntime {
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
+            if(d.type().equals(NativeCableJunction.TYPE)){NativeCableJunction.point(d);continue;}
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("supervisor")){
                 var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){

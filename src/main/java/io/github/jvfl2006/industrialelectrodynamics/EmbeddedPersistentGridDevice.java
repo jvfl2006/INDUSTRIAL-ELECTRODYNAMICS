@@ -28,7 +28,7 @@ abstract class EmbeddedPersistentGridDevice {
     CompoundTag apiPanel(){return null;}
     void configurePanel(CompoundTag t){throw new IllegalArgumentException("unsupported native device configuration");}
     CompoundTag livePanel(boolean wired){return apiPanel();}
-    static int terminals(String type){if(type.equals("supervisor"))return 32;if(type.equals("lead_charger"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.equals(NativeCableJunction.TYPE))return 1;if(type.equals("supervisor"))return 32;if(type.equals("lead_charger"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends EmbeddedPersistentGridDevice {
         private EmbeddedCircuitAccess circuit;
@@ -46,6 +46,16 @@ abstract class EmbeddedPersistentGridDevice {
         }
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
+        if(type.equals(NativeCableJunction.TYPE)){
+            NativeCableJunction.point(state);
+            return new EmbeddedPersistentGridDevice(state){
+                void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){throw new UnsupportedOperationException("single junction terminal");}
+                @Override void bind(ElectricalNetwork n,IElectricNode[] nodes){if(nodes.length!=1)throw new IllegalArgumentException("junction terminal count");requireOwned(n,nodes);}
+                void unbind(){}
+                CompoundTag snapshot(){return saved.copy();}
+                CompoundTag apiPanel(){var tag=new CompoundTag();tag.putString("kind","cable_junction");return tag;}
+            };
+        }
         if(type.equals("source"))return new Source(state);
         if(type.equals("tesla"))return new EmbeddedTeslaDevice(state);
         if(type.equals("supervisor"))return new EmbeddedSupervisorDevice(state);

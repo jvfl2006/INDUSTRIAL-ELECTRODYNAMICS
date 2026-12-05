@@ -13,14 +13,15 @@ record CableSavedState(Endpoint a,Endpoint b,ResourceLocation item,int count,int
                        float temperature,int overheatTicks,boolean insulationFailed,
                        boolean conductorFailed,BlockPos lastPosition,Vec3 pointA,Vec3 pointB) {
     static final String KEY="IEDCableV2";
-    record Endpoint(BlockPos pos,int terminal){
-        Endpoint {Objects.requireNonNull(pos);if(terminal<0||terminal>255)throw new IllegalArgumentException("terminal");}
-        CompoundTag write(){var t=new CompoundTag();t.putLong("Pos",pos.asLong());t.putInt("Terminal",terminal);return t;}
+    record Endpoint(BlockPos pos,int terminal,java.util.UUID junction){
+        Endpoint(BlockPos pos,int terminal){this(pos,terminal,null);}
+        Endpoint {Objects.requireNonNull(pos);if(terminal<0||terminal>255||junction!=null&&terminal!=0)throw new IllegalArgumentException("terminal");}
+        CompoundTag write(){var t=new CompoundTag();t.putLong("Pos",pos.asLong());t.putInt("Terminal",terminal);if(junction!=null)t.putUUID("Junction",junction);return t;}
         static Endpoint read(CompoundTag t){
-            if(!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Terminal",Tag.TAG_INT))throw new IllegalArgumentException("endpoint");
-            return new Endpoint(BlockPos.of(t.getLong("Pos")),t.getInt("Terminal"));
+            if(!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Terminal",Tag.TAG_INT)||t.contains("Junction")&&!t.hasUUID("Junction"))throw new IllegalArgumentException("endpoint");
+            return new Endpoint(BlockPos.of(t.getLong("Pos")),t.getInt("Terminal"),t.hasUUID("Junction")?t.getUUID("Junction"):null);
         }
-        Endpoint offset(BlockPos delta){return new Endpoint(pos.offset(delta),terminal);}
+        Endpoint offset(BlockPos delta){if(junction!=null&&!delta.equals(BlockPos.ZERO))throw new IllegalArgumentException("cannot relocate virtual junction");return new Endpoint(pos.offset(delta),terminal,junction);}
     }
     CableSavedState {
         Objects.requireNonNull(a);Objects.requireNonNull(b);Objects.requireNonNull(item);Objects.requireNonNull(lastPosition);

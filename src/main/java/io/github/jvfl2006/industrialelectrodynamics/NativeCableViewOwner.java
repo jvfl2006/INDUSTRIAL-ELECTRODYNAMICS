@@ -26,11 +26,8 @@ final class NativeCableViewOwner {
     private boolean matches(NativeCableViewState state){
         var g=grid();var spec=g.cableSpec(state.id());if(spec.isEmpty()||g.physicalCable(state.id()).isEmpty())return false;
         var install=state.installation();
-        var a=g.deviceAt(install.a().pos().asLong());var b=g.deviceAt(install.b().pos().asLong());
-        if(a.isEmpty()||b.isEmpty())return false;
-        var ta=new EmbeddedPermanentGrid.Terminal(a.get(),install.a().terminal());
-        var tb=new EmbeddedPermanentGrid.Terminal(b.get(),install.b().terminal());
-        return spec.get().a().equals(ta)&&spec.get().b().equals(tb);
+        try{return spec.get().a().equals(g.resolveCableEndpoint(install.a()))&&spec.get().b().equals(g.resolveCableEndpoint(install.b()));}
+        catch(IllegalArgumentException ex){return false;}
     }
     void install(NativeCableViewState view){
         install(view,()->true);
@@ -40,8 +37,7 @@ final class NativeCableViewOwner {
     boolean install(NativeCableViewState view,java.util.function.BooleanSupplier publish){
         check();Objects.requireNonNull(publish);
         var g=grid();var old=view.installation();
-        var a=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.a().pos().asLong()).orElseThrow(),old.a().terminal());
-        var b=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.b().pos().asLong()).orElseThrow(),old.b().terminal());
+        var a=g.resolveCableEndpoint(old.a());var b=g.resolveCableEndpoint(old.b());
         for(var c:g.incidentCables(a.device()))if(c.a().equals(a)&&c.b().equals(b)||c.a().equals(b)&&c.b().equals(a))throw new IllegalArgumentException("duplicate physical path");
         data.connectPhysical(new EmbeddedPermanentGrid.Cable(view.id(),a,b,view.physical().resistance()),view.physical());
         boolean accepted=false;
@@ -79,6 +75,10 @@ final class NativeCableViewOwner {
         var amps=current(lease);if(amps.isEmpty())return Optional.empty();
         var install=view.get().installation();var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(install.count(),amps.getAsDouble(),threshold,properTool);
         return destroy(lease)?Optional.of(new Cut(install.item(),result)):Optional.empty();
+    }
+    boolean split(Lease lease,NativeCableSplit plan){
+        if(!owns(lease)||!lease.id.equals(plan.original.id()))return false;
+        grid().splitPhysical(plan);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
     boolean destroy(Lease lease){
         if(!owns(lease))return false;

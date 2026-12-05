@@ -84,6 +84,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         var next=new java.util.HashMap<Long,Projection>();
         for(var element:checkpoint.getList("Devices",10)){
             var d=(CompoundTag)element;
+            if(NativeCableJunction.TYPE.equals(d.getString("Type")))continue;
             if(next.put(d.getLong("Pos"),new Projection(d.getUUID("Id"),d.getString("Type"),d.getCompound("State")))!=null)
                 throw new IllegalArgumentException("duplicate projected device position");
         }

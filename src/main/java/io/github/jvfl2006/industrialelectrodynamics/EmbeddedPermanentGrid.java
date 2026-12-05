@@ -226,9 +226,31 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     Optional<Device> deviceSpec(UUID id){check();return Optional.ofNullable(devices.get(id));}
     int terminalCount(){check();return devices.values().stream().mapToInt(d->EmbeddedPersistentGridDevice.terminals(d.type())).sum();}
     Object cableLifetime(UUID id){check();return cableLifetimes.get(id);}
+    Terminal resolveCableEndpoint(CableSavedState.Endpoint endpoint){
+        check();UUID id=endpoint.junction()==null?byPosition.get(endpoint.pos().asLong()):endpoint.junction();
+        var d=devices.get(id);if(d==null)throw new IllegalArgumentException("unknown cable endpoint");
+        if(endpoint.junction()!=null&&(!d.type().equals(NativeCableJunction.TYPE)||!NativeCableJunction.endpoint(d).equals(endpoint)))throw new IllegalArgumentException("junction identity mismatch");
+        var terminal=new Terminal(id,endpoint.terminal());validateTerminal(devices,terminal);return terminal;
+    }
+    void splitPhysical(NativeCableSplit plan){
+        editable();var old=cableView(plan.original.id()).orElseThrow();
+        if(!old.equals(plan.original))throw new IllegalArgumentException("stale cable split");
+        var edge=cables.get(old.id());var j=plan.junction;NativeCableJunction.point(j);
+        if(devices.containsKey(j.id())||cables.containsKey(plan.left.id())||cables.containsKey(plan.right.id())||plan.left.id().equals(plan.right.id()))throw new IllegalArgumentException("split identity reused");
+        var middle=new Terminal(j.id(),0);
+        var ds=new LinkedHashMap<>(devices);ds.put(j.id(),j);
+        var cs=new LinkedHashMap<>(cables);cs.remove(edge.id());
+        cs.put(plan.left.id(),new Cable(plan.left.id(),edge.a(),middle,plan.left.physical().resistance()));
+        cs.put(plan.right.id(),new Cable(plan.right.id(),middle,edge.b(),plan.right.physical().resistance()));
+        // All immutable physical payloads and IDs validated before replace.
+        replace(ds,cs);
+        for(var view:List.of(plan.left,plan.right)){
+            thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
+        }
+    }
     void attachInstallation(NativeCableViewState state){
         editable();var id=state.id();var c=cables.get(id);var install=state.installation();
-        if(c==null||!Objects.equals(byPosition.get(install.a().pos().asLong()),c.a().device())||install.a().terminal()!=c.a().index()||!Objects.equals(byPosition.get(install.b().pos().asLong()),c.b().device())||install.b().terminal()!=c.b().index()||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");
+        if(c==null||!resolveCableEndpoint(install.a()).equals(c.a())||!resolveCableEndpoint(install.b()).equals(c.b())||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");
         if(installations.putIfAbsent(id,install)!=null)throw new IllegalArgumentException("duplicate cable installation");
     }
     void recolorCable(UUID id,int color){
@@ -313,11 +335,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild){
         // A multi-terminal device is a single scheduling unit, even when its poles
         // are open. Real conduction remains solely the responsibility of MNA.
+        // No orphan virtual junctions after physical removal. A degree-one
+        // junction represents a real open cable end and remains electrical.
+        var connected=new HashSet<UUID>();for(var c:cs.values()){connected.add(c.a().device());connected.add(c.b().device());}
+        ds.values().removeIf(d->d.type().equals(NativeCableJunction.TYPE)&&!connected.contains(d.id()));
         var parent=new HashMap<UUID,UUID>();
         var positions=new HashMap<Long,UUID>();
         var adjacency=new HashMap<UUID,List<UUID>>();
         for(var d:ds.values()){
-            if(positions.putIfAbsent(d.position(),d.id())!=null)throw new IllegalArgumentException("duplicate device position");
+            if(d.type().equals(NativeCableJunction.TYPE))NativeCableJunction.point(d);
+            else if(positions.putIfAbsent(d.position(),d.id())!=null)throw new IllegalArgumentException("duplicate device position");
             adjacency.put(d.id(),new ArrayList<>());
             int count=EmbeddedPersistentGridDevice.terminals(d.type());
             if(count<1||count>32)throw new IllegalArgumentException("terminal count");
