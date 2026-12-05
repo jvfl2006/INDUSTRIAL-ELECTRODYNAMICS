@@ -39,6 +39,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final ElectricalNetwork network=new ElectricalNetwork(true);
         final EmbeddedTransientEffects effects=new EmbeddedTransientEffects(network);
         final NativeVoltageSweep voltageSweep=new NativeVoltageSweep();
+        final Map<UUID,EmbeddedDM300Session> instruments=new LinkedHashMap<>();
+        void closeInstruments(){for(var s:instruments.values())s.close();instruments.clear();}
         final LinkedHashMap<UUID,Device> specs=new LinkedHashMap<>();
         final LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
@@ -46,7 +48,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final Map<UUID,ElectricWire> branches=new HashMap<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of();
         boolean sampled;
-        void close(){effects.close();network.cleanup();}
+        void close(){closeInstruments();effects.close();network.cleanup();}
     }
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
@@ -68,6 +70,33 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         void reset(){sampler.reset();reading=null;}
     }
     private final Map<UUID,CableMeter> meters=new HashMap<>();
+    void connectInstrument(UUID id,EmbeddedDM300Session.Spec spec){
+        editable();Objects.requireNonNull(id);Objects.requireNonNull(spec);
+        Island island=null;IElectricNode a=null,b=null,clampNode=null;AbstractElectricWire clamp=null;
+        if(spec.mode().probes){
+            island=effectIsland(spec.red());
+            if(effectIsland(spec.black())!=island)throw new IllegalArgumentException("cross-island probe unsupported");
+            a=island.nodes.get(spec.red());b=island.nodes.get(spec.black());
+        }
+        if(spec.mode().clamp){
+            var c=cables.get(spec.clamp());if(c==null)throw new IllegalArgumentException("unknown clamp cable");
+            var owner=byDevice.get(c.a().device());if(island!=null&&owner!=island)throw new IllegalArgumentException("clamp and probes in different islands");
+            island=owner;clamp=owner.branches.get(c.id());clampNode=owner.nodes.get(c.a());
+        }
+        var existing=island.instruments.get(id);if(existing!=null&&existing.spec.equals(spec))return;
+        int count=0;boolean found=false;for(var i:islands){count+=i.instruments.size();found|=i.instruments.containsKey(id);}
+        if(!found&&count>=128)throw new IllegalStateException("instrument capacity");
+        var next=new EmbeddedDM300Session(spec,island.network,a,b,clamp,clampNode);
+        disconnectInstrument(id);island.instruments.put(id,next);island.sampled=false;
+    }
+    void disconnectInstrument(UUID id){
+        editable();for(var island:islands){var old=island.instruments.remove(id);if(old!=null){old.close();island.sampled=false;}}
+    }
+    Optional<CompoundTag> readInstrument(UUID id){
+        check();if(faulted)return Optional.empty();
+        for(var i:islands){var s=i.instruments.get(id);if(s!=null)return Optional.of(s.read(lastTick));}
+        return Optional.empty();
+    }
     void monitorCable(UUID id){
         editable();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         if(meters.size()>=32&&!meters.containsKey(id))throw new IllegalStateException("maximum 32 meters");
@@ -331,7 +360,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }catch(RuntimeException|LinkageError ex){for(var i:created)i.close();throw ex;}
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
         // Any topology transaction invalidates transient world contact identity.
-        for(var old:islands){if(!keep.contains(old))old.close();else old.effects.close();}
+        for(var old:islands){if(!keep.contains(old))old.close();else {old.effects.close();old.closeInstruments();}}
         deviceEffects=List.of();effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         byPosition=Map.copyOf(positions);
@@ -358,8 +387,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
                 var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
                 i.voltageSweep.begin(watched,multiTicks);
-                if(meters.isEmpty()&&watched.isEmpty())i.network.calculate(multiTicks);
-                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());} }
+                if(meters.isEmpty()&&watched.isEmpty()&&i.instruments.isEmpty())i.network.calculate(multiTicks);
+                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();for(var instrument:i.instruments.values())instrument.sample(gameTick);sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());} }
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
@@ -479,7 +508,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         invalidateSamples(id);
     }
     private void invalidateSamples(UUID id){
-        var island=byDevice.get(id);island.sampled=false;island.voltageSweep.clear();
+        var island=byDevice.get(id);island.sampled=false;island.voltageSweep.clear();island.closeInstruments();
         for(var cable:island.cables.keySet()){
             lastCableSamples.remove(cable);
             var meter=meters.get(cable);if(meter!=null)meter.reset();
