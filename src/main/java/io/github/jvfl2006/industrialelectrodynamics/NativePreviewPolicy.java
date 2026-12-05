@@ -15,10 +15,11 @@ final class NativePreviewPolicy {
             &&level.getServer().isDedicatedServer()&&"ied_authority_smoke_world".equals(level.getServer().getWorldData().getLevelName());
     }
     static boolean freshRegistration(){
-        return "3".equals(System.getenv("IED_AUTHORITY_SMOKE"))&&net.minecraftforge.fml.loading.FMLEnvironment.dist==net.minecraftforge.api.distmarker.Dist.DEDICATED_SERVER;
+        return ("3".equals(System.getenv("IED_AUTHORITY_SMOKE"))||freshRestart())&&net.minecraftforge.fml.loading.FMLEnvironment.dist==net.minecraftforge.api.distmarker.Dist.DEDICATED_SERVER;
     }
+    static boolean freshRestart(){return "4".equals(System.getenv("IED_AUTHORITY_SMOKE"));}
     static boolean fresh(ServerLevel level){
-        return "3".equals(System.getenv("IED_AUTHORITY_SMOKE"))&&level==level.getServer().overworld()
+        return ("3".equals(System.getenv("IED_AUTHORITY_SMOKE"))||freshRestart())&&level==level.getServer().overworld()
             &&level.getServer().isDedicatedServer()&&"ied_authority_fresh_world".equals(level.getServer().getWorldData().getLevelName());
     }
 }

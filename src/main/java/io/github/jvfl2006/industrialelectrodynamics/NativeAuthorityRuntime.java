@@ -337,7 +337,7 @@ public final class NativeAuthorityRuntime {
         var data=committed.get(l);
         if(data!=null&&!data.owns()&&NativePreviewPolicy.fresh(l)){
             noPlayers(l);
-            if(l.getGameTime()>=20)throw new IllegalStateException("fresh native fixture requires newly generated world");
+            if(NativePreviewPolicy.freshRestart()||l.getGameTime()>=20)throw new IllegalStateException("fresh native fixture requires newly generated world");
             data.initializeEmpty(UUID.randomUUID(),l.getServer().getTickCount());
         }
         if(data!=null&&data.owns())advanceCommitted(l,data);

@@ -184,6 +184,15 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void sharedSourceCodecPreservesExistingSettingsEnergyAndLegacySchema(){
+        var settings=new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,0,120,60,30,.25,100);
+        var snapshot=new io.github.jvfl2006.industrialelectrodynamics.physics.PersistentSourceModel.Snapshot(settings,true,.4,125,8);
+        var n=SourceStateCodec.write(snapshot,true,.75);
+        assertEquals(snapshot,SourceStateCodec.read(n));assertTrue(n.getBoolean("EarthReference"));assertEquals(.75,SourceEarthReference.quality(n));
+        var legacy=n.copy();legacy.remove("ModelSchema");legacy.remove("Angle");legacy.remove("DeliveredJ");legacy.remove("InternalLossJ");
+        var old=SourceStateCodec.read(legacy);assertEquals(settings,old.settings());assertTrue(old.tripped());assertEquals(Math.toRadians(30),old.angle(),1e-12);assertEquals(0,old.deliveredJ());
+        var invalid=n.copy();invalid.remove("InternalLossJ");assertThrows(IllegalArgumentException.class,()->SourceStateCodec.read(invalid));
+    }
     @Test void remoteMasterRetirementPreservesIdentityAndCannotDestroyReplacement(){
         try(var owner=new NativeAuthoritySavedData()){
             owner.initializeEmpty(id(100),0);var src=source(1,0);var state=src.state();

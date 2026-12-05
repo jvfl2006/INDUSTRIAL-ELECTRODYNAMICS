@@ -31,6 +31,7 @@ public final class NativeFreshAuthorityFixture {
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"fresh native owner missing or quarantined: "+(owner==null?"absent":owner.failure()));
             var grid=owner.grid();
+            if(NativePreviewPolicy.freshRestart()){restart(level,owner);return;}
             if(phase==0){
                 require(owner.initial().getList("Devices",10).isEmpty()&&owner.initial().getList("Cables",10).isEmpty(),"fresh authority imported legacy graph");
                 var spawn=level.getSharedSpawnPos();int x=(spawn.getX()>>4)*16+4,z=(spawn.getZ()>>4)*16+4;
@@ -157,6 +158,19 @@ public final class NativeFreshAuthorityFixture {
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);
                 LogUtils.getLogger().info("IED_NATIVE_REMOTE_MASTER_PASS: real chunk unload, remote section destruction, deferred master teardown without force-loading");
+                // Save a functioning native-source circuit so restart checks both
+                // the stable view identity and continued electrical evolution.
+                ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,20);
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                for(int i=0;i<2;i++){
+                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(b,i));
+                    require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"fresh final cable install failed");
+                }
+                startTick=owner.totalTicks();phase=8;return;
+            }
+            if(phase==8&&owner.totalTicks()>=startTick+5){
+                require(grid.status().devices()==2&&grid.status().cables()==2,"fresh checkpoint graph incomplete");
+                require(grid.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>0,"fresh checkpoint has no delivered energy");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
@@ -164,4 +178,23 @@ public final class NativeFreshAuthorityFixture {
             phase=9;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);level.getServer().halt(false);
         }
     }
+    private static void restart(ServerLevel level,NativeAuthoritySavedData owner){
+        require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"fresh native checkpoint not restored");
+        require(owner.retiredMasters().size()==1,"remote retirement checkpoint lost");
+        var grid=owner.grid();require(grid.status().devices()==2&&grid.status().cables()==2,"fresh restart topology mismatch");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=2)return;
+        for(var id:grid.physicalCableIds())if(!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
+        for(var spec:grid.deviceSpecs()){
+            var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
+            require(view instanceof IedDeviceBlockEntity device&&device.matchesNativeIdentity(spec.id(),spec.type()),"fresh restored device identity mismatch");
+            if(spec.type().equals("source")){
+                require(view instanceof NativeProgrammableSourceEntity,"fresh source restored using legacy class");
+                var state=grid.observeSource(spec.id()).snapshot().orElseThrow();
+                require(state.enabled()&&state.dcVolts()==24&&state.deliveredJoules()>0,"fresh restored source state lost");
+            }else require(grid.deviceState(spec.id()).getCompound("IEDDevice").getDouble("resistance")==20,"fresh restored resistor configuration lost");
+        }
+        LogUtils.getLogger().info("IED_NATIVE_FRESH_RESTART_PASS: original source ID, native class, settings, cable leases, retired master and continued solving; generation="+owner.generation());
+        phase=9;level.getDataStorage().save();level.getServer().halt(false);
+    }
+
 }

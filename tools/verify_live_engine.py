@@ -78,4 +78,11 @@ else:
                 assert family.encode() not in z.read(pkg+n+'.class'),(n,family)
         for n in ('NativeAuthorityRuntime','NativeAuthoritySavedData','NativePanelDispatch','IedDeviceBlock','IedDeviceBlockEntity'):
             assert b'IedElectricBlockEntity' not in z.read(pkg+n+'.class'),n
-        print('IED cable lifecycle, electrical effects and native instruments packaged.')
+        # The shared A-side runtime must not require the legacy adapter class
+        # hierarchy. Old adapters remain packaged until their B/C/D callers migrate.
+        native_a=('IedDeviceBlock','IedDeviceBlockEntity','IedHorizontalDeviceBlock','IedLargeEquipmentSection','BatteryVisualProperties','NativeLoadedWorld','NativeAuthorityRuntime','NativeAuthoritySavedData','NativeDeviceViewOwner','NativePanelDispatch','NativePanelStamp','NativeTerminalResolver','NativeCablePlacement','DeviceIdentity','DeviceStateCapture','AuthorityCompatibility','NativePreviewPolicy','SourceViewFactory','SourceBlockGeometry','SourceStateCodec','NativeProgrammableSourceBlock','NativeProgrammableSourceEntity')
+        for n in native_a:
+            binary=z.read(pkg+n+'.class')
+            for marker in ('org/patryk3211/powergrid',pkg+'IedElectricBlock',pkg+'IedElectricBlockEntity',pkg+'IedElectricBehaviour',pkg+'LegacyAuthorityBridge',pkg+'PersistentGridRuntime',pkg+'IndustrialCableItem'):
+                assert marker.encode() not in binary,(n,marker)
+        print('IED cable lifecycle, electrical effects and native instruments packaged; native A boundary has no direct legacy adapter class references.')
