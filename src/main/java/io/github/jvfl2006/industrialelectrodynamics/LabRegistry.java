@@ -80,9 +80,9 @@ public final class LabRegistry {
             GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TOWER.get(id).get(),new Item.Properties())));
         }
         for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})
-            GRID_ITEMS.put(id,ITEMS.register(id,()->IedCableItemFactories.legacy(new Item.Properties())));
+            GRID_ITEMS.put(id,ITEMS.register(id,()->IedCableItemFactories.legacy(new Item.Properties(),id)));
         for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values())
-            GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->IedCableItemFactories.industrial(new Item.Properties(),profile)));
+            if(!profile.legacy())GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->IedCableItemFactories.industrial(new Item.Properties(),profile)));
     }
     static final java.util.Map<LargeEquipmentLayout,RegistryObject<IedLargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
     static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->IedLargeEquipmentSection.createRegistered(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}

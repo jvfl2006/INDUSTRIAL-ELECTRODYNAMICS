@@ -10,8 +10,8 @@ import java.util.UUID;
  * Original texture IDs deliberately retained during compatibility phase. */
 public record NativeCableMaterial(CableProfile profile,float thickness,ResourceLocation texture) {
     public static NativeCableMaterial of(CableProfile p){
-        float width=switch(p){case IED_COPPER_2_5->.045f;case IED_COPPER_16_INSULATED,IED_COPPER_16_BARE->.075f;case IED_COPPER_70->.1f;case IED_ALUMINIUM_240->.125f;};
-        String texture=p.insulated?"insulated_wire":p==CableProfile.IED_ALUMINIUM_240?"iron_wire":"copper_wire";
+        float width=switch(p){case IED_COPPER_2_5->.045f;case IED_COPPER_16_INSULATED,IED_COPPER_16_BARE->.075f;case IED_COPPER_70->.1f;case IED_ALUMINIUM_240->.125f;case LEGACY_OVERHEAD_ALUMINIUM->.1f;case LEGACY_HEAVY_COPPER->.125f;case LEGACY_CONTROL_CABLE->.075f;};
+        String texture=p.insulated?"insulated_wire":p.material==CableProfile.Material.ALUMINIUM?"iron_wire":"copper_wire";
         return new NativeCableMaterial(p,width,new ResourceLocation("powergrid","textures/special/"+texture+".png"));
     }
     public static NativeCableMaterial fromItem(ResourceLocation id){
@@ -20,8 +20,8 @@ public record NativeCableMaterial(CableProfile profile,float thickness,ResourceL
         throw new IllegalArgumentException("unknown IED cable "+id);
     }
     public ResourceLocation item(){return new ResourceLocation("industrialelectrodynamics",profile.id);}
-    public double horizontal(){return 1.02;}
-    public double vertical(){return 1.15;}
+    public double horizontal(){return switch(profile){case LEGACY_OVERHEAD_ALUMINIUM->1.03;case LEGACY_CONTROL_CABLE->1.01;default->1.02;};}
+    public double vertical(){return switch(profile){case LEGACY_HEAVY_COPPER,LEGACY_CONTROL_CABLE->1.2;default->1.15;};}
     public double itemsPerMetre(){return .5;}
     public double massPerItem(){return profile.thermalCapacity(2);}
     public CableVisual visual(UUID id,Vec3 a,Vec3 b,int color,boolean exposed){

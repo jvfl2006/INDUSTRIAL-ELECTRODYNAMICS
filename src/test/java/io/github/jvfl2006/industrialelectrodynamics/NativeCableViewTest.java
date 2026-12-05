@@ -23,6 +23,7 @@ class NativeCableViewTest {
     }
     @Test void allFiveMaterialsRetainPlacementAndThermalParameters(){
         for(var p:CableProfile.values()){
+            if(p.legacy())continue;
             var m=NativeCableMaterial.of(p);var s=install(10,p);
             assertEquals(8,s.installation().count());assertEquals(p,NativeCableMaterial.fromItem(m.item()).profile());
             assertEquals(p.resistance(16*Math.sqrt(1.02),22),s.physical().resistance(),1e-9);
@@ -114,6 +115,17 @@ class NativeCableViewTest {
             try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
                 assertTrue(restored.healthy(),restored.failure());assertTrue(restored.retiredCable(id(10)));assertTrue(restored.grid().cableSpec(id(10)).isEmpty());
             }
+        }
+    }
+    @Test void legacyCableRetainsOriginalPaidResistanceAndMass(){
+        for(var p:CableProfile.values())if(p.legacy()){
+            var view=install(10,p);var h=view.physical().thermal();
+            assertEquals(8,h.paidItems());assertEquals(p.paidResistance(8),view.physical().resistance());
+            assertEquals(p.legacyMassPerItem*8,h.capacity());
+            var next=RemoteCableThermal.advance(h,2,.05,true);
+            assertEquals(h.resistance(),next.resistance());assertFalse(next.insulationFailed());
+            assertEquals(view,NativeCableViewState.read(view.write()));
+            assertEquals(p,NativeCableMaterial.fromItem(view.installation().item()).profile());
         }
     }
     @Test void nativeRouteValidatesObstaclesLengthAndMaterialAccounting(){

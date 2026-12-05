@@ -15,7 +15,7 @@ final class EmbeddedCableThermal {
         n.putDouble("Capacity",s.capacity());n.putDouble("Cooling",s.cooling());
         n.putDouble("Ambient",s.ambient());n.putDouble("Threshold",s.threshold());
         n.putInt("Ticks",s.overheatTicks());n.putInt("Limit",s.limit());
-        n.putBoolean("Insulation",s.insulationFailed());n.putBoolean("Conductor",s.conductorFailed());
+        n.putBoolean("Insulation",s.insulationFailed());n.putBoolean("Conductor",s.conductorFailed());if(s.paidItems()>0)n.putInt("PaidItems",s.paidItems());
         return n;
     }
     static RemoteCableThermal.State load(CompoundTag n){
@@ -28,7 +28,7 @@ final class EmbeddedCableThermal {
         return new RemoteCableThermal.State(CableProfile.valueOf(n.getString("Profile")),
             n.getDouble("Length"),n.getDouble("Temperature"),n.getDouble("Capacity"),
             n.getDouble("Cooling"),n.getDouble("Ambient"),n.getDouble("Threshold"),
-            n.getInt("Ticks"),n.getInt("Limit"),n.getBoolean("Insulation"),n.getBoolean("Conductor"));
+            n.getInt("Ticks"),n.getInt("Limit"),n.getBoolean("Insulation"),n.getBoolean("Conductor"),n.getInt("PaidItems"));
     }
     static boolean needsResistanceUpdate(double old,double target){
         return Math.abs(target-old)>Math.max(1e-9,old*.001);

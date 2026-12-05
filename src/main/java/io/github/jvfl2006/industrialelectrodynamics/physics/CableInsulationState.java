@@ -4,6 +4,6 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class CableInsulationState {
     private CableInsulationState(){}
     public static boolean failedAfterHeating(CableProfile profile,boolean previouslyFailed,double temperature){
-        return profile.insulated&&(previouslyFailed||(Double.isFinite(temperature)&&temperature>=profile.insulationTemperature));
+        return !profile.legacy()&&profile.insulated&&(previouslyFailed||(Double.isFinite(temperature)&&temperature>=profile.insulationTemperature));
     }
 }

@@ -15,11 +15,12 @@ record NativeCableViewState(UUID id,CableSavedState installation,PhysicalCableSn
         Objects.requireNonNull(id);Objects.requireNonNull(installation);Objects.requireNonNull(physical);
         if(!id.equals(physical.id()))throw new IllegalArgumentException("cable identity mismatch");
         var material=NativeCableMaterial.fromItem(installation.item());var heat=physical.thermal();
-        if(material.profile().material!=heat.profile().material||material.profile().areaMm2!=heat.profile().areaMm2)
+        if(!compatible(material.profile(),heat.profile())||(heat.profile().legacy()&&heat.paidItems()!=installation.count()))
             throw new IllegalArgumentException("cable material mismatch");
         if(physical.visual()==null||installation.pointA()==null||!installation.pointA().equals(physical.visual().a())||!installation.pointB().equals(physical.visual().b()))
             throw new IllegalArgumentException("cable geometry mismatch");
     }
+    static boolean compatible(CableProfile a,CableProfile b){return a.legacy()||b.legacy()?a==b:a.material==b.material&&a.areaMm2==b.areaMm2;}
     NativeCableViewState withPhysical(PhysicalCableSnapshot next){
         var heat=next.thermal();var old=installation;var visual=next.visual();
         if(visual==null)throw new IllegalArgumentException("missing native hanging geometry");

@@ -42,7 +42,9 @@ final class NativeIndustrialCableItem extends Item {
     @Override public boolean isFoil(ItemStack stack){return super.isFoil(stack)||stack.getTagElement(NativeCablePlacement.KEY)!=null;}
     @Override public void appendHoverText(ItemStack stack,Level level,List<Component> lines,TooltipFlag flag){
         super.appendHoverText(stack,level,lines,flag);
-        lines.add(Component.translatable("ied.cable.section",profile.areaMm2));
+        if(profile.legacy()){
+            lines.add(Component.literal("Legacy cable | "+profile.legacyResistancePerItem+" ohm / item"));
+        }else lines.add(Component.translatable("ied.cable.section",profile.areaMm2));
         lines.add(Component.translatable("ied.cable.resistance",String.format(Locale.ROOT,"%.4f",profile.resistance(1,20)*1000)));
         lines.add(Component.translatable("ied.cable.ampacity",(int)profile.nominalAmps));
         lines.add(Component.translatable(profile.insulated?"ied.cable.insulated":"ied.cable.bare"));

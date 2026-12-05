@@ -21,6 +21,6 @@ final class IedCableItemFactories {
         if(selected==null)throw new IllegalStateException("cable item implementation unavailable; migration not complete");
         return selected;
     }
-    static Item legacy(Item.Properties properties){return Objects.requireNonNull(require().legacy().apply(properties));}
+    static Item legacy(Item.Properties properties,String id){return NativePreviewPolicy.freshRegistration()?new NativeIndustrialCableItem(properties,NativeCableMaterial.fromItem(new net.minecraft.resources.ResourceLocation("industrialelectrodynamics",id)).profile()):Objects.requireNonNull(require().legacy().apply(properties));}
     static Item industrial(Item.Properties properties,CableProfile profile){return NativePreviewPolicy.freshRegistration()?new NativeIndustrialCableItem(properties,profile):Objects.requireNonNull(require().industrial().apply(properties,profile));}
 }
