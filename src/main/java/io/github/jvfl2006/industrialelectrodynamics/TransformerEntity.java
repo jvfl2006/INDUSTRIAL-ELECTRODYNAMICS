@@ -131,6 +131,7 @@ public final class TransformerEntity extends ElectricBlockEntity {
     private static void reading(CompoundTag t,String k,SignalSampler.Snapshot s){
         if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
     }
+    synchronized CompoundTag apiPanel(){return model==null?null:panelData();}
     public CompoundTag panelData(){
         var t=new CompoundTag();t.putString("kind","transformer");t.putString("diagnosis",diagnosis);t.putBoolean("modular",modular());t.putBoolean("wired",wired());
         t.putInt("p",primarySetting());t.putInt("s",secondarySetting());Layout f=formed;
