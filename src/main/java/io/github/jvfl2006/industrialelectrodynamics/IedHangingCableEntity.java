@@ -3,6 +3,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -37,6 +38,36 @@ public final class IedHangingCableEntity extends HangingWireEntity implements IE
         if(entity.getWireEntry().colorable())entity.setColor(0x413c31);
         return entity;
     }
+    private static CableSavedState.Endpoint savedEndpoint(org.patryk3211.powergrid.electricity.wire.IWireEndpoint endpoint){
+        if(!(endpoint instanceof BlockWireEndpoint block))throw new IllegalStateException("unsupported IED hanging endpoint");
+        return new CableSavedState.Endpoint(block.getPos(),block.getTerminal());
+    }
+    @Override protected void addAdditionalSaveData(CompoundTag tag){
+        var state=new CableSavedState(savedEndpoint(getEndpoint1()),savedEndpoint(getEndpoint2()),
+            BuiltInRegistries.ITEM.getKey(getItem()),getWireCount(),getColor(),getTemperature(),
+            Math.max(0,(int)entityData.get(OVERHEAT_TICKS)),IndustrialCableRuntime.failed(this),
+            getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED),blockPosition(),terminalPos1,terminalPos2);
+        tag.put(CableSavedState.KEY,state.write());
+    }
+    @Override protected void readAdditionalSaveData(CompoundTag tag){
+        // Read worlds created by earlier consolidation previews unchanged.
+        if(!tag.contains(CableSavedState.KEY)){super.readAdditionalSaveData(tag);return;}
+        var state=CableSavedState.read(tag.getCompound(CableSavedState.KEY));
+        if(!level().isClientSide)state=state.relocate(blockPosition());
+        var item=BuiltInRegistries.ITEM.get(state.item());
+        if(!(item instanceof IndustrialCableItem))throw new IllegalArgumentException("unknown IED cable material "+state.item());
+        setItem(item,state.count());setColor(state.color());
+        entityData.set(TEMPERATURE,state.temperature());entityData.set(OVERHEAT_TICKS,(byte)state.overheatTicks());
+        getPersistentData().putBoolean(IndustrialCableRuntime.FAILED,state.insulationFailed());
+        getPersistentData().putBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED,state.conductorFailed());
+        terminalPos1=state.pointA();terminalPos2=state.pointB();
+        var a=new BlockWireEndpoint(state.a().pos(),state.a().terminal());
+        var b=new BlockWireEndpoint(state.b().pos(),state.b().terminal());
+        if(!a.equals(getEndpoint1()))setEndpoint1(a);
+        if(!b.equals(getEndpoint2()))setEndpoint2(b);
+        if(!level().isClientSide&&a.isValid(level())&&b.isValid(level()))refreshTerminalPositions();
+        else if(terminalPos1!=null&&terminalPos2!=null)updateCurveParams();
+    }
     private CableEntityFrame frame(){
         var tag=new CompoundTag();addAdditionalSaveData(tag);
         return new CableEntityFrame(outgoingRevision,tag,terminalPos1,terminalPos2);
@@ -54,8 +85,8 @@ public final class IedHangingCableEntity extends HangingWireEntity implements IE
     }
     void acceptFrame(CableEntityFrame frame){
         if(!level().isClientSide||!frame.newerThan(receivedRevision))return;
-        // Keep legacy item/endpoint serialization for now; avoid the legacy
-        // tracking protocol and replace client-estimated terminal positions.
+        // Apply the native state and authoritative terminal positions; older
+        // preview frames remain readable through the compatibility decoder.
         readAdditionalSaveData(frame.state());
         if(frame.a()!=null){terminalPos1=frame.a();terminalPos2=frame.b();updateCurveParams();}
         receivedRevision=frame.revision();
