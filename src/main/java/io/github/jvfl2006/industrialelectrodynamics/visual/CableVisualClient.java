@@ -19,7 +19,6 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import io.github.jvfl2006.industrialelectrodynamics.IndustrialElectrodynamics;
-import org.patryk3211.powergrid.electricity.wire.HangingWireRenderer;
 
 /** Terrain-stage rendering, independent of entity tracking. Cached CPU meshes.
  * The render pass intentionally avoids internal chunk compiler/shader mixins. */
@@ -72,7 +71,7 @@ public final class CableVisualClient {
                     int light=LightTexture.pack(l.getBrightness(LightLayer.BLOCK,pos),l.getBrightness(LightLayer.SKY,pos));
                     var a=seg.a().subtract(cam);var b=seg.b().subtract(cam);
                     var buf=BUFFER.getBuffer(type);
-                    HangingWireRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,mesh.cross1(),mesh.cross2(),
+                    CableMeshRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,mesh.cross1(),mesh.cross2(),
                         light,v.color(),v.thickness(),0,seg.length(),seg.offset(),simple);
                 }
             }
