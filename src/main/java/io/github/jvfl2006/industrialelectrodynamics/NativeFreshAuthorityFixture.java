@@ -155,6 +155,60 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false),"supervisor removal");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(pos.offset(x,y,0),false);
                 LogUtils.getLogger().info("IED_NATIVE_SUPERVISOR_PASS: registered supervisor, linked loop, controls, physical coil terminal and atomic invalidation");
+                phase=20;return;
+            }
+            if(phase==20){
+                var pos=modularPos.offset(0,0,5);var block=LabRegistry.DEVICES.get(LabKind.LEAD_COMMERCIAL).get();
+                var state=block.defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,true);
+                require(level.setBlock(pos,state,3),"native lead enclosure placement");
+                block.setPlacedBy(level,pos,state,null,new ItemStack(block));phase=21;return;
+            }
+            if(phase==21){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(level.getBlockEntity(pos) instanceof NativeLabDeviceEntity,"battery legacy view");
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);
+                var actor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000b21"),"IED_Battery_CI"));
+                actor.getInventory().clearContent();actor.getAbilities().mayBuild=true;
+                actor.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);
+                require(!actor.isCreative()&&!actor.isSpectator(),"battery survival fixture actor");
+                var box=io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.Case.COMMERCIAL;
+                var design=new io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign(6,1,5,12,15,3,2,80,true);
+                var layout=io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidLayout.auto(design,box,50);
+                var need=io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.requirements(layout,box);
+                var config=LeadAcidNbt.write(layout);config.put(NativePanelStamp.KEY,NativePanelDispatch.read(level,view).getCompound(NativePanelStamp.KEY));
+                boolean rejected=false;try{NativePanelDispatch.apply(level,view,config,null);}catch(IllegalArgumentException ex){rejected=true;}require(rejected,"battery accepted missing actor");
+                rejected=false;try{NativePanelDispatch.apply(level,view,config,actor);}catch(IllegalArgumentException ex){rejected=true;}require(rejected&&!grid.livePanel(id).getBoolean("configured"),"battery assembled without materials");
+                config.putBoolean("saveDraft",true);NativePanelDispatch.apply(level,view,config,actor);
+                require(!grid.livePanel(id).getBoolean("configured"),"battery draft assembled prematurely");
+                for(var m:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()){
+                    int i=m.ordinal();require(need[i]<64,"battery fixture stock too large");
+                    actor.getInventory().setItem(i,new ItemStack(LabRegistry.LEAD_MATERIALS.get(m).get(),need[i]+1));
+                }
+                var deposit=NativePanelDispatch.read(level,view);deposit.putBoolean("deposit",true);
+                NativePanelDispatch.apply(level,view,deposit,actor);
+                var stock=grid.livePanel(id).getIntArray("stock");
+                for(int i=0;i<need.length;i++)require(stock[i]==need[i]+1&&actor.getInventory().getItem(i).isEmpty(),"battery deposit conservation");
+                config.remove("saveDraft");NativePanelDispatch.apply(level,view,config,actor);
+                require(grid.livePanel(id).getBoolean("configured"),"battery assembly failed");
+                for(int n:grid.livePanel(id).getIntArray("stock"))require(n==1,"battery consumption conservation");
+                var withdraw=NativePanelDispatch.read(level,view);withdraw.putBoolean("withdraw",true);
+                NativePanelDispatch.apply(level,view,withdraw,actor);
+                for(int n:grid.livePanel(id).getIntArray("stock"))require(n==0,"battery withdrawal stock");
+                for(var m:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()){
+                    int count=actor.getInventory().items.stream().filter(stack->stack.is(LabRegistry.LEAD_MATERIALS.get(m).get())).mapToInt(ItemStack::getCount).sum();
+                    require(count==1,"battery withdrawal conservation");
+                }
+                actor.getInventory().clearContent();phase=22;return;
+            }
+            if(phase==22){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                var state=level.getBlockState(pos);var layout=LargeEquipmentAssembly.layout(state);
+                var section=layout.cell(pos,LargeEquipmentAssembly.facing(state),1);var part=level.getBlockState(section);
+                require(state.getValue(BatteryVisualProperties.SEALED)&&state.getValue(BatteryVisualProperties.REVERSED),"battery master projection");
+                require(part.getValue(BatteryVisualProperties.SEALED)&&part.getValue(BatteryVisualProperties.REVERSED),"battery section projection");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"battery footprint");
+                require(level.removeBlock(section,false)&&grid.deviceAt(pos.asLong()).isEmpty(),"battery section removal failed");
+                LogUtils.getLogger().info("IED_NATIVE_BATTERY_PASS: survival actor authorization, stock conservation, draft, assembly, reversed enclosure projection and removal");
                 phase=1;return;
             }
             if(phase==1){

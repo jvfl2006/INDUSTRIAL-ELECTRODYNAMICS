@@ -310,7 +310,15 @@ public final class NativeAuthorityRuntime {
                 }catch(RuntimeException|LinkageError ex){
                     for(int i=0;i<before.size();i++)inv.items.set(i,before.get(i));inv.setChanged();throw ex;
                 }
-            }else data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));
+            }else{
+                if(LabKind.valueOf(view.nativeDeviceType()).leadBattery()&&!config.getBoolean("resetNumericalFault")&&!config.contains("creativeSoc",99)){
+                    var state=level.getBlockState(view.getBlockPos());var layout=LargeEquipmentAssembly.layout(state);
+                    if(layout==null)throw new IllegalArgumentException("Place complete enclosure first");
+                    var footprint=PersistentGridFootprint.read(data.grid().deviceState(id));
+                    if(footprint.verify(level)!=PersistentGridFootprint.Status.COMPLETE)throw new IllegalArgumentException("Incomplete enclosure");
+                }
+                data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));
+            }
         });
     }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
