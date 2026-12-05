@@ -38,6 +38,20 @@ final class EmbeddedWorldCommands {
                 .then(Commands.argument("substeps",IntegerArgumentType.integer(1,256)).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.run(c.getSource().getLevel(),IntegerArgumentType.getInteger(c,"ticks"),IntegerArgumentType.getInteger(c,"substeps")))))))
             .then(Commands.literal("status").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.status(c.getSource().getLevel()))))
+            .then(Commands.literal("device").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.observeDevice(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
+            .then(Commands.literal("resistor").then(Commands.argument("pos",BlockPosArgument.blockPos())
+                .then(Commands.argument("ohms",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(.000001)).executes(c->
+                    report(c.getSource(),()->EmbeddedWorldBridge.configureResistor(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),
+                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"ohms")))))))
+            .then(Commands.literal("source_dc").then(Commands.argument("pos",BlockPosArgument.blockPos())
+                .then(Commands.argument("volts",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(-1000000,1000000))
+                .then(Commands.argument("ohms",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(.001,1000))
+                .then(Commands.argument("trip",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(.01,10000)).executes(c->
+                    report(c.getSource(),()->EmbeddedWorldBridge.configureSource(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),
+                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"volts"),0,0,0,
+                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"ohms"),
+                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"trip"),true)))))))
             .then(Commands.literal("voltage").then(Commands.argument("pos",BlockPosArgument.blockPos())
                 .then(Commands.argument("a",IntegerArgumentType.integer(0,31)).then(Commands.argument("b",IntegerArgumentType.integer(0,31)).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.voltage(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),

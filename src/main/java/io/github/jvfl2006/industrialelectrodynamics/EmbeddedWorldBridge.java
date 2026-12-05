@@ -130,6 +130,25 @@ public final class EmbeddedWorldBridge {
             +" islands="+g.islands()+" resident views="+g.residentViews()+" solved ticks="+g.solvedTicks()
             +" remaining="+s.remaining+" | "+(s.error.isEmpty()?"no writeback; frozen topology/checkpoint inputs":s.error);
     }
+    static String observeDevice(ServerLevel level,BlockPos pos){
+        var s=session(level);var id=s.capture.positions().get(pos.asLong());
+        if(id==null)throw new IllegalArgumentException("position not in captured component");
+        var observation=s.capture.grid().observeDevice(id);
+        return "IED isolated model | "+observation.kind()+" | "+observation.residency()+" | "+observation.origin()
+            +" | numbers="+observation.numbers()+" | flags="+observation.flags()+" | text="+observation.text();
+    }
+    static String configureSource(ServerLevel level,BlockPos pos,double dc,double rms,double hz,double phase,double ohms,double trip,boolean enabled){
+        var s=session(level);var id=s.capture.positions().get(pos.asLong());
+        if(id==null)throw new IllegalArgumentException("position not in captured component");
+        s.capture.grid().configureSource(id,new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(enabled,dc,rms,hz,phase,ohms,trip));
+        return "IED isolated source settings applied; live world unchanged";
+    }
+    static String configureResistor(ServerLevel level,BlockPos pos,double ohms){
+        var s=session(level);var id=s.capture.positions().get(pos.asLong());
+        if(id==null)throw new IllegalArgumentException("position not in captured component");
+        s.capture.grid().configureResistor(id,ohms);
+        return "IED isolated resistor settings applied; live world unchanged";
+    }
     static String voltage(ServerLevel level,BlockPos p,int a,int b){
         var s=session(level);var id=s.capture.positions().get(p.asLong());
         if(id==null)throw new IllegalArgumentException("position not in captured component");
