@@ -19,6 +19,7 @@ final class EmbeddedWorldCommands {
     }
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("world").requires(s->s.hasPermission(2))
+            .then(Commands.literal("topology").executes(c->report(c.getSource(),()->WorldTopologyRuntime.status(c.getSource().getLevel()))))
             .then(Commands.literal("preflight").executes(c->{
                 var source=c.getSource();
                 try{
