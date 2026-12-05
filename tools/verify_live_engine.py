@@ -14,9 +14,10 @@ if len(sys.argv)==1:
     assert resources==['src/main/resources/industrialelectrodynamics.mixins.json'],resources
     old=json.loads(git('show',base+':src/main/resources/industrialelectrodynamics.mixins.json'))
     new=json.loads((root/'src/main/resources/industrialelectrodynamics.mixins.json').read_text())
+    assert 'System.getProperty("ied.embeddedLiveJava", "true")' in (root/src/'EmbeddedLiveMna.java').read_text()
     for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
     assert old==new
-    print('Original equations, equipment, textures, native topology and solver source unchanged; opt-in adapter and meter additions only.')
+    print('Original equations, equipment, textures, native topology and solver source unchanged; default-enabled adapter and meter additions only.')
 else:
     with zipfile.ZipFile(sys.argv[1]) as z:
         for n in added:assert pkg+n+'.class' in z.namelist(),n
