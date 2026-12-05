@@ -110,6 +110,21 @@ public final class EmbeddedWorldBridge {
         var s=session(level);var value=s.capture.grid().cableCurrent(id);
         return value.isPresent()?String.format(Locale.ROOT,"IED isolated cable %s: %+.9f A instantaneous",id,value.getAsDouble()):"IED isolated copy: no converged cable sample";
     }
+    static String monitor(ServerLevel level,UUID id){
+        var s=session(level);s.capture.grid().monitorCable(id);
+        return "IED isolated meter enabled for "+id+"; requires a completed one-second solved window.";
+    }
+    static String meter(ServerLevel level,UUID id){
+        var s=session(level);var reading=s.capture.grid().meterReading(id);
+        if(reading.isEmpty())return "IED isolated meter: no completed converged window";
+        var r=reading.get();var m=r.values();
+        return String.format(Locale.ROOT,"IED isolated meter | completed tick %d | %.4f V RMS | %.4f A RMS | DC %.4f V / %.4f A | %.4f W | %.4f VA | PF %.5f | Hz %s",
+            r.tick(),m.rmsVolts(),m.rmsAmps(),m.meanVolts(),m.meanAmps(),m.activeWatts(),m.apparentVA(),m.powerFactor(),
+            Double.isFinite(r.frequency())?String.format(Locale.ROOT,"%.3f",r.frequency()):"unresolved");
+    }
+    static String stopMonitor(ServerLevel level,UUID id){
+        session(level).capture.grid().stopMonitor(id);return "IED isolated meter stopped";
+    }
     static void clear(ServerLevel level){
         check(level);var s=SESSIONS.remove(level);if(s!=null)s.capture.close();
     }
