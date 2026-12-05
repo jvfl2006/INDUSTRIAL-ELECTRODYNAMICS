@@ -134,6 +134,16 @@ final class TeslaEntity extends ElectricBlockEntity {
   if(design!=null){n.putInt("radius",design.radius());n.putInt("sections",design.secondarySections());}
   n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("loss",s.lossJ());n.putString("fault",s.fault().name());t.put("IEDTesla",n);
  }
+ /** Existing RF envelope only; no terrain scan, discharge or controller creation. */
+ CompoundTag apiPanel(){
+  var c=controller;if(c==null)return null;var s=c.snapshot();var n=new CompoundTag();
+  n.putString("kind","tesla");n.putBoolean("formed",ready);n.putBoolean("enabled",requested);
+  n.putString("diagnosis",diagnosis);n.putString("fault",s.fault().name());
+  n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("stored",s.storedJ());
+  n.putDouble("heat",s.heatJ());n.putDouble("input",s.inputW());n.putDouble("loss",s.lossJ());
+  n.putDouble("emittedW",emittedW);n.putDouble("discharge",lastDischarge);n.putString("arcMode",arcMode);
+  return n;
+ }
  CompoundTag panelData(){
   var c=control();var s=c.snapshot();var n=new CompoundTag();n.putString("kind","tesla");n.putString("diagnosis",diagnosis);n.putBoolean("formed",ready);n.putBoolean("enabled",requested);n.putString("fault",s.fault().name());n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("input",s.inputW());n.putDouble("loss",s.lossJ());n.putDouble("discharge",lastDischarge);n.putDouble("amplitude",s.amplitude());n.putDouble("heatLimit",c.config().heatLimitJ());n.putDouble("internalAvg",c.internalW());n.putDouble("externalAvg",c.externalW());n.putDouble("commandW",c.commandW());n.putString("arcMode",arcMode);n.putDouble("field",RFDischarge.field(s.storedJ()));n.putDouble("reach",RFDischarge.reach(RFDischarge.field(s.storedJ()),level instanceof ServerLevel l&&layout!=null&&l.isRainingAt(layout.top().above())));n.putDouble("ion",discharge.ionization());n.putString("channelMode",discharge.mode().name());n.putDouble("distance",target==null||layout==null?0:origin(layout.top()).distanceTo(target.point()));n.putDouble("emittedW",emittedW);n.putString("targetReturn",target==null?"--":target.returnPath().name());
   var m=c.reading();if(m!=null){n.putBoolean("meter",true);n.putDouble("inputAvg",m.inputW());n.putDouble("arcAvg",m.arcW());n.putDouble("lossAvg",m.lossW());n.putDouble("reserveAvg",m.reserveW());n.putDouble("residual",m.residualW());}
