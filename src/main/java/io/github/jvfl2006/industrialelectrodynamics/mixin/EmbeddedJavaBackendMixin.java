@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EmbeddedJavaBackendMixin {
     @Inject(method="create",at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$selectEmbeddedJava(ElectricalNetwork network,CallbackInfoReturnable<IMNA> cir){
-        if(EmbeddedLiveMna.ENABLED&&(Object)this==CSolver.SolverBackend.JAVA)
+        if(EmbeddedLiveMna.ENABLED)
             cir.setReturnValue(new EmbeddedLiveMna(network));
     }
 }
