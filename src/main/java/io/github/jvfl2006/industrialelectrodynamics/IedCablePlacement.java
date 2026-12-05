@@ -23,6 +23,12 @@ final class IedCablePlacement {
     // null explicitly means the existing compatibility path must handle this click.
     static InteractionResult use(IedElectricBlock block,BlockState state,UseOnContext context){
         var stack=context.getItemInHand();
+        // A fenced dimension must never fall through to legacy placement, even
+        // for an unsupported cable or a routed/alternate placement request.
+        if(context.getLevel() instanceof ServerLevel level&&NativeAuthorityRuntime.suppressed(level)){
+            if(!(stack.getItem() instanceof IndustrialCableItem)||WireItem.alternateWirePlacement(context.getPlayer()))return InteractionResult.FAIL;
+            return NativeCablePlacement.use(level,block,state,context);
+        }
         if(!(stack.getItem() instanceof IndustrialCableItem))return null;
         var pos=context.getClickedPos();
         int terminal=block.terminalIndexAt(state,context.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));

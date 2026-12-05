@@ -190,7 +190,7 @@ public final class NativeAuthorityRuntime {
         previous.clear();previous.addAll(next);
     }
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
-    private static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
+    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
         check(level);
         var data=committed.get(level);
         if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable");
