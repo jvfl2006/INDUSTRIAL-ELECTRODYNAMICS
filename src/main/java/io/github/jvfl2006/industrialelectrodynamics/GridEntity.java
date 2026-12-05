@@ -220,6 +220,15 @@ public final class GridEntity extends IedElectricBlockEntity {
    }
    var it=neighbors.entrySet().iterator();while(it.hasNext()){var entry=it.next();if(!wanted.contains(entry.getKey())||!entry.getValue().valid(level)){entry.getValue().close();it.remove();}}
  }
+ /** Same terrain sampling rule as the original loaded electrode. */
+ void refreshGroundSample(ServerLevel server){
+   if(kind()!=GridKind.GROUND||!server.hasChunkAt(worldPosition))return;
+   var layout=LargeEquipmentAssembly.layout(getBlockState());
+   double q=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));
+   if(layout!=null)for(int j=1;j<layout.height;j++)for(Direction dir:Direction.Plane.HORIZONTAL)
+     q=Math.max(q,EarthNetwork.at(server,worldPosition.below(j).relative(dir)));
+   earthQuality=q;earthSampled=true;groundValid=q>0;
+ }
  /** Explicit active rod only; mesh and ordinary metal do not imply earth. */
  double groundQuality(){return earthQuality;}
  boolean groundedElectrode(){return kind()==GridKind.GROUND&&groundValid;}
