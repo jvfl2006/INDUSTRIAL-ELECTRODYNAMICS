@@ -102,6 +102,11 @@ public abstract class IedElectricBlock extends Block implements IElectric {
         return 0;
     }
 
+    @Override public InteractionResult onWire(BlockState state,UseOnContext context){
+        var result=IedCablePlacement.use(this,state,context);
+        return result!=null?result:IElectric.super.onWire(state,context);
+    }
+
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
         var result = IElectric.super.onWrenched(state, context);

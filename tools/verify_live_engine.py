@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity','IedElectricBehaviour','IedTerminalCollection')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity','IedElectricBehaviour','IedTerminalCollection','IedCablePlacement','physics/CablePlacementPlan')
 modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin','ProgrammableSourceBlock','LabDeviceBlock','TransformerBlock','GridBlock','LeadChargerBlock','ConverterBlock','TeslaBlock','SupervisorBlock','PhaseBlock','ProtectionBlock','LinkedCoilBlock','TransformerConductorBlock','PortGeometry','visual/CableVisualPart','WorldDischargeEngine','ProgrammableSourceEntity','LabDeviceEntity','TransformerEntity','GridEntity','LeadChargerEntity','ConverterEntity','TeslaEntity','SupervisorEntity','PhaseEntity','ProtectionEntity','LinkedCoilEntity','TransformerConductorEntity','mixin/PersistentElectricBehaviourMixin','PersistentGridFootprint','EmbeddedWorldSnapshot','LargeEquipmentLayout','LargeEquipmentSection','BatteryCaseBlock','ResistorBlock')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
@@ -36,4 +36,6 @@ else:
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'LargeEquipmentLayout.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'PortGeometry.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'PhysicalCableSnapshot.class')
-        print('Live Java adapter, native cable/terminal geometry, passive meter and persistent world topology packaged.')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'physics/CablePlacementPlan.class')
+        assert b'IedCablePlacement' in z.read(pkg+'IedElectricBlock.class')
+        print('Native placement planning and legacy entity adapter packaged.')
