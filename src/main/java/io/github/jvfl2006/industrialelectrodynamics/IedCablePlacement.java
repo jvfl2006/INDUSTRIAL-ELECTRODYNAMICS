@@ -45,8 +45,8 @@ final class IedCablePlacement {
         return result;
     }
     static InteractionResult useNative(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext context){
-        if(context.getPlayer()==null||WireItem.alternateWirePlacement(context.getPlayer()))return InteractionResult.FAIL;
-        return NativeCablePlacement.use(level,block,state,context);
+        if(context.getPlayer()==null)return InteractionResult.FAIL;
+        return NativeCablePlacement.use(level,block,state,context,WireItem.alternateWirePlacement(context.getPlayer()));
     }
     private static InteractionResult place(BlockWireEndpoint from,BlockWireEndpoint to,UseOnContext ctx){
         var world=ctx.getLevel();var stack=ctx.getItemInHand();

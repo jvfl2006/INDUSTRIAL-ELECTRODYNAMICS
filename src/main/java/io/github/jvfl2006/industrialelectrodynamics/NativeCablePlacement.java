@@ -36,7 +36,23 @@ final class NativeCablePlacement {
         if(!from.selection().equals(a)||!to.selection().equals(b))throw new IllegalArgumentException("stale native endpoint selection");
         return NativeCableInstallation.create(UUID.randomUUID(),a.endpoint(),b.endpoint(),from.point(),to.point(),material,color);
     }
-    static InteractionResult use(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext ctx){
+    static InteractionResult waypoint(ServerLevel level,UseOnContext ctx){
+        var player=ctx.getPlayer();var stack=ctx.getItemInHand();
+        if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level||!level.mayInteract(player,ctx.getClickedPos())||player.getEyePosition().distanceToSqr(ctx.getClickLocation())>64)return InteractionResult.FAIL;
+        var pending=stack.getTagElement(KEY);if(pending==null)return InteractionResult.PASS;
+        try{
+            var from=Selection.read(pending);var origin=resolve(level,from.endpoint());if(!from.equals(origin.selection()))throw new IllegalArgumentException("stale route selection");
+            var material=NativeCableMaterial.fromItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            var normal=ctx.getClickedFace().getNormal();
+            var point=NativeCableRoute.snap(ctx.getClickLocation().add(normal.getX()*.08,normal.getY()*.08,normal.getZ()*.08));
+            var points=new java.util.ArrayList<>(NativeCableRoute.read(stack.getTag()));points.add(point);
+            NativeCableRoute.plan(origin.point(),point,points,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),origin.anchor()));
+            NativeCableRoute.write(stack.getOrCreateTag(),points);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: route waypoint "+points.size()),true);return InteractionResult.SUCCESS;
+        }catch(IllegalArgumentException|IllegalStateException ex){return InteractionResult.FAIL;}
+    }
+    static InteractionResult use(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext ctx){return use(level,block,state,ctx,false);}
+    static InteractionResult use(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext ctx,boolean forceRoute){
         var player=ctx.getPlayer();var stack=ctx.getItemInHand();var pos=ctx.getClickedPos();
         if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level||!level.mayInteract(player,pos)||player.getEyePosition().distanceToSqr(ctx.getClickLocation())>64)return InteractionResult.FAIL;
         final NativeCableMaterial material;
@@ -50,7 +66,7 @@ final class NativeCablePlacement {
             if(!level.mayInteract(player,to.endpoint().pos())||!level.mayInteract(player,destination.anchor()))return InteractionResult.FAIL;
             var pending=stack.getTagElement(KEY);
             if(pending==null){
-                stack.removeTagKey("Connection");stack.getOrCreateTag().put(KEY,to.write());player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: select second terminal"),true);return InteractionResult.SUCCESS;
+                stack.removeTagKey("Connection");stack.removeTagKey(NativeCableRoute.KEY);stack.getOrCreateTag().put(KEY,to.write());player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: select second terminal"),true);return InteractionResult.SUCCESS;
             }
             var from=Selection.read(pending);
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
@@ -62,16 +78,19 @@ final class NativeCablePlacement {
             if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
                 var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
             }
-            var view=prepare(level,from,to,material,color);
+            var waypoints=NativeCableRoute.read(stack.getTag());
+            var view=forceRoute||player.isShiftKeyDown()||!waypoints.isEmpty()
+                ?NativeCableInstallation.routed(UUID.randomUUID(),from.endpoint(),to.endpoint(),NativeCableRoute.plan(origin.point(),destination.point(),waypoints,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),destination.anchor())),material,color)
+                :prepare(level,from,to,material,color);
             int count=view.installation().count();
             if(!CableInventory.hasEnough(player,stack,count))return InteractionResult.FAIL;
             if(!NativeAuthorityRuntime.installNativeCable(level,view))return InteractionResult.FAIL;
-            CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey("Connection");
+            CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
             return InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){
             // No fallback to Power Grid in a native dimension. Clear only native
             // selection so a moved/replaced endpoint can be chosen afresh.
-            stack.removeTagKey(KEY);return InteractionResult.FAIL;
+            stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);return InteractionResult.FAIL;
         }
     }
 }

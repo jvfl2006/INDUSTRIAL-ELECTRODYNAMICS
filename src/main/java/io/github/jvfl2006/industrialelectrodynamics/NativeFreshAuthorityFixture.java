@@ -285,11 +285,15 @@ public final class NativeFreshAuthorityFixture {
                         var point=hitTerminal.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());
                         actor.setPos(point.x,point.y,point.z+1);
                         var context=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(point,net.minecraft.core.Direction.UP,pos,false));
+                        actor.setShiftKeyDown(i==1&&pos.equals(b));
                         require(spool.onItemUseFirst(stack,context).consumesAction(),"native spool use");
+                        actor.setShiftKeyDown(false);
                         require((stack.getTagElement(NativeCablePlacement.KEY)!=null)==pos.equals(a),"native spool selection state");
                     }
                 }
                 for(var id:grid.physicalCableIds())consumed+=grid.cableView(id).orElseThrow().installation().count();
+                require(grid.physicalCableIds().stream().anyMatch(id->grid.cableView(id).orElseThrow().visual().routed()),"native routed spool did not create route");
+                LogUtils.getLogger().info("IED_NATIVE_ROUTED_PLACEMENT_PASS: actual routed spool placement");
                 require(actor.getInventory().countItem(spool)==64-consumed,"native spool material conservation");
                 actor.getInventory().clearContent();
                 LogUtils.getLogger().info("IED_NATIVE_SPOOL_PASS: original registered spool, actual two-click survival placement and inventory consumption");

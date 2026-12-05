@@ -116,6 +116,20 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void nativeRouteValidatesObstaclesLengthAndMaterialAccounting(){
+        var a=new Vec3(.5,64.5,.5);var b=a.add(4,0,4);var way=a.add(0,0,4);
+        var route=NativeCableRoute.plan(a,b,List.of(way),10,p->true);
+        assertEquals(List.of(a,way,b),route);assertEquals(8,NativeCableRoute.length(route),1e-9);
+        assertThrows(IllegalArgumentException.class,()->NativeCableRoute.plan(a,b,List.of(way),7,p->true));
+        assertThrows(IllegalArgumentException.class,()->NativeCableRoute.plan(a,b,List.of(way),10,p->p.z<2));
+        var detour=NativeCableRoute.plan(a,b,List.of(),10,p->!(p.x>1&&p.x<3&&p.z<1));
+        assertEquals(way,detour.get(1));
+        var tag=new CompoundTag();NativeCableRoute.write(tag,List.of(way));assertEquals(List.of(way),NativeCableRoute.read(tag));
+        var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+        var view=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),route,material,0x123456);
+        assertEquals(4,view.installation().count());assertEquals(8,view.physical().thermal().length());assertEquals(material.profile().resistance(8,22),view.physical().resistance(),1e-12);
+        assertEquals(view,NativeCableViewState.read(view.write()));
+    }
     @Test void routedVisualRetainsExactPathAcrossRestoreAndColorChanges(){
         var base=install(10,CableProfile.IED_COPPER_16_INSULATED);var v=base.visual();
         var route=List.of(v.a(),v.a().add(0,0,4),v.b().add(0,0,4),v.b());
