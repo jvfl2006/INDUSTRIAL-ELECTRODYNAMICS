@@ -13,11 +13,11 @@ final class NativeTerminalResolver {
     private NativeTerminalResolver(){}
     static Resolved resolve(ServerLevel level,CableSavedState.Endpoint requested){
         var pos=requested.pos();var data=NativeAuthorityRuntime.durable(level);
-        if(data==null||!data.healthy()||!level.hasChunkAt(pos))throw new IllegalArgumentException("native endpoint unavailable");
-        var state=level.getBlockState(pos);
+        if(data==null||!data.healthy()||!NativeLoadedWorld.loaded(level,pos))throw new IllegalArgumentException("native endpoint unavailable");
+        var state=NativeLoadedWorld.state(level,pos);
         if(!(state.getBlock() instanceof IedTerminalProvider provider))throw new IllegalArgumentException("not a terminal provider");
         var master=provider.nativeMaster(pos,state);
-        if(!level.hasChunkAt(master)||!(level.getBlockEntity(master) instanceof IedDeviceBlockEntity view))
+        if(!NativeLoadedWorld.loaded(level,master)||!(NativeLoadedWorld.entity(level,master) instanceof IedDeviceBlockEntity view))
             throw new IllegalArgumentException("native terminal master unavailable");
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         var footprint=PersistentGridFootprint.read(spec.state());
@@ -28,13 +28,13 @@ final class NativeTerminalResolver {
             throw new IllegalArgumentException("terminal outside native device");
         var local=provider.nativeTerminal(state,index);
         if(local==null)throw new IllegalArgumentException("missing native terminal geometry");
-        var masterState=level.getBlockState(master);
+        var masterState=NativeLoadedWorld.state(level,master);
         if(!(masterState.getBlock() instanceof IedTerminalProvider owner))throw new IllegalArgumentException("native master terminal provider missing");
         var canonical=owner.nativeTerminal(masterState,index);
         if(canonical==null)throw new IllegalArgumentException("canonical terminal geometry missing");
         var anchor=owner.nativeTerminalCell(master,masterState,index);
-        if(!level.hasChunkAt(anchor))throw new IllegalArgumentException("physical terminal cell unloaded");
-        var anchorState=level.getBlockState(anchor);
+        if(!NativeLoadedWorld.loaded(level,anchor))throw new IllegalArgumentException("physical terminal cell unloaded");
+        var anchorState=NativeLoadedWorld.state(level,anchor);
         if(!footprint.matchesCell(anchor.asLong(),anchorState)||!(anchorState.getBlock() instanceof IedTerminalProvider anchorProvider))
             throw new IllegalArgumentException("physical terminal cell absent");
         var anchorTerminal=anchorProvider.nativeTerminal(anchorState,index);

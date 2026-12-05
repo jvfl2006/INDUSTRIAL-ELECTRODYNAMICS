@@ -116,9 +116,9 @@ public final class NativeAuthorityRuntime {
     private static void drainPlacements(ServerLevel level,NativeAuthoritySavedData data){
         var pending=pendingPlacements.get(level);if(pending==null||pending.isEmpty())return;
         for(var pos:List.copyOf(pending)){
-            if(!level.hasChunkAt(pos))throw new IllegalStateException("pending device placement unloaded before admission: "+pos);
-            if(!(level.getBlockState(pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
-            if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view))
+            if(!NativeLoadedWorld.loaded(level,pos))throw new IllegalStateException("pending device placement unloaded before admission: "+pos);
+            if(!(NativeLoadedWorld.state(level,pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
+            if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view))
                 throw new IllegalStateException("placed device view unavailable: "+pos);
             admit(level,data,view);
             pending.remove(pos);
@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!eligible(type)||view.isRemoved()||level.getBlockEntity(view.getBlockPos())!=view)
+        if(type==null||!eligible(type)||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -186,7 +186,7 @@ public final class NativeAuthorityRuntime {
         var data=committed.get(level);if(data==null||!data.healthy())return true;
         try{
             if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native section removal outside disposable preview");
-            if(level.hasChunkAt(master))return true; // Existing block removal handles resident master.
+            if(NativeLoadedWorld.loaded(level,master))return true; // Existing block removal handles resident master.
             var id=data.grid().deviceAt(master.asLong());if(id.isEmpty())return true;
             var spec=data.grid().deviceSpec(id.get()).orElseThrow();
             var retired=NativeRetiredMaster.of(spec);
@@ -198,9 +198,9 @@ public final class NativeAuthorityRuntime {
     }
     private static void reconcileRetiredMasters(ServerLevel level,NativeAuthoritySavedData data){
         for(var retired:data.retiredMasters()){
-            var pos=net.minecraft.core.BlockPos.of(retired.position());if(!level.hasChunkAt(pos))continue;
-            if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(retired.device(),retired.kind()))continue;
-            if(!retired.footprint().matchesCell(retired.position(),level.getBlockState(pos)))throw new IllegalStateException("retired master footprint mismatch");
+            var pos=net.minecraft.core.BlockPos.of(retired.position());if(!NativeLoadedWorld.loaded(level,pos))continue;
+            if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(retired.device(),retired.kind()))continue;
+            if(!retired.footprint().matchesCell(retired.position(),NativeLoadedWorld.state(level,pos)))throw new IllegalStateException("retired master footprint mismatch");
             if(!level.destroyBlock(pos,true))throw new IllegalStateException("retired master destruction failed");
         }
     }
@@ -243,7 +243,7 @@ public final class NativeAuthorityRuntime {
         var data=committed.get(level);
         if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable");
         var pos=view.getBlockPos();
-        if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view)throw new IllegalStateException("stale native device view");
+        if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpec(id).orElseThrow();
         if(!view.matchesNativeIdentity(id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
@@ -297,8 +297,8 @@ public final class NativeAuthorityRuntime {
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
             var pos=net.minecraft.core.BlockPos.of(d.position());
-            if(level.hasChunkAt(pos)){
-                if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
+            if(NativeLoadedWorld.loaded(level,pos)){
+                if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
                     throw new IllegalStateException("native device identity changed at "+pos);
                 resident.put(d.position(),new NativeDeviceViewOwner.View<>(d.id(),view));
             }
@@ -316,7 +316,7 @@ public final class NativeAuthorityRuntime {
     private static void publishResidentState(ServerLevel level,NativeAuthoritySavedData data){
         for(var binding:data.deviceViews().residentViews()){
             var view=binding.identity();var pos=view.getBlockPos();
-            if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view||view.isRemoved())continue;
+            if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view||view.isRemoved())continue;
             var spec=data.grid().deviceSpec(binding.device()).orElseThrow();
             if(!view.matchesNativeIdentity(spec.id(),spec.type()))throw new IllegalStateException("native visual identity changed");
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());

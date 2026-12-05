@@ -71,8 +71,9 @@ final class PersistentGridFootprint {
         boolean missing=false;
         for(var c:cells){
             var p=BlockPos.of(c.pos());
-            if(!level.hasChunkAt(p)){missing=true;continue;}
-            if(!c.matches(level.getBlockState(p)))return Status.BROKEN;
+            var state=NativeLoadedWorld.state(level,p);
+            if(state==null){missing=true;continue;}
+            if(!c.matches(state))return Status.BROKEN;
         }
         return missing?Status.UNLOADED:Status.COMPLETE;
     }

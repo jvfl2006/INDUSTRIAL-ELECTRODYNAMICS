@@ -56,7 +56,7 @@ final class NativeCablePlacement {
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
             var origin=resolve(level,from.endpoint());
             if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor()))return InteractionResult.FAIL;
-            var fromState=level.getBlockState(from.endpoint().pos());
+            var fromState=NativeLoadedWorld.state(level,from.endpoint().pos());if(fromState==null)return InteractionResult.FAIL;
             if(!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
             int color=-1;
             if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){

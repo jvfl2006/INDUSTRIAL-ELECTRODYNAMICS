@@ -130,7 +130,7 @@ public final class NativeFreshAuthorityFixture {
                 phase=7;return;
             }
             if(phase==7){
-                if(level.hasChunkAt(remoteSection))return;
+                if(NativeLoadedWorld.loaded(level,remoteSection))return;
                 require(level.hasChunkAt(remoteMaster)&&grid.deviceSpec(remoteDevice).isPresent(),"remote section unload changed owner");
                 try{NativeCablePlacement.select(level,new CableSavedState.Endpoint(remoteMaster,remoteTerminal));throw new IllegalStateException("accepted unloaded physical terminal");}
                 catch(IllegalArgumentException expected){}
@@ -140,7 +140,7 @@ public final class NativeFreshAuthorityFixture {
                 phase=5;return;
             }
             if(phase==5){
-                if(level.hasChunkAt(remoteMaster))return;
+                if(NativeLoadedWorld.loaded(level,remoteMaster))return;
                 require(level.hasChunkAt(remoteSection),"section chunk not resident");
                 require(grid.deviceSpec(remoteDevice).isPresent(),"unload destroyed persistent master");
                 require(grid.status().residentViews()==2,"unloaded device view still attached");
