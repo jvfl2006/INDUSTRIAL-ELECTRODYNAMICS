@@ -30,8 +30,9 @@ final class TeslaEntity extends ElectricBlockEntity {
  TeslaEntity(BlockPos p,BlockState s){super(LabRegistry.TESLA_ENTITY.get(),p,s);}
  private static TeslaController.Config defaultConfig(){return new TeslaDesign(1,1,50,200,1).config(.25);}
  private TeslaController control(){if(controller==null)controller=new TeslaController(defaultConfig());return controller;}
- @Override public void buildCircuit(CircuitBuilder b){
-  b.setTerminalCount(2);input=new TeslaInputWire(b.terminalNode(0),b.terminalNode(1),control());b.add(input);
+ @Override public void buildCircuit(CircuitBuilder nativeBuilder){
+        var b=new PowerGridCircuitAccess(nativeBuilder);
+  b.setTerminalCount(2);input=new TeslaInputWire(b.terminalNode(0),b.terminalNode(1),control());b.addWire(input);
  }
  @Override public boolean isNoisy(){return false;}
  private boolean validTurns(TeslaStructure.Layout l,int p,int s,double t){try{new TeslaDesign(l.radius(),l.secondary(),p,s,t);return true;}catch(IllegalArgumentException e){return false;}}
