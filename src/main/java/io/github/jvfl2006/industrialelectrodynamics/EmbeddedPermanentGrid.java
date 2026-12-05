@@ -49,6 +49,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
     private List<Island> islands=List.of();
     private Map<UUID,Island> byDevice=Map.of();
+    private Map<Long,UUID> byPosition=Map.of();
+    private Map<UUID,List<UUID>> cableIdsByDevice=Map.of();
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
@@ -127,12 +129,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     Optional<UUID> deviceAt(long position){
         check();
-        return devices.values().stream().filter(d->d.position()==position).map(Device::id).findFirst();
+        return Optional.ofNullable(byPosition.get(position));
     }
     List<Cable> incidentCables(UUID device){
         check();
         if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
-        return cables.values().stream().filter(c->c.a().device().equals(device)||c.b().device().equals(device)).toList();
+        return cableIdsByDevice.get(device).stream().map(cables::get).toList();
     }
     void putDevice(Device d){
         editable();Objects.requireNonNull(d);
@@ -220,15 +222,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs){
         // A multi-terminal device is a single scheduling unit, even when its poles
         // are open. Real conduction remains solely the responsibility of MNA.
-        var parent=new HashMap<UUID,UUID>();var positions=new HashSet<Long>();
+        var parent=new HashMap<UUID,UUID>();
+        var positions=new HashMap<Long,UUID>();
+        var adjacency=new HashMap<UUID,List<UUID>>();
         for(var d:ds.values()){
-            if(!positions.add(d.position()))throw new IllegalArgumentException("duplicate device position");
+            if(positions.putIfAbsent(d.position(),d.id())!=null)throw new IllegalArgumentException("duplicate device position");
+            adjacency.put(d.id(),new ArrayList<>());
             int count=EmbeddedPersistentGridDevice.terminals(d.type());
             if(count<1||count>32)throw new IllegalArgumentException("terminal count");
             parent.put(d.id(),d.id());
         }
         for(var c:cs.values()){
             validateTerminal(ds,c.a());validateTerminal(ds,c.b());
+            adjacency.get(c.a().device()).add(c.id());
+            if(!c.a().device().equals(c.b().device()))adjacency.get(c.b().device()).add(c.id());
             var a=find(parent,c.a().device());var b=find(parent,c.b().device());if(!a.equals(b))parent.put(b,a);
         }
         var groups=new LinkedHashMap<UUID,LinkedHashMap<UUID,Device>>();
@@ -274,6 +281,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
         for(var old:islands)if(!keep.contains(old))old.close();
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
+        byPosition=Map.copyOf(positions);
+        adjacency.replaceAll((id,links)->List.copyOf(links));
+        cableIdsByDevice=Map.copyOf(adjacency);
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());
         lastCableSamples.clear();
         meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
@@ -349,6 +359,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
-        check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();closed=true;
+        check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
     }
 }
