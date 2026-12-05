@@ -60,6 +60,11 @@ public final class NativeAuthorityRuntime {
         if(data==null||!data.owns())return false;
         advanceCommitted(level,data);return true;
     }
+    @SubscribeEvent public static void nativeCableLeft(net.minecraftforge.event.entity.EntityLeaveLevelEvent event){
+        if(event.getLevel() instanceof ServerLevel level&&event.getEntity() instanceof NativeHangingCableEntity cable){
+            check(level);cable.leftLevel();
+        }
+    }
     static void bindNativeCable(ServerLevel level,NativeHangingCableEntity entity){
         var data=committed.get(level);if(data==null||!data.healthy())return;
         if(data.retiredCable(entity.getUUID())){entity.discard();return;}

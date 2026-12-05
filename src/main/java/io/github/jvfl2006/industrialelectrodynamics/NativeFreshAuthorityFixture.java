@@ -437,6 +437,7 @@ public final class NativeFreshAuthorityFixture {
             if(phase==26){
                 if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity first)||!first.attached()||!(level.getEntity(remoteReturnId) instanceof NativeHangingCableEntity second)||!second.attached())return;
                 require(grid.status().cables()==2,"reload duplicated cable branches");
+                require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"remote energy state reset on reattachment");
                 require(level.removeBlock(cableLoad,false)&&level.removeBlock(cableSource,false),"remote cable cleanup");
                 require(grid.status().cables()==0&&owner.retiredCable(remoteCableId)&&owner.retiredCable(remoteReturnId),"remote cable retirement failed");
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);

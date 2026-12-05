@@ -107,11 +107,18 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         // The graph already opened a failed conductor. Never heat it again here.
         if(next.physical().thermal().conductorFailed())discard();
     }
-    @Override public void remove(RemovalReason reason){
+    private void releaseView(RemovalReason reason){
         if(owner!=null&&owner.owns(lease)){
             // Chunk eviction only releases the visual lease, never the edge.
-            if(reason.shouldDestroy())owner.destroy(lease);else owner.detach(lease);
+            if(reason!=null&&reason.shouldDestroy())owner.destroy(lease);else owner.detach(lease);
         }
+        owner=null;lease=null;
+    }
+    // PersistentEntitySectionManager may call setRemoved directly, bypassing
+    // Entity.remove(). Forge's actual leave event covers that eviction path.
+    void leftLevel(){releaseView(getRemovalReason());}
+    @Override public void remove(RemovalReason reason){
+        releaseView(reason);
         super.remove(reason);
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){
