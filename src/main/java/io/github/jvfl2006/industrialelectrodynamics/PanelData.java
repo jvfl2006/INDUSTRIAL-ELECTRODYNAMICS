@@ -1,6 +1,8 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import net.minecraft.nbt.CompoundTag;
 import io.github.jvfl2006.industrialelectrodynamics.physics.MeasurementWindow;
+import io.github.jvfl2006.industrialelectrodynamics.physics.PersistentSourceModel;
+import io.github.jvfl2006.industrialelectrodynamics.physics.PersistentResistorModel;
 public final class PanelData {
     public static void putReading(CompoundTag t, MeasurementWindow.Reading m){
         if(m==null)return;
