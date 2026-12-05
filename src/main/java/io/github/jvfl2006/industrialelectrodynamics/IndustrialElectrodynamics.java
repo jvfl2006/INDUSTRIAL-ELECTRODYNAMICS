@@ -20,6 +20,7 @@ public final class IndustrialElectrodynamics {
         LabRegistry.TABS.register(bus);
         ElectricalSounds.EVENTS.register(bus);
         LabNetwork.init();
+        CableEntityNetwork.init();
         DM300Network.init();
         io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualNetwork.init();
         bus.addListener(this::commonSetup);
