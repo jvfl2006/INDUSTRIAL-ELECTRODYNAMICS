@@ -1,0 +1,240 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+
+/**
+ * Dimension-local logical electrical ownership. No Level, chunk, BlockEntity or PG
+ * reference. Residency is diagnostic only. Only explicit topology transactions can
+ * create/remove branches. All operations are confined to the creating server thread.
+ * Experimental: not registered as a world ticker and never shares live PG state.
+ */
+final class EmbeddedPermanentGrid implements AutoCloseable {
+    static final int SCHEMA=1;
+    record Terminal(UUID device,int index) {
+        Terminal {Objects.requireNonNull(device);if(index<0)throw new IllegalArgumentException("negative terminal");}
+    }
+    record Device(UUID id,long position,String type,CompoundTag state) {
+        Device {
+            Objects.requireNonNull(id);Objects.requireNonNull(type);
+            state=Objects.requireNonNull(state).copy();
+        }
+        @Override public CompoundTag state(){return state.copy();}
+    }
+    record Cable(UUID id,Terminal a,Terminal b,double resistance) {
+        Cable {
+            Objects.requireNonNull(id);Objects.requireNonNull(a);Objects.requireNonNull(b);
+            if(a.equals(b)||!Double.isFinite(resistance)||resistance<=0)
+                throw new IllegalArgumentException("invalid cable");
+        }
+    }
+    record Status(int devices,int cables,int islands,int residentViews,long solvedTicks,boolean faulted){}
+    private static final class Island {
+        final ElectricalNetwork network=new ElectricalNetwork(true);
+        final LinkedHashMap<UUID,Device> specs=new LinkedHashMap<>();
+        final LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
+        final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
+        final Map<Terminal,IElectricNode> nodes=new HashMap<>();
+        final Map<UUID,ElectricWire> branches=new HashMap<>();
+        boolean sampled;
+        void close(){network.cleanup();}
+    }
+    private final Thread owner=Thread.currentThread();
+    private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
+    private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
+    private List<Island> islands=List.of();
+    private Map<UUID,Island> byDevice=Map.of();
+    private final Set<UUID> resident=new HashSet<>();
+    private long lastTick=Long.MIN_VALUE,solvedTicks;
+    private boolean closed,faulted;
+
+    private void check(){
+        if(Thread.currentThread()!=owner)throw new IllegalStateException("wrong grid thread");
+        if(closed)throw new IllegalStateException("grid closed");
+    }
+    private void editable(){check();if(faulted)throw new IllegalStateException("grid faulted; restore from a verified checkpoint");}
+    Status status(){check();return new Status(devices.size(),cables.size(),islands.size(),resident.size(),solvedTicks,faulted);}
+    void viewPresent(UUID device,boolean present){
+        check();if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
+        if(present)resident.add(device);else resident.remove(device);
+        // Deliberately no circuit operation, save mutation, or solve here.
+    }
+    void putDevice(Device d){
+        editable();Objects.requireNonNull(d);
+        if(devices.containsKey(d.id()))throw new IllegalArgumentException("device identity already present");
+        var next=new LinkedHashMap<>(devices);next.put(d.id(),d);replace(next,new LinkedHashMap<>(cables));
+    }
+    void connect(Cable c){
+        editable();Objects.requireNonNull(c);
+        if(cables.containsKey(c.id()))throw new IllegalArgumentException("cable identity already present");
+        var next=new LinkedHashMap<>(cables);next.put(c.id(),c);replace(new LinkedHashMap<>(devices),next);
+    }
+    void disconnect(UUID id){
+        editable();var next=new LinkedHashMap<>(cables);
+        if(next.remove(id)==null)throw new IllegalArgumentException("unknown cable");
+        replace(new LinkedHashMap<>(devices),next);
+    }
+    void removeDevice(UUID id){
+        editable();var next=new LinkedHashMap<>(devices);
+        if(next.remove(id)==null)throw new IllegalArgumentException("unknown device");
+        var lines=new LinkedHashMap<>(cables);
+        lines.values().removeIf(c->c.a().device().equals(id)||c.b().device().equals(id));
+        replace(next,lines);
+    }
+    // Physical cable thermal profile is a future adapter; resistance is explicit for now.
+    void resistance(UUID id,double ohms){
+        editable();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
+        var next=new Cable(id,c.a(),c.b(),ohms);
+        if(c.resistance()==ohms)return;
+        var island=byDevice.get(c.a().device());
+        island.branches.get(id).setResistance(ohms);
+        island.cables.put(id,next);cables.put(id,next);island.sampled=false;
+    }
+    /** Bulk import is all-or-nothing, with no partially attached live graph. */
+    void importAll(Collection<Device> ds,Collection<Cable> cs){
+        editable();if(!devices.isEmpty()||!cables.isEmpty())throw new IllegalStateException("import requires empty grid");
+        var d=new LinkedHashMap<UUID,Device>();var c=new LinkedHashMap<UUID,Cable>();
+        for(var spec:ds)if(d.putIfAbsent(spec.id(),spec)!=null)throw new IllegalArgumentException("duplicate device");
+        for(var spec:cs)if(c.putIfAbsent(spec.id(),spec)!=null)throw new IllegalArgumentException("duplicate cable");
+        replace(d,c);
+    }
+    private static void validateTerminal(Map<UUID,Device> ds,Terminal t){
+        var d=ds.get(t.device());
+        if(d==null||t.index()>=EmbeddedPersistentGridDevice.terminals(d.type()))throw new IllegalArgumentException("unknown terminal "+t);
+    }
+    private static UUID find(Map<UUID,UUID> parent,UUID id){
+        UUID root=id;while(!parent.get(root).equals(root))root=parent.get(root);
+        while(!id.equals(root)){UUID next=parent.get(id);parent.put(id,root);id=next;}
+        return root;
+    }
+    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs){
+        // A multi-terminal device is a single scheduling unit, even when its poles
+        // are open. Real conduction remains solely the responsibility of MNA.
+        var parent=new HashMap<UUID,UUID>();var positions=new HashSet<Long>();
+        for(var d:ds.values()){
+            if(!positions.add(d.position()))throw new IllegalArgumentException("duplicate device position");
+            int count=EmbeddedPersistentGridDevice.terminals(d.type());
+            if(count<1||count>32)throw new IllegalArgumentException("terminal count");
+            parent.put(d.id(),d.id());
+        }
+        for(var c:cs.values()){
+            validateTerminal(ds,c.a());validateTerminal(ds,c.b());
+            var a=find(parent,c.a().device());var b=find(parent,c.b().device());if(!a.equals(b))parent.put(b,a);
+        }
+        var groups=new LinkedHashMap<UUID,LinkedHashMap<UUID,Device>>();
+        for(var d:ds.values())groups.computeIfAbsent(find(parent,d.id()),k->new LinkedHashMap<>()).put(d.id(),d);
+        var lines=new HashMap<UUID,LinkedHashMap<UUID,Cable>>();
+        for(var c:cs.values())lines.computeIfAbsent(find(parent,c.a().device()),k->new LinkedHashMap<>()).put(c.id(),c);
+        var next=new ArrayList<Island>();var created=new ArrayList<Island>();
+        var index=new HashMap<UUID,Island>();
+        try{
+            for(var entry:groups.entrySet()){
+                var specs=entry.getValue();var links=lines.getOrDefault(entry.getKey(),new LinkedHashMap<>());
+                var first=specs.keySet().iterator().next();var prior=byDevice.get(first);
+                Island island;
+                if(prior!=null&&prior.specs.equals(specs)&&prior.cables.equals(links)){
+                    island=prior; // Preserve exact model and solver identity for unaffected islands.
+                }else{
+                    island=new Island();created.add(island);
+                    island.specs.putAll(specs);island.cables.putAll(links);
+                    for(var d:specs.values()){
+                        int count=EmbeddedPersistentGridDevice.terminals(d.type());
+                        for(int i=0;i<count;i++){
+                            var node=new FloatingNode();island.network.addNode(node);island.nodes.put(new Terminal(d.id(),i),node);
+                        }
+                    }
+                    for(var d:specs.values()){
+                        var old=byDevice.get(d.id());
+                        // State is copied, never advanced in two networks simultaneously.
+                        var state=old!=null&&devices.get(d.id()).equals(d)?old.models.get(d.id()).snapshot():d.state();
+                        var model=EmbeddedPersistentGridDevice.create(d.type(),state);
+                        var terminals=new IElectricNode[EmbeddedPersistentGridDevice.terminals(d.type())];
+                        for(int i=0;i<terminals.length;i++)terminals[i]=island.nodes.get(new Terminal(d.id(),i));
+                        model.bind(island.network,terminals);island.models.put(d.id(),model);
+                    }
+                    for(var c:links.values()){
+                        var w=new ElectricWire(c.resistance(),island.nodes.get(c.a()),island.nodes.get(c.b()));
+                        island.network.addWire(w);island.branches.put(c.id(),w);
+                    }
+                    island.network.setDirty();
+                }
+                next.add(island);for(var id:specs.keySet())index.put(id,island);
+            }
+        }catch(RuntimeException|LinkageError ex){for(var i:created)i.close();throw ex;}
+        var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
+        for(var old:islands)if(!keep.contains(old))old.close();
+        devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
+        resident.retainAll(devices.keySet());
+    }
+    /** One logical world tick, regardless of which physical views are loaded. */
+    void tick(long gameTick,int multiTicks){
+        editable();
+        if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
+        if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
+        lastTick=gameTick;
+        try{
+            for(var i:islands){
+                i.sampled=false;i.network.calculate(multiTicks);
+                for(var model:i.models.values())model.endTick(gameTick);
+                i.sampled=i.network.isConverged();
+            }
+            solvedTicks++;
+        }catch(RuntimeException|LinkageError ex){
+            faulted=true;for(var i:islands)i.sampled=false;throw ex;
+        }
+    }
+    OptionalDouble voltage(Terminal a,Terminal b){
+        check();validateTerminal(devices,a);validateTerminal(devices,b);
+        var i=byDevice.get(a.device());
+        if(faulted||i!=byDevice.get(b.device())||!i.sampled)return OptionalDouble.empty();
+        double v=i.nodes.get(a).getVoltage()-i.nodes.get(b).getVoltage();
+        return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
+    }
+    OptionalDouble cableCurrent(UUID id){
+        check();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
+        var i=byDevice.get(c.a().device());
+        if(faulted||!i.sampled)return OptionalDouble.empty();
+        double v=i.branches.get(id).current();return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
+    }
+    CompoundTag deviceState(UUID id){
+        check();var i=byDevice.get(id);if(i==null)throw new IllegalArgumentException("unknown device");
+        if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
+        return i.models.get(id).snapshot().copy();
+    }
+    CompoundTag save(){
+        check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
+        var out=new CompoundTag();out.putInt("Schema",SCHEMA);
+        var ds=new ListTag();for(var d:devices.values()){
+            var t=new CompoundTag();t.putUUID("Id",d.id());t.putLong("Pos",d.position());
+            t.putString("Type",d.type());t.put("State",deviceState(d.id()));ds.add(t);
+        }out.put("Devices",ds);
+        var cs=new ListTag();for(var c:cables.values()){
+            var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());cs.add(t);
+        }out.put("Cables",cs);return out;
+    }
+    static EmbeddedPermanentGrid restore(CompoundTag in){
+        if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
+            ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
+            throw new IllegalArgumentException("invalid grid checkpoint schema");
+        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();
+        for(var elem:ds){
+            if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Type",Tag.TAG_STRING)||!t.contains("State",Tag.TAG_COMPOUND))
+                throw new IllegalArgumentException("invalid device checkpoint");
+            d.add(new Device(t.getUUID("Id"),t.getLong("Pos"),t.getString("Type"),t.getCompound("State")));
+        }
+        for(var elem:cs){
+            if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.hasUUID("A")||!t.hasUUID("B")||!t.contains("ATerm",Tag.TAG_INT)||!t.contains("BTerm",Tag.TAG_INT)||!t.contains("R",Tag.TAG_DOUBLE))
+                throw new IllegalArgumentException("invalid cable checkpoint");
+            c.add(new Cable(t.getUUID("Id"),new Terminal(t.getUUID("A"),t.getInt("ATerm")),new Terminal(t.getUUID("B"),t.getInt("BTerm")),t.getDouble("R")));
+        }
+        var result=new EmbeddedPermanentGrid();
+        try{result.importAll(d,c);return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
+    }
+    @Override public void close(){
+        check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();closed=true;
+    }
+}
