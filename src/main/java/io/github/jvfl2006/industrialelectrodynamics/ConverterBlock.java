@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 final class ConverterBlock extends HorizontalElectricBlock implements IBE<ConverterEntity> {
     static final IntegerProperty FAN=IntegerProperty.create("fan",0,3);
@@ -33,18 +32,18 @@ final class ConverterBlock extends HorizontalElectricBlock implements IBE<Conver
         super.createBlockStateDefinition(b);b.add(FAN,FAULT,CabinetAssembly.LARGE);
     }
     void initializeTerminals(){
-        var t=new TerminalBoundingBox[kind.terminals()];
+        var t=new IedTerminalBox[kind.terminals()];
         var shape=box(0,0,3,16,16,16);
         int[] colors={0xbd6650,0xd7b958,0x6f96c3,0x999a8c};
         for(int j=0;j<kind.ac;j++){
             int x=kind.ac==4?2+4*j:3+5*j;
-            t[j]=new TerminalBoundingBox(Component.literal(kind.ac==2?"AC "+(j+1):j==3?"N":"AC "+(char)('A'+j)),x-1.5,9,0,x+1.5,13,3).withColor(colors[j]);
+            t[j]=new IedTerminalBox(Component.literal(kind.ac==2?"AC "+(j+1):j==3?"N":"AC "+(char)('A'+j)),x-1.5,9,0,x+1.5,13,3).withColor(colors[j]);
             shape=Shapes.or(shape,box(x-1.5,9,0,x+1.5,13,3));
         }
-        t[kind.ac]=new TerminalBoundingBox(Component.literal("DC +"),3,2,0,7,6,3).withColor(0xc54e43);
-        t[kind.ac+1]=new TerminalBoundingBox(Component.literal("DC -"),9,2,0,13,6,3).withColor(0x567eaf);
+        t[kind.ac]=new IedTerminalBox(Component.literal("DC +"),3,2,0,7,6,3).withColor(0xc54e43);
+        t[kind.ac+1]=new IedTerminalBox(Component.literal("DC -"),9,2,0,13,6,3).withColor(0x567eaf);
         shape=Shapes.or(shape,box(3,2,0,7,6,3),box(9,2,0,13,6,3));
-        setTerminalCollection(horizontalNorthTerminals(this,t,shape));
+        setTerminalCollection(LegacyTerminalAdapter.horizontal(this,t,shape));
     }
     static BlockPos cell(BlockPos base,Direction front,int width,int i){
         return base.relative(front.getClockWise(),i%width).above(i/width);
