@@ -30,6 +30,8 @@ final class EmbeddedWorldCommands {
                 .then(Commands.argument("a",IntegerArgumentType.integer(0,31)).then(Commands.argument("b",IntegerArgumentType.integer(0,31)).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.voltage(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),
                     IntegerArgumentType.getInteger(c,"a"),IntegerArgumentType.getInteger(c,"b"))))))))
+            .then(Commands.literal("cables").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
+                report(c.getSource(),()->EmbeddedWorldBridge.cables(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("current").then(Commands.argument("id",UuidArgument.uuid()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.current(c.getSource().getLevel(),UuidArgument.getUuid(c,"id"))))))
             .then(Commands.literal("clear").executes(c->report(c.getSource(),()->{
