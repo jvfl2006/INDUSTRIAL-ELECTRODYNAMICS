@@ -13,9 +13,11 @@ final class ElectricalApiCommands {
     private ElectricalApiCommands() {}
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return Commands.literal("api")
+            .then(DeviceApiCommands.device()).then(DeviceApiCommands.terminal())
+            .then(DeviceApiCommands.cables()).then(DeviceApiCommands.graph())
             .then(Commands.literal("status").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("IED Electrical API " +
-                    ElectricalReadAccess.REVISION + " | backend: Power Grid | read-only source diagnostics"), false);
+                    ElectricalReadAccess.REVISION + " | backend: Power Grid | read-only device and graph diagnostics"), false);
                 return 1;
             }))
             .then(Commands.literal("source").then(Commands.argument("pos", BlockPosArgument.blockPos())
