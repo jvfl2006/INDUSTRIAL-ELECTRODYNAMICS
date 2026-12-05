@@ -35,7 +35,7 @@ public final class WorldTopologyRuntime {
         var data=WorldTopologySavedData.open(level);var graph=data.graph();
         return "IED observed world topology | revision="+data.revision()+" | devices="+graph.devices().size()
             +" | identified cables="+graph.cables().size()+" | unidentified parts="+graph.unidentifiedParts()
-            +" | unresolved endpoints="+graph.unresolvedEndpoints()+" | legacy still authoritative";
+            +" | unresolved endpoints="+graph.unresolvedEndpoints()+" | physical snapshots="+graph.cables().values().stream().filter(c->c.physical()!=null).count()+" | legacy still authoritative";
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)
@@ -54,7 +54,7 @@ public final class WorldTopologyRuntime {
                 var id=EmbeddedWorldBridge.partId(part);
                 if(id==null){unidentified++;continue;}
                 cables.add(new WorldTopologySavedData.Cable(id,EmbeddedWorldBridge.topologyEndpoint(part.getEndpoint1()),
-                    EmbeddedWorldBridge.topologyEndpoint(part.getEndpoint2())));
+                    EmbeddedWorldBridge.topologyEndpoint(part.getEndpoint2()),EmbeddedWorldBridge.physicalSnapshot(part,id)));
             }
             data.reconcile(devices,cables,unidentified);
             s.error="";s.observed=true;
