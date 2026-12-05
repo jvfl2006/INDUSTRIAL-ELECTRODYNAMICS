@@ -40,7 +40,7 @@ final class DeviceObservationMapper {
         }
     }
     static String kindId(String type){
-        if(type.equals("source")||type.startsWith("transformer:"))return type;
+        if(type.equals("source")||type.equals("lead_charger")||type.startsWith("transformer:"))return type;
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
         if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
@@ -117,6 +117,10 @@ final class DeviceObservationMapper {
                     "nominal:nominal_V","delay:delay_s","lossJ:loss_J","heat:thermal_state","testing:b/testing","surgeEnergy:surge_J");
                 if(t.getBoolean("measured"))v.copy(t,"residual:residual_A","current:max_A","minV:min_V","maxV:max_V","unbalance:unbalance","sequence:s/sequence");
             }
+            case "lead_charger" -> {
+                v.copy(t,"volts:absorption_V","floatV:float_V","amps:limit_A","status:s/state","fault:s/fault","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J");
+                if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","target:target_V","limit:current_limit_A");
+            }
             case "battery" -> {
                 v.copy(t,"chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V",
                     "temperature:temperature_C","cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J",
@@ -140,7 +144,8 @@ final class DeviceObservationMapper {
     }
     static DeviceObservation checkpoint(String kind,int terminals,Residency residency,CompoundTag root){
         var v=new Values();
-        if(root.contains("IEDBattery",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDBattery"),
+        if(root.contains("IEDLeadCharger",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDLeadCharger"),"volts:absorption_V","floatV:float_V","amps:limit_A","enabled:b/enabled","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J","fault:s/fault");
+        else if(root.contains("IEDBattery",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDBattery"),
             "chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V","temperature:temperature_C",
             "cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J","failed:b/failed","isolated:b/isolated","fault:s/fault");
         else if(root.contains("IEDDevice",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDDevice"),

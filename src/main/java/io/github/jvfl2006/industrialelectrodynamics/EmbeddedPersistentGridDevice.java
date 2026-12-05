@@ -26,7 +26,7 @@ abstract class EmbeddedPersistentGridDevice {
     abstract CompoundTag snapshot();
     /** Optional live read-only projection. Never invoke the mutating checkpoint writer for API reads. */
     CompoundTag apiPanel(){return null;}
-    static int terminals(String type){if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.equals("lead_charger"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends EmbeddedPersistentGridDevice {
         private EmbeddedCircuitAccess circuit;
@@ -45,6 +45,12 @@ abstract class EmbeddedPersistentGridDevice {
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
+        if(type.equals("lead_charger"))return new Built(state){
+            final LeadChargerModel model=new LeadChargerModel();{model.readState(saved);}
+            void build(EmbeddedCircuitAccess b){EmbeddedLeadChargerCircuit.build(b,model);}
+            CompoundTag apiPanel(){return model.panelData();}
+            CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
+        };
         if(type.startsWith("grid:")){
             var kind=GridKind.valueOf(type.substring(5));
             // The original detached catalog excludes these world-dependent devices.

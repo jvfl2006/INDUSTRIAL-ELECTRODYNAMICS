@@ -23,7 +23,7 @@ abstract class PersistentGridDevice {
     abstract CompoundTag snapshot();
     /** Optional live read-only projection. Never invoke the mutating checkpoint writer for API reads. */
     CompoundTag apiPanel(){return null;}
-    static int terminals(String type){if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.equals("lead_charger"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends PersistentGridDevice {
         final ArrayList<INode> internal=new ArrayList<>();
@@ -52,6 +52,12 @@ abstract class PersistentGridDevice {
     }
     static PersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
+        if(type.equals("lead_charger"))return new Built(state){
+            final LeadChargerModel model=new LeadChargerModel();{model.readState(saved);}
+            void build(CircuitBuilder b){LeadChargerCircuit.build(b,model);}
+            CompoundTag apiPanel(){return model.panelData();}
+            CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
+        };
         if(type.startsWith("grid:"))return new PersistentGridSeriesDevice(GridKind.valueOf(type.substring(5)),state);
         if(type.startsWith("phase:"))return new Built(state){
             final PhaseModel model=new PhaseModel(PhaseKind.valueOf(type.substring(6)));{model.readState(saved);model.cabinetReady(true);}
