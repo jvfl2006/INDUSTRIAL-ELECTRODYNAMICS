@@ -32,11 +32,11 @@ public final class ConventionalContacts {
  }
  private static World world(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new World());}
  private static final class Branch extends MonitoredResistance implements IOuterHook {
-  private double j;private final SignalSampler sampler=new SignalSampler();private double hz=Double.NaN;
+  final ContactEnergyModel model=new ContactEnergyModel();
   Branch(IElectricNode a,IElectricNode b,double r){super(r,a,b);}
-  @Override public void postUpperSolve(){if(getNetwork()==null||!isConverged())return;double v=potentialDifference(),i=current(),dt=getNetwork().getDeltaTime();var sample=sampler.add(v,i,dt);synchronized(this){j+=GridProtection.dissipated(v,i,dt);if(sample!=null)hz=sample.frequency();}}
-  synchronized double drain(){double e=j;j=0;return e;}
-  synchronized double frequency(){return hz;}
+  @Override public void postUpperSolve(){if(getNetwork()!=null&&isConverged())model.sample(potentialDifference(),current(),getNetwork().getDeltaTime());}
+  double drain(){return model.drain();}
+  double frequency(){return model.frequency();}
  }
  private static final class Body {
   final FloatingNode node=new FloatingNode();final Map<BlockWireEndpoint,Branch> ports=new HashMap<>();Branch ground;
