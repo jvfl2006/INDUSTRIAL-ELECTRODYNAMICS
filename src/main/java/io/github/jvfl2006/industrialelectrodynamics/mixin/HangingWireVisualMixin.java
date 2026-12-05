@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=HangingWireRenderer.class,remap=false)
 public abstract class HangingWireVisualMixin {
-    @Inject(method="render(Lorg/patryk3211/powergrid/electricity/wire/HangingWireEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",at=@At("HEAD"),cancellable=true,remap=false)
+    @Inject(method={"render(Lorg/patryk3211/powergrid/electricity/wire/HangingWireEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V","m_7392_(Lorg/patryk3211/powergrid/electricity/wire/HangingWireEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},at=@At("HEAD"),cancellable=true,remap=false)
     private void ied$avoidDuplicate(HangingWireEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffer,int light,CallbackInfo ci){
         // Do not suppress the fallback before a valid replacement is received.
         if(entity.level()==net.minecraft.client.Minecraft.getInstance().level&&CableVisualClient.managed(entity.getUUID()))ci.cancel();
