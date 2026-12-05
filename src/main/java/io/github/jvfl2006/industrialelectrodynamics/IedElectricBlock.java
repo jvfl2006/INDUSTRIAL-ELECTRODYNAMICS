@@ -20,7 +20,6 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import org.patryk3211.powergrid.electricity.base.ITerminalPlacement;
 import org.patryk3211.powergrid.electricity.base.ElectricBehaviour;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 import com.google.common.collect.ImmutableMap;
 import com.simibubi.create.foundation.block.IBE;
@@ -40,14 +39,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import org.patryk3211.powergrid.advancements.PGAdvancementBehaviour;
 import org.patryk3211.powergrid.config.ResistanceValues;
-import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public abstract class IedElectricBlock extends Block implements IElectric {
-    private BlockStateTerminalCollection terminals = null;
+    private IedTerminalCollection terminals = null;
+    private org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection transitionalTerminals;
     private ImmutableMap<BlockState, VoxelShape> outlines = null;
 
     public IedElectricBlock(Properties settings) {
@@ -60,7 +59,11 @@ public abstract class IedElectricBlock extends Block implements IElectric {
         PGAdvancementBehaviour.setPlacedBy(level, pos, placer);
     }
 
-    protected void setTerminalCollection(BlockStateTerminalCollection terminals) {
+    protected void setTerminalCollection(org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection terminals){
+        this.transitionalTerminals=terminals;
+        var mapper=terminals.shapeMapper();if(mapper!=null)outlines=getShapeForEachState(mapper);
+    }
+    protected void setTerminalCollection(IedTerminalCollection terminals) {
         this.terminals = terminals;
         var mapper = terminals.shapeMapper();
         if(mapper != null)
@@ -82,15 +85,15 @@ public abstract class IedElectricBlock extends Block implements IElectric {
     @Override
     public ITerminalPlacement terminal(BlockState state, int index) {
         if(terminals != null)
-            return terminals.get(state, index);
-        return null;
+            return LegacyTerminalAdapter.single(terminals.get(state, index));
+        return transitionalTerminals==null?null:transitionalTerminals.get(state,index);
     }
 
     @Override
     public int terminalCount() {
         if(terminals != null)
             return terminals.count();
-        return 0;
+        return transitionalTerminals==null?0:transitionalTerminals.count();
     }
 
     @Override

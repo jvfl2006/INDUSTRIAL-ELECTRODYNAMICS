@@ -20,6 +20,7 @@ final class LegacyTerminalAdapter extends TerminalBoundingBox {
     private LegacyTerminalAdapter(IedTerminalBox box){
         super(box.getName(),0,0,0,1,1,1);this.box=box;
     }
+    static TerminalBoundingBox single(IedTerminalBox box){return box==null?null:new LegacyTerminalAdapter(box);}
     static TerminalBoundingBox[] wrap(IedTerminalBox[] boxes){
         var result=new TerminalBoundingBox[boxes.length];
         for(int i=0;i<boxes.length;i++)if(boxes[i]!=null)result[i]=new LegacyTerminalAdapter(boxes[i]);

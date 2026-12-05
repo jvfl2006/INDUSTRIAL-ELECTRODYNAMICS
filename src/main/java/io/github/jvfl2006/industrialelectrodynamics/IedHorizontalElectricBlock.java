@@ -20,7 +20,6 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import org.patryk3211.powergrid.electricity.base.ITerminalPlacement;
 import org.patryk3211.powergrid.electricity.base.ElectricBehaviour;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.MethodsReturnNonnullByDefault;
@@ -35,7 +34,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -60,10 +58,10 @@ public abstract class IedHorizontalElectricBlock extends IedElectricBlock {
         return defaultBlockState().setValue(HORIZONTAL_FACING, player);
     }
 
-    public static BlockStateTerminalCollection horizontalNorthTerminals(Block block, TerminalBoundingBox[] terminals, VoxelShape northShape) {
+    public static IedTerminalCollection horizontalNorthTerminals(Block block, IedTerminalBox[] terminals, VoxelShape northShape) {
         var shaper = VoxelShaper.forHorizontal(northShape, Direction.NORTH);
-        return BlockStateTerminalCollection.builder(block)
-                .forAllStates(state -> BlockStateTerminalCollection.each(terminals, terminal -> switch(state.getValue(HORIZONTAL_FACING)) {
+        return IedTerminalCollection.builder(block)
+                .forAllStates(state -> IedTerminalCollection.each(terminals, terminal -> switch(state.getValue(HORIZONTAL_FACING)) {
                     case NORTH -> terminal;
                     case SOUTH -> terminal.rotateAroundY(180);
                     case EAST -> terminal.rotateAroundY(90);
