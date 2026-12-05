@@ -48,6 +48,7 @@ public final class PersistentGridRuntime {
     }
     private static final class Dimension {
         final ComponentCatalogSavedData data;final Map<Long,Record> records=new HashMap<>();
+        WorldNetworks apiGraph;
         boolean replayPending=true,replayDue; int replayPass; long nextReplay;
         Dimension(ServerLevel level){
             data=ComponentCatalogSavedData.open(level);
@@ -66,6 +67,21 @@ public final class PersistentGridRuntime {
         }
     }
     private static Dimension dimension(ServerLevel l){return DIMENSIONS.computeIfAbsent(l,Dimension::new);}
+    static GridGraphReadView apiGraph(ServerLevel level){
+        var d=DIMENSIONS.get(level);
+        return d==null||d.data.quarantined()||!((Object)d.apiGraph instanceof GridGraphReadView view)?null:view;
+    }
+    static Optional<io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation> readDetachedDevice(ServerLevel level,BlockPos pos){
+        if(!ENABLED||!level.getServer().isSameThread())return Optional.empty();
+        var d=DIMENSIONS.get(level);if(d==null||d.data.quarantined())return Optional.empty();
+        var r=d.records.get(pos.asLong());if(r==null||r.lease!=null)return Optional.empty();
+        var residency=r.device==null?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.CATALOG_ONLY:
+            r.connected?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_CONNECTED:
+            io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_PENDING;
+        var panel=r.device==null?null:r.device.apiPanel();
+        return Optional.of(panel!=null?DeviceObservationMapper.panel(r.type,r.terminals,residency,panel):
+            DeviceObservationMapper.checkpoint(r.type,r.terminals,residency,r.state));
+    }
     /** Read-only API: never open a catalogue, bind a device, or load terrain. */
     static Optional<io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation> readDetachedSource(ServerLevel level,BlockPos pos){
         if(!ENABLED||!level.getServer().isSameThread())return Optional.empty();
@@ -216,6 +232,7 @@ public final class PersistentGridRuntime {
     public static void beforeSolve(WorldNetworks graph){
         if(!ENABLED||!(graph.world instanceof ServerLevel l)||!l.getServer().isSameThread())return;
         var d=dimension(l);d.replayDue=false;if(d.data.quarantined())return;
+        d.apiGraph=graph; // Observe the existing graph; never create a graph for an API query.
         // Restore all placeholders before tracing any line. Disk snapshots in loaded chunks
         // wait for their block view; verified snapshots in unloaded chunks may resume.
         var ready=new ArrayList<Record>();
