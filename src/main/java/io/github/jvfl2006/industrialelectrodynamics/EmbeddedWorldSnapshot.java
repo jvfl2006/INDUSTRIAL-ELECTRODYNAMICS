@@ -1,0 +1,61 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+
+/** Immutable copied world catalogue inputs; never holds native circuit objects. */
+final class EmbeddedWorldSnapshot {
+    static final int MAX_DEVICES=128,MAX_CABLES=256;
+    record Endpoint(long pos,int terminal) {}
+    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported) {}
+    record Entry(UUID token,long pos,String type,CompoundTag state,boolean verified,boolean resident) {
+        Entry {state=state.copy();}
+        @Override public CompoundTag state(){return state.copy();}
+    }
+    record Capture(EmbeddedPermanentGrid grid,Map<Long,UUID> positions,Map<UUID,Part> parts) implements AutoCloseable {
+        Capture {positions=Map.copyOf(positions);parts=Map.copyOf(parts);}
+        @Override public void close(){grid.close();}
+    }
+    private EmbeddedWorldSnapshot(){}
+    /** Include the whole cable-connected component; never silently truncate or
+     * substitute an unknown device or external wire endpoint. */
+    static Capture build(long seed,Collection<Entry> catalog,Collection<Part> physical){
+        var entries=new HashMap<Long,Entry>();
+        for(var e:catalog)if(entries.putIfAbsent(e.pos(),e)!=null)throw new IllegalArgumentException("duplicate catalogue position");
+        var adj=new HashMap<Long,List<Part>>();
+        for(var p:physical){
+            if(p.a()!=null)adj.computeIfAbsent(p.a().pos(),k->new ArrayList<>()).add(p);
+            if(p.b()!=null&&(p.a()==null||p.b().pos()!=p.a().pos()))adj.computeIfAbsent(p.b().pos(),k->new ArrayList<>()).add(p);
+        }
+        var queue=new ArrayDeque<Long>();var ids=new LinkedHashMap<Long,UUID>();var links=new LinkedHashMap<UUID,Part>();
+        var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
+        queue.add(seed);
+        while(!queue.isEmpty()){
+            long pos=queue.removeFirst();if(ids.containsKey(pos))continue;
+            var e=entries.get(pos);
+            if(e==null||!e.verified())throw new IllegalArgumentException("missing/unverified or unsupported equipment at "+net.minecraft.core.BlockPos.of(pos));
+            if(ids.size()>=MAX_DEVICES)throw new IllegalArgumentException("component exceeds "+MAX_DEVICES+" devices");
+            ids.put(pos,e.token());ds.add(new EmbeddedPermanentGrid.Device(e.token(),pos,e.type(),e.state()));
+            for(var p:adj.getOrDefault(pos,List.of())){
+                if(!p.supported()||p.a()==null||p.b()==null||p.id()==null)
+                    throw new IllegalArgumentException("unsupported cable or endpoint at "+net.minecraft.core.BlockPos.of(pos));
+                var old=links.putIfAbsent(p.id(),p);
+                if(old!=null&&!old.equals(p))throw new IllegalArgumentException("duplicate cable identity");
+                if(links.size()>MAX_CABLES)throw new IllegalArgumentException("component exceeds "+MAX_CABLES+" cables");
+                if(!ids.containsKey(p.a().pos()))queue.add(p.a().pos());
+                if(!ids.containsKey(p.b().pos()))queue.add(p.b().pos());
+            }
+        }
+        if(links.isEmpty())throw new IllegalArgumentException("no saved physical cable connected to selected equipment");
+        var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        for(var p:links.values())cs.add(new EmbeddedPermanentGrid.Cable(p.id(),
+            new EmbeddedPermanentGrid.Terminal(ids.get(p.a().pos()),p.a().terminal()),
+            new EmbeddedPermanentGrid.Terminal(ids.get(p.b().pos()),p.b().terminal()),p.resistance()));
+        var grid=new EmbeddedPermanentGrid();
+        try{
+            grid.importAll(ds,cs);
+            for(long pos:ids.keySet())grid.viewPresent(ids.get(pos),entries.get(pos).resident());
+            return new Capture(grid,ids,links);
+        }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}
+    }
+}
