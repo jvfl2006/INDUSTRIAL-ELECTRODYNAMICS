@@ -101,6 +101,17 @@ public final class PersistentGridRuntime {
         entries.sort(java.util.Comparator.comparingLong(EmbeddedWorldSnapshot.Entry::pos));
         return List.copyOf(entries);
     }
+    static List<WorldTopologySavedData.Device> topologyDevices(ServerLevel level){
+        if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");
+        var d=DIMENSIONS.get(level);
+        if(d==null||d.data.quarantined())throw new IllegalStateException("catalogue unavailable or quarantined");
+        // Never drop a rejected catalogue record from an apparently complete observation.
+        if(d.records.size()!=d.data.snapshot().entries().size())
+            throw new IllegalStateException("catalogue contains rejected records");
+        var devices=new ArrayList<WorldTopologySavedData.Device>();
+        for(var r:d.records.values())devices.add(new WorldTopologySavedData.Device(r.token,r.id.position(),r.type,r.terminals));
+        return List.copyOf(devices);
+    }
     static boolean embeddedViewPresent(ServerLevel level,long position,UUID token){
         var d=DIMENSIONS.get(level);if(d==null||d.data.quarantined())return false;
         var r=d.records.get(position);
@@ -178,6 +189,7 @@ public final class PersistentGridRuntime {
             if(d.data.snapshot().entries().stream().anyMatch(x->x.id().position()==pos))return;
             var state=capture(e,null);int terminals=PersistentGridDevice.terminals(type);var entry=d.data.place(pos,type,terminals,encode(token,state,false));
             r=new Record(entry.id(),type,token,terminals,state,false);d.records.put(pos,r);
+            WorldTopologyRuntime.changed(l);
             e.setChanged();
         }
         if(r.lease!=null)return;
@@ -223,6 +235,7 @@ public final class PersistentGridRuntime {
         disconnect(l,r);r.device=null;r.eligible=false;
         if(r.lease!=null)d.data.remove(r.lease);else d.data.removeDetached(r.id);
         d.records.remove(r.id.position(),r);
+        WorldTopologyRuntime.changed(l);
     }
     public static boolean detachedTerminal(Level world,IWireEndpoint endpoint){
         if(!ENABLED||!(world instanceof ServerLevel l)||!l.getServer().isSameThread()||!(endpoint instanceof BlockWireEndpoint b)||b.getTerminal()<0)return false;
