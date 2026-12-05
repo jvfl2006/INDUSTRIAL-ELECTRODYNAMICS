@@ -15,14 +15,18 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeFreshAuthorityFixture {
     private static int age,phase;
-    private static BlockPos a,b,large;
+    private static BlockPos a,b,large,remoteMaster,remoteSection;
+    private static UUID remoteDevice;
+    private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> FIXTURE_TICKET=
+        net.minecraft.server.level.TicketType.create("ied_native_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
     private static UUID sourceId,oldLoad;
     private static long startTick;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.fresh(level)||phase==9)return;
         try{
-            require(++age<600,"fresh fixture timeout");require(level.players().isEmpty(),"unexpected players");
+            require(++age<1800,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"fresh native owner missing or quarantined: "+(owner==null?"absent":owner.failure()));
             var grid=owner.grid();
@@ -90,6 +94,53 @@ public final class NativeFreshAuthorityFixture {
             if(phase==3){
                 require(grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==0,"fresh replacement topology invalid");
                 require(!grid.deviceAt(b.asLong()).orElseThrow().equals(oldLoad),"replacement reused device identity");
+                // Exercise an actual distant, cross-chunk multiblock. Radius-zero
+                // tickets keep only the designated full chunk resident, rather than
+                // using the spawn region (which never unloads during this test).
+                var layout=LargeEquipmentLayout.of(LabKind.RESISTOR_INDUSTRIAL.id);
+                var facing=net.minecraft.core.Direction.NORTH;
+                var offset=layout.cell(BlockPos.ZERO,facing,1);
+                require(Math.abs(offset.getX())+Math.abs(offset.getZ())==1,"remote fixture requires adjacent horizontal section");
+                int x=((a.getX()>>4)+64)*16+(offset.getX()>0?15:offset.getX()<0?0:8);
+                int z=((a.getZ()>>4)+64)*16+(offset.getZ()>0?15:offset.getZ()<0?0:8);
+                remoteMaster=new BlockPos(x,a.getY(),z);remoteSection=layout.cell(remoteMaster,facing,1);
+                masterChunk=new net.minecraft.world.level.ChunkPos(remoteMaster);sectionChunk=new net.minecraft.world.level.ChunkPos(remoteSection);
+                require(!masterChunk.equals(sectionChunk),"remote section did not cross chunk boundary");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);
+                level.getChunk(remoteMaster);level.getChunk(remoteSection);
+                require(level.isEmptyBlock(remoteMaster)&&level.isEmptyBlock(remoteSection),"remote fixture occupied");
+                var block=LabRegistry.DEVICES.get(LabKind.RESISTOR_INDUSTRIAL).get();
+                var state=block.defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,true).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,facing);
+                require(level.setBlock(remoteMaster,state,3),"remote master placement");
+                block.setPlacedBy(level,remoteMaster,state,null,new ItemStack(block));
+                phase=4;return;
+            }
+            if(phase==4){
+                remoteDevice=grid.deviceAt(remoteMaster.asLong()).orElseThrow();
+                require(grid.status().devices()==3&&grid.status().residentViews()==3,"remote master not admitted");
+                require(PersistentGridFootprint.read(grid.deviceState(remoteDevice)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"remote footprint incomplete");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
+                phase=5;return;
+            }
+            if(phase==5){
+                if(level.hasChunkAt(remoteMaster))return;
+                require(level.hasChunkAt(remoteSection),"section chunk not resident");
+                require(grid.deviceSpec(remoteDevice).isPresent(),"unload destroyed persistent master");
+                require(grid.status().residentViews()==2,"unloaded device view still attached");
+                require(level.removeBlock(remoteSection,false),"remote section destruction failed");
+                require(!level.hasChunkAt(remoteMaster),"section removal force-loaded master");
+                require(grid.deviceSpec(remoteDevice).isEmpty()&&owner.retiredMasters().stream().anyMatch(m->m.device().equals(remoteDevice)),"remote circuit retirement absent");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
+                level.getChunk(remoteMaster);
+                phase=6;return;
+            }
+            if(phase==6){
+                require(level.isEmptyBlock(remoteMaster)&&grid.deviceSpec(remoteDevice).isEmpty(),"retired master reappeared after reload");
+                require(grid.status().devices()==2&&grid.status().residentViews()==2,"remote teardown changed unrelated topology");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);
+                LogUtils.getLogger().info("IED_NATIVE_REMOTE_MASTER_PASS: real chunk unload, remote section destruction, deferred master teardown without force-loading");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
