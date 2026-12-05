@@ -65,6 +65,7 @@ abstract class PersistentGridDevice {
             final boolean modular=type.equals("transformer:modular");
             final TransformerDesign design=transformerDesign(saved,modular);
             {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
+            CompoundTag apiPanel(){return DeviceObservationMapper.transformer(model,design,modular);}
             void build(CircuitBuilder b){model.build(b,design,!modular);}
             CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
         };
@@ -136,6 +137,14 @@ abstract class PersistentGridDevice {
         void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){if(wire!=null)throw new IllegalStateException("duplicate resistor");wire=new PersistentResistorBranch(model,a,b);n.addWire(wire);}
         void unbind(){if(wire!=null){wire.remove();wire=null;}}
         void endTick(long tick){model.endTick(tick);}
+        CompoundTag apiPanel(){
+            synchronized(model){
+                var s=model.snapshot();var h=s.heat();var t=new CompoundTag();t.putString("kind","resistor");
+                t.putDouble("resistance",s.baseOhms());t.putDouble("temperature",h.celsius());t.putDouble("energy",h.energy());
+                t.putDouble("damage",h.damage());t.putBoolean("failed",h.failed());
+                DeviceObservationMapper.signal(t,model.reading());return t;
+            }
+        }
         CompoundTag snapshot(){var c=saved.getCompound("IEDDevice");var s=model.snapshot();var h=s.heat();c.putDouble("resistance",s.baseOhms());c.putDouble("temperature",h.celsius());c.putDouble("dissipated",h.energy());c.putDouble("damage",h.damage());c.putBoolean("failed",h.failed());c.putDouble("resistorSolvedSeconds",s.solvedSeconds());saved.put("IEDDevice",c);return saved.copy();}
     }
     static final class Reactive extends PersistentGridDevice {
@@ -152,6 +161,12 @@ abstract class PersistentGridDevice {
             wire=new TrapezoidalReactiveWire(kind,value,resistance,history,a,b,kind==ReactiveCompanion.Kind.INDUCTOR);n.addWire(wire);
         }
         void unbind(){if(wire!=null){history=wire.history();wire.remove();wire=null;}}
+        CompoundTag apiPanel(){
+            var h=wire==null?history:wire.history();var t=new CompoundTag();
+            t.putString("kind",kind==ReactiveCompanion.Kind.INDUCTOR?"reactor":"capacitor");
+            t.putDouble("value",value);t.putDouble("resistance",resistance);
+            t.putDouble("reactiveVoltage",h.voltage());t.putDouble("reactiveCurrent",h.current());return t;
+        }
         CompoundTag snapshot(){if(wire!=null)history=wire.history();var c=saved.getCompound("IEDDevice");c.putDouble("reactiveVoltage",history.voltage());c.putDouble("reactiveCurrent",history.current());c.putDouble("stored",kind==ReactiveCompanion.Kind.INDUCTOR?history.current():history.voltage());saved.put("IEDDevice",c);return saved.copy();}
     }
     static final class Battery extends PersistentGridDevice implements BatteryPortWire.Host {
@@ -180,6 +195,7 @@ abstract class PersistentGridDevice {
             catch(IllegalArgumentException ex){pack=pack.withIsolation(true);fault="NUMERICAL FAULT";return false;}
         }
         synchronized void endTick(long tick){if(pending!=null)return;pack=pack.withState(BatteryPhysics.idle(pack.profile(),pack.state(),Math.max(0,.05-solved),BatteryPhysics.AMBIENT));solved=0;}
+        synchronized CompoundTag apiPanel(){return DeviceObservationMapper.battery(pack,fault);}
         synchronized CompoundTag snapshot(){var c=saved.getCompound("IEDBattery");var h=pack.state();c.putDouble("soc",h.soc());c.putDouble("soh",h.soh());c.putDouble("polarization",h.polarization());c.putDouble("temperature",h.celsius());c.putDouble("cycles",h.cycles());c.putDouble("damage",h.damage());c.putDouble("heatJ",h.heatJ());c.putDouble("terminalJ",h.terminalJ());c.putBoolean("failed",h.failed());c.putBoolean("isolated",pack.isolated());c.putString("fault",fault);c.putDouble("solvedSeconds",solved);saved.put("IEDBattery",c);return saved.copy();}
     }
 }
