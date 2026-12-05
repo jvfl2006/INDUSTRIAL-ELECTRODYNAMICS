@@ -61,6 +61,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
     private final Map<UUID,CableVisual> geometry=new HashMap<>();
+    private final Map<UUID,Object> cableLifetimes=new HashMap<>();
+    private final Map<UUID,CableSavedState> installations=new HashMap<>();
     // Passive measurements use actual solver substeps, not the 20 Hz game clock.
     record CableReading(io.github.jvfl2006.industrialelectrodynamics.physics.MeasurementWindow.Reading values,
                         double frequency,long tick){}
@@ -216,6 +218,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         attachThermal(id,physical.thermal());
         if(physical.visual()!=null)geometry.put(id,physical.visual());
     }
+    Object cableLifetime(UUID id){check();return cableLifetimes.get(id);}
+    void attachInstallation(NativeCableViewState state){
+        editable();var id=state.id();var c=cables.get(id);var install=state.installation();
+        if(c==null||!Objects.equals(byPosition.get(install.a().pos().asLong()),c.a().device())||install.a().terminal()!=c.a().index()||!Objects.equals(byPosition.get(install.b().pos().asLong()),c.b().device())||install.b().terminal()!=c.b().index()||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");
+        if(installations.putIfAbsent(id,install)!=null)throw new IllegalArgumentException("duplicate cable installation");
+    }
+    Optional<NativeCableViewState> cableView(UUID id){
+        check();var install=installations.get(id);if(install==null)return Optional.empty();
+        var physical=physicalCable(id).orElseThrow();return new NativeCableViewState(id,install,physical).withPhysical(physical);
+    }
     Optional<Cable> cableSpec(UUID id){check();return Optional.ofNullable(cables.get(id));}
     Optional<PhysicalCableSnapshot> physicalCable(UUID id){
         check();var cable=cables.get(id);if(cable==null)throw new IllegalArgumentException("unknown cable");
@@ -251,6 +263,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 ||(state.conductorFailed()&&c.resistance()!=RemoteCableThermal.OPEN_R))
                 resistance(e.getKey(),target);
             thermal.put(e.getKey(),state);
+            if(state.insulationFailed()&&geometry.containsKey(e.getKey())&&state.profile().insulated)geometry.put(e.getKey(),geometry.get(e.getKey()).exposed());
         }
     }
     Optional<CableSample> lastThermalSample(UUID id){
@@ -369,6 +382,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         cableIdsByDevice=Map.copyOf(adjacency);
         effectMonitors.removeIf(t->!devices.containsKey(t.device()));for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
+        installations.keySet().retainAll(cables.keySet());cableLifetimes.keySet().retainAll(cables.keySet());
+        for(var id:cables.keySet())cableLifetimes.computeIfAbsent(id,k->new Object());
         lastCableSamples.clear();
         meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
     }
@@ -548,7 +563,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }out.put("Devices",ds);
         var cs=new ListTag();for(var c:cables.values()){
             var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
-            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());cs.add(t);
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());if(installations.containsKey(c.id()))t.put("Installation",cableView(c.id()).orElseThrow().installation().write());cs.add(t);
         }out.put("Cables",cs);return out;
     }
     static EmbeddedPermanentGrid restore(CompoundTag in){

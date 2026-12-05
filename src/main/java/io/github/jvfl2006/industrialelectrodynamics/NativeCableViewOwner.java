@@ -8,7 +8,8 @@ import java.util.*;
 final class NativeCableViewOwner {
     static final class Lease {
         private final UUID id;
-        private Lease(UUID id){this.id=id;}
+        private final Object lifetime;
+        private Lease(UUID id,Object lifetime){this.id=id;this.lifetime=lifetime;}
     }
     private final EmbeddedGridSavedData data;
     private final Map<UUID,Lease> leases=new HashMap<>();
@@ -25,11 +26,11 @@ final class NativeCableViewOwner {
     }
     Lease attach(NativeCableViewState view){
         if(!matches(view))throw new IllegalArgumentException("cable view does not match persistent edge");
-        if(leases.containsKey(view.id()))throw new IllegalStateException("cable view already attached");
-        var lease=new Lease(view.id());leases.put(view.id(),lease);return lease;
+        var old=leases.get(view.id());if(owns(old))throw new IllegalStateException("cable view already attached");
+        var lease=new Lease(view.id(),grid().cableLifetime(view.id()));leases.put(view.id(),lease);return lease;
     }
-    boolean owns(Lease lease){return lease!=null&&leases.get(lease.id)==lease;}
-    boolean detach(Lease lease){if(!owns(lease))return false;leases.remove(lease.id);return true;}
+    boolean owns(Lease lease){return lease!=null&&leases.get(lease.id)==lease&&grid().cableLifetime(lease.id)==lease.lifetime;}
+    boolean detach(Lease lease){if(lease==null||leases.get(lease.id)!=lease)return false;leases.remove(lease.id);return true;}
     Optional<PhysicalCableSnapshot> snapshot(Lease lease){return owns(lease)&&grid().cableSpec(lease.id).isPresent()?grid().physicalCable(lease.id):Optional.empty();}
     OptionalDouble current(Lease lease){
         if(!owns(lease)||grid().cableSpec(lease.id).isEmpty())return OptionalDouble.empty();
