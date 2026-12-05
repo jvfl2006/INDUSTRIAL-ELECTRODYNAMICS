@@ -107,6 +107,8 @@ public final class NativeAuthoritySmokeFixture {
                     ((LabDeviceEntity)l.getBlockEntity(b)).configure(0,20);
                     var resistorId=grid.deviceAt(b.asLong()).orElseThrow();
                     require(grid.deviceState(resistorId).getCompound("IEDDevice").getDouble("resistance")==20,"native resistor control failed");
+                    require(source.panelData().getDouble("volts")==36,"loaded source panel read stale legacy values");
+                    require(((LabDeviceEntity)l.getBlockEntity(b)).panelData().getDouble("resistance")==20,"loaded resistor panel read stale legacy values");
                     require(source.sourceModel().solvedSamples()==frozenSamples,"legacy source advanced during native control");
                     LogUtils.getLogger().info("IED_NATIVE_CONTROL_PASS: source configure, disable, enable and resistor control through loaded block entities");
                     replacedCable=true;

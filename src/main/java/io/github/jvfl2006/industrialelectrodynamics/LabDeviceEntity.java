@@ -304,22 +304,19 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
         return panelData();
     }
     public CompoundTag panelData(){
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.suppressed(l)){
+            var nativePanel=NativeAuthorityRuntime.livePanel(l,this);
+            if(nativePanel!=null)return nativePanel;
+        }
         if(kind().battery())return batteryPanel();
+        if(kind().resistive())return PanelData.resistor(kind(),resistorModel());
         var t=new CompoundTag();var s=settings();var k=kind();
         t.putString("kind",k.id);t.putDouble("value",s.value());t.putDouble("resistance",s.resistance());
         var h=savedHistory();
         t.putDouble("stored",k==LabKind.REACTOR?h.current():h.voltage());
         if(k.passive())t.putDouble("energy",ReactiveCompanion.energy(k==LabKind.REACTOR?Kind.INDUCTOR:Kind.CAPACITOR,s.value(),h));
-        var m=k.resistive()?resistorModel().reading():snapshot;
+        var m=snapshot;
         t.putString("state",m==null?"PENDING":"ON");
-        if(k.resistive()){
-            var p=k.resistor;var state=heat();
-            t.putBoolean("resistor",true);t.putBoolean("failed",state.failed());t.putString("material",p.material());
-            t.putDouble("minR",p.minOhms());t.putDouble("maxR",p.maxOhms());t.putDouble("ratedP",p.watts());t.putDouble("ratedV",p.volts());t.putDouble("ratedI",p.amps());
-            t.putDouble("actualR",ResistorPhysics.resistance(p,s.resistance(),state));t.putDouble("temperature",state.celsius());t.putDouble("failureC",p.failureC());
-            t.putDouble("thermalJ",ResistorPhysics.thermalEnergy(p,state));t.putDouble("energy",state.energy());t.putDouble("damage",state.damage());
-            t.putString("state",state.failed()?"FAILED":state.celsius()>=525?"GLOWING":state.celsius()>20+p.nominalRise()?"OVERHEAT":m==null?"IDLE":"ON");
-        }
         if(m!=null){
             PanelData.putReading(t,m.reading());t.putDouble("dt",m.dt());
             t.putDouble("frequency",m.frequency());t.putDouble("instantV",m.instantaneousV());t.putDouble("instantI",m.instantaneousI());

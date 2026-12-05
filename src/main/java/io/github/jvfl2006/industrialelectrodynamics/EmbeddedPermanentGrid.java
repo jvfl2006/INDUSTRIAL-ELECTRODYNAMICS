@@ -560,6 +560,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return DeviceObservationMapper.panel(DeviceObservationMapper.kindId(spec.type()),
             EmbeddedPersistentGridDevice.terminals(spec.type()),residency(id),m.apiPanel());
     }
+    CompoundTag livePanel(UUID id){
+        var m=model(id);
+        if(faulted)throw new IllegalStateException("native grid unavailable");
+        if(m instanceof EmbeddedPersistentGridDevice.Source source)return PanelData.source(source.model);
+        if(m instanceof EmbeddedPersistentGridDevice.Resistor resistor)return PanelData.resistor(LabKind.valueOf(devices.get(id).type()),resistor.model);
+        throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
+    }
     CompoundTag deviceState(UUID id){
         check();var i=byDevice.get(id);if(i==null)throw new IllegalArgumentException("unknown device");
         if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");

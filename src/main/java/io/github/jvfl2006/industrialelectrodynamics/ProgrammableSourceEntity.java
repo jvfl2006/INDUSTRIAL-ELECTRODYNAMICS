@@ -124,22 +124,11 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
     }
 
     public CompoundTag panelData() {
-        var model = sourceModel(); var snapshot = model.snapshot();
-        SourceSettings s = snapshot.settings(); boolean tripped = snapshot.tripped();
-        CompoundTag t = new CompoundTag();
-        t.putString("kind", "source");
-        t.putBoolean("enabled", s.enabled() && !tripped);
-        t.putBoolean("ac", s.hz() > 0);
-        t.putDouble("volts", s.hz() > 0 ? s.rms() : s.dc());
-        t.putDouble("hz", s.hz() > 0 ? s.hz() : 60);
-        t.putDouble("phase", s.phaseDegrees());
-        t.putDouble("resistance", s.resistance());
-        t.putDouble("trip", s.tripAmps());
-        t.putString("state", model.state());
-        t.putDouble("dt", model.actualStep());
-        t.putDouble("deliveredJ",snapshot.deliveredJ()); t.putDouble("internalLossJ",snapshot.internalLossJ());
-        PanelData.putReading(t, model.reading());
-        return t;
+        if(level instanceof net.minecraft.server.level.ServerLevel l){
+            var nativePanel=NativeAuthorityRuntime.livePanel(l,this);
+            if(nativePanel!=null)return nativePanel;
+        }
+        return PanelData.source(sourceModel());
     }
 
     public Component report() {

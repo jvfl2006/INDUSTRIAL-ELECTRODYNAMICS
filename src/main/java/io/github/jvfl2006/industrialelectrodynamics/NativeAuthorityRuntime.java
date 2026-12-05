@@ -201,6 +201,11 @@ public final class NativeAuthorityRuntime {
         if(!PersistentGridRuntime.matchesView(view,id,spec.type()))throw new IllegalStateException("native device identity mismatch");
         return spec;
     }
+    static CompoundTag livePanel(ServerLevel level,IedElectricBlockEntity view){
+        if(!suppressed(level))return null;
+        var spec=controlTarget(level,view);
+        return committed.get(level).grid().livePanel(spec.id());
+    }
     static boolean configureSource(ServerLevel level,ProgrammableSourceEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         if(!suppressed(level))return false;
         var spec=controlTarget(level,view);
