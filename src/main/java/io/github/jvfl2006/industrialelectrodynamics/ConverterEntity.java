@@ -4,9 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
-public final class ConverterEntity extends ElectricBlockEntity{
+public final class ConverterEntity extends IedElectricBlockEntity{
     private ConverterModel model;private UUID gridToken;private int ticks;
     public ConverterEntity(BlockPos p,BlockState s){super(LabRegistry.CONVERTER_ENTITY.get(),p,s);}
     ConverterKind kind(){return ((ConverterBlock)getBlockState().getBlock()).kind;}

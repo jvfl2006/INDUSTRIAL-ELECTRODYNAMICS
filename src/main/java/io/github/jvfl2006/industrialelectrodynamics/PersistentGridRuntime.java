@@ -17,7 +17,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.patryk3211.powergrid.electricity.GlobalElectricNetworks;
 import org.patryk3211.powergrid.electricity.WorldNetworks;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 import org.patryk3211.powergrid.electricity.wire.IWireEndpoint;
 import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
@@ -139,7 +138,7 @@ public final class PersistentGridRuntime {
             var d=dimension(l);d.replayPending=true;d.replayPass=0;d.nextReplay=0;
         }
     }
-    private static String type(ElectricBlockEntity e){
+    private static String type(IedElectricBlockEntity e){
         if(e instanceof ProgrammableSourceEntity)return "source";
         if(e instanceof PhaseEntity p)return "phase:"+p.kind().name();
         if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
@@ -152,8 +151,8 @@ public final class PersistentGridRuntime {
         }
         return null;
     }
-    private static UUID token(ElectricBlockEntity e){if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
-    private static CompoundTag capture(ElectricBlockEntity e,CompoundTag previous){
+    private static UUID token(IedElectricBlockEntity e){if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
+    private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){
         var t=new CompoundTag();if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g)g.writeGridState(t);else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
         boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
@@ -165,7 +164,7 @@ public final class PersistentGridRuntime {
         if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
         return t;
     }
-    private static void restore(ElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
+    private static void restore(IedElectricBlockEntity e,CompoundTag t){if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
         try{var b=new ByteArrayOutputStream();try(var out=new DataOutputStream(b)){NbtIo.write(root,out);}return b.toByteArray();}
@@ -176,8 +175,8 @@ public final class PersistentGridRuntime {
         catch(IOException ex){throw new IllegalArgumentException("decode persistent grid",ex);}
     }
     private static void save(Dimension d,Record r){d.data.update(r.id,encode(r.token,r.state,r.wasDetached));}
-    private static boolean server(ElectricBlockEntity e){return ENABLED&&e.getLevel() instanceof ServerLevel l&&l.getServer().isSameThread();}
-    public static void resume(ElectricBlockEntity e){
+    private static boolean server(IedElectricBlockEntity e){return ENABLED&&e.getLevel() instanceof ServerLevel l&&l.getServer().isSameThread();}
+    public static void resume(IedElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);if(d.data.quarantined())return;
         long pos=e.getBlockPos().asLong();var token=token(e);var r=d.records.get(pos);
@@ -200,7 +199,7 @@ public final class PersistentGridRuntime {
         }else if(r.state.getBoolean("IEDStructureInvalidated")){restore(e,r.state);e.setChanged();}
         r.fromDisk=false;r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);
     }
-    public static void pause(ElectricBlockEntity e){
+    public static void pause(IedElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
@@ -213,14 +212,14 @@ public final class PersistentGridRuntime {
             discard(l,d,r);
         }
     }
-    public static void checkpointLoaded(ElectricBlockEntity e){
+    public static void checkpointLoaded(IedElectricBlockEntity e){
         if(!server(e))return;var l=(ServerLevel)e.getLevel();if(type(e)==null)return;
         var d=DIMENSIONS.get(l);if(d==null)return;var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
         // Only record a loaded view. A detached snapshot is never overwritten by stale chunk NBT.
         if(l.getGameTime()%20==0){r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);}
     }
-    public static void removed(ElectricBlockEntity e){
+    public static void removed(IedElectricBlockEntity e){
         if(!server(e)||type(e)==null)return;var l=(ServerLevel)e.getLevel();var d=DIMENSIONS.get(l);if(d==null)return;
         var r=d.records.get(e.getBlockPos().asLong());if(r!=null&&r.token.equals(token(e)))discard(l,d,r);
     }
@@ -248,7 +247,7 @@ public final class PersistentGridRuntime {
         var d=DIMENSIONS.get(l);if(d==null)return;
         var r=d.records.get(master.asLong());if(r!=null&&r.lease==null&&r.verified()&&r.footprint().contains(section.asLong()))invalidate(l,d,r);
     }
-    static boolean structureReady(ElectricBlockEntity e,boolean nativeComplete){
+    static boolean structureReady(IedElectricBlockEntity e,boolean nativeComplete){
         if(nativeComplete||!server(e))return nativeComplete;
         var l=(ServerLevel)e.getLevel();var d=DIMENSIONS.get(l);if(d==null)return false;var r=d.records.get(e.getBlockPos().asLong());
         return r!=null&&r.token.equals(token(e))&&r.verified()&&r.footprint().verify(l)==PersistentGridFootprint.Status.UNLOADED;
@@ -281,7 +280,7 @@ public final class PersistentGridRuntime {
             // already verified, paused holder, but must never compete with a live circuit.
             if(l.hasChunkAt(r.pos())){
                 if(r.fromDisk){
-                    if(!(l.getBlockEntity(r.pos()) instanceof ElectricBlockEntity e)
+                    if(!(l.getBlockEntity(r.pos()) instanceof IedElectricBlockEntity e)
                         ||!r.type.equals(type(e))||!r.token.equals(token(e)))continue;
                     var behaviour=r.endpoint(0).getElectricBehaviour(l);
                     if(behaviour==null||!behaviour.isPaused())continue;

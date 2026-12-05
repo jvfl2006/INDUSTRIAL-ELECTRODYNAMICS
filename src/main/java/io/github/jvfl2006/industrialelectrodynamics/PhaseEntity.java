@@ -4,9 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
-public final class PhaseEntity extends ElectricBlockEntity{
+public final class PhaseEntity extends IedElectricBlockEntity{
  private PhaseModel model;private UUID gridToken;private final MotionTrack visual=new MotionTrack();private int ticks;
  public PhaseEntity(BlockPos p,BlockState s){super(LabRegistry.PHASE_ENTITY.get(),p,s);}
  PhaseKind kind(){return ((PhaseBlock)getBlockState().getBlock()).kind;}

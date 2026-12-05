@@ -2,11 +2,10 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 
 /** All magnetically coupled branches live at the supervisor; an unassembled coil has no hidden supply. */
-public final class LinkedCoilEntity extends ElectricBlockEntity{
+public final class LinkedCoilEntity extends IedElectricBlockEntity{
  private BlockPos owner;
  private int slot;
  private int visualTurns=100;

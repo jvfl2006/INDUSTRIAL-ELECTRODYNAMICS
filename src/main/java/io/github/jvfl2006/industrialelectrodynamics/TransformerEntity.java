@@ -6,13 +6,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import java.util.*;
 
 /** Four-terminal passive transformer. A bounded rectangular magnetic path is assembled by the player. */
-public final class TransformerEntity extends ElectricBlockEntity {
+public final class TransformerEntity extends IedElectricBlockEntity {
     private record Layout(int width,int height,int primary,int secondary,int perimeter){}
     private Layout formed, savedLayout;
     private String diagnosis="No adjacent magnetic core";

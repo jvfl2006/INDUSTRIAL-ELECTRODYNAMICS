@@ -8,12 +8,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 
-public final class ProgrammableSourceEntity extends ElectricBlockEntity {
-    // Lazy because the ElectricBlockEntity constructor may call buildCircuit.
+public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
+    // Lazy because the IedElectricBlockEntity constructor may call buildCircuit.
     private PersistentSourceModel model;
     synchronized PersistentSourceModel sourceModel() {
         if (model == null) model = new PersistentSourceModel();

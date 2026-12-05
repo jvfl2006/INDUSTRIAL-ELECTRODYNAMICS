@@ -5,9 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
-public final class ProtectionEntity extends ElectricBlockEntity{
+public final class ProtectionEntity extends IedElectricBlockEntity{
     private ProtectionModel model;private UUID gridToken;private int ticks;private final MotionTrack visual=new MotionTrack();
     public ProtectionEntity(BlockPos p,BlockState s){super(LabRegistry.PROTECTION_ENTITY.get(),p,s);}
     ProtectionKind kind(){return ((ProtectionBlock)getBlockState().getBlock()).kind;}

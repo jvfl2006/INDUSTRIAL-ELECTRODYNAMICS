@@ -3,13 +3,12 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 
 /** Two public PG terminals and a passive resistance. Only touching matching axial ends autojoin. */
-public final class TransformerConductorEntity extends ElectricBlockEntity {
+public final class TransformerConductorEntity extends IedElectricBlockEntity {
  private Map<BlockPos,NativeLink> joints;
  private int age;
  public TransformerConductorEntity(BlockPos p,BlockState s){super(LabRegistry.TRANSFORMER_CONDUCTOR_ENTITY.get(),p,s);}

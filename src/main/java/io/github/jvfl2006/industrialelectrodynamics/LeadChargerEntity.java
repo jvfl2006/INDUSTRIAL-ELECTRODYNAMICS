@@ -4,13 +4,12 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.LeadChargerControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 
 /** Four-terminal powered DC-DC charger. Only measured input energy funds output. */
-public final class LeadChargerEntity extends ElectricBlockEntity {
+public final class LeadChargerEntity extends IedElectricBlockEntity {
     private volatile LeadChargerControl.Settings settings=new LeadChargerControl.Settings(14.4,13.6,20,false);
     private volatile double storedJ,lossJ,unresolvedJ;
     private volatile String fault="",status="OFF";

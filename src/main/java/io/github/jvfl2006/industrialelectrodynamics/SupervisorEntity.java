@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
@@ -16,7 +15,7 @@ import java.util.*;
  * Each coil has two real terminals. Series/parallel and polarity are external wiring,
  * not an assumed summation of sections. The supervisor owns one reciprocal passive circuit.
  */
-public final class SupervisorEntity extends ElectricBlockEntity{
+public final class SupervisorEntity extends IedElectricBlockEntity{
  static final int MAX_COILS=16,MAX_CORE=124;
  private record Coil(BlockPos pos,BlockPos end,int sign,boolean secondary,List<BlockPos> sections){}
  private record Layout(BlockPos root,List<BlockPos> path,List<Coil> coils){int segments(){return path.size();}}

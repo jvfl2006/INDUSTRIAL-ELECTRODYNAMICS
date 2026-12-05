@@ -12,7 +12,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
@@ -29,7 +28,7 @@ import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 /** One pole. Mutable electrical branches are updated only in the solver hook.
  * Ground uses Power Grid's reference node, not a free-energy source.
  */
-public final class GridEntity extends ElectricBlockEntity {
+public final class GridEntity extends IedElectricBlockEntity {
  private java.util.UUID gridToken;
  java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
  private java.util.List<MainBranch> mainBranches;

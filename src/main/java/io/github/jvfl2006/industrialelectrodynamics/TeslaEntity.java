@@ -6,13 +6,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import java.util.Objects;
 /** World adapter: RF remains a finite, averaged energy envelope, not a
  * fictitious low-frequency MNA voltage source. */
-final class TeslaEntity extends ElectricBlockEntity {
+final class TeslaEntity extends IedElectricBlockEntity {
  private TeslaController controller;
  private TeslaInputWire input;
  private TeslaStructure.Layout layout;

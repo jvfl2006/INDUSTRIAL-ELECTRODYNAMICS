@@ -17,13 +17,12 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.Ki
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import org.patryk3211.powergrid.electricity.base.ElectricBlockEntity;
 import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
 import org.patryk3211.powergrid.electricity.sim.ElectricWire;
 import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 
-public final class LabDeviceEntity extends ElectricBlockEntity implements BatteryPortWire.Host {
+public final class LabDeviceEntity extends IedElectricBlockEntity implements BatteryPortWire.Host {
     private record Settings(double value,double resistance){}
     private java.util.UUID gridToken;
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
