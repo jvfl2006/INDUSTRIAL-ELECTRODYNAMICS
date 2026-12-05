@@ -47,6 +47,8 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
         views.entrySet().removeIf(e->!g.deviceAt(e.getKey()).equals(Optional.of(e.getValue().device)));
         setDirty();
     }
+    void commandSwitch(UUID id,boolean close,boolean reset,double amps){grid().commandSwitch(id,close,reset,amps);setDirty();}
+    void updateSwitchWeather(UUID id,boolean wet){grid().updateSwitchWeather(id,wet);setDirty();}
     void updateGround(UUID id,GroundElectrodeState sample){grid().updateGround(id,sample);setDirty();}
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         grid().configureSource(id,settings);setDirty();

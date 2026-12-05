@@ -46,7 +46,7 @@ public final class GridEntity extends IedElectricBlockEntity {
  private MetalNetworkBridge metalBridge;
  
  private BlockPos pilotTarget;
- private boolean flashFailure,flashLatched; private volatile int motionFrame;private volatile double physicalSwitchGap=1; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
+ private boolean flashFailure,flashLatched; private volatile int motionFrame;private volatile double physicalSwitchGap=1; private boolean restoreMotion; private final MotionTrack visual=new MotionTrack(); private volatile double bodyEnergy;
  private volatile double limit;
  private volatile double fuseHeat;
  private volatile double arcEnergy, contactEnergy, lastV,lastI,temperature, stress, totalLoss;
@@ -253,9 +253,9 @@ public final class GridEntity extends IedElectricBlockEntity {
    if(k.switching){
      var state=getBlockState();boolean desired=requested&&!tripped&&!failed;
      int motion=state.getValue(GridBlock.MOTION),speed=k.airSwitch?1:k.breaker()?5:4;
-     int next=MotionProfile.advance(motion,desired,speed);motionFrame=next;
+     int next=MotionProfile.advance(restoreMotion&&k.airSwitch?motionFrame:motion,desired,speed);restoreMotion=false;motionFrame=next;
      var geometry=LargeEquipmentAssembly.layout(state);double f=next/(double)MotionProfile.STEPS;
-     if(k.airSwitch)physicalSwitchGap=SwitchArcGeometry.gap(geometry==null?MotionProfile.BLADE_LENGTH/16:geometry.portPoint(0).distanceTo(geometry.portPoint(1))/16,f,geometry!=null);
+     if(k.airSwitch)physicalSwitchGap=AirSwitchGeometry.of(geometry).gap(next);
      boolean closed=MotionProfile.contactClosed(next,desired);
      if(next!=motion||state.getValue(GridBlock.CLOSED)!=closed)level.setBlock(worldPosition,state.setValue(GridBlock.MOTION,next).setValue(GridBlock.CLOSED,closed),3);
    }
@@ -319,6 +319,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    if(kind()==GridKind.GROUND){try{var ground=GroundElectrodeState.read(n);earthQuality=ground.quality();earthSampled=ground.sampled();groundValid=ground.valid();}catch(IllegalArgumentException invalid){earthQuality=0;earthSampled=false;groundValid=false;}}
    weatherWet=n.getBoolean("weatherWet");motionFrame=Math.max(0,Math.min(MotionProfile.STEPS,n.getInt("motion")));
    physicalSwitchGap=n.contains("gap")&&Double.isFinite(n.getDouble("gap"))?Math.max(.001,n.getDouble("gap")):1;
+   if(kind().airSwitch){restoreMotion=n.contains("motion",99);physicalSwitchGap=AirSwitchGeometry.of(LargeEquipmentAssembly.layout(getBlockState())).gap(motionFrame);}
    var branches=n.getList("branches",10);if(mainBranches!=null)for(int j=0;j<Math.min(mainBranches.size(),branches.size());j++)mainBranches.get(j).dynamics.load(branches.getCompound(j));
    var corona=n.getList("corona",10);if(coronaBranches!=null)for(int j=0;j<Math.min(coronaBranches.size(),corona.size());j++){var c=corona.getCompound(j);var branch=coronaBranches.get(j);branch.previous=c.getDouble("V");branch.peak=c.getDouble("Peak");}
    if(instrumentMagnetizing!=null&&n.contains("magV")&&n.contains("magI"))instrumentMagnetizing.restoreHistory(new State(n.getDouble("magV"),n.getDouble("magI")));
@@ -330,6 +331,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("insulationWear",insulationWear);n.putDouble("fuseHeat",fuseHeat);n.putDouble("loss",totalLoss);
    if(kind()==GridKind.GROUND)new GroundElectrodeState(earthQuality,earthSampled).write(n);
    n.putDouble("stress",stress);n.putBoolean("weatherWet",weatherWet);n.putInt("motion",motionFrame);n.putDouble("gap",physicalSwitchGap);
+   if(kind().airSwitch){var geometry=AirSwitchGeometry.of(LargeEquipmentAssembly.layout(getBlockState()));geometry.write(n);n.putDouble("gap",geometry.gap(motionFrame));}
    var branches=new net.minecraft.nbt.ListTag();if(mainBranches!=null)for(var branch:mainBranches)branches.add(branch.dynamics.save());n.put("branches",branches);
    var corona=new net.minecraft.nbt.ListTag();if(coronaBranches!=null)for(var branch:coronaBranches){var c=new CompoundTag();c.putDouble("V",branch.previous);c.putDouble("Peak",branch.peak);corona.add(c);}n.put("corona",corona);
    if(instrumentMagnetizing!=null){var h=instrumentMagnetizing.history();n.putDouble("magV",h.voltage());n.putDouble("magI",h.current());}
@@ -342,6 +344,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    t.putBoolean("closed",k.switching&&MotionProfile.contactClosed(motionFrame,requested&&!tripped&&!failed));
    t.putInt("motion",motionFrame);t.putBoolean("arc",arcing);t.putBoolean("conducting",conducting);
    t.putBoolean("earth",groundValid);t.putDouble("earthQuality",earthQuality);
+   if(k.airSwitch)t.putDouble("gap",physicalSwitchGap);
    if(k==GridKind.GROUND){t.putBoolean("earthSampled",earthSampled);t.putDouble("earthResistance",new GroundElectrodeState(earthQuality,earthSampled).resistance());}
    t.putDouble("rating",k.rating);t.putDouble("voltage",k.voltage);t.putDouble("limit",limit());
    t.putDouble("heat",temperature);t.putDouble("loss",totalLoss);t.putDouble("insulationWear",insulationWear);t.putDouble("peak",potentialPeak);

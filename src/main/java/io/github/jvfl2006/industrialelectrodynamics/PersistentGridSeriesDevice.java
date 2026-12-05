@@ -9,7 +9,7 @@ import org.patryk3211.powergrid.electricity.sim.solver.IOuterHook;
 /** Detached grid components, with the same series dynamics and no terrain/entity callbacks. */
 final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
     final GridKind kind; GridBranchDynamics.State state;
-    final double limit,physicalGap;GroundElectrodeState electrode;int motion;final boolean wet;
+    double limit,physicalGap;final AirSwitchGeometry airGeometry;GroundElectrodeState electrode;int motion;boolean wet;
     final ArrayList<Series> branches=new ArrayList<>();final ArrayList<Corona> corona=new ArrayList<>();
     TrapezoidalReactiveWire magnetizing;
     final ListTag savedBranches,savedCorona;
@@ -17,6 +17,8 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
         super(payload);this.kind=kind;var n=saved.getCompound("IEDGrid");
         state=new GridBranchDynamics.State(n.getBoolean("closed"),n.getBoolean("tripped"),n.getBoolean("failed"),n.getBoolean("flashLatched"),number(n,"heat"),n.getDouble("stress"),number(n,"fuseHeat"),number(n,"loss"),number(n,"insulationWear"));
         limit=number(n,"limit");motion=Math.max(0,Math.min(MotionProfile.STEPS,n.getInt("motion")));wet=n.getBoolean("weatherWet");physicalGap=n.contains("gap")?Math.max(.001,number(n,"gap")):1;
+        airGeometry=kind.airSwitch?AirSwitchGeometry.read(kind,saved):null;
+        if(airGeometry!=null)physicalGap=airGeometry.gap(motion);
         electrode=kind==GridKind.GROUND?GroundElectrodeState.read(n):GroundElectrodeState.UNKNOWN;
         savedBranches=n.getList("branches",10);savedCorona=n.getList("corona",10);
     }
@@ -68,19 +70,27 @@ final class PersistentGridSeriesDevice extends PersistentGridDevice.Built {
                 state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed(),state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),Math.min(1e15,state.loss()+e),InsulationPhysics.advanceWear(state.wear(),e,kind.voltage));}
         }
     }
-    @Override void endTick(long tick){if(kind.switching)motion=MotionProfile.advance(motion,state.requested()&&!state.tripped()&&!state.failed(),kind.airSwitch?1:kind.breaker()?5:4);}
+    @Override void endTick(long tick){if(kind.switching){motion=MotionProfile.advance(motion,state.requested()&&!state.tripped()&&!state.failed(),kind.airSwitch?1:kind.breaker()?5:4);if(airGeometry!=null)physicalGap=airGeometry.gap(motion);}}
+    void command(boolean close,boolean reset,double amps){
+        if(!kind.switching||!Double.isFinite(amps)||amps<1||amps>kind.rating)throw new IllegalArgumentException("invalid switch setting");
+        if(state.failed())throw new IllegalArgumentException("Damaged switch must be replaced");
+        var s=state;state=new GridBranchDynamics.State(!reset&&close&&!s.tripped(),!reset&&s.tripped(),s.failed(),s.flashLatched(),s.temperature(),reset?0:s.stress(),s.fuseHeat(),s.loss(),s.wear());limit=amps;
+    }
+    void weather(boolean raining){wet=raining;}
     void trip(){if(kind.breaker()&&!state.failed())state=new GridBranchDynamics.State(false,true,false,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),state.loss(),state.wear());}
     boolean pilotTripped(){return kind.pilot()&&state.tripped();}
     @Override CompoundTag apiPanel(){
         var s=state;var t=new CompoundTag();t.putString("kind","grid");t.putBoolean("requested",s.requested());
         t.putBoolean("tripped",s.tripped());t.putBoolean("failed",s.failed());t.putInt("motion",motion);
+        if(kind.switching){t.putBoolean("closed",MotionProfile.contactClosed(motion,s.requested()&&!s.tripped()&&!s.failed()));t.putBoolean("arc",branches.stream().anyMatch(b->b.dynamics.arcing()));}
+        if(airGeometry!=null){t.putDouble("gap",physicalGap);t.putBoolean("weatherWet",wet);}
         t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
         if(kind==GridKind.GROUND){t.putBoolean("earth",electrode.valid());t.putBoolean("earthSampled",electrode.sampled());t.putDouble("earthQuality",electrode.quality());t.putDouble("earthResistance",electrode.resistance());}
         t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
         return t;
     }
     @Override CompoundTag snapshot(){
-        var n=saved.getCompound("IEDGrid");if(kind==GridKind.GROUND)electrode.write(n);n.putBoolean("closed",state.requested());n.putBoolean("tripped",state.tripped());n.putBoolean("failed",state.failed());n.putBoolean("flashLatched",state.flashLatched());n.putDouble("heat",state.temperature());n.putDouble("stress",state.stress());n.putDouble("fuseHeat",state.fuseHeat());n.putDouble("loss",state.loss());n.putDouble("insulationWear",state.wear());n.putInt("motion",motion);
+        var n=saved.getCompound("IEDGrid");if(kind==GridKind.GROUND)electrode.write(n);n.putBoolean("closed",state.requested());n.putBoolean("tripped",state.tripped());n.putBoolean("failed",state.failed());n.putBoolean("flashLatched",state.flashLatched());n.putDouble("heat",state.temperature());n.putDouble("stress",state.stress());n.putDouble("fuseHeat",state.fuseHeat());n.putDouble("loss",state.loss());n.putDouble("insulationWear",state.wear());n.putInt("motion",motion);n.putDouble("limit",limit);n.putBoolean("weatherWet",wet);n.putDouble("gap",physicalGap);if(airGeometry!=null)airGeometry.write(n);
         if(!branches.isEmpty()){var list=new ListTag();for(var branch:branches)list.add(branch.dynamics.save());n.put("branches",list);}
         if(!corona.isEmpty()){var list=new ListTag();for(var branch:corona){var c=new CompoundTag();c.putDouble("V",branch.previous);c.putDouble("Peak",branch.peak);list.add(c);}n.put("corona",list);}
         if(magnetizing!=null){var h=magnetizing.history();n.putDouble("magV",h.voltage());n.putDouble("magI",h.current());}

@@ -129,7 +129,7 @@ final class DeviceObservationMapper {
             }
             case "grid" -> {
                 v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:thermal_state","loss:loss_J",
-                    "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality","earthResistance:earth_ohm","earthSampled:b/earth_sampled");
+                    "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality","earthResistance:earth_ohm","earthSampled:b/earth_sampled","gap:gap_m","weatherWet:b/weather_wet");
                 v.meter(t,"main.");
             }
             case "tesla" -> v.copy(t,"fault:s/fault","p:primary_turns","s:secondary_turns","stored:stored_J",

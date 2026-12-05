@@ -374,6 +374,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    void commandSwitch(UUID id,boolean close,boolean reset,double amps){
+        editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device))throw new IllegalArgumentException("not a switch");
+        device.command(close,reset,amps);invalidateSamples(id);
+    }
+    void updateSwitchWeather(UUID id,boolean wet){
+        editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device)||!device.kind.airSwitch)throw new IllegalArgumentException("not an air switch");
+        device.weather(wet);invalidateSamples(id);
+    }
     void updateGround(UUID id,GroundElectrodeState sample){
         editable();Objects.requireNonNull(sample);
         if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice electrode)||electrode.kind!=GridKind.GROUND)

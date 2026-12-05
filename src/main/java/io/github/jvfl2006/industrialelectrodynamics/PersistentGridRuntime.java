@@ -170,7 +170,7 @@ public final class PersistentGridRuntime {
         if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
         if(e instanceof ConverterEntity c)return "converter:"+c.kind().name();
         if(e instanceof ProtectionEntity p)return "protection:"+p.kind().name();
-        if(e instanceof GridEntity g&&!g.gridKind().airSwitch)return "grid:"+g.gridKind().name();
+        if(e instanceof GridEntity g)return "grid:"+g.gridKind().name();
         if(e instanceof LabDeviceEntity d){
             var k=d.deviceKind();
             if(k.resistive()||k.passive()||k.battery())return k.name();
