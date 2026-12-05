@@ -3,8 +3,8 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve')
-modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter')
+modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin','ProgrammableSourceBlock','LabDeviceBlock','TransformerBlock','GridBlock','LeadChargerBlock','ConverterBlock','TeslaBlock','SupervisorBlock','PhaseBlock','ProtectionBlock','LinkedCoilBlock','TransformerConductorBlock','PortGeometry')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
     git('diff','--exit-code',base,'HEAD','--','solver-lab','build.gradle','gradle')
@@ -17,7 +17,7 @@ if len(sys.argv)==1:
     assert 'System.getProperty("ied.embeddedLiveJava", "true")' in (root/src/'EmbeddedLiveMna.java').read_text()
     for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
     assert old==new
-    print('Original equipment, textures and solver source unchanged; scoped IED lifecycle and PG event adapter changes verified.')
+    print('Equipment geometry ports and lifecycle adapters scoped; original textures, electrical models and solver source unchanged.')
 else:
     with zipfile.ZipFile(sys.argv[1]) as z:
         for n in added:assert pkg+n+'.class' in z.namelist(),n
@@ -28,4 +28,6 @@ else:
         assert pkg+'WorldTopologySavedData$Graph.class' in z.namelist()
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableVisual.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableCurve.class')
-        print('Live Java adapter, native cable geometry, passive meter and persistent world topology packaged.')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'IedTerminalBox.class')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'PortGeometry.class')
+        print('Live Java adapter, native cable/terminal geometry, passive meter and persistent world topology packaged.')
