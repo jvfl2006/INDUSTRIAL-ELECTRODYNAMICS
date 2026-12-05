@@ -1,0 +1,38 @@
+{
+  "repository": "https://github.com/patryk3211/PowerGrid",
+  "tag": "v0.6.2",
+  "commit": "d681ac986adb92553ed4177c57e2e02bedb01672",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/solver/JavaMNA.java",
+      "blob": "78ab470f29719c6f5ee812c69204190b720a2e7c",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/JavaMNA.java"
+    },
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/solver/DynamicallyTypedMatrix.java",
+      "blob": "97b353178e3314d4c21cb0734eb0c2d7b81ec33a",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/DynamicallyTypedMatrix.java"
+    },
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/solver/IMatrixAccess.java",
+      "blob": "c167ea63f596f548bcfa6bb50e89098fa4448b38",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/IMatrixAccess.java"
+    },
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/solver/IMNA.java",
+      "blob": "9e4cf1d3f25847b18867563fd7edf0aa70cde4e5",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/IMNA.java"
+    },
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/solver/IResidualAdder.java",
+      "blob": "d1bbdcafca7f65f4addc4d18dadd3e082a7680f5",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/IResidualAdder.java"
+    },
+    {
+      "source": "src/main/java/org/patryk3211/powergrid/electricity/sim/PerformanceCounter.java",
+      "blob": "0013b6d6d6999f5e5639d751bb9522b5cb1fa4e5",
+      "file": "solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/PerformanceCounter.java"
+    }
+  ]
+}
