@@ -169,7 +169,7 @@ public final class DM300Runtime {
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
         var stack=held(p);int slot=heldSlot(p);var id=p.getUUID();var old=sessions.get(id);
         if(!(stack.getItem() instanceof DM300Item)||p.isSpectator()||!p.isAlive()){
-            detachOld(old,p);release(id);return;
+            RuntimeTelemetry.clearMeter(p);detachOld(old,p);release(id);return;
         }
         if(old!=null&&(old.stack!=stack||old.slot!=slot)){detachOld(old,p);release(id);}
         var t=DM300Item.edit(stack);
@@ -217,6 +217,7 @@ public final class DM300Runtime {
         if(cfg.hasUUID("instrument"))out.putUUID("instrument",cfg.getUUID("instrument"));
         out.putDouble("tc",DM300Item.ratio(cfg,"tc"));out.putDouble("tp",DM300Item.ratio(cfg,"tp"));
         DM300Network.snapshot(p,slot,out);
+        RuntimeTelemetry.meter(p,slot,out);
     }
     private static CompoundTag status(DM300Mode m,String s){var t=new CompoundTag();t.putString("mode",m.name());t.putString("status",s);return t;}
 }
