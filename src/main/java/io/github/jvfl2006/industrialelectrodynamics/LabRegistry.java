@@ -88,11 +88,11 @@ public final class LabRegistry {
     static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->IedLargeEquipmentSection.createRegistered(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridViewFactory::entity,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
-    public static final RegistryObject<LinkedCoilBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));
-    public static final RegistryObject<LinkedCoilBlock> LINKED_SECONDARY=BLOCKS.register("linked_secondary_coil",()->new LinkedCoilBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),true));
-    public static final RegistryObject<SupervisorBlock> SUPERVISOR=BLOCKS.register("transformer_supervisor",()->new SupervisorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
-    public static final RegistryObject<BlockEntityType<LinkedCoilEntity>> COIL_ENTITY=ENTITIES.register("linked_coil",()->BlockEntityType.Builder.of(LinkedCoilEntity::new,LINKED_PRIMARY.get(),LINKED_SECONDARY.get()).build(null));
-    public static final RegistryObject<BlockEntityType<SupervisorEntity>> SUPERVISOR_ENTITY=ENTITIES.register("transformer_supervisor",()->BlockEntityType.Builder.of(SupervisorEntity::new,SUPERVISOR.get()).build(null));
+    public static final RegistryObject<IedDeviceBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->WindingViewFactory.coil(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));
+    public static final RegistryObject<IedDeviceBlock> LINKED_SECONDARY=BLOCKS.register("linked_secondary_coil",()->WindingViewFactory.coil(BlockBehaviour.Properties.of().strength(3).noOcclusion(),true));
+    public static final RegistryObject<IedDeviceBlock> SUPERVISOR=BLOCKS.register("transformer_supervisor",()->WindingViewFactory.supervisor(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> COIL_ENTITY=ENTITIES.register("linked_coil",()->BlockEntityType.Builder.of(WindingViewFactory::coilEntity,LINKED_PRIMARY.get(),LINKED_SECONDARY.get()).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SUPERVISOR_ENTITY=ENTITIES.register("transformer_supervisor",()->BlockEntityType.Builder.of(WindingViewFactory::supervisorEntity,SUPERVISOR.get()).build(null));
     static {
       GRID_ITEMS.put("linked_primary_coil",ITEMS.register("linked_primary_coil",()->new BlockItem(LINKED_PRIMARY.get(),new Item.Properties())));
       GRID_ITEMS.put("linked_secondary_coil",ITEMS.register("linked_secondary_coil",()->new BlockItem(LINKED_SECONDARY.get(),new Item.Properties())));

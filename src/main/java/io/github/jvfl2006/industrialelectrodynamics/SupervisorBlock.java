@@ -10,11 +10,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** The control panel exposes no physical power terminals. */
-public final class SupervisorBlock extends IedHorizontalElectricBlock implements IBE<SupervisorEntity>{
+public final class SupervisorBlock extends IedHorizontalElectricBlock implements IBE<IedDeviceBlockEntity>{
  public SupervisorBlock(Properties p){super(p);}
- void initializeTerminals(){setTerminalCollection(horizontalNorthTerminals(this,new IedTerminalBox[0],box(2,0,2,14,12,14)));}
- @Override public Class<SupervisorEntity> getBlockEntityClass(){return SupervisorEntity.class;}
- @Override public BlockEntityType<? extends SupervisorEntity> getBlockEntityType(){return LabRegistry.SUPERVISOR_ENTITY.get();}
+ void initializeTerminals(){WindingViewFactory.supervisorGeometry(this);}
+ @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
+ @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.SUPERVISOR_ENTITY.get();}
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
    if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
    if(!l.isClientSide&&player instanceof ServerPlayer sp)LabNetwork.open(sp,p);

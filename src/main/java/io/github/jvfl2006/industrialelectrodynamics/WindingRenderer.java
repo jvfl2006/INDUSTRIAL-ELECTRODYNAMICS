@@ -9,7 +9,7 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
-public final class WindingRenderer implements BlockEntityRenderer<LinkedCoilEntity>{
+public final class WindingRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
    event.registerBlockEntityRenderer(LabRegistry.COIL_ENTITY.get(),ctx->new WindingRenderer());
  }
@@ -21,14 +21,14 @@ public final class WindingRenderer implements BlockEntityRenderer<LinkedCoilEnti
    var a=point(x,y,z,d,spin);var c=point(xx,yy,zz,d,spin);
    MechanicalRenderers.cube(p,b,l,o,mat,Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.min(a[2],c[2]),Math.max(a[0],c[0]),Math.max(a[1],c[1]),Math.max(a[2],c[2]));
  }
- @Override public void render(LinkedCoilEntity e,float partial,PoseStack p,MultiBufferSource b,int l,int o){
-   var s=e.getBlockState();if(!(s.getBlock() instanceof LinkedCoilBlock c))return;
-   var d=s.getValue(LinkedCoilBlock.AXIS_DIRECTION);int spin=s.getValue(LinkedCoilBlock.PORT_ROTATION);
-   boolean start=s.getValue(LinkedCoilBlock.START),end=s.getValue(LinkedCoilBlock.END);
+ @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack p,MultiBufferSource b,int l,int o){
+   var s=e.getBlockState();boolean secondary=s.is(LabRegistry.LINKED_SECONDARY.get());if(!secondary&&!s.is(LabRegistry.LINKED_PRIMARY.get()))return;
+   var d=s.getValue(CoilGeometry.AXIS_DIRECTION);int spin=s.getValue(CoilGeometry.PORT_ROTATION);
+   boolean start=s.getValue(CoilGeometry.START),end=s.getValue(CoilGeometry.END);
    int turns=e.visualTurns(),bands=WindingGeometry.bands(turns);double r=WindingGeometry.radius(turns);
    double low=start?.7:0,high=end?15.3:16,step=(high-low)/bands;
    box(p,b,l,o,d,spin,"ceramic",3.2,low,3.2,12.8,high,12.8);
-   for(int i=0;i<bands;i++){double y=low+i*step;box(p,b,l,o,d,spin,c.secondary?"bronze":"copper",8-r,y+.05,8-r,8+r,y+step*.88,8+r);}
+   for(int i=0;i<bands;i++){double y=low+i*step;box(p,b,l,o,d,spin,secondary?"bronze":"copper",8-r,y+.05,8-r,8+r,y+step*.88,8+r);}
    if(start){box(p,b,l,o,d,spin,"iron",.6,0,.6,15.4,.7,15.4);pad(p,b,l,o,d,spin,1,true);}
    if(end){box(p,b,l,o,d,spin,"iron",.6,15.3,.6,15.4,16,15.4);pad(p,b,l,o,d,spin,9,false);}
  }

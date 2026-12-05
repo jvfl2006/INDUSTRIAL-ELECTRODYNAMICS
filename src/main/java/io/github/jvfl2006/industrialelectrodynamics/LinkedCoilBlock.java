@@ -24,10 +24,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
 /** Two real local terminals per coil. Facing determines winding dot and core axis. */
-public final class LinkedCoilBlock extends IedElectricBlock implements IBE<LinkedCoilEntity>{
- public static final DirectionProperty AXIS_DIRECTION=BlockStateProperties.FACING;
- public static final IntegerProperty PORT_ROTATION=IntegerProperty.create("port_rotation",0,3);
- public static final BooleanProperty START=BooleanProperty.create("winding_start"), END=BooleanProperty.create("winding_end");
+public final class LinkedCoilBlock extends IedElectricBlock implements IBE<IedDeviceBlockEntity>{
+ public static final DirectionProperty AXIS_DIRECTION=CoilGeometry.AXIS_DIRECTION;
+ public static final IntegerProperty PORT_ROTATION=CoilGeometry.PORT_ROTATION;
+ public static final BooleanProperty START=CoilGeometry.START, END=CoilGeometry.END;
  static final int[] DOT={14,1,4,16,7,12}, RETURN={14,9,4,16,15,12}, BODY={1,0,1,15,16,15};
  final boolean secondary;
  public LinkedCoilBlock(Properties p,boolean s){super(p);secondary=s;registerDefaultState(defaultBlockState().setValue(AXIS_DIRECTION,Direction.UP).setValue(PORT_ROTATION,0).setValue(START,true).setValue(END,true));}
@@ -57,18 +57,10 @@ public final class LinkedCoilBlock extends IedElectricBlock implements IBE<Linke
    Direction axis=s.getValue(AXIS_DIRECTION),side=PortGeometry.side(axis,s.getValue(PORT_ROTATION));
    Direction next=m.mirror(axis);return s.setValue(AXIS_DIRECTION,next).setValue(PORT_ROTATION,PortGeometry.spinFor(next,m.mirror(side)));
  }
- void initializeTerminals(){
-   setTerminalCollection(IedTerminalCollection.builder(this)
-     .forAllStates(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
-       return new IedTerminalBox[]{
-         s.getValue(START)?PortGeometry.terminal("DOT / winding start",0xe4b56d,DOT,axis,spin):null,
-         s.getValue(END)?PortGeometry.terminal("RETURN / winding end",0xc47948,RETURN,axis,spin):null};})
-     .withShapeMapper(s->{Direction axis=s.getValue(AXIS_DIRECTION);int spin=s.getValue(PORT_ROTATION);
-       var shape=PortGeometry.shape(BODY,axis,spin);if(s.getValue(START))shape=Shapes.or(shape,PortGeometry.shape(DOT,axis,spin));if(s.getValue(END))shape=Shapes.or(shape,PortGeometry.shape(RETURN,axis,spin));return shape;}).build());
- }
+ void initializeTerminals(){CoilGeometry.initialize(this);}
  @Override public boolean accepts(ItemStack s){return super.accepts(s)||LabRegistry.isIndustrialWire(s);}
- @Override public Class<LinkedCoilEntity> getBlockEntityClass(){return LinkedCoilEntity.class;}
- @Override public BlockEntityType<? extends LinkedCoilEntity> getBlockEntityType(){return LabRegistry.COIL_ENTITY.get();}
+ @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
+ @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.COIL_ENTITY.get();}
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
    if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
    if(!l.isClientSide&&player instanceof ServerPlayer sp&&l.getBlockEntity(p) instanceof LinkedCoilEntity e)
