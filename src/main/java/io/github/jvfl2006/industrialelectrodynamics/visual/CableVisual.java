@@ -39,7 +39,10 @@ public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double ver
         for(String k:new String[]{"AX","AY","AZ","BX","BY","BZ","H","V","Thickness","Color"})if(!t.contains(k,99))throw new IllegalArgumentException(k);
         return new CableVisual(t.getUUID("Id"),new Vec3(t.getDouble("AX"),t.getDouble("AY"),t.getDouble("AZ")),
             new Vec3(t.getDouble("BX"),t.getDouble("BY"),t.getDouble("BZ")),t.getDouble("H"),t.getDouble("V"),
-            t.getFloat("Thickness"),new ResourceLocation(t.getString("Texture")),t.getInt("Color"));
+            t.getFloat("Thickness"),parseTexture(t.getString("Texture")),t.getInt("Color"));
+    }
+    private static ResourceLocation parseTexture(String value){
+        var texture=ResourceLocation.tryParse(value);if(texture==null||value.isBlank())throw new IllegalArgumentException("texture");return texture;
     }
     public record Segment(Vec3 a,Vec3 b,float offset,float length){}
     public record Mesh(Vec3 cross1,Vec3 cross2,Map<Long,List<Segment>> columns){}
