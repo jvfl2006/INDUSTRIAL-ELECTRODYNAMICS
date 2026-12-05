@@ -59,7 +59,7 @@ public final class EmbeddedWorldBridge {
         return new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
             supported&&thermal!=null&&!thermal.conductorFailed()&&Double.isFinite(r)&&r>0,thermal);
     }
-    static String capture(ServerLevel level,BlockPos seed){
+    private static List<EmbeddedWorldSnapshot.Part> savedParts(ServerLevel level){
         check(level);
         var view=PersistentGridRuntime.apiGraph(level);
         if(!(view instanceof EmbeddedWorldGraphView source))throw new IllegalStateException("native saved graph unavailable");
@@ -67,7 +67,15 @@ public final class EmbeddedWorldBridge {
         for(var p:source.ied$worldBridgeParts())parts.add(part(p));
         // Stable ordering for the diagnostic, independent of hash iteration of PG parts.
         parts.sort(Comparator.comparing(p->p.id()==null?"":p.id().toString()));
-        var next=EmbeddedWorldSnapshot.build(seed.asLong(),PersistentGridRuntime.embeddedWorldEntries(level),parts);
+        return List.copyOf(parts);
+    }
+    static String preflight(ServerLevel level){
+        check(level);
+        return EmbeddedTopologyAudit.inspect(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level)).summary();
+    }
+    static String capture(ServerLevel level,BlockPos seed){
+        check(level);
+        var next=EmbeddedWorldSnapshot.build(seed.asLong(),PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level));
         var previous=SESSIONS.put(level,new Session(next,level.getGameTime()));
         if(previous!=null)previous.capture.close();
         return status(level);
