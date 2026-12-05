@@ -541,7 +541,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         reactive.configure(value,resistance);invalidateSamples(id);
     }
     static boolean supportsFamilyPanel(String type){
-        return type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:");
+        return type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     void configureFamily(UUID id,CompoundTag config){
         editable();Objects.requireNonNull(config);
@@ -550,7 +550,15 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var m=model(id);var type=spec.type();
         // Pi-model changes rebuild only a disconnected line, transactionally.
         // Do not mutate the live model until the replacement circuit binds.
-        if(type.equals("phase:LINE")){
+        if(type.startsWith("transformer:")){
+            if(!incidentCables(id).isEmpty()||m.apiPanel().getDouble("energy")>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
+            var nextState=m.snapshot();var t=nextState.getCompound("IEDTransformer");
+            double p=config.getDouble("p"),s=config.getDouble("s");int limit=type.equals("transformer:modular")?200:800;
+            if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>limit||s>limit)throw new IllegalArgumentException("Invalid transformer turns");
+            t.putInt("p",(int)p);t.putInt("s",(int)s);t.put("dynamics",new CompoundTag());
+            var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),type,nextState));
+            replace(next,new LinkedHashMap<>(cables),id);
+        }else if(type.equals("phase:LINE")){
             if(!incidentCables(id).isEmpty())throw new IllegalArgumentException("Disconnect line before modifying its pi model");
             var candidate=EmbeddedPersistentGridDevice.create(type,m.snapshot());
             candidate.configurePanel(config.copy());

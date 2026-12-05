@@ -257,6 +257,11 @@ public final class GridEntity extends IedElectricBlockEntity {
  }
  @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}
  float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
+ @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
+   super.nativeVisualTick(server,state);var n=state.getCompound("IEDGrid");var bs=getBlockState();
+   int motion=n.getInt("motion");boolean closed=kind()==GridKind.FUSE?!n.getBoolean("tripped"):MotionProfile.contactClosed(motion,n.getBoolean("closed")&&!n.getBoolean("tripped")&&!n.getBoolean("failed"));
+   if(kind().switching||kind()==GridKind.FUSE){var next=bs.setValue(GridBlock.MOTION,motion).setValue(GridBlock.CLOSED,closed);if(next!=bs){server.setBlock(worldPosition,next,3);setChanged();}}
+ }
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel server))return;
    var k=kind();ticks++;

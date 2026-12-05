@@ -37,6 +37,9 @@ public final class TransformerEntity extends IedElectricBlockEntity {
     }
     boolean wired(){return getElectricBehaviour()!=null&&getElectricBehaviour().getConnections().values().stream().anyMatch(s->!s.isEmpty());}
     public void configure(double p,double s){
+        if(level instanceof net.minecraft.server.level.ServerLevel server&&NativeAuthorityRuntime.suppressed(server)){
+            var t=new CompoundTag();t.putDouble("p",p);t.putDouble("s",s);NativeAuthorityRuntime.configureFamily(server,this,t);return;
+        }
         int limit=modular()?200:800;
         if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>limit||s>limit||wired()||circuit().magEnergy>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
         primarySetting=(int)p;secondarySetting=(int)s;rebuild();setChanged();
@@ -46,7 +49,7 @@ public final class TransformerEntity extends IedElectricBlockEntity {
     @Override public boolean isNoisy(){return false;}
     @Override public void tick(){
         super.tick();
-        if(level==null||level.isClientSide)return;
+        if(level==null||level.isClientSide||NativeAuthorityRuntime.suppressed(level))return;
         if(pendingReload){pendingReload=false;if(!modular()||formed!=null)rebuildSaved();}
         PersistentGridRuntime.checkpointLoaded(this);
         if(!modular())return;

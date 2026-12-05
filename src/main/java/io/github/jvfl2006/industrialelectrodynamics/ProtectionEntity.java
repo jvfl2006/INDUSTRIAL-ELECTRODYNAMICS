@@ -19,8 +19,13 @@ public final class ProtectionEntity extends IedElectricBlockEntity{
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
     public void configure(CompoundTag t){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;model().configure(t);setChanged();}
-    @Override public void tick(){super.tick();if(level==null)return;if(level.isClientSide){visual.tick(getBlockState().getValue(GridBlock.MOTION));return;}model().endTick();PersistentGridRuntime.checkpointLoaded(this);}
+    @Override public void tick(){super.tick();if(level==null)return;if(level.isClientSide){visual.tick(getBlockState().getValue(GridBlock.MOTION));return;}if(!NativeAuthorityRuntime.suppressed(level)){model().endTick();PersistentGridRuntime.checkpointLoaded(this);}}
     float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
+    @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
+        super.nativeVisualTick(server,state);var n=state.getCompound("IEDProtection");var s=getBlockState();boolean tripped=n.getBoolean("tripped");
+        int next=MotionProfile.advance(s.getValue(GridBlock.MOTION),n.getBoolean("closed")&&!tripped,5);
+        var visual=s.setValue(ProtectionBlock.TRIPPED,tripped).setValue(GridBlock.MOTION,next);if(visual!=s){server.setBlock(worldPosition,visual,3);setChanged();}
+    }
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
         var s=getBlockState();model().cabinetReady(PersistentGridRuntime.structureReady(this,CabinetAssembly.complete(l,worldPosition,s)));int next=MotionProfile.advance(s.getValue(GridBlock.MOTION),model().closed(),5);boolean tripped=model().tripped();

@@ -74,6 +74,11 @@ abstract class EmbeddedPersistentGridDevice {
             final TransformerDesign design=transformerDesign(saved,modular);
             {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
             CompoundTag apiPanel(){return DeviceObservationMapper.transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);}
+            CompoundTag livePanel(boolean wired){
+                var t=apiPanel();var n=saved.getCompound("IEDTransformer");t.putBoolean("wired",wired);t.putString("diagnosis","FORMED");
+                t.putInt("p",n.getInt("p"));t.putInt("s",n.getInt("s"));t.putDouble("area",design.area());
+                if(modular){t.putInt("width",n.getInt("w"));t.putInt("height",n.getInt("h"));t.putInt("pc",n.getInt("pc"));t.putInt("sc",n.getInt("sc"));}return t;
+            }
             void build(EmbeddedCircuitAccess b){model.build(b,design,!modular);}
             CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
         };

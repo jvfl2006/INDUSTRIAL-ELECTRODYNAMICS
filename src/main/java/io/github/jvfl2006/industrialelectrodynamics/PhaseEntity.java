@@ -21,6 +21,11 @@ public final class PhaseEntity extends IedElectricBlockEntity{
  @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
  @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(GridBlock.MOTION));}
  float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(GridBlock.MOTION));}
+ @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
+   super.nativeVisualTick(server,state);if(kind().board()||kind()==PhaseKind.LINE)return;
+   int motion=state.getCompound("IEDPhase").getCompound("dynamics").getInt("motion");var bs=getBlockState();
+   if(bs.getValue(GridBlock.MOTION)!=motion){server.setBlock(worldPosition,bs.setValue(GridBlock.MOTION,motion),3);setChanged();}
+ }
  @Override public void electricalTick(){
    if(!(level instanceof ServerLevel l))return;
    model().cabinetReady(PersistentGridRuntime.structureReady(this,CabinetAssembly.complete(l,worldPosition,getBlockState())));

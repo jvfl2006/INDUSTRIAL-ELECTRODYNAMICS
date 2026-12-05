@@ -15,7 +15,7 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeFreshAuthorityFixture {
     private static int age,phase;
-    private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos;
+    private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos,chargerPos,transformerPos,phasePos,protectionPos;
     private static UUID remoteDevice;
     private static int remoteTerminal;
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
@@ -46,10 +46,28 @@ public final class NativeFreshAuthorityFixture {
                 block.setPlacedBy(level,large,state,null,new ItemStack(block));
                 switchPos=a.offset(0,0,8);
                 require(level.isEmptyBlock(switchPos)&&level.setBlock(switchPos,LabRegistry.GRID.get(GridKind.BREAKER).get().defaultBlockState(),3),"fresh breaker placement");
+                chargerPos=a.offset(4,0,8);transformerPos=a.offset(6,0,8);phasePos=a.offset(8,0,8);protectionPos=a.offset(10,0,8);
+                require(level.isEmptyBlock(chargerPos)&&level.setBlock(chargerPos,LabRegistry.LEAD_CHARGER.get().defaultBlockState(),3),"fresh charger placement");
+                require(level.isEmptyBlock(transformerPos)&&level.setBlock(transformerPos,LabRegistry.TRANSFORMER.get().defaultBlockState(),3),"fresh transformer placement");
+                require(level.isEmptyBlock(phasePos)&&level.setBlock(phasePos,LabRegistry.PHASE.get(PhaseKind.SOURCE).get().defaultBlockState(),3),"fresh phase source placement");
+                require(level.isEmptyBlock(protectionPos)&&level.setBlock(protectionPos,LabRegistry.PROTECTIONS.get(ProtectionKind.BREAKER).get().defaultBlockState(),3),"fresh protection placement");
                 phase=1;return;
             }
             if(phase==1){
-                require(grid.status().devices()==4&&grid.status().residentViews()==4,"queued devices not admitted");
+                require(grid.status().devices()==8&&grid.status().residentViews()==8,"queued devices not admitted");
+                for(var pos:java.util.List.of(chargerPos,transformerPos,phasePos,protectionPos)){
+                    var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var id=grid.deviceAt(pos.asLong()).orElseThrow();var config=NativePanelDispatch.read(level,view);
+                    String key,section;double value;
+                    if(pos.equals(chargerPos)){key="amps";section="IEDLeadCharger";value=15;}
+                    else if(pos.equals(transformerPos)){key="p";section="IEDTransformer";value=150;}
+                    else if(pos.equals(phasePos)){key="volts";section="IEDPhase";value=36;}
+                    else {key="amps";section="IEDProtection";value=20;}
+                    config.putDouble(key,value);NativePanelDispatch.apply(level,view,config);
+                    require(grid.livePanel(id).getDouble(key)==value,"native family panel readback "+section);
+                    require(view.saveWithoutMetadata().getCompound(section).getDouble(key)==value,"native family NBT projection "+section);
+                    require(level.removeBlock(pos,false)&&grid.deviceAt(pos.asLong()).isEmpty(),"native family removal "+section);
+                }
+                LogUtils.getLogger().info("IED_NATIVE_FAMILY_CONTROL_PASS: actual charger, transformer, phase source and protection panel commands and projections");
                 var switchView=(IedDeviceBlockEntity)level.getBlockEntity(switchPos);
                 var switchId=grid.deviceAt(switchPos.asLong()).orElseThrow();
                 var control=NativePanelDispatch.read(level,switchView);

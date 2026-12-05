@@ -18,7 +18,12 @@ public final class ConverterEntity extends IedElectricBlockEntity{
     @Override public boolean isNoisy(){return false;}
     @Override public void buildCircuit(CircuitBuilder b){model().buildCircuit(b);}
     public void configure(CompoundTag t){if(level instanceof ServerLevel server&&NativeAuthorityRuntime.configureFamily(server,this,t))return;model().configure(t);setChanged();}
-    @Override public void tick(){super.tick();if(level instanceof ServerLevel){model().endTick();PersistentGridRuntime.checkpointLoaded(this);}}
+    @Override public void tick(){super.tick();if(level instanceof ServerLevel&&!NativeAuthorityRuntime.suppressed(level)){model().endTick();PersistentGridRuntime.checkpointLoaded(this);}}
+    @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
+        super.nativeVisualTick(server,state);var n=state.getCompound("IEDConverter");var s=getBlockState();
+        int fan=n.getBoolean("formed")?(int)Math.min(3,Math.ceil(Math.max(n.getDouble("load"),Math.min(1,n.getDouble("heat")/80))*3)):0;
+        var next=s.setValue(ConverterBlock.FAN,fan).setValue(ConverterBlock.FAULT,n.getBoolean("fault"));if(next!=s){server.setBlock(worldPosition,next,3);setChanged();}
+    }
     @Override public void electricalTick(){
         if(!(level instanceof ServerLevel l))return;
         var s=getBlockState();model().formed(PersistentGridRuntime.structureReady(this,((ConverterBlock)s.getBlock()).complete(l,worldPosition,s)));
