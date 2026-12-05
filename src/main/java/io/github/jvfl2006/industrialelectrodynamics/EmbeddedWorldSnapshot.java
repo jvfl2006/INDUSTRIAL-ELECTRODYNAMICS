@@ -57,6 +57,17 @@ final class EmbeddedWorldSnapshot {
             if(p.a()!=null)adj.computeIfAbsent(p.a().pos(),k->new ArrayList<>()).add(p);
             if(p.b()!=null&&(p.a()==null||p.b().pos()!=p.a().pos()))adj.computeIfAbsent(p.b().pos(),k->new ArrayList<>()).add(p);
         }
+        var earth=new ArrayList<Long>();var meshes=new ArrayList<NativeEarthTopology.Mesh>();var meshPositions=new HashMap<UUID,Long>();
+        for(var e:catalog){
+            if(NativeEarthTopology.participates(e.type(),e.state()))earth.add(e.pos());
+            if(e.type().equals("grid:MESH")){meshes.add(NativeEarthTopology.mesh(e.token(),e.pos(),e.state()));meshPositions.put(e.token(),e.pos());}
+        }
+        var meshAdj=new HashMap<Long,List<Long>>();
+        for(var link:NativeEarthTopology.contacts(meshes)){
+            long a=meshPositions.get(link.a().device()),b=meshPositions.get(link.b().device());
+            meshAdj.computeIfAbsent(a,k->new ArrayList<>()).add(b);meshAdj.computeIfAbsent(b,k->new ArrayList<>()).add(a);
+        }
+        boolean earthVisited=false;
         var queue=new ArrayDeque<Long>();var ids=new LinkedHashMap<Long,UUID>();var links=new LinkedHashMap<UUID,Part>();
         var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
         queue.add(seed);
@@ -66,6 +77,8 @@ final class EmbeddedWorldSnapshot {
             if(e==null||!e.verified())throw new IllegalArgumentException("missing/unverified or unsupported equipment at "+net.minecraft.core.BlockPos.of(pos));
             if(ids.size()>=MAX_DEVICES)throw new IllegalArgumentException("component exceeds "+MAX_DEVICES+" devices");
             ids.put(pos,e.token());ds.add(new EmbeddedPermanentGrid.Device(e.token(),pos,e.type(),e.state()));
+            if(!earthVisited&&NativeEarthTopology.participates(e.type(),e.state())){earthVisited=true;queue.addAll(earth);}
+            queue.addAll(meshAdj.getOrDefault(pos,List.of()));
             for(var p:adj.getOrDefault(pos,List.of())){
                 if(!p.supported()||p.a()==null||p.b()==null||p.id()==null)
                     throw new IllegalArgumentException("unsupported cable or endpoint at "+net.minecraft.core.BlockPos.of(pos));
@@ -76,7 +89,7 @@ final class EmbeddedWorldSnapshot {
                 if(!ids.containsKey(p.b().pos()))queue.add(p.b().pos());
             }
         }
-        if(links.isEmpty())throw new IllegalArgumentException("no saved physical cable connected to selected equipment");
+        if(links.isEmpty()&&ids.size()<2)throw new IllegalArgumentException("no saved physical cable or mesh/earth-connected equipment");
         var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
         for(var p:links.values())cs.add(new EmbeddedPermanentGrid.Cable(p.id(),
             new EmbeddedPermanentGrid.Terminal(ids.get(p.a().pos()),p.a().terminal()),

@@ -42,6 +42,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
         final Map<Terminal,IElectricNode> nodes=new HashMap<>();
         final Map<UUID,ElectricWire> branches=new HashMap<>();
+        List<NativeEarthTopology.Contact> meshContacts=List.of();
         boolean sampled;
         void close(){network.cleanup();}
     }
@@ -265,6 +266,21 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(!c.a().device().equals(c.b().device()))adjacency.get(c.b().device()).add(c.id());
             var a=find(parent,c.a().device());var b=find(parent,c.b().device());if(!a.equals(b))parent.put(b,a);
         }
+        // The return path is through finite electrode/source resistances to
+        // the common earth reference. Group potential earth participants even
+        // when a rod currently has no soil contact, so soil changes need no rebuild.
+        UUID earthAnchor=null;var meshes=new ArrayList<NativeEarthTopology.Mesh>();
+        for(var d:ds.values()){
+            if(NativeEarthTopology.participates(d.type(),d.state())){
+                if(earthAnchor==null)earthAnchor=d.id();
+                else parent.put(find(parent,d.id()),find(parent,earthAnchor));
+            }
+            if(d.type().equals("grid:MESH"))meshes.add(NativeEarthTopology.mesh(d.id(),d.position(),d.state()));
+        }
+        var contacts=NativeEarthTopology.contacts(meshes);
+        for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
+        var contactsByRoot=new HashMap<UUID,List<NativeEarthTopology.Contact>>();
+        for(var link:contacts)contactsByRoot.computeIfAbsent(find(parent,link.a().device()),k->new ArrayList<>()).add(link);
         var groups=new LinkedHashMap<UUID,LinkedHashMap<UUID,Device>>();
         for(var d:ds.values())groups.computeIfAbsent(find(parent,d.id()),k->new LinkedHashMap<>()).put(d.id(),d);
         var lines=new HashMap<UUID,LinkedHashMap<UUID,Cable>>();
@@ -275,12 +291,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var entry:groups.entrySet()){
                 var specs=entry.getValue();var links=lines.getOrDefault(entry.getKey(),new LinkedHashMap<>());
                 var first=specs.keySet().iterator().next();var prior=byDevice.get(first);
+                var meshLinks=List.copyOf(contactsByRoot.getOrDefault(entry.getKey(),List.of()));
                 Island island;
-                if(prior!=null&&prior.specs.equals(specs)&&prior.cables.equals(links)){
+                if(prior!=null&&prior.specs.equals(specs)&&prior.cables.equals(links)&&prior.meshContacts.equals(meshLinks)){
                     island=prior; // Preserve exact model and solver identity for unaffected islands.
                 }else{
                     island=new Island();created.add(island);
-                    island.specs.putAll(specs);island.cables.putAll(links);
+                    island.specs.putAll(specs);island.cables.putAll(links);island.meshContacts=meshLinks;
                     for(var d:specs.values()){
                         int count=EmbeddedPersistentGridDevice.terminals(d.type());
                         for(int i=0;i<count;i++){
@@ -300,6 +317,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         var w=new ElectricWire(c.resistance(),island.nodes.get(c.a()),island.nodes.get(c.b()));
                         island.network.addWire(w);island.branches.put(c.id(),w);
                     }
+                    for(var link:meshLinks)island.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,island.nodes.get(link.a()),island.nodes.get(link.b())));
                     island.network.setDirty();
                 }
                 next.add(island);for(var id:specs.keySet())index.put(id,island);
@@ -356,6 +374,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    void updateGround(UUID id,GroundElectrodeState sample){
+        editable();Objects.requireNonNull(sample);
+        if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice electrode)||electrode.kind!=GridKind.GROUND)
+            throw new IllegalArgumentException("not a ground electrode");
+        electrode.electrode=sample;invalidateSamples(id);
+    }
+    int meshContactCount(){check();return islands.stream().mapToInt(i->i.meshContacts.size()).sum();}
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         editable();
         if(!(model(id) instanceof EmbeddedPersistentGridDevice.Source source))
