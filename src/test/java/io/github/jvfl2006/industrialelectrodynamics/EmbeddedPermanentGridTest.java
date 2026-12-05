@@ -106,4 +106,26 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void batchTopologyEditsAreAtomic(){
+        try(var g=new EmbeddedPermanentGrid()){
+            pair(g);
+            g.tick(0,8);
+            var before=g.save();
+            assertThrows(IllegalArgumentException.class,()->g.editTopology(
+                List.of(),List.of(id(11)),List.of(resistor(3,30)),
+                List.of(cable(13,3,0,99,0,1))));
+            assertEquals(before,g.save());
+            g.editTopology(List.of(),List.of(),List.of(resistor(3,30)),
+                List.of(cable(13,1,0,3,0,1),cable(14,1,1,3,1,1)));
+            assertEquals(3,g.status().devices());
+            assertEquals(4,g.status().cables());
+            assertEquals(1,g.status().islands());
+            assertEquals(id(3),g.deviceAt(new BlockPos(0,64,30).asLong()).orElseThrow());
+            assertEquals(2,g.incidentCables(id(3)).size());
+            g.editTopology(List.of(id(3)),List.of(),List.of(),List.of());
+            assertEquals(2,g.status().devices());
+            assertEquals(2,g.status().cables());
+            assertTrue(g.deviceAt(new BlockPos(0,64,30).asLong()).isEmpty());
+        }
+    }
 }
