@@ -97,6 +97,18 @@ public final class NativeAuthoritySmokeFixture {
                     require(grid.cableSpec(oldId).isEmpty(),"removed native cable still in graph");
                     require(NativeAuthorityRuntime.installNativeCable(l,replacement),"native installation transaction failed");
                     require(grid.status().cables()==2&&l.getEntity(replacement.id()) instanceof NativeHangingCableEntity newCable&&newCable.attached(),"replacement graph/view mismatch");
+                    source.configure(new SourceSettings(true,36,0,0,0,.25,100));
+                    source.setEnabled(false);
+                    var sourceId=grid.deviceAt(a.asLong()).orElseThrow();
+                    require(!grid.observeSource(sourceId).snapshot().orElseThrow().enabled(),"native source disable failed");
+                    source.setEnabled(true);
+                    var reading=grid.observeSource(sourceId).snapshot().orElseThrow();
+                    require(reading.enabled()&&reading.dcVolts()==36,"native source setting lost on enable");
+                    ((LabDeviceEntity)l.getBlockEntity(b)).configure(0,20);
+                    var resistorId=grid.deviceAt(b.asLong()).orElseThrow();
+                    require(grid.deviceState(resistorId).getCompound("IEDDevice").getDouble("resistance")==20,"native resistor control failed");
+                    require(source.sourceModel().solvedSamples()==frozenSamples,"legacy source advanced during native control");
+                    LogUtils.getLogger().info("IED_NATIVE_CONTROL_PASS: source configure, disable, enable and resistor control through loaded block entities");
                     replacedCable=true;
                     LogUtils.getLogger().info("IED_NATIVE_INSTALL_PASS: native graph/entity replacement without legacy placement");
                 }
@@ -121,10 +133,12 @@ public final class NativeAuthoritySmokeFixture {
         for(var id:grid.physicalCableIds())if(!(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached()))return;
         for(var d:grid.deviceSpecs())if(d.type().equals("source")){
             var source=grid.observeSource(d.id()).snapshot().orElseThrow();require(source.deliveredJoules()>0,"native restart lost energy");
+            require(source.enabled()&&source.dcVolts()==36,"native restart lost source settings");
             if(l.hasChunkAt(BlockPos.of(d.position()))&&l.getBlockEntity(BlockPos.of(d.position())) instanceof ProgrammableSourceEntity legacy){
                 var model=legacy.sourceModelIfPresent();require(model==null||model.solvedSamples()==0,"legacy source solved after restart");
             }
         }
+        for(var d:grid.deviceSpecs())if(d.type().equals("RESISTOR_BENCH"))require(grid.deviceState(d.id()).getCompound("IEDDevice").getDouble("resistance")==20,"native restart lost resistor settings");
         LogUtils.getLogger().info("IED_AUTHORITY_RESTART_PASS: native cable leases restored; generation="+data.generation()+" restoredTicks="+data.restoredTicks()+" total="+data.totalTicks());
         phase=7;l.getDataStorage().save();l.getServer().halt(false);
     }

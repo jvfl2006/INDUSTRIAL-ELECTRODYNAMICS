@@ -190,6 +190,35 @@ public final class NativeAuthorityRuntime {
         previous.clear();previous.addAll(next);
     }
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
+    private static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
+        check(level);
+        var data=committed.get(level);
+        if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable");
+        var pos=view.getBlockPos();
+        if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view)throw new IllegalStateException("stale native device view");
+        var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
+        var spec=data.grid().deviceSpecs().stream().filter(d->d.id().equals(id)).findFirst().orElseThrow();
+        if(!PersistentGridRuntime.matchesView(view,id,spec.type()))throw new IllegalStateException("native device identity mismatch");
+        return spec;
+    }
+    static boolean configureSource(ServerLevel level,ProgrammableSourceEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
+        if(!suppressed(level))return false;
+        var spec=controlTarget(level,view);
+        if(!spec.type().equals("source"))throw new IllegalStateException("not a native source");
+        committed.get(level).configureSource(spec.id(),settings);return true;
+    }
+    static io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings sourceSettings(ServerLevel level,ProgrammableSourceEntity view){
+        if(!suppressed(level))return null;
+        var spec=controlTarget(level,view);
+        var s=committed.get(level).grid().observeSource(spec.id()).snapshot().orElseThrow();
+        return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
+    }
+    static boolean configureResistor(ServerLevel level,LabDeviceEntity view,double resistance){
+        if(!suppressed(level))return false;
+        var spec=controlTarget(level,view);
+        if(!LabKind.valueOf(spec.type()).resistive())throw new IllegalStateException("native control not implemented for "+spec.type());
+        committed.get(level).configureResistor(spec.id(),resistance);return true;
+    }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);

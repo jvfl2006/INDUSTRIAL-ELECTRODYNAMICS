@@ -169,6 +169,11 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     private LabKind kind(){return ((LabDeviceBlock)getBlockState().getBlock()).kind;}
     private Settings settings(){if(kind().resistive())return new Settings(0,resistorModel().baseOhms());var s=config;return s!=null?s:new Settings(kind().defaultValue,kind().defaultResistance);}
     public void configure(double value,double resistance){
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.suppressed(l)){
+            if(!kind().resistive())throw new IllegalStateException("native passive control not implemented");
+            if(NativeAuthorityRuntime.configureResistor(l,this,resistance))return;
+            throw new IllegalStateException("native control unavailable");
+        }
         if(kind().resistive()){
             resistorModel().configure(resistance);snapshot=null;setChanged();return;
         }

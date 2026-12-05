@@ -23,7 +23,10 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
     private volatile boolean earthReference = true;
     private volatile double earthQuality;
     boolean physicallyGrounded(){return earthReference&&earthQuality>0;}
-    public void earthReference(boolean value){earthReference=value;setChanged();}
+    public void earthReference(boolean value){
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.suppressed(l))throw new IllegalStateException("native earth-reference control not implemented");
+        earthReference=value;setChanged();
+    }
     private java.util.UUID gridToken;
     java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
     private boolean savedTrip;
@@ -43,10 +46,14 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
     @Override public boolean isNoisy() { return false; }
 
     public void configure(SourceSettings value) {
+        if(level instanceof net.minecraft.server.level.ServerLevel l&&NativeAuthorityRuntime.configureSource(l,this,value))return;
         sourceModel().configure(value);
         setChanged();
     }
-    public void setEnabled(boolean enabled) { configure(sourceModel().settings().withEnabled(enabled)); }
+    public void setEnabled(boolean enabled) {
+        var nativeSettings=level instanceof net.minecraft.server.level.ServerLevel l?NativeAuthorityRuntime.sourceSettings(l,this):null;
+        configure((nativeSettings!=null?nativeSettings:sourceModel().settings()).withEnabled(enabled));
+    }
 
     @Override public void electricalTick() {
         if(level instanceof net.minecraft.server.level.ServerLevel l)earthQuality=EarthNetwork.at(l,worldPosition.below());

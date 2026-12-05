@@ -58,6 +58,16 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
+    void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        data.configureSource(id,settings);checkpointMutation();
+        if(!healthy())throw new IllegalStateException(failure);
+    }
+    void configureResistor(UUID id,double resistance){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        data.configureResistor(id,resistance);checkpointMutation();
+        if(!healthy())throw new IllegalStateException(failure);
+    }
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
