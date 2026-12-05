@@ -17,6 +17,11 @@ public final class BatteryCaseBlock extends LabDeviceBlock {
  static final BooleanProperty SEALED=BooleanProperty.create("sealed"), REVERSED=BooleanProperty.create("reversed");
  public BatteryCaseBlock(BlockBehaviour.Properties p,LabKind k){super(p,k);registerDefaultState(defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,false).setValue(SEALED,false).setValue(REVERSED,false));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(LargeEquipmentAssembly.LARGE,SEALED,REVERSED);}
+ @Override public BlockPos nativeTerminalCell(BlockPos master,BlockState s,int i){
+  var layout=LargeEquipmentAssembly.layout(s);if(layout==null)return master;
+  int cell=layout.portCell(i);if(cell<0)throw new IllegalArgumentException("terminal outside equipment footprint");
+  return layout.cell(master,s.getValue(HORIZONTAL_FACING),cell);
+ }
  @Override public IedTerminalBox nativeTerminal(BlockState s,int i){var k=LargeEquipmentAssembly.layout(s);return k==null?super.nativeTerminal(s,i):k.batteryTerminal(i,s.getValue(HORIZONTAL_FACING),s.getValue(REVERSED));}
  @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){var k=LargeEquipmentAssembly.layout(s);return k==null?super.getShape(s,l,p,c):k.shape(0,s.getValue(HORIZONTAL_FACING));}
  @Override public BlockState getStateForPlacement(BlockPlaceContext c){return LargeEquipmentAssembly.placement(c,super.getStateForPlacement(c),LargeEquipmentLayout.of(kind.id));}

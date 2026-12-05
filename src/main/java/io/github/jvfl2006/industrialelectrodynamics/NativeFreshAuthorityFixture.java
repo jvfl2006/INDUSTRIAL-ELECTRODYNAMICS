@@ -17,6 +17,7 @@ public final class NativeFreshAuthorityFixture {
     private static int age,phase;
     private static BlockPos a,b,large,remoteMaster,remoteSection;
     private static UUID remoteDevice;
+    private static int remoteTerminal;
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> FIXTURE_TICKET=
         net.minecraft.server.level.TicketType.create("ied_native_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
@@ -120,6 +121,20 @@ public final class NativeFreshAuthorityFixture {
                 remoteDevice=grid.deviceAt(remoteMaster.asLong()).orElseThrow();
                 require(grid.status().devices()==3&&grid.status().residentViews()==3,"remote master not admitted");
                 require(PersistentGridFootprint.read(grid.deviceState(remoteDevice)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"remote footprint incomplete");
+                var remoteState=level.getBlockState(remoteSection);var provider=(IedTerminalProvider)remoteState.getBlock();
+                remoteTerminal=-1;for(int i=0;i<provider.terminalCount();i++)if(provider.nativeTerminal(remoteState,i)!=null){remoteTerminal=i;break;}
+                require(remoteTerminal>=0,"remote physical terminal absent");
+                require(NativeTerminalResolver.resolve(level,new CableSavedState.Endpoint(remoteMaster,remoteTerminal)).anchor().equals(remoteSection),"remote physical anchor mismatch");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);
+                phase=7;return;
+            }
+            if(phase==7){
+                if(level.hasChunkAt(remoteSection))return;
+                require(level.hasChunkAt(remoteMaster)&&grid.deviceSpec(remoteDevice).isPresent(),"remote section unload changed owner");
+                try{NativeCablePlacement.select(level,new CableSavedState.Endpoint(remoteMaster,remoteTerminal));throw new IllegalStateException("accepted unloaded physical terminal");}
+                catch(IllegalArgumentException expected){}
+                require(!level.hasChunkAt(remoteSection),"terminal resolution force-loaded section");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);level.getChunk(remoteSection);
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
                 phase=5;return;
             }

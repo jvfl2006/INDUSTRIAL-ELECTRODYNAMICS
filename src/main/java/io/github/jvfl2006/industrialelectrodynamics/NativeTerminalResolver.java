@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
  * chunk loading; verify the resident master and its checkpoint footprint. */
 final class NativeTerminalResolver {
     record Resolved(EmbeddedPermanentGrid.Device device,CableSavedState.Endpoint endpoint,
-                    IedTerminalBox terminal,Vec3 point){}
+                    IedTerminalBox terminal,Vec3 point,BlockPos anchor){}
     private NativeTerminalResolver(){}
     static Resolved resolve(ServerLevel level,CableSavedState.Endpoint requested){
         var pos=requested.pos();var data=NativeAuthorityRuntime.durable(level);
@@ -32,9 +32,19 @@ final class NativeTerminalResolver {
         if(!(masterState.getBlock() instanceof IedTerminalProvider owner))throw new IllegalArgumentException("native master terminal provider missing");
         var canonical=owner.nativeTerminal(masterState,index);
         if(canonical==null)throw new IllegalArgumentException("canonical terminal geometry missing");
+        var anchor=owner.nativeTerminalCell(master,masterState,index);
+        if(!level.hasChunkAt(anchor))throw new IllegalArgumentException("physical terminal cell unloaded");
+        var anchorState=level.getBlockState(anchor);
+        if(!footprint.matchesCell(anchor.asLong(),anchorState)||!(anchorState.getBlock() instanceof IedTerminalProvider anchorProvider))
+            throw new IllegalArgumentException("physical terminal cell absent");
+        var anchorTerminal=anchorProvider.nativeTerminal(anchorState,index);
+        if(anchorTerminal==null||!anchorProvider.nativeMaster(anchor,anchorState).equals(master))
+            throw new IllegalArgumentException("physical terminal does not belong to device");
         Vec3 point=local.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());
         Vec3 expected=canonical.getOrigin().add(master.getX(),master.getY(),master.getZ());
-        if(point.distanceToSqr(expected)>1e-12)throw new IllegalArgumentException("section/master terminal geometry disagrees");
-        return new Resolved(spec,new CableSavedState.Endpoint(master,index),local,expected);
+        Vec3 actual=anchorTerminal.getOrigin().add(anchor.getX(),anchor.getY(),anchor.getZ());
+        if(point.distanceToSqr(expected)>1e-12||actual.distanceToSqr(expected)>1e-12)
+            throw new IllegalArgumentException("section/master terminal geometry disagrees");
+        return new Resolved(spec,new CableSavedState.Endpoint(master,index),local,expected,anchor);
     }
 }

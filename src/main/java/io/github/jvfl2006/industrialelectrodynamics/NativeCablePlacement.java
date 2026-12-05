@@ -25,10 +25,10 @@ final class NativeCablePlacement {
             return new Selection(dim,t.getUUID("Generation"),t.getUUID("Device"),CableSavedState.Endpoint.read(t.getCompound("Endpoint")));
         }
     }
-    private record Resolved(Selection selection,Vec3 point){}
+    private record Resolved(Selection selection,Vec3 point,BlockPos anchor){}
     private static Resolved resolve(ServerLevel level,CableSavedState.Endpoint endpoint){
         var terminal=NativeTerminalResolver.resolve(level,endpoint);
-        return new Resolved(new Selection(level.dimension().location(),NativeAuthorityRuntime.durable(level).generation(),terminal.device().id(),terminal.endpoint()),terminal.point());
+        return new Resolved(new Selection(level.dimension().location(),NativeAuthorityRuntime.durable(level).generation(),terminal.device().id(),terminal.endpoint()),terminal.point(),terminal.anchor());
     }
     static Selection select(ServerLevel level,CableSavedState.Endpoint endpoint){return resolve(level,endpoint).selection();}
     static NativeCableViewState prepare(ServerLevel level,Selection a,Selection b,NativeCableMaterial material,int color){
@@ -46,14 +46,16 @@ final class NativeCablePlacement {
         int index=block.nativeTerminalIndexAt(state,ctx.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
         if(index<0)return InteractionResult.FAIL;
         try{
-            var to=select(level,new CableSavedState.Endpoint(pos,index));
-            if(!level.mayInteract(player,to.endpoint().pos()))return InteractionResult.FAIL;
+            var destination=resolve(level,new CableSavedState.Endpoint(pos,index));var to=destination.selection();
+            if(!level.mayInteract(player,to.endpoint().pos())||!level.mayInteract(player,destination.anchor()))return InteractionResult.FAIL;
             var pending=stack.getTagElement(KEY);
             if(pending==null){
                 stack.removeTagKey("Connection");stack.getOrCreateTag().put(KEY,to.write());return InteractionResult.SUCCESS;
             }
             var from=Selection.read(pending);
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
+            var origin=resolve(level,from.endpoint());
+            if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor()))return InteractionResult.FAIL;
             var fromState=level.getBlockState(from.endpoint().pos());
             if(!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
             int color=-1;
