@@ -97,7 +97,7 @@ public final class EmbeddedWorldBridge {
         check(level);
         // Explicit migration rehearsal. Preserve the live graph and any prior
         // checkpoint if construction or restoration fails.
-        try(var next=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.embeddedWorldEntries(level),savedParts(level))){
+        try(var next=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),savedParts(level))){
             var saved=next.grid().save();
             try(var restored=EmbeddedGridSavedData.load(saved)){
                 if(restored.quarantined())throw new IllegalStateException(restored.error());

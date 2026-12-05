@@ -100,6 +100,31 @@ public final class PersistentGridRuntime {
         entries.sort(java.util.Comparator.comparingLong(EmbeddedWorldSnapshot.Entry::pos));
         return List.copyOf(entries);
     }
+    /** Fresh migration input, not the potentially one-second-old diagnostic catalogue.
+     * A missing or mismatched resident view is a blocker, not a stale fallback. */
+    static List<EmbeddedWorldSnapshot.Entry> migrationEntries(ServerLevel level){
+        if(!ENABLED||!level.getServer().isSameThread())throw new IllegalStateException("catalogue unavailable");
+        var d=DIMENSIONS.get(level);
+        if(d==null||d.data.quarantined()||d.records.size()!=d.data.snapshot().entries().size())
+            throw new IllegalStateException("catalogue incomplete or quarantined");
+        var entries=new ArrayList<EmbeddedWorldSnapshot.Entry>();
+        for(var r:d.records.values()){
+            CompoundTag state;
+            if(r.lease!=null){
+                if(!level.hasChunkAt(r.pos())||!(level.getBlockEntity(r.pos()) instanceof IedElectricBlockEntity view)
+                    ||!r.type.equals(type(view))||!r.token.equals(token(view)))
+                    throw new IllegalStateException("resident identity mismatch at "+r.pos());
+                state=capture(view,r.state);
+            }else state=r.device==null?r.state.copy():r.device.snapshot();
+            // Footprint and invalidation metadata are retained by the existing snapshot models.
+            var footprint=PersistentGridFootprint.read(state);
+            boolean verified=state.getBoolean("IEDFootprintVerified")&&!state.getBoolean("IEDStructureInvalidated")
+                &&footprint.master()==r.id.position()&&footprint.verify(level)!=PersistentGridFootprint.Status.BROKEN;
+            entries.add(new EmbeddedWorldSnapshot.Entry(r.token,r.id.position(),r.type,state,verified,r.lease!=null));
+        }
+        entries.sort(java.util.Comparator.comparingLong(EmbeddedWorldSnapshot.Entry::pos));
+        return List.copyOf(entries);
+    }
     static List<WorldTopologySavedData.Device> topologyDevices(ServerLevel level){
         if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");
         var d=DIMENSIONS.get(level);
