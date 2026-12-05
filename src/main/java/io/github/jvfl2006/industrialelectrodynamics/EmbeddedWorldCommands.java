@@ -19,7 +19,16 @@ final class EmbeddedWorldCommands {
     }
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("world").requires(s->s.hasPermission(2))
-            .then(Commands.literal("preflight").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.preflight(c.getSource().getLevel()))))
+            .then(Commands.literal("preflight").executes(c->{
+                var source=c.getSource();
+                try{
+                    var result=EmbeddedWorldBridge.preflight(source.getLevel());
+                    if(result.problems()>0){source.sendFailure(Component.literal(result.summary()));return 0;}
+                    source.sendSuccess(()->Component.literal(result.summary()),false);return 1;
+                }catch(RuntimeException|LinkageError ex){
+                    source.sendFailure(Component.literal("IED topology preflight failed: "+ex.getMessage()));return 0;
+                }
+            }))
             .then(Commands.literal("capture").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.capture(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
             .then(Commands.literal("run").then(Commands.argument("ticks",IntegerArgumentType.integer(1,200)).executes(c->
