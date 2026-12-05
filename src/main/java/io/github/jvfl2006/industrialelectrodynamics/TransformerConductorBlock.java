@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.ElectricBlock;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 import org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection;
 
 /** A single pole through a transformer wall or a rigid conductor segment. */
@@ -38,9 +37,9 @@ public final class TransformerConductorBlock extends ElectricBlock implements IB
  double conductorResistance(){return bushing?.0004:.00015;}
  void initializeTerminals(){
    setTerminalCollection(BlockStateTerminalCollection.builder(this)
-    .forAllStates(s->{Direction axis=s.getValue(FACING);return new TerminalBoundingBox[]{
+    .forAllStates(s->{Direction axis=s.getValue(FACING);return LegacyTerminalAdapter.wrap(new IedTerminalBox[]{
        PortGeometry.terminal(bushing?"INNER / WINDING":"A",0xd29851,INNER,axis,0),
-       PortGeometry.terminal(bushing?"OUTER / LINE":"B",0xd8bd79,OUTER,axis,0)};})
+       PortGeometry.terminal(bushing?"OUTER / LINE":"B",0xd8bd79,OUTER,axis,0)});})
     .withShapeMapper(s->{Direction axis=s.getValue(FACING);var ends=Shapes.or(PortGeometry.shape(INNER,axis,0),PortGeometry.shape(OUTER,axis,0));
        return bushing?Shapes.or(ends,PortGeometry.shape(FLANGE,axis,0),PortGeometry.shape(INSULATOR,axis,0)):Shapes.or(ends,PortGeometry.shape(BAR,axis,0));}).build());
  }
