@@ -36,12 +36,12 @@ public final class LabRegistry {
     }
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> DEVICE_ENTITY = ENTITIES.register("laboratory_device",
             () -> BlockEntityType.Builder.of(LabDeviceViewFactory::entity, DEVICES.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
-    public static final RegistryObject<TransformerBlock> TRANSFORMER = BLOCKS.register("transformer_compact",
-            () -> new TransformerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(), false));
-    public static final RegistryObject<TransformerBlock> CONTROLLER = BLOCKS.register("transformer_controller",
-            () -> new TransformerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true));
-    public static final RegistryObject<BlockEntityType<TransformerEntity>> TRANSFORMER_ENTITY = ENTITIES.register("transformer",
-            () -> BlockEntityType.Builder.of(TransformerEntity::new, TRANSFORMER.get(), CONTROLLER.get()).build(null));
+    public static final RegistryObject<IedDeviceBlock> TRANSFORMER = BLOCKS.register("transformer_compact",
+            () -> TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), false));
+    public static final RegistryObject<IedDeviceBlock> CONTROLLER = BLOCKS.register("transformer_controller",
+            () -> TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_ENTITY = ENTITIES.register("transformer",
+            () -> BlockEntityType.Builder.of(TransformerViewFactory::entity, TRANSFORMER.get(), CONTROLLER.get()).build(null));
     public static final java.util.Map<String,RegistryObject<Block>> PARTS = new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Item>> INDUSTRIAL_ITEMS = new java.util.LinkedHashMap<>();
     static {

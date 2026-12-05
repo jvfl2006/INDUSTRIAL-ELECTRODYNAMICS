@@ -586,6 +586,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     static boolean supportsFamilyPanel(String type){
         return type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
+    void updateTransformerStructure(UUID id,NativeTransformerStructure.Layout layout){
+        editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("transformer:modular"))throw new IllegalArgumentException("not a modular transformer");
+        var root=deviceState(id);var n=root.getCompound("IEDTransformer");var previous=PersistentGridFootprint.read(root);
+        if(layout==null&&!n.getBoolean("formed"))return;
+        if(layout!=null&&(!incidentCables(id).isEmpty()||n.getBoolean("formed")))throw new IllegalArgumentException("Disconnect before forming a different core");
+        if(layout!=null&&layout.footprint().master()!=spec.position())throw new IllegalArgumentException("transformer footprint identity");
+        var oldDesign=EmbeddedPersistentGridDevice.transformerDesign(root,true);
+        if(oldDesign!=null){var history=n.getCompound("dynamics");double loss=.5*(oldDesign.primaryLeakage()*Math.pow(history.getDouble("pI"),2)+oldDesign.secondaryLeakage()*Math.pow(history.getDouble("sI"),2)+oldDesign.magnetizing()*Math.pow(history.getDouble("mI"),2));if(!Double.isFinite(loss))throw new IllegalStateException("invalid core energy");n.putDouble("structureLossJ",n.getDouble("structureLossJ")+loss);}
+        n.put("dynamics",new CompoundTag());n.putBoolean("formed",layout!=null);
+        var fp=layout==null?previous.masterOnly():layout.footprint();root.put("IEDFootprint",fp.write());
+        if(layout==null){for(var key:List.of("w","h","pc","sc","IEDFootprint"))n.remove(key);}
+        else {n.putInt("w",layout.width());n.putInt("h",layout.height());n.putInt("pc",layout.primary());n.putInt("sc",layout.secondary());n.put("IEDFootprint",fp.write());}
+        var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
+    }
     void configureFamily(UUID id,CompoundTag config){
         editable();Objects.requireNonNull(config);
         var spec=devices.get(id);

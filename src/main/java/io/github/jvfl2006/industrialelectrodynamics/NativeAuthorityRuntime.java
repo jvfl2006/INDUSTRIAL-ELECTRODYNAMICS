@@ -146,7 +146,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void requireEligibleView(ServerLevel level,IedDeviceBlockEntity view){
         var type=view.nativeDeviceType();
-        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("transformer:modular")&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
+        if(type==null||!(eligible(type)||NativePreviewPolicy.fresh(level)&&(type.startsWith("grid:")||EmbeddedPermanentGrid.batteryType(type)||EmbeddedPermanentGrid.supportsFamilyPanel(type)&&!type.equals("tesla")))||view.isRemoved()||NativeLoadedWorld.entity(level,view.getBlockPos())!=view)
             throw new IllegalStateException("unsupported native placement");
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view,CompoundTag state){
@@ -345,6 +345,11 @@ public final class NativeAuthorityRuntime {
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
+            if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
+                var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
+                if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();}
+                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()&&level.getGameTime()%10==0){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}
+            }
             var fp=PersistentGridFootprint.read(d.state());
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());

@@ -61,7 +61,7 @@ public final class NativeFreshAuthorityFixture {
                     var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var id=grid.deviceAt(pos.asLong()).orElseThrow();var config=NativePanelDispatch.read(level,view);
                     String key,section;double value;
                     if(pos.equals(chargerPos)){require(view instanceof NativeLeadChargerEntity&&level.getBlockState(pos).getBlock() instanceof NativeLeadChargerBlock,"charger still uses legacy inheritance");key="amps";section="IEDLeadCharger";value=15;}
-                    else if(pos.equals(transformerPos)){key="p";section="IEDTransformer";value=150;}
+                    else if(pos.equals(transformerPos)){require(view instanceof NativeTransformerEntity,"transformer still uses legacy inheritance");key="p";section="IEDTransformer";value=150;}
                     else if(pos.equals(phasePos)){require(view instanceof NativeCabinetEntity,"phase legacy view");key="volts";section="IEDPhase";value=36;}
                     else if(pos.equals(converterPos)){require(view instanceof NativeCabinetEntity,"inverter legacy view");key="volts";section="IEDConverter";value=48;}
                     else {require(view instanceof NativeCabinetEntity,"protection legacy view");key="amps";section="IEDProtection";value=20;}

@@ -49,6 +49,7 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
     }
     void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){grid().configureBattery(id,config,creative,operator);setDirty();}
     void batteryStock(UUID id,int[] stock,boolean depositing){grid().batteryStock(id,stock,depositing);setDirty();}
+    void updateTransformerStructure(UUID id,NativeTransformerStructure.Layout layout){grid().updateTransformerStructure(id,layout);setDirty();}
     void configureFamily(UUID id,CompoundTag config){grid().configureFamily(id,config);setDirty();}
     void commandTesla(UUID id,boolean enable){grid().commandTesla(id,enable);setDirty();}
     void linkPilot(UUID id,UUID target){grid().linkPilot(id,target);setDirty();}

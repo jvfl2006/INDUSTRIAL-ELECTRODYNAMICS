@@ -38,6 +38,9 @@ for before, after in [["RegistryObject<PhaseBlock>> PHASE","RegistryObject<IedDe
 for before, after in [["RegistryObject<GridBlock>> GRID","RegistryObject<IedDeviceBlock>> GRID"],["new GridBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)","GridViewFactory.block(BlockBehaviour.Properties.of().strength(4).noOcclusion(),k)"],["RegistryObject<BlockEntityType<GridEntity>> GRID_ENTITY","RegistryObject<BlockEntityType<IedDeviceBlockEntity>> GRID_ENTITY"],["BlockEntityType.Builder.of(GridEntity::new,GRID.values()","BlockEntityType.Builder.of(GridViewFactory::entity,GRID.values()"]]:
     assert expected.count(before) == 1, before
     expected = expected.replace(before, after)
+for before, after in [["RegistryObject<TransformerBlock> TRANSFORMER","RegistryObject<IedDeviceBlock> TRANSFORMER"],["RegistryObject<TransformerBlock> CONTROLLER","RegistryObject<IedDeviceBlock> CONTROLLER"],["new TransformerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(), false)","TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), false)"],["new TransformerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true)","TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true)"],["RegistryObject<BlockEntityType<TransformerEntity>> TRANSFORMER_ENTITY","RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_ENTITY"],["BlockEntityType.Builder.of(TransformerEntity::new, TRANSFORMER.get()","BlockEntityType.Builder.of(TransformerViewFactory::entity, TRANSFORMER.get()"]]:
+    assert expected.count(before) == 1, before
+    expected = expected.replace(before, after)
 assert (ROOT / registry_path).read_text() == expected, "unapproved LabRegistry delta"
 print("129.3 structural parity: tracked assets/data unchanged; only exact approved registry factory substitutions.")
 with zipfile.ZipFile(args.jar) as jar:

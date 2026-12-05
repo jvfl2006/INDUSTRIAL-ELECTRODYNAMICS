@@ -75,8 +75,8 @@ abstract class EmbeddedPersistentGridDevice {
             {model.read(saved.getCompound("IEDTransformer").getCompound("dynamics"));}
             CompoundTag apiPanel(){return DeviceObservationMapper.transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);}
             CompoundTag livePanel(boolean wired){
-                var t=apiPanel();var n=saved.getCompound("IEDTransformer");t.putBoolean("wired",wired);t.putString("diagnosis","FORMED");
-                t.putInt("p",n.getInt("p"));t.putInt("s",n.getInt("s"));t.putDouble("area",design.area());
+                var t=apiPanel();var n=saved.getCompound("IEDTransformer");t.putBoolean("wired",wired);t.putString("diagnosis",design==null?"No closed magnetic path":"FORMED");
+                t.putInt("p",n.getInt("p"));t.putInt("s",n.getInt("s"));if(design!=null)t.putDouble("area",design.area());t.putDouble("structureLossJ",n.getDouble("structureLossJ"));
                 if(modular){t.putInt("width",n.getInt("w"));t.putInt("height",n.getInt("h"));t.putInt("pc",n.getInt("pc"));t.putInt("sc",n.getInt("sc"));}return t;
             }
             void build(EmbeddedCircuitAccess b){model.build(b,design,!modular);}
@@ -118,11 +118,11 @@ abstract class EmbeddedPersistentGridDevice {
         };
         throw new IllegalArgumentException("unsupported detached device "+type);
     }
-    private static TransformerDesign transformerDesign(CompoundTag state,boolean modular){
+    static TransformerDesign transformerDesign(CompoundTag state,boolean modular){
         var n=state.getCompound("IEDTransformer");int p=n.getInt("p"),s=n.getInt("s");
         if(p<10||s<10||p>(modular?200:800)||s>(modular?200:800))throw new IllegalArgumentException("transformer turns");
         if(!modular)return TransformerDesign.compact(p,s);
-        if(!n.getBoolean("formed"))throw new IllegalArgumentException("unformed transformer");
+        if(!n.getBoolean("formed"))return null;
         int w=n.getInt("w"),h=n.getInt("h"),pc=n.getInt("pc"),sc=n.getInt("sc");
         if(w<3||w>32||h<3||h>32||pc<1||sc<1||pc+sc>2*(h-2))throw new IllegalArgumentException("invalid core");
         return TransformerDesign.modular(pc*p,sc*s,2*(w+h)-4);

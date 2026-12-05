@@ -36,8 +36,8 @@ public final class IndustrialElectrodynamics {
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             SourceBlockGeometry.initialize(LabRegistry.SOURCE.get());LeadChargerGeometry.initialize(LabRegistry.LEAD_CHARGER.get());LabRegistry.TESLA.get().initializeTerminals();
             LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
-            LabRegistry.TRANSFORMER.get().initializeTerminals();
-            LabRegistry.CONTROLLER.get().initializeTerminals();
+            TransformerGeometry.initialize(LabRegistry.TRANSFORMER.get());
+            TransformerGeometry.initialize(LabRegistry.CONTROLLER.get());
             LabRegistry.GRID.forEach((k,b)->GridGeometry.initialize(b.get(),k));
             LabRegistry.LINKED_PRIMARY.get().initializeTerminals();LabRegistry.LINKED_SECONDARY.get().initializeTerminals();LabRegistry.SUPERVISOR.get().initializeTerminals();LabRegistry.PHASE.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.CONVERTERS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.PROTECTIONS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));
             ((TransformerConductorBlock)LabRegistry.PARTS.get("module_bushing").get()).initializeTerminals();
