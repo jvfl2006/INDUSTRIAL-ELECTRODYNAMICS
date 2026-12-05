@@ -32,7 +32,7 @@ public final class GridBlock extends IedHorizontalElectricBlock implements IBE<G
      var compact=Shapes.or(box(0,0,0,16,2,16),box(4,2,4,12,6,12),box(0,6,6,16,8,10));
      if(kind.junction())compact=Shapes.or(compact,box(6,6,0,10,8,16),box(0,6,6,4,10,10),box(12,6,6,16,10,10),box(6,6,0,10,10,4),box(6,6,12,10,10,16));
      else compact=Shapes.or(compact,box(1,6,6,5,10,10),box(11,6,6,15,10,10));
-     setTerminalCollection(LegacyTerminalAdapter.horizontal(this,t,compact));
+     setTerminalCollection(horizontalNorthTerminals(this,t,compact));
      return;
    }
    if(kind.terminals==1)t=new IedTerminalBox[]{terminal("EARTH",6,12,6,10,16,10,0x94b486)};
@@ -44,7 +44,7 @@ public final class GridBlock extends IedHorizontalElectricBlock implements IBE<G
    else if(kind.junction())shape=Shapes.or(shape,box(0,11,6,4,15,10),box(12,11,6,16,15,10),box(6,11,0,10,15,4),box(6,11,12,10,15,16));
    else if(kind.terminals==4)shape=Shapes.or(shape,box(2,12,2,6,16,6),box(10,12,2,14,16,6),box(2,12,10,6,16,14),box(10,12,10,14,16,14));
    else shape=Shapes.or(shape,box(1,12,6,5,16,10),box(11,12,6,15,16,10));
-   setTerminalCollection(LegacyTerminalAdapter.horizontal(this,t,shape));
+   setTerminalCollection(horizontalNorthTerminals(this,t,shape));
  }
  private static IedTerminalBox terminal(String name,int x,int y,int z,int X,int Y,int Z,int color){return new IedTerminalBox(Component.literal(name),x,y,z,X,Y,Z).withColor(color);}
  int terminalTowards(BlockState s,Direction dir){

@@ -33,8 +33,8 @@ public final class PhaseBlock extends IedHorizontalElectricBlock implements IBE<
         }
         var legacyShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
         var largeShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
-        setTerminalCollection(org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection.builder(this)
-            .forAllStatesExcept(state->LegacyTerminalAdapter.each(state.getValue(CabinetAssembly.LARGE)?large:t,terminal->switch(state.getValue(HORIZONTAL_FACING)){
+        setTerminalCollection(IedTerminalCollection.builder(this)
+            .forAllStatesExcept(state->IedTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:t,terminal->switch(state.getValue(HORIZONTAL_FACING)){
                 case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();
             }),GridBlock.MOTION)
             .withShapeMapper(state->(state.getValue(CabinetAssembly.LARGE)?largeShape:legacyShape).get(state.getValue(HORIZONTAL_FACING))).build());

@@ -42,7 +42,7 @@ final class ConverterBlock extends IedHorizontalElectricBlock implements IBE<Con
         t[kind.ac]=new IedTerminalBox(Component.literal("DC +"),3,2,0,7,6,3).withColor(0xc54e43);
         t[kind.ac+1]=new IedTerminalBox(Component.literal("DC -"),9,2,0,13,6,3).withColor(0x567eaf);
         shape=Shapes.or(shape,box(3,2,0,7,6,3),box(9,2,0,13,6,3));
-        setTerminalCollection(LegacyTerminalAdapter.horizontal(this,t,shape));
+        setTerminalCollection(horizontalNorthTerminals(this,t,shape));
     }
     static BlockPos cell(BlockPos base,Direction front,int width,int i){
         return base.relative(front.getClockWise(),i%width).above(i/width);

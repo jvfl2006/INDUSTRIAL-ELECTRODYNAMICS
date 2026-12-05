@@ -20,7 +20,7 @@ public final class TransformerBlock extends IedHorizontalElectricBlock implement
         var p2=new IedTerminalBox(Component.literal("P2"),2,11,10,6,16,14).withColor(0xffb87343);
         var s1=new IedTerminalBox(Component.literal("S1 / dot"),10,11,2,14,16,6).withColor(0xffddb15e);
         var s2=new IedTerminalBox(Component.literal("S2"),10,11,10,14,16,14).withColor(0xffddb15e);
-        setTerminalCollection(LegacyTerminalAdapter.horizontal(this,new IedTerminalBox[]{p1,p2,s1,s2},Shapes.or(box(0,0,0,16,11,16),box(2,11,2,6,16,6),box(2,11,10,6,16,14),box(10,11,2,14,16,6),box(10,11,10,14,16,14))));
+        setTerminalCollection(horizontalNorthTerminals(this,new IedTerminalBox[]{p1,p2,s1,s2},Shapes.or(box(0,0,0,16,11,16),box(2,11,2,6,16,6),box(2,11,10,6,16,14),box(10,11,2,14,16,6),box(10,11,10,14,16,14))));
     }
     @Override public Class<TransformerEntity> getBlockEntityClass(){return TransformerEntity.class;}
     @Override public BlockEntityType<? extends TransformerEntity> getBlockEntityType(){return LabRegistry.TRANSFORMER_ENTITY.get();}

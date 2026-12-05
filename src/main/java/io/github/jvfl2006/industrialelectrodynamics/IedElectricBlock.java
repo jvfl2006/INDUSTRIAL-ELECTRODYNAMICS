@@ -46,7 +46,6 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 public abstract class IedElectricBlock extends Block implements IElectric {
     private IedTerminalCollection terminals = null;
-    private org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection transitionalTerminals;
     private ImmutableMap<BlockState, VoxelShape> outlines = null;
 
     public IedElectricBlock(Properties settings) {
@@ -59,10 +58,6 @@ public abstract class IedElectricBlock extends Block implements IElectric {
         PGAdvancementBehaviour.setPlacedBy(level, pos, placer);
     }
 
-    protected void setTerminalCollection(org.patryk3211.powergrid.electricity.base.terminals.BlockStateTerminalCollection terminals){
-        this.transitionalTerminals=terminals;
-        var mapper=terminals.shapeMapper();if(mapper!=null)outlines=getShapeForEachState(mapper);
-    }
     protected void setTerminalCollection(IedTerminalCollection terminals) {
         this.terminals = terminals;
         var mapper = terminals.shapeMapper();
@@ -86,14 +81,14 @@ public abstract class IedElectricBlock extends Block implements IElectric {
     public ITerminalPlacement terminal(BlockState state, int index) {
         if(terminals != null)
             return LegacyTerminalAdapter.single(terminals.get(state, index));
-        return transitionalTerminals==null?null:transitionalTerminals.get(state,index);
+        return null;
     }
 
     @Override
     public int terminalCount() {
         if(terminals != null)
             return terminals.count();
-        return transitionalTerminals==null?0:transitionalTerminals.count();
+        return 0;
     }
 
     @Override

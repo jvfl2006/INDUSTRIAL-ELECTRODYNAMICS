@@ -22,7 +22,7 @@ public final class ProgrammableSourceBlock extends IedHorizontalElectricBlock im
     public void initializeTerminals() {
         var positive = new IedTerminalBox(Component.literal("+ / A"), 10, 12, 6, 14, 16, 10).withColor(0xff4444);
         var negative = new IedTerminalBox(Component.literal("- / B"), 2, 12, 6, 6, 16, 10).withColor(0x4444ff);
-        setTerminalCollection(LegacyTerminalAdapter.horizontal(this, new IedTerminalBox[]{positive, negative},
+        setTerminalCollection(horizontalNorthTerminals(this, new IedTerminalBox[]{positive, negative},
                 Shapes.or(box(1, 0, 1, 15, 12, 15), box(10, 12, 6, 14, 16, 10), box(2, 12, 6, 6, 16, 10))));
     }
 
