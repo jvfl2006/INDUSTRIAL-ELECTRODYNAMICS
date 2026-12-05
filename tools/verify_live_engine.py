@@ -3,8 +3,8 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit')
-modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime')
+modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
     git('diff','--exit-code',base,'HEAD','--','solver-lab','build.gradle','gradle')
@@ -17,7 +17,7 @@ if len(sys.argv)==1:
     assert 'System.getProperty("ied.embeddedLiveJava", "true")' in (root/src/'EmbeddedLiveMna.java').read_text()
     for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
     assert old==new
-    print('Original equipment, textures, PG world topology and solver source unchanged; embedded adapter, meters and detached topology lifecycle changes are scoped.')
+    print('Original equipment, textures and solver source unchanged; scoped IED lifecycle and PG event adapter changes verified.')
 else:
     with zipfile.ZipFile(sys.argv[1]) as z:
         for n in added:assert pkg+n+'.class' in z.namelist(),n
@@ -25,4 +25,5 @@ else:
         assert pkg+'EmbeddedGridSavedData$ViewLease.class' in z.namelist()
         mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']
         for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):assert n in mixins
-        print('Live Java adapter, mixin registrations and passive meter packaged.')
+        assert pkg+'WorldTopologySavedData$Graph.class' in z.namelist()
+        print('Live Java adapter, mixin registrations, passive meter and persistent world topology packaged.')
