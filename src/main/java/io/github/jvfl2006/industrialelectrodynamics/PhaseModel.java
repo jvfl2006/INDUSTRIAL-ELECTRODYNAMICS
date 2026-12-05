@@ -61,23 +61,24 @@ final class PhaseModel{
       if(t.getBoolean("reset")){tripped=false;tripCause="";tripValue=tripLimit=0;requested=false;missingWindows=0;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
    }
  }
- void buildCircuit(CircuitBuilder b){
+ void buildCircuit(CircuitBuilder b){buildCircuit(new PowerGridCircuitAccess(b));}
+    void buildCircuit(io.github.jvfl2006.industrialelectrodynamics.api.CircuitConstruction<org.patryk3211.powergrid.electricity.sim.node.IElectricNode,org.patryk3211.powergrid.electricity.sim.AbstractElectricWire,org.patryk3211.powergrid.electricity.sim.node.INode> b){
    if(!pendingRestore)pending=dynamics();var k=kind();b.setTerminalCount(k.count);
    if(k.board()){for(int j=0;j<3;j++)b.connect((float)WindingConnections.LINK_R,b.terminalNode(j+(k==PhaseKind.DELTA?3:4)),b.terminalNode(WindingConnections.destination(k==PhaseKind.DELTA,j)));return;}
    readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
    inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};diagnostics=new ThreePhaseDiagnostics();diagnostic=null;inputNeutral=b.terminalNode(3);missingWindows=0;sourceBranches=null;lineBranches=null;breakerBranches=null;inputCaps=null;neutralBranch=null;
-   if(k==PhaseKind.SOURCE){sourceBranches=new SourcePhase[3];for(int j=0;j<3;j++){sourceBranches[j]=new SourcePhase(j,b.terminalNode(j),b.terminalNode(3));b.add(sourceBranches[j]);}restoreDynamics();return;}
+   if(k==PhaseKind.SOURCE){sourceBranches=new SourcePhase[3];for(int j=0;j<3;j++){sourceBranches[j]=new SourcePhase(j,b.terminalNode(j),b.terminalNode(3));b.addComponent(sourceBranches[j]);}restoreDynamics();return;}
    var n1=b.terminalNode(3);var n2=b.terminalNode(7);
    var l=cfg().line;
-   neutralBranch=new NeutralBranch(k==PhaseKind.LINE?l.resistance():.0005,n1,n2);b.add(neutralBranch);
+   neutralBranch=new NeutralBranch(k==PhaseKind.LINE?l.resistance():.0005,n1,n2);b.addWire(neutralBranch);
    if(k==PhaseKind.LINE){lineBranches=new LineSeries[3];inputCaps=new TrapezoidalReactiveWire[3];outputCaps=new TrapezoidalReactiveWire[3];}else breakerBranches=new BreakerPhase[3];
    for(int j=0;j<3;j++){
      var a=b.terminalNode(j);var z=b.terminalNode(j+4);
      if(k==PhaseKind.LINE){
-       lineBranches[j]=new LineSeries(j,l,a,z,n1);b.add(lineBranches[j]);
-       inputCaps[j]=new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,a,n1);b.add(inputCaps[j]);
-       outputCaps[j]=new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,z,n2);b.add(outputCaps[j]);
-     }else {breakerBranches[j]=new BreakerPhase(j,a,z,n1);b.add(breakerBranches[j]);}
+       lineBranches[j]=new LineSeries(j,l,a,z,n1);b.addWire(lineBranches[j]);
+       inputCaps[j]=new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,a,n1);b.addWire(inputCaps[j]);
+       outputCaps[j]=new TrapezoidalReactiveWire(Kind.CAPACITOR,l.endCapacitance(),.001,State.ZERO,z,n2);b.addWire(outputCaps[j]);
+     }else {breakerBranches[j]=new BreakerPhase(j,a,z,n1);b.addWire(breakerBranches[j]);}
    }
    restoreDynamics();
  }
