@@ -203,16 +203,25 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
         if(!kind().resistive()||!(level instanceof ServerLevel server)){PersistentGridRuntime.checkpointLoaded(this);return;}
         var model=resistorModel();model.endTick(server.getGameTime());
         var state=model.heat();
-        var bs=getBlockState();boolean hot=state.celsius()>=525;
-        if(bs.getValue(ResistorBlock.HOT)!=hot||bs.getValue(ResistorBlock.FAILED)!=state.failed()){
-            server.setBlock(worldPosition,bs.setValue(ResistorBlock.HOT,hot).setValue(ResistorBlock.FAILED,state.failed()),3);setChanged();
+        applyResistorVisual(server,state.celsius(),state.failed());
+        PersistentGridRuntime.checkpointLoaded(this);
+    }
+    @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
+        super.nativeVisualTick(server,state);
+        if(kind().resistive()){
+            var n=state.getCompound("IEDDevice");applyResistorVisual(server,n.getDouble("temperature"),n.getBoolean("failed"));
         }
-        if(++resistorTicks%10==0&&state.celsius()>kind().resistor.failureC()*.8){
+    }
+    private void applyResistorVisual(ServerLevel server,double temperature,boolean failed){
+        var bs=getBlockState();boolean hot=temperature>=525;
+        if(bs.getValue(ResistorBlock.HOT)!=hot||bs.getValue(ResistorBlock.FAILED)!=failed){
+            server.setBlock(worldPosition,bs.setValue(ResistorBlock.HOT,hot).setValue(ResistorBlock.FAILED,failed),3);setChanged();
+        }
+        if(++resistorTicks%10==0&&temperature>kind().resistor.failureC()*.8){
             var layout=LargeEquipmentAssembly.layout(bs);var c=layout==null?worldPosition.getCenter():layout.world(worldPosition,bs.getValue(ResistorBlock.HORIZONTAL_FACING),new net.minecraft.world.phys.Vec3(layout.width*8,layout.height*16-2,layout.depth*8));
             server.sendParticles(ParticleTypes.SMOKE,c.x,c.y,c.z,3,.15,.15,.15,.015);
         }
         if(resistorTicks%20==0)setChanged();
-        PersistentGridRuntime.checkpointLoaded(this);
     }
     @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){
         var bs=getBlockState();var l=LargeEquipmentAssembly.layout(bs);
@@ -274,7 +283,7 @@ public final class LabDeviceEntity extends IedElectricBlockEntity implements Bat
     @Override protected synchronized void write(CompoundTag t,boolean clientPacket){
         super.write(t,clientPacket);
         if(!clientPacket)t.putUUID("IEDGridToken",persistentGridToken());
-        writeDeviceState(t);
+        if(!writeNativeProjection(t,kind().battery()?"IEDBattery":"IEDDevice"))writeDeviceState(t);
     }
     synchronized void writeDeviceState(CompoundTag t){
         if(kind().battery()){

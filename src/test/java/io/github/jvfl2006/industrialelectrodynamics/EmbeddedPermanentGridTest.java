@@ -184,6 +184,20 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void verifiedNativeProjectionIsDefensiveAndRejectsStaleViews(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.initializeEmpty(id(100),0);var device=source(1,0);authority.createDevice(device);
+            var projected=authority.projectDevice(device.position(),id(1),"source").orElseThrow();
+            projected.getCompound("IEDSource").putDouble("DC",999);
+            assertEquals(240,authority.projectDevice(device.position(),id(1),"source").orElseThrow().getCompound("IEDSource").getDouble("DC"));
+            assertThrows(IllegalStateException.class,()->authority.projectDevice(device.position(),id(2),"source"));
+            authority.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,36,0,0,0,.25,100));
+            assertEquals(36,authority.projectDevice(device.position(),id(1),"source").orElseThrow().getCompound("IEDSource").getDouble("DC"));
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertEquals(36,restored.projectDevice(device.position(),id(1),"source").orElseThrow().getCompound("IEDSource").getDouble("DC"));
+            }
+        }
+    }
     @Test void freshAuthorityOwnsEmptyGraphAndCanAdmitFirstDevice(){
         try(var authority=new NativeAuthoritySavedData()){
             authority.initializeEmpty(id(100),0);

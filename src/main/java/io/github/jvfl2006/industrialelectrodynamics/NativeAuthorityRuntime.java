@@ -264,9 +264,24 @@ public final class NativeAuthorityRuntime {
         // Missing chunks detach views; they do not remove devices or cables.
         data.deviceViews().reconcile(resident);
     }
+    static Optional<CompoundTag> projectedState(ServerLevel level,IedDeviceBlockEntity view){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.owns())return Optional.empty();
+        var type=view.nativeDeviceType();if(type==null)return Optional.empty();
+        return data.projectDevice(view.getBlockPos().asLong(),view.nativeDeviceToken(),type);
+    }
+    private static void publishResidentState(ServerLevel level,NativeAuthoritySavedData data){
+        for(var binding:data.deviceViews().residentViews()){
+            var view=binding.identity();var pos=view.getBlockPos();
+            if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view||view.isRemoved())continue;
+            var spec=data.grid().deviceSpec(binding.device()).orElseThrow();
+            if(!view.matchesNativeIdentity(spec.id(),spec.type()))throw new IllegalStateException("native visual identity changed");
+            view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
+        }
+    }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating()))publishNativeGeometry(level,data);}
+        try{verifyCommitted(level,data);if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){publishNativeGeometry(level,data);publishResidentState(level,data);}}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)

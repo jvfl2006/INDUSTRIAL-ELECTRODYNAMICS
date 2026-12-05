@@ -43,6 +43,7 @@ final class NativeDeviceViewOwner<V> implements AutoCloseable {
         if(!matches(position,device,identity))return false;
         var current=bindings.remove(position);return data.detachView(current.lease());
     }
+    List<View<V>> residentViews(){if(closed)return List.of();return bindings.values().stream().map(Binding::view).toList();}
     private static boolean same(View<?> a,View<?> b){return a.device().equals(b.device())&&a.identity()==b.identity();}
     boolean matches(long position,UUID device,V identity){
         var b=bindings.get(position);

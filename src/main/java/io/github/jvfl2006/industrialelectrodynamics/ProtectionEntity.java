@@ -26,7 +26,7 @@ public final class ProtectionEntity extends IedElectricBlockEntity{
     void readProtectionState(CompoundTag t){model().readState(t);}
     void writeProtectionState(CompoundTag t){model().writeState(t);}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");readProtectionState(t);}
-    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());writeProtectionState(t);}
+    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());if(!writeNativeProjection(t,"IEDProtection"))writeProtectionState(t);}
     synchronized CompoundTag apiPanel(){return model==null?null:panelData();}
     public CompoundTag panelData(){return model().panelData();}
 }

@@ -136,7 +136,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
   TeslaGridModel.restore(control(),inputModel(),n);inputModel().rejectPending();
  }
  @Override protected void write(CompoundTag t,boolean client){
-  super.write(t,client);if(!client)t.putUUID("IEDGridToken",persistentGridToken());writeTeslaState(t);
+  super.write(t,client);if(!client)t.putUUID("IEDGridToken",persistentGridToken());if(!writeNativeProjection(t,"IEDTesla"))writeTeslaState(t);
  }
  void writeTeslaState(CompoundTag t){
   var c=control();var n=new CompoundTag();n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);

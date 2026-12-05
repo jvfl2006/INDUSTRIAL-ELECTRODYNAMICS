@@ -114,6 +114,8 @@ public final class NativeAuthoritySmokeFixture {
                     var resistorId=grid.deviceAt(b.asLong()).orElseThrow();
                     require(grid.deviceState(resistorId).getCompound("IEDDevice").getDouble("resistance")==20,"native resistor control failed");
                     require(source.panelData().getDouble("volts")==36,"loaded source panel read stale legacy values");
+                    require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==36,"source NBT projection stale");
+                    require(((LabDeviceEntity)l.getBlockEntity(b)).saveWithoutMetadata().getCompound("IEDDevice").getDouble("resistance")==20,"resistor NBT projection stale");
                     require(((LabDeviceEntity)l.getBlockEntity(b)).panelData().getDouble("resistance")==20,"loaded resistor panel read stale legacy values");
                     require(source.sourceModel().solvedSamples()==frozenSamples,"legacy source advanced during native control");
                     var temporary=b.offset(0,0,2);require(l.getBlockState(temporary).isAir(),"lifecycle fixture occupied");

@@ -325,7 +325,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    if(instrumentMagnetizing!=null&&n.contains("magV")&&n.contains("magI"))instrumentMagnetizing.restoreHistory(new State(n.getDouble("magV"),n.getDouble("magI")));
  }
  @Override protected void write(CompoundTag t,boolean client){
-   super.write(t,client);if(!client)t.putUUID("IEDGridToken",persistentGridToken());writeGridState(t);
+   super.write(t,client);if(!client)t.putUUID("IEDGridToken",persistentGridToken());if(!writeNativeProjection(t,"IEDGrid"))writeGridState(t);
  }
  void writeGridState(CompoundTag t){
    var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("insulationWear",insulationWear);n.putDouble("fuseHeat",fuseHeat);n.putDouble("loss",totalLoss);

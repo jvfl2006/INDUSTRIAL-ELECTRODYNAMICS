@@ -36,6 +36,21 @@ public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
             NativeAuthorityRuntime.detachResident(server,this);
         super.remove();
     }
+    /** Block/chunk/client NBT is a projection of the last verified native
+     * checkpoint, not a second source of electrical truth. */
+    protected final boolean writeNativeProjection(CompoundTag tag,String key){
+        if(!(level instanceof net.minecraft.server.level.ServerLevel server)||!NativeAuthorityRuntime.durableOwns(server))return false;
+        var state=NativeAuthorityRuntime.projectedState(server,this);
+        if(state.isEmpty())return false; // Not admitted yet; preserve the original local save.
+        if(!state.get().contains(key,10))throw new IllegalStateException("missing native device state: "+key);
+        tag.put(key,state.get().getCompound(key).copy());return true;
+    }
+    /** A view-only callback after the single native solve; never tick a legacy model. */
+    void nativeVisualTick(net.minecraft.server.level.ServerLevel server,CompoundTag state){
+        if(Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)==0){
+            setChanged();var block=getBlockState();server.sendBlockUpdated(worldPosition,block,block,2);
+        }
+    }
     public void setUnsaved(){
         if(level!=null&&!level.isClientSide)level.blockEntityChanged(worldPosition);
     }

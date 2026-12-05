@@ -52,6 +52,7 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.deviceAt(large.asLong()).isEmpty()&&grid.status().devices()==2,"multiblock removal left graph device");
                 var source=(ProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));
                 ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
+                require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==24,"fresh source projection stale");
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
                 for(int i=0;i<2;i++){
                     var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));

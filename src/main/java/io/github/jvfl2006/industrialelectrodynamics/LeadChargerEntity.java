@@ -22,7 +22,7 @@ public final class LeadChargerEntity extends IedElectricBlockEntity {
         if(!client&&t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);writeChargerState(t);
+        super.write(t,client);if(!writeNativeProjection(t,"IEDLeadCharger"))writeChargerState(t);
         if(!client)t.putUUID("IEDGridToken",persistentGridToken());
     }
     CompoundTag panelData(){return model.panelData();}

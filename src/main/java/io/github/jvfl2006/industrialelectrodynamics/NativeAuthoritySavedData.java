@@ -15,6 +15,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private EmbeddedGridSavedData data;
     private UUID generation;
     private CompoundTag initial,lastGood,rejected;
+    private record Projection(UUID device,String kind,CompoundTag state){}
+    private java.util.Map<Long,Projection> projections=java.util.Map.of();
     private String failure="";
     private boolean unreadable;
     private NativeCableViewOwner cableOwner;
@@ -46,6 +48,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             try(var original=EmbeddedGridSavedData.load(result.initial)){if(original.quarantined())throw new IllegalArgumentException("invalid cutover snapshot");}
             result.data=EmbeddedGridSavedData.load(result.lastGood);
             if(result.data.quarantined())throw new IllegalArgumentException(result.data.error());
+            result.publishCheckpoint(result.lastGood);
             if(tag.contains("RetiredCables")){
                 if(!tag.contains("RetiredCables",9))throw new IllegalArgumentException("invalid retired cable list");
                 var retired=tag.getList("RetiredCables",11);
@@ -68,6 +71,21 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     long restoredTicks(){return restoredTicks;}
     CompoundTag initial(){return initial==null?null:initial.copy();}
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
+    private void publishCheckpoint(CompoundTag checkpoint){
+        var next=new java.util.HashMap<Long,Projection>();
+        for(var element:checkpoint.getList("Devices",10)){
+            var d=(CompoundTag)element;
+            if(next.put(d.getLong("Pos"),new Projection(d.getUUID("Id"),d.getString("Type"),d.getCompound("State")))!=null)
+                throw new IllegalArgumentException("duplicate projected device position");
+        }
+        projections=java.util.Map.copyOf(next);lastGood=checkpoint;
+    }
+    java.util.Optional<CompoundTag> projectDevice(long position,UUID device,String kind){
+        var projection=projections.get(position);
+        if(projection==null)return java.util.Optional.empty();
+        if(!projection.device().equals(device)||!projection.kind().equals(kind))throw new IllegalStateException("stale native device projection");
+        return java.util.Optional.of(projection.state().copy());
+    }
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
     NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
@@ -95,7 +113,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             plan.apply(d);retiredCables.addAll(plan.ids());
         });
     }
-    private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
+    private void checkpointMutation(){if(healthy())try{publishCheckpoint(data.save(new CompoundTag()));setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
     void commit(CompoundTag candidate,UUID id,long currentTick){commitValidated(candidate,id,currentTick,false);}
@@ -111,7 +129,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             var state=next.grid().status();
             if(fresh?(state.devices()!=0||state.cables()!=0):(state.devices()==0||state.cables()==0))throw new IllegalArgumentException("invalid initial native authority topology");
         }catch(RuntimeException ex){next.close();throw ex;}
-        data=next;generation=id;initial=candidate.copy();lastGood=candidate.copy();serverTick=currentTick;setDirty();
+        data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;setDirty();
     }
     boolean advance(long tick,int substeps,boolean heat){
         if(!owns())return false;
@@ -123,7 +141,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             data.grid().tick(tick,substeps,heat);
             if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge");
             var next=data.save(new CompoundTag());long count=Math.incrementExact(totalTicks);
-            lastGood=next;totalTicks=count;setDirty();return true;
+            publishCheckpoint(next);totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
     }
     void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}

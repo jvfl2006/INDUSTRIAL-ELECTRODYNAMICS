@@ -104,7 +104,7 @@ public final class ProgrammableSourceEntity extends IedElectricBlockEntity {
     @Override protected void write(CompoundTag tag, boolean clientPacket) {
         super.write(tag, clientPacket);
         if(!clientPacket)tag.putUUID("IEDGridToken",persistentGridToken());
-        writeSourceState(tag);
+        if(!writeNativeProjection(tag,"IEDSource"))writeSourceState(tag);
     }
     void writeSourceState(CompoundTag tag){
         var snapshot = sourceModel().snapshot();

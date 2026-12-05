@@ -121,7 +121,7 @@ public final class TransformerEntity extends IedElectricBlockEntity {
         }
     }
     @Override protected void write(CompoundTag t,boolean client){
-        super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());writeTransformerState(t);
+        super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());if(!writeNativeProjection(t,"IEDTransformer"))writeTransformerState(t);
     }
     void writeTransformerState(CompoundTag t){var tag=new CompoundTag();tag.putInt("p",primarySetting());tag.putInt("s",secondarySetting());Layout f=formed!=null?formed:savedLayout;
         if(f!=null){tag.putInt("w",f.width);tag.putInt("h",f.height);tag.putInt("pc",f.primary);tag.putInt("sc",f.secondary);}
