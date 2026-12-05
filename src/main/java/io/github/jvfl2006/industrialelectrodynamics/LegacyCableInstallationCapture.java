@@ -11,7 +11,7 @@ import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
  * Unknown/routed cables are not guessed from wire length or resistance. */
 public final class LegacyCableInstallationCapture {
     public static net.minecraft.nbt.CompoundTag capture(TransmissionLinePart part){
-        if(!(part.owner instanceof WireEntity h)||IndustrialCableRuntime.profile(h)==null||
+        if(!(part.owner instanceof WireEntity h)||IndustrialCableRuntime.captureProfile(h)==null||
             !(h.getEndpoint1() instanceof BlockWireEndpoint a)||!(h.getEndpoint2() instanceof BlockWireEndpoint b)||
             !(h instanceof CableThermalView view))return null;
         net.minecraft.world.phys.Vec3 pa,pb;

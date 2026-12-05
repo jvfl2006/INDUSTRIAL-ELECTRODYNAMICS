@@ -21,7 +21,7 @@ import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
 public final class IndustrialCableRuntime {
     private static final Map<ServerLevel,Map<Integer,BaseWireEntity>> LOADED=new WeakHashMap<>();
     @SubscribeEvent public static void join(EntityJoinLevelEvent ev){
-        if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof BaseWireEntity w&&profile(w)!=null)
+        if(ev.getLevel() instanceof ServerLevel l&&ev.getEntity() instanceof BaseWireEntity w&&captureProfile(w)!=null)
             LOADED.computeIfAbsent(l,k->new HashMap<>()).put(w.getId(),w);
     }
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent ev){
@@ -65,6 +65,14 @@ public final class IndustrialCableRuntime {
     private IndustrialCableRuntime(){}
     public static CableProfile profile(BaseWireEntity cable){
         return cable.getItem() instanceof IndustrialCableItem item?item.profile:null;
+    }
+    /** Read old IED variants without enabling industrial resistance overrides. */
+    public static CableProfile captureProfile(BaseWireEntity cable){
+        var p=profile(cable);if(p!=null)return p;
+        if(cable.getItem()==null)return null;
+        var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(cable.getItem());
+        for(var legacy:CableProfile.values())if(legacy.legacy()&&id.getNamespace().equals("industrialelectrodynamics")&&id.getPath().equals(legacy.id))return legacy;
+        return null;
     }
     public static double length(BaseWireEntity cable,CableProfile profile){
         if(cable instanceof HangingWireEntity h){

@@ -19,7 +19,7 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
     @Unique private static final String IED_THERMAL="IEDDetachedThermal";
     @Unique private TransmissionLinePart ied$self(){return (TransmissionLinePart)(Object)this;}
     @Unique private void ied$capture(){
-        if(owner!=null&&IndustrialCableRuntime.profile(owner)!=null&&owner instanceof CableThermalView v)
+        if(owner!=null&&IndustrialCableRuntime.captureProfile(owner)!=null&&owner instanceof CableThermalView v)
             ied$state=v.ied$captureThermal();
         if(owner!=null){var installation=LegacyCableInstallationCapture.capture(ied$self());if(installation!=null)ied$installationState=installation;}
     }
@@ -40,7 +40,7 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
         var n=new CompoundTag();n.putInt("Schema",1);n.putString("Profile",s.profile().name());
         n.putDouble("Length",s.length());n.putDouble("Temperature",s.temperature());n.putDouble("Capacity",s.capacity());
         n.putDouble("Cooling",s.cooling());n.putDouble("Ambient",s.ambient());n.putDouble("Threshold",s.threshold());
-        n.putInt("Ticks",s.overheatTicks());n.putInt("Limit",s.limit());n.putBoolean("Insulation",s.insulationFailed());n.putBoolean("Conductor",s.conductorFailed());
+        n.putInt("Ticks",s.overheatTicks());n.putInt("Limit",s.limit());n.putBoolean("Insulation",s.insulationFailed());n.putBoolean("Conductor",s.conductorFailed());if(s.paidItems()>0)n.putInt("PaidItems",s.paidItems());
         ci.getReturnValue().put(IED_THERMAL,n);
     }
     @Inject(method="uniquePart(Lnet/minecraft/nbt/CompoundTag;Lorg/patryk3211/powergrid/electricity/WorldNetworks;)Lorg/patryk3211/powergrid/electricity/sim/special/TransmissionLinePart;",at=@At("RETURN"),remap=false)
@@ -56,12 +56,12 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
         try{
             if(n.getInt("Schema")!=1)throw new IllegalArgumentException("schema");
             for(var k:new String[]{"Length","Temperature","Capacity","Cooling","Ambient","Threshold","Ticks","Limit"})if(!n.contains(k,99))throw new IllegalArgumentException(k);
-            self.ied$state=new RemoteCableThermal.State(CableProfile.valueOf(n.getString("Profile")),n.getDouble("Length"),n.getDouble("Temperature"),n.getDouble("Capacity"),n.getDouble("Cooling"),n.getDouble("Ambient"),n.getDouble("Threshold"),n.getInt("Ticks"),n.getInt("Limit"),n.getBoolean("Insulation"),n.getBoolean("Conductor"));
+            self.ied$state=new RemoteCableThermal.State(CableProfile.valueOf(n.getString("Profile")),n.getDouble("Length"),n.getDouble("Temperature"),n.getDouble("Capacity"),n.getDouble("Cooling"),n.getDouble("Ambient"),n.getDouble("Threshold"),n.getInt("Ticks"),n.getInt("Limit"),n.getBoolean("Insulation"),n.getBoolean("Conductor"),n.getInt("PaidItems"));
         }catch(IllegalArgumentException invalid){/* Unknown metadata remains non-simulated; do not invent a thermal profile. */}
     }
     @Override public RemoteCableThermal.State ied$apiThermal(){return ied$state;}
     @Override public void ied$thermalTick(boolean enabled){
-        if(owner!=null||ied$state==null)return;
+        if(owner!=null||ied$state==null||ied$state.profile().legacy())return;
         var part=ied$self();var line=part.getLine();
         double i=part.isConverged()?part.current():0;
         var next=RemoteCableThermal.advance(ied$state,i,.05,enabled);ied$state=next;

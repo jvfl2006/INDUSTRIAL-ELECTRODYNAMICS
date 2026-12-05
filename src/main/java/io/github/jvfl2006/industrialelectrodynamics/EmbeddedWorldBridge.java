@@ -55,7 +55,7 @@ public final class EmbeddedWorldBridge {
     static PhysicalCableSnapshot physicalSnapshot(TransmissionLinePart p,UUID id){
         io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal=null;
         if(p.owner!=null){
-            if(IndustrialCableRuntime.profile(p.owner)!=null&&p.owner instanceof CableThermalView v)thermal=v.ied$captureThermal();
+            if(IndustrialCableRuntime.captureProfile(p.owner)!=null&&p.owner instanceof CableThermalView v)thermal=v.ied$captureThermal();
         }else if(p instanceof PersistentCablePart v)thermal=v.ied$apiThermal();
         if(thermal==null||!Double.isFinite(p.getResistance())||p.getResistance()<=0)return null;
         var visual=p instanceof io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualPart v?v.ied$visualSnapshot():null;
@@ -67,7 +67,7 @@ public final class EmbeddedWorldBridge {
         boolean supported=false;
         io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal=null;
         if(p.owner!=null){
-            supported=IndustrialCableRuntime.profile(p.owner)!=null
+            supported=IndustrialCableRuntime.captureProfile(p.owner)!=null
                 && !p.owner.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED);
             if(supported&&p.owner instanceof CableThermalView view)thermal=view.ied$captureThermal();
         }else if(p instanceof PersistentCablePart view){

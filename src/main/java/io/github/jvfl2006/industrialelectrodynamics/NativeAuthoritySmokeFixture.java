@@ -50,7 +50,7 @@ public final class NativeAuthoritySmokeFixture {
                 for(int i=0;i<2;i++){
                     var from=new BlockWireEndpoint(a,i);var to=new BlockWireEndpoint(b,i);
                     require(from.isValid(l)&&to.isValid(l),"fixture terminals not initialized");
-                    var item=LabRegistry.GRID_ITEMS.get("ied_copper_16_insulated").get();
+                    var item=LabRegistry.GRID_ITEMS.get(i==0?"ied_copper_16_insulated":"insulated_control_cable").get();
                     if(i==0){
                         var cable=IedHangingCableEntity.create(l,from,to,new ItemStack(item,2));
                         require(l.tryAddFreshEntityWithPassengers(cable),"fixture cable spawn");
@@ -117,6 +117,7 @@ public final class NativeAuthoritySmokeFixture {
                     var grid=data.grid();
                     var route=grid.cableView(routedId).orElseThrow();
                     require(route.visual().route().equals(routedPath),"legacy routed path not retained");
+                    require(route.physical().thermal().profile().legacy()&&route.physical().thermal().paidItems()==route.installation().count(),"legacy item paid resistance not preserved");
                     require(Math.abs(route.physical().thermal().length()-java.util.stream.IntStream.range(1,routedPath.size()).mapToDouble(i->routedPath.get(i).distanceTo(routedPath.get(i-1))).sum())<1e-6,"routed length changed");
                     LogUtils.getLogger().info("IED_NATIVE_ROUTED_MIGRATION_PASS: original routed UUID and exact path retained");
                     var oldId=grid.physicalCableIds().stream().filter(id->!id.equals(routedId)).findFirst().orElseThrow();

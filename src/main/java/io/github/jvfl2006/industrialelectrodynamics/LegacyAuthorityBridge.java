@@ -167,9 +167,9 @@ public final class LegacyAuthorityBridge {
                 throw new IllegalStateException("unsupported legacy cable view "+id);
             var install=view.installation();
             var x=new CableSavedState.Endpoint(a.getPos(),a.getTerminal());var y=new CableSavedState.Endpoint(b.getPos(),b.getTerminal());
-            var material=IndustrialCableRuntime.profile(old);
+            var material=IndustrialCableRuntime.captureProfile(old);
             if(!install.a().equals(x)||!install.b().equals(y)||old.getWireCount()!=install.count()||material==null
-                ||material.material!=view.physical().thermal().profile().material||material.areaMm2!=view.physical().thermal().profile().areaMm2)
+                ||!NativeCableViewState.compatible(material,view.physical().thermal().profile()))
                 throw new IllegalStateException("legacy cable installation identity mismatch "+id);
             if(old instanceof org.patryk3211.powergrid.electricity.wire.BlockWireEntity routed){
                 var visual=LegacyRoutedGeometry.capture(routed);if(visual==null||!visual.route().equals(view.visual().route()))throw new IllegalStateException("legacy routed geometry mismatch "+id);

@@ -276,6 +276,8 @@ public final class NativeFreshAuthorityFixture {
                 var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
                 var spool=LabRegistry.GRID_ITEMS.get(material.profile().id).get();
                 require(spool instanceof NativeIndustrialCableItem,"registered spool still legacy");
+                for(var legacy:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values())if(legacy.legacy())
+                    require(LabRegistry.GRID_ITEMS.get(legacy.id).get() instanceof NativeIndustrialCableItem,"legacy spool still requires PG");
                 var actor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000c01"),"IED_Cable_CI"));
                 actor.getInventory().clearContent();actor.getAbilities().mayBuild=true;
                 require(!actor.isCreative()&&!actor.isSpectator(),"cable survival actor");
