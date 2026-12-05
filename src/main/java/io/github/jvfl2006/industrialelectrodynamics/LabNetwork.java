@@ -59,7 +59,11 @@ public final class LabNetwork {
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
         var be=nearby(p,pos);CompoundTag data;
-        if(be instanceof ProgrammableSourceEntity s)data=s.panelData();
+        if(be instanceof IedElectricBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
+            try{data=NativePanelDispatch.read(p.serverLevel(),view);}
+            catch(IllegalArgumentException|IllegalStateException ex){if(open)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
+        }
+        else if(be instanceof ProgrammableSourceEntity s)data=s.panelData();
         else if(be instanceof LeadChargerEntity charger)data=charger.panelData();
         else if(be instanceof LabDeviceEntity d)data=d.panelData();
         else if(be instanceof TransformerEntity tx)data=tx.panelData();
@@ -87,7 +91,8 @@ public final class LabNetwork {
                 if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
-                    if(be instanceof ProgrammableSourceEntity s){
+                    if(be instanceof IedElectricBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t);
+                    else if(be instanceof ProgrammableSourceEntity s){
                         boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
                         s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,
                             ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
@@ -100,7 +105,7 @@ public final class LabNetwork {
                     else if(be instanceof TeslaEntity tesla)tesla.configure(t);
                     else if(be instanceof SupervisorEntity s){if(t.getBoolean("select"))s.selectCore(t);else s.configure(t.getDouble("p"),t.getDouble("s"));}
                     else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
-                }catch(IllegalArgumentException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
+                }catch(IllegalArgumentException|IllegalStateException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
             }
             send(p,m.pos,false);
         });c.setPacketHandled(true);

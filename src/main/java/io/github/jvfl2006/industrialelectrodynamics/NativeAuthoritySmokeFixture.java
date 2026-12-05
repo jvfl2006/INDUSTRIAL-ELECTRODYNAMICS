@@ -125,8 +125,9 @@ public final class NativeAuthoritySmokeFixture {
                     var terminals=(IedTerminalProvider)placed;
                     require(terminals.terminalCount()==2&&terminals.nativeTerminal(l.getBlockState(temporary),0)!=null,"native terminal geometry unavailable");
                     require(grid.status().devices()==3&&grid.status().residentViews()==3,"native placement not attached");
-                    var temporaryView=(LabDeviceEntity)l.getBlockEntity(temporary);temporaryView.configure(0,30);
-                    require(temporaryView.panelData().getDouble("resistance")==30,"native placed view control failed");
+                    var temporaryView=(LabDeviceEntity)l.getBlockEntity(temporary);var config=new net.minecraft.nbt.CompoundTag();config.putDouble("resistance",30);
+                    NativePanelDispatch.apply(l,temporaryView,config);
+                    require(NativePanelDispatch.read(l,temporaryView).getDouble("resistance")==30,"native placed view control failed");
                     require(l.removeBlock(temporary,false),"native device removal failed");
                     require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==2,"native removal changed unrelated graph: "+data.failure());
                     LogUtils.getLogger().info("IED_NATIVE_DEVICE_LIFECYCLE_PASS: real block placement, command and isolated removal");
