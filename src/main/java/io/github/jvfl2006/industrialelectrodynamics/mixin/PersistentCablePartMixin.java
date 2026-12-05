@@ -51,6 +51,7 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
             self.ied$state=new RemoteCableThermal.State(CableProfile.valueOf(n.getString("Profile")),n.getDouble("Length"),n.getDouble("Temperature"),n.getDouble("Capacity"),n.getDouble("Cooling"),n.getDouble("Ambient"),n.getDouble("Threshold"),n.getInt("Ticks"),n.getInt("Limit"),n.getBoolean("Insulation"),n.getBoolean("Conductor"));
         }catch(IllegalArgumentException invalid){/* Unknown metadata remains non-simulated; do not invent a thermal profile. */}
     }
+    @Override public RemoteCableThermal.State ied$apiThermal(){return ied$state;}
     @Override public void ied$thermalTick(boolean enabled){
         if(owner!=null||ied$state==null)return;
         var part=ied$self();var line=part.getLine();
