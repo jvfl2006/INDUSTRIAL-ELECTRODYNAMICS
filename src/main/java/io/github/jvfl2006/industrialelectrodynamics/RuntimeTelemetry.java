@@ -1,0 +1,65 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.*;
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.LivingEntity;
+
+/** Bounded, transient observation. No persistence, network packet changes, or user callbacks.
+ * Journal is opt-in per dimension, and is off by default. Server-thread only.
+ */
+final class RuntimeTelemetry {
+    private RuntimeTelemetry(){}
+    private static final int CAP=128;
+    private static final Map<ServerLevel,Journal> JOURNALS=new WeakHashMap<>();
+    private static final Map<ServerPlayer,InstrumentReading> METERS=new WeakHashMap<>();
+    private static final class Journal {
+        final ArrayDeque<ElectricalEvent> events=new ArrayDeque<>();
+        long discarded;
+        void add(ElectricalEvent event){
+            if(events.size()==CAP){events.removeFirst();discarded++;}
+            events.addLast(event);
+        }
+    }
+    static void enable(ServerLevel level,boolean enabled){
+        if(enabled)JOURNALS.computeIfAbsent(level,k->new Journal());else JOURNALS.remove(level);
+    }
+    static EventLog events(ServerLevel level){
+        var j=JOURNALS.get(level);
+        return j==null?new EventLog(false,0,List.of()):new EventLog(true,j.discarded,List.copyOf(j.events));
+    }
+    private static OptionalDouble finite(double n){return Double.isFinite(n)?OptionalDouble.of(n):OptionalDouble.empty();}
+    static void arc(ServerLevel level,EventKind kind,Vec3 pos,double joules,boolean rf){
+        var j=JOURNALS.get(level);if(j==null)return;
+        j.add(new ElectricalEvent(level.getGameTime(),kind,pos.x,pos.y,pos.z,Optional.empty(),finite(joules),
+            OptionalDouble.empty(),OptionalDouble.empty(),rf));
+    }
+    static void exposure(ServerLevel level,EventKind kind,LivingEntity entity,double j,double body,double damage,boolean rf){
+        var log=JOURNALS.get(level);if(log==null)return;
+        log.add(new ElectricalEvent(level.getGameTime(),kind,entity.getX(),entity.getY(),entity.getZ(),Optional.of(entity.getUUID()),
+            finite(j),finite(body),finite(damage),rf));
+    }
+    static InstrumentReading instrumentReading(long tick,int slot,CompoundTag out){
+        var metrics=new LinkedHashMap<String,Double>();
+        for(String key:new String[]{"raw","v","i","p","s","dt","samples","harmonics","testV","testI","testHz","tc","tp"})
+            if(out.contains(key,99)){double v=out.getDouble(key);if(Double.isFinite(v))metrics.put(key,v);}
+        var value=out.getBoolean("valid")&&out.contains("value",99)?finite(out.getDouble("value")):OptionalDouble.empty();
+        return new InstrumentReading(tick,slot,out.getString("mode"),out.getString("status"),value.isPresent(),value,metrics);
+    }
+    static void meter(ServerPlayer player,int slot,CompoundTag out){
+        METERS.put(player,instrumentReading(player.level().getGameTime(),slot,out));
+    }
+    static void clearMeter(ServerPlayer player){METERS.remove(player);}
+    static Optional<InstrumentReading> meter(ServerLevel level,UUID id){
+        var p=level.getServer().getPlayerList().getPlayer(id);
+        if(p==null||p.serverLevel()!=level||!p.isAlive()||p.isSpectator())return Optional.empty();
+        var m=METERS.get(p);if(m==null||level.getGameTime()-m.gameTick()>40)return Optional.empty();
+        var stack=p.getInventory().getItem(m.slot());
+        if(!(stack.getItem() instanceof DM300Item))return Optional.empty();
+        var held=p.getMainHandItem().getItem() instanceof DM300Item?p.getMainHandItem():p.getOffhandItem();
+        return held==stack?Optional.of(m):Optional.empty();
+    }
+}
