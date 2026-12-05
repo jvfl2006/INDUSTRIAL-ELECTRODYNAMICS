@@ -78,9 +78,12 @@ public final class PersistentGridRuntime {
         var residency=r.device==null?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.CATALOG_ONLY:
             r.connected?io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_CONNECTED:
             io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_PENDING;
+        if(r.device instanceof PersistentGridDevice.Source source)
+            return Optional.of(DeviceObservationMapper.source(SourceObservationMapper.observe(source.model,residency)));
+        var kind=DeviceObservationMapper.kindId(r.type);
         var panel=r.device==null?null:r.device.apiPanel();
-        return Optional.of(panel!=null?DeviceObservationMapper.panel(r.type,r.terminals,residency,panel):
-            DeviceObservationMapper.checkpoint(r.type,r.terminals,residency,r.state));
+        return Optional.of(panel!=null?DeviceObservationMapper.panel(kind,r.terminals,residency,panel):
+            DeviceObservationMapper.checkpoint(kind,r.terminals,residency,r.state));
     }
     /** Read-only API: never open a catalogue, bind a device, or load terrain. */
     static Optional<io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation> readDetachedSource(ServerLevel level,BlockPos pos){
