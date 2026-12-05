@@ -83,33 +83,34 @@ public final class GridEntity extends ElectricBlockEntity {
    limit=amps;setChanged();
  }
  @Override public boolean isNoisy(){return false;}
- @Override public void buildCircuit(CircuitBuilder b){
+ @Override public void buildCircuit(CircuitBuilder nativeBuilder){
+        var b=new PowerGridCircuitAccess(nativeBuilder);
    var k=kind();b.setTerminalCount(k.terminals);terminalPeak=new double[k.terminals];mainBranches=new java.util.ArrayList<>();coronaBranches=new java.util.ArrayList<>();instrumentMagnetizing=null;
    var a=b.terminalNode(0);var z=k.terminals==1?null:b.terminalNode(1);
    if(k.currentTransformer()||k.voltageTransformer()){
       var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var internal=b.addInternalNode();
-      b.add(new InstrumentSense(1e-6,externalS1,s1,false));
-      b.add(new InstrumentSense(GridProtection.OPEN_R,a,z,true));
-      b.add(new MainBranch(k.currentTransformer()?k.resistance:.2,a,internal));
+      b.addWire(new InstrumentSense(1e-6,externalS1,s1,false));
+      b.addWire(new InstrumentSense(GridProtection.OPEN_R,a,z,true));
+      b.addWire(new MainBranch(k.currentTransformer()?k.resistance:.2,a,internal));
       // Real passive coupling, with finite magnetizing impedance and permanent CT burden.
-      instrumentMagnetizing=new TrapezoidalReactiveWire(Kind.INDUCTOR,k.currentTransformer()?.01:20,.02,State.ZERO,internal,z);b.add(instrumentMagnetizing);
+      instrumentMagnetizing=new TrapezoidalReactiveWire(Kind.INDUCTOR,k.currentTransformer()?.01:20,.02,State.ZERO,internal,z);b.addWire(instrumentMagnetizing);
       b.couple(k.currentTransformer()?100f:.01f,.005f,internal,z,s1,s2);
-      b.add(new AuxiliaryBranch(k.currentTransformer()?1:10000000,s1,s2));
+      b.addWire(new AuxiliaryBranch(k.currentTransformer()?1:10000000,s1,s2));
    } else if(k.arrester()){
-      b.add(new ArresterBranch(clampFor(k),a,z));
+      b.addWire(new ArresterBranch(clampFor(k),a,z));
    } else if(k.junction()){
-      var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.add(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
-   } else b.add(new MainBranch((k.switching&&!k.pilot())||k.arrester()||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
+      var hub=b.addInternalNode();for(int j=0;j<k.terminals;j++)b.addWire(new MainBranch(k.resistance*.5,b.terminalNode(j),hub));
+   } else b.addWire(new MainBranch((k.switching&&!k.pilot())||k.arrester()||k==GridKind.GROUND?GridProtection.OPEN_R:k.resistance,a,z));
    if(k.exposed()||k==GridKind.GROUND||k==GridKind.MESH){
       if(k==GridKind.GROUND||k==GridKind.MESH){
       contacts=new ContactSlot[CONTACT_SLOTS];
       for(int n=0;n<CONTACT_SLOTS;n++){
        var state=new ContactSlot();contacts[n]=state;var body=b.addInternalNode();var suit=b.addInternalNode();
-       for(int j=0;j<k.terminals;j++){b.add(new TouchBranch(state,b.terminalNode(j),body,1<<j,false,false));b.add(new TouchBranch(state,b.terminalNode(j),suit,1<<j,false,true));}
-       b.add(new TouchBranch(state,body,null,0,true,false));b.add(new TouchBranch(state,suit,null,0,true,true));
+       for(int j=0;j<k.terminals;j++){b.addWire(new TouchBranch(state,b.terminalNode(j),body,1<<j,false,false));b.addWire(new TouchBranch(state,b.terminalNode(j),suit,1<<j,false,true));}
+       b.addWire(new TouchBranch(state,body,null,0,true,false));b.addWire(new TouchBranch(state,suit,null,0,true,true));
       }
       }
-      for(int j=0;j<k.terminals;j++)if(k.exposed())b.add(new CoronaBranch(b.terminalNode(j),j));
+      for(int j=0;j<k.terminals;j++)if(k.exposed())b.addWire(new CoronaBranch(b.terminalNode(j),j));
    }
  }
  static SurgeClamp clampFor(GridKind k){return new SurgeClamp(k.voltage*1.7,k.resistance,1e-8,1e6*k.voltage/145000); }
