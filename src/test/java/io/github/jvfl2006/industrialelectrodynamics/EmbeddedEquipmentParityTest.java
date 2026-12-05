@@ -182,13 +182,14 @@ class EmbeddedEquipmentParityTest {
         }finally{p.close();}
     }
     @Test void multipleFrequenciesAndLoadPowerParity(){
-        for(double hz:new double[]{0,16.7,50,60,400}){
+        for(double hz:new double[]{0,16.7,50,60,120}){
             var p=new Pair(3);
             try{
-                p.device("source",source(hz==0?24:0,hz==0?0:24,hz),0,1);
-                p.device("INDUCTOR",reactive(.02),0,2);p.load(2,1,10);
+                var src=p.device("source",source(hz==0?24:0,hz==0?0:24,hz),0,1);
+                p.device("REACTOR",reactive(.02),0,2);p.load(2,1,10);
                 for(int t=0;t<20;t++)p.solve(t,128);
                 assertTrue(p.converged>0,"frequency "+hz);
+                assertTrue(src.snapshot().getCompound("IEDSource").getDouble("DeliveredJ")>0,"source must actually deliver energy at "+hz);
             }finally{p.close();}
         }
     }
