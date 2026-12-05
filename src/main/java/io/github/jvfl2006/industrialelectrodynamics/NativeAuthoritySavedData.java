@@ -27,6 +27,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     // Persist retired cable IDs with the authoritative graph; a late unloaded
     // entity must never recreate an edge or yield a second item recovery.
     private final java.util.Set<UUID> retiredCables=new java.util.LinkedHashSet<>();
+    private final java.util.Map<UUID,NativeRetiredMaster> retiredMasters=new java.util.LinkedHashMap<>();
     static NativeAuthoritySavedData open(ServerLevel l){
         if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
         var path=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve(ID+".dat");
@@ -55,6 +56,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 if(retired.size()!=((net.minecraft.nbt.ListTag)tag.get("RetiredCables")).size())throw new IllegalArgumentException("invalid retired cable ID type");
                 for(var entry:retired){var id=net.minecraft.nbt.NbtUtils.loadUUID(entry);
                     if(!result.retiredCables.add(id)||result.data.grid().cableSpec(id).isPresent())throw new IllegalArgumentException("retired cable still live or duplicate");
+                }
+            }
+            if(tag.contains("RetiredMasters")){
+                if(!tag.contains("RetiredMasters",9))throw new IllegalArgumentException("invalid retired master list");
+                var entries=tag.getList("RetiredMasters",10);
+                if(entries.size()!=((net.minecraft.nbt.ListTag)tag.get("RetiredMasters")).size())throw new IllegalArgumentException("invalid retired master type");
+                for(var entry:entries){var master=NativeRetiredMaster.read((CompoundTag)entry);
+                    if(result.retiredMasters.putIfAbsent(master.device(),master)!=null||result.data.grid().deviceSpec(master.device()).isPresent())throw new IllegalArgumentException("retired master still live or duplicate");
                 }
             }
             return result;
@@ -105,12 +114,23 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     void configureResistor(UUID id,double resistance){mutate(d->d.configureResistor(id,resistance));}
     void configureReactive(UUID id,double value,double resistance){mutate(d->d.configureReactive(id,value,resistance));}
-    void createDevice(EmbeddedPermanentGrid.Device device){mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));}
+    void createDevice(EmbeddedPermanentGrid.Device device){
+        if(retiredMasters.containsKey(device.id()))throw new IllegalArgumentException("retired device identity reused");
+        mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));
+    }
     boolean retiredCable(UUID id){return retiredCables.contains(id);}
-    void removeDevice(NativeDeviceRemoval plan){
+    java.util.List<NativeRetiredMaster> retiredMasters(){return java.util.List.copyOf(retiredMasters.values());}
+    boolean retiredMaster(UUID id,long pos,String kind){var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
+    void removeDevice(NativeDeviceRemoval plan){removeDevice(plan,null);}
+    void removeDevice(NativeDeviceRemoval plan,NativeRetiredMaster remote){
         mutate(d->{
             for(var id:plan.ids())if(retiredCables.contains(id))throw new IllegalStateException("live cable already retired");
+            if(remote!=null){
+                var device=d.grid().deviceSpec(plan.device()).orElseThrow();
+                if(!remote.equals(NativeRetiredMaster.of(device))||retiredMasters.containsKey(remote.device()))throw new IllegalArgumentException("retired master identity mismatch");
+            }
             plan.apply(d);retiredCables.addAll(plan.ids());
+            if(remote!=null)retiredMasters.put(remote.device(),remote);
         });
     }
     private void checkpointMutation(){if(healthy())try{publishCheckpoint(data.save(new CompoundTag()));setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
@@ -154,6 +174,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             t.putString("Failure",failure);
             if(!retiredCables.isEmpty()){
                 var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);
+            }
+            if(!retiredMasters.isEmpty()){
+                var list=new net.minecraft.nbt.ListTag();retiredMasters.values().stream().sorted(java.util.Comparator.comparing(NativeRetiredMaster::device)).forEach(m->list.add(m.write()));t.put("RetiredMasters",list);
             }
         }
         return t;

@@ -184,6 +184,26 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void remoteMasterRetirementPreservesIdentityAndCannotDestroyReplacement(){
+        try(var owner=new NativeAuthoritySavedData()){
+            owner.initializeEmpty(id(100),0);var src=source(1,0);var state=src.state();
+            var fp=new PersistentGridFootprint(List.of(
+                new PersistentGridFootprint.Cell(src.position(),"industrialelectrodynamics:resistor_industrial","north",-1,1),
+                new PersistentGridFootprint.Cell(new BlockPos(1,64,0).asLong(),"industrialelectrodynamics:resistor_industrial_large_section","north",1,-1)));
+            state.put("IEDFootprint",fp.write());
+            var spec=new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),state);owner.createDevice(spec);
+            var retired=NativeRetiredMaster.of(spec);assertEquals(retired,NativeRetiredMaster.read(retired.write()));
+            owner.removeDevice(NativeDeviceRemoval.prepare(owner.grid(),spec.id()),retired);
+            assertTrue(owner.retiredMaster(id(1),src.position(),"source"));assertFalse(owner.retiredMaster(id(2),src.position(),"source"));
+            assertThrows(IllegalArgumentException.class,()->owner.createDevice(spec));
+            var replacement=source(2,0);owner.createDevice(replacement);
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());assertEquals(List.of(retired),restored.retiredMasters());
+                assertEquals(id(2),restored.grid().deviceAt(src.position()).orElseThrow());
+                assertFalse(restored.retiredMaster(id(2),src.position(),"source"));
+            }
+        }
+    }
     @Test void verifiedNativeProjectionIsDefensiveAndRejectsStaleViews(){
         try(var authority=new NativeAuthoritySavedData()){
             authority.initializeEmpty(id(100),0);var device=source(1,0);authority.createDevice(device);

@@ -163,11 +163,41 @@ public final class NativeAuthorityRuntime {
             if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
             boolean pending=cancelPlacement(level,view.getBlockPos());
             long pos=view.getBlockPos().asLong();var existing=data.grid().deviceAt(pos);
-            if(existing.isEmpty()&&pending)return;
+            if(existing.isEmpty()&&(pending||data.retiredMaster(view.nativeDeviceToken(),pos,view.nativeDeviceType())))return;
             var id=existing.orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
             var spec=data.grid().deviceSpec(id).orElseThrow();
             if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
-            var plan=NativeDeviceRemoval.prepare(data.grid(),id);
+            removePhysical(level,data,spec,view,null,view.getBlockPos());
+        }catch(RuntimeException|LinkageError ex){data.fail("native removal: "+ex.getMessage());}
+    }
+    /** The section callback can be delivered while its master chunk is absent.
+     * Retire its circuit immediately, without loading the master. */
+    static boolean sectionRemoved(Level world,net.minecraft.core.BlockPos master,net.minecraft.core.BlockPos section,net.minecraft.world.level.block.state.BlockState old){
+        if(!(world instanceof ServerLevel level)||!durableOwns(level))return false;
+        var data=committed.get(level);if(data==null||!data.healthy())return true;
+        try{
+            if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native section removal outside disposable preview");
+            if(level.hasChunkAt(master))return true; // Existing block removal handles resident master.
+            var id=data.grid().deviceAt(master.asLong());if(id.isEmpty())return true;
+            var spec=data.grid().deviceSpec(id.get()).orElseThrow();
+            var retired=NativeRetiredMaster.of(spec);
+            if(master.equals(section)||!retired.footprint().matchesCell(section.asLong(),old))
+                throw new IllegalStateException("remote section identity mismatch");
+            removePhysical(level,data,spec,null,retired,section);
+        }catch(RuntimeException|LinkageError ex){data.fail("native remote section removal: "+ex.getMessage());}
+        return true;
+    }
+    private static void reconcileRetiredMasters(ServerLevel level,NativeAuthoritySavedData data){
+        for(var retired:data.retiredMasters()){
+            var pos=net.minecraft.core.BlockPos.of(retired.position());if(!level.hasChunkAt(pos))continue;
+            if(!(level.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(retired.device(),retired.kind()))continue;
+            if(!retired.footprint().matchesCell(retired.position(),level.getBlockState(pos)))throw new IllegalStateException("retired master footprint mismatch");
+            if(!level.destroyBlock(pos,true))throw new IllegalStateException("retired master destruction failed");
+        }
+    }
+    private static void removePhysical(ServerLevel level,NativeAuthoritySavedData data,EmbeddedPermanentGrid.Device spec,
+            IedDeviceBlockEntity view,NativeRetiredMaster remote,net.minecraft.core.BlockPos dropAt){
+            var plan=NativeDeviceRemoval.prepare(data.grid(),spec.id());
             var loaded=new HashMap<UUID,NativeHangingCableEntity>();
             for(var cable:plan.cables()){
                 var resident=level.getEntity(cable.id());
@@ -181,8 +211,8 @@ public final class NativeAuthorityRuntime {
             }
             // Both the graph removal and retired UUIDs are checkpointed together.
             // Missing views remain retired when their chunks are later loaded.
-            data.removeDevice(plan);
-            data.deviceViews().detach(pos,id,view);
+            data.removeDevice(plan,remote);
+            if(view!=null)data.deviceViews().detach(spec.position(),spec.id(),view);
             for(var cable:plan.cables()){
                 data.cableOwner().forgetRemoved(cable.id());
                 var entity=loaded.get(cable.id());if(entity!=null)entity.discard();
@@ -193,12 +223,11 @@ public final class NativeAuthorityRuntime {
                 while(count>0){
                     int portion=Math.min(count,item.getMaxStackSize());
                     var stack=new net.minecraft.world.item.ItemStack(item,portion);
-                    net.minecraft.world.level.block.Block.popResource(level,view.getBlockPos(),stack);
+                    net.minecraft.world.level.block.Block.popResource(level,dropAt,stack);
                     count-=portion;
                 }
             }
             publishNativeGeometry(level,data);
-        }catch(RuntimeException|LinkageError ex){data.fail("native removal: "+ex.getMessage());}
     }
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
@@ -249,6 +278,8 @@ public final class NativeAuthorityRuntime {
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);
+        reconcileRetiredMasters(level,data);
+        if(!data.healthy())throw new IllegalStateException(data.failure());
         drainPlacements(level,data);
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();

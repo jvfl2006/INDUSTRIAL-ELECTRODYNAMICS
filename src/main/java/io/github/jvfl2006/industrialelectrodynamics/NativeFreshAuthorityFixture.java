@@ -50,6 +50,7 @@ public final class NativeFreshAuthorityFixture {
                 var section=layout.cell(large,LargeEquipmentAssembly.facing(level.getBlockState(large)),1);
                 require(level.removeBlock(section,false),"large resistor section removal failed");
                 require(grid.deviceAt(large.asLong()).isEmpty()&&grid.status().devices()==2,"multiblock removal left graph device");
+                require(owner.retiredMasters().isEmpty(),"loaded multiblock should not create remote retirement marker");
                 var source=(ProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));
                 ((LabDeviceEntity)level.getBlockEntity(b)).configure(0,10);
                 require(source.saveWithoutMetadata().getCompound("IEDSource").getDouble("DC")==24,"fresh source projection stale");

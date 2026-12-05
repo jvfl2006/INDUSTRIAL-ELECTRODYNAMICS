@@ -46,6 +46,7 @@ final class PersistentGridFootprint {
     }
     long master(){return cells.get(0).pos();}
     boolean contains(long pos){return cells.stream().anyMatch(c->c.pos()==pos);}
+    boolean matchesCell(long pos,BlockState state){return cells.stream().anyMatch(c->c.pos()==pos&&c.matches(state));}
     static PersistentGridFootprint of(IedElectricBlockEntity e){
         if(e instanceof TeslaEntity t&&t.persistentLayout()!=null){
             var layout=t.persistentLayout();var cells=new ArrayList<Cell>();
