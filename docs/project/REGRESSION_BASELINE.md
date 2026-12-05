@@ -1,0 +1,4 @@
+# Official functional baseline
+Owner confirmed build-129.3-cable-render, commit f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c, last pre-API migration. 129.4-api-foundation is first migration step (11 commits ahead in prior comparison). Baseline is not certified bug-free.
+Compare registry IDs, assets, recipes, UI, models, animations, terminal placement, electrical behavior, protection, cable render, persistence, instruments, TOP integration and gameplay. Record intentional differences separately. Use identical circuit inputs, solver settings, warmup and measurement windows; compare with analytic expectations as well as baseline. Preserve manual visual/interaction tests. Never require user to repeat all previous tests unnecessarily.
+129.14 is implementation base, not functional reference. 130-native is divergent prototype, not replacement. Keep baseline branch unchanged.
