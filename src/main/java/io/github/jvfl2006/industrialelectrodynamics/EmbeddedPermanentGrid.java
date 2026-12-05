@@ -216,6 +216,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         attachThermal(id,physical.thermal());
         if(physical.visual()!=null)geometry.put(id,physical.visual());
     }
+    Optional<Cable> cableSpec(UUID id){check();return Optional.ofNullable(cables.get(id));}
     Optional<PhysicalCableSnapshot> physicalCable(UUID id){
         check();var cable=cables.get(id);if(cable==null)throw new IllegalArgumentException("unknown cable");
         var state=thermal.get(id);
