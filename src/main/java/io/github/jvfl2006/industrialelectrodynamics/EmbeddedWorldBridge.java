@@ -41,11 +41,19 @@ public final class EmbeddedWorldBridge {
     private static EmbeddedWorldSnapshot.Endpoint endpoint(IWireEndpoint e){
         return e instanceof BlockWireEndpoint b?new EmbeddedWorldSnapshot.Endpoint(b.getPos().asLong(),b.getTerminal()):null;
     }
-    private static EmbeddedWorldSnapshot.Part part(TransmissionLinePart p){
+    static WorldTopologySavedData.Endpoint topologyEndpoint(IWireEndpoint e){
+        return e instanceof BlockWireEndpoint b&&b.getTerminal()>=0
+            ?new WorldTopologySavedData.Endpoint(b.getPos().asLong(),b.getTerminal()):null;
+    }
+    static UUID partId(TransmissionLinePart p){
         UUID id=null;
         if(p.persistentOwnerId instanceof WorldNetworks.SimpleId simple)id=simple.id();
         else if(p.persistentOwnerId instanceof WorldNetworks.ComplexId complex)
             id=UUID.nameUUIDFromBytes(("IED:PG:complex:"+complex.id()+":"+complex.sub()).getBytes(StandardCharsets.UTF_8));
+        return id;
+    }
+    private static EmbeddedWorldSnapshot.Part part(TransmissionLinePart p){
+        UUID id=partId(p);
         boolean supported=false;
         io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal=null;
         if(p.owner!=null){
