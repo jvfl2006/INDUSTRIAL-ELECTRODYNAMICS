@@ -1,0 +1,109 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.io.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class EmbeddedPermanentGridTest {
+    private static UUID id(long n){return new UUID(0,n);}
+    private static EmbeddedPermanentGrid.Terminal term(long n,int t){return new EmbeddedPermanentGrid.Terminal(id(n),t);}
+    private static EmbeddedPermanentGrid.Cable cable(long id,long a,int at,long b,int bt,double r){
+        return new EmbeddedPermanentGrid.Cable(id(id),term(a,at),term(b,bt),r);
+    }
+    private static CompoundTag state(String name,CompoundTag content){var t=new CompoundTag();t.put(name,content);return t;}
+    private static EmbeddedPermanentGrid.Device source(long n,int z){
+        var c=new CompoundTag();
+        c.putBoolean("Enabled",true);c.putBoolean("EarthReference",false);
+        c.putDouble("DC",240);c.putDouble("RMS",0);c.putDouble("Hz",0);c.putDouble("Phase",0);
+        c.putDouble("Resistance",.25);c.putDouble("TripAmps",1000);
+        return new EmbeddedPermanentGrid.Device(id(n),new BlockPos(0,64,z).asLong(),"source",state("IEDSource",c));
+    }
+    private static EmbeddedPermanentGrid.Device resistor(long n,int z){
+        var c=new CompoundTag();c.putDouble("temperature",20);c.putDouble("dissipated",0);
+        c.putDouble("damage",0);c.putDouble("resistance",100);
+        return new EmbeddedPermanentGrid.Device(id(n),new BlockPos(0,64,z).asLong(),"RESISTOR_BENCH",state("IEDDevice",c));
+    }
+    private static void pair(EmbeddedPermanentGrid grid){
+        grid.importAll(List.of(source(1,0),resistor(2,1750)),
+            List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+    }
+    private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
+    private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void remoteViewsNeverChangeTheElectricalGraph(){
+        try(var g=new EmbeddedPermanentGrid();var control=new EmbeddedPermanentGrid()){
+            pair(g);pair(control);
+            g.viewPresent(id(1),true);
+            for(int t=0;t<80;t++){
+                if(t==10){g.viewPresent(id(1),false);g.viewPresent(id(2),true);}
+                if(t==30)g.viewPresent(id(2),false);
+                if(t==60)g.viewPresent(id(1),true);
+                g.tick(t,8);control.tick(t,8);
+                assertEquals(1,g.status().islands());
+                assertEquals(control.voltage(term(2,0),term(2,1)).isPresent(),g.voltage(term(2,0),term(2,1)).isPresent());
+                if(g.voltage(term(2,0),term(2,1)).isPresent())near(control.voltage(term(2,0),term(2,1)).orElseThrow(),g.voltage(term(2,0),term(2,1)).orElseThrow());
+            }
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()>230);
+            near(energy(control),energy(g));
+            assertTrue(energy(g)>0);
+            assertEquals(80,g.status().solvedTicks());
+            assertThrows(IllegalArgumentException.class,()->g.tick(79,8));
+        }
+    }
+    @Test void checkpointRoundTripWithoutAnyLoadedView()throws IOException{
+        byte[] bytes;double before,oldEnergy;
+        try(var data=new EmbeddedGridSavedData()){
+            var g=data.grid();pair(g);data.topologyChanged();
+            for(int t=0;t<20;t++)data.tick(t,8);
+            before=g.voltage(term(2,0),term(2,1)).orElseThrow();oldEnergy=energy(g);
+            var out=new ByteArrayOutputStream();NbtIo.writeCompressed(data.save(new CompoundTag()),out);bytes=out.toByteArray();
+            assertTrue(data.isDirty());
+        }
+        try(var restored=EmbeddedGridSavedData.load(NbtIo.readCompressed(new ByteArrayInputStream(bytes)))){
+            assertFalse(restored.quarantined());
+            var g=restored.grid();assertEquals(0,g.status().residentViews());
+            assertEquals(2,g.status().devices());assertEquals(2,g.status().cables());
+            near(oldEnergy,energy(g));
+            assertTrue(g.voltage(term(2,0),term(2,1)).isEmpty());
+            for(int t=20;t<30;t++)restored.tick(t,8);
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()>230);
+            assertEquals(before,g.voltage(term(2,0),term(2,1)).orElseThrow(),.1);
+            assertTrue(energy(g)>oldEnergy);
+        }
+    }
+    @Test void splittingAndMergingDoNotDiscardUnaffectedIslands(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,1750),source(3,20),resistor(4,30)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+            for(int t=0;t<20;t++)g.tick(t,8);
+            var other=g.voltage(term(4,0),term(4,1)).orElseThrow();var initial=energy(g);
+            assertEquals(2,g.status().islands());
+            g.disconnect(id(11));g.disconnect(id(12));
+            assertEquals(3,g.status().islands());assertTrue(g.voltage(term(2,0),term(1,0)).isEmpty());
+            // The unaffected island has not been rebuilt or invalidated.
+            near(other,g.voltage(term(4,0),term(4,1)).orElseThrow());
+            near(initial,energy(g));
+            g.connect(cable(11,1,0,2,0,.25));g.connect(cable(12,1,1,2,1,.25));
+            assertEquals(2,g.status().islands());
+            for(int t=20;t<30;t++)g.tick(t,8);
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()>230);
+            g.removeDevice(id(2));assertEquals(2,g.status().cables());
+        }
+    }
+    @Test void invalidTransactionsAndInvalidSavesAreNotSilentlyAccepted(){
+        try(var g=new EmbeddedPermanentGrid()){
+            pair(g);for(int t=0;t<10;t++)g.tick(t,8);
+            var before=g.save();
+            assertThrows(IllegalArgumentException.class,()->g.connect(cable(13,1,0,9,0,1)));
+            assertThrows(IllegalArgumentException.class,()->g.putDevice(source(9,0)));
+            assertEquals(before,g.save());
+            var invalid=before.copy();invalid.putInt("Schema",999);
+            try(var saved=EmbeddedGridSavedData.load(invalid)){
+                assertTrue(saved.quarantined());assertEquals(invalid,saved.save(new CompoundTag()));
+                assertThrows(IllegalStateException.class,saved::grid);
+            }
+        }
+    }
+}
