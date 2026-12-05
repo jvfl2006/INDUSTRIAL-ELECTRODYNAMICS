@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /** Closed case, two physically fixed bushings A/B; their electrical polarity is a design choice. */
 public final class BatteryCaseBlock extends LabDeviceBlock {
- static final BooleanProperty SEALED=BooleanProperty.create("sealed"), REVERSED=BooleanProperty.create("reversed");
+ static final BooleanProperty SEALED=BatteryVisualProperties.SEALED, REVERSED=BatteryVisualProperties.REVERSED;
  public BatteryCaseBlock(BlockBehaviour.Properties p,LabKind k){super(p,k);registerDefaultState(defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,false).setValue(SEALED,false).setValue(REVERSED,false));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(LargeEquipmentAssembly.LARGE,SEALED,REVERSED);}
  @Override public BlockPos nativeTerminalCell(BlockPos master,BlockState s,int i){

@@ -16,6 +16,7 @@ interface AuthorityCompatibility {
     default void topologyChanged(ServerLevel level){}
     default String topologyStatus(ServerLevel level){return "IED topology observation unavailable";}
     default void observeTopology(ServerLevel level){}
+    default void sectionRemoved(ServerLevel level,net.minecraft.core.BlockPos master,net.minecraft.core.BlockPos section){}
     default void end(ServerLevel level){}
     default void unload(ServerLevel level){}
 }

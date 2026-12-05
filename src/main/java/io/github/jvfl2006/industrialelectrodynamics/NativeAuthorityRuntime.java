@@ -178,6 +178,9 @@ public final class NativeAuthorityRuntime {
     }
     /** The section callback can be delivered while its master chunk is absent.
      * Retire its circuit immediately, without loading the master. */
+    static void routeSectionRemoved(Level world,net.minecraft.core.BlockPos master,net.minecraft.core.BlockPos section,net.minecraft.world.level.block.state.BlockState old){
+        if(world instanceof ServerLevel level&&!sectionRemoved(world,master,section,old))compatibility.sectionRemoved(level,master,section);
+    }
     static boolean sectionRemoved(Level world,net.minecraft.core.BlockPos master,net.minecraft.core.BlockPos section,net.minecraft.world.level.block.state.BlockState old){
         if(!(world instanceof ServerLevel level)||!durableOwns(level))return false;
         var data=committed.get(level);if(data==null||!data.healthy())return true;

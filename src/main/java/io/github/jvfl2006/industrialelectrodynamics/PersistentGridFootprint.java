@@ -31,7 +31,7 @@ final class PersistentGridFootprint {
             }
             if(index>=0){
                 int actual=-1;
-                if(s.getBlock() instanceof LargeEquipmentSection part)actual=s.getValue(part.cellProperty());
+                if(s.getBlock() instanceof IedLargeEquipmentSection part)actual=s.getValue(part.cellProperty());
                 else if(s.getBlock() instanceof IndustrialCabinetSection)actual=s.getValue(IndustrialCabinetSection.CELL);
                 else if(s.getBlock() instanceof ConverterCabinetPart)actual=s.getValue(ConverterCabinetPart.CELL);
                 if(actual!=index)return false;

@@ -57,6 +57,7 @@ public final class NativeFreshAuthorityFixture {
                 var layout=LargeEquipmentAssembly.layout(level.getBlockState(large));
                 var section=layout.cell(large,LargeEquipmentAssembly.facing(level.getBlockState(large)),1);
                 var sectionState=level.getBlockState(section);
+                require(sectionState.getBlock() instanceof IedLargeEquipmentSection,"native section base not registered");
                 var provider=(IedTerminalProvider)sectionState.getBlock();
                 int terminal=-1;for(int i=0;i<provider.terminalCount();i++)if(provider.nativeTerminal(sectionState,i)!=null){terminal=i;break;}
                 require(terminal>=0,"industrial resistor section terminal absent");

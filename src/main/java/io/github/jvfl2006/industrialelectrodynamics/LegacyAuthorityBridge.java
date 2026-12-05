@@ -22,6 +22,7 @@ public final class LegacyAuthorityBridge {
     }
     private LegacyAuthorityBridge(){}
     static void installRegistration(){
+        IedLargeEquipmentSection.installLegacyFactory(LargeEquipmentSection::create);
         SourceViewFactory.installLegacy(ProgrammableSourceBlock::new,ProgrammableSourceEntity::new);
         IedCableItemFactories.install(org.patryk3211.powergrid.electricity.wire.WireItem::new,IndustrialCableItem::new);
     }
@@ -38,6 +39,7 @@ public final class LegacyAuthorityBridge {
             @Override public void topologyChanged(ServerLevel l){LegacyTopologyObserver.changed(l);}
             @Override public String topologyStatus(ServerLevel l){return LegacyTopologyObserver.status(l);}
             @Override public void observeTopology(ServerLevel l){LegacyTopologyObserver.tick(l);}
+            @Override public void sectionRemoved(ServerLevel l,net.minecraft.core.BlockPos master,net.minecraft.core.BlockPos section){PersistentGridRuntime.sectionRemoved(l,master,section);}
             @Override public void unload(ServerLevel l){LegacyTopologyObserver.unload(l);LegacyAuthorityBridge.unload(l);}
         });
     }

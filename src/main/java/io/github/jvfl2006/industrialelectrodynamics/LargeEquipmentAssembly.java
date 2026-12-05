@@ -19,10 +19,10 @@ final class LargeEquipmentAssembly {
  static Direction facing(BlockState s){return s.getValue(BlockStateProperties.HORIZONTAL_FACING);}
  static BlockPos master(Level l,BlockPos p){
   if(!l.hasChunkAt(p))return p;var s=l.getBlockState(p);
-  if(s.getBlock() instanceof LargeEquipmentSection part){var q=part.master(p,s);if(l.hasChunkAt(q)&&layout(l.getBlockState(q))==part.layout&&facing(l.getBlockState(q))==facing(s))return q;}
+  if(s.getBlock() instanceof IedLargeEquipmentSection part){var q=part.master(p,s);if(l.hasChunkAt(q)&&layout(l.getBlockState(q))==part.layout&&facing(l.getBlockState(q))==facing(s))return q;}
   return p;
  }
- static boolean owns(BlockState s,LargeEquipmentLayout k,Direction f,int i){return s.getBlock() instanceof LargeEquipmentSection p&&p.layout==k&&facing(s)==f&&s.getValue(p.cellProperty())==i;}
+ static boolean owns(BlockState s,LargeEquipmentLayout k,Direction f,int i){return s.getBlock() instanceof IedLargeEquipmentSection p&&p.layout==k&&facing(s)==f&&s.getValue(p.cellProperty())==i;}
  static BlockState placement(BlockPlaceContext c,BlockState s,LargeEquipmentLayout k){
   if(s==null||k==null)return s;Level l=c.getLevel();BlockPos p=c.getClickedPos();Direction f=facing(s);
   for(int i=1;i<k.cells();i++){BlockPos q=k.cell(p,f,i);if(l.isOutsideBuildHeight(q)||!l.getWorldBorder().isWithinBounds(q)||!l.hasChunkAt(q)||!l.isEmptyBlock(q))return null;}return s.setValue(LARGE,true);

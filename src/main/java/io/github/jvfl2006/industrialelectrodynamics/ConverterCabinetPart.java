@@ -26,7 +26,7 @@ final class ConverterCabinetPart extends Block {
     }
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
         if(!s.is(next.getBlock())&&!l.isClientSide){
-            var q=master(p,s);if(!NativeAuthorityRuntime.sectionRemoved(l,q,p,s))PersistentGridRuntime.sectionRemoved(l,q,p);if(l.hasChunkAt(q)){
+            var q=master(p,s);NativeAuthorityRuntime.routeSectionRemoved(l,q,p,s);if(l.hasChunkAt(q)){
                 var m=l.getBlockState(q);
                 if(m.getBlock() instanceof ConverterBlock b&&b.kind==kind&&m.getValue(ConverterBlock.HORIZONTAL_FACING)==s.getValue(FACING))l.destroyBlock(q,true);
             }
