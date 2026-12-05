@@ -77,10 +77,20 @@ final class LeadChargerModel {
         storedJ=Double.isFinite(j)?Math.max(0,Math.min(LeadChargerControl.CAPACITY_J,j)):0;
         lossJ=Double.isFinite(l)?Math.max(0,l):0;double u=n.getDouble("unresolvedJ");unresolvedJ=Double.isFinite(u)?Math.max(0,u):0;fault=n.getString("fault");
         resetTransient();
+        if(n.contains("Control",10)){
+            var c=n.getCompound("Control");
+            try{
+                double v=c.getDouble("bus"),w=c.getDouble("lastOut");
+                if(!Double.isFinite(v)||!Double.isFinite(w)||w<0)throw new IllegalArgumentException("invalid charger history");
+                stage.restore(new LeadChargerControl.Stage.Snapshot(c.getBoolean("floating"),c.getBoolean("seenLoad"),c.getDouble("taper"),c.getDouble("restart")));
+                bus=v;lastOut=w;last=c.getBoolean("settingsApplied")?settings:null;
+            }catch(IllegalArgumentException invalid){resetTransient();}
+        }
     }
 
     void writeState(CompoundTag t){
-        var n=new CompoundTag();var s=settings;n.putDouble("volts",s.absorptionV());n.putDouble("floatV",s.floatV());n.putDouble("amps",s.amps());n.putBoolean("enabled",s.enabled());n.putDouble("storedJ",storedJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putString("fault",fault);t.put("IEDLeadCharger",n);
+        var n=new CompoundTag();var s=settings;n.putDouble("volts",s.absorptionV());n.putDouble("floatV",s.floatV());n.putDouble("amps",s.amps());n.putBoolean("enabled",s.enabled());n.putDouble("storedJ",storedJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putString("fault",fault);
+        var c=new CompoundTag();var stageState=stage.snapshot();c.putBoolean("floating",stageState.floating());c.putBoolean("seenLoad",stageState.seenLoad());c.putDouble("taper",stageState.taper());c.putDouble("restart",stageState.restart());c.putDouble("bus",bus);c.putDouble("lastOut",lastOut);c.putBoolean("settingsApplied",last==settings);n.put("Control",c);t.put("IEDLeadCharger",n);
     }
 
     CompoundTag panelData(){

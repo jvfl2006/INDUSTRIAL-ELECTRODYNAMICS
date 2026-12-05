@@ -37,6 +37,14 @@ public final class LeadChargerControl {
         private boolean floating,seenLoad; private double taper,restart;
         public void reset(){floating=false;seenLoad=false;taper=restart=0;}
         public boolean floating(){return floating;}
+        public record Snapshot(boolean floating,boolean seenLoad,double taper,double restart){
+            public Snapshot{
+                if(!Double.isFinite(taper)||!Double.isFinite(restart)||taper<0||restart<0)
+                    throw new IllegalArgumentException("invalid charger stage");
+            }
+        }
+        public Snapshot snapshot(){return new Snapshot(floating,seenLoad,taper,restart);}
+        public void restore(Snapshot s){floating=s.floating();seenLoad=s.seenLoad();taper=s.taper();restart=s.restart();}
         public void sample(Settings s,double v,double a,double dt){
             if(!Double.isFinite(v)||!Double.isFinite(a)||!Double.isFinite(dt)||dt<=0)return;
             if(a>=Math.max(.05,s.amps()*.1))seenLoad=true;

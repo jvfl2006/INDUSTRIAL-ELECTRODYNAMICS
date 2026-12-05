@@ -20,6 +20,7 @@ class LeadChargerModelTest {
         var restored=new LeadChargerModel();restored.readState(data);
         var round=new CompoundTag();restored.writeState(round);assertEquals(data,round);
         assertFalse(restored.panelData().getBoolean("measured"));
+        assertEquals(m.prepare(dt),restored.prepare(dt),"restoration must retain input feedback and control stage");
     }
     @Test void noInputNoFreeOutputAndBadInputLatchesFault(){
         var m=new LeadChargerModel();m.configure(settings());
