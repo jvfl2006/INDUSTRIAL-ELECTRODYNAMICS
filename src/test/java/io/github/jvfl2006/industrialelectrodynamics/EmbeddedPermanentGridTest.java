@@ -361,4 +361,24 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->damaged.command(true,false,1000));
         assertThrows(IllegalArgumentException.class,()->damaged.command(false,true,1000));
     }
+    @Test void teslaNativeGridRetainsReservoirAndControlsAcrossSave(){
+        try(var g=new EmbeddedPermanentGrid()){
+            var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",100);
+            var tesla=new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1750).asLong(),"tesla",TeslaNativeModelTest.formed(false,2,3,1));
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),n),tesla),
+                List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01)));
+            g.commandTesla(id(2),true);
+            for(int t=0;t<30;t++)g.tick(t,64);
+            double stored=g.observeDevice(id(2)).numbers().get("stored_J");assertTrue(stored>0);
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(0,restored.status().residentViews());
+                assertEquals(stored,restored.observeDevice(id(2)).numbers().get("stored_J"),1e-8);
+                restored.commandTesla(id(2),false);
+                for(int t=30;t<60;t++)restored.tick(t,64);
+                assertTrue(restored.observeDevice(id(2)).numbers().get("stored_J")<stored);
+                assertFalse(restored.observeDevice(id(2)).flags().get("enabled"));
+                assertThrows(IllegalArgumentException.class,()->restored.commandTesla(id(1),true));
+            }
+        }
+    }
 }

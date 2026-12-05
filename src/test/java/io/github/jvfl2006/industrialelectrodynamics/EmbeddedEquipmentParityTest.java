@@ -237,6 +237,29 @@ class EmbeddedEquipmentParityTest {
             }
         }
     }
+    @Test void teslaRfEnvelopeMatchesAcrossDcAcAndDetunedDesigns(){
+        for(double hz:new double[]{0,60})for(double trim:new double[]{.75,1,1.25}){
+            var p=new Pair(2);
+            try{
+                p.device("source",source(hz==0?100:0,hz==0?0:100,hz),0,1);
+                var a=(EmbeddedTeslaDevice)p.device("tesla",TeslaNativeModelTest.formed(true,2,3,trim),0,1);
+                var b=(PersistentTeslaDevice)p.originals.get(1);b.model.command(true);
+                for(int t=0;t<60;t++){
+                    if(t==15){a.model.input.demandW(25);b.model.input.demandW(25);}
+                    if(t==45){a.model.command(false);b.model.command(false);}
+                    p.solve(t,64);
+                    var x=a.model.controller.snapshot();var y=b.model.controller.snapshot();
+                    near(y.storedJ(),x.storedJ(),"RF stored");near(y.heatJ(),x.heatJ(),"RF heat");
+                    near(y.lossJ(),x.lossJ(),"RF loss");near(y.inputW(),x.inputW(),"RF input");
+                    assertEquals(y.fault(),x.fault());
+                    var api=a.apiPanel();assertEquals("NO WORLD TARGET",api.getString("arcMode"));
+                    assertEquals(0,api.getDouble("discharge"));
+                }
+                assertTrue(p.converged>0);
+                assertTrue(a.model.controller.snapshot().lossJ()>0);
+            }finally{p.close();}
+        }
+    }
     private static void attachDetach(EmbeddedCircuitAccess b){
         var n=new ElectricalNetwork(true);for(var t:b.terminals())n.addNode(t);
         b.attach(n);assertTrue(!b.wires().isEmpty()||!b.internal().isEmpty());
