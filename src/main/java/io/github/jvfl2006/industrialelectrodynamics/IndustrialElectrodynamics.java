@@ -13,6 +13,9 @@ public final class IndustrialElectrodynamics {
     private static final Logger LOGGER = LogUtils.getLogger();
     public IndustrialElectrodynamics() {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        // Legacy cable implementations are still mandatory until batch C.
+        // Registry names and suppliers no longer import PG classes.
+        if(net.minecraftforge.fml.ModList.get().isLoaded("powergrid"))LegacyAuthorityBridge.installRegistration();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);

@@ -21,6 +21,9 @@ public final class LegacyAuthorityBridge {
         WorldNetworks graph;
     }
     private LegacyAuthorityBridge(){}
+    static void installRegistration(){
+        IedCableItemFactories.install(org.patryk3211.powergrid.electricity.wire.WireItem::new,IndustrialCableItem::new);
+    }
     static void install(){
         NativeAuthorityRuntime.installCompatibility(new AuthorityCompatibility(){
             @Override public String request(ServerLevel l,int ticks,int substeps){return LegacyAuthorityBridge.request(l,ticks,substeps);}
@@ -31,7 +34,10 @@ public final class LegacyAuthorityBridge {
             @Override public NativeAuthoritySavedData commitSmoke(ServerLevel l){return LegacyAuthorityBridge.commitSmoke(l);}
             @Override public boolean overheating(){return LegacyAuthorityBridge.overheating();}
             @Override public void end(ServerLevel l){LegacyAuthorityBridge.end(l);}
-            @Override public void unload(ServerLevel l){LegacyAuthorityBridge.unload(l);}
+            @Override public void topologyChanged(ServerLevel l){LegacyTopologyObserver.changed(l);}
+            @Override public String topologyStatus(ServerLevel l){return LegacyTopologyObserver.status(l);}
+            @Override public void observeTopology(ServerLevel l){LegacyTopologyObserver.tick(l);}
+            @Override public void unload(ServerLevel l){LegacyTopologyObserver.unload(l);LegacyAuthorityBridge.unload(l);}
         });
     }
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}

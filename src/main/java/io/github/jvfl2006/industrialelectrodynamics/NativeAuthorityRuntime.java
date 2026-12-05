@@ -33,6 +33,9 @@ public final class NativeAuthorityRuntime {
     static void noPlayers(ServerLevel level){
         if(!level.players().isEmpty())throw new IllegalStateException("maintenance trial requires a dimension without players");
     }
+    static void legacyTopologyChanged(ServerLevel level){compatibility.topologyChanged(level);}
+    static String legacyTopologyStatus(ServerLevel level){return compatibility.topologyStatus(level);}
+    static void observeLegacyTopology(ServerLevel level){compatibility.observeTopology(level);}
     static String request(ServerLevel level,int ticks,int substeps){return compatibility.request(level,ticks,substeps);}
     static String status(ServerLevel level){
         check(level);var durable=committed.get(level);

@@ -30,7 +30,8 @@
         "mixin/EmbeddedJavaBackendMixin",
         "mixin/PersistentElectricBehaviourMixin",
         "mixin/PersistentWorldNetworksMixin",
-        "LegacyAuthorityBridge"
+        "LegacyAuthorityBridge",
+        "LegacyTopologyObserver"
       ],
       "baseline_classes": [
         "CabinetAssembly.class",

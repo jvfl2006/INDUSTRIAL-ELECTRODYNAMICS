@@ -80,9 +80,9 @@ public final class LabRegistry {
             GRID_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(TOWER.get(id).get(),new Item.Properties())));
         }
         for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})
-            GRID_ITEMS.put(id,ITEMS.register(id,()->new org.patryk3211.powergrid.electricity.wire.WireItem(new Item.Properties())));
+            GRID_ITEMS.put(id,ITEMS.register(id,()->IedCableItemFactories.legacy(new Item.Properties())));
         for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values())
-            GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->new IndustrialCableItem(new Item.Properties(),profile)));
+            GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->IedCableItemFactories.industrial(new Item.Properties(),profile)));
     }
     static final java.util.Map<LargeEquipmentLayout,RegistryObject<LargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
     static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->LargeEquipmentSection.create(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
@@ -99,7 +99,7 @@ public final class LabRegistry {
       GRID_ITEMS.put("transformer_supervisor",ITEMS.register("transformer_supervisor",()->new BlockItem(SUPERVISOR.get(),new Item.Properties())));
     }
     public static boolean isIndustrialWire(ItemStack s){
-      if(s.getItem() instanceof IndustrialCableItem)return true;
+      for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values()){var item=GRID_ITEMS.get(profile.id);if(item.isPresent()&&s.is(item.get()))return true;}
       for(String id:new String[]{"overhead_aluminium","heavy_copper_cable","insulated_control_cable"})if(s.is(GRID_ITEMS.get(id).get()))return true;return false;
     }
     public static final java.util.Map<PhaseKind,RegistryObject<PhaseBlock>> PHASE=new java.util.EnumMap<>(PhaseKind.class);
