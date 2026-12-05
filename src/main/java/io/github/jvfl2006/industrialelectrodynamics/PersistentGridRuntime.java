@@ -166,6 +166,7 @@ public final class PersistentGridRuntime {
     private static String type(IedElectricBlockEntity e){
         if(e instanceof ProgrammableSourceEntity)return "source";
         if(e instanceof LeadChargerEntity)return "lead_charger";
+        if(e instanceof TeslaEntity)return "tesla";
         if(e instanceof PhaseEntity p)return "phase:"+p.kind().name();
         if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
         if(e instanceof ConverterEntity c)return "converter:"+c.kind().name();
@@ -177,9 +178,9 @@ public final class PersistentGridRuntime {
         }
         return null;
     }
-    private static UUID token(IedElectricBlockEntity e){if(e instanceof LeadChargerEntity charger)return charger.persistentGridToken();if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
+    private static UUID token(IedElectricBlockEntity e){if(e instanceof TeslaEntity tesla)return tesla.persistentGridToken();if(e instanceof LeadChargerEntity charger)return charger.persistentGridToken();if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
     private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){
-        var t=new CompoundTag();if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g){if(g.gridKind()==GridKind.GROUND&&g.getLevel() instanceof ServerLevel level)g.refreshGroundSample(level);g.writeGridState(t);}else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
+        var t=new CompoundTag();if(e instanceof TeslaEntity tesla)tesla.writeTeslaState(t);else if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g){if(g.gridKind()==GridKind.GROUND&&g.getLevel() instanceof ServerLevel level)g.refreshGroundSample(level);g.writeGridState(t);}else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
         boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
         if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
@@ -190,7 +191,7 @@ public final class PersistentGridRuntime {
         if(previous!=null&&previous.getBoolean("IEDStructureInvalidated"))t.putBoolean("IEDStructureInvalidated",true);
         return t;
     }
-    private static void restore(IedElectricBlockEntity e,CompoundTag t){if(e instanceof LeadChargerEntity charger)charger.readChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
+    private static void restore(IedElectricBlockEntity e,CompoundTag t){if(e instanceof TeslaEntity tesla)tesla.readTeslaState(t);else if(e instanceof LeadChargerEntity charger)charger.readChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.readSourceState(t);else if(e instanceof GridEntity g)g.readGridState(t);else if(e instanceof PhaseEntity p)p.readPhaseState(t);else if(e instanceof TransformerEntity tr)tr.readTransformerState(t,false);else if(e instanceof ConverterEntity c)c.readConverterState(t);else if(e instanceof ProtectionEntity p)p.readProtectionState(t);else ((LabDeviceEntity)e).readDeviceState(t,false);}
     static byte[] encode(UUID token,CompoundTag state,boolean detached){
         var root=new CompoundTag();root.putUUID("Token",token);root.put("State",state.copy());root.putBoolean("Detached",detached);
         try{var b=new ByteArrayOutputStream();try(var out=new DataOutputStream(b)){NbtIo.write(root,out);}return b.toByteArray();}
@@ -281,6 +282,7 @@ public final class PersistentGridRuntime {
     private static void invalidate(ServerLevel l,Dimension d,Record r){
         if(r.device!=null){r.state=r.device.snapshot();disconnect(l,r);r.device=null;}
         r.eligible=false;r.state.putBoolean("IEDStructureInvalidated",true);r.state.putBoolean("IEDFootprintVerified",false);
+        if(r.state.contains("IEDTesla",10)){var t=r.state.getCompound("IEDTesla");t.putBoolean("formed",false);t.putBoolean("enabled",false);}
         if(r.state.contains("IEDDevice",10)){var t=r.state.getCompound("IEDDevice");t.putBoolean("failed",true);t.putDouble("damage",1);}
         if(r.state.contains("IEDBattery",10)){var t=r.state.getCompound("IEDBattery");t.putBoolean("failed",true);t.putBoolean("isolated",true);t.putDouble("damage",1);t.putString("fault","STRUCTURE INVALIDATED");}
         if(r.state.contains("IEDGrid",10)){var t=r.state.getCompound("IEDGrid");t.putBoolean("failed",true);t.putBoolean("tripped",true);t.putBoolean("closed",false);}

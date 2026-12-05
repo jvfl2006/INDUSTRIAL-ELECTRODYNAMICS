@@ -47,6 +47,15 @@ final class PersistentGridFootprint {
     long master(){return cells.get(0).pos();}
     boolean contains(long pos){return cells.stream().anyMatch(c->c.pos()==pos);}
     static PersistentGridFootprint of(IedElectricBlockEntity e){
+        if(e instanceof TeslaEntity t&&t.persistentLayout()!=null){
+            var layout=t.persistentLayout();var cells=new ArrayList<Cell>();
+            cells.add(Cell.expected(t.getBlockPos(),t.getBlockState().getBlock(),t.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING),-1,-1));
+            cells.add(Cell.expected(layout.center(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.BASE).get(),null,-1,-1));
+            for(var pos:layout.primary())cells.add(Cell.expected(pos,LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.PRIMARY).get(),null,-1,-1));
+            for(int i=1;i<=layout.secondary();i++)cells.add(Cell.expected(layout.center().above(i),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.SECONDARY).get(),null,-1,-1));
+            cells.add(Cell.expected(layout.top(),LabRegistry.TESLA_MODULES.get(TeslaModuleBlock.Role.TOP).get(),null,-1,-1));
+            return new PersistentGridFootprint(cells);
+        }
         if(e instanceof TransformerEntity t&&t.modular()&&t.coreFootprint()!=null)return t.coreFootprint();
         var s=e.getBlockState();var p=e.getBlockPos();
         Direction facing=s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?s.getValue(BlockStateProperties.HORIZONTAL_FACING):null;

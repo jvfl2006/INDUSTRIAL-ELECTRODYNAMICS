@@ -40,6 +40,10 @@ final class EmbeddedWorldCommands {
             .then(Commands.literal("status").executes(c->report(c.getSource(),()->EmbeddedWorldBridge.status(c.getSource().getLevel()))))
             .then(Commands.literal("device").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->
                 report(c.getSource(),()->EmbeddedWorldBridge.observeDevice(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"))))))
+            .then(Commands.literal("tesla").then(Commands.argument("pos",BlockPosArgument.blockPos())
+                .then(Commands.argument("enabled",com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c->
+                    report(c.getSource(),()->EmbeddedWorldBridge.commandTesla(c.getSource().getLevel(),BlockPosArgument.getBlockPos(c,"pos"),
+                        com.mojang.brigadier.arguments.BoolArgumentType.getBool(c,"enabled")))))))
             .then(Commands.literal("switch").then(Commands.argument("pos",BlockPosArgument.blockPos())
                 .then(Commands.argument("close",com.mojang.brigadier.arguments.BoolArgumentType.bool())
                 .then(Commands.argument("reset",com.mojang.brigadier.arguments.BoolArgumentType.bool())

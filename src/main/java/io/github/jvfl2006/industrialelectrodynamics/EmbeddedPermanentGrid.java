@@ -374,6 +374,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    void commandTesla(UUID id,boolean enable){
+        editable();if(!(model(id) instanceof EmbeddedTeslaDevice device))throw new IllegalArgumentException("not a Tesla controller");
+        device.model.command(enable);invalidateSamples(id);
+    }
     void commandSwitch(UUID id,boolean close,boolean reset,double amps){
         editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device))throw new IllegalArgumentException("not a switch");
         device.command(close,reset,amps);invalidateSamples(id);

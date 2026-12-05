@@ -14,6 +14,8 @@ import java.util.Objects;
 final class TeslaEntity extends IedElectricBlockEntity {
  private TeslaController controller;
  private TeslaInputWire input;
+ private TeslaInputModel inputModel;
+ private java.util.UUID gridToken;
  private TeslaStructure.Layout layout;
  private TeslaDesign design;
  private int primaryTurns=50,secondaryTurns=200,ticks;
@@ -27,11 +29,14 @@ final class TeslaEntity extends IedElectricBlockEntity {
  private Vec3 freeEnd;private double emittedSum,emittedW;private int emittedTicks;private String arcMode="IDLE";
  private double lastDischarge;
  TeslaEntity(BlockPos p,BlockState s){super(LabRegistry.TESLA_ENTITY.get(),p,s);}
- private static TeslaController.Config defaultConfig(){return new TeslaDesign(1,1,50,200,1).config(.25);}
+ private static TeslaController.Config defaultConfig(){return TeslaGridModel.defaults();}
+ private TeslaInputModel inputModel(){if(inputModel==null)inputModel=new TeslaInputModel(control());return inputModel;}
+ java.util.UUID persistentGridToken(){if(gridToken==null)gridToken=java.util.UUID.randomUUID();return gridToken;}
+ TeslaStructure.Layout persistentLayout(){return ready&&design!=null?layout:null;}
  private TeslaController control(){if(controller==null)controller=new TeslaController(defaultConfig());return controller;}
  @Override public void buildCircuit(CircuitBuilder nativeBuilder){
         var b=new PowerGridCircuitAccess(nativeBuilder);
-  b.setTerminalCount(2);input=new TeslaInputWire(b.terminalNode(0),b.terminalNode(1),control());b.addWire(input);
+  b.setTerminalCount(2);input=new TeslaInputWire(b.terminalNode(0),b.terminalNode(1),inputModel());b.addWire(input);
  }
  @Override public boolean isNoisy(){return false;}
  private boolean validTurns(TeslaStructure.Layout l,int p,int s,double t){try{new TeslaDesign(l.radius(),l.secondary(),p,s,t);return true;}catch(IllegalArgumentException e){return false;}}
@@ -48,7 +53,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
   if(!requested)c.enable(false);setChanged();
  }
  @Override public void remove(){if(level instanceof ServerLevel l&&layout!=null){var owner=TeslaStructure.owner(l,layout.center());if(owner==null||owner.equals(worldPosition))TeslaStructure.clearVisuals(l,layout);}super.remove();}
- @Override public void paused(){requested=false;control().enable(false);if(input!=null)input.demandW(0);}
+ @Override public void paused(){requested=false;control().enable(false);if(input!=null)input.demandW(0);inputModel().rejectPending();}
  @Override public void electricalTick(){
   if(!(level instanceof ServerLevel l))return;
   var c=control();ticks++;
@@ -110,7 +115,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
     if(ticks%4==1)LabNetwork.hum(l,worldPosition,a,(float)state.amplitude());
    }
   }
-  if(ticks%20==0)setChanged();
+  if(ticks%20==0)setChanged();PersistentGridRuntime.checkpointLoaded(this);
  }
  private static Vec3 origin(BlockPos top){return Vec3.atCenterOf(top).add(0,.51,0);}
  private static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){return DischargeTargetResolver.clear(l,a,b,allowed);}
@@ -122,17 +127,22 @@ final class TeslaEntity extends IedElectricBlockEntity {
   }return null;
  }
  @Override protected void read(CompoundTag t,boolean client){
-  super.read(t,client);if(client||!t.contains("IEDTesla"))return;var n=t.getCompound("IEDTesla");requested=false;ready=false;layout=null;design=null;
+  super.read(t,client);if(client)return;if(t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");readTeslaState(t);
+ }
+ void readTeslaState(CompoundTag t){
+  if(!t.contains("IEDTesla"))return;var n=t.getCompound("IEDTesla");requested=false;ready=false;layout=null;design=null;
   int p=n.getInt("p"),s=n.getInt("s");double tr=n.getDouble("trim"),pw=n.getDouble("power");
   if(p>=10&&p<=800)primaryTurns=p;if(s>=10&&s<=800)secondaryTurns=s;if(Double.isFinite(tr)&&tr>=.5&&tr<=1.5)trim=tr;if(Double.isFinite(pw)&&pw>=.05&&pw<=1)power=pw;
-  var c=control();try{var d=new TeslaDesign(n.getInt("radius"),n.getInt("sections"),primaryTurns,secondaryTurns,trim);c.reconfigure(d.config(power));}catch(IllegalArgumentException ignored){}
-  TeslaController.Fault fault;try{fault=TeslaController.Fault.valueOf(n.getString("fault"));}catch(IllegalArgumentException e){fault=TeslaController.Fault.NONE;}
-  c.restore(n.getDouble("stored"),n.getDouble("heat"),n.getDouble("loss"),fault);
+  TeslaGridModel.restore(control(),inputModel(),n);inputModel().rejectPending();
  }
  @Override protected void write(CompoundTag t,boolean client){
-  super.write(t,client);var c=control();var s=c.snapshot();var n=new CompoundTag();n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);
+  super.write(t,client);if(!client)t.putUUID("IEDGridToken",persistentGridToken());writeTeslaState(t);
+ }
+ void writeTeslaState(CompoundTag t){
+  var c=control();var n=new CompoundTag();n.putInt("p",primaryTurns);n.putInt("s",secondaryTurns);n.putDouble("trim",trim);n.putDouble("power",power);
   if(design!=null){n.putInt("radius",design.radius());n.putInt("sections",design.secondarySections());}
-  n.putDouble("stored",s.storedJ());n.putDouble("heat",s.heatJ());n.putDouble("loss",s.lossJ());n.putString("fault",s.fault().name());t.put("IEDTesla",n);
+  n.putBoolean("formed",ready&&design!=null);n.putBoolean("enabled",requested&&c.enabled());
+  TeslaGridModel.writeElectrical(n,c,inputModel());t.put("IEDTesla",n);
  }
  /** Existing RF envelope only; no terrain scan, discharge or controller creation. */
  CompoundTag apiPanel(){
