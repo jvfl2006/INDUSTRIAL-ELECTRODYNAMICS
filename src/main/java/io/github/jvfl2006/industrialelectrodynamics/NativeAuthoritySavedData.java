@@ -64,21 +64,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
         return deviceViews;
     }
+    /** Shared persistent command boundary. Invalid settings are rejected by
+     * the model before checkpointing; a failed checkpoint quarantines authority. */
+    private void mutate(java.util.function.Consumer<EmbeddedGridSavedData> command){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        command.accept(data);checkpointMutation();
+        if(!healthy())throw new IllegalStateException(failure);
+    }
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
-        if(!healthy())throw new IllegalStateException("native authority unavailable");
-        data.configureSource(id,settings);checkpointMutation();
-        if(!healthy())throw new IllegalStateException(failure);
+        mutate(d->d.configureSource(id,settings));
     }
-    void configureResistor(UUID id,double resistance){
-        if(!healthy())throw new IllegalStateException("native authority unavailable");
-        data.configureResistor(id,resistance);checkpointMutation();
-        if(!healthy())throw new IllegalStateException(failure);
-    }
-    void configureReactive(UUID id,double value,double resistance){
-        if(!healthy())throw new IllegalStateException("native authority unavailable");
-        data.configureReactive(id,value,resistance);checkpointMutation();
-        if(!healthy())throw new IllegalStateException(failure);
-    }
+    void configureResistor(UUID id,double resistance){mutate(d->d.configureResistor(id,resistance));}
+    void configureReactive(UUID id,double value,double resistance){mutate(d->d.configureReactive(id,value,resistance));}
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */

@@ -201,38 +201,44 @@ public final class NativeAuthorityRuntime {
         var pos=view.getBlockPos();
         if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
-        var spec=data.grid().deviceSpecs().stream().filter(d->d.id().equals(id)).findFirst().orElseThrow();
+        var spec=data.grid().deviceSpec(id).orElseThrow();
         if(!DeviceIdentity.matchesView(view,id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
         return spec;
     }
-    static CompoundTag livePanel(ServerLevel level,IedElectricBlockEntity view){
+    /** All resident commands use the same exclusive routing and identity gate.
+     * Returning false is permitted only when native authority is not active.
+     * A fenced but unavailable native model is an error, never a legacy write. */
+    private static boolean command(ServerLevel level,IedElectricBlockEntity view,
+            java.util.function.Predicate<String> typeCheck,
+            java.util.function.BiConsumer<NativeAuthoritySavedData,UUID> action){
+        if(!suppressed(level))return false;
+        var spec=controlTarget(level,view);
+        if(!typeCheck.test(spec.type()))throw new IllegalArgumentException("unsupported native control for "+spec.type());
+        action.accept(committed.get(level),spec.id());return true;
+    }
+    private static <T> T read(ServerLevel level,IedElectricBlockEntity view,
+            java.util.function.BiFunction<EmbeddedPermanentGrid,UUID,T> action){
         if(!suppressed(level))return null;
         var spec=controlTarget(level,view);
-        return committed.get(level).grid().livePanel(spec.id());
+        return Objects.requireNonNull(action.apply(committed.get(level).grid(),spec.id()));
+    }
+    static CompoundTag livePanel(ServerLevel level,IedElectricBlockEntity view){
+        return read(level,view,EmbeddedPermanentGrid::livePanel);
     }
     static boolean configureSource(ServerLevel level,ProgrammableSourceEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
-        if(!suppressed(level))return false;
-        var spec=controlTarget(level,view);
-        if(!spec.type().equals("source"))throw new IllegalStateException("not a native source");
-        committed.get(level).configureSource(spec.id(),settings);return true;
+        return command(level,view,"source"::equals,(data,id)->data.configureSource(id,settings));
     }
     static io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings sourceSettings(ServerLevel level,ProgrammableSourceEntity view){
-        if(!suppressed(level))return null;
-        var spec=controlTarget(level,view);
-        var s=committed.get(level).grid().observeSource(spec.id()).snapshot().orElseThrow();
-        return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
+        return read(level,view,(grid,id)->{
+            var s=grid.observeSource(id).snapshot().orElseThrow();
+            return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
+        });
     }
     static boolean configureReactive(ServerLevel level,LabDeviceEntity view,double value,double resistance){
-        if(!suppressed(level))return false;
-        var spec=controlTarget(level,view);
-        if(!LabKind.valueOf(spec.type()).passive())throw new IllegalArgumentException("not a native reactive component");
-        committed.get(level).configureReactive(spec.id(),value,resistance);return true;
+        return command(level,view,type->LabKind.valueOf(type).passive(),(data,id)->data.configureReactive(id,value,resistance));
     }
     static boolean configureResistor(ServerLevel level,LabDeviceEntity view,double resistance){
-        if(!suppressed(level))return false;
-        var spec=controlTarget(level,view);
-        if(!LabKind.valueOf(spec.type()).resistive())throw new IllegalStateException("native control not implemented for "+spec.type());
-        committed.get(level).configureResistor(spec.id(),resistance);return true;
+        return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.configureResistor(id,resistance));
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
