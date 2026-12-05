@@ -355,6 +355,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         try{
             for(var i:islands){
                 i.sampled=false;
+                for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
                 var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
                 i.voltageSweep.begin(watched,multiTicks);
                 if(meters.isEmpty()&&watched.isEmpty())i.network.calculate(multiTicks);
@@ -440,6 +441,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    void armTeslaRF(UUID id,double demandW){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
+    double settleTeslaRF(UUID id,boolean targetStillValid){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");return tesla.model.settleRF(targetStillValid);}
     void commandTesla(UUID id,boolean enable){
         editable();if(!(model(id) instanceof EmbeddedTeslaDevice device))throw new IllegalArgumentException("not a Tesla controller");
         device.model.command(enable);invalidateSamples(id);

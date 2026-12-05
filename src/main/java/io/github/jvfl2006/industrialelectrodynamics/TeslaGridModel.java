@@ -12,6 +12,7 @@ final class TeslaGridModel {
     final TeslaInputModel input=new TeslaInputModel(controller);
     final CompoundTag settings;
     final boolean formed;
+    private boolean rfArmed,rfReady;
     TeslaGridModel(CompoundTag root,boolean nativeCandidate){
         settings=root.getCompound("IEDTesla").copy();
         formed=settings.getBoolean("formed")&&!root.getBoolean("IEDStructureInvalidated");
@@ -44,9 +45,32 @@ final class TeslaGridModel {
     void command(boolean enabled){
         if(enabled&&!formed)throw new IllegalArgumentException("Tesla structure not formed");
         if(enabled&&controller.fault()!=TeslaController.Fault.NONE)throw new IllegalArgumentException("Tesla fault latched");
-        controller.enable(enabled);if(!enabled)input.demandW(0);
+        controller.enable(enabled);if(!enabled){input.demandW(0);input.rejectPending();rfArmed=rfReady=false;}
     }
-    void endTick(){input.endWithoutWorld();}
+    /** One-tick reservation, only requested by an adapter with a verified path.
+     * A stale/unclaimed budget becomes loss before the next solve. */
+    void armRF(double demandW){
+        if(!formed||!controller.enabled()||!Double.isFinite(demandW)||demandW<0||demandW>controller.config().inputLimitW())
+            throw new IllegalArgumentException("invalid RF reservation");
+        if(rfReady){input.rejectPending();rfReady=false;}
+        rfArmed=true;input.demandW(demandW);
+    }
+    void beginTick(){
+        if(rfReady){input.rejectPending();rfReady=false;}
+        // A restored pending reserve has no surviving world target lease.
+        if(!rfArmed){input.rejectPending();input.demandW(0);}
+    }
+    void endTick(){
+        if(!rfArmed){input.endWithoutWorld();return;}
+        if(!input.takeSampled())controller.sample(0,0,.05,0);
+        rfReady=true;rfArmed=false;input.demandW(0);
+    }
+    double settleRF(boolean validTarget){
+        if(!rfReady)return 0;
+        rfReady=false;
+        if(!validTarget||!controller.enabled()){input.rejectPending();return 0;}
+        return input.drain();
+    }
     CompoundTag snapshot(CompoundTag root){
         var n=settings.copy();n.putBoolean("formed",formed);n.putBoolean("enabled",controller.enabled());writeElectrical(n,controller,input);root.put("IEDTesla",n);return root.copy();
     }

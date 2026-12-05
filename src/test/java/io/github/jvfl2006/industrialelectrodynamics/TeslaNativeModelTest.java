@@ -54,4 +54,17 @@ class TeslaNativeModelTest {
         var mismatch=formed(true,2,3,1);mismatch.getCompound("IEDTesla").putInt("radius",1);
         assertThrows(IllegalArgumentException.class,()->new TeslaGridModel(mismatch,true));
     }
+    @Test void rfTargetLeaseIsSingleUseAndInvalidTargetOrExpiryDebitsLoss(){
+        var m=new TeslaGridModel(formed(true,2,3,1),true);
+        for(int i=0;i<200;i++){m.input.prepare(.01);m.input.sample(100,10,.01);}
+        m.input.drain();
+        m.armRF(25);m.beginTick();m.input.sample(100,10,.05);m.endTick();
+        double emitted=m.settleRF(true);assertTrue(emitted>0);assertEquals(0,m.settleRF(true));
+        m.armRF(25);m.beginTick();m.input.sample(100,10,.05);m.endTick();
+        double pending=m.input.save().getDouble("PendingJ"),loss=m.controller.snapshot().lossJ();
+        assertTrue(pending>0);assertEquals(0,m.settleRF(false));assertEquals(loss+pending,m.controller.snapshot().lossJ(),1e-8);
+        m.armRF(25);m.beginTick();m.input.sample(100,10,.05);m.endTick();
+        pending=m.input.save().getDouble("PendingJ");loss=m.controller.snapshot().lossJ();
+        m.beginTick();assertEquals(0,m.settleRF(true));assertEquals(loss+pending,m.controller.snapshot().lossJ(),1e-8);
+    }
 }
