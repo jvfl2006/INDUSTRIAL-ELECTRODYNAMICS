@@ -9,7 +9,6 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.AbstractElectricWi
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.INode;
-import net.minecraft.core.BlockPos;
 import java.util.*;
 
 /** Detached adapters use the production MNA branches. No BlockEntity, Level or chunk reference. */
@@ -46,7 +45,12 @@ abstract class EmbeddedPersistentGridDevice {
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
         if(type.equals("source"))return new Source(state);
-        if(type.startsWith("grid:"))return new EmbeddedPersistentGridSeriesDevice(GridKind.valueOf(type.substring(5)),state);
+        if(type.startsWith("grid:")){
+            var kind=GridKind.valueOf(type.substring(5));
+            // The original detached catalog excludes these world-dependent devices.
+            if(kind==GridKind.GROUND||kind==GridKind.MESH||kind.airSwitch)throw new UnsupportedOperationException("world-dependent grid device "+kind);
+            return new EmbeddedPersistentGridSeriesDevice(kind,state);
+        }
         if(type.startsWith("phase:"))return new Built(state){
             final EmbeddedPhaseModel model=new EmbeddedPhaseModel(PhaseKind.valueOf(type.substring(6)));{model.readState(saved);model.cabinetReady(true);}
             CompoundTag apiPanel(){var t=model.panelData(false);t.remove("wired");return t;}
