@@ -10,7 +10,6 @@ final class CableEntityClient {
         if(level==null||!level.dimension().location().equals(message.dimension()))return;
         var entity=level.getEntity(message.entityId());
         if(entity==null||!entity.getUUID().equals(message.identity()))return;
-        if(entity instanceof IedHangingCableEntity cable)cable.acceptFrame(message.frame());
-        else if(entity instanceof NativeHangingCableEntity cable)cable.acceptFrame(message.frame());
+        if(entity instanceof CableFrameReceiver cable)cable.acceptFrame(message.frame());
     }
 }

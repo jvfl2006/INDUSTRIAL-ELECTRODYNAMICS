@@ -21,7 +21,7 @@ import java.util.OptionalDouble;
 /** Vanilla entity, not a solver edge. The persistent IED graph owns current,
  * resistance, heat and survival. No legacy entity, endpoint or network types.
  * This additive entity is intentionally not spawned by compatibility placement. */
-public final class NativeHangingCableEntity extends Entity implements IEntityAdditionalSpawnData {
+public final class NativeHangingCableEntity extends Entity implements IEntityAdditionalSpawnData,CableFrameReceiver {
     private static final String KEY="IEDNativeCableView";
     private NativeCableViewState state;
     private NativeCableViewOwner owner;
@@ -134,7 +134,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
     @Override public void writeSpawnData(FriendlyByteBuf b){b.writeNbt(frame().write());}
     @Override public void readSpawnData(FriendlyByteBuf b){acceptFrame(CableEntityFrame.read(b.readNbt()));}
-    void acceptFrame(CableEntityFrame frame){
+    @Override public void acceptFrame(CableEntityFrame frame){
         if(!level().isClientSide||!frame.newerThan(received))return;
         readAdditionalSaveData(frame.state());received=frame.revision();
     }

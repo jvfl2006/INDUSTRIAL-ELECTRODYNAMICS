@@ -21,13 +21,16 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> FIXTURE_TICKET=
         net.minecraft.server.level.TicketType.create("ied_native_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
-    private static UUID sourceId,oldLoad;
+    private static UUID sourceId,oldLoad,remoteCableId,remoteReturnId,remoteSourceId;
+    private static BlockPos cableSource,cableLoad;
+    private static net.minecraft.world.level.ChunkPos cableChunk;
+    private static double remoteEnergy;
     private static long startTick;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.fresh(level)||phase==9)return;
         try{
-            require(++age<1800,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
+            require(++age<3000,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"fresh native owner missing or quarantined: "+(owner==null?"absent":owner.failure()));
             var grid=owner.grid();
@@ -391,6 +394,53 @@ public final class NativeFreshAuthorityFixture {
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,sectionChunk,0,sectionChunk);
                 LogUtils.getLogger().info("IED_NATIVE_REMOTE_MASTER_PASS: real chunk unload, remote section destruction, deferred master teardown without force-loading");
+                // A separate, genuinely unloadable entity-ticking chunk. Both
+                // devices and physical cable entities must disappear while the
+                // authoritative circuit continues delivering energy.
+                cableSource=new BlockPos((masterChunk.x+64)*16+4,a.getY(),masterChunk.z*16+4);
+                cableLoad=cableSource.offset(4,0,0);cableChunk=new net.minecraft.world.level.ChunkPos(cableSource);
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
+                level.getChunk(cableSource);
+                require(level.isEmptyBlock(cableSource)&&level.isEmptyBlock(cableLoad),"remote cable fixture occupied");
+                require(level.setBlock(cableSource,LabRegistry.SOURCE.get().defaultBlockState(),3),"remote cable source");
+                require(level.setBlock(cableLoad,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"remote cable load");
+                phase=23;return;
+            }
+            if(phase==23){
+                remoteSourceId=grid.deviceAt(cableSource.asLong()).orElseThrow();
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(cableSource)).configure(new SourceSettings(true,24,0,0,0,.25,100));
+                ((NativeLabDeviceEntity)level.getBlockEntity(cableLoad)).configure(0,10);
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                for(int i=0;i<2;i++){
+                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(cableSource,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(cableLoad,i));
+                    var view=NativeCablePlacement.prepare(level,from,to,material,0x413c31);
+                    require(NativeAuthorityRuntime.installNativeCable(level,view),"remote cable installation");
+                    if(i==0)remoteCableId=view.id();else remoteReturnId=view.id();
+                }
+                startTick=owner.totalTicks();phase=24;return;
+            }
+            if(phase==24&&owner.totalTicks()>=startTick+5){
+                remoteEnergy=grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules();
+                require(remoteEnergy>0,"remote cable circuit unsolved");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
+                phase=25;return;
+            }
+            if(phase==25){
+                if(NativeLoadedWorld.loaded(level,cableSource)||level.getEntity(remoteCableId)!=null||level.getEntity(remoteReturnId)!=null)return;
+                require(grid.cableSpec(remoteCableId).isPresent()&&grid.cableSpec(remoteReturnId).isPresent(),"chunk unload destroyed cable edges");
+                require(!owner.retiredCable(remoteCableId)&&!owner.retiredCable(remoteReturnId),"chunk unload retired cables");
+                require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"detached cable circuit stopped delivering energy");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
+                level.getChunk(cableSource);
+                phase=26;return;
+            }
+            if(phase==26){
+                if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity first)||!first.attached()||!(level.getEntity(remoteReturnId) instanceof NativeHangingCableEntity second)||!second.attached())return;
+                require(grid.status().cables()==2,"reload duplicated cable branches");
+                require(level.removeBlock(cableLoad,false)&&level.removeBlock(cableSource,false),"remote cable cleanup");
+                require(grid.status().cables()==0&&owner.retiredCable(remoteCableId)&&owner.retiredCable(remoteReturnId),"remote cable retirement failed");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
+                LogUtils.getLogger().info("IED_NATIVE_CABLE_UNLOAD_PASS: actual entity unload, detached energy delivery, original UUID reattachment and removal");
                 // Save a functioning native-source circuit so restart checks both
                 // the stable view identity and continued electrical evolution.
                 ((NativeLabDeviceEntity)level.getBlockEntity(b)).configure(0,20);

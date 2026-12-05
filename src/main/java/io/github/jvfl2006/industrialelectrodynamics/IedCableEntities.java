@@ -9,10 +9,6 @@ import net.minecraftforge.registries.RegistryObject;
 /** Additive registry: old powergrid:hanging_wire entities remain readable. */
 public final class IedCableEntities {
     public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,IndustrialElectrodynamics.MOD_ID);
-    public static final RegistryObject<EntityType<IedHangingCableEntity>> HANGING=TYPES.register("hanging_cable",
-        ()->EntityType.Builder.<IedHangingCableEntity>of(IedHangingCableEntity::new,MobCategory.MISC)
-            .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
-            .build(IndustrialElectrodynamics.MOD_ID+":hanging_cable"));
     public static final RegistryObject<EntityType<NativeHangingCableEntity>> NATIVE_HANGING=TYPES.register("native_hanging_cable",
         ()->EntityType.Builder.<NativeHangingCableEntity>of(NativeHangingCableEntity::new,MobCategory.MISC)
             .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)

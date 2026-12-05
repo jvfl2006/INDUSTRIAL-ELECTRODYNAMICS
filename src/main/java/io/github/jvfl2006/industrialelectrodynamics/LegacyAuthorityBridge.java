@@ -22,6 +22,7 @@ public final class LegacyAuthorityBridge {
     }
     private LegacyAuthorityBridge(){}
     static void installRegistration(){
+        IedHangingCableEntity.installRegistration();
         IedLargeEquipmentSection.installLegacyFactory(LargeEquipmentSection::create);
         SourceViewFactory.installLegacy(ProgrammableSourceBlock::new,ProgrammableSourceEntity::new);
         LeadChargerViewFactory.installLegacy(LeadChargerBlock::new,LeadChargerEntity::new);

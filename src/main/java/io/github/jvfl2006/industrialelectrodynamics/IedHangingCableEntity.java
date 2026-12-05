@@ -23,14 +23,21 @@ import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
  * Legacy superclass remains the temporary NBT, interaction, tracking and thermal
  * adapter. The single live branch is still registered in PG's world graph.
  * Never convert existing saved entities merely by loading a chunk. */
-public final class IedHangingCableEntity extends HangingWireEntity implements IEntityAdditionalSpawnData {
+public final class IedHangingCableEntity extends HangingWireEntity implements IEntityAdditionalSpawnData,CableFrameReceiver {
+    // Only the explicitly installed PG compatibility adapter initializes this
+    // registry entry. Preserve the original old-save entity ID.
+    static final net.minecraftforge.registries.RegistryObject<EntityType<IedHangingCableEntity>> HANGING=IedCableEntities.TYPES.register("hanging_cable",
+        ()->EntityType.Builder.<IedHangingCableEntity>of(IedHangingCableEntity::new,net.minecraft.world.entity.MobCategory.MISC)
+            .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
+            .build(IndustrialElectrodynamics.MOD_ID+":hanging_cable"));
+    static void installRegistration(){}
     private long outgoingRevision;
     private long receivedRevision=-1;
     public IedHangingCableEntity(EntityType<?> type,Level level){super(type,level);}
     static IedHangingCableEntity create(ServerLevel level,BlockWireEndpoint a,BlockWireEndpoint b,ItemStack item){
         if(!(item.getItem() instanceof IndustrialCableItem)||item.isEmpty())
             throw new IllegalArgumentException("IED cable item required");
-        var entity=new IedHangingCableEntity(IedCableEntities.HANGING.get(),level);
+        var entity=new IedHangingCableEntity(HANGING.get(),level);
         entity.setItem(item.getItem(),item.getCount());
         entity.setEndpoint1(a);entity.setEndpoint2(b);
         entity.refreshTerminalPositions();
@@ -83,7 +90,7 @@ public final class IedHangingCableEntity extends HangingWireEntity implements IE
             CableEntityNetwork.send(this,frame());
         }
     }
-    void acceptFrame(CableEntityFrame frame){
+    @Override public void acceptFrame(CableEntityFrame frame){
         if(!level().isClientSide||!frame.newerThan(receivedRevision))return;
         // Apply the native state and authoritative terminal positions; older
         // preview frames remain readable through the compatibility decoder.

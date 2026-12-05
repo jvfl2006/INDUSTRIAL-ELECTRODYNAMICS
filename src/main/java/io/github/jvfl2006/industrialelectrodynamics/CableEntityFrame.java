@@ -45,3 +45,6 @@ record CableEntityFrame(long revision,CompoundTag state,Vec3 a,Vec3 b) {
             t.contains("A")?position(t.getCompound("A")):null,t.contains("B")?position(t.getCompound("B")):null);
     }
 }
+
+/** Neutral client packet target; no legacy entity class resolution. */
+interface CableFrameReceiver { void acceptFrame(CableEntityFrame frame); }
