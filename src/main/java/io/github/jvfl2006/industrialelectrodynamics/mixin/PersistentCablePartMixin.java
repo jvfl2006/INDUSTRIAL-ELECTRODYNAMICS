@@ -14,11 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 public abstract class PersistentCablePartMixin implements PersistentCablePart {
     @Shadow public BaseWireEntity owner;
     @Unique private RemoteCableThermal.State ied$state;
+    @Unique private CompoundTag ied$installationState;
+    @Override public CompoundTag ied$installation(){return ied$installationState==null?null:ied$installationState.copy();}
     @Unique private static final String IED_THERMAL="IEDDetachedThermal";
     @Unique private TransmissionLinePart ied$self(){return (TransmissionLinePart)(Object)this;}
     @Unique private void ied$capture(){
         if(owner!=null&&IndustrialCableRuntime.profile(owner)!=null&&owner instanceof CableThermalView v)
             ied$state=v.ied$captureThermal();
+        if(owner!=null){var installation=LegacyCableInstallationCapture.capture(ied$self());if(installation!=null)ied$installationState=installation;}
     }
     @Inject(method="unload",at=@At("HEAD"),remap=false)
     private void ied$detach(CallbackInfo ci){if(PersistentGridRuntime.enabled())ied$capture();}
@@ -32,6 +35,7 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
     @Inject(method="toNbt",at=@At("RETURN"),remap=false)
     private void ied$write(CallbackInfoReturnable<CompoundTag> ci){
         if(PersistentGridRuntime.enabled())ied$capture();
+        if(ied$installationState!=null)ci.getReturnValue().put("IEDInstallationV1",ied$installationState.copy());
         var s=ied$state;if(s==null)return;
         var n=new CompoundTag();n.putInt("Schema",1);n.putString("Profile",s.profile().name());
         n.putDouble("Length",s.length());n.putDouble("Temperature",s.temperature());n.putDouble("Capacity",s.capacity());
@@ -41,6 +45,10 @@ public abstract class PersistentCablePartMixin implements PersistentCablePart {
     }
     @Inject(method="uniquePart(Lnet/minecraft/nbt/CompoundTag;Lorg/patryk3211/powergrid/electricity/WorldNetworks;)Lorg/patryk3211/powergrid/electricity/sim/special/TransmissionLinePart;",at=@At("RETURN"),remap=false)
     private static void ied$read(CompoundTag tag,WorldNetworks world,CallbackInfoReturnable<TransmissionLinePart> ci){
+        if(tag.contains("IEDInstallationV1",10)){
+            var installationOwner=(PersistentCablePartMixin)(Object)ci.getReturnValue();
+            if(installationOwner.ied$installationState==null)installationOwner.ied$installationState=tag.getCompound("IEDInstallationV1").copy();
+        }
         if(!tag.contains(IED_THERMAL,10))return;
         var self=(PersistentCablePartMixin)(Object)ci.getReturnValue();
         if(self.ied$state!=null)return;

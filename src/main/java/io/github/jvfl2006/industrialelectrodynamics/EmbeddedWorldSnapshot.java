@@ -8,7 +8,8 @@ import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
 final class EmbeddedWorldSnapshot {
     static final int MAX_DEVICES=128,MAX_CABLES=256;
     record Endpoint(long pos,int terminal) {}
-    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual) {
+    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual,CableSavedState installation) {
+        Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual){this(id,a,b,resistance,supported,thermal,visual,null);}
         Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal){this(id,a,b,resistance,supported,thermal,null);}
         Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported){this(id,a,b,resistance,supported,null);}
     }
@@ -21,6 +22,22 @@ final class EmbeddedWorldSnapshot {
         @Override public void close(){grid.close();}
     }
     private EmbeddedWorldSnapshot(){}
+    private static void attachCable(EmbeddedPermanentGrid grid,Part p){
+        var physical=new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),p.visual());grid.attachPhysical(physical);
+        if(p.installation()!=null)grid.attachInstallation(new NativeCableViewState(p.id(),p.installation(),grid.physicalCable(p.id()).orElseThrow()));
+    }
+    static Part withInstallation(Part p,CompoundTag saved){
+        if(saved==null||p.id()==null||p.a()==null||p.b()==null||p.visual()==null||p.thermal()==null)return p;
+        try{
+            var i=CableSavedState.read(saved);var a=new Endpoint(i.a().pos().asLong(),i.a().terminal());var b=new Endpoint(i.b().pos().asLong(),i.b().terminal());
+            if(!(a.equals(p.a())&&b.equals(p.b())||a.equals(p.b())&&b.equals(p.a())))return p;
+            var v=p.visual();
+            if(!Objects.equals(i.pointA(),v.a())||!Objects.equals(i.pointB(),v.b()))return p;
+            var state=new NativeCableViewState(p.id(),i,new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),v)).withPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),v));
+            // Preserve the actual entity endpoint order (clamp orientation), even if the optimized legacy part was flipped.
+            return new Part(p.id(),a,b,p.resistance(),p.supported(),p.thermal(),v,state.installation());
+        }catch(RuntimeException invalid){return p;}
+    }
     /** Prepare the whole dimension as a single candidate; never activate or
      * tick it alongside the live backend. All catalogue entries, even isolated
      * equipment, and every physical line part must survive the preflight. */
@@ -42,7 +59,7 @@ final class EmbeddedWorldSnapshot {
         var grid=new EmbeddedPermanentGrid();
         try{
             grid.importAll(devices,cables);
-            for(var p:physical)grid.attachPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),p.visual()));
+            for(var p:physical)attachCable(grid,p);
             for(var e:catalog)grid.viewPresent(e.token(),e.resident());
             return new Capture(grid,positions,parts);
         }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}
@@ -97,7 +114,7 @@ final class EmbeddedWorldSnapshot {
         var grid=new EmbeddedPermanentGrid();
         try{
             grid.importAll(ds,cs);
-            for(var p:links.values())if(p.thermal()!=null)grid.attachPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),p.visual()));
+            for(var p:links.values())if(p.thermal()!=null)attachCable(grid,p);
             for(long pos:ids.keySet())grid.viewPresent(ids.get(pos),entries.get(pos).resident());
             return new Capture(grid,ids,links);
         }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}

@@ -76,8 +76,10 @@ public final class EmbeddedWorldBridge {
         double r=p.getResistance();
         var visual=p instanceof io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualPart v?v.ied$visualSnapshot():null;
         if(visual!=null&&!Objects.equals(id,visual.id()))visual=null;
-        return new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
+        var part=new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
             supported&&thermal!=null&&!thermal.conductorFailed()&&Double.isFinite(r)&&r>0,thermal,visual);
+        var saved=p.owner!=null?LegacyCableInstallationCapture.capture(p):p instanceof PersistentCablePart view?view.ied$installation():null;
+        return EmbeddedWorldSnapshot.withInstallation(part,saved);
     }
     private static List<EmbeddedWorldSnapshot.Part> savedParts(ServerLevel level){
         check(level);
@@ -107,7 +109,7 @@ public final class EmbeddedWorldBridge {
             EmbeddedMigrationCheckpoint.open(level).replace(saved);
             var g=next.grid().status();
             return "IED migration checkpoint prepared | devices="+g.devices()+" cables="+g.cables()
-                +" islands="+g.islands()+" | not activated; legacy owns live circuits";
+                +" islands="+g.islands()+" | native hanging installation metadata="+next.parts().values().stream().filter(p->p.installation()!=null).count()+"/"+g.cables()+" | not activated; legacy owns live circuits";
         }
     }
     static String capture(ServerLevel level,BlockPos seed){
