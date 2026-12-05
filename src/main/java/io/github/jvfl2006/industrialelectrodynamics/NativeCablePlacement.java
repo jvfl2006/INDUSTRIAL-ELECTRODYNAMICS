@@ -30,7 +30,7 @@ final class NativeCablePlacement {
         var data=NativeAuthorityRuntime.durable(level);
         if(data==null||!data.healthy()||!level.hasChunkAt(endpoint.pos()))throw new IllegalArgumentException("native endpoint unavailable");
         var state=level.getBlockState(endpoint.pos());
-        if(!(state.getBlock() instanceof IedElectricBlock block)||!(level.getBlockEntity(endpoint.pos()) instanceof IedElectricBlockEntity entity))throw new IllegalArgumentException("not a native terminal block");
+        if(!(state.getBlock() instanceof IedTerminalProvider block)||!(level.getBlockEntity(endpoint.pos()) instanceof IedElectricBlockEntity entity))throw new IllegalArgumentException("not a native terminal block");
         var spec=NativeAuthorityRuntime.controlTarget(level,entity);
         if(endpoint.terminal()>=EmbeddedPersistentGridDevice.terminals(spec.type()))throw new IllegalArgumentException("terminal outside native device");
         var terminal=block.nativeTerminal(state,endpoint.terminal());
@@ -48,7 +48,7 @@ final class NativeCablePlacement {
         var player=ctx.getPlayer();var stack=ctx.getItemInHand();var pos=ctx.getClickedPos();
         if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||!level.mayInteract(player,pos)||!block.accepts(stack))return InteractionResult.FAIL;
         if(!(stack.getItem() instanceof IndustrialCableItem item))return InteractionResult.FAIL;
-        int index=block.terminalIndexAt(state,ctx.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
+        int index=block.nativeTerminalIndexAt(state,ctx.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
         if(index<0)return InteractionResult.FAIL;
         try{
             var to=select(level,new CableSavedState.Endpoint(pos,index));

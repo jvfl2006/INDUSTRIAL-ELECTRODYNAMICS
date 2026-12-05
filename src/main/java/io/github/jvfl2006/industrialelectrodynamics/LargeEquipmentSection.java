@@ -15,7 +15,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 import org.patryk3211.powergrid.electricity.base.*;
 /** Sections never own circuit nodes; all placement forwards to original master. */
-class LargeEquipmentSection extends Block implements IElectric {
+class LargeEquipmentSection extends Block implements IElectric,IedTerminalProvider {
  static final IntegerProperty CELL=IntegerProperty.create("cell",1,LargeEquipmentLayout.MAX_CELLS-1);
  static final IntegerProperty SMALL_CELL=IntegerProperty.create("cell",1,15), MEDIUM_CELL=IntegerProperty.create("cell",1,63), LEGACY_CELL=IntegerProperty.create("cell",1,111);
  // The virtual property selector is safe during Block construction: subclasses use only static constants.
@@ -41,7 +41,7 @@ class LargeEquipmentSection extends Block implements IElectric {
  public IedTerminalBox nativeTerminal(BlockState s,int i){return hasBatteryVisual()?layout.localBatteryTerminal(i,s.getValue(FACING),s.getValue(cellProperty()),s.getValue(BatteryCaseBlock.REVERSED)):layout.localTerminal(i,s.getValue(FACING),s.getValue(cellProperty()));}
  @Override public ITerminalPlacement terminal(BlockState s,int i){return LegacyTerminalAdapter.single(nativeTerminal(s,i));}
  @Override public int terminalIndexAt(BlockState s,net.minecraft.world.phys.Vec3 point){
-    for(int i=0;i<terminalCount();i++){var t=nativeTerminal(s,i);if(t!=null&&t.check(point))return i;}return -1;
+    return nativeTerminalIndexAt(s,point);
  }
  @Override public ITerminalPlacement terminalAt(BlockState s,net.minecraft.world.phys.Vec3 point){return terminal(s,terminalIndexAt(s,point));}
  @Override public boolean accepts(ItemStack stack){return !layout.tower&&(LabRegistry.isIndustrialWire(stack)||IElectric.super.accepts(stack));}

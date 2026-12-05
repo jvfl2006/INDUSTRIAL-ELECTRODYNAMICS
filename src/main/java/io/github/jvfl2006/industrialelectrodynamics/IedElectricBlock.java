@@ -44,7 +44,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public abstract class IedElectricBlock extends Block implements IElectric {
+public abstract class IedElectricBlock extends Block implements IElectric,IedTerminalProvider {
     private IedTerminalCollection terminals = null;
     private ImmutableMap<BlockState, VoxelShape> outlines = null;
 
@@ -91,11 +91,7 @@ public abstract class IedElectricBlock extends Block implements IElectric {
         return terminals==null?null:terminals.get(state,index);
     }
     @Override public int terminalIndexAt(BlockState state,net.minecraft.world.phys.Vec3 point){
-        for(int i=0;i<terminalCount();i++){
-            var t=nativeTerminal(state,i);
-            if(t!=null&&t.check(point))return i;
-        }
-        return -1;
+        return nativeTerminalIndexAt(state,point);
     }
     @Override public ITerminalPlacement terminalAt(BlockState state,net.minecraft.world.phys.Vec3 point){
         return terminal(state,terminalIndexAt(state,point));

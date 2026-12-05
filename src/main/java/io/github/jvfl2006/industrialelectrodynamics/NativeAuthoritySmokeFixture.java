@@ -120,6 +120,9 @@ public final class NativeAuthoritySmokeFixture {
                     placed.setPlacedBy(l,temporary,l.getBlockState(temporary),null,new ItemStack(placed));
                     require(data.healthy(),"native placement failed: "+data.failure());
                     var temporaryId=grid.deviceAt(temporary.asLong()).orElseThrow();
+                    require(placed instanceof IedTerminalProvider,"native terminal contract missing");
+                    var terminals=(IedTerminalProvider)placed;
+                    require(terminals.terminalCount()==2&&terminals.nativeTerminal(l.getBlockState(temporary),0)!=null,"native terminal geometry unavailable");
                     require(grid.status().devices()==3&&grid.status().residentViews()==3,"native placement not attached");
                     var temporaryView=(LabDeviceEntity)l.getBlockEntity(temporary);temporaryView.configure(0,30);
                     require(temporaryView.panelData().getDouble("resistance")==30,"native placed view control failed");
