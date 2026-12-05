@@ -80,4 +80,41 @@ class ExclusiveGridAuthorityTest {
             assertEquals(io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.Origin.NONE,unavailable.device(location).origin());
         }
     }
+    @Test void durableAuthorityCommitsAndRestoresWithoutReopeningLegacy(){
+        var initial=fixture();var generation=id(500);
+        try(var saved=new NativeAuthoritySavedData()){
+            assertFalse(saved.owns());saved.commit(initial,generation,10);
+            assertTrue(saved.owns());assertTrue(saved.healthy());
+            assertFalse(saved.advance(10,64,true)); // cutover happens after the old tick
+            for(long t=11;t<=15;t++){assertTrue(saved.advance(t,64,true));assertFalse(saved.advance(t,64,true));}
+            assertEquals(5,saved.totalTicks());assertEquals(initial,saved.initial());assertNotEquals(initial,saved.checkpoint());
+            var snapshot=saved.save(new CompoundTag());
+            try(var restored=NativeAuthoritySavedData.load(snapshot)){
+                assertTrue(restored.owns());assertTrue(restored.healthy());assertEquals(generation,restored.generation());
+                assertEquals(5,restored.restoredTicks());assertEquals(saved.checkpoint(),restored.checkpoint());
+                assertTrue(restored.advance(1,64,true));assertEquals(6,restored.totalTicks());
+                assertThrows(IllegalStateException.class,()->restored.commit(initial,id(501),2));
+            }
+        }
+    }
+    @Test void committedFailureAndCorruptionStayExclusiveAndPreserveLastGoodState(){
+        try(var saved=new NativeAuthoritySavedData()){
+            saved.commit(fixture(),id(500),0);assertTrue(saved.advance(1,64,true));
+            var last=saved.checkpoint();saved.fail("device removed");
+            assertTrue(saved.owns());assertFalse(saved.healthy());assertNull(saved.grid());assertFalse(saved.advance(2,64,true));
+            try(var restored=NativeAuthoritySavedData.load(saved.save(new CompoundTag()))){
+                assertTrue(restored.owns());assertFalse(restored.healthy());assertEquals(last,restored.checkpoint());
+            }
+            var corrupted=saved.save(new CompoundTag());corrupted.getCompound("Grid").remove("Cables");
+            try(var rejected=NativeAuthoritySavedData.load(corrupted)){
+                assertTrue(rejected.owns());assertFalse(rejected.healthy());assertEquals(corrupted,rejected.save(new CompoundTag()));assertFalse(rejected.advance(2,64,true));
+            }
+        }
+    }
+    @Test void invalidCandidateCannotGrantAuthority(){
+        try(var data=new NativeAuthoritySavedData()){
+            assertThrows(IllegalArgumentException.class,()->data.commit(new CompoundTag(),id(500),1));
+            assertFalse(data.owns());assertFalse(data.advance(2,64,true));
+        }
+    }
 }
