@@ -35,6 +35,7 @@ public final class LabCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("ied")
             .requires(s -> s.hasPermission(2))
+            .then(ElectricalApiCommands.tree())
             .then(Commands.literal("cables").executes(c->{
                 for(String line:IndustrialCableRuntime.report(c.getSource().getLevel(),c.getSource().getPosition()))
                     c.getSource().sendSuccess(()->Component.literal(line),false);
