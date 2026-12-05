@@ -193,6 +193,7 @@ public final class NativeAuthorityRuntime {
             if(master.equals(section)||!retired.footprint().matchesCell(section.asLong(),old))
                 throw new IllegalStateException("remote section identity mismatch");
             removePhysical(level,data,spec,null,retired,section);
+            if(NativeLoadedWorld.loaded(level,master))throw new IllegalStateException("native retirement unexpectedly loaded master chunk");
         }catch(RuntimeException|LinkageError ex){data.fail("native remote section removal: "+ex.getMessage());}
         return true;
     }

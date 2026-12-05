@@ -145,8 +145,13 @@ public final class NativeFreshAuthorityFixture {
                 require(level.hasChunkAt(remoteSection),"section chunk not resident");
                 require(grid.deviceSpec(remoteDevice).isPresent(),"unload destroyed persistent master");
                 require(grid.status().residentViews()==2,"unloaded device view still attached");
-                require(level.removeBlock(remoteSection,false),"remote section destruction failed");
-                require(!level.hasChunkAt(remoteMaster),"section removal force-loaded master");
+                // Use the actual setBlock/onRemove callback with vanilla neighbor
+                // and shape propagation disabled. The ordinary removal path was
+                // already verified above. Adjacent vanilla neighbor notifications
+                // may themselves request the master chunk independently of IED.
+                require(level.setBlock(remoteSection,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),18),"remote section destruction failed");
+                require(owner.healthy(),"remote retirement failed: "+owner.failure());
+                require(!NativeLoadedWorld.loaded(level,remoteMaster),"section removal force-loaded master");
                 require(grid.deviceSpec(remoteDevice).isEmpty()&&owner.retiredMasters().stream().anyMatch(m->m.device().equals(remoteDevice)),"remote circuit retirement absent");
                 level.getChunkSource().addRegionTicket(FIXTURE_TICKET,masterChunk,0,masterChunk);
                 level.getChunk(remoteMaster);
