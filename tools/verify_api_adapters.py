@@ -11,7 +11,7 @@ models = ['PhaseModel','TransformerCircuitModel','ConverterModel','ProtectionMod
 for name in direct + models:
     path=root/(name+'.java')
     current=path.read_text()
-    current=re.sub(r'\b(addWire|addComponent)\(', 'add(', current)
+    current=re.sub(r'\b(b|builder)\.(addWire|addComponent)\(', r'\1.add(', current)
     if name in direct:
         current=re.sub(r'\(CircuitBuilder nativeBuilder\)\s*\{\s*var (b|builder)=new PowerGridCircuitAccess\(nativeBuilder\);',
                        lambda m:'(CircuitBuilder '+m[1]+'){',current,count=1)
