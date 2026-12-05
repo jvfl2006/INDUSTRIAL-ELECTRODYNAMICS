@@ -48,6 +48,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
     private List<Island> islands=List.of();
     private Map<UUID,Island> byDevice=Map.of();
+    record CableSample(double amps,double resistance,long tick){}
+    private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
@@ -102,7 +104,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void advanceThermal(boolean enabled){
         var next=new LinkedHashMap<UUID,RemoteCableThermal.State>();
         for(var e:thermal.entrySet()){
-            double current=cableCurrent(e.getKey()).orElse(0);
+            var sample=cableCurrent(e.getKey());
+            if(sample.isPresent())lastCableSamples.put(e.getKey(),new CableSample(sample.getAsDouble(),cables.get(e.getKey()).resistance(),lastTick));
+            else lastCableSamples.remove(e.getKey());
+            double current=sample.orElse(0);
             next.put(e.getKey(),RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
         }
         for(var e:next.entrySet()){
@@ -113,6 +118,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 resistance(e.getKey(),target);
             thermal.put(e.getKey(),state);
         }
+    }
+    Optional<CableSample> lastThermalSample(UUID id){
+        check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
+        return faulted?Optional.empty():Optional.ofNullable(lastCableSamples.get(id));
     }
     // Explicit resistance edit; thermal state is owned separately.
     void resistance(UUID id,double ohms){
@@ -198,6 +207,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var old:islands)if(!keep.contains(old))old.close();
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());
+        lastCableSamples.clear();
     }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
