@@ -1,0 +1,117 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.patryk3211.powergrid.electricity.WorldNetworks;
+import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
+import org.patryk3211.powergrid.electricity.wire.IWireEndpoint;
+import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
+import org.slf4j.LoggerFactory;
+
+/** Transitional, explicitly requested, isolated copy of real block/cable topology.
+ * No writeback, no physical effects and no replacement of native circuit ownership.
+ * A session runs at most 200 actual server ticks per explicit command.
+ */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class EmbeddedWorldBridge {
+    private static final Map<ServerLevel,Session> SESSIONS=new IdentityHashMap<>();
+    private static final class Session {
+        final EmbeddedWorldSnapshot.Capture capture;
+        final long capturedAt;
+        int remaining,substeps;
+        long lastTick=Long.MIN_VALUE;
+        String error="";
+        Session(EmbeddedWorldSnapshot.Capture capture,long time){this.capture=capture;capturedAt=time;}
+    }
+    private EmbeddedWorldBridge(){}
+    private static void check(ServerLevel level){
+        if(!level.getServer().isSameThread())throw new IllegalStateException("wrong server thread");
+    }
+    private static Session session(ServerLevel level){
+        check(level);var s=SESSIONS.get(level);
+        if(s==null)throw new IllegalStateException("capture a connected IED circuit first");
+        return s;
+    }
+    private static EmbeddedWorldSnapshot.Endpoint endpoint(IWireEndpoint e){
+        return e instanceof BlockWireEndpoint b?new EmbeddedWorldSnapshot.Endpoint(b.getPos().asLong(),b.getTerminal()):null;
+    }
+    private static EmbeddedWorldSnapshot.Part part(TransmissionLinePart p){
+        UUID id=null;
+        if(p.persistentOwnerId instanceof WorldNetworks.SimpleId simple)id=simple.id();
+        else if(p.persistentOwnerId instanceof WorldNetworks.ComplexId complex)
+            id=UUID.nameUUIDFromBytes(("IED:PG:complex:"+complex.id()+":"+complex.sub()).getBytes(StandardCharsets.UTF_8));
+        boolean supported=false;
+        if(p.owner!=null){
+            supported=IndustrialCableRuntime.profile(p.owner)!=null
+                && !p.owner.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED);
+        }else if(p instanceof PersistentCablePart view){
+            var thermal=view.ied$apiThermal();supported=thermal!=null&&!thermal.conductorFailed();
+        }
+        double r=p.getResistance();
+        return new EmbeddedWorldSnapshot.Part(id,endpoint(p.getEndpoint1()),endpoint(p.getEndpoint2()),r,
+            supported&&Double.isFinite(r)&&r>0);
+    }
+    static String capture(ServerLevel level,BlockPos seed){
+        check(level);
+        var view=PersistentGridRuntime.apiGraph(level);
+        if(!(view instanceof EmbeddedWorldGraphView source))throw new IllegalStateException("native saved graph unavailable");
+        var parts=new ArrayList<EmbeddedWorldSnapshot.Part>();
+        for(var p:source.ied$worldBridgeParts())parts.add(part(p));
+        // Stable ordering for the diagnostic, independent of hash iteration of PG parts.
+        parts.sort(Comparator.comparing(p->p.id()==null?"":p.id().toString()));
+        var next=EmbeddedWorldSnapshot.build(seed.asLong(),PersistentGridRuntime.embeddedWorldEntries(level),parts);
+        var previous=SESSIONS.put(level,new Session(next,level.getGameTime()));
+        if(previous!=null)previous.capture.close();
+        return status(level);
+    }
+    static String run(ServerLevel level,int ticks,int substeps){
+        var s=session(level);
+        if(ticks<1||ticks>200||substeps<1||substeps>256)throw new IllegalArgumentException("bounded run: 1-200 ticks, 1-256 substeps");
+        if(!s.error.isEmpty()||s.capture.grid().status().faulted())throw new IllegalStateException("capture again after failure");
+        if(s.remaining>0)throw new IllegalStateException("run already active");
+        s.remaining=ticks;s.substeps=substeps;return status(level);
+    }
+    static String status(ServerLevel level){
+        var s=session(level);var g=s.capture.grid().status();
+        return "IED isolated WORLD COPY | captured tick "+s.capturedAt+" | devices="+g.devices()+" cables="+g.cables()
+            +" islands="+g.islands()+" resident views="+g.residentViews()+" solved ticks="+g.solvedTicks()
+            +" remaining="+s.remaining+" | "+(s.error.isEmpty()?"no writeback; frozen topology/checkpoint inputs":s.error);
+    }
+    static String voltage(ServerLevel level,BlockPos p,int a,int b){
+        var s=session(level);var id=s.capture.positions().get(p.asLong());
+        if(id==null)throw new IllegalArgumentException("position not in captured component");
+        var value=s.capture.grid().voltage(new EmbeddedPermanentGrid.Terminal(id,a),new EmbeddedPermanentGrid.Terminal(id,b));
+        return value.isPresent()?String.format(Locale.ROOT,"IED isolated copy %s terminals %d-%d: %+.9f V instantaneous",p,a,b,value.getAsDouble())
+            :"IED isolated copy: no converged sample";
+    }
+    static String current(ServerLevel level,UUID id){
+        var s=session(level);var value=s.capture.grid().cableCurrent(id);
+        return value.isPresent()?String.format(Locale.ROOT,"IED isolated cable %s: %+.9f A instantaneous",id,value.getAsDouble()):"IED isolated copy: no converged cable sample";
+    }
+    static void clear(ServerLevel level){
+        check(level);var s=SESSIONS.remove(level);if(s!=null)s.capture.close();
+    }
+    @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
+        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l)||!l.getServer().isSameThread())return;
+        var s=SESSIONS.get(l);if(s==null||s.remaining<=0)return;
+        long time=l.getGameTime();if(time<=s.lastTick)return;
+        s.lastTick=time;
+        try{
+            for(var e:s.capture.positions().entrySet())s.capture.grid().viewPresent(e.getValue(),
+                PersistentGridRuntime.embeddedViewPresent(l,e.getKey(),e.getValue()));
+            s.capture.grid().tick(time,s.substeps);s.remaining--;
+        }catch(RuntimeException|LinkageError ex){
+            s.remaining=0;s.error="isolated run failed: "+ex.getClass().getSimpleName();
+            LoggerFactory.getLogger(EmbeddedWorldBridge.class).error("IED isolated world copy failed; live PG circuits untouched",ex);
+        }
+    }
+    @SubscribeEvent public static void unload(LevelEvent.Unload ev){
+        if(ev.getLevel() instanceof ServerLevel l)clear(l);
+    }
+}
