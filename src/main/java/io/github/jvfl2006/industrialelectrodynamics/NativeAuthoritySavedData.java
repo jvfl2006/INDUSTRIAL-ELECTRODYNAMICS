@@ -58,7 +58,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
-    private void checkpointMutation(){if(healthy()){lastGood=data.save(new CompoundTag());setDirty();}}
+    private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
     void commit(CompoundTag candidate,UUID id,long currentTick){
@@ -83,7 +83,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             lastGood=next;totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
     }
-    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);setDirty();}}
+    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
         if(unreadable)throw new IllegalStateException("unreadable authority file must not be overwritten");
         if(rejected!=null)return rejected.copy();
@@ -94,5 +94,5 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         return t;
     }
-    @Override public void close(){cableOwner=null;if(data!=null){var old=data;data=null;old.close();}}
+    @Override public void close(){if(cableOwner!=null)cableOwner.close();cableOwner=null;if(data!=null){var old=data;data=null;old.close();}}
 }

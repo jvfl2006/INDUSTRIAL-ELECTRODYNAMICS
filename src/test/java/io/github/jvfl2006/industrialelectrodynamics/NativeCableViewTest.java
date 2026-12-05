@@ -89,4 +89,11 @@ class NativeCableViewTest {
         var wrong=state.installation().write();wrong.getCompound("A").putLong("Pos",BlockPos.ZERO.asLong());
         assertNull(EmbeddedWorldSnapshot.withInstallation(part,wrong).installation());
     }
+    @Test void retiredOwnerCannotDeleteOrReattachAView(){
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_70);owner.install(state);var lease=owner.attach(state);
+            owner.close();assertFalse(owner.available());assertFalse(owner.owns(lease));assertFalse(owner.destroy(lease));
+            assertThrows(IllegalStateException.class,()->owner.attach(state));assertTrue(data.grid().cableSpec(id(10)).isPresent());
+        }
+    }
 }

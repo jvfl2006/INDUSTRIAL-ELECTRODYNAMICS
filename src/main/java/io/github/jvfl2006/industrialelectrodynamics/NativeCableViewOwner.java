@@ -13,6 +13,10 @@ final class NativeCableViewOwner {
     }
     private final EmbeddedGridSavedData data;
     private final Runnable changed;
+    private boolean closed;
+    boolean available(){return !closed;}
+    void close(){closed=true;leases.clear();}
+    private void check(){if(closed)throw new IllegalStateException("native cable owner closed");}
     private final Map<UUID,Lease> leases=new HashMap<>();
     NativeCableViewOwner(EmbeddedGridSavedData data){this(data,()->{});}
     NativeCableViewOwner(EmbeddedGridSavedData data,Runnable changed){this.data=Objects.requireNonNull(data);this.changed=Objects.requireNonNull(changed);}
@@ -27,6 +31,7 @@ final class NativeCableViewOwner {
         return spec.get().a().equals(ta)&&spec.get().b().equals(tb);
     }
     void install(NativeCableViewState view){
+        check();
         var g=grid();var old=view.installation();
         var a=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.a().pos().asLong()).orElseThrow(),old.a().terminal());
         var b=new EmbeddedPermanentGrid.Terminal(g.deviceAt(old.b().pos().asLong()).orElseThrow(),old.b().terminal());
@@ -36,13 +41,14 @@ final class NativeCableViewOwner {
         changed.run();
     }
     Lease attach(NativeCableViewState view){
+        check();
         if(!matches(view))throw new IllegalArgumentException("cable view does not match persistent edge");
         var installed=grid().cableView(view.id()).orElseThrow(()->new IllegalArgumentException("unverified cable installation"));
         if(!installed.installation().a().equals(view.installation().a())||!installed.installation().b().equals(view.installation().b()))throw new IllegalArgumentException("installation identity mismatch");
         var old=leases.get(view.id());if(owns(old))throw new IllegalStateException("cable view already attached");
         var lease=new Lease(view.id(),grid().cableLifetime(view.id()));leases.put(view.id(),lease);return lease;
     }
-    boolean owns(Lease lease){return lease!=null&&leases.get(lease.id)==lease&&grid().cableLifetime(lease.id)==lease.lifetime;}
+    boolean owns(Lease lease){return !closed&&lease!=null&&leases.get(lease.id)==lease&&grid().cableLifetime(lease.id)==lease.lifetime;}
     boolean detach(Lease lease){if(lease==null||leases.get(lease.id)!=lease)return false;leases.remove(lease.id);return true;}
     Optional<NativeCableViewState> snapshot(Lease lease){return owns(lease)?grid().cableView(lease.id):Optional.empty();}
     boolean recolor(Lease lease,int color){if(!owns(lease))return false;data.recolorCable(lease.id,color);changed.run();return true;}

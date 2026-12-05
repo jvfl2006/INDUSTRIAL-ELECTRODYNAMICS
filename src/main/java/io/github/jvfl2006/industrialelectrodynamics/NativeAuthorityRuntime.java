@@ -177,6 +177,9 @@ public final class NativeAuthorityRuntime {
             var fp=PersistentGridFootprint.read(d.state());
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
+            var pos=net.minecraft.core.BlockPos.of(d.position());
+            if(level.hasChunkAt(pos)&&(!(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)||!PersistentGridRuntime.matchesView(view,d.id(),d.type())))
+                throw new IllegalStateException("native device identity changed at "+pos);
         }
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){

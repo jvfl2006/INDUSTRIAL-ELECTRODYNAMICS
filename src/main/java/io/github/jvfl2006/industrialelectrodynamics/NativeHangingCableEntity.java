@@ -84,6 +84,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){
         super.tick();
+        if(owner!=null&&!owner.available()){owner=null;lease=null;return;}
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&owner==null&&state!=null)NativeAuthorityRuntime.bindNativeCable(l,this);
         if(level().isClientSide||owner==null||state==null)return;
         if(!owner.owns(lease)){discard();return;}

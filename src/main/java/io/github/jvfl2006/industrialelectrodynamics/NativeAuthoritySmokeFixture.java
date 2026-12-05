@@ -90,7 +90,7 @@ public final class NativeAuthoritySmokeFixture {
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
                 if(data.totalTicks()>=5){
                     require(!data.initial().equals(data.checkpoint()),"durable state did not advance");
-                    LogUtils.getLogger().info("IED_AUTHORITY_COMMIT_PASS: durable marker and graph saved after "+data.totalTicks()+" exclusive native ticks");
+                    LogUtils.getLogger().info("IED_AUTHORITY_COMMIT_PASS: native cable UUIDs retained; durable marker and graph saved after "+data.totalTicks()+" exclusive native ticks");
                     phase=7;l.getDataStorage().save();l.getServer().halt(false);
                 }
             }
@@ -113,7 +113,7 @@ public final class NativeAuthoritySmokeFixture {
                 var model=legacy.sourceModelIfPresent();require(model==null||model.solvedSamples()==0,"legacy source solved after restart");
             }
         }
-        LogUtils.getLogger().info("IED_AUTHORITY_RESTART_PASS: generation="+data.generation()+" restoredTicks="+data.restoredTicks()+" total="+data.totalTicks());
+        LogUtils.getLogger().info("IED_AUTHORITY_RESTART_PASS: native cable leases restored; generation="+data.generation()+" restoredTicks="+data.restoredTicks()+" total="+data.totalTicks());
         phase=7;l.getDataStorage().save();l.getServer().halt(false);
     }
 }
