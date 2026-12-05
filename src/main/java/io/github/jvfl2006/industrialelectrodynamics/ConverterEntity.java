@@ -26,5 +26,6 @@ public final class ConverterEntity extends ElectricBlockEntity{
     void writeConverterState(CompoundTag t){model().writeState(t);}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(t.hasUUID("IEDGridToken"))gridToken=t.getUUID("IEDGridToken");readConverterState(t);}
     @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putUUID("IEDGridToken",persistentGridToken());writeConverterState(t);}
+    synchronized CompoundTag apiPanel(){return model==null?null:panelData();}
     public CompoundTag panelData(){return model().panelData();}
 }
