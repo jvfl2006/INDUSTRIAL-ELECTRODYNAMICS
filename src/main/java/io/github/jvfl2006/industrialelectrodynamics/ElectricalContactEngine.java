@@ -27,6 +27,7 @@ public final class ElectricalContactEngine {
  static void contact(ServerLevel l,LivingEntity e,double j,double body,double hz,ContactPhysics.Path path,ExposureProfile.Gear gear){
   if(!EntityArcTarget.eligible(e)||!Double.isFinite(j)||j<=0)return;
   float points=ContactPhysics.damage(body,hz,gear.wet(),path);
+  RuntimeTelemetry.exposure(l,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.CONTACT_EXPOSURE,e,j,body,Double.NaN,false);
   var a=entry(l,e);
   if(a==null){SafetyGear.wear(e,j);if(points>.25f)e.hurt(ElectricalDamage.source(l,path==ContactPhysics.Path.STEP?ElectricalDamage.STEP:ElectricalDamage.SHOCK),points);return;}
   a.state.add(points*.75,points*.25*(1-.90*gear.thermal()));a.wear=Math.min(1e12,a.wear+j);a.step|=path==ContactPhysics.Path.STEP;
@@ -41,6 +42,7 @@ public final class ElectricalContactEngine {
  static void arc(ServerLevel l,LivingEntity e,double j,boolean rfDirect){
   if(!EntityArcTarget.eligible(e)||!Double.isFinite(j)||j<=0)return;var gear=SafetyGear.profile(e);
   double points=GridProtection.gameDamage(j,false)*.45*ExposureProfile.arcFactor(gear,rfDirect);
+  RuntimeTelemetry.exposure(l,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.ARC_EXPOSURE,e,j,Double.NaN,Double.NaN,rfDirect);
   var a=entry(l,e);
   if(a==null){SafetyGear.wear(e,j);if(points>.25)e.hurt(ElectricalDamage.source(l,ElectricalDamage.ARC),(float)points);return;}
   a.state.add(rfDirect?points*.4:0,rfDirect?points*.6:points);a.wear=Math.min(1e12,a.wear+j);a.arc=true;
@@ -49,6 +51,7 @@ public final class ElectricalContactEngine {
  // Native events provide game damage only; feedback is not a second damage source.
  static void nativeFeedback(ServerLevel l,LivingEntity e,float amount){
   if(amount<=0||!EntityArcTarget.eligible(e))return;
+  RuntimeTelemetry.exposure(l,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.NATIVE_DAMAGE_FEEDBACK,e,Double.NaN,Double.NaN,amount,false);
   if(amount>=2)e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,10,0,false,false,true));
  }
  @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
