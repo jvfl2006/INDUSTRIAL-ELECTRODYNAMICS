@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parent.parent
 base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
 pkg='io/github/jvfl2006/industrialelectrodynamics/'
 src='src/main/java/'+pkg
-added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity','IedElectricBehaviour','IedTerminalCollection','IedCablePlacement','physics/CablePlacementPlan','ConnectionIndex','IedCableEntities','IedHangingCableEntity','IedCableClientRegistration','visual/CableMeshRenderer','visual/IedHangingCableRenderer')
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin','EmbeddedTopologyAudit','WorldTopologySavedData','WorldTopologyRuntime','visual/CableCurve','IedTerminalBox','LegacyTerminalAdapter','PhysicalCableSnapshot','IedElectricBlock','IedHorizontalElectricBlock','IedElectricBlockEntity','IedElectricBehaviour','IedTerminalCollection','IedCablePlacement','physics/CablePlacementPlan','ConnectionIndex','IedCableEntities','IedHangingCableEntity','IedCableClientRegistration','visual/CableMeshRenderer','visual/IedHangingCableRenderer','CableInventory')
 modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands','EmbeddedGridSavedData','PersistentGridRuntime','mixin/PersistentWorldNetworksMixin','visual/CableVisual','mixin/CableVisualPartMixin','ProgrammableSourceBlock','LabDeviceBlock','TransformerBlock','GridBlock','LeadChargerBlock','ConverterBlock','TeslaBlock','SupervisorBlock','PhaseBlock','ProtectionBlock','LinkedCoilBlock','TransformerConductorBlock','PortGeometry','visual/CableVisualPart','WorldDischargeEngine','ProgrammableSourceEntity','LabDeviceEntity','TransformerEntity','GridEntity','LeadChargerEntity','ConverterEntity','TeslaEntity','SupervisorEntity','PhaseEntity','ProtectionEntity','LinkedCoilEntity','TransformerConductorEntity','mixin/PersistentElectricBehaviourMixin','PersistentGridFootprint','EmbeddedWorldSnapshot','LargeEquipmentLayout','LargeEquipmentSection','BatteryCaseBlock','ResistorBlock','IndustrialElectrodynamics','visual/CableVisualClient')
 def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
 if len(sys.argv)==1:
@@ -41,6 +41,7 @@ else:
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'ConnectionIndex.class')
         assert b'IedHangingCableEntity' in z.read(pkg+'IedCablePlacement.class')
         assert b'IedCableEntities' in z.read(pkg+'IndustrialElectrodynamics.class')
+        assert b'org/patryk3211/powergrid' not in z.read(pkg+'CableInventory.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableMeshRenderer.class')
         assert b'org/patryk3211/powergrid' not in z.read(pkg+'visual/CableVisualClient.class')
         print('IED cable registry, transitional entity lifecycle and own mesh emission packaged.')

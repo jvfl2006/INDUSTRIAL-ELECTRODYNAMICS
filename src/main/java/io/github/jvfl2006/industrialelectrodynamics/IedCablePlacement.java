@@ -14,10 +14,9 @@ import org.patryk3211.powergrid.electricity.wire.WireEndpointType;
 import org.patryk3211.powergrid.electricity.wire.WireItem;
 import org.patryk3211.powergrid.electricity.wire.registry.WireRegistry;
 import org.patryk3211.powergrid.utility.Lang;
-import org.patryk3211.powergrid.utility.PlayerUtilities;
 
 /** IED-owned normal hanging cable installation. The IED entity still uses a compatibility superclass;
- * inventory helper and routed/external wire operations still use legacy APIs.
+ * routed/external wire operations still use legacy APIs.
  * Keep the old Connection NBT so existing in-progress placements stay readable. */
 final class IedCablePlacement {
     private IedCablePlacement(){}
@@ -58,7 +57,7 @@ final class IedCablePlacement {
         CablePlacementPlan plan;
         try{plan=CablePlacementPlan.plan(pa.distanceTo(pb),entry.maximumLength(),entry.itemsPerMeter());}
         catch(IllegalArgumentException ex){return fail(ctx,"message.connection_too_long");}
-        if(!PlayerUtilities.hasEnoughItems(ctx.getPlayer(),stack,plan.items()))
+        if(!CableInventory.hasEnough(ctx.getPlayer(),stack,plan.items()))
             return fail(ctx,"message.connection_missing_items");
         if(world.isClientSide)return InteractionResult.SUCCESS;
         if(!(world instanceof ServerLevel level)||!level.getServer().isSameThread())
@@ -67,7 +66,7 @@ final class IedCablePlacement {
         if(ctx.getPlayer()!=null&&entry.colorable()&&ctx.getPlayer().getOffhandItem().getItem() instanceof DyeItem dye)
             entity.setColor(dye.getDyeColor());
         if(!level.tryAddFreshEntityWithPassengers(entity))return fail(ctx,"message.connection_failed");
-        if(ctx.getPlayer()==null||!ctx.getPlayer().isCreative())PlayerUtilities.removeItems(ctx.getPlayer(),stack,plan.items());
+        if(ctx.getPlayer()==null||!ctx.getPlayer().isCreative())CableInventory.consume(ctx.getPlayer(),stack,plan.items());
         WorldTopologyRuntime.changed(level);
         return InteractionResult.SUCCESS;
     }
