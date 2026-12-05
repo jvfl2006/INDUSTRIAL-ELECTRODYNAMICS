@@ -178,14 +178,15 @@ public final class LabDeviceEntity extends ElectricBlockEntity implements Batter
         // Changing component parameters is a laboratory setup action, not an energy-conserving switch.
         config=new Settings(value,resistance);snapshot=null;setChanged();
     }
-    @Override public void buildCircuit(CircuitBuilder b){
+    @Override public void buildCircuit(CircuitBuilder nativeBuilder){
+        var b=new PowerGridCircuitAccess(nativeBuilder);
         b.setTerminalCount(2);var a=b.terminalNode(0);var z=b.terminalNode(1);var s=settings();
-        if(kind().battery()){b.add(new BatteryPortWire(this,a,z));return;}
-        if(kind().resistive()){b.add(new PersistentResistorBranch(resistorModel(),a,z));return;}
+        if(kind().battery()){b.addWire(new BatteryPortWire(this,a,z));return;}
+        if(kind().resistive()){b.addWire(new PersistentResistorBranch(resistorModel(),a,z));return;}
         switch(kind()){
-            case CAPACITOR -> {reactiveWire=new Reactive(Kind.CAPACITOR,s,a,z);b.add(reactiveWire);}
-            case REACTOR -> {reactiveWire=new Reactive(Kind.INDUCTOR,s,a,z);b.add(reactiveWire);}
-            default -> b.add(new Meter(s.resistance(),a,z));
+            case CAPACITOR -> {reactiveWire=new Reactive(Kind.CAPACITOR,s,a,z);b.addWire(reactiveWire);}
+            case REACTOR -> {reactiveWire=new Reactive(Kind.INDUCTOR,s,a,z);b.addWire(reactiveWire);}
+            default -> b.addWire(new Meter(s.resistance(),a,z));
         }
     }
     @Override public boolean isNoisy(){return false;}
