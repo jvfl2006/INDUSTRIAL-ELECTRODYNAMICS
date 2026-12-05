@@ -41,24 +41,25 @@ final class ConverterModel {
     private record Snapshot(MeasurementWindow.Reading dc,double ac1,double ac2,double ac3,double lossW,double inputW){}
     ConverterModel(ConverterKind kind){this.kind=kind;}
     ConverterKind kind(){return kind;}
-    void buildCircuit(CircuitBuilder b){
+    void buildCircuit(CircuitBuilder b){buildCircuit(new PowerGridCircuitAccess(b));}
+    void buildCircuit(io.github.jvfl2006.industrialelectrodynamics.api.CircuitConstruction<org.patryk3211.powergrid.electricity.sim.node.IElectricNode,org.patryk3211.powergrid.electricity.sim.AbstractElectricWire,org.patryk3211.powergrid.electricity.sim.node.INode> b){
         if(inverterInput!=null)pendingInverter=inverterInput.saveDynamics();inverterInput=null;
         var k=kind();b.setTerminalCount(k.terminals());
         ac=new IElectricNode[k.ac];for(int j=0;j<k.ac;j++)ac[j]=b.terminalNode(j);
         positive=b.terminalNode(k.ac);negative=b.terminalNode(k.ac+1);
         var internal=b.addInternalNode();
         if(k.inverter){
-            inputDiode=new PowerDiodeWire(RectifierCircuit.INDUSTRIAL_DIODE,positive,internal);b.add(inputDiode);
+            inputDiode=new PowerDiodeWire(RectifierCircuit.INDUSTRIAL_DIODE,positive,internal);b.addWire(inputDiode);
             outputs=new InverterPortWire[k.ac-1];
             var neutral=ac[k.ac-1];
-            for(int j=0;j<outputs.length;j++){outputs[j]=new InverterPortWire(ac[j],neutral);b.add(outputs[j]);}
+            for(int j=0;j<outputs.length;j++){outputs[j]=new InverterPortWire(ac[j],neutral);b.addWire(outputs[j]);}
             // High resistance numerical reference link, not PE or a galvanic isolation claim.
             b.connect(1e8f,negative,neutral);
-            inverterInput=new InverterInput(internal,negative);if(pendingInverter!=null){inverterInput.loadDynamics(pendingInverter);pendingInverter=null;}b.add(inverterInput);return;
+            inverterInput=new InverterInput(internal,negative);if(pendingInverter!=null){inverterInput.loadDynamics(pendingInverter);pendingInverter=null;}b.addWire(inverterInput);return;
         }
         diodes=RectifierCircuit.bridge(RectifierCircuit.INDUSTRIAL_DIODE,internal,negative,ac);
-        for(var d:diodes)b.add(d);
-        b.add(new OutputMeter(internal,positive));
+        for(var d:diodes)b.addWire(d);
+        b.addWire(new OutputMeter(internal,positive));
     }
     public void configure(CompoundTag t){
         if(t.getBoolean("reset")){if(heat>=25)throw new IllegalArgumentException("Converter must cool before reset");fault=false;faultCode="";faultMeasured=0;faultLimit=0;enabled=false;return;}
