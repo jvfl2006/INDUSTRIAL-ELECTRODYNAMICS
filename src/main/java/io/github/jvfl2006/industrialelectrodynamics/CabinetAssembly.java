@@ -6,7 +6,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /** Shared bounded cabinet occupancy. Old states keep their original model and terminals. */
 final class CabinetAssembly {
@@ -26,7 +26,7 @@ final class CabinetAssembly {
     }
     static BlockState placement(BlockPlaceContext c,BlockState s,CabinetLayout k){
         if(s==null||k==null)return s;
-        var l=c.getLevel();var front=s.getValue(HorizontalElectricBlock.HORIZONTAL_FACING);var p=c.getClickedPos();
+        var l=c.getLevel();var front=s.getValue(BlockStateProperties.HORIZONTAL_FACING);var p=c.getClickedPos();
         for(int i=1;i<k.cells();i++){
             var q=cell(p,front,k,i);
             if(l.isOutsideBuildHeight(q)||!l.getWorldBorder().isWithinBounds(q)||!l.hasChunkAt(q)||!l.isEmptyBlock(q))return null;
@@ -34,7 +34,7 @@ final class CabinetAssembly {
         return s.setValue(LARGE,true);
     }
     static void place(Level l,BlockPos p,BlockState s){
-        var k=layout(s);if(k==null||l.isClientSide)return;var f=s.getValue(HorizontalElectricBlock.HORIZONTAL_FACING);
+        var k=layout(s);if(k==null||l.isClientSide)return;var f=s.getValue(BlockStateProperties.HORIZONTAL_FACING);
         for(int i=1;i<k.cells();i++){
             var q=cell(p,f,k,i);
             if(!l.isEmptyBlock(q)||!l.setBlock(q,LabRegistry.CABINET_SECTIONS.get(k).get().defaultBlockState().setValue(IndustrialCabinetSection.FACING,f).setValue(IndustrialCabinetSection.CELL,i),3)){
@@ -43,11 +43,11 @@ final class CabinetAssembly {
         }
     }
     static void remove(Level l,BlockPos p,BlockState s,BlockState next){
-        var k=layout(s);if(k==null||l.isClientSide||s.is(next.getBlock()))return;var f=s.getValue(HorizontalElectricBlock.HORIZONTAL_FACING);
+        var k=layout(s);if(k==null||l.isClientSide||s.is(next.getBlock()))return;var f=s.getValue(BlockStateProperties.HORIZONTAL_FACING);
         for(int i=1;i<k.cells();i++){var q=cell(p,f,k,i);if(l.hasChunkAt(q)&&owns(l.getBlockState(q),k,f,i))l.removeBlock(q,false);}
     }
     static boolean complete(Level l,BlockPos p,BlockState s){
-        var k=layout(s);if(k==null)return true;var f=s.getValue(HorizontalElectricBlock.HORIZONTAL_FACING);
+        var k=layout(s);if(k==null)return true;var f=s.getValue(BlockStateProperties.HORIZONTAL_FACING);
         for(int i=1;i<k.cells();i++){var q=cell(p,f,k,i);if(!l.hasChunkAt(q)||!owns(l.getBlockState(q),k,f,i))return false;}return true;
     }
 }

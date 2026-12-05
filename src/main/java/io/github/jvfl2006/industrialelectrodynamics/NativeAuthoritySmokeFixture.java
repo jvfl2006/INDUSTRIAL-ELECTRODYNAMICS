@@ -17,7 +17,7 @@ import com.mojang.logging.LogUtils;
 public final class NativeAuthoritySmokeFixture {
     private static final String MODE=System.getenv("IED_AUTHORITY_SMOKE");
     private static final boolean ENABLED="1".equals(MODE)||"2".equals(MODE);
-    static boolean permitted(ServerLevel l){return ENABLED&&l==l.getServer().overworld()&&l.getServer().isDedicatedServer()&&"ied_authority_smoke_world".equals(l.getServer().getWorldData().getLevelName());}
+    static boolean permitted(ServerLevel l){return NativePreviewPolicy.permitted(l);}
     private static int phase,age;
     private static BlockPos a,b;
     private static long frozenSamples;

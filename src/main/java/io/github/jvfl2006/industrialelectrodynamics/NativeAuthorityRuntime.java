@@ -127,7 +127,7 @@ public final class NativeAuthorityRuntime {
         check(level);var data=committed.get(level);
         if(data==null||!data.owns()||!data.healthy())return;
         try{
-            if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
+            if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native placement outside disposable preview");
             var state=view.captureNativeInitialState();
             // Subclasses can complete their assembly after super.setPlacedBy.
             // Do not commit a partially built footprint.
@@ -157,7 +157,7 @@ public final class NativeAuthorityRuntime {
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy())return;
         try{
-            if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
+            if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
             boolean pending=cancelPlacement(level,view.getBlockPos());
             long pos=view.getBlockPos().asLong();var existing=data.grid().deviceAt(pos);
             if(existing.isEmpty()&&pending)return;
@@ -244,7 +244,7 @@ public final class NativeAuthorityRuntime {
         return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.configureResistor(id,resistance));
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
-        if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
+        if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);
         drainPlacements(level,data);
         var grid=data.grid();if(grid==null)return;

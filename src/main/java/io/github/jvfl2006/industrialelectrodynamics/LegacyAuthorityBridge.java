@@ -111,7 +111,7 @@ public final class LegacyAuthorityBridge {
     // legacy cable conversion are complete.
     static NativeAuthoritySavedData commitSmoke(ServerLevel level){
         check(level);
-        if(!NativeAuthoritySmokeFixture.permitted(level)||!"1".equals(System.getenv("IED_AUTHORITY_SMOKE")))
+        if(!NativePreviewPolicy.permitted(level)||!"1".equals(System.getenv("IED_AUTHORITY_SMOKE")))
             throw new IllegalStateException("persistent activation restricted to disposable CI");
         if(NativeAuthorityRuntime.suppressed(level))throw new IllegalStateException("cannot commit inside prior native solve tick");
         var s=sessions.get(level);
