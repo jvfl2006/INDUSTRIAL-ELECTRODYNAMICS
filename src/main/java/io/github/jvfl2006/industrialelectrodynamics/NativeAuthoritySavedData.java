@@ -98,12 +98,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private void checkpointMutation(){if(healthy())try{lastGood=data.save(new CompoundTag());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
-    void commit(CompoundTag candidate,UUID id,long currentTick){
+    void commit(CompoundTag candidate,UUID id,long currentTick){commitValidated(candidate,id,currentTick,false);}
+    /** New empty dimension ownership, never an escape from failed legacy import. */
+    void initializeEmpty(UUID id,long currentTick){
+        try(var empty=new EmbeddedGridSavedData()){commitValidated(empty.save(new CompoundTag()),id,currentTick,true);}
+    }
+    private void commitValidated(CompoundTag candidate,UUID id,long currentTick,boolean fresh){
         if(owns())throw new IllegalStateException("authority already committed or quarantined");
         Objects.requireNonNull(id);var next=EmbeddedGridSavedData.load(candidate);
         try{
             if(next.quarantined()||!candidate.equals(next.save(new CompoundTag())))throw new IllegalArgumentException("candidate cannot round-trip");
-            if(next.grid().status().devices()==0||next.grid().status().cables()==0)throw new IllegalArgumentException("empty native authority");
+            var state=next.grid().status();
+            if(fresh?(state.devices()!=0||state.cables()!=0):(state.devices()==0||state.cables()==0))throw new IllegalArgumentException("invalid initial native authority topology");
         }catch(RuntimeException ex){next.close();throw ex;}
         data=next;generation=id;initial=candidate.copy();lastGood=candidate.copy();serverTick=currentTick;setDirty();
     }

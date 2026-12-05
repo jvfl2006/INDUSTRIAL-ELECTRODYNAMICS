@@ -8,7 +8,14 @@ final class NativePreviewPolicy {
     private NativePreviewPolicy(){}
     static boolean permitted(ServerLevel level){
         var mode=System.getenv("IED_AUTHORITY_SMOKE");
+        return migrated(level,mode)||fresh(level);
+    }
+    private static boolean migrated(ServerLevel level,String mode){
         return ("1".equals(mode)||"2".equals(mode))&&level==level.getServer().overworld()
             &&level.getServer().isDedicatedServer()&&"ied_authority_smoke_world".equals(level.getServer().getWorldData().getLevelName());
+    }
+    static boolean fresh(ServerLevel level){
+        return "3".equals(System.getenv("IED_AUTHORITY_SMOKE"))&&level==level.getServer().overworld()
+            &&level.getServer().isDedicatedServer()&&"ied_authority_fresh_world".equals(level.getServer().getWorldData().getLevelName());
     }
 }

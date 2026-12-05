@@ -184,6 +184,20 @@ class EmbeddedPermanentGridTest {
         var position=stamp.write();position.putLong("Position",124);assertThrows(IllegalArgumentException.class,()->stamp.require(position));
         assertThrows(IllegalArgumentException.class,()->stamp.require(new CompoundTag()));
     }
+    @Test void freshAuthorityOwnsEmptyGraphAndCanAdmitFirstDevice(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.initializeEmpty(id(100),0);
+            assertTrue(authority.healthy());assertEquals(0,authority.grid().status().devices());
+            assertTrue(authority.advance(1,8,true));
+            authority.createDevice(source(1,0));
+            assertThrows(IllegalStateException.class,()->authority.initializeEmpty(id(101),1));
+            assertEquals(1,authority.grid().status().devices());
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());assertEquals(id(100),restored.generation());
+                assertEquals(1,restored.grid().status().devices());assertTrue(restored.initial().getList("Devices",10).isEmpty());
+            }
+        }
+    }
     @Test void connectedRemovalPersistsRetiredCableIdentityAcrossRestart(){
         try(var seed=new EmbeddedGridSavedData();var authority=new NativeAuthoritySavedData()){
             seed.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,10)),List.of());

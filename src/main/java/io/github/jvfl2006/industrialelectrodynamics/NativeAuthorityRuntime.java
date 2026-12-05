@@ -276,7 +276,13 @@ public final class NativeAuthorityRuntime {
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void start(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.START||!(ev.level instanceof ServerLevel l))return;
-        var data=committed.get(l);if(data!=null&&data.owns())advanceCommitted(l,data);
+        var data=committed.get(l);
+        if(data!=null&&!data.owns()&&NativePreviewPolicy.fresh(l)){
+            noPlayers(l);
+            if(l.getGameTime()>=20)throw new IllegalStateException("fresh native fixture requires newly generated world");
+            data.initializeEmpty(UUID.randomUUID(),l.getServer().getTickCount());
+        }
+        if(data!=null&&data.owns())advanceCommitted(l,data);
     }
     @SubscribeEvent public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
