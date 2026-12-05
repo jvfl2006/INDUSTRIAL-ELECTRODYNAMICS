@@ -22,6 +22,8 @@ if len(sys.argv)==1:
 else:
     with zipfile.ZipFile(sys.argv[1]) as z:
         for n in added:assert pkg+n+'.class' in z.namelist(),n
+        for n in ('NativeCableMaterial','NativeCableViewState','NativeCableViewOwner','NativeCableViewOwner$Lease','NativeHangingCableEntity','NativeCableInstallation','visual/NativeHangingCableRenderer'):
+            assert b'org/patryk3211/powergrid' not in z.read(pkg+n+'.class'),n
         assert pkg+'EmbeddedPermanentGrid$CableReading.class' in z.namelist()
         assert pkg+'EmbeddedGridSavedData$ViewLease.class' in z.namelist()
         mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']

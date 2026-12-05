@@ -1,0 +1,71 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class NativeCableViewTest {
+    private static UUID id(long n){return new UUID(0,n);}
+    private static final BlockPos A=new BlockPos(0,64,0),B=new BlockPos(16,64,0);
+    private static NativeCableViewState install(long id,CableProfile p){
+        return NativeCableInstallation.create(id(id),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),A.getCenter(),B.getCenter(),NativeCableMaterial.of(p),0x413c31);
+    }
+    private static EmbeddedGridSavedData fixture(){
+        var data=new EmbeddedGridSavedData();var s=new CompoundTag();s.putBoolean("Enabled",true);s.putBoolean("EarthReference",false);s.putDouble("DC",24);s.putDouble("RMS",0);s.putDouble("Hz",0);s.putDouble("Phase",0);s.putDouble("Resistance",.25);s.putDouble("TripAmps",1000);
+        var src=new CompoundTag();src.put("IEDSource",s);
+        var r=new CompoundTag();r.putDouble("resistance",10);r.putDouble("temperature",20);r.putDouble("dissipated",0);r.putDouble("damage",0);
+        var load=new CompoundTag();load.put("IEDDevice",r);
+        data.grid().importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),A.asLong(),"source",src),new EmbeddedPermanentGrid.Device(id(2),B.asLong(),"RESISTOR_BENCH",load)),List.of(new EmbeddedPermanentGrid.Cable(id(12),new EmbeddedPermanentGrid.Terminal(id(1),1),new EmbeddedPermanentGrid.Terminal(id(2),1),.01)));
+        return data;
+    }
+    @Test void allFiveMaterialsRetainPlacementAndThermalParameters(){
+        for(var p:CableProfile.values()){
+            var m=NativeCableMaterial.of(p);var s=install(10,p);
+            assertEquals(8,s.installation().count());assertEquals(p,NativeCableMaterial.fromItem(m.item()).profile());
+            assertEquals(p.resistance(16*Math.sqrt(1.02),22),s.physical().resistance(),1e-9);
+            assertEquals(p.thermalCapacity(16),s.physical().thermal().capacity(),.001);
+            assertEquals(s,NativeCableViewState.read(s.write()));
+            assertThrows(IllegalArgumentException.class,()->NativeCableInstallation.create(id(11),s.installation().a(),s.installation().b(),Vec3.ZERO,new Vec3(1000,0,0),m,0));
+        }
+    }
+    @Test void unloadReloadKeepsGraphAndStaleLeaseCannotDestroyReplacement(){
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_16_INSULATED);
+            owner.install(state);var first=owner.attach(state);
+            assertThrows(IllegalStateException.class,()->owner.attach(state));
+            data.tick(1,32);assertTrue(owner.current(first).orElseThrow()>0);
+            assertTrue(owner.detach(first));assertTrue(data.grid().cableSpec(id(10)).isPresent());
+            var second=owner.attach(state);assertFalse(owner.destroy(first));assertTrue(owner.owns(second));
+            data.tick(2,32);assertTrue(owner.current(second).orElseThrow()>0);
+            data.disconnectPhysical(id(10));owner.install(state);
+            var replacement=owner.attach(state);assertFalse(owner.destroy(second));assertTrue(owner.owns(replacement));
+            assertTrue(owner.destroy(replacement));assertTrue(data.grid().cableSpec(id(10)).isEmpty());
+        }
+    }
+    @Test void checkpointContainsInstallationButNoResidentLeaseAndPreservesDye(){
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_16_INSULATED);owner.install(state);var lease=owner.attach(state);
+            assertTrue(owner.recolor(lease,0x123456));data.tick(1,32);
+            var saved=data.save(new CompoundTag());
+            try(var restored=EmbeddedGridSavedData.load(saved)){
+                assertFalse(restored.quarantined(),restored.error());
+                var view=restored.grid().cableView(id(10)).orElseThrow();assertEquals(0x123456,view.installation().color());assertEquals(0x123456,view.visual().color());
+                assertEquals(state.installation().count(),view.installation().count());assertEquals(state.installation().a(),view.installation().a());
+                var next=new NativeCableViewOwner(restored);assertFalse(next.destroy(lease));var reloaded=next.attach(view);assertTrue(next.owns(reloaded));
+                assertEquals(saved,restored.save(new CompoundTag()));
+            }
+        }
+    }
+    @Test void invalidAndDuplicateInstallationNeverAddsAnEdge(){
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);var state=install(10,CableProfile.IED_COPPER_70);owner.install(state);
+            assertThrows(IllegalArgumentException.class,()->owner.install(install(11,CableProfile.IED_COPPER_2_5)));
+            assertEquals(2,data.grid().status().cables());
+            var tag=state.write();tag.getCompound("Installation").putInt("Count",0);
+            assertThrows(IllegalArgumentException.class,()->NativeCableViewState.read(tag));
+        }
+    }
+}

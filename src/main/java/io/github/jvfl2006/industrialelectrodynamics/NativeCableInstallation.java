@@ -10,7 +10,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
  * identity must be checked by the eventual live placement adapter. */
 final class NativeCableInstallation {
     static NativeCableViewState create(UUID id,CableSavedState.Endpoint a,CableSavedState.Endpoint b,Vec3 pa,Vec3 pb,NativeCableMaterial material,int color){
-        var profile=material.profile();var plan=CablePlacementPlan.plan(pa.distanceTo(pb),profile.maxSpan,material.itemsPerMetre());
+        var profile=material.profile();var plan=CablePlacementPlan.plan(pa.distanceTo(pb),(float)profile.maxSpan,(float)material.itemsPerMetre());
         double length=profile.sagLength(Math.hypot(pb.x-pa.x,pb.z-pa.z),pb.y-pa.y,material.horizontal(),material.vertical());
         float mass=(float)material.massPerItem()*plan.items();
         float cooling=(float)profile.nominalAmps*(float)profile.nominalAmps*(float)profile.resistance(2,20)/150f*plan.items();

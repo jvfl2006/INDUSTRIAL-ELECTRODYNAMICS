@@ -27,7 +27,7 @@ record NativeCableViewState(UUID id,CableSavedState installation,PhysicalCableSn
         if(heat.insulationFailed()&&material.profile()==CableProfile.IED_COPPER_16_INSULATED)
             material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_BARE);
         var replacement=new CableSavedState(old.a(),old.b(),material.item(),old.count(),old.color(),(float)heat.temperature(),
-            Math.min(127,heat.overheatTicks()),heat.insulationFailed(),heat.conductorFailed(),old.lastPosition(),visual.a(),visual.b());
+            Math.min(127,heat.overheatTicks()),heat.insulationFailed(),heat.conductorFailed(),net.minecraft.core.BlockPos.containing((visual.a().x+visual.b().x)*.5,visual.a().y,(visual.a().z+visual.b().z)*.5),visual.a(),visual.b());
         return new NativeCableViewState(id,replacement,next);
     }
     CompoundTag write(){
