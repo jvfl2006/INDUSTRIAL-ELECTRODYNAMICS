@@ -2,6 +2,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -47,6 +48,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
     private List<Island> islands=List.of();
     private Map<UUID,Island> byDevice=Map.of();
+    private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
     private boolean closed,faulted;
@@ -84,7 +86,35 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         lines.values().removeIf(c->c.a().device().equals(id)||c.b().device().equals(id));
         replace(next,lines);
     }
-    // Physical cable thermal profile is a future adapter; resistance is explicit for now.
+    void attachThermal(UUID id,RemoteCableThermal.State state){
+        editable();Objects.requireNonNull(state);
+        if(!cables.containsKey(id)||thermal.containsKey(id))throw new IllegalArgumentException("unknown or duplicate thermal cable");
+        if(state.conductorFailed())resistance(id,RemoteCableThermal.OPEN_R);
+        thermal.put(id,state);
+    }
+    Optional<RemoteCableThermal.State> cableThermal(UUID id){
+        check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
+        return Optional.ofNullable(thermal.get(id));
+    }
+    /** One detached thermal step after the numerical solve, using the existing
+     * native remote-cable convention: final solved sample (zero if unresolved),
+     * not RMS. Read all currents before changing any branch. */
+    private void advanceThermal(boolean enabled){
+        var next=new LinkedHashMap<UUID,RemoteCableThermal.State>();
+        for(var e:thermal.entrySet()){
+            double current=cableCurrent(e.getKey()).orElse(0);
+            next.put(e.getKey(),RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
+        }
+        for(var e:next.entrySet()){
+            var state=e.getValue();var c=cables.get(e.getKey());
+            double target=state.resistance();
+            if((enabled&&!state.conductorFailed()&&EmbeddedCableThermal.needsResistanceUpdate(c.resistance(),target))
+                ||(state.conductorFailed()&&c.resistance()!=RemoteCableThermal.OPEN_R))
+                resistance(e.getKey(),target);
+            thermal.put(e.getKey(),state);
+        }
+    }
+    // Explicit resistance edit; thermal state is owned separately.
     void resistance(UUID id,double ohms){
         editable();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
         var next=new Cable(id,c.a(),c.b(),ohms);
@@ -167,10 +197,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
         for(var old:islands)if(!keep.contains(old))old.close();
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
-        resident.retainAll(devices.keySet());
+        resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());
     }
     /** One logical world tick, regardless of which physical views are loaded. */
-    void tick(long gameTick,int multiTicks){
+    void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
+    void tick(long gameTick,int multiTicks,boolean heatEnabled){
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
@@ -181,6 +212,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var model:i.models.values())model.endTick(gameTick);
                 i.sampled=i.network.isConverged();
             }
+            advanceThermal(heatEnabled);
             solvedTicks++;
         }catch(RuntimeException|LinkageError ex){
             faulted=true;for(var i:islands)i.sampled=false;throw ex;
@@ -213,14 +245,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }out.put("Devices",ds);
         var cs=new ListTag();for(var c:cables.values()){
             var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
-            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());cs.add(t);
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));cs.add(t);
         }out.put("Cables",cs);return out;
     }
     static EmbeddedPermanentGrid restore(CompoundTag in){
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
             throw new IllegalArgumentException("invalid grid checkpoint schema");
-        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();
+        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();
         for(var elem:ds){
             if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Type",Tag.TAG_STRING)||!t.contains("State",Tag.TAG_COMPOUND))
                 throw new IllegalArgumentException("invalid device checkpoint");
@@ -230,9 +262,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.hasUUID("A")||!t.hasUUID("B")||!t.contains("ATerm",Tag.TAG_INT)||!t.contains("BTerm",Tag.TAG_INT)||!t.contains("R",Tag.TAG_DOUBLE))
                 throw new IllegalArgumentException("invalid cable checkpoint");
             c.add(new Cable(t.getUUID("Id"),new Terminal(t.getUUID("A"),t.getInt("ATerm")),new Terminal(t.getUUID("B"),t.getInt("BTerm")),t.getDouble("R")));
+            if(t.contains("Thermal")){if(!t.contains("Thermal",Tag.TAG_COMPOUND))throw new IllegalArgumentException("invalid thermal tag");heat.put(t.getUUID("Id"),EmbeddedCableThermal.load(t.getCompound("Thermal")));}
         }
         var result=new EmbeddedPermanentGrid();
-        try{result.importAll(d,c);return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
+        try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
         check();for(var i:islands)i.close();islands=List.of();byDevice=Map.of();closed=true;
