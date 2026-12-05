@@ -10,14 +10,13 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.state.BlockState;
 import org.patryk3211.powergrid.electricity.base.IElectric;
 import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
-import org.patryk3211.powergrid.electricity.wire.HangingWireEntity;
 import org.patryk3211.powergrid.electricity.wire.WireEndpointType;
 import org.patryk3211.powergrid.electricity.wire.WireItem;
 import org.patryk3211.powergrid.electricity.wire.registry.WireRegistry;
 import org.patryk3211.powergrid.utility.Lang;
 import org.patryk3211.powergrid.utility.PlayerUtilities;
 
-/** IED-owned normal hanging cable installation. The physical entity factory,
+/** IED-owned normal hanging cable installation. The IED entity still uses a compatibility superclass;
  * inventory helper and routed/external wire operations still use legacy APIs.
  * Keep the old Connection NBT so existing in-progress placements stay readable. */
 final class IedCablePlacement {
@@ -64,7 +63,7 @@ final class IedCablePlacement {
         if(world.isClientSide)return InteractionResult.SUCCESS;
         if(!(world instanceof ServerLevel level)||!level.getServer().isSameThread())
             return fail(ctx,"message.connection_failed");
-        var entity=HangingWireEntity.create(level,from,to,new ItemStack(stack.getItemHolder(),plan.items()),null);
+        var entity=IedHangingCableEntity.create(level,from,to,new ItemStack(stack.getItemHolder(),plan.items()));
         if(ctx.getPlayer()!=null&&entry.colorable()&&ctx.getPlayer().getOffhandItem().getItem() instanceof DyeItem dye)
             entity.setColor(dye.getDyeColor());
         if(!level.tryAddFreshEntityWithPassengers(entity))return fail(ctx,"message.connection_failed");

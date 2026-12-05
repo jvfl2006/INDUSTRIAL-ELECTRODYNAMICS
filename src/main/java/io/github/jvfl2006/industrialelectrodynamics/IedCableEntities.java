@@ -1,0 +1,17 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** Additive registry: old powergrid:hanging_wire entities remain readable. */
+public final class IedCableEntities {
+    public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,IndustrialElectrodynamics.MOD_ID);
+    public static final RegistryObject<EntityType<IedHangingCableEntity>> HANGING=TYPES.register("hanging_cable",
+        ()->EntityType.Builder.<IedHangingCableEntity>of(IedHangingCableEntity::new,MobCategory.MISC)
+            .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
+            .build(IndustrialElectrodynamics.MOD_ID+":hanging_cable"));
+    private IedCableEntities(){}
+}

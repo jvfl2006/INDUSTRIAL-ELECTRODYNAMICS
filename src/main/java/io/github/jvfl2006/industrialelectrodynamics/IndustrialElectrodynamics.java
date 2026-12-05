@@ -16,6 +16,7 @@ public final class IndustrialElectrodynamics {
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
+        IedCableEntities.TYPES.register(bus);
         LabRegistry.TABS.register(bus);
         ElectricalSounds.EVENTS.register(bus);
         LabNetwork.init();
