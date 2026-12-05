@@ -48,6 +48,20 @@ public final class CableVisualServer {
         var s=LEVELS.get(e.getLevel());if(s==null)return;
         var w=s.players.get(e.getPlayer().getUUID());if(w!=null)w.columns.remove(e.getPos().toLong());
     }
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){
+        var id=e.getEntity().getUUID();
+        for(var entry:LEVELS.entrySet()){
+            if(entry.getKey().dimension().equals(e.getFrom()))entry.getValue().players.remove(id);
+            else if(entry.getKey().dimension().equals(e.getTo())){
+                var w=entry.getValue().players.get(id);if(w!=null)w.sent.clear();
+            }
+        }
+    }
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){
+        if(e.getEntity() instanceof ServerPlayer p&&p.level() instanceof ServerLevel l){
+            var state=LEVELS.get(l);if(state!=null){var w=state.players.get(p.getUUID());if(w!=null)w.sent.clear();}
+        }
+    }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         for(var s:LEVELS.values())s.players.remove(e.getEntity().getUUID());
     }
