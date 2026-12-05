@@ -10,12 +10,15 @@
     "SolverVoltageHistoryMixin",
     "PersistentElectricBehaviourMixin",
     "PersistentWorldNetworksMixin",
-    "PersistentCablePartMixin"
+    "PersistentCablePartMixin",
+    "CableVisualPartMixin",
+    "CableVisualWorldMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
-    "CableRenderDistanceMixin"
+    "CableRenderDistanceMixin",
+    "HangingWireVisualMixin"
   ]
 }
