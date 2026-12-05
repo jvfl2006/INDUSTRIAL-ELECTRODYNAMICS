@@ -348,7 +348,7 @@ public final class NativeAuthorityRuntime {
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
                 if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();}
-                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()&&level.getGameTime()%10==0){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}
+                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()&&level.getGameTime()%10==0){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}}
             }
             var fp=PersistentGridFootprint.read(d.state());
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)

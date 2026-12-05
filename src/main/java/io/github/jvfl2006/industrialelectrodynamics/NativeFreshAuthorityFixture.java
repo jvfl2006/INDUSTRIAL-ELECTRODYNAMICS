@@ -15,8 +15,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeFreshAuthorityFixture {
     private static int age,phase;
-    private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos,chargerPos,transformerPos,phasePos,protectionPos,converterPos;
-    private static UUID remoteDevice;
+    private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos,chargerPos,transformerPos,phasePos,protectionPos,converterPos,modularPos;
+    private static UUID remoteDevice,modularId;
     private static int remoteTerminal;
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> FIXTURE_TICKET=
@@ -53,6 +53,36 @@ public final class NativeFreshAuthorityFixture {
                 require(level.isEmptyBlock(protectionPos)&&level.setBlock(protectionPos,LabRegistry.PROTECTIONS.get(ProtectionKind.BREAKER).get().defaultBlockState(),3),"fresh protection placement");
                 converterPos=a.offset(10,0,5);var converter=LabRegistry.CONVERTERS.get(ConverterKind.INVERTER_SINGLE).get();var converterState=converter.defaultBlockState();
                 require(level.isEmptyBlock(converterPos)&&level.setBlock(converterPos,converterState,3),"fresh inverter placement");converter.setPlacedBy(level,converterPos,converterState,null,new ItemStack(converter));
+                phase=10;return;
+            }
+            if(phase==10){
+                modularPos=a.offset(16,1,8);
+                if(!level.hasChunkAt(modularPos)||!level.hasChunkAt(modularPos.offset(4,0,0)))return;
+                require(level.isEmptyBlock(modularPos)&&level.setBlock(modularPos,LabRegistry.CONTROLLER.get().defaultBlockState(),3),"native modular controller placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++){
+                    if(x==2&&y==0)continue;
+                    var part=LabRegistry.PARTS.get(y==0?(x==1?"module_winding":"module_secondary_winding"):"module_core_straight").get();
+                    require(level.setBlock(modularPos.offset(x,y,0),part.defaultBlockState(),3),"native modular ring placement");
+                }
+                phase=11;return;
+            }
+            if(phase==11){
+                var id=grid.deviceAt(modularPos.asLong()).orElseThrow();
+                var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed"))return;
+                modularId=id;
+                require(level.getBlockEntity(modularPos) instanceof NativeTransformerEntity,"modular legacy view");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"modular footprint incomplete");
+                require(level.removeBlock(modularPos.offset(2,1,0),false),"break core");
+                phase=12;return;
+            }
+            if(phase==12){
+                require(grid.deviceAt(modularPos.asLong()).orElseThrow().equals(modularId),"core failure changed identity");
+                require(!grid.livePanel(modularId).getBoolean("formed"),"broken core remained active");
+                require(level.removeBlock(modularPos,false),"modular removal");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(modularPos.offset(x,y,0),false);
+                require(grid.deviceAt(modularPos.asLong()).isEmpty(),"modular removal left device");
+                LogUtils.getLogger().info("IED_NATIVE_MODULAR_PASS: core formed, invalidated and removed without replacing identity");
                 phase=1;return;
             }
             if(phase==1){
