@@ -21,8 +21,11 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=WorldNetworks.class,remap=false)
-public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006.industrialelectrodynamics.GridGraphReadView {
+public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006.industrialelectrodynamics.GridGraphReadView, io.github.jvfl2006.industrialelectrodynamics.EmbeddedWorldGraphView {
     @Shadow @Final private Map<WorldNetworks.PartId,TransmissionLinePart> lineParts;
+    @Override public java.util.Collection<TransmissionLinePart> ied$worldBridgeParts(){
+        return List.copyOf(lineParts.values());
+    }
     @Override public io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.GraphObservation ied$apiGraph(){
         return io.github.jvfl2006.industrialelectrodynamics.PowerGridGraphReader.graph((WorldNetworks)(Object)this,lineParts.values());
     }
