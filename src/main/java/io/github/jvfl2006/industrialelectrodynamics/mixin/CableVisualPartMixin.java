@@ -27,11 +27,17 @@ public abstract class CableVisualPartMixin implements CableVisualPart {
         }
         if(next!=null)CableVisualServer.upsert(level,next);
     }
+    @Unique private static CableVisual ied$captureVisual(HangingWireEntity h){
+        var e=h.getWireEntry();
+        if(e==null||h.terminalPos1==null||h.terminalPos2==null||h.curveParams==null)return null;
+        try{return new CableVisual(h.getUUID(),h.terminalPos1,h.terminalPos2,e.horizontalCoefficient(),e.verticalCoefficient(),(float)e.wireThickness(),e.texture(),h.getColor()|0xff000000);}
+        catch(IllegalArgumentException invalid){return null;}
+    }
     @Override public void ied$refreshVisual(){
         if(!(global.world instanceof ServerLevel)||!(persistentOwnerId instanceof WorldNetworks.SimpleId id))return;
         if(!(owner instanceof HangingWireEntity h))return;
         if(h.isOverheated()||h.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED)){ied$publish(null);return;}
-        var v=CableVisual.capture(h);
+        var v=ied$captureVisual(h);
         if(v!=null&&v.id().equals(id.id())){
             if(IndustrialCableRuntime.failed(h))v=v.exposed();
             ied$publish(v);
