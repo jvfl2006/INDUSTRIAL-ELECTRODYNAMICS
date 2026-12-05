@@ -15,12 +15,12 @@ import org.slf4j.Logger;
 /** Live transitional adapter. Exactly one MNA instance owns a native network.
  * Native topology and hooks are unchanged; all numerical work runs in IED JavaMNA. */
 public final class EmbeddedLiveMna implements IMNA {
-    public static final boolean ENABLED=Boolean.getBoolean("ied.embeddedLiveJava");
+    public static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("ied.embeddedLiveJava", "true"));
     private static final AtomicLong CREATED=new AtomicLong(),ACTIVE=new AtomicLong(),STEPS=new AtomicLong();
     private final JavaMNA engine;
     private boolean closed;
     public static String status(){
-        return "IED live Java opt-in="+ENABLED+" | created="+CREATED.get()+" active="+ACTIVE.get()+" substeps="+STEPS.get()
+        return "IED live Java enabled="+ENABLED+" | created="+CREATED.get()+" active="+ACTIVE.get()+" substeps="+STEPS.get()
             +" | PG topology still required; native backend not replaced";
     }
     public EmbeddedLiveMna(ElectricalNetwork host){
