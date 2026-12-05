@@ -36,6 +36,7 @@ public final class GridEntity extends IedElectricBlockEntity {
  private TrapezoidalReactiveWire instrumentMagnetizing;
  private volatile boolean requested, tripped, groundValid, contact, protectedContact, failed;
  private volatile double earthQuality;
+ private volatile boolean earthSampled;
  private volatile int contactMask;
  private volatile boolean grounded,wet,boots,gloves,stepContact,weatherWet;
  private volatile double stepFactor,contactHz,coronaLoss,potentialPeak,insulationWear,suitContinuity;
@@ -239,7 +240,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    if(k==GridKind.FUSE&&getBlockState().getValue(GridBlock.CLOSED)==tripped)
      level.setBlock(worldPosition,getBlockState().setValue(GridBlock.CLOSED,!tripped),3);
    if(ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());weatherWet=level.isRainingAt(worldPosition.above(layout==null||layout.down?1:layout.height));}
-   if(k==GridKind.GROUND&&ticks%10==1){var layout=LargeEquipmentAssembly.layout(getBlockState());earthQuality=EarthNetwork.at(server,worldPosition.below(layout==null?1:layout.height));if(layout!=null){for(int j=1;j<layout.height;j++)for(Direction dir:Direction.Plane.HORIZONTAL)earthQuality=Math.max(earthQuality,EarthNetwork.at(server,worldPosition.below(j).relative(dir)));}groundValid=earthQuality>0;}
+   if(k==GridKind.GROUND&&ticks%10==1)refreshGroundSample(server);
    if(k.switching){
      var state=getBlockState();boolean desired=requested&&!tripped&&!failed;
      int motion=state.getValue(GridBlock.MOTION),speed=k.airSwitch?1:k.breaker()?5:4;
@@ -306,6 +307,7 @@ public final class GridEntity extends IedElectricBlockEntity {
    double w=n.getDouble("insulationWear");insulationWear=Double.isFinite(w)?Math.max(0,Math.min(1,w)):0;
    double heat=n.getDouble("heat"),loss=n.getDouble("loss");temperature=Double.isFinite(heat)?Math.max(0,heat):0;totalLoss=Double.isFinite(loss)?Math.max(0,loss):0;
    stress=Double.isFinite(n.getDouble("stress"))?Math.max(0,Math.min(100,n.getDouble("stress"))):0;
+   if(kind()==GridKind.GROUND){try{var ground=GroundElectrodeState.read(n);earthQuality=ground.quality();earthSampled=ground.sampled();groundValid=ground.valid();}catch(IllegalArgumentException invalid){earthQuality=0;earthSampled=false;groundValid=false;}}
    weatherWet=n.getBoolean("weatherWet");motionFrame=Math.max(0,Math.min(MotionProfile.STEPS,n.getInt("motion")));
    physicalSwitchGap=n.contains("gap")&&Double.isFinite(n.getDouble("gap"))?Math.max(.001,n.getDouble("gap")):1;
    var branches=n.getList("branches",10);if(mainBranches!=null)for(int j=0;j<Math.min(mainBranches.size(),branches.size());j++)mainBranches.get(j).dynamics.load(branches.getCompound(j));
@@ -317,6 +319,7 @@ public final class GridEntity extends IedElectricBlockEntity {
  }
  void writeGridState(CompoundTag t){
    var n=new CompoundTag();if(pilotTarget!=null)n.putLong("pilotTarget",pilotTarget.asLong());n.putBoolean("closed",requested);n.putBoolean("tripped",tripped);n.putBoolean("failed",failed);n.putBoolean("flashLatched",flashLatched);n.putDouble("limit",limit());n.putDouble("heat",temperature);n.putDouble("insulationWear",insulationWear);n.putDouble("fuseHeat",fuseHeat);n.putDouble("loss",totalLoss);
+   if(kind()==GridKind.GROUND)new GroundElectrodeState(earthQuality,earthSampled).write(n);
    n.putDouble("stress",stress);n.putBoolean("weatherWet",weatherWet);n.putInt("motion",motionFrame);n.putDouble("gap",physicalSwitchGap);
    var branches=new net.minecraft.nbt.ListTag();if(mainBranches!=null)for(var branch:mainBranches)branches.add(branch.dynamics.save());n.put("branches",branches);
    var corona=new net.minecraft.nbt.ListTag();if(coronaBranches!=null)for(var branch:coronaBranches){var c=new CompoundTag();c.putDouble("V",branch.previous);c.putDouble("Peak",branch.peak);corona.add(c);}n.put("corona",corona);

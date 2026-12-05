@@ -54,7 +54,7 @@ abstract class EmbeddedPersistentGridDevice {
         if(type.startsWith("grid:")){
             var kind=GridKind.valueOf(type.substring(5));
             // The original detached catalog excludes these world-dependent devices.
-            if(kind==GridKind.GROUND||kind==GridKind.MESH||kind.airSwitch)throw new UnsupportedOperationException("world-dependent grid device "+kind);
+            if(kind.airSwitch)throw new UnsupportedOperationException("world-dependent grid device "+kind);
             return new EmbeddedPersistentGridSeriesDevice(kind,state);
         }
         if(type.startsWith("phase:"))return new Built(state){

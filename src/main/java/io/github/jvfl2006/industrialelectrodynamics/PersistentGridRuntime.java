@@ -170,7 +170,7 @@ public final class PersistentGridRuntime {
         if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
         if(e instanceof ConverterEntity c)return "converter:"+c.kind().name();
         if(e instanceof ProtectionEntity p)return "protection:"+p.kind().name();
-        if(e instanceof GridEntity g&&g.gridKind()!=GridKind.GROUND&&g.gridKind()!=GridKind.MESH&&!g.gridKind().airSwitch)return "grid:"+g.gridKind().name();
+        if(e instanceof GridEntity g&&!g.gridKind().airSwitch)return "grid:"+g.gridKind().name();
         if(e instanceof LabDeviceEntity d){
             var k=d.deviceKind();
             if(k.resistive()||k.passive()||k.battery())return k.name();
@@ -179,7 +179,7 @@ public final class PersistentGridRuntime {
     }
     private static UUID token(IedElectricBlockEntity e){if(e instanceof LeadChargerEntity charger)return charger.persistentGridToken();if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
     private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){
-        var t=new CompoundTag();if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g)g.writeGridState(t);else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
+        var t=new CompoundTag();if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g){if(g.gridKind()==GridKind.GROUND&&g.getLevel() instanceof ServerLevel level)g.refreshGroundSample(level);g.writeGridState(t);}else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
         boolean verified=status==PersistentGridFootprint.Status.COMPLETE;
         if(!verified&&status==PersistentGridFootprint.Status.UNLOADED&&previous!=null&&previous.getBoolean("IEDFootprintVerified")){
