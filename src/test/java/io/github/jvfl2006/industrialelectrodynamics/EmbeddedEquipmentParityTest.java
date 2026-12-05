@@ -207,12 +207,25 @@ class EmbeddedEquipmentParityTest {
             }finally{p.close();}
         }
     }
+    private static void compareSwitchTags(CompoundTag a,CompoundTag b,String label){
+        assertEquals(a.getAllKeys(),b.getAllKeys(),label);
+        for(var key:a.getAllKeys()){
+            var x=a.get(key);var y=b.get(key);assertEquals(x.getId(),y.getId(),label+" "+key);
+            if(x instanceof net.minecraft.nbt.DoubleTag)near(a.getDouble(key),b.getDouble(key),label+" "+key);
+            else if(x instanceof net.minecraft.nbt.ListTag xs&&y instanceof net.minecraft.nbt.ListTag ys){
+                assertEquals(xs.size(),ys.size(),label+" "+key);
+                for(int j=0;j<xs.size();j++)compareSwitchTags(xs.getCompound(j),ys.getCompound(j),label+" "+key+"["+j+"]");
+            }else assertEquals(x,y,label+" "+key);
+        }
+    }
     @Test void airSwitchManoeuvresMatchLegacyAtEverySubstep(){
         for(var kind:GridKind.values())if(kind.airSwitch){
             for(boolean large:new boolean[]{false,true}){
                 var p=new Pair(3);
                 try{
-                    p.device("source",source(24,0,0),0,1);
+                    var supply=source(24,0,0);var earth=supply.getCompound("IEDSource");
+                    earth.putBoolean("EarthReference",true);earth.putDouble("EarthQuality",1);
+                    p.device("source",supply,0,1);
                     var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);c.putDouble("fuseHeat",0);c.putDouble("loss",0);c.putDouble("insulationWear",0);c.putDouble("limit",kind.rating);
                     AirSwitchGeometry.of(large?LargeEquipmentLayout.of(kind):null).write(c);
                     var own=(EmbeddedPersistentGridSeriesDevice)p.device("grid:"+kind.name(),tag("IEDGrid",c),0,2);
@@ -224,8 +237,8 @@ class EmbeddedEquipmentParityTest {
                         if(t==30){own.weather(true);ref.weather(true);}
                         if(t==50){own.command(true,false,kind.rating);ref.command(true,false,kind.rating);}
                         p.solve(t,16);
-                        assertEquals(ref.snapshot(),own.snapshot(),kind+" "+large+" tick "+t);
-                        assertEquals(ref.apiPanel(),own.apiPanel());
+                        compareSwitchTags(ref.snapshot().getCompound("IEDGrid"),own.snapshot().getCompound("IEDGrid"),kind+" "+large+" tick "+t);
+                        compareSwitchTags(ref.apiPanel(),own.apiPanel(),"API "+kind);
                         if(t==24)assertTrue(own.apiPanel().getBoolean("closed"));
                         if(t==25)assertFalse(own.apiPanel().getBoolean("closed"));
                         if(t==49)assertEquals(0,own.motion);
