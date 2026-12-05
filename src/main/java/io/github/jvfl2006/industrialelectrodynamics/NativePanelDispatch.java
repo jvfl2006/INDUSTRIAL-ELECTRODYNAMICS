@@ -32,6 +32,13 @@ final class NativePanelDispatch {
                 throw new IllegalStateException("native authority lost");
             return;
         }
+        if(NativeAuthorityRuntime.supportsSwitchControl(type)){
+            if(!config.contains("closed",1)||!config.contains("reset",1)||!config.contains("limit",99))
+                throw new IllegalArgumentException("incomplete native switch command");
+            if(!NativeAuthorityRuntime.commandSwitch(level,view,config.getBoolean("closed"),config.getBoolean("reset"),config.getDouble("limit")))
+                throw new IllegalStateException("native authority lost");
+            return;
+        }
         if(!type.contains(":")&&!type.equals("lead_charger")&&!type.equals("tesla")){
             var kind=LabKind.valueOf(type);boolean applied;
             if(kind.resistive())applied=NativeAuthorityRuntime.configureResistor(level,view,config.getDouble("resistance"));

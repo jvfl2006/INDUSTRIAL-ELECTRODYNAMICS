@@ -15,7 +15,7 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeFreshAuthorityFixture {
     private static int age,phase;
-    private static BlockPos a,b,large,remoteMaster,remoteSection;
+    private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos;
     private static UUID remoteDevice;
     private static int remoteTerminal;
     private static net.minecraft.world.level.ChunkPos masterChunk,sectionChunk;
@@ -44,10 +44,24 @@ public final class NativeFreshAuthorityFixture {
                 var state=block.defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,true);
                 require(level.setBlock(large,state,3),"fresh large resistor placement");
                 block.setPlacedBy(level,large,state,null,new ItemStack(block));
+                switchPos=a.offset(0,0,8);
+                require(level.isEmptyBlock(switchPos)&&level.setBlock(switchPos,LabRegistry.GRID.get(GridKind.BREAKER).get().defaultBlockState(),3),"fresh breaker placement");
                 phase=1;return;
             }
             if(phase==1){
-                require(grid.status().devices()==3&&grid.status().residentViews()==3,"queued devices not admitted");
+                require(grid.status().devices()==4&&grid.status().residentViews()==4,"queued devices not admitted");
+                var switchView=(IedDeviceBlockEntity)level.getBlockEntity(switchPos);
+                var switchId=grid.deviceAt(switchPos.asLong()).orElseThrow();
+                var control=NativePanelDispatch.read(level,switchView);
+                require(control.getString("device").equals("hv_breaker"),"native breaker panel type");
+                control.putBoolean("closed",true);control.putBoolean("reset",false);control.putDouble("limit",400);
+                NativePanelDispatch.apply(level,switchView,control);
+                require(grid.livePanel(switchId).getBoolean("requested")&&grid.livePanel(switchId).getDouble("limit")==400,"native breaker panel command not applied");
+                require(switchView.saveWithoutMetadata().getCompound("IEDGrid").getDouble("limit")==400,"native breaker projection stale");
+                ((GridEntity)switchView).toggle();
+                require(!grid.livePanel(switchId).getBoolean("requested"),"native breaker direct toggle not applied");
+                require(level.removeBlock(switchPos,false)&&grid.deviceAt(switchPos.asLong()).isEmpty(),"native breaker removal failed");
+                LogUtils.getLogger().info("IED_NATIVE_SWITCH_CONTROL_PASS: actual placed breaker, stamped panel command, checkpoint projection and direct toggle");
                 sourceId=grid.deviceAt(a.asLong()).orElseThrow();oldLoad=grid.deviceAt(b.asLong()).orElseThrow();
                 var sourceView=(IedDeviceBlockEntity)level.getBlockEntity(a);
                 require(sourceView.nativeDeviceType().equals("source")&&sourceId.equals(sourceView.nativeDeviceToken()),"source contract identity");

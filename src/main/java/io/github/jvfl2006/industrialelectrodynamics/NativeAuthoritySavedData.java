@@ -114,6 +114,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     void configureResistor(UUID id,double resistance){mutate(d->d.configureResistor(id,resistance));}
     void configureReactive(UUID id,double value,double resistance){mutate(d->d.configureReactive(id,value,resistance));}
+    void commandSwitch(UUID id,boolean closed,boolean reset,double limit){mutate(d->d.commandSwitch(id,closed,reset,limit));}
     void createDevice(EmbeddedPermanentGrid.Device device){
         if(retiredMasters.containsKey(device.id()))throw new IllegalArgumentException("retired device identity reused");
         mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));

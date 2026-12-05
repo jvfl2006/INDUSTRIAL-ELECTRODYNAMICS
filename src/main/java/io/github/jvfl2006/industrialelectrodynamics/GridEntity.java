@@ -78,8 +78,18 @@ public final class GridEntity extends IedElectricBlockEntity {
  @Override public void paused(){clearLinks();contact=false;contactMask=0;if(contacts!=null)for(var s:contacts)s.assign(null);}
  @Override public void remove(){clearLinks();super.remove();}
  private double limit(){return limit>0?limit:kind().rating;}
- public void toggle(){if(!kind().switching||failed||tripped)return;command(!requested,false,limit());}
+ public void toggle(){
+   if(!kind().switching)return;
+   if(level instanceof ServerLevel server&&NativeAuthorityRuntime.suppressed(server)){
+     var panel=NativeAuthorityRuntime.livePanel(server,this);
+     if(panel.getBoolean("failed")||panel.getBoolean("tripped"))return;
+     if(!NativeAuthorityRuntime.commandSwitch(server,this,!panel.getBoolean("requested"),false,panel.getDouble("limit")))throw new IllegalStateException("native authority lost");
+     return;
+   }
+   if(failed||tripped)return;command(!requested,false,limit());
+ }
  public void command(boolean close,boolean reset,double amps){
+   if(level instanceof ServerLevel server&&NativeAuthorityRuntime.commandSwitch(server,this,close,reset,amps))return;
    if(!kind().switching||!Double.isFinite(amps)||amps<1||amps>kind().rating)throw new IllegalArgumentException();
    if(failed)throw new IllegalArgumentException("Damaged switch must be replaced");
    if(reset){requested=false;tripped=false;stress=0;}

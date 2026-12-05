@@ -459,6 +459,32 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(Double.NaN,true));
         assertThrows(IllegalArgumentException.class,()->new GroundElectrodeState(.5,false));
     }
+    @Test void nativeSwitchControlPersistsAndRejectsInvalidCommandsWithoutChangingCheckpoint(){
+        var cfg=new CompoundTag();cfg.putDouble("heat",0);cfg.putDouble("stress",0);cfg.putDouble("fuseHeat",0);
+        cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",800);
+        var pos=new BlockPos(1,64,0).asLong();
+        var sw=new EmbeddedPermanentGrid.Device(id(3),pos,"grid:BREAKER",state("IEDGrid",cfg));
+        try(var owner=new NativeAuthoritySavedData()){
+            owner.initializeEmpty(id(100),0);owner.createDevice(sw);
+            owner.commandSwitch(id(3),true,false,400);
+            var panel=owner.grid().livePanel(id(3));
+            assertEquals("hv_breaker",panel.getString("device"));assertTrue(panel.getBoolean("switching"));
+            assertTrue(panel.getBoolean("protection"));assertTrue(panel.getBoolean("requested"));
+            assertEquals(400,panel.getDouble("limit"));
+            var checkpoint=owner.checkpoint();
+            assertThrows(IllegalArgumentException.class,()->owner.commandSwitch(id(3),false,false,801));
+            assertThrows(IllegalArgumentException.class,()->owner.commandSwitch(id(3),false,false,Double.NaN));
+            assertEquals(checkpoint,owner.checkpoint());assertTrue(owner.healthy());
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                assertTrue(restored.grid().livePanel(id(3)).getBoolean("requested"));
+                assertEquals(400,restored.grid().livePanel(id(3)).getDouble("limit"));
+                restored.commandSwitch(id(3),false,true,400);
+                assertFalse(restored.grid().livePanel(id(3)).getBoolean("requested"));
+                assertFalse(restored.grid().livePanel(id(3)).getBoolean("tripped"));
+            }
+        }
+    }
     @Test void airSwitchContinuesMidStrokeAfterRestoreAndRejectsDamagedCommands(){
         var cfg=new CompoundTag();cfg.putDouble("heat",0);cfg.putDouble("stress",0);cfg.putDouble("fuseHeat",0);
         cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",1000);

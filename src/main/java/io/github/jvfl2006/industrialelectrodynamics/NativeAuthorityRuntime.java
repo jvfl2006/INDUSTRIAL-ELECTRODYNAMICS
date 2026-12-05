@@ -279,6 +279,13 @@ public final class NativeAuthorityRuntime {
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
         });
     }
+    static boolean supportsSwitchControl(String type){
+        if(!type.startsWith("grid:"))return false;
+        var kind=GridKind.valueOf(type.substring(5));return kind.switching&&!kind.pilot();
+    }
+    static boolean commandSwitch(ServerLevel level,IedDeviceBlockEntity view,boolean closed,boolean reset,double limit){
+        return command(level,view,NativeAuthorityRuntime::supportsSwitchControl,(data,id)->data.commandSwitch(id,closed,reset,limit));
+    }
     static boolean configureReactive(ServerLevel level,IedDeviceBlockEntity view,double value,double resistance){
         return command(level,view,type->LabKind.valueOf(type).passive(),(data,id)->data.configureReactive(id,value,resistance));
     }
