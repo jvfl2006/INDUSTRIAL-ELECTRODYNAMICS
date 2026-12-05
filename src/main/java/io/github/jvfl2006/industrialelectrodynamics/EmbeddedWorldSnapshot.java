@@ -7,7 +7,9 @@ import net.minecraft.nbt.CompoundTag;
 final class EmbeddedWorldSnapshot {
     static final int MAX_DEVICES=128,MAX_CABLES=256;
     record Endpoint(long pos,int terminal) {}
-    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported) {}
+    record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal) {
+        Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported){this(id,a,b,resistance,supported,null);}
+    }
     record Entry(UUID token,long pos,String type,CompoundTag state,boolean verified,boolean resident) {
         Entry {state=state.copy();}
         @Override public CompoundTag state(){return state.copy();}
@@ -54,6 +56,7 @@ final class EmbeddedWorldSnapshot {
         var grid=new EmbeddedPermanentGrid();
         try{
             grid.importAll(ds,cs);
+            for(var p:links.values())if(p.thermal()!=null)grid.attachThermal(p.id(),p.thermal());
             for(long pos:ids.keySet())grid.viewPresent(ids.get(pos),entries.get(pos).resident());
             return new Capture(grid,ids,links);
         }catch(RuntimeException|LinkageError ex){grid.close();throw ex;}
