@@ -155,13 +155,13 @@ public final class LegacyAuthorityBridge {
      * electrical branch. Retired IDs are removed without item drops. */
     static void reconcileCables(ServerLevel level,NativeAuthoritySavedData data){
         check(level);if(!data.healthy()||!NativePreviewPolicy.permitted(level))return;
-        var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.HangingWireEntity,NativeHangingCableEntity>();
+        var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.WireEntity,NativeHangingCableEntity>();
         var retired=new ArrayList<org.patryk3211.powergrid.electricity.wire.BaseWireEntity>();
         for(var entity:IndustrialCableRuntime.residentLegacyCables(level)){
             if(entity.isRemoved())continue;var id=entity.getUUID();
             if(data.retiredCable(id)){retired.add(entity);continue;}
             var view=grid.cableView(id).orElseThrow(()->new IllegalStateException("legacy cable missing from committed graph "+id));
-            if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity old)
+            if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.WireEntity old)
                 ||!(old.getEndpoint1() instanceof BlockWireEndpoint a)||!(old.getEndpoint2() instanceof BlockWireEndpoint b))
                 throw new IllegalStateException("unsupported legacy cable view "+id);
             var install=view.installation();
@@ -170,6 +170,9 @@ public final class LegacyAuthorityBridge {
             if(!install.a().equals(x)||!install.b().equals(y)||old.getWireCount()!=install.count()||material==null
                 ||material.material!=view.physical().thermal().profile().material||material.areaMm2!=view.physical().thermal().profile().areaMm2)
                 throw new IllegalStateException("legacy cable installation identity mismatch "+id);
+            if(old instanceof org.patryk3211.powergrid.electricity.wire.BlockWireEntity routed){
+                var visual=LegacyRoutedGeometry.capture(routed);if(visual==null||!visual.route().equals(view.visual().route()))throw new IllegalStateException("legacy routed geometry mismatch "+id);
+            }else if(!(old instanceof org.patryk3211.powergrid.electricity.wire.HangingWireEntity)||view.visual().routed())throw new IllegalStateException("legacy cable form mismatch "+id);
             candidates.put(old,NativeHangingCableEntity.create(level,view));
         }
         // Validate every resident replacement before touching any old entity.

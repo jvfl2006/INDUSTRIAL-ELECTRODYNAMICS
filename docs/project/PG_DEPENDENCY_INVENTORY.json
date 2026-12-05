@@ -192,7 +192,8 @@
         "mixin/HangingWireVisualMixin",
         "mixin/IndustrialCableMixin",
         "mixin/PersistentCablePartMixin",
-        "visual/IedHangingCableRenderer"
+        "visual/IedHangingCableRenderer",
+        "LegacyRoutedGeometry"
       ],
       "baseline_classes": [
         "IedCablePlacement.class",

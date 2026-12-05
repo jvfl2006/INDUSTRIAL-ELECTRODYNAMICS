@@ -47,9 +47,8 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         setPos((v.a().x+v.b().x)*.5,v.a().y,(v.a().z+v.b().z)*.5);
         var facing=v.b().subtract(v.a()).cross(new Vec3(0,1,0));
         setYRot((float)(Math.atan2(facing.x,-facing.z)*180/Math.PI));
-        var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
-        var origin=position();final AABB[] bounds={new AABB(v.a(),v.b())};
-        curve.runForSegments((x,y,z,xx,yy,zz,offset,length)->bounds[0]=bounds[0].minmax(new AABB(origin.add(x,y,z),origin.add(xx,yy,zz))),.5);
+        final AABB[] bounds={new AABB(v.a(),v.b())};
+        for(var column:v.mesh(.5).columns().values())for(var segment:column)bounds[0]=bounds[0].minmax(new AABB(segment.a(),segment.b()));
         setBoundingBox(bounds[0].inflate(Math.max(.1,v.thickness())));
     }
     public CableVisual visual(){return state==null||state.physical().thermal().conductorFailed()?null:state.visual();}
@@ -86,9 +85,8 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         return net.minecraft.world.InteractionResult.PASS;
     }
     private boolean withinInteractionRange(net.minecraft.world.entity.player.Player player){
-        var v=state.visual();var origin=position();var eye=player.getEyePosition();final double[] nearest={Double.POSITIVE_INFINITY};
-        var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
-        curve.runForSegments((x,y,z,xx,yy,zz,offset,length)->{var a=origin.add(x,y,z);var b=origin.add(xx,yy,zz);var d=b.subtract(a);double len=d.lengthSqr();double t=len==0?0:Math.max(0,Math.min(1,eye.subtract(a).dot(d)/len));nearest[0]=Math.min(nearest[0],eye.distanceToSqr(a.add(d.scale(t))));},.5);
+        var v=state.visual();var eye=player.getEyePosition();final double[] nearest={Double.POSITIVE_INFINITY};
+        for(var column:v.mesh(.5).columns().values())for(var segment:column){var a=segment.a();var b=segment.b();var d=b.subtract(a);double len=d.lengthSqr();double t=len==0?0:Math.max(0,Math.min(1,eye.subtract(a).dot(d)/len));nearest[0]=Math.min(nearest[0],eye.distanceToSqr(a.add(d.scale(t))));}
         return nearest[0]<=64;
     }
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}

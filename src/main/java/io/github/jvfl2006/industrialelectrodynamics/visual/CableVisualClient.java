@@ -71,7 +71,7 @@ public final class CableVisualClient {
                     int light=LightTexture.pack(l.getBrightness(LightLayer.BLOCK,pos),l.getBrightness(LightLayer.SKY,pos));
                     var a=seg.a().subtract(cam);var b=seg.b().subtract(cam);
                     var buf=BUFFER.getBuffer(type);
-                    CableMeshRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,mesh.cross1(),mesh.cross2(),
+                    CableMeshRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,v.cross1(seg,mesh),v.cross2(seg,mesh),
                         light,v.color(),v.thickness(),0,seg.length(),seg.offset(),simple);
                 }
             }

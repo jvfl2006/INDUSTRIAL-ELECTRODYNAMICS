@@ -25,7 +25,7 @@ public abstract class CableVisualPartMixin implements CableVisualPart {
             if(ied$visual!=null&&(next==null||!ied$visual.id().equals(next.id())))CableVisualServer.remove(level,ied$visual.id());
             ied$visual=next;global.setDirty();
         }
-        if(next!=null)CableVisualServer.upsert(level,next);
+        if(next!=null&&!next.routed())CableVisualServer.upsert(level,next);
     }
     @Unique private static CableVisual ied$captureVisual(HangingWireEntity h){
         var e=h.getWireEntry();
@@ -36,9 +36,9 @@ public abstract class CableVisualPartMixin implements CableVisualPart {
     @Override public CableVisual ied$visualSnapshot(){return ied$visual;}
     @Override public void ied$refreshVisual(){
         if(!(global.world instanceof ServerLevel)||!(persistentOwnerId instanceof WorldNetworks.SimpleId id))return;
-        if(!(owner instanceof HangingWireEntity h))return;
+        if(owner==null)return;var h=owner;
         if(h.isOverheated()||h.getPersistentData().getBoolean(IndustrialCableRuntime.CONDUCTOR_FAILED)){ied$publish(null);return;}
-        var v=ied$captureVisual(h);
+        var v=h instanceof HangingWireEntity hanging?ied$captureVisual(hanging):h instanceof org.patryk3211.powergrid.electricity.wire.BlockWireEntity routed?io.github.jvfl2006.industrialelectrodynamics.LegacyRoutedGeometry.capture(routed):null;
         if(v!=null&&v.id().equals(id.id())){
             if(IndustrialCableRuntime.failed(h))v=v.exposed();
             ied$publish(v);

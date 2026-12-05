@@ -103,9 +103,11 @@ class NativeCableViewTest {
     }
     @Test void burntUnloadedCableRetiredByAuthorityNotByEntityTick(){
         try(var data=fixture();var owner=new NativeAuthoritySavedData()){
-            var view=install(10,CableProfile.IED_COPPER_70);var cables=new NativeCableViewOwner(data);cables.install(view);
+            var view=install(10,CableProfile.IED_COPPER_70);
             var h=view.physical().thermal();var failed=new RemoteCableThermal.State(h.profile(),h.length(),200,h.capacity(),h.cooling(),h.ambient(),h.threshold(),h.limit(),h.limit(),false,true);
-            data.grid().attachThermal(id(10),failed);
+            var physical=new PhysicalCableSnapshot(id(10),RemoteCableThermal.OPEN_R,failed,view.visual());
+            data.grid().connect(new EmbeddedPermanentGrid.Cable(id(10),new EmbeddedPermanentGrid.Terminal(id(1),0),new EmbeddedPermanentGrid.Terminal(id(2),0),RemoteCableThermal.OPEN_R));
+            data.grid().attachPhysical(physical);data.grid().attachInstallation(view.withPhysical(physical));
             owner.commit(data.save(new CompoundTag()),id(100),0);
             assertTrue(owner.advance(1,32,true),owner.failure());
             assertTrue(owner.retiredCable(id(10)));assertTrue(owner.grid().cableSpec(id(10)).isEmpty());
@@ -113,6 +115,24 @@ class NativeCableViewTest {
                 assertTrue(restored.healthy(),restored.failure());assertTrue(restored.retiredCable(id(10)));assertTrue(restored.grid().cableSpec(id(10)).isEmpty());
             }
         }
+    }
+    @Test void routedVisualRetainsExactPathAcrossRestoreAndColorChanges(){
+        var base=install(10,CableProfile.IED_COPPER_16_INSULATED);var v=base.visual();
+        var route=List.of(v.a(),v.a().add(0,0,4),v.b().add(0,0,4),v.b());
+        var visual=new io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual(v.id(),v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness(),v.texture(),v.color(),route);
+        assertEquals(visual,io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual.read(visual.write()));
+        assertEquals(route,visual.exposed().route());
+        assertEquals(24,visual.mesh(.5).columns().values().stream().flatMap(Collection::stream).mapToDouble(x->x.length()).sum(),1e-6);
+        var h=base.physical().thermal();var heat=new RemoteCableThermal.State(h.profile(),24,h.temperature(),h.capacity(),h.cooling(),h.ambient(),h.threshold(),h.overheatTicks(),h.limit(),false,false);
+        var view=new NativeCableViewState(base.id(),base.installation(),new PhysicalCableSnapshot(base.id(),heat.resistance(),heat,visual));
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);owner.install(view);var lease=owner.attach(view);assertTrue(owner.recolor(lease,0xabcdef));
+            try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                assertFalse(restored.quarantined(),restored.error());var saved=restored.grid().cableView(id(10)).orElseThrow();
+                assertEquals(route,saved.visual().route());assertEquals(0xabcdef,saved.visual().color());assertEquals(24,saved.physical().thermal().length());
+            }
+        }
+        assertThrows(IllegalArgumentException.class,()->new io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual(v.id(),v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness(),v.texture(),v.color(),List.of(v.a(),v.a().add(1,1,0),v.b())));
     }
     @Test void explicitCableDestructionRecordsIdentityBeforeCheckpoint(){
         try(var data=fixture()){

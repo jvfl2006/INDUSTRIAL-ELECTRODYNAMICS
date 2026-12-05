@@ -234,7 +234,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void recolorCable(UUID id,int color){
         editable();var v=cableView(id).orElseThrow();var old=v.installation();var heat=v.physical().thermal();
         if(!heat.profile().insulated||heat.insulationFailed()||heat.conductorFailed())throw new IllegalArgumentException("cable is not dyeable");
-        var visual=v.visual();geometry.put(id,new CableVisual(id,visual.a(),visual.b(),visual.horizontal(),visual.vertical(),visual.thickness(),visual.texture(),color));
+        var visual=v.visual();geometry.put(id,new CableVisual(id,visual.a(),visual.b(),visual.horizontal(),visual.vertical(),visual.thickness(),visual.texture(),color,visual.route()));
         installations.put(id,new CableSavedState(old.a(),old.b(),old.item(),old.count(),color,old.temperature(),old.overheatTicks(),old.insulationFailed(),old.conductorFailed(),old.lastPosition(),old.pointA(),old.pointB()));
     }
     Optional<NativeCableViewState> cableView(UUID id){

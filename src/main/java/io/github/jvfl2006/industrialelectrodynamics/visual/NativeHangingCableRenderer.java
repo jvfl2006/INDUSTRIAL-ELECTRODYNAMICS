@@ -20,6 +20,15 @@ public final class NativeHangingCableRenderer extends EntityRenderer<NativeHangi
     }
     @Override public void render(NativeHangingCableEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light){
         var v=entity.visual();if(v==null||CableVisualClient.managed(entity.getUUID()))return;
+        if(v.routed()){
+            var mesh=v.mesh(.5);var pos=entity.position();var world=entity.level();boolean simple=!Minecraft.useFancyGraphics();
+            var buffer=buffers.getBuffer(simple?RenderType.entityCutoutNoCull(v.texture()):RenderType.entityCutout(v.texture()));
+            for(var column:mesh.columns().values())for(var seg:column){
+                var mid=BlockPos.containing(seg.a().lerp(seg.b(),.5));int packed=LightTexture.pack(world.getBrightness(LightLayer.BLOCK,mid),world.getBrightness(LightLayer.SKY,mid));
+                var a=seg.a().subtract(pos);var b=seg.b().subtract(pos);
+                CableMeshRenderer.renderSegment(pose,buffer,a.x,a.y,a.z,b.x,b.y,b.z,v.cross1(seg,mesh),v.cross2(seg,mesh),packed,v.color()|0xff000000,v.thickness(),entity.getId()/16f,seg.length(),seg.offset(),simple);
+            }return;
+        }
         var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
         var pos=entity.position();float step=.5f;boolean simple=!Minecraft.useFancyGraphics();
         var player=Minecraft.getInstance().player;
