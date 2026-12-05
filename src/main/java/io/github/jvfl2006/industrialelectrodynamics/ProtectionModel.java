@@ -34,21 +34,22 @@ final class ProtectionModel {
     ProtectionModel(ProtectionKind kind){this.kind=kind;}
     ProtectionKind kind(){return kind;}
     private Settings cfg(){return settings!=null?settings:new Settings(kind().rating>0?kind().rating:100,.03,220,.2,15,false);}
-    void buildCircuit(CircuitBuilder b){
+    void buildCircuit(CircuitBuilder b){buildCircuit(new PowerGridCircuitAccess(b));}
+    void buildCircuit(io.github.jvfl2006.industrialelectrodynamics.api.CircuitConstruction<org.patryk3211.powergrid.electricity.sim.node.IElectricNode,org.patryk3211.powergrid.electricity.sim.AbstractElectricWire,org.patryk3211.powergrid.electricity.sim.node.INode> b){
         var k=kind();b.setTerminalCount(k.terminals());
-        if(k.surge()){b.add(new ClampBranch(b.terminalNode(0),b.terminalNode(1)));return;}
+        if(k.surge()){b.addWire(new ClampBranch(b.terminalNode(0),b.terminalNode(1)));return;}
         double[] oldHeat=new double[0];Cause oldCause=Cause.NONE;double[] dynamics=pendingDynamics;pendingDynamics=null;
         if(monitor!=null){synchronized(monitor){oldHeat=monitor.heatState();oldCause=monitor.cause();if(dynamics==null)dynamics=monitor.dynamicState();}}
         if(pendingHeat!=null){oldHeat=pendingHeat;oldCause=pendingCause;pendingHeat=null;pendingCause=null;}
         monitor=new Monitor(k.mode,k.poles);monitor.restore(oldHeat,oldCause);if(dynamics!=null)monitor.restoreDynamics(dynamics);poles=new Pole[k.poles];inputs=new IElectricNode[k.poles];volts=new double[k.poles];amps=new double[k.poles];
         for(int j=0;j<k.poles;j++)inputs[j]=b.terminalNode(j);
         for(int j=0;j<k.poles;j++){
-            poles[j]=new Pole(j,inputs[j],b.terminalNode(j+k.poles));b.add(poles[j]);
+            poles[j]=new Pole(j,inputs[j],b.terminalNode(j+k.poles));b.addWire(poles[j]);
             // Finite input sensing impedance keeps the conductor branches in one solved network.
             // It is upstream of the differential zone; it does not bridge open contacts.
             if(j>0)b.connect(1e8f,inputs[0],inputs[j]);
         }
-        if(k.mode==Mode.DIFFERENTIAL)b.add(new TestBranch(inputs[0],b.terminalNode(2*k.poles-1)));
+        if(k.mode==Mode.DIFFERENTIAL)b.addWire(new TestBranch(inputs[0],b.terminalNode(2*k.poles-1)));
     }
     public void configure(CompoundTag t){
         if(kind().surge())return;
