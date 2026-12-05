@@ -10,11 +10,11 @@ final class PowerGridCableAccess implements PhysicalCableOperations<BaseWireEnti
     static final PowerGridCableAccess INSTANCE=new PowerGridCableAccess();
     private PowerGridCableAccess(){}
     @Override public void removeFailedConductor(BaseWireEntity cable){cable.kill();}
-    @Override public void updateResistance(BaseWireEntity cable,double target){
+    @Override public void updateResistance(BaseWireEntity cable,java.util.function.DoubleSupplier targetOhms){
         if(!(cable instanceof WireEntity entity))return;
         var wire=entity.getWire();
         if(wire==null)return;
-        double old=wire.getResistance();
+        double target=targetOhms.getAsDouble(),old=wire.getResistance();
         if(Math.abs(target-old)<=Math.max(1e-9,old*.001))return;
         // PG stores optimized series lines separately from their physical parts.
         // Update both; changing a part alone does not update the solver.
