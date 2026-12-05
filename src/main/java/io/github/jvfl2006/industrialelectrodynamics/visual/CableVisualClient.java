@@ -66,12 +66,12 @@ public final class CableVisualClient {
                 var mesh=far?c.far:c.near;var segments=mesh.columns().get(key);if(segments==null)continue;
                 boolean simple=far||!Minecraft.useFancyGraphics();
                 var type=simple?RenderType.entityCutoutNoCull(v.texture()):RenderType.entityCutout(v.texture());
-                var buf=BUFFER.getBuffer(type);
                 for(var seg:segments){
                     if(!e.getFrustum().isVisible(new AABB(seg.a(),seg.b()).inflate(v.thickness()+.1)))continue;
                     var pos=BlockPos.containing(seg.a().lerp(seg.b(),.5));
                     int light=LightTexture.pack(l.getBrightness(LightLayer.BLOCK,pos),l.getBrightness(LightLayer.SKY,pos));
                     var a=seg.a().subtract(cam);var b=seg.b().subtract(cam);
+                    var buf=BUFFER.getBuffer(type);
                     HangingWireRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,mesh.cross1(),mesh.cross2(),
                         light,v.color(),v.thickness(),0,seg.length(),seg.offset(),simple);
                 }
