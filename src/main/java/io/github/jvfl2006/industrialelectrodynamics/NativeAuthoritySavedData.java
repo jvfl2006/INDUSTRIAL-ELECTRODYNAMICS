@@ -18,6 +18,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private String failure="";
     private boolean unreadable;
     private NativeCableViewOwner cableOwner;
+    private NativeDeviceViewOwner<IedElectricBlockEntity> deviceViews;
     private long serverTick=Long.MIN_VALUE;
     private long totalTicks;
     private long restoredTicks;
@@ -58,6 +59,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation);return cableOwner;}
+    NativeDeviceViewOwner<IedElectricBlockEntity> deviceViews(){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
+        return deviceViews;
+    }
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         data.configureSource(id,settings);checkpointMutation();
@@ -98,7 +104,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             lastGood=next;totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
     }
-    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;setDirty();}}
+    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
         if(unreadable)throw new IllegalStateException("unreadable authority file must not be overwritten");
         if(rejected!=null)return rejected.copy();
@@ -109,5 +115,5 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         return t;
     }
-    @Override public void close(){if(cableOwner!=null)cableOwner.close();cableOwner=null;if(data!=null){var old=data;data=null;old.close();}}
+    @Override public void close(){if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;if(data!=null){var old=data;data=null;old.close();}}
 }

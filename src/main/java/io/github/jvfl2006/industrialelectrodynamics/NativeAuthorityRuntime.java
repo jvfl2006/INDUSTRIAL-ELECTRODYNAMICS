@@ -190,6 +190,10 @@ public final class NativeAuthorityRuntime {
         previous.clear();previous.addAll(next);
     }
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
+    static boolean durableOwns(Level level){
+        if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
+        var data=committed.get(l);return data!=null&&data.owns();
+    }
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedElectricBlockEntity view){
         check(level);
         var data=committed.get(level);
@@ -198,7 +202,7 @@ public final class NativeAuthorityRuntime {
         if(!level.hasChunkAt(pos)||level.getBlockEntity(pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpecs().stream().filter(d->d.id().equals(id)).findFirst().orElseThrow();
-        if(!PersistentGridRuntime.matchesView(view,id,spec.type()))throw new IllegalStateException("native device identity mismatch");
+        if(!DeviceIdentity.matchesView(view,id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
         return spec;
     }
     static CompoundTag livePanel(ServerLevel level,IedElectricBlockEntity view){
@@ -234,14 +238,21 @@ public final class NativeAuthorityRuntime {
         if(!NativeAuthoritySmokeFixture.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
         noPlayers(level);
         var grid=data.grid();if(grid==null)return;
+        var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedElectricBlockEntity>>();
         for(var d:grid.deviceSpecs()){
             var fp=PersistentGridFootprint.read(d.state());
             if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
             var pos=net.minecraft.core.BlockPos.of(d.position());
-            if(level.hasChunkAt(pos)&&(!(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)||!PersistentGridRuntime.matchesView(view,d.id(),d.type())))
-                throw new IllegalStateException("native device identity changed at "+pos);
+            if(level.hasChunkAt(pos)){
+                if(!(level.getBlockEntity(pos) instanceof IedElectricBlockEntity view)||!DeviceIdentity.matchesView(view,d.id(),d.type()))
+                    throw new IllegalStateException("native device identity changed at "+pos);
+                resident.put(d.position(),new NativeDeviceViewOwner.View<>(d.id(),view));
+            }
         }
+        // Publish residency only after validating the entire loaded footprint.
+        // Missing chunks detach views; they do not remove devices or cables.
+        data.deviceViews().reconcile(resident);
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;

@@ -87,6 +87,7 @@ public final class NativeAuthoritySmokeFixture {
             if(phase==5){
                 var data=NativeAuthorityRuntime.durable(l);require(data!=null&&data.healthy(),"committed authority unhealthy: "+(data==null?"missing":data.failure()));
                 require(NativeAuthorityRuntime.suppressed(l),"durable authority fence absent");
+                require(data.grid().status().residentViews()==2,"committed loaded devices not attached");
                 for(var id:data.grid().physicalCableIds())require(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached(),"native cable entity conversion failed "+id);
                 var source=(ProgrammableSourceEntity)l.getBlockEntity(a);require(source.sourceModel().solvedSamples()==frozenSamples,"legacy advanced after commit");
                 if(!replacedCable){
@@ -135,6 +136,7 @@ public final class NativeAuthoritySmokeFixture {
         if(data.totalTicks()<data.restoredTicks()+5)return;
         var grid=data.grid();require(grid!=null&&grid.status().solvedTicks()>=5,"restored grid not solved");
         require(grid.status().devices()==2&&grid.status().cables()==2,"restored topology changed");
+        if(grid.status().residentViews()!=2)return;
         for(var id:grid.physicalCableIds())if(!(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached()))return;
         for(var d:grid.deviceSpecs())if(d.type().equals("source")){
             var source=grid.observeSource(d.id()).snapshot().orElseThrow();require(source.deliveredJoules()>0,"native restart lost energy");

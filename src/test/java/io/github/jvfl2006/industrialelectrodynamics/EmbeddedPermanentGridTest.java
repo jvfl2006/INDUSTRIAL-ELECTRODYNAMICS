@@ -157,6 +157,24 @@ class EmbeddedPermanentGridTest {
             assertEquals(2,data.grid().status().devices());
         }
     }
+    @Test void nativeResidentViewOwnerNeverDeletesTopologyOrAcceptsStaleIdentity(){
+        try(var data=new EmbeddedGridSavedData();var views=new NativeDeviceViewOwner<Object>(data)){
+            var g=data.grid();pair(g);var a=new BlockPos(0,64,0).asLong();var b=new BlockPos(0,64,1750).asLong();
+            var first=new Object();var second=new Object();var replacement=new Object();
+            var baseline=data.save(new CompoundTag());data.setDirty(false);
+            views.reconcile(Map.of(a,new NativeDeviceViewOwner.View<>(id(1),first),b,new NativeDeviceViewOwner.View<>(id(2),second)));
+            assertEquals(2,g.status().residentViews());assertTrue(views.matches(a,id(1),first));
+            assertThrows(IllegalArgumentException.class,()->views.reconcile(Map.of(a,new NativeDeviceViewOwner.View<>(id(2),replacement))));
+            assertTrue(views.matches(a,id(1),first));assertEquals(2,g.status().residentViews());
+            views.reconcile(Map.of(b,new NativeDeviceViewOwner.View<>(id(2),second)));
+            assertFalse(views.matches(a,id(1),first));assertEquals(1,g.status().residentViews());
+            views.reconcile(Map.of(a,new NativeDeviceViewOwner.View<>(id(1),replacement),b,new NativeDeviceViewOwner.View<>(id(2),second)));
+            assertFalse(views.matches(a,id(1),first));assertTrue(views.matches(a,id(1),replacement));
+            assertEquals(2,g.status().residentViews());assertEquals(baseline,data.save(new CompoundTag()));assertFalse(data.isDirty());
+            assertEquals(2,g.status().devices());assertEquals(2,g.status().cables());
+            views.close();assertEquals(0,g.status().residentViews());assertEquals(2,g.status().cables());
+        }
+    }
     @Test void failedPersistentEditLeavesViewAndCheckpointIntact(){
         try(var data=new EmbeddedGridSavedData()){
             data.editTopology(List.of(),List.of(),List.of(source(1,0),resistor(2,1750)),

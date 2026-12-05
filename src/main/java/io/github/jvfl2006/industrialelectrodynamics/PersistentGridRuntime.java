@@ -163,23 +163,9 @@ public final class PersistentGridRuntime {
             var d=dimension(l);d.replayPending=true;d.replayPass=0;d.nextReplay=0;
         }
     }
-    private static String type(IedElectricBlockEntity e){
-        if(e instanceof ProgrammableSourceEntity)return "source";
-        if(e instanceof LeadChargerEntity)return "lead_charger";
-        if(e instanceof TeslaEntity)return "tesla";
-        if(e instanceof PhaseEntity p)return "phase:"+p.kind().name();
-        if(e instanceof TransformerEntity t)return "transformer:"+(t.modular()?"modular":"compact");
-        if(e instanceof ConverterEntity c)return "converter:"+c.kind().name();
-        if(e instanceof ProtectionEntity p)return "protection:"+p.kind().name();
-        if(e instanceof GridEntity g)return "grid:"+g.gridKind().name();
-        if(e instanceof LabDeviceEntity d){
-            var k=d.deviceKind();
-            if(k.resistive()||k.passive()||k.battery()||k.meter())return k.name();
-        }
-        return null;
-    }
-    static boolean matchesView(IedElectricBlockEntity e,UUID id,String kind){return !e.isRemoved()&&kind.equals(type(e))&&id.equals(token(e));}
-    private static UUID token(IedElectricBlockEntity e){if(e instanceof TeslaEntity tesla)return tesla.persistentGridToken();if(e instanceof LeadChargerEntity charger)return charger.persistentGridToken();if(e instanceof ProgrammableSourceEntity s)return s.persistentGridToken();if(e instanceof GridEntity g)return g.persistentGridToken();if(e instanceof PhaseEntity p)return p.persistentGridToken();if(e instanceof TransformerEntity t)return t.persistentGridToken();if(e instanceof ConverterEntity c)return c.persistentGridToken();if(e instanceof ProtectionEntity p)return p.persistentGridToken();return ((LabDeviceEntity)e).persistentGridToken();}
+    private static String type(IedElectricBlockEntity e){return DeviceIdentity.type(e);}
+    static boolean matchesView(IedElectricBlockEntity e,UUID id,String kind){return DeviceIdentity.matchesView(e,id,kind);}
+    private static UUID token(IedElectricBlockEntity e){return DeviceIdentity.token(e);}
     private static CompoundTag capture(IedElectricBlockEntity e,CompoundTag previous){
         var t=new CompoundTag();if(e instanceof TeslaEntity tesla)tesla.writeTeslaState(t);else if(e instanceof LeadChargerEntity charger)charger.writeChargerState(t);else if(e instanceof ProgrammableSourceEntity s)s.writeSourceState(t);else if(e instanceof GridEntity g){if(g.gridKind()==GridKind.GROUND&&g.getLevel() instanceof ServerLevel level)g.refreshGroundSample(level);g.writeGridState(t);}else if(e instanceof PhaseEntity p)p.writePhaseState(t);else if(e instanceof TransformerEntity tr)tr.writeTransformerState(t);else if(e instanceof ConverterEntity c)c.writeConverterState(t);else if(e instanceof ProtectionEntity p)p.writeProtectionState(t);else ((LabDeviceEntity)e).writeDeviceState(t);
         var f=PersistentGridFootprint.of(e);var status=f.verify(e.getLevel());
@@ -205,6 +191,7 @@ public final class PersistentGridRuntime {
     private static void save(Dimension d,Record r){d.data.update(r.id,encode(r.token,r.state,r.wasDetached));}
     private static boolean server(IedElectricBlockEntity e){return ENABLED&&e.getLevel() instanceof ServerLevel l&&l.getServer().isSameThread();}
     public static void resume(IedElectricBlockEntity e){
+        if(NativeAuthorityRuntime.durableOwns(e.getLevel()))return;
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);if(d.data.quarantined())return;
         long pos=e.getBlockPos().asLong();var token=token(e);var r=d.records.get(pos);
@@ -228,6 +215,7 @@ public final class PersistentGridRuntime {
         r.fromDisk=false;r.eligible=false;r.wasDetached=false;r.lease=d.data.attach(r.id,type,r.terminals);r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);
     }
     public static void pause(IedElectricBlockEntity e){
+        if(NativeAuthorityRuntime.durableOwns(e.getLevel()))return;
         if(!server(e))return;var l=(ServerLevel)e.getLevel();var type=type(e);if(type==null)return;
         var d=dimension(l);var r=d.records.get(e.getBlockPos().asLong());
         if(r==null||r.lease==null||!r.token.equals(token(e)))return;
@@ -248,6 +236,7 @@ public final class PersistentGridRuntime {
         if(l.getGameTime()%20==0){r.state=capture(e,r.state);r.cachedFootprint=null;save(d,r);}
     }
     public static void removed(IedElectricBlockEntity e){
+        if(NativeAuthorityRuntime.durableOwns(e.getLevel()))return;
         if(!server(e)||type(e)==null)return;var l=(ServerLevel)e.getLevel();var d=DIMENSIONS.get(l);if(d==null)return;
         var r=d.records.get(e.getBlockPos().asLong());if(r!=null&&r.token.equals(token(e)))discard(l,d,r);
     }
