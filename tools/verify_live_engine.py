@@ -1,0 +1,26 @@
+import pathlib, subprocess, sys, zipfile, json
+root=pathlib.Path(__file__).resolve().parent.parent
+base='ccb4cbce800e8fa43852edefad6691d9fa1a42b8'
+pkg='io/github/jvfl2006/industrialelectrodynamics/'
+src='src/main/java/'+pkg
+added=('EmbeddedLiveMna','mixin/EmbeddedJavaBackendMixin','mixin/EmbeddedDefaultMnaMixin')
+modified=('EmbeddedSolverCommands','EmbeddedPermanentGrid','EmbeddedWorldBridge','EmbeddedWorldCommands')
+def git(*args):return subprocess.check_output(['git','-C',str(root),*args])
+if len(sys.argv)==1:
+    git('diff','--exit-code',base,'HEAD','--','solver-lab','build.gradle','gradle')
+    rows=git('diff','--name-status',base,'HEAD','--','src/main/java').decode().splitlines()
+    assert set(rows)=={'A\t'+src+n+'.java' for n in added}|{'M\t'+src+n+'.java' for n in modified},rows
+    resources=git('diff','--name-only',base,'HEAD','--','src/main/resources').decode().splitlines()
+    assert resources==['src/main/resources/industrialelectrodynamics.mixins.json'],resources
+    old=json.loads(git('show',base+':src/main/resources/industrialelectrodynamics.mixins.json'))
+    new=json.loads((root/'src/main/resources/industrialelectrodynamics.mixins.json').read_text())
+    for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):new['mixins'].remove(n)
+    assert old==new
+    print('Original equations, equipment, textures, native topology and solver source unchanged; opt-in adapter and meter additions only.')
+else:
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        for n in added:assert pkg+n+'.class' in z.namelist(),n
+        assert pkg+'EmbeddedPermanentGrid$CableReading.class' in z.namelist()
+        mixins=json.loads(z.read('industrialelectrodynamics.mixins.json'))['mixins']
+        for n in ('EmbeddedJavaBackendMixin','EmbeddedDefaultMnaMixin'):assert n in mixins
+        print('Live Java adapter, mixin registrations and passive meter packaged.')
