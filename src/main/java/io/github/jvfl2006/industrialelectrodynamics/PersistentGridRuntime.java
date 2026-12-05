@@ -85,6 +85,27 @@ public final class PersistentGridRuntime {
         return Optional.of(panel!=null?DeviceObservationMapper.panel(kind,r.terminals,residency,panel):
             DeviceObservationMapper.checkpoint(kind,r.terminals,residency,r.state));
     }
+    /** Copy existing checkpoint catalogue for the isolated world diagnostic.
+     * Loaded records may be up to one checkpoint interval old. No capture/write
+     * callbacks, native solve, or chunk loading are performed by this query. */
+    static List<EmbeddedWorldSnapshot.Entry> embeddedWorldEntries(ServerLevel level){
+        if(!ENABLED||!level.getServer().isSameThread())throw new IllegalStateException("catalogue unavailable");
+        var d=DIMENSIONS.get(level);
+        if(d==null||d.data.quarantined())throw new IllegalStateException("catalogue unavailable or quarantined");
+        var entries=new ArrayList<EmbeddedWorldSnapshot.Entry>();
+        for(var r:d.records.values()){
+            boolean verified=r.verified()&&r.footprint().master()==r.id.position()
+                &&r.footprint().verify(level)!=PersistentGridFootprint.Status.BROKEN;
+            entries.add(new EmbeddedWorldSnapshot.Entry(r.token,r.id.position(),r.type,r.state,verified,r.lease!=null));
+        }
+        entries.sort(java.util.Comparator.comparingLong(EmbeddedWorldSnapshot.Entry::pos));
+        return List.copyOf(entries);
+    }
+    static boolean embeddedViewPresent(ServerLevel level,long position,UUID token){
+        var d=DIMENSIONS.get(level);if(d==null||d.data.quarantined())return false;
+        var r=d.records.get(position);
+        return r!=null&&r.token.equals(token)&&r.lease!=null;
+    }
     /** Read-only API: never open a catalogue, bind a device, or load terrain. */
     static Optional<io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation> readDetachedSource(ServerLevel level,BlockPos pos){
         if(!ENABLED||!level.getServer().isSameThread())return Optional.empty();
