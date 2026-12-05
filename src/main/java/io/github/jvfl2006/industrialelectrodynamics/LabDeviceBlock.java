@@ -12,15 +12,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 public class LabDeviceBlock extends HorizontalElectricBlock implements IBE<LabDeviceEntity> {
     public final LabKind kind;
     public LabDeviceBlock(BlockBehaviour.Properties properties, LabKind kind) { super(properties); this.kind=kind; }
     public void initializeTerminals() {
-        var a=new TerminalBoundingBox(Component.literal("A / +"),10,12,6,14,16,10).withColor(0xff4444);
-        var b=new TerminalBoundingBox(Component.literal("B / -"),2,12,6,6,16,10).withColor(0x4444ff);
-        setTerminalCollection(horizontalNorthTerminals(this,new TerminalBoundingBox[]{a,b},
+        var a=new IedTerminalBox(Component.literal("A / +"),10,12,6,14,16,10).withColor(0xff4444);
+        var b=new IedTerminalBox(Component.literal("B / -"),2,12,6,6,16,10).withColor(0x4444ff);
+        setTerminalCollection(LegacyTerminalAdapter.horizontal(this,new IedTerminalBox[]{a,b},
                 Shapes.or(box(1,0,1,15,12,15),box(10,12,6,14,16,10),box(2,12,6,6,16,10))));
     }
     @Override public Class<LabDeviceEntity> getBlockEntityClass(){return LabDeviceEntity.class;}
