@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /** Current-backend adapter. No calls that create networks, terminals or chunk tickets. */
-final class PowerGridReadAccess implements io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess {
+final class PowerGridReadAccess implements io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess {
     private final ServerLevel level;
     PowerGridReadAccess(ServerLevel level) { this.level = Objects.requireNonNull(level); }
 
@@ -50,6 +50,14 @@ final class PowerGridReadAccess implements io.github.jvfl2006.industrialelectrod
         if(!level.getServer().isSameThread())throw new IllegalStateException("IED reads require server thread");
         var g=PersistentGridRuntime.apiGraph(level);
         return g==null?new GraphObservation(false,0,0,0,0,0):g.ied$apiGraph();
+    }
+    @Override public java.util.Optional<InstrumentReading> instrument(java.util.UUID player){
+        if(!level.getServer().isSameThread())throw new IllegalStateException("IED reads require server thread");
+        return RuntimeTelemetry.meter(level,player);
+    }
+    @Override public EventLog events(){
+        if(!level.getServer().isSameThread())throw new IllegalStateException("IED reads require server thread");
+        return RuntimeTelemetry.events(level);
     }
     @Override public SourceObservation source(Location location) {
         Objects.requireNonNull(location);
