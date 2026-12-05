@@ -1,0 +1,88 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.Objects;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** One durable authority marker + graph payload. Unlike the temporary trial
+ * journal, a committed marker must never permit stale legacy startup. A
+ * damaged committed checkpoint retains the original payload and fails closed.
+ * Normal gameplay activation remains gated until world adapters are complete. */
+final class NativeAuthoritySavedData extends SavedData implements AutoCloseable {
+    static final String ID="ied_native_authority_v1";
+    private EmbeddedGridSavedData data;
+    private UUID generation;
+    private CompoundTag initial,lastGood,rejected;
+    private String failure="";
+    private long serverTick=Long.MIN_VALUE;
+    private long totalTicks;
+    private long restoredTicks;
+    static NativeAuthoritySavedData open(ServerLevel l){
+        if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
+        return l.getDataStorage().computeIfAbsent(NativeAuthoritySavedData::load,NativeAuthoritySavedData::new,ID);
+    }
+    static NativeAuthoritySavedData load(CompoundTag tag){
+        var result=new NativeAuthoritySavedData();
+        try{
+            if(tag.getInt("Schema")!=1||!tag.contains("Owner",8))throw new IllegalArgumentException("authority schema");
+            if("LEGACY".equals(tag.getString("Owner")))return result;
+            if(!"NATIVE".equals(tag.getString("Owner"))||!tag.hasUUID("Generation")||!tag.contains("Initial",10)||!tag.contains("Grid",10)||!tag.contains("TotalTicks",4)||tag.getLong("TotalTicks")<0)
+                throw new IllegalArgumentException("invalid native authority");
+            result.generation=tag.getUUID("Generation");result.initial=tag.getCompound("Initial").copy();
+            result.lastGood=tag.getCompound("Grid").copy();result.totalTicks=tag.getLong("TotalTicks");result.restoredTicks=result.totalTicks;
+            result.failure=tag.getString("Failure");
+            try(var original=EmbeddedGridSavedData.load(result.initial)){if(original.quarantined())throw new IllegalArgumentException("invalid cutover snapshot");}
+            result.data=EmbeddedGridSavedData.load(result.lastGood);
+            if(result.data.quarantined())throw new IllegalArgumentException(result.data.error());
+            return result;
+        }catch(RuntimeException|LinkageError ex){
+            result.close();result.rejected=tag.copy();result.failure="quarantined: "+ex.getMessage();return result;
+        }
+    }
+    boolean owns(){return generation!=null||rejected!=null;}
+    boolean healthy(){return owns()&&rejected==null&&failure.isEmpty()&&data!=null&&!data.quarantined();}
+    UUID generation(){return generation;}
+    String failure(){return failure;}
+    long totalTicks(){return totalTicks;}
+    long restoredTicks(){return restoredTicks;}
+    CompoundTag initial(){return initial==null?null:initial.copy();}
+    CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
+    EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
+    /** Call only after exclusive world ownership has been proven. No rollback
+     * to the stale legacy graph once a native tick has been committed. */
+    void commit(CompoundTag candidate,UUID id){
+        if(owns())throw new IllegalStateException("authority already committed or quarantined");
+        Objects.requireNonNull(id);var next=EmbeddedGridSavedData.load(candidate);
+        try{
+            if(next.quarantined()||!candidate.equals(next.save(new CompoundTag())))throw new IllegalArgumentException("candidate cannot round-trip");
+            if(next.grid().status().devices()==0||next.grid().status().cables()==0)throw new IllegalArgumentException("empty native authority");
+        }catch(RuntimeException ex){next.close();throw ex;}
+        data=next;generation=id;initial=candidate.copy();lastGood=candidate.copy();setDirty();
+    }
+    boolean advance(long tick,int substeps,boolean heat){
+        if(!owns())return false;
+        if(serverTick==tick)return false;
+        if(tick<serverTick){fail("server tick order violation");return false;}
+        serverTick=tick;
+        if(!healthy())return false;
+        try{
+            data.grid().tick(tick,substeps,heat);
+            if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge");
+            var next=data.save(new CompoundTag());long count=Math.incrementExact(totalTicks);
+            lastGood=next;totalTicks=count;setDirty();return true;
+        }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
+    }
+    void fail(String reason){if(owns()&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);setDirty();}}
+    @Override public CompoundTag save(CompoundTag ignored){
+        if(rejected!=null)return rejected.copy();
+        var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");
+        if(owns()){
+            t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",lastGood.copy());t.putLong("TotalTicks",totalTicks);
+            t.putString("Failure",failure);
+        }
+        return t;
+    }
+    @Override public void close(){if(data!=null){var old=data;data=null;old.close();}}
+}
