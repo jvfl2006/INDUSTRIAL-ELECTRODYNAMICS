@@ -7,6 +7,9 @@ import net.minecraft.world.phys.Vec3;
 public interface IedTerminalProvider {
     int terminalCount();
     IedTerminalBox nativeTerminal(BlockState state,int index);
+    /** Logical owner of a physical terminal. Sections never own electrical nodes. */
+    default net.minecraft.core.BlockPos nativeMaster(net.minecraft.core.BlockPos pos,BlockState state){return pos;}
+    default boolean acceptsNativeCable(BlockState state,NativeCableMaterial material){return terminalCount()>0;}
     default int nativeTerminalIndexAt(BlockState state,Vec3 point){
         for(int i=0;i<terminalCount();i++){
             var terminal=nativeTerminal(state,i);

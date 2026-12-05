@@ -35,6 +35,8 @@ class LargeEquipmentSection extends Block implements IElectric,IedTerminalProvid
  LargeEquipmentSection(Properties p,LargeEquipmentLayout k){super(p);layout=k;var s=defaultBlockState().setValue(FACING,Direction.NORTH).setValue(cellProperty(),1);if(hasBatteryVisual())s=s.setValue(BatteryCaseBlock.SEALED,false).setValue(BatteryCaseBlock.REVERSED,false);registerDefaultState(s);}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,cellProperty());if(hasBatteryVisual())b.add(BatteryCaseBlock.SEALED,BatteryCaseBlock.REVERSED);}
  BlockPos master(BlockPos p,BlockState s){return layout.master(p,s.getValue(FACING),s.getValue(cellProperty()));}
+ @Override public BlockPos nativeMaster(BlockPos p,BlockState s){return master(p,s);}
+ @Override public boolean acceptsNativeCable(BlockState s,NativeCableMaterial material){return !layout.tower&&terminalCount()>0;}
  private boolean valid(Level l,BlockPos p,BlockState s){var q=master(p,s);return s.getValue(cellProperty())<layout.cells()&&l.hasChunkAt(q)&&LargeEquipmentAssembly.layout(l.getBlockState(q))==layout&&LargeEquipmentAssembly.facing(l.getBlockState(q))==s.getValue(FACING);}
  @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return layout.shape(s.getValue(cellProperty()),s.getValue(FACING));}
  @Override public int terminalCount(){return layout.portCount();}
@@ -47,6 +49,7 @@ class LargeEquipmentSection extends Block implements IElectric,IedTerminalProvid
  @Override public boolean accepts(ItemStack stack){return !layout.tower&&(LabRegistry.isIndustrialWire(stack)||IElectric.super.accepts(stack));}
  @Override public ElectricBehaviour getBehaviour(Level l,BlockPos p,BlockState s){if(!valid(l,p,s))return null;var q=master(p,s);var e=IElectric.getAt(l,q);return e==null?null:e.getBehaviour(l,q,l.getBlockState(q));}
  @Override public InteractionResult onWire(BlockState s,UseOnContext c){
+  if(c.getLevel() instanceof ServerLevel level&&NativeAuthorityRuntime.suppressed(level))return IedCablePlacement.useNative(level,this,s,c);
   if(layout.tower||!valid(c.getLevel(),c.getClickedPos(),s))return InteractionResult.PASS;
   int i=terminalIndexAt(s,c.getClickLocation().subtract(c.getClickedPos().getX(),c.getClickedPos().getY(),c.getClickedPos().getZ()));if(i<0)return InteractionResult.PASS;
   var q=master(c.getClickedPos(),s);var hit=new BlockHitResult(c.getClickLocation(),c.getClickedFace(),q,false);var electric=IElectric.getAt(c.getLevel(),q);

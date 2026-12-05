@@ -27,16 +27,8 @@ final class NativeCablePlacement {
     }
     private record Resolved(Selection selection,Vec3 point){}
     private static Resolved resolve(ServerLevel level,CableSavedState.Endpoint endpoint){
-        var data=NativeAuthorityRuntime.durable(level);
-        if(data==null||!data.healthy()||!level.hasChunkAt(endpoint.pos()))throw new IllegalArgumentException("native endpoint unavailable");
-        var state=level.getBlockState(endpoint.pos());
-        if(!(state.getBlock() instanceof IedTerminalProvider block)||!(level.getBlockEntity(endpoint.pos()) instanceof IedDeviceBlockEntity entity))throw new IllegalArgumentException("not a native terminal block");
-        var spec=NativeAuthorityRuntime.controlTarget(level,entity);
-        if(endpoint.terminal()>=EmbeddedPersistentGridDevice.terminals(spec.type()))throw new IllegalArgumentException("terminal outside native device");
-        var terminal=block.nativeTerminal(state,endpoint.terminal());
-        if(terminal==null)throw new IllegalArgumentException("missing native geometry");
-        var p=endpoint.pos();var point=terminal.getOrigin().add(p.getX(),p.getY(),p.getZ());
-        return new Resolved(new Selection(level.dimension().location(),data.generation(),spec.id(),endpoint),point);
+        var terminal=NativeTerminalResolver.resolve(level,endpoint);
+        return new Resolved(new Selection(level.dimension().location(),NativeAuthorityRuntime.durable(level).generation(),terminal.device().id(),terminal.endpoint()),terminal.point());
     }
     static Selection select(ServerLevel level,CableSavedState.Endpoint endpoint){return resolve(level,endpoint).selection();}
     static NativeCableViewState prepare(ServerLevel level,Selection a,Selection b,NativeCableMaterial material,int color){
@@ -44,14 +36,18 @@ final class NativeCablePlacement {
         if(!from.selection().equals(a)||!to.selection().equals(b))throw new IllegalArgumentException("stale native endpoint selection");
         return NativeCableInstallation.create(UUID.randomUUID(),a.endpoint(),b.endpoint(),from.point(),to.point(),material,color);
     }
-    static InteractionResult use(ServerLevel level,IedElectricBlock block,BlockState state,UseOnContext ctx){
+    static InteractionResult use(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext ctx){
         var player=ctx.getPlayer();var stack=ctx.getItemInHand();var pos=ctx.getClickedPos();
-        if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||!level.mayInteract(player,pos)||!block.accepts(stack))return InteractionResult.FAIL;
-        if(!(stack.getItem() instanceof IndustrialCableItem item))return InteractionResult.FAIL;
+        if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||!level.mayInteract(player,pos))return InteractionResult.FAIL;
+        final NativeCableMaterial material;
+        try{material=NativeCableMaterial.fromItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));}
+        catch(IllegalArgumentException ex){return InteractionResult.FAIL;}
+        if(!block.acceptsNativeCable(state,material))return InteractionResult.FAIL;
         int index=block.nativeTerminalIndexAt(state,ctx.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
         if(index<0)return InteractionResult.FAIL;
         try{
             var to=select(level,new CableSavedState.Endpoint(pos,index));
+            if(!level.mayInteract(player,to.endpoint().pos()))return InteractionResult.FAIL;
             var pending=stack.getTagElement(KEY);
             if(pending==null){
                 stack.removeTagKey("Connection");stack.getOrCreateTag().put(KEY,to.write());return InteractionResult.SUCCESS;
@@ -59,12 +55,12 @@ final class NativeCablePlacement {
             var from=Selection.read(pending);
             if(!level.hasChunkAt(from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
             var fromState=level.getBlockState(from.endpoint().pos());
-            if(!(fromState.getBlock() instanceof IedElectricBlock first)||!first.accepts(stack))return InteractionResult.FAIL;
+            if(!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return InteractionResult.FAIL;
             int color=-1;
-            if(item.profile.insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
+            if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
                 var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
             }
-            var view=prepare(level,from,to,NativeCableMaterial.of(item.profile),color);
+            var view=prepare(level,from,to,material,color);
             int count=view.installation().count();
             if(!CableInventory.hasEnough(player,stack,count))return InteractionResult.FAIL;
             if(!NativeAuthorityRuntime.installNativeCable(level,view))return InteractionResult.FAIL;

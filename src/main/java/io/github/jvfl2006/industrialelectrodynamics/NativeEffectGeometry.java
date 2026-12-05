@@ -11,7 +11,7 @@ final class NativeEffectGeometry {
     static IedTerminalBox terminal(Level level,BlockPos pos,int index){
         if(!level.hasChunkAt(pos))return null;
         var s=level.getBlockState(pos);
-        return s.getBlock() instanceof IedDeviceBlock&&s.getBlock() instanceof IedTerminalProvider terminals?terminals.nativeTerminal(s,index):null;
+        return s.getBlock() instanceof IedTerminalProvider terminals?terminals.nativeTerminal(s,index):null;
     }
     static Vec3 point(Level level,BlockPos pos,int index){
         var t=terminal(level,pos,index);return t==null?null:t.getOrigin().add(pos.getX(),pos.getY(),pos.getZ());

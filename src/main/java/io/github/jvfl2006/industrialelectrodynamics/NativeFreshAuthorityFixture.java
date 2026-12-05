@@ -51,7 +51,20 @@ public final class NativeFreshAuthorityFixture {
                 require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"large resistor footprint incomplete");
                 var layout=LargeEquipmentAssembly.layout(level.getBlockState(large));
                 var section=layout.cell(large,LargeEquipmentAssembly.facing(level.getBlockState(large)),1);
+                var sectionState=level.getBlockState(section);
+                var provider=(IedTerminalProvider)sectionState.getBlock();
+                int terminal=-1;for(int i=0;i<provider.terminalCount();i++)if(provider.nativeTerminal(sectionState,i)!=null){terminal=i;break;}
+                require(terminal>=0,"industrial resistor section terminal absent");
+                var remote=NativeCablePlacement.select(level,new CableSavedState.Endpoint(section,terminal));
+                var canonical=NativeCablePlacement.select(level,new CableSavedState.Endpoint(large,terminal));
+                require(remote.equals(canonical)&&remote.device().equals(largeId),"section selection did not resolve to canonical owner");
+                var materialForSection=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                var sourceTerminal=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,0));
+                var sectionCable=NativeCablePlacement.prepare(level,sourceTerminal,remote,materialForSection,-1);
+                require(NativeAuthorityRuntime.installNativeCable(level,sectionCable),"section cable installation");
+                require(grid.status().cables()==1,"section cable graph absent");
                 require(level.removeBlock(section,false),"large resistor section removal failed");
+                require(grid.status().cables()==0&&owner.retiredCable(sectionCable.id()),"section removal did not retire cable");
                 require(grid.deviceAt(large.asLong()).isEmpty()&&grid.status().devices()==2,"multiblock removal left graph device");
                 require(owner.retiredMasters().isEmpty(),"loaded multiblock should not create remote retirement marker");
                 var source=(ProgrammableSourceEntity)level.getBlockEntity(a);source.configure(new SourceSettings(true,24,0,0,0,.25,100));

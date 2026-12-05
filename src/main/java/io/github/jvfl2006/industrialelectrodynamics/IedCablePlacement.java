@@ -25,10 +25,7 @@ final class IedCablePlacement {
         var stack=context.getItemInHand();
         // A fenced dimension must never fall through to legacy placement, even
         // for an unsupported cable or a routed/alternate placement request.
-        if(context.getLevel() instanceof ServerLevel level&&NativeAuthorityRuntime.suppressed(level)){
-            if(!(stack.getItem() instanceof IndustrialCableItem)||WireItem.alternateWirePlacement(context.getPlayer()))return InteractionResult.FAIL;
-            return NativeCablePlacement.use(level,block,state,context);
-        }
+        if(context.getLevel() instanceof ServerLevel level&&NativeAuthorityRuntime.suppressed(level))return useNative(level,block,state,context);
         if(!(stack.getItem() instanceof IndustrialCableItem))return null;
         var pos=context.getClickedPos();
         int terminal=block.terminalIndexAt(state,context.getClickLocation().subtract(pos.getX(),pos.getY(),pos.getZ()));
@@ -46,6 +43,10 @@ final class IedCablePlacement {
         var result=place(from,to,context);
         if(result.consumesAction())stack.removeTagKey("Connection");
         return result;
+    }
+    static InteractionResult useNative(ServerLevel level,IedTerminalProvider block,BlockState state,UseOnContext context){
+        if(context.getPlayer()==null||WireItem.alternateWirePlacement(context.getPlayer()))return InteractionResult.FAIL;
+        return NativeCablePlacement.use(level,block,state,context);
     }
     private static InteractionResult place(BlockWireEndpoint from,BlockWireEndpoint to,UseOnContext ctx){
         var world=ctx.getLevel();var stack=ctx.getItemInHand();
