@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.patryk3211.powergrid.electricity.base.HorizontalElectricBlock;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 
 public final class ProgrammableSourceBlock extends HorizontalElectricBlock implements IBE<ProgrammableSourceEntity> {
     public ProgrammableSourceBlock(BlockBehaviour.Properties properties) {
@@ -22,9 +21,9 @@ public final class ProgrammableSourceBlock extends HorizontalElectricBlock imple
 
     // Power Grid terminal geometry uses Create/Catnip classes; initialize after registries are ready.
     public void initializeTerminals() {
-        var positive = new TerminalBoundingBox(Component.literal("+ / A"), 10, 12, 6, 14, 16, 10).withColor(0xff4444);
-        var negative = new TerminalBoundingBox(Component.literal("- / B"), 2, 12, 6, 6, 16, 10).withColor(0x4444ff);
-        setTerminalCollection(horizontalNorthTerminals(this, new TerminalBoundingBox[]{positive, negative},
+        var positive = new IedTerminalBox(Component.literal("+ / A"), 10, 12, 6, 14, 16, 10).withColor(0xff4444);
+        var negative = new IedTerminalBox(Component.literal("- / B"), 2, 12, 6, 6, 16, 10).withColor(0x4444ff);
+        setTerminalCollection(LegacyTerminalAdapter.horizontal(this, new IedTerminalBox[]{positive, negative},
                 Shapes.or(box(1, 0, 1, 15, 12, 15), box(10, 12, 6, 14, 16, 10), box(2, 12, 6, 6, 16, 10))));
     }
 
