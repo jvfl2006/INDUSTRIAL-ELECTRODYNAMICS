@@ -71,7 +71,10 @@ final class DeviceObservationMapper {
         if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
     }
     static CompoundTag battery(BatteryPortWire.Pack b,String fault){
-        var h=b.state();var t=new CompoundTag();t.putString("kind","battery");t.putString("chemistry",b.profile().chemistry.name());
+        var h=b.state();var p=b.profile();var t=new CompoundTag();t.putString("kind","battery");t.putString("chemistry",p.chemistry.name());
+        t.putDouble("ocv",p.voltage(h.soc()));t.putDouble("capacity",p.ah*h.soh());t.putDouble("remainingAh",p.ah*h.soh()*h.soc());t.putDouble("nominalV",p.nominalV);
+        t.putDouble("resistance",h.failed()||b.isolated()?io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.OPEN_R:p.resistance(h.soc(),h.celsius(),h.soh()));
+        t.putDouble("chemicalJ",io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.chemicalJ(p,h));t.putDouble("rcJ",io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.polarizationJ(p,h));
         t.putDouble("soc",h.soc());t.putDouble("soh",h.soh());t.putDouble("polarization",h.polarization());t.putDouble("temperature",h.celsius());
         t.putDouble("cycles",h.cycles());t.putDouble("damage",h.damage());t.putDouble("heatJ",h.heatJ());t.putDouble("terminalJ",h.terminalJ());
         t.putBoolean("failed",h.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",fault==null?"":fault);return t;
@@ -117,7 +120,7 @@ final class DeviceObservationMapper {
             case "battery" -> {
                 v.copy(t,"chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V",
                     "temperature:temperature_C","cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J",
-                    "fault:s/fault","configured:b/configured");
+                    "fault:s/fault","configured:b/configured","ocv:open_circuit_V","capacity:capacity_Ah","remainingAh:remaining_Ah","nominalV:nominal_V","resistance:internal_ohm","chemicalJ:chemical_J","rcJ:polarization_J");
                 if(t.getBoolean("measured"))v.copy(t,"voltage:terminal_V","current:discharge_A","dt:step_s");
             }
             case "grid" -> {
