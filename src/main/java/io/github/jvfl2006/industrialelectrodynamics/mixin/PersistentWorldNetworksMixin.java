@@ -1,5 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics.mixin;
 import io.github.jvfl2006.industrialelectrodynamics.PersistentGridRuntime;
+import io.github.jvfl2006.industrialelectrodynamics.WorldTopologyRuntime;
 import net.minecraft.world.level.Level;
 import net.minecraft.nbt.CompoundTag;
 import org.patryk3211.powergrid.electricity.WorldNetworks;
@@ -35,6 +36,10 @@ public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006
     @Override public io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.CableList ied$apiCables(io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Location location){
         return io.github.jvfl2006.industrialelectrodynamics.PowerGridGraphReader.cables(location,lineParts.values());
     }
+    @Inject(method={"registerPart","unregisterPart"},at=@At("RETURN"),remap=false)
+    private void ied$topologyChanged(WorldNetworks.PartId id,TransmissionLinePart part,CallbackInfo ci){
+        if(((WorldNetworks)(Object)this).world instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
+    }
     @Inject(method="postTick",at=@At("HEAD"),remap=false)
     private void ied$heatDetachedCables(CallbackInfo ci){
         if(!PersistentGridRuntime.enabled()||!(((WorldNetworks)(Object)this).world instanceof net.minecraft.server.level.ServerLevel))return;
@@ -45,7 +50,9 @@ public abstract class PersistentWorldNetworksMixin implements io.github.jvfl2006
     @Inject(method="readNbt",at=@At("HEAD"),remap=false)
     private void ied$beforeGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.beforeGraphRead((WorldNetworks)(Object)this);}
     @Inject(method="readNbt",at=@At("RETURN"),remap=false)
-    private void ied$afterGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.afterGraphRead((WorldNetworks)(Object)this);}
+    private void ied$afterGraphRead(CompoundTag tag,CallbackInfo ci){PersistentGridRuntime.afterGraphRead((WorldNetworks)(Object)this);
+        if(((WorldNetworks)(Object)this).world instanceof ServerLevel level)WorldTopologyRuntime.changed(level);
+    }
     @Inject(method="preTick",at=@At("HEAD"),remap=false)
     private void ied$beforeSolve(CallbackInfo ci){
         var graph=(WorldNetworks)(Object)this;
