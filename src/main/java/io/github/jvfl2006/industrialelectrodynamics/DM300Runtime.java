@@ -71,7 +71,7 @@ public final class DM300Runtime {
     }
     private DM300Runtime(){}
     private static void release(UUID id){var old=sessions.remove(id);if(old!=null)old.close();}
-    static void invalidate(ServerPlayer p){release(p.getUUID());}
+    static void invalidate(ServerPlayer p){release(p.getUUID());NativeDM300Runtime.release(p.getUUID());}
     public static void sample(ElectricalNetwork network){for(var s:sessions.values())if(s.input.network==network)s.sample(network);}
     private static ItemStack held(ServerPlayer p){return p.getMainHandItem().getItem() instanceof DM300Item?p.getMainHandItem():p.getOffhandItem();}
     private static int heldSlot(ServerPlayer p){return p.getMainHandItem().getItem() instanceof DM300Item?p.getInventory().selected:40;}
@@ -120,6 +120,7 @@ public final class DM300Runtime {
     }
     static boolean selectClamp(ServerPlayer p,ItemStack stack){
         if(p.isSpectator()||!DM300Item.mode(stack).clamp)return false;
+        if(NativeAuthorityRuntime.durableOwns(p.level()))return NativeDM300Runtime.selectClamp(p,stack);
         var w=aimed(p);return w!=null&&select(p,stack,w);
     }
     private static boolean select(ServerPlayer p,ItemStack stack,WireEntity w){
@@ -128,11 +129,14 @@ public final class DM300Runtime {
         p.displayClientMessage(Component.translatable("ied.dm300.clamp"),true);return true;
     }
     @SubscribeEvent public static void entityClick(PlayerInteractEvent.EntityInteract event){
+        if(event.getEntity() instanceof ServerPlayer nativePlayer&&NativeAuthorityRuntime.durableOwns(nativePlayer.level())){
+            if(event.getItemStack().getItem() instanceof DM300Item&&event.getTarget() instanceof NativeHangingCableEntity cable&&NativeDM300Runtime.selectClamp(nativePlayer,event.getItemStack(),cable)){event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);event.setCanceled(true);}return;
+        }
         if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof DM300Item)||!(event.getTarget() instanceof WireEntity w)||p.isSpectator()||!DM300Item.mode(event.getItemStack()).clamp)return;
         if(aimed(p)==w&&select(p,event.getItemStack(),w)){event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);event.setCanceled(true);}
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){release(e.getEntity().getUUID());}
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){release(e.getEntity().getUUID());}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){release(e.getEntity().getUUID());NativeDM300Runtime.release(e.getEntity().getUUID());}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){release(e.getEntity().getUUID());NativeDM300Runtime.release(e.getEntity().getUUID());}
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l)for(var entry:sessions.entrySet())if(entry.getValue().input.level==l)release(entry.getKey());}
     private static boolean prune(ServerPlayer p,ItemStack stack,CompoundTag t){
         boolean changed=false;
@@ -170,7 +174,9 @@ public final class DM300Runtime {
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
-        if(NativeAuthorityRuntime.suppressed(p.level())){release(p.getUUID());RuntimeTelemetry.clearMeter(p);return;}
+        if(NativeAuthorityRuntime.durableOwns(p.level())){release(p.getUUID());NativeDM300Runtime.tick(p);return;}
+        if(NativeAuthorityRuntime.suppressed(p.level())){release(p.getUUID());NativeDM300Runtime.release(p.getUUID());RuntimeTelemetry.clearMeter(p);return;}
+        NativeDM300Runtime.release(p.getUUID());
         var stack=held(p);int slot=heldSlot(p);var id=p.getUUID();var old=sessions.get(id);
         if(!(stack.getItem() instanceof DM300Item)||p.isSpectator()||!p.isAlive()){
             RuntimeTelemetry.clearMeter(p);detachOld(old,p);release(id);return;

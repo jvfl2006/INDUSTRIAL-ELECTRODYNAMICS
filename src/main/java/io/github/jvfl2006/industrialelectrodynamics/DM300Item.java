@@ -46,7 +46,13 @@ final class DM300Item extends Item {
         if(!(c.getPlayer() instanceof ServerPlayer p)||p.isSpectator())return InteractionResult.FAIL;
         var s=c.getItemInHand();var mode=mode(s);
         if(mode.clamp&&!mode.probes){if(DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;}
-        var l=p.serverLevel();var pos=c.getClickedPos();var electric=IElectric.getAt(l,pos);
+        var l=p.serverLevel();var pos=c.getClickedPos();
+        if(NativeAuthorityRuntime.durableOwns(l)){
+            if(mode.probes&&NativeDM300Runtime.selectProbe(p,s,pos,c.getClickLocation()))return InteractionResult.SUCCESS;
+            if(mode.clamp&&NativeDM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
+            DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;
+        }
+        var electric=IElectric.getAt(l,pos);
         if(electric!=null){
             int index=-1;double best=.65*.65;Vec3 hit=c.getClickLocation();
             for(int i=0;i<Math.min(32,electric.terminalCount());i++){

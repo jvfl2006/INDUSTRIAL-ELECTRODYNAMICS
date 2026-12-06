@@ -75,6 +75,7 @@ public final class DM300LeadRenderer {
         var l=p.level();if(!cfg.contains(key,10)||!l.dimension().location().toString().equals(cfg.getString("dimension")))return null;
         var t=cfg.getCompound(key);var pos=BlockPos.of(t.getLong("pos"));int id=t.getInt("terminal");
         if(!l.hasChunkAt(pos)||id<0||id>=32)return null;
+        if(l.getBlockState(pos).getBlock() instanceof IedTerminalProvider)return NativeEffectGeometry.point(l,pos,id);
         var e=IElectric.getAt(l,pos);if(e==null||id>=e.terminalCount())return null;
         return IElectric.getTerminalPos(l,pos,id);
     }

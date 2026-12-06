@@ -506,6 +506,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return false;
     }
+    boolean effectConnected(Terminal a,Terminal b){
+        check();return !faulted&&byDevice.containsKey(a.device())&&byDevice.get(a.device())==byDevice.get(b.device());
+    }
+    boolean effectGrounded(Terminal a){
+        check();var i=byDevice.get(a.device());return !faulted&&i!=null&&physicallyGrounded(i);
+    }
     void monitorEffectTerminals(Collection<Terminal> terminals){
         editable();var next=new LinkedHashSet<Terminal>(terminals);
         if(next.size()>4096)throw new IllegalArgumentException("effect terminal capacity");
