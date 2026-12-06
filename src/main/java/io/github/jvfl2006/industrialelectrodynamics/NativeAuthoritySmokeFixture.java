@@ -23,7 +23,7 @@ public final class NativeAuthoritySmokeFixture {
     private static java.util.UUID lateStubId;
     private static java.util.List<net.minecraft.world.phys.Vec3> lateStubPath;
     private static net.minecraft.world.level.ChunkPos lateStubChunk;
-    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> STUB_TICKET=net.minecraft.server.level.TicketType.create("ied_legacy_stub_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
+    private static net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> STUB_TICKET;
     private static long frozenSamples;
     private static int nativeTicks;
     private static boolean replacedCable;
@@ -90,6 +90,7 @@ public final class NativeAuthoritySmokeFixture {
                 require(l.tryAddFreshEntityWithPassengers(stub),"fixture incomplete legacy cable spawn");stubId=stub.getUUID();
                 // An incomplete wire has no legacy solver edge. Keep it in a
                 // genuinely unloadable distant chunk during the whole cutover.
+                STUB_TICKET=net.minecraft.server.level.TicketType.create("ied_legacy_stub_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
                 lateStubPos=a.offset(1024,0,0);lateStubChunk=new net.minecraft.world.level.ChunkPos(lateStubPos);
                 l.getChunkSource().addRegionTicket(STUB_TICKET,lateStubChunk,2,lateStubChunk);
                 l.getChunk(lateStubPos);
