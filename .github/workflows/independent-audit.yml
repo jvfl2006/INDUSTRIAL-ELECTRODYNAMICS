@@ -1,4 +1,4 @@
-name: E2 native-only compile and runtime audit (not a release)
+name: E3 native-only normal-world test candidate
 on:
   push:
     branches: [build-130-native-only]
@@ -45,7 +45,7 @@ jobs:
           mkdir -p run
           printf 'eula=true\n' > run/eula.txt
           cat > run/server.properties <<'EOF'
-          level-name=ied_authority_fresh_world
+          level-name=ied_native_normal_world
           level-type=minecraft:flat
           online-mode=false
           server-port=25570
@@ -59,7 +59,7 @@ jobs:
           EOF
       - name: Boot Forge without Power Grid and exercise native families
         env:
-          IED_AUTHORITY_SMOKE: '3'
+          IED_NORMAL_WORLD_FIXTURE: '1'
           IED_REQUIRE_NO_PG: '1'
         run: |
           set -o pipefail
@@ -69,7 +69,7 @@ jobs:
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' independent-server.log
       - name: Restart the same disposable world without Power Grid
         env:
-          IED_AUTHORITY_SMOKE: '4'
+          IED_NORMAL_WORLD_FIXTURE: '2'
           IED_REQUIRE_NO_PG: '1'
         run: |
           set -o pipefail
@@ -80,6 +80,12 @@ jobs:
       - name: Strict release prerequisite (must have zero blockers)
         if: always()
         run: python3 tools/verify_independent_jar.py build/libs/*-native-candidate-all.jar
+      - name: Publish remapped test JAR (not a final release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: IED-native-only-test-JAR
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

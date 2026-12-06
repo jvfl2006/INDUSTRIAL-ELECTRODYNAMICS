@@ -9,9 +9,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Maintenance-only exclusive takeover of the actual dimension solve slot.
- * Legacy topology stays intact as rollback. No native gameplay activation
- * until loaded controls, entity conversion and world effects are ready. */
+/** Native-only authority for each dimension's electrical solve slot.
+ * Test fixtures are fenced separately from ordinary gameplay. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
@@ -405,9 +404,8 @@ public final class NativeAuthorityRuntime {
         return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.configureResistor(id,resistance));
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
-        if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
-        if(!NativePreviewPolicy.clientSmoke(level))noPlayers(level);
-        else if(level.players().size()>1)throw new IllegalStateException("graphical test admits at most one local CI player");
+        if(NativePreviewPolicy.freshFixture(level))noPlayers(level);
+        else if(NativePreviewPolicy.clientSmoke(level)&&level.players().size()>1)throw new IllegalStateException("graphical test admits at most one local CI player");
         reconcileRetiredMasters(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
         drainPlacements(level,data);
@@ -511,9 +509,13 @@ public final class NativeAuthorityRuntime {
     public static void start(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.START||!(ev.level instanceof ServerLevel l))return;
         var data=committed.get(l);
-        if(data!=null&&!data.owns()&&NativePreviewPolicy.fresh(l)){
-            noPlayers(l);
-            if(NativePreviewPolicy.freshRestart()||l.getGameTime()>=20)throw new IllegalStateException("fresh native fixture requires newly generated world");
+        if(data!=null&&!data.owns()){
+            if(NativePreviewPolicy.freshFixture(l)||NativePreviewPolicy.clientSmoke(l)){
+                noPlayers(l);
+                if(NativePreviewPolicy.freshRestart()||l.getGameTime()>=20)throw new IllegalStateException("fresh native fixture requires newly generated world");
+            }
+            // New dimensions in a new native-only world receive their own graph.
+            // A damaged existing authority file remains owned/quarantined, never replaced.
             data.initializeEmpty(UUID.randomUUID(),l.getServer().getTickCount());
         }
         if(data!=null&&data.owns())advanceCommitted(l,data);

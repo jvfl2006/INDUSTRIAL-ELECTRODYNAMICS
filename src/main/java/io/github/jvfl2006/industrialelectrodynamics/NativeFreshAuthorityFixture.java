@@ -34,7 +34,7 @@ public final class NativeFreshAuthorityFixture {
     private static boolean contactObserved,arcObserved;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.fresh(level)||NativePreviewPolicy.clientSmoke(level)||phase==9)return;
+        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9)return;
         try{
             require(++age<3000,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
             if ("1".equals(System.getenv("IED_REQUIRE_NO_PG"))) {

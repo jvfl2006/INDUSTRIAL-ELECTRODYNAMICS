@@ -6,6 +6,8 @@ group = 'io.github.jvfl2006.industrialelectrodynamics'
 // Native-only candidate; comparative baseline remains at ce007afabfc93c502bd5453709d7ff8c7b80223a.
 def standaloneAudit = true
 jarJar.enable()
+// The distributed all archive must use production/SRG mappings.
+tasks.named('jarJar').configure { finalizedBy 'reobfJarJar' }
 version = "${mod_version}-native-candidate"
 base { archivesName = 'industrial-electrodynamics' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
