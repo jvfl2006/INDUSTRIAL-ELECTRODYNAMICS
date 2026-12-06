@@ -84,6 +84,11 @@ final class NativeCableViewOwner {
         if(!owns(lease)||!lease.id.equals(plan.original().id())||current(lease).isEmpty())return false;
         grid().cutPhysical(plan);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
+    boolean merge(Lease first,Lease second,NativeCableSplit.Merge plan){
+        if(!owns(first)||!owns(second)||first==second||!first.id.equals(plan.first().id())||!second.id.equals(plan.second().id()))return false;
+        grid().mergePhysical(plan);leases.remove(first.id);leases.remove(second.id);
+        retired.accept(first.id);retired.accept(second.id);changed.run();return true;
+    }
     boolean destroy(Lease lease){
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
