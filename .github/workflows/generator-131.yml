@@ -22,6 +22,33 @@ jobs:
         run: gradle --no-daemon -p solver-lab test
       - name: Forge compile and regression tests
         run: gradle --no-daemon --stacktrace test verifyStandaloneRuntime
+      - name: Package production-mapped native generator JAR
+        run: gradle --no-daemon --stacktrace jarJar verifyStandaloneRuntime
+      - name: Verify generator inventory and independence
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          jars=list(pathlib.Path('build/libs').glob('*-native-candidate-all.jar'))
+          assert len(jars)==1, jars
+          with zipfile.ZipFile(jars[0]) as z:
+              names=set(z.namelist())
+              root='io/github/jvfl2006/industrialelectrodynamics/'
+              for c in ('GeneratorRegistry','NativeGeneratorBridge','EmbeddedGeneratorDevices','NativeGeneratorTopology','GeneratorCoilItem','GeneratorPonderPlugin'):
+                  assert root+c+'.class' in names, c
+              assert not any(n.startswith('org/patryk3211/powergrid/') and n.endswith('.class') for n in names)
+              for f in ('generator_clutch','generator_induction_rotor','generator_large_induction_rotor','generator_housing','vertical_generator_housing','generator_commutator','generator_vertical_commutator','generator_winding','generator_rheostat','generator_carbon_pile_coil','generator_carbon_pile','generator_device_connector'):
+                  for path in ('blockstates/'+f+'.json','models/item/'+f+'.json'):
+                      assert 'assets/industrialelectrodynamics/'+path in names, path
+              assert 'assets/industrialelectrodynamics/ponder/generator/native_assembly.nbt' in names
+              assert 'assets/industrialelectrodynamics/sounds/generator.ogg' in names
+              print('Generator 131 inventory verified:',jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-131-generator-test-JAR
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

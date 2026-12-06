@@ -41,3 +41,6 @@ Added two-shaft coil construction, persistent winding-series and housing-corner 
 
 ## Stage 8
 Registered native device connector with an internal persistent contact to the selected adjacent terminal, shaft-driven rheostat adjustment from resident Create shafts, original commutator and clutch partial renderers, generator loop audio, original regulator/commutator block models, and a native illustrative Ponder storyboard. Existing shaft assembly still supports one commutator only; no phantom generation when the shaft is unloaded. The rheostat uses adjacent shaft speed rather than a full Create kinetic block entity and does not yet support sequencer instructions. Original winding artwork is imported but some visual geometry remains provisional; thermal destruction, exact stress/energy unit calibration and original Ponder scene parity remain open. No in-game tests performed.
+
+## Consolidated test candidate
+Version 131.0 and CI packaging added. Native full circuit regression covers external excitation, armature load, torque and no saved RPM after reload. Packaging verifies generator registry inventory and no original Power Grid class namespace. This is an experimental build; do not use an irreplaceable save. The remaining limitations recorded above are intentional, not parity claims.
