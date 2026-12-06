@@ -1,5 +1,4 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -16,6 +15,15 @@ import java.util.function.Supplier;
 
 public final class LabNetwork {
     private static final String VERSION="14";
+    interface LegacyPanel {
+        CompoundTag read(BlockEntity be);
+        void apply(BlockEntity be,CompoundTag t,ServerPlayer p);
+    }
+    private static LegacyPanel legacyPanel;
+    static void installLegacyPanel(LegacyPanel panel){
+        if(legacyPanel!=null)throw new IllegalStateException("duplicate legacy panel adapter");
+        legacyPanel=java.util.Objects.requireNonNull(panel);
+    }
     private record OpenNativePanel(BlockPos pos,CompoundTag stamp){}
     // Client-side state only, replaced on explicit panel open; polling must not
     // silently adopt a different device at the same coordinates.
@@ -67,21 +75,14 @@ public final class LabNetwork {
             try{data=NativePanelDispatch.read(p.serverLevel(),view);}
             catch(IllegalArgumentException|IllegalStateException ex){if(open)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
         }
-        else if(be instanceof ProgrammableSourceEntity s)data=s.panelData();
-        else if(be instanceof LeadChargerEntity charger)data=charger.panelData();
-        else if(be instanceof LabDeviceEntity d)data=d.panelData();
-        else if(be instanceof TransformerEntity tx)data=tx.panelData();
-        else if(be instanceof GridEntity g)data=g.panelData();
-        else if(be instanceof SupervisorEntity s)data=s.panelData();
-        else if(be instanceof PhaseEntity phase)data=phase.panelData();
-        else if(be instanceof ConverterEntity converter)data=converter.panelData();
-        else if(be instanceof ProtectionEntity protection)data=protection.panelData();
-        else if(be instanceof TeslaEntity tesla)data=tesla.panelData();
         else {
+            data=legacyPanel==null?null:legacyPanel.read(be);
+            if(data==null){
             if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return;
             var block=p.level().getBlockState(pos).getBlock();
             if(!(block instanceof IndustrialPartBlock)&&!(block instanceof MagneticCoreBlock))return;
             data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:"module_core_straight");
+            }
         }
         data.putBoolean("editable",editable(p,be));data.putBoolean("freeBuild",p.isCreative());data.putBoolean("creativeCommission",p.isCreative()&&p.hasPermissions(2));
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
@@ -105,19 +106,7 @@ public final class LabNetwork {
                 try{
                     var t=m.config;
                     if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t,p);
-                    else if(be instanceof ProgrammableSourceEntity s){
-                        boolean ac=t.getBoolean("ac");double v=t.getDouble("volts");
-                        s.configure(new SourceSettings(t.getBoolean("enabled"),ac?0:v,ac?v:0,ac?t.getDouble("hz"):0,
-                            ac?t.getDouble("phase"):0,t.getDouble("resistance"),t.getDouble("trip")));
-                    }else if(be instanceof LeadChargerEntity charger)charger.configure(t);
-                    else if(be instanceof LabDeviceEntity d){if(d.deviceKind().battery())d.configureBattery(t,p);else d.configure(t.getDouble("value"),t.getDouble("resistance"));}
-                    else if(be instanceof TransformerEntity tx)tx.configure(t.getDouble("p"),t.getDouble("s"));
-                    else if(be instanceof PhaseEntity phase)phase.configure(t);
-                    else if(be instanceof ConverterEntity converter)converter.configure(t);
-                    else if(be instanceof ProtectionEntity protection)protection.configure(t);
-                    else if(be instanceof TeslaEntity tesla)tesla.configure(t);
-                    else if(be instanceof SupervisorEntity s){if(t.getBoolean("select"))s.selectCore(t);else s.configure(t.getDouble("p"),t.getDouble("s"));}
-                    else if(be instanceof GridEntity g)g.command(t.getBoolean("closed"),t.getBoolean("reset"),t.getDouble("limit"));
+                    else if(legacyPanel!=null)legacyPanel.apply(be,t,p);
                 }catch(IllegalArgumentException|IllegalStateException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
             }
             send(p,m.pos,false);

@@ -13,7 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /** The instrument item, network and client renderer never link to PG classes. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
-final class DM300Backend {
+public final class DM300Backend {
     interface Legacy {
         boolean selectClamp(ServerPlayer p,ItemStack stack);
         boolean selectProbe(ServerPlayer p,ItemStack stack,BlockPos pos,Vec3 hit);
