@@ -114,3 +114,6 @@ Four obsolete or comparison-only test files leave the candidate source set: Embe
 
 ## E2 vertical cable regression
 Run 47607765479: production and test compilation succeeded; 371 of 372 native tests passed, historical reference suite passed. The new raw-catenary test exposed inherited signed lengths/UV offsets for descending vertical spans. Correct absolute span length, sampling count and cumulative segment length while retaining signed endpoint coordinates. Added regression for both directions and four sampling resolutions. Pending CI; historical pinned upstream comparison remains unchanged by design.
+
+## E2 independent audit result and attribution correction
+Run 47608020072 passed native compilation, native regression tests, historical 397-test suite, packaging, dedicated Forge runtime and restart without PG. Inventory: 650 IED classes, zero direct PG linkage and zero potential indirect linkage. Strict gate reported only missing embedded upstream LICENSE and NOTICE. Source attribution remains intact under solver-lab; move attribution copy into processResources so ordinary and JarJar archives consume the same legal files. The gate remains unchanged. New CI validation pending; ordinary-world activation and graphical/production-JAR acceptance remain outstanding.

@@ -85,13 +85,14 @@ tasks.named('processResources') {
     inputs.property 'mod_version', project.version.toString()
     inputs.property 'standaloneAudit', standaloneAudit
     filesMatching('META-INF/mods.toml') { expand(mod_version: project.version.toString()) }
-
+    // ForgeGradle jarJar can package main.output instead of the custom jar copy spec.
+    // Keep attribution in shared processed resources so both archives contain it.
+    from('solver-lab') {
+        include 'LICENSE', 'NOTICE', 'upstream.json', 'NETWORK_129_8.md'
+        into 'META-INF/licenses/PowerGrid'
+    }
 }
 tasks.named('jar', Jar) {
-    from('solver-lab/LICENSE') { into 'META-INF/licenses/PowerGrid' }
-    from('solver-lab/NOTICE') { into 'META-INF/licenses/PowerGrid' }
-    from('solver-lab/upstream.json') { into 'META-INF/licenses/PowerGrid' }
-    from('solver-lab/NETWORK_129_8.md') { into 'META-INF/licenses/PowerGrid' }
     manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version, 'MixinConfigs': 'industrialelectrodynamics.mixins.json') }
     finalizedBy 'reobfJar'
 }
