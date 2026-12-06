@@ -25,7 +25,8 @@ final class NativePreviewPolicy {
             &&"ied_cable_client_smoke_world".equals(level.getServer().getWorldData().getLevelName());
     }
     static boolean freshRegistration(){
-        return clientSmokeEnabled()||(("3".equals(System.getenv("IED_AUTHORITY_SMOKE"))||freshRestart())&&net.minecraftforge.fml.loading.FMLEnvironment.dist==net.minecraftforge.api.distmarker.Dist.DEDICATED_SERVER);
+        // This branch only registers native implementations. World activation remains fenced.
+        return true;
     }
     static boolean freshRestart(){return "4".equals(System.getenv("IED_AUTHORITY_SMOKE"));}
     static boolean fresh(ServerLevel level){

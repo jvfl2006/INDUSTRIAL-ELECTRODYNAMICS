@@ -17,7 +17,7 @@ final class ProtectionLinkItem extends Item{
    if(kind.breaker()&&t.contains("pilot")&&dim.equals(t.getString("dimension"))){
      BlockPos source=BlockPos.of(t.getLong("pilot"));
      if(source.distSqr(c.getClickedPos())>4096||!c.getLevel().hasChunkAt(source)||!(c.getLevel().getBlockEntity(source) instanceof IedDeviceBlockEntity relay)||!"grid:PILOT".equals(relay.nativeDeviceType()))return InteractionResult.FAIL;
-     if(!NativeAuthorityRuntime.linkPilot(p.serverLevel(),relay,c.getClickedPos())){if(!(relay instanceof GridEntity legacy))return InteractionResult.FAIL;legacy.linkBreaker(c.getClickedPos());}t.remove("pilot");p.displayClientMessage(Component.literal("Pilot linked. Connect CT secondary and arm relay."),true);return InteractionResult.SUCCESS;
+     if(!NativeAuthorityRuntime.linkPilot(p.serverLevel(),relay,c.getClickedPos()))return InteractionResult.FAIL;t.remove("pilot");p.displayClientMessage(Component.literal("Pilot linked. Connect CT secondary and arm relay."),true);return InteractionResult.SUCCESS;
    }return InteractionResult.PASS;
  }
 }

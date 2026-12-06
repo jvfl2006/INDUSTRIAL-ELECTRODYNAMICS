@@ -61,9 +61,6 @@ final class DeviceObservationMapper {
     static void signal(CompoundTag t,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot m){
         if(m!=null){PanelData.putReading(t,m.reading());t.putDouble("dt",m.dt());t.putDouble("frequency",m.frequency());t.putDouble("instantV",m.instantaneousV());t.putDouble("instantI",m.instantaneousI());}
     }
-    static CompoundTag transformer(TransformerCircuitModel model,io.github.jvfl2006.industrialelectrodynamics.physics.TransformerDesign design,boolean modular){
-        return transformerValues(design,modular,model.magEnergy,model.primaryReading,model.secondaryReading);
-    }
     static CompoundTag transformerValues(io.github.jvfl2006.industrialelectrodynamics.physics.TransformerDesign design,boolean modular,double magEnergy,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot primary,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot secondary){
         var t=new CompoundTag();t.putString("kind","transformer");t.putBoolean("formed",design!=null);t.putBoolean("modular",modular);
         if(design!=null){t.putInt("np",design.primaryTurns());t.putInt("ns",design.secondaryTurns());t.putDouble("rp",design.primaryR());t.putDouble("rs",design.secondaryR());t.putDouble("lm",design.magnetizing());}
@@ -72,15 +69,6 @@ final class DeviceObservationMapper {
     }
     private static void transformerReading(CompoundTag t,String k,io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler.Snapshot s){
         if(s==null)return;var r=s.reading();t.putBoolean(k+"measured",true);t.putDouble(k+"v",r.rmsVolts());t.putDouble(k+"i",r.rmsAmps());t.putDouble(k+"p",r.activeWatts());t.putDouble(k+"s",r.apparentVA());t.putDouble(k+"pf",r.powerFactor());t.putDouble(k+"f",s.frequency());
-    }
-    static CompoundTag battery(BatteryPortWire.Pack b,String fault){
-        var h=b.state();var p=b.profile();var t=new CompoundTag();t.putString("kind","battery");t.putString("chemistry",p.chemistry.name());
-        t.putDouble("ocv",p.voltage(h.soc()));t.putDouble("capacity",p.ah*h.soh());t.putDouble("remainingAh",p.ah*h.soh()*h.soc());t.putDouble("nominalV",p.nominalV);
-        t.putDouble("resistance",h.failed()||b.isolated()?io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.OPEN_R:p.resistance(h.soc(),h.celsius(),h.soh()));
-        t.putDouble("chemicalJ",io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.chemicalJ(p,h));t.putDouble("rcJ",io.github.jvfl2006.industrialelectrodynamics.battery.BatteryPhysics.polarizationJ(p,h));
-        t.putDouble("soc",h.soc());t.putDouble("soh",h.soh());t.putDouble("polarization",h.polarization());t.putDouble("temperature",h.celsius());
-        t.putDouble("cycles",h.cycles());t.putDouble("damage",h.damage());t.putDouble("heatJ",h.heatJ());t.putDouble("terminalJ",h.terminalJ());
-        t.putBoolean("failed",h.failed());t.putBoolean("isolated",b.isolated());t.putString("fault",fault==null?"":fault);return t;
     }
     static DeviceObservation panel(String kind,int terminals,Residency residency,CompoundTag t){
         if(t==null)return new Values().finish(kind,residency,Origin.NONE,terminals);

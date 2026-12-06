@@ -13,11 +13,11 @@ final class EmbeddedSolverCommands {
 
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return Commands.literal("engine").requires(s -> s.hasPermission(2))
-            .then(EmbeddedWorldCommands.tree())
-            .then(Commands.literal("live").executes(c->{c.getSource().sendSuccess(()->Component.literal(EmbeddedLiveMna.status()),false);return 1;}))
+            .then(Commands.literal("world").then(Commands.literal("status").executes(c->{c.getSource().sendSuccess(()->Component.literal(NativeAuthorityRuntime.status(c.getSource().getLevel())),false);return 1;})))
+            .then(Commands.literal("live").executes(c->{c.getSource().sendSuccess(()->Component.literal(NativeAuthorityRuntime.status(c.getSource().getLevel())),false);return 1;}))
             .executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal(
-                    "IED embedded engine: Java MNA (experimental); gameplay backend: Power Grid. Use /ied api engine test."), false);
+                    "IED native Java MNA. Use /ied api engine test for isolated numerical diagnostic."), false);
                 return 1;
             }).then(Commands.literal("test").executes(c -> {
                 try {

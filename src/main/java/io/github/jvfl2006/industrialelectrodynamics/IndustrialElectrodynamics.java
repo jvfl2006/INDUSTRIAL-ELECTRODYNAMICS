@@ -13,9 +13,6 @@ public final class IndustrialElectrodynamics {
     private static final Logger LOGGER = LogUtils.getLogger();
     public IndustrialElectrodynamics() {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
-        // Legacy cable implementations are still mandatory until batch C.
-        // Registry names and suppliers no longer import PG classes.
-        if(net.minecraftforge.fml.ModList.get().isLoaded("powergrid"))LegacyAuthorityBridge.installRegistration();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
@@ -32,7 +29,6 @@ public final class IndustrialElectrodynamics {
     }
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            if(net.minecraftforge.fml.ModList.get().isLoaded("powergrid"))LegacyAuthorityBridge.install();
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             SourceBlockGeometry.initialize(LabRegistry.SOURCE.get());LeadChargerGeometry.initialize(LabRegistry.LEAD_CHARGER.get());TeslaGeometry.initialize(LabRegistry.TESLA.get());
             LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
