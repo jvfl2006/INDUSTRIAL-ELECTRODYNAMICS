@@ -39,7 +39,7 @@ public final class EmbeddedWorldBridge {
         return s;
     }
     private static EmbeddedWorldSnapshot.Endpoint endpoint(IWireEndpoint e){
-        return e instanceof BlockWireEndpoint b?new EmbeddedWorldSnapshot.Endpoint(b.getPos().asLong(),b.getTerminal()):null;
+        return LegacyCableInstallationCapture.endpoint(e);
     }
     static WorldTopologySavedData.Endpoint topologyEndpoint(IWireEndpoint e){
         return e instanceof BlockWireEndpoint b&&b.getTerminal()>=0
