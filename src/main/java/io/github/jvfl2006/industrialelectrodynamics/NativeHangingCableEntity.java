@@ -55,7 +55,8 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     public float temperature(){return state==null?20:state.installation().temperature();}
     public OptionalDouble measuredCurrent(){return owner==null?OptionalDouble.empty():owner.current(lease);}
     @Override protected void defineSynchedData(){}
-    @Override public boolean isPickable(){return state!=null&&!isRemoved();}
+    // Vanilla picks the full entity AABB. The IED client performs mesh picking instead.
+    @Override public boolean isPickable(){return false;}
     @Override public boolean isPushable(){return false;}
     @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
     @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
@@ -114,6 +115,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
             if(result.damage()>0&&!player.isCreative())player.hurt(ElectricalDamage.source(level(),ElectricalDamage.SHOCK),result.damage());
             if(!player.isCreative()&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
+            level().playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEARS_SNIP,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
             discard();return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
@@ -150,6 +152,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 if(result.damage()>0)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
                 if(stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
             }
+            server.playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEARS_SNIP,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
             return net.minecraft.world.InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
     }
@@ -167,12 +170,16 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     }
     private record RouteHit(int segment,double fraction,Vec3 point){}
     private RouteHit routeHit(net.minecraft.world.entity.player.Player player){
-        var eye=player.getEyePosition();var end=eye.add(player.getViewVector(1).scale(8));var route=state.visual().route();RouteHit result=null;double best=64;
+        var eye=player.getEyePosition();var end=eye.add(player.getViewVector(1).scale(8));
+        var obstacle=player.pick(8,1,false);if(obstacle.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)end=obstacle.getLocation();
+        var hit=io.github.jvfl2006.industrialelectrodynamics.visual.CableRaycast.pick(state.visual(),eye,end,false);
+        if(hit.isEmpty())return null;
+        var route=state.visual().route();RouteHit result=null;double best=Double.POSITIVE_INFINITY;
         for(int i=0;i+1<route.size();i++){
-            var a=route.get(i);var b=route.get(i+1);var hit=new AABB(a,b).inflate(Math.max(.08,state.visual().thickness())).clip(eye,end);
-            if(hit.isEmpty()||hit.get().distanceToSqr(eye)>=best)continue;
-            var delta=b.subtract(a);double t=Math.max(0,Math.min(1,hit.get().subtract(a).dot(delta)/delta.lengthSqr()));
-            best=hit.get().distanceToSqr(eye);result=new RouteHit(i,t,a.lerp(b,t));
+            var a=route.get(i);var b=route.get(i+1);var delta=b.subtract(a);
+            double t=Math.max(0,Math.min(1,hit.get().point().subtract(a).dot(delta)/delta.lengthSqr()));
+            var q=a.lerp(b,t);double distance=hit.get().point().distanceToSqr(q);
+            if(distance<best){best=distance;result=new RouteHit(i,t,q);}
         }
         return result;
     }

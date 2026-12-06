@@ -148,6 +148,7 @@ final class NativeCablePlacement {
             if(!CableInventory.hasEnough(player,stack,count))return InteractionResult.FAIL;
             if(!NativeAuthorityRuntime.installNativeCable(level,view))return InteractionResult.FAIL;
             CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
+            level.playSound(null,destination.anchor(),net.minecraft.sounds.SoundEvents.CHAIN_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.1f);
             return InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){
             stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);return InteractionResult.FAIL;

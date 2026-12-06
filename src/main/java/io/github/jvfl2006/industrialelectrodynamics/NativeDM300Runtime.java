@@ -61,12 +61,10 @@ final class NativeDM300Runtime {
         for(var cable:p.serverLevel().getEntitiesOfClass(NativeHangingCableEntity.class,new AABB(eye,end).inflate(.35))){
             if(++checked>128)break;var state=NativeWorldConductors.cable(p.serverLevel(),grid,cable.getUUID());
             if(state==null)continue;
-            for(var seg:NativeWorldConductors.segments(p.serverLevel(),state)){
-                var point=new AABB(seg.a(),seg.b()).inflate(.12).clip(eye,end);
-                if(point.isEmpty())continue;
-                double d=eye.distanceToSqr(point.get());
-                if(d<score){score=d;best=cable;}
-            }
+            var hitOnCable=io.github.jvfl2006.industrialelectrodynamics.visual.CableRaycast.pick(state.visual(),eye,end,false);
+            if(hitOnCable.isEmpty()||!NativeLoadedWorld.loaded(p.serverLevel(),BlockPos.containing(hitOnCable.get().point())))continue;
+            double d=eye.distanceToSqr(hitOnCable.get().point());
+            if(d<score){score=d;best=cable;}
         }return best;
     }
     static boolean selectClamp(ServerPlayer p,ItemStack stack){
