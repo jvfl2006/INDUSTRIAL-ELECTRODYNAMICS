@@ -455,6 +455,16 @@ public final class NativeFreshAuthorityFixture {
                 if(!(level.getEntity(remoteSplitId) instanceof NativeHangingCableEntity split)||!split.attached())return;
                 require(grid.status().cables()==3,"reload duplicated cable branches");
                 require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"remote energy state reset on reattachment");
+                var endpoint=NativeCableJunction.endpoint(grid.deviceSpec(remoteJunction).orElseThrow());
+                var previous=remoteCableId;
+                var merged=first.mergeWith(split,endpoint);
+                require(owner.retiredCable(previous)&&owner.retiredCable(remoteSplitId)&&grid.deviceSpec(remoteJunction).isEmpty(),"merge did not retire both old edges and junction");
+                remoteCableId=merged.merged().id();require(grid.status().cables()==2,"merge topology mismatch");
+                LogUtils.getLogger().info("IED_NATIVE_MERGE_PASS: actual server entity merge after remote unload and reload");
+                phase=28;return;
+            }
+            if(phase==28){
+                if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity merged)||!merged.attached())return;
                 require(level.removeBlock(cableLoad,false)&&level.removeBlock(cableSource,false),"remote cable cleanup");
                 require(grid.status().cables()==0&&owner.retiredCable(remoteCableId)&&owner.retiredCable(remoteReturnId)&&owner.retiredCable(remoteSplitId)&&grid.deviceSpec(remoteJunction).isEmpty(),"remote cable retirement failed");
                 level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
