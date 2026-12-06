@@ -86,7 +86,8 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorEl
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(TARGET,PORT);}
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){
             var face=c.getClickedFace();var target=c.getClickedPos().relative(face.getOpposite());
-            var state=c.getLevel().getBlockState(target);\n            if(state.getBlock() instanceof Winding&&state.getValue(Winding.SERIES)||state.getBlock() instanceof io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.winding.IWindingConnectable){
+            var state=c.getLevel().getBlockState(target);
+            if((state.getBlock() instanceof Winding&&state.getValue(Winding.SERIES))||state.getBlock() instanceof io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.winding.IWindingConnectable){
                 int port=c.getPlayer()!=null&&c.getPlayer().isShiftKeyDown()?1:0;
                 return defaultBlockState().setValue(AXIS,face.getAxis()).setValue(TARGET,face.getOpposite()).setValue(PORT,port);
             }
