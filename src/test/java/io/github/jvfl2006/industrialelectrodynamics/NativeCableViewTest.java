@@ -137,6 +137,36 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void legacyJunctionCheckpointRetainsSharedIdentityAndExactCablePaths(){
+        var pa=A.getCenter();var pb=B.getCenter();var point=pa.lerp(pb,.5);
+        var junction=NativeCableJunction.device(id(70),point);var endpoint=NativeCableJunction.endpoint(junction);
+        var a=new EmbeddedWorldSnapshot.Endpoint(A.asLong(),0);var b=new EmbeddedWorldSnapshot.Endpoint(B.asLong(),0);
+        var middle=new EmbeddedWorldSnapshot.Endpoint(junction.position(),0,junction.id(),point);
+        var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+        var left=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),endpoint,List.of(pa,point),material,0x123456);
+        var right=NativeCableInstallation.routed(id(11),endpoint,new CableSavedState.Endpoint(B,0),List.of(point,pb),material,0x123456);
+        var p=new EmbeddedWorldSnapshot.Part(left.id(),middle,a,left.physical().resistance(),true,left.physical().thermal(),left.visual());
+        var q=new EmbeddedWorldSnapshot.Part(right.id(),middle,b,right.physical().resistance(),true,right.physical().thermal(),right.visual());
+        p=EmbeddedWorldSnapshot.withInstallation(p,left.installation().write());q=EmbeddedWorldSnapshot.withInstallation(q,right.installation().write());
+        assertEquals(left.installation(),p.installation());assertEquals(right.installation(),q.installation());
+        try(var original=fixture()){
+            var catalog=original.grid().deviceSpecs().stream().map(d->new EmbeddedWorldSnapshot.Entry(d.id(),d.position(),d.type(),d.state(),true,false)).toList();
+            var parts=List.of(p,q);assertEquals(0,EmbeddedTopologyAudit.inspect(catalog,parts).problems());
+            try(var capture=EmbeddedWorldSnapshot.buildAll(catalog,parts)){
+                assertEquals(3,capture.grid().status().devices());assertEquals(2,capture.grid().status().cables());
+                assertEquals(junction,capture.grid().deviceSpec(junction.id()).orElseThrow());
+                assertEquals(left.visual(),capture.grid().cableView(left.id()).orElseThrow().visual());
+                assertEquals(right.visual(),capture.grid().cableView(right.id()).orElseThrow().visual());
+                try(var restored=EmbeddedGridSavedData.load(capture.grid().save())){
+                    assertFalse(restored.quarantined(),restored.error());
+                    assertEquals(junction.id(),restored.grid().resolveCableEndpoint(endpoint).device());
+                }
+            }
+            var conflict=new EmbeddedWorldSnapshot.Endpoint(junction.position(),0,junction.id(),point.add(.1,0,0));
+            var bad=new EmbeddedWorldSnapshot.Part(right.id(),conflict,b,right.physical().resistance(),true,right.physical().thermal(),right.visual());
+            assertTrue(EmbeddedTopologyAudit.inspect(catalog,List.of(p,bad)).problems()>0);
+        }
+    }
     @Test void routedSeriesMergePreservesStockResistanceHeatAndRejectsBranch(){
         var a=A.getCenter();var b=B.getCenter();var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
         var view=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),List.of(a,b),material,0x123456);
