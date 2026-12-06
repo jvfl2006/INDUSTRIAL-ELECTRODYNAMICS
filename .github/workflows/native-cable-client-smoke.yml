@@ -1,0 +1,79 @@
+name: Forge native cable graphical smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [build-130-consolidation]
+    paths:
+      - '.github/workflows/native-cable-client-smoke.yml'
+      - 'src/main/java/**/NativeCableClientSmoke.java'
+      - 'src/main/java/**/NativeCableRenderFixture.java'
+      - 'src/main/java/**/NativePreviewPolicy.java'
+jobs:
+  actual-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IED_AUTHORITY_SMOKE: '5'
+      IED_CABLE_CLIENT_SMOKE: '1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare isolated client and loopback server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg
+          git worktree add --detach "$RUNNER_TEMP/ied-client" HEAD
+          for root in "$PWD" "$RUNNER_TEMP/ied-client"; do
+            (cd "$root" && python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds)
+          done
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_cable_client_smoke_world
+          level-type=minecraft:flat
+          online-mode=false
+          enforce-secure-profile=false
+          server-ip=127.0.0.1
+          server-port=25570
+          max-players=1
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=3
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Launch actual server and Xvfb Minecraft client
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 runServer > cable-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 240); do
+            if grep -q 'IED_CABLE_CLIENT_READY:' cable-server.log; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then tail -n 120 cable-server.log; exit 1; fi
+            sleep 2
+          done
+          grep -F 'IED_CABLE_CLIENT_READY:' cable-server.log
+          (cd "$RUNNER_TEMP/ied-client" && timeout 600s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1)
+          grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
+          ! grep -E 'IED_CABLE_CLIENT_(SERVER_)?FAIL' cable-server.log cable-client.log
+          test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-cable-client-smoke.png"
+          cp "$RUNNER_TEMP/ied-client/run/screenshots/ied-cable-client-smoke.png" .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-cable-graphical-evidence
+          path: |
+            cable-server.log
+            cable-client.log
+            ied-cable-client-smoke.png

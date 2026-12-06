@@ -1,0 +1,80 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import com.mojang.logging.LogUtils;
+import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
+
+/** Dedicated development fixture, reachable only in the named graphical CI world. */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class NativeCableRenderFixture {
+    private static int phase,age;
+    private static BlockPos a,b;
+    private static UUID routed;
+    private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
+    @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
+        if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel level)||!NativePreviewPolicy.clientSmoke(level)||phase==9)return;
+        try{
+            require(++age<12000,"graphical fixture timed out in phase "+phase);
+            var owner=NativeAuthorityRuntime.durable(level);
+            require(owner!=null&&owner.healthy(),"native graphical owner unhealthy");
+            var grid=owner.grid();
+            if(phase==0){
+                require(level.players().isEmpty(),"client connected before test setup");
+                var spawn=level.getSharedSpawnPos();a=new BlockPos((spawn.getX()>>4)*16+4,spawn.getY()+6,(spawn.getZ()>>4)*16+4);b=a.offset(4,0,0);
+                if(!NativeLoadedWorld.loaded(level,a)||!NativeLoadedWorld.loaded(level,b))return;
+                for(int x=-2;x<=6;x++)for(int z=-2;z<=7;z++)level.setBlock(a.offset(x,-2,z),Blocks.STONE.defaultBlockState(),3);
+                require(level.setBlock(a,LabRegistry.SOURCE.get().defaultBlockState(),3),"source placement");
+                require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"load placement");
+                phase=1;return;
+            }
+            if(phase==1){
+                if(grid.deviceAt(a.asLong()).isEmpty()||grid.deviceAt(b.asLong()).isEmpty())return;
+                var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+                for(int i=0;i<2;i++){
+                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));
+                    var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(b,i));
+                    var view=NativeCablePlacement.prepare(level,from,to,material,i==0?0x55cc55:0x3355dd);
+                    if(i==1){
+                        var path=NativeCableRoute.plan(view.visual().a(),view.visual().b(),java.util.List.of(),material.profile().maxSpan,p->true);
+                        view=NativeCableInstallation.routed(view.id(),from.endpoint(),to.endpoint(),path,material,0x3355dd);routed=view.id();
+                    }
+                    require(NativeAuthorityRuntime.installNativeCable(level,view),"graphical cable installation");
+                }
+                phase=2;return;
+            }
+            if(phase==2){
+                if(grid.physicalCableIds().stream().anyMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()))return;
+                LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed");
+                phase=3;return;
+            }
+            if(phase==3){
+                if(level.players().isEmpty())return;
+                var player=level.players().get(0);player.setGameMode(GameType.CREATIVE);
+                player.teleportTo(level,a.getX()+2.5,a.getY()-1,a.getZ()+5.5,180,0);
+                player.getInventory().clearContent();
+                player.getInventory().setItem(0,new ItemStack(Items.RED_DYE,1));player.getInventory().selected=0;
+                player.containerMenu.broadcastChanges();
+                phase=4;return;
+            }
+            if(phase==4){
+                var rgb=Items.RED_DYE;
+                var dye=((net.minecraft.world.item.DyeItem)rgb).getDyeColor().getTextureDiffuseColors();
+                int expected=((int)(dye[0]*255)<<16)|((int)(dye[1]*255)<<8)|(int)(dye[2]*255);
+                if((grid.cableView(routed).orElseThrow().visual().color()&0xffffff)!=expected)return;
+                LogUtils.getLogger().info("IED_CABLE_CLIENT_SERVER_PASS: actual connected client recolored routed cable through authoritative interaction");
+                phase=9;
+            }
+        }catch(RuntimeException|LinkageError ex){
+            phase=9;LogUtils.getLogger().error("IED_CABLE_CLIENT_SERVER_FAIL",ex);level.getServer().halt(false);
+        }
+    }
+}

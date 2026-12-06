@@ -406,7 +406,8 @@ public final class NativeAuthorityRuntime {
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("durable preview outside disposable CI; production adapters not ready");
-        noPlayers(level);
+        if(!NativePreviewPolicy.clientSmoke(level))noPlayers(level);
+        else if(level.players().size()>1)throw new IllegalStateException("graphical test admits at most one local CI player");
         reconcileRetiredMasters(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
         drainPlacements(level,data);
