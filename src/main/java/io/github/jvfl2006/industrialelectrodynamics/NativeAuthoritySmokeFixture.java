@@ -19,7 +19,11 @@ public final class NativeAuthoritySmokeFixture {
     private static final boolean ENABLED="1".equals(MODE)||"2".equals(MODE);
     static boolean permitted(ServerLevel l){return NativePreviewPolicy.permitted(l);}
     private static int phase,age;
-    private static BlockPos a,b;
+    private static BlockPos a,b,lateStubPos;
+    private static java.util.UUID lateStubId;
+    private static java.util.List<net.minecraft.world.phys.Vec3> lateStubPath;
+    private static net.minecraft.world.level.ChunkPos lateStubChunk;
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> STUB_TICKET=net.minecraft.server.level.TicketType.create("ied_legacy_stub_fixture",java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
     private static long frozenSamples;
     private static int nativeTicks;
     private static boolean replacedCable;
@@ -32,7 +36,7 @@ public final class NativeAuthoritySmokeFixture {
             require(l.players().isEmpty(),"unexpected players in CI fixture");
             age++;
             if("2".equals(MODE)){restart(l);return;}
-            require(age<600,"fixture exceeded tick budget");
+            require(age<3000,"fixture exceeded tick budget in phase "+phase);
             if(phase==0){
                 require(l.getGameTime()<1000,"fixture requires newly generated world");
                 var spawn=l.getSharedSpawnPos();int x=(spawn.getX()>>4)*16+4,z=(spawn.getZ()>>4)*16+4;
@@ -84,6 +88,25 @@ public final class NativeAuthoritySmokeFixture {
                 var stub=org.patryk3211.powergrid.electricity.wire.BlockWireEntity.create(l,stubFrom,new ItemStack(stubItem,1),
                     java.util.List.of(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.z(2)));
                 require(l.tryAddFreshEntityWithPassengers(stub),"fixture incomplete legacy cable spawn");stubId=stub.getUUID();
+                // An incomplete wire has no legacy solver edge. Keep it in a
+                // genuinely unloadable distant chunk during the whole cutover.
+                lateStubPos=a.offset(1024,0,0);lateStubChunk=new net.minecraft.world.level.ChunkPos(lateStubPos);
+                l.getChunkSource().addRegionTicket(STUB_TICKET,lateStubChunk,2,lateStubChunk);
+                l.getChunk(lateStubPos);
+                var late=org.patryk3211.powergrid.electricity.wire.BlockWireEntity.create(l,lateStubPos.getCenter(),new ItemStack(stubItem,1),
+                    java.util.List.of(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.z(2)));
+                require(l.tryAddFreshEntityWithPassengers(late),"late stub spawn");
+                lateStubId=late.getUUID();lateStubPath=LegacyRoutedGeometry.capture(late).route();
+                phase=-1;age=0;return;
+            }
+            if(phase==-1){
+                if(age<20||l.getEntity(lateStubId)==null)return;
+                l.getChunkSource().removeRegionTicket(STUB_TICKET,lateStubChunk,2,lateStubChunk);
+                phase=-2;age=0;return;
+            }
+            if(phase==-2){
+                if(NativeLoadedWorld.loaded(l,lateStubPos)||l.getEntity(lateStubId)!=null)return;
+                require(EmbeddedWorldBridge.savedParts(l).stream().noneMatch(p->lateStubId.equals(p.id())),"unloaded incomplete wire unexpectedly resident");
                 phase=2;age=0;return;
             }
             if(phase==2&&age>=40){
@@ -209,6 +232,24 @@ public final class NativeAuthoritySmokeFixture {
                     LogUtils.getLogger().info("IED_NATIVE_INSTALL_PASS: native graph/entity replacement without legacy placement");
                 }
                 if(data.totalTicks()>=5){
+                    require(data.grid().cableSpec(lateStubId).isEmpty(),"unloaded stub imported before residency");
+                    l.getChunkSource().addRegionTicket(STUB_TICKET,lateStubChunk,2,lateStubChunk);
+                    l.getChunk(lateStubPos);phase=6;age=0;return;
+                }
+            }
+            if(phase==6){
+                var data=NativeAuthorityRuntime.durable(l);
+                require(data!=null&&data.healthy(),"late stub conversion failed: "+(data==null?"missing":data.failure()));
+                if(!(l.getEntity(lateStubId) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
+                var grid=data.grid();var stub=grid.cableView(lateStubId).orElseThrow();
+                require(stub.visual().route().equals(lateStubPath)&&stub.installation().count()==1,"late stub geometry or stock changed");
+                require(stub.installation().a().junction().equals(EmbeddedWorldSnapshot.openEndId(lateStubId,0))&&stub.installation().b().junction().equals(EmbeddedWorldSnapshot.openEndId(lateStubId,1)),"late stub floating identities lost");
+                var current=cable.measuredCurrent();if(current.isEmpty())return;
+                require(Math.abs(current.getAsDouble())<1e-7,"unconnected stub conducts");
+                cable.discard();require(data.retiredCable(lateStubId)&&grid.cableSpec(lateStubId).isEmpty(),"late stub retirement");
+                l.getChunkSource().removeRegionTicket(STUB_TICKET,lateStubChunk,2,lateStubChunk);
+                LogUtils.getLogger().info("IED_NATIVE_LATE_STUB_PASS: actual legacy entity chunk unload before takeover, lazy native reload, original stock/path and zero current");
+                {
                     require(!data.initial().equals(data.checkpoint()),"durable state did not advance");
                     LogUtils.getLogger().info("IED_AUTHORITY_COMMIT_PASS: native cable UUIDs retained; durable marker and graph saved after "+data.totalTicks()+" exclusive native ticks");
                     phase=7;l.getDataStorage().save();l.getServer().halt(false);
