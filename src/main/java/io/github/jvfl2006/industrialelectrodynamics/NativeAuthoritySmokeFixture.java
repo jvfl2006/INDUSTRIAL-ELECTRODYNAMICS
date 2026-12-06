@@ -23,7 +23,7 @@ public final class NativeAuthoritySmokeFixture {
     private static long frozenSamples;
     private static int nativeTicks;
     private static boolean replacedCable;
-    private static java.util.UUID routedId,routedSecondId,legacyHangingId,junctionId;
+    private static java.util.UUID routedId,routedSecondId,legacyHangingId,junctionId,stubId;
     private static java.util.List<net.minecraft.world.phys.Vec3> routedPath;
     private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
@@ -79,6 +79,11 @@ public final class NativeAuthoritySmokeFixture {
                         routedId=wire.getUUID();routedPath=visual.route();
                     }
                 }
+                var stubFrom=new BlockWireEndpoint(a,0);
+                var stubItem=LabRegistry.GRID_ITEMS.get("insulated_control_cable").get();
+                var stub=org.patryk3211.powergrid.electricity.wire.BlockWireEntity.create(l,stubFrom,new ItemStack(stubItem,1),
+                    java.util.List.of(org.patryk3211.powergrid.electricity.wire.BlockWireEntity.Point.z(2)));
+                require(l.tryAddFreshEntityWithPassengers(stub),"fixture incomplete legacy cable spawn");stubId=stub.getUUID();
                 phase=2;age=0;return;
             }
             if(phase==2&&age>=40){
@@ -130,6 +135,10 @@ public final class NativeAuthoritySmokeFixture {
                     require(grid.deviceSpec(junctionId).isPresent()&&grid.cableSpec(routedSecondId).isPresent(),"legacy junction or second edge missing");
                     require(grid.incidentCables(junctionId).size()==2,"legacy junction degree changed");
                     LogUtils.getLogger().info("IED_NATIVE_LEGACY_JUNCTION_PASS: original junction UUID and both cable identities retained");
+                    var stub=grid.cableView(stubId).orElseThrow();
+                    require(stub.installation().b().junction().equals(EmbeddedWorldSnapshot.openEndId(stubId,1))&&stub.installation().count()==1,"legacy open stub identity or stock lost");
+                    require(grid.incidentCables(stub.installation().b().junction()).size()==1,"legacy stub accidentally connected");
+                    LogUtils.getLogger().info("IED_NATIVE_LEGACY_STUB_PASS: original incomplete entity and floating open end retained");
                     var oldId=legacyHangingId;
                     var old=grid.cableView(oldId).orElseThrow();var install=old.installation();
                     var first=NativeCablePlacement.select(l,install.a());var second=NativeCablePlacement.select(l,install.b());
@@ -143,7 +152,7 @@ public final class NativeAuthoritySmokeFixture {
                     LegacyAuthorityBridge.reconcileCables(l,data);
                     require(late.isRemoved()&&grid.cableSpec(oldId).isEmpty(),"retired legacy cable resurrected");
                     require(NativeAuthorityRuntime.installNativeCable(l,replacement),"native installation transaction failed");
-                    require(grid.status().cables()==3&&l.getEntity(replacement.id()) instanceof NativeHangingCableEntity newCable&&newCable.attached(),"replacement graph/view mismatch");
+                    require(grid.status().cables()==4&&l.getEntity(replacement.id()) instanceof NativeHangingCableEntity newCable&&newCable.attached(),"replacement graph/view mismatch");
                     try{NativeCablePlacement.prepare(l,new NativeCablePlacement.Selection(first.dimension(),java.util.UUID.randomUUID(),first.device(),first.endpoint()),second,NativeCableMaterial.fromItem(install.item()),install.color());throw new IllegalStateException("stale generation accepted");}catch(IllegalArgumentException expected){}
                     source.configure(new SourceSettings(true,36,0,0,0,.25,100));
                     source.setEnabled(false);
@@ -169,7 +178,7 @@ public final class NativeAuthoritySmokeFixture {
                     require(placed instanceof IedTerminalProvider,"native terminal contract missing");
                     var terminals=(IedTerminalProvider)placed;
                     require(terminals.terminalCount()==2&&terminals.nativeTerminal(l.getBlockState(temporary),0)!=null,"native terminal geometry unavailable");
-                    require(grid.status().devices()==4&&grid.status().residentViews()==3,"native placement not attached");
+                    require(grid.status().devices()==5&&grid.status().residentViews()==3,"native placement not attached");
                     var temporaryView=(LabDeviceEntity)l.getBlockEntity(temporary);var config=new net.minecraft.nbt.CompoundTag();config.putDouble("resistance",30);
                     var stamp=NativePanelDispatch.read(l,temporaryView).getCompound(NativePanelStamp.KEY);
                     config.put(NativePanelStamp.KEY,stamp.copy());
@@ -181,13 +190,13 @@ public final class NativeAuthoritySmokeFixture {
                     var tempTo=NativeCablePlacement.select(l,new CableSavedState.Endpoint(b,0));
                     var temporaryCable=NativeCablePlacement.prepare(l,tempFrom,tempTo,NativeCableMaterial.fromItem(install.item()),install.color());
                     require(NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"temporary cable install failed");
-                    require(grid.status().cables()==4,"temporary cable absent");
+                    require(grid.status().cables()==5,"temporary cable absent");
                     require(l.removeBlock(temporary,false),"native connected device removal failed");
                     require(grid.cableSpec(temporaryCable.id()).isEmpty()&&l.getEntity(temporaryCable.id())==null&&data.retiredCable(temporaryCable.id()),"incident cable remained after device destruction");
                     var staleCable=NativeHangingCableEntity.create(l,temporaryCable);
                     NativeAuthorityRuntime.bindNativeCable(l,staleCable);
                     require(staleCable.isRemoved()&&!NativeAuthorityRuntime.installNativeCable(l,temporaryCable),"retired cable resurrected");
-                    require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==3&&grid.status().residentViews()==2&&grid.status().cables()==3,"native removal changed unrelated graph: "+data.failure());
+                    require(data.healthy()&&grid.deviceAt(temporary.asLong()).isEmpty()&&grid.status().devices()==4&&grid.status().residentViews()==2&&grid.status().cables()==4,"native removal changed unrelated graph: "+data.failure());
                     // A direct setBlock (no player setPlacedBy callback) is queued for
                     // admission after the complete structure is present. A removed
                     // pending placement must not leave a phantom graph device.
@@ -216,10 +225,11 @@ public final class NativeAuthoritySmokeFixture {
         require(age<600,"restart tick budget");
         if(data.totalTicks()<data.restoredTicks()+5)return;
         var grid=data.grid();require(grid!=null&&grid.status().solvedTicks()>=5,"restored grid not solved");
-        require(grid.status().devices()==3&&grid.status().cables()==3,"restored topology changed");
+        require(grid.status().devices()==4&&grid.status().cables()==4,"restored topology changed");
         if(grid.status().residentViews()!=2)return;
         for(var id:grid.physicalCableIds())if(!(l.getEntity(id) instanceof NativeHangingCableEntity nativeCable&&nativeCable.attached()))return;
         require(grid.deviceSpecs().stream().anyMatch(d->d.type().equals(NativeCableJunction.TYPE)&&grid.incidentCables(d.id()).size()==2),"restart lost legacy junction");
+        require(grid.deviceSpecs().stream().anyMatch(d->d.type().equals(NativeCableJunction.TYPE)&&grid.incidentCables(d.id()).size()==1),"restart lost original open stub");
         for(var d:grid.deviceSpecs())if(d.type().equals("source")){
             var source=grid.observeSource(d.id()).snapshot().orElseThrow();require(source.deliveredJoules()>0,"native restart lost energy");
             require(source.enabled()&&source.dcVolts()==36,"native restart lost source settings");
