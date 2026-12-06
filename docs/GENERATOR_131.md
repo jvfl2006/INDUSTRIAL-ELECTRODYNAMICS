@@ -29,3 +29,6 @@ Staged both housing classes, winding connection and field-provider contracts, an
 
 ## Stage 4
 Detached native MNA implementations for commutator, RL winding, three-terminal rheostat and four-terminal carbon-pile regulator are now wired into the device factory. The commutator receives explicit mechanical samples; RPM/field are not restored as an active drive. New regression tests exercise solver and snapshot behavior. These types are deliberately not admitted by the world runtime until a shaft topology/terminal/ownership bridge exists. Carbon coil/gain defaults are provisional and winding thermal failure, original multi-block winding topology and visual assets are not yet integrated. No claim of in-world parity.
+
+## Stage 5
+Registered the five mechanical blocks and corresponding items, added original upstream geometry and byte-identical textures under the IED namespace, loot tables and English/Portuguese labels. Rotor rendering is temporarily static. These are experimental mechanical parts, not a complete electrical generator. No new world electrical admission or recipes yet. Asset origin: patryk3211/PowerGrid, pinned revision above, Apache-2.0; JSON namespace references adapted. CI correction: generator numeric helper renamed to avoid inherited method shadowing; subsequent attempt was blocked by HTTP 429 from Maven Central.

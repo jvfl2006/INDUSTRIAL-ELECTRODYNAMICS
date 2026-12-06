@@ -343,5 +343,13 @@
   "ied.dm300.connection.probes": "VERMELHA + COM",
   "ied.dm300.connection.clamp": "Somente alicate",
   "ied.dm300.connection.both": "Alicate + pontas",
-  "ied.dm300.connection.series": "Pontas em série"
+  "ied.dm300.connection.series": "Pontas em série",
+  "block.industrialelectrodynamics.generator_clutch": "Embreagem do gerador",
+  "block.industrialelectrodynamics.generator_induction_rotor": "Rotor de indução",
+  "block.industrialelectrodynamics.generator_large_induction_rotor": "Rotor de indução grande",
+  "block.industrialelectrodynamics.generator_housing": "Carcaça do gerador",
+  "block.industrialelectrodynamics.vertical_generator_housing": "Carcaça vertical do gerador",
+  "industrialelectrodynamics.gui.clutch_mode": "Modo da embreagem",
+  "industrialelectrodynamics.gui.clutch_mode.generator": "Gerador",
+  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor"
 }

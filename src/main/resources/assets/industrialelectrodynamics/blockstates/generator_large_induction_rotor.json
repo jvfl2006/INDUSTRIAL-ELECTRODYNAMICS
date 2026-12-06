@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "industrialelectrodynamics:block/generator/large_induction_rotor",
+      "y": 270
+    },
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/generator/large_induction_rotor",
+      "x": 90
+    },
+    "axis=z": {
+      "model": "industrialelectrodynamics:block/generator/large_induction_rotor"
+    }
+  }
+}

@@ -438,5 +438,13 @@
   "ied.dm300.connection.probes": "RED + COM",
   "ied.dm300.connection.clamp": "Clamp only",
   "ied.dm300.connection.both": "Clamp + probes",
-  "ied.dm300.connection.series": "Probes in series"
+  "ied.dm300.connection.series": "Probes in series",
+  "block.industrialelectrodynamics.generator_clutch": "Generator Clutch",
+  "block.industrialelectrodynamics.generator_induction_rotor": "Induction Rotor",
+  "block.industrialelectrodynamics.generator_large_induction_rotor": "Large Induction Rotor",
+  "block.industrialelectrodynamics.generator_housing": "Generator Housing",
+  "block.industrialelectrodynamics.vertical_generator_housing": "Vertical Generator Housing",
+  "industrialelectrodynamics.gui.clutch_mode": "Clutch mode",
+  "industrialelectrodynamics.gui.clutch_mode.generator": "Generator",
+  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor"
 }
