@@ -75,10 +75,19 @@ public final class LegacyAuthorityBridge {
             cs.add(new EdgeKey(c.id(),c.a(),c.b()));
         }
         var represented=Collections.newSetFromMap(new IdentityHashMap<org.patryk3211.powergrid.electricity.sim.ElectricalNetwork,Boolean>());
+        var junctions=EmbeddedWorldSnapshot.junctions(parts);
+        if(entries.size()+junctions.size()>128)throw new IllegalStateException("trial device and junction limit");
+        for(var d:junctions.values())ds.add(new DeviceKey(d.id(),d.position(),d.type(),1));
         for(var e:graph.globalExternalNodes.entrySet()){
-            if(!(e.getKey() instanceof BlockWireEndpoint b))throw new IllegalStateException("foreign or junction endpoint");
-            var d=byPos.get(b.getPos().asLong());
-            if(d==null||b.getTerminal()<0||b.getTerminal()>=d.terminals())throw new IllegalStateException("unrepresented legacy endpoint "+b);
+            var endpoint=LegacyCableInstallationCapture.endpoint(e.getKey());
+            if(endpoint==null)throw new IllegalStateException("foreign endpoint");
+            if(endpoint.junction()!=null){
+                var d=junctions.get(endpoint.junction());
+                if(d==null||!NativeCableJunction.point(d).equals(endpoint.point()))throw new IllegalStateException("unrepresented legacy junction "+endpoint.junction());
+            }else{
+                var d=byPos.get(endpoint.pos());
+                if(d==null||endpoint.terminal()<0||endpoint.terminal()>=d.terminals())throw new IllegalStateException("unrepresented legacy endpoint "+endpoint);
+            }
             var n=e.getValue().getNetwork();if(n!=null)represented.add(n);
         }
         for(var n:graph.subnetworks)if(!n.isEmpty()&&!represented.contains(n))throw new IllegalStateException("unrepresented legacy solver island");
@@ -137,6 +146,8 @@ public final class LegacyAuthorityBridge {
         var s=sessions.get(level);
         if(s==null||s.trial.phase()!=ExclusiveGridAuthority.Phase.COMPLETE)throw new IllegalStateException("successful exclusive trial required");
         signature(level,s.graph);
+        if(!EmbeddedWorldSnapshot.junctions(EmbeddedWorldBridge.savedParts(level)).isEmpty())
+            throw new IllegalStateException("legacy junction checkpoint verified only; entity retirement adapter not yet validated");
         var durable=NativeAuthorityRuntime.openCommitted(level);
         try(var capture=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),EmbeddedWorldBridge.savedParts(level))){
             durable.commit(capture.grid().save(),UUID.randomUUID(),level.getServer().getTickCount());
