@@ -12,12 +12,12 @@ import net.minecraft.nbt.CompoundTag;
  */
 final class EmbeddedGeneratorDevices {
     static final String COMMUTATOR="generator:commutator", WINDING="generator:winding",
-            RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile", HOUSING="generator:housing";
+            RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile", HOUSING="generator:housing", CONNECTOR="generator:connector";
     static boolean supports(String type) {
-        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type)||HOUSING.equals(type);
+        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type)||HOUSING.equals(type)||CONNECTOR.equals(type);
     }
     static int terminals(String type) {
-        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING,HOUSING -> 2;
+        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING,HOUSING,CONNECTOR -> 2;
             default -> throw new IllegalArgumentException("unknown generator device"); };
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state) {
@@ -26,7 +26,7 @@ final class EmbeddedGeneratorDevices {
             case WINDING -> new Winding(state);
             case RHEOSTAT -> new Rheostat(state);
             case CARBON -> new CarbonPile(state);
-            case HOUSING -> new Housing(state);
+            case HOUSING,CONNECTOR -> new Housing(state);
             default -> throw new IllegalArgumentException("unknown generator device");
         };
     }

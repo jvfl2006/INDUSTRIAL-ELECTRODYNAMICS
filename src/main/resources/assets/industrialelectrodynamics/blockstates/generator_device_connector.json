@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/generator_device_connector"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/generator_device_connector",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/generator_device_connector",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/generator_device_connector",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/generator_device_connector",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/generator_device_connector",
+      "x": 90
+    }
+  }
+}

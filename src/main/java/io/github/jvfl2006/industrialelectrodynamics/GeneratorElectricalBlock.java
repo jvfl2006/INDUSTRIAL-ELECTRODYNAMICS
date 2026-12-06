@@ -30,6 +30,7 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorEl
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(AXIS);}
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){
         var axis=c.getClickedFace().getAxis();
+        if(type.equals(EmbeddedGeneratorDevices.RHEOSTAT)||type.equals(EmbeddedGeneratorDevices.CARBON))axis=Direction.Axis.Y;
         if(type.equals(EmbeddedGeneratorDevices.COMMUTATOR)){
             if(vertical)axis=Direction.Axis.Y;
             else {axis=c.getHorizontalDirection().getAxis();for(var d:Direction.Plane.HORIZONTAL){
@@ -41,6 +42,22 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorEl
     }
     void initGeometry(){
         setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(state->{
+            if(type.equals(EmbeddedGeneratorDevices.COMMUTATOR)){
+                var a=new IedTerminalBox(Component.literal("Armature A"),0,14,6,3,16,9).withColor(0xc77d48);
+                var b=new IedTerminalBox(Component.literal("Armature B"),13,14,7,16,16,10).withColor(0x555555);
+                if(state.getValue(AXIS)==Direction.Axis.X){a=a.rotateAroundY(90);b=b.rotateAroundY(90);}
+                return new IedTerminalBox[]{a,b};
+            }
+            if(type.equals(EmbeddedGeneratorDevices.RHEOSTAT))return new IedTerminalBox[]{
+                new IedTerminalBox(Component.literal("End A"),4,2,0,6,4,1),
+                new IedTerminalBox(Component.literal("Wiper"),7,2,0,9,4,1),
+                new IedTerminalBox(Component.literal("End B"),10,2,0,12,4,1)};
+            if(type.equals(EmbeddedGeneratorDevices.CARBON))return new IedTerminalBox[]{
+                new IedTerminalBox(Component.literal("Sense A"),4,1,1,7,3,2),
+                new IedTerminalBox(Component.literal("Sense B"),9,1,1,12,3,2),
+                new IedTerminalBox(Component.literal("Pile A"),0,13,6,1,15,10),
+                new IedTerminalBox(Component.literal("Pile B"),15,13,6,16,15,10)};
+            if(type.equals(EmbeddedGeneratorDevices.CONNECTOR))return new IedTerminalBox[]{new IedTerminalBox(Component.literal("Cable"),6,6,6,10,10,10)};
             int n=EmbeddedGeneratorDevices.terminals(type);
             IedTerminalBox[] terminals=new IedTerminalBox[n];
             Direction axis=Direction.fromAxisAndDirection(state.getValue(AXIS),Direction.AxisDirection.POSITIVE);
@@ -61,6 +78,20 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorEl
             player.displayClientMessage(Component.literal(e.report(server)),true);
         }
         return InteractionResult.sidedSuccess(l.isClientSide);
+    }
+    static final class Connector extends GeneratorElectricalBlock {
+        static final net.minecraft.world.level.block.state.properties.DirectionProperty TARGET=BlockStateProperties.FACING;
+        static final net.minecraft.world.level.block.state.properties.IntegerProperty PORT=net.minecraft.world.level.block.state.properties.IntegerProperty.create("port",0,3);
+        Connector(Properties p){super(p,EmbeddedGeneratorDevices.CONNECTOR,false);registerDefaultState(defaultBlockState().setValue(TARGET,Direction.DOWN).setValue(PORT,0));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(TARGET,PORT);}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            var face=c.getClickedFace();var target=c.getClickedPos().relative(face.getOpposite());
+            var state=c.getLevel().getBlockState(target);if(!(state.getBlock() instanceof GeneratorElectricalBlock other)||other.type.equals(EmbeddedGeneratorDevices.CONNECTOR))return null;
+            int best=-1;double distance=Double.POSITIVE_INFINITY;
+            for(int i=0;i<other.terminalCount();i++){var terminal=other.nativeTerminal(state,i);if(terminal==null)continue;
+                var point=terminal.getOrigin().add(target.getX(),target.getY(),target.getZ());double d=point.distanceToSqr(c.getClickLocation());if(d<distance){distance=d;best=i;}}
+            return best<0?null:defaultBlockState().setValue(AXIS,face.getAxis()).setValue(TARGET,face.getOpposite()).setValue(PORT,best);
+        }
     }
     static final class Winding extends GeneratorElectricalBlock {
         static final EnumProperty<Direction.Axis> SERIES_AXIS=EnumProperty.create("series_axis",Direction.Axis.class);

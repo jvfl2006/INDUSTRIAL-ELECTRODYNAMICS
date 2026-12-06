@@ -7,8 +7,16 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class IedCableClientRegistration {
+    @SubscribeEvent public static void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event){
+        event.enqueueWork(()->net.createmod.ponder.foundation.PonderIndex.addPlugin(new GeneratorPonderPlugin()));
+    }
+    @SubscribeEvent public static void models(net.minecraftforge.client.event.ModelEvent.RegisterAdditional event){
+        GeneratorMachineRenderer.registerModels(event);
+    }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){
         event.registerBlockEntityRenderer(GeneratorRegistry.ROTOR_ENTITY.get(),GeneratorRotorRenderer::new);
+        event.registerBlockEntityRenderer(GeneratorRegistry.CLUTCH_ENTITY.get(),GeneratorMachineRenderer.Clutch::new);
+        event.registerBlockEntityRenderer(GeneratorRegistry.ELECTRIC_ENTITY.get(),GeneratorMachineRenderer.Commutator::new);
         event.registerEntityRenderer(IedCableEntities.NATIVE_HANGING.get(),io.github.jvfl2006.industrialelectrodynamics.visual.NativeHangingCableRenderer::new);
     }
 }

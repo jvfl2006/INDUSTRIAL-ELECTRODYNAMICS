@@ -13,7 +13,7 @@ import net.minecraft.core.Direction;
 final class GeneratorRotorRenderer extends SafeBlockEntityRenderer<InductionRotorBlockEntity>{
     GeneratorRotorRenderer(BlockEntityRendererProvider.Context c){}
     @Override protected void renderSafe(InductionRotorBlockEntity be,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
-        var r=be.getBehaviour(RotorBehaviour.TYPE);if(r==null)return;
+        var r=be.getBehaviour(RotorBehaviour.TYPE);if(r==null)return;GeneratorClientAudio.play(r);
         var state=be.getBlockState();var axis=state.getValue(AbstractRotorBlock.AXIS);
         float radians=(r.getAngle()+r.getAngularVelocity()*.3f*partial)*(float)Math.PI/180f;
         CachedBuffers.block(state).light(light).rotateCentered(radians,Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE)).renderInto(pose,buffers.getBuffer(RenderType.cutoutMipped()));

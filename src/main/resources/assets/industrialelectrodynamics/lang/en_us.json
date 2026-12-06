@@ -453,5 +453,7 @@
   "block.industrialelectrodynamics.generator_rheostat": "Generator Rheostat",
   "block.industrialelectrodynamics.generator_carbon_pile_coil": "Carbon Pile Coil",
   "block.industrialelectrodynamics.generator_carbon_pile": "Carbon Pile",
-  "item.industrialelectrodynamics.generator_copper_coil": "Copper Winding Coil"
+  "item.industrialelectrodynamics.generator_copper_coil": "Copper Winding Coil",
+  "block.industrialelectrodynamics.generator_device_connector": "Generator Device Connector",
+  "subtitles.industrialelectrodynamics.generator": "Generator rotating"
 }

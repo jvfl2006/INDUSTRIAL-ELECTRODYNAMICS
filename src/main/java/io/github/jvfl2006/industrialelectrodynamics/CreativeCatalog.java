@@ -39,7 +39,7 @@ public final class CreativeCatalog {
                 family("Modular transformer system", "transformer_supervisor", "linked_primary_coil", "linked_secondary_coil", "module_core_straight", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
                 family("Legacy transformer assembly", "transformer_controller", "module_winding", "module_secondary_winding"),
                 family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
-                family("Modular DC generator", "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil"),
+                family("Modular DC generator", "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector"),
                 family("Machine supports", "module_base", "module_frame"),
                 family("High voltage circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker"),
                 family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector"),

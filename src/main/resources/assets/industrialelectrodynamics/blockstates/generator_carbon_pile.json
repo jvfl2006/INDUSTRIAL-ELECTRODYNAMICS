@@ -1,7 +1,1 @@
-{
-  "variants": {
-    "": {
-      "model": "industrialelectrodynamics:block/generator_carbon_pile"
-    }
-  }
-}
+{"variants":{"":{"model":"industrialelectrodynamics:block/carbon_pile/top"}}}

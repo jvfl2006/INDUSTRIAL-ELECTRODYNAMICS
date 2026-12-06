@@ -18,9 +18,20 @@ final class NativeGeneratorBridge {
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
         for(var d:grid.deviceSpecs()){
-            if(!d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR)&&!d.type().equals(EmbeddedGeneratorDevices.CARBON))continue;
+            if(!d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR)&&!d.type().equals(EmbeddedGeneratorDevices.CARBON)&&!d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT))continue;
             var pos=BlockPos.of(d.position());
             if(!(NativeLoadedWorld.entity(level,pos) instanceof GeneratorElectricalEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))continue;
+            if(d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT)){
+                Float speed=null;boolean conflict=false;
+                for(var dir:List.of(Direction.UP,Direction.DOWN)){
+                    var neighbor=pos.relative(dir);var state=NativeLoadedWorld.state(level,neighbor);
+                    if(state!=null&&state.getBlock() instanceof com.simibubi.create.content.kinetics.base.IRotate r&&r.hasShaftTowards(level,neighbor,state,dir.getOpposite())&&NativeLoadedWorld.entity(level,neighbor) instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity kinetic){
+                        float next=kinetic.getSpeed();if(speed!=null&&Math.abs(speed-next)>.001f)conflict=true;speed=next;
+                    }
+                }
+                if(!conflict&&speed!=null&&Float.isFinite(speed)&&speed!=0){double arm=grid.livePanel(d.id()).getDouble("arm");grid.generatorArm(d.id(),Math.max(0,Math.min(1,arm+speed/1200.0)));}
+                continue;
+            }
             if(d.type().equals(EmbeddedGeneratorDevices.CARBON)){
                 int count=0;for(int j=1;j<=5;j++){var state=NativeLoadedWorld.state(level,pos.above(j));if(state==null||!state.is(GeneratorRegistry.CARBON_STACK.get()))break;count++;}
                 grid.generatorStack(d.id(),count*20.0);continue;

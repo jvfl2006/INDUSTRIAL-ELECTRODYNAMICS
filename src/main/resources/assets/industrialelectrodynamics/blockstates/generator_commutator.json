@@ -1,16 +1,14 @@
 {
   "variants": {
-    "axis=y": {
-      "model": "industrialelectrodynamics:block/generator_commutator"
-    },
     "axis=x": {
-      "model": "industrialelectrodynamics:block/generator_commutator",
-      "x": 90,
+      "model": "industrialelectrodynamics:block/generator/commutator_base_horizontal",
       "y": 90
     },
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/generator/commutator_base_horizontal"
+    },
     "axis=z": {
-      "model": "industrialelectrodynamics:block/generator_commutator",
-      "x": 90
+      "model": "industrialelectrodynamics:block/generator/commutator_base_horizontal"
     }
   }
 }

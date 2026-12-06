@@ -16,5 +16,14 @@
         "stream": false
       }
     ]
+  },
+  "generator": {
+    "subtitle": "subtitles.industrialelectrodynamics.generator",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:generator",
+        "stream": false
+      }
+    ]
   }
 }

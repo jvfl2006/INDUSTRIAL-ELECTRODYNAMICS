@@ -4,6 +4,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraftforge.registries.*;
 final class ElectricalSounds {
  static final DeferredRegister<SoundEvent> EVENTS=DeferredRegister.create(ForgeRegistries.SOUND_EVENTS,IndustrialElectrodynamics.MOD_ID);
- static final RegistryObject<SoundEvent> ARC=register("arc_crackle"), HUM=register("tesla_hum");
+ static final RegistryObject<SoundEvent> ARC=register("arc_crackle"), HUM=register("tesla_hum"), GENERATOR=register("generator");
  private static RegistryObject<SoundEvent> register(String id){return EVENTS.register(id,()->SoundEvent.createVariableRangeEvent(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,id)));}
 }

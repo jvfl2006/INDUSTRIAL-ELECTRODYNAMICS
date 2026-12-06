@@ -1,16 +1,14 @@
 {
   "variants": {
-    "axis=y": {
-      "model": "industrialelectrodynamics:block/generator_carbon_pile_coil"
-    },
     "axis=x": {
-      "model": "industrialelectrodynamics:block/generator_carbon_pile_coil",
-      "x": 90,
+      "model": "industrialelectrodynamics:block/carbon_pile/coil",
       "y": 90
     },
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/carbon_pile/coil"
+    },
     "axis=z": {
-      "model": "industrialelectrodynamics:block/generator_carbon_pile_coil",
-      "x": 90
+      "model": "industrialelectrodynamics:block/carbon_pile/coil"
     }
   }
 }

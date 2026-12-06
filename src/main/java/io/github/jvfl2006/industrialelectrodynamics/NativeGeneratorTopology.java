@@ -30,6 +30,14 @@ final class NativeGeneratorTopology {
         for(var port:ports){var f=port.face();var q=byFace.get(new Face(BlockPos.of(f.position()).relative(f.direction()).asLong(),f.direction().getOpposite()));
             if(q!=null&&f.position()<q.face().position())result.add(new NativeEarthTopology.Contact(port.terminal(),q.terminal()));
         }
+        var byPosition=new HashMap<Long,EmbeddedPermanentGrid.Device>();
+        for(var d:devices)if(!d.type().equals(NativeCableJunction.TYPE))byPosition.put(d.position(),d);
+        for(var d:devices)if(d.type().equals(EmbeddedGeneratorDevices.CONNECTOR)){
+            var n=d.state().getCompound("IEDGenerator");if(!n.contains("target",4))continue;
+            var target=byPosition.get(n.getLong("target"));int port=n.getInt("port");
+            if(target!=null&&EmbeddedGeneratorDevices.supports(target.type())&&!target.type().equals(EmbeddedGeneratorDevices.CONNECTOR)&&!target.type().equals(EmbeddedGeneratorDevices.HOUSING)&&port>=0&&port<EmbeddedGeneratorDevices.terminals(target.type()))
+                result.add(new NativeEarthTopology.Contact(new EmbeddedPermanentGrid.Terminal(d.id(),1),new EmbeddedPermanentGrid.Terminal(target.id(),port)));
+        }
         return List.copyOf(result);
     }
 }
