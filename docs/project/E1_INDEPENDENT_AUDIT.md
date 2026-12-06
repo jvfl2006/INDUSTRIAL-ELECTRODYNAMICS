@@ -22,3 +22,6 @@ Audit 47605250063 passed compile, all regression tests and EJML packaging. Stati
 - src/main/resources/assets/industrialelectrodynamics/textures/special/copper_wire.png: upstream blob b52bf1e25b05e98322ac25669cb0a15524ead920
 - src/main/resources/assets/industrialelectrodynamics/textures/special/insulated_wire.png: upstream blob 5dc15962bfc32e6f0bcb9cf613b8b509bfc57aa1
 - src/main/resources/assets/industrialelectrodynamics/textures/special/iron_wire.png: upstream blob 9203d89da8feed005cd67a66a5889673cff31f53
+
+## E1 development runtime correction
+Audit 47605505179 passed compile and regression, packaged EJML, booted Forge with PG absent and passed the previous footprint linkage point. Native authority quarantined on missing org/ejml/data/DMatrixD1 in development runtime. ForgeGradle 6 documentation https://docs.minecraftforge.net/en/fg-6.x/dependencies/ requires minecraftLibrary for non-Minecraft dependencies to be visible in dev launches. Retain JarJar exact pin and Maven Central; replace runtimeOnly with minecraftLibrary. Electrical API and diagnostic command dispatch were also moved to a neutral native facade with optional legacy adapter in preceding commit. Both changes pending CI. Packaged production runtime remains a separate acceptance gate.

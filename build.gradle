@@ -62,7 +62,8 @@ dependencies {
         compileOnly fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
         testImplementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
         ['ejml-core', 'ejml-ddense', 'ejml-dsparse', 'ejml-simple'].each { module ->
-            runtimeOnly "org.ejml:${module}:0.44.0"
+            // Forge dev launch must recognize non-mod libraries, not just Gradle runtime.
+            minecraftLibrary "org.ejml:${module}:0.44.0"
             jarJar(group: 'org.ejml', name: module, version: '[0.44.0,0.44.1)') {
                 jarJar.pin(it, '0.44.0')
             }
