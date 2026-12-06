@@ -137,6 +137,24 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void nativeOpenPlacementRollsBackAndCanBeContinuedIntoCompleteCircuit(){
+        var a=A.getCenter();var b=B.getCenter();var mid=a.lerp(b,.5);var open=NativeCableJunction.device(id(80),mid);
+        var endpoint=NativeCableJunction.endpoint(open);var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+        var stub=NativeCableInstallation.routed(id(81),new CableSavedState.Endpoint(A,0),endpoint,List.of(a,mid),material,0x413c31);
+        var continuation=NativeCableInstallation.routed(id(82),endpoint,new CableSavedState.Endpoint(B,0),List.of(mid,b),material,0x413c31);
+        try(var data=fixture()){
+            var owner=new NativeCableViewOwner(data);
+            assertFalse(owner.installOpen(stub,open,()->false));assertTrue(data.grid().deviceSpec(open.id()).isEmpty());assertTrue(data.grid().cableSpec(stub.id()).isEmpty());
+            assertTrue(owner.installOpen(stub,open,()->true));var first=owner.attach(stub);
+            data.tick(1,32);assertEquals(0,owner.current(first).orElseThrow(),1e-7);
+            owner.install(continuation);var second=owner.attach(continuation);
+            data.tick(2,32);assertTrue(Math.abs(owner.current(first).orElseThrow())>0);
+            assertEquals(owner.current(first).orElseThrow(),owner.current(second).orElseThrow(),1e-7);
+            try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                assertFalse(restored.quarantined(),restored.error());assertEquals(2,restored.grid().incidentCables(open.id()).size());
+            }
+        }
+    }
     @Test void lateLegacyOpenStubCannotDuplicateOrReconnectRetiredIdentity(){
         try(var data=fixture();var authority=new NativeAuthoritySavedData()){
             var complete=install(10,CableProfile.IED_COPPER_16_INSULATED);
