@@ -329,6 +329,46 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==3){
                 require(grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==0,"fresh replacement topology invalid");
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                var spool=LabRegistry.GRID_ITEMS.get(material.profile().id).get();
+                var actor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000c01"),"IED_Cable_CI"));
+                actor.getInventory().clearContent();actor.getAbilities().mayBuild=true;
+                actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(spool,64));
+                var stack=actor.getMainHandItem();var sourceState=level.getBlockState(a);
+                var start=((IedTerminalProvider)sourceState.getBlock()).nativeTerminal(sourceState,0).getOrigin().add(a.getX(),a.getY(),a.getZ());
+                actor.setPos(start.x,start.y,start.z+1);
+                var context=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(start,net.minecraft.core.Direction.UP,a,false));
+                require(spool.onItemUseFirst(stack,context).consumesAction(),"open stub origin selection");
+                var support=a.offset(0,-1,2);require(level.isEmptyBlock(support),"open route fixture support occupied");
+                require(level.setBlock(support,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),3),"open route fixture support placement");
+                var hit=support.getCenter().add(0,.5,0);
+                actor.setPos(hit.x,hit.y,hit.z+1);actor.setShiftKeyDown(true);
+                var click=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(hit,net.minecraft.core.Direction.UP,support,false));
+                require(spool.onItemUseFirst(stack,click).consumesAction(),"open route shift waypoint placement");actor.setShiftKeyDown(false);
+                require(grid.status().cables()==1&&stack.getTagElement(NativeCablePlacement.KEY)==null,"open placement did not commit");
+                var stubId=grid.physicalCableIds().get(0);var stub=grid.cableView(stubId).orElseThrow();
+                var endpoint=stub.installation().b();require(endpoint.junction()!=null&&grid.incidentCables(endpoint.junction()).size()==1,"open route endpoint invalid");
+                require(NativeCablePlacement.useJunction(level,actor,stack,endpoint).consumesAction(),"continue open endpoint");
+                var loadState=level.getBlockState(b);var end=((IedTerminalProvider)loadState.getBlock()).nativeTerminal(loadState,0).getOrigin().add(b.getX(),b.getY(),b.getZ());
+                actor.setPos(end.x,end.y,end.z+1);
+                var finish=new net.minecraft.world.item.context.UseOnContext(actor,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(end,net.minecraft.core.Direction.UP,b,false));
+                require(spool.onItemUseFirst(stack,finish).consumesAction(),"complete continued routed cable");
+                require(grid.status().cables()==2&&grid.incidentCables(endpoint.junction()).size()==2,"continued route topology invalid");
+                int consumed=grid.physicalCableIds().stream().mapToInt(id->grid.cableView(id).orElseThrow().installation().count()).sum();
+                require(actor.getInventory().countItem(spool)==64-consumed,"continued route material conservation");
+                actor.getInventory().clearContent();level.removeBlock(support,false);
+                LogUtils.getLogger().info("IED_NATIVE_OPEN_CONTINUATION_PASS: survival spool open placement and continuation to terminal");
+                phase=29;return;
+            }
+            if(phase==29){
+                var ids=grid.physicalCableIds();
+                for(var id:ids)if(!(level.getEntity(id) instanceof NativeHangingCableEntity entity)||!entity.attached())return;
+                for(var id:ids)level.getEntity(id).discard();
+                require(grid.status().devices()==2&&grid.status().cables()==0,"open continuation cleanup");
+                phase=30;return;
+            }
+            if(phase==30){
+                require(grid.status().devices()==2&&grid.status().residentViews()==2&&grid.status().cables()==0,"fresh replacement topology invalid");
                 require(!grid.deviceAt(b.asLong()).orElseThrow().equals(oldLoad),"replacement reused device identity");
                 // Exercise an actual distant, cross-chunk multiblock. Radius-zero
                 // tickets keep only the designated full chunk resident, rather than
