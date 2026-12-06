@@ -87,6 +87,13 @@ public final class EmbeddedWorldBridge {
         if(!(view instanceof EmbeddedWorldGraphView source))throw new IllegalStateException("native saved graph unavailable");
         var parts=new ArrayList<EmbeddedWorldSnapshot.Part>();
         for(var p:source.ied$worldBridgeParts())parts.add(part(p));
+        var ids=new HashSet<UUID>();for(var p:parts)ids.add(p.id());
+        for(var entity:IndustrialCableRuntime.residentLegacyCables(level)){
+            if(entity.isRemoved()||ids.contains(entity.getUUID()))continue;
+            var stub=LegacyCableInstallationCapture.stub(entity);
+            if(stub==null||stub.installation()==null)throw new IllegalStateException("unrepresented resident legacy cable "+entity.getUUID());
+            parts.add(stub);ids.add(stub.id());
+        }
         // Stable ordering for the diagnostic, independent of hash iteration of PG parts.
         parts.sort(Comparator.comparing(p->p.id()==null?"":p.id().toString()));
         return List.copyOf(parts);
