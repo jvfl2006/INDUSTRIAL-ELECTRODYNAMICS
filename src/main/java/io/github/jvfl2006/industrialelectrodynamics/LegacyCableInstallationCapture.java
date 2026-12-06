@@ -24,7 +24,7 @@ public final class LegacyCableInstallationCapture {
      * missing ends become distinct, stable open native nodes, never ground. */
     static EmbeddedWorldSnapshot.Endpoint openEnd(java.util.UUID cable,int side,net.minecraft.world.phys.Vec3 point){
         if(side<0||side>1)throw new IllegalArgumentException("open end side");
-        var id=java.util.UUID.nameUUIDFromBytes(("IED:PG:open:"+cable+":"+side).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var id=EmbeddedWorldSnapshot.openEndId(cable,side);
         return new EmbeddedWorldSnapshot.Endpoint(net.minecraft.core.BlockPos.containing(point).asLong(),0,id,point);
     }
     static EmbeddedWorldSnapshot.Part stub(org.patryk3211.powergrid.electricity.wire.BaseWireEntity entity){
