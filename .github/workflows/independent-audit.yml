@@ -30,6 +30,10 @@ jobs:
         run: |
           set -o pipefail
           python3 tools/verify_independent_jar.py --inventory build/libs/*-independence-audit-all.jar | tee independent-inventory.log
+      - name: Map transitive legacy linkage
+        run: |
+          set -o pipefail
+          python3 tools/audit_legacy_linkage.py build/libs/*-independence-audit-all.jar --json independent-linkage.json | tee independent-linkage.log
       - name: Prepare disposable world
         run: |
           mkdir -p run
@@ -76,6 +80,7 @@ jobs:
           name: e1-audit-diagnostics-only
           path: |
             independent-*.log
+            independent-linkage.json
             build/test-results/test/
             run/logs/
             run/crash-reports/
