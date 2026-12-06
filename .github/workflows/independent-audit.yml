@@ -1,0 +1,80 @@
+name: E1 standalone runtime audit (not a release)
+on:
+  push:
+    branches: [build-130-independent-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Generate original audio
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Build audit variant, run regression tests, package numerical dependencies
+        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true clean test jarJar verifyStandaloneRuntime
+      - name: Inventory independent JAR blockers (diagnostic only)
+        run: |
+          set -o pipefail
+          python3 tools/verify_independent_jar.py --inventory build/libs/*-independence-audit-all.jar | tee independent-inventory.log
+      - name: Prepare disposable world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_authority_fresh_world
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25570
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          spawn-npcs=false
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Boot Forge without Power Grid and exercise native families
+        env:
+          IED_AUTHORITY_SMOKE: '3'
+          IED_REQUIRE_NO_PG: '1'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace -PiedStandaloneAudit=true runServer 2>&1 | tee independent-server.log
+          grep -F 'IED_NO_PG_RUNTIME_PASS:' independent-server.log
+          for marker in IED_NATIVE_D_METER_CONTACT_PASS IED_NATIVE_D_ARC_PASS IED_NATIVE_D_RF_PASS IED_NATIVE_D_AC_CLAMP_PASS IED_NATIVE_FRESH_PASS; do grep -F "$marker:" independent-server.log; done
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' independent-server.log
+      - name: Restart the same disposable world without Power Grid
+        env:
+          IED_AUTHORITY_SMOKE: '4'
+          IED_REQUIRE_NO_PG: '1'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace -PiedStandaloneAudit=true runServer 2>&1 | tee independent-restart.log
+          grep -F 'IED_NO_PG_RUNTIME_PASS:' independent-restart.log
+          grep -F 'IED_NATIVE_FRESH_RESTART_PASS:' independent-restart.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' independent-restart.log
+      - name: Strict release prerequisite (must have zero blockers)
+        if: always()
+        run: python3 tools/verify_independent_jar.py build/libs/*-independence-audit-all.jar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e1-audit-diagnostics-only
+          path: |
+            independent-*.log
+            build/test-results/test/
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: warn

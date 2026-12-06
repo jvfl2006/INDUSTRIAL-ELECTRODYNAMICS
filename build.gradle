@@ -3,7 +3,10 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 group = 'io.github.jvfl2006.industrialelectrodynamics'
-version = mod_version
+// E1 audit: keep the verified D build unchanged unless explicitly requested.
+def standaloneAudit = providers.gradleProperty('iedStandaloneAudit').map { it.toBoolean() }.orElse(false).get()
+if (standaloneAudit) jarJar.enable()
+version = standaloneAudit ? "${mod_version}-independence-audit" : mod_version
 base { archivesName = 'industrial-electrodynamics' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
@@ -50,7 +53,19 @@ dependencies {
     implementation fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}")
     implementation 'io.github.llamalad7:mixinextras-forge:0.4.1'
     implementation fg.deobf('maven.modrinth:lhGA9TYQ:1MKTLiiG')
-    implementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
+    if (standaloneAudit) {
+        // Transitional compile/test oracle only. It must not enter runServer or the JAR.
+        compileOnly fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
+        testImplementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
+        ['ejml-core', 'ejml-ddense', 'ejml-dsparse', 'ejml-simple'].each { module ->
+            runtimeOnly "org.ejml:${module}:0.44.0"
+            jarJar(group: 'org.ejml', name: module, version: '[0.44.0,0.44.1)') {
+                jarJar.pin(it, '0.44.0')
+            }
+        }
+    } else {
+        implementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
+    }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
     // Exact EJML version used by the isolated engine and bundled by mandatory Power Grid 0.6.2.
     // Do not bundle a competing EJML copy while PG is mandatory. Own library packaging
@@ -72,8 +87,25 @@ tasks.named('test', Test) {
     testLogging { events 'failed'; exceptionFormat 'full'; showCauses = true; showStackTraces = true }
 }
 tasks.named('processResources') {
-    inputs.property 'mod_version', mod_version
-    filesMatching('META-INF/mods.toml') { expand(mod_version: mod_version) }
+    inputs.property 'mod_version', project.version.toString()
+    inputs.property 'standaloneAudit', standaloneAudit
+    filesMatching('META-INF/mods.toml') { expand(mod_version: project.version.toString()) }
+    // Only the disposable audit output is changed. Source resources remain the D baseline.
+    doLast {
+        if (standaloneAudit) {
+            def metadata = new File(destinationDir, 'META-INF/mods.toml')
+            def legacy = '[[dependencies.industrialelectrodynamics]]\nmodId="powergrid"\nmandatory=true\nversionRange="[0.6.2,0.6.3)"\nordering="AFTER"\nside="BOTH"'
+            def original = metadata.getText('UTF-8')
+            if (!original.contains(legacy)) throw new GradleException('Unexpected Power Grid dependency declaration')
+            metadata.setText(original.replace(legacy, ''), 'UTF-8')
+            // All current mixins are legacy PG hooks. Native fixtures do not need them.
+            def mixins = new File(destinationDir, 'industrialelectrodynamics.mixins.json')
+            def config = new groovy.json.JsonSlurper().parse(mixins)
+            config.mixins = []
+            config.client = []
+            mixins.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
+        }
+    }
 }
 tasks.named('jar', Jar) {
     from('solver-lab/LICENSE') { into 'META-INF/licenses/PowerGrid' }
@@ -82,6 +114,23 @@ tasks.named('jar', Jar) {
     from('solver-lab/NETWORK_129_8.md') { into 'META-INF/licenses/PowerGrid' }
     manifest { attributes('Implementation-Title': 'Industrial Electrodynamics', 'Implementation-Version': project.version, 'MixinConfigs': 'industrialelectrodynamics.mixins.json') }
     finalizedBy 'reobfJar'
+}
+
+// Fail before launching a purportedly independent development runtime if the oracle leaks in.
+tasks.register('verifyStandaloneRuntime') {
+    doLast {
+        if (!standaloneAudit) throw new GradleException('Use -PiedStandaloneAudit=true')
+        def leaking = configurations.runtimeClasspath.files.findAll { file ->
+            if (!file.name.endsWith('.jar')) return false
+            def zip = new java.util.zip.ZipFile(file)
+            try { return zip.getEntry('org/patryk3211/powergrid/electricity/base/ElectricBehaviour.class') != null }
+            finally { zip.close() }
+        }
+        if (!leaking.empty) throw new GradleException("Power Grid leaked into runtime: ${leaking}")
+    }
+}
+if (standaloneAudit) tasks.matching { it.name in ['runServer', 'runClient'] }.configureEach {
+    dependsOn 'verifyStandaloneRuntime'
 }
 
 apply from: 'gradle/atelier.gradle'

@@ -37,6 +37,10 @@ public final class NativeFreshAuthorityFixture {
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.fresh(level)||NativePreviewPolicy.clientSmoke(level)||phase==9)return;
         try{
             require(++age<3000,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
+            if ("1".equals(System.getenv("IED_REQUIRE_NO_PG"))) {
+                require(!net.minecraftforge.fml.ModList.get().isLoaded("powergrid"), "Power Grid is loaded in independent fixture");
+                if(age==1)LogUtils.getLogger().info("IED_NO_PG_RUNTIME_PASS: Power Grid absent from Forge mod list");
+            }
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"fresh native owner missing or quarantined: "+(owner==null?"absent":owner.failure()));
             var grid=owner.grid();
