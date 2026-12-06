@@ -1,0 +1,41 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class NativeEquipmentConstructionTest {
+    @Test void allModelVariantsConstructAndDetach(){
+        for(var kind:PhaseKind.values()){
+            var b=EmbeddedCircuitAccess.isolated(kind.count);var m=new EmbeddedPhaseModel(kind);m.buildCircuit(b);
+            attachDetach(b);
+        }
+        for(var kind:ConverterKind.values()){
+            var b=EmbeddedCircuitAccess.isolated(kind.terminals());var m=new EmbeddedConverterModel(kind);m.buildCircuit(b);
+            attachDetach(b);
+        }
+        for(var kind:ProtectionKind.values()){
+            var b=EmbeddedCircuitAccess.isolated(kind.terminals());var m=new EmbeddedProtectionModel(kind);m.buildCircuit(b);
+            attachDetach(b);
+        }
+        for(var kind:GridKind.values()){
+            var cfg=new CompoundTag();cfg.putDouble("heat",20);cfg.putDouble("fuseHeat",0);cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",kind.rating);
+            var d=EmbeddedPersistentGridDevice.create("grid:"+kind.name(),tag("IEDGrid",cfg));
+            var n=new ElectricalNetwork(true);var nodes=new IElectricNode[kind.terminals];
+            for(int i=0;i<nodes.length;i++){nodes[i]=new FloatingNode();n.addNode(nodes[i]);}
+            d.bind(n,nodes);d.unbind();assertEquals(nodes.length,n.size(),kind.name());n.cleanup();
+        }
+    }
+    private static void attachDetach(EmbeddedCircuitAccess b){
+        var n=new ElectricalNetwork(true);for(var t:b.terminals())n.addNode(t);
+        b.attach(n);assertTrue(!b.wires().isEmpty()||!b.internal().isEmpty());
+        b.detach();assertEquals(b.terminals().size(),n.size());
+        for(var w:b.wires())assertNull(w.getNetwork());
+        for(var i:b.internal())assertNull(i.getNetwork());
+        assertThrows(IllegalStateException.class,()->b.attach(n));n.cleanup();
+    }
+}

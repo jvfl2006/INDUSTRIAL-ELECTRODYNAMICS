@@ -107,3 +107,7 @@ The old wire definitions move into test resources for original assertions; upstr
 - mixin/PersistentWorldNetworksMixin.java
 - mixin/SolverVoltageHistoryMixin.java
 - visual/IedHangingCableRenderer.java
+
+## Test migration
+The pinned baseline ce007afabfc93c502bd5453709d7ff8c7b80223a retains every original regression and direct Power Grid comparison. The independent CI runs that complete historical suite in a separate job; it never adds Power Grid to the candidate classpath.
+Four obsolete or comparison-only test files leave the candidate source set: EmbeddedEquipmentParityTest, EmbeddedLiveMnaTest, PersistentTwoTerminalCircuitTest, DM300ProbeCircuitAuditTest. Native construction assertions are retained as NativeEquipmentConstructionTest, and DM300 probe coverage already has EmbeddedDM300ProbeCircuitAuditTest. Native cable geometry and renderer tests remain, while exact upstream comparison is kept on the pinned baseline. Other circuit tests were ported without changing their electrical assertions; compilation and numerical test outcomes are pending.

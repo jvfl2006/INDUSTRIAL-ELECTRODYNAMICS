@@ -91,3 +91,27 @@ jobs:
             run/logs/
             run/crash-reports/
           if-no-files-found: warn
+
+  historical-reference:
+    name: Historical comparison suite (pinned, isolated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ce007afabfc93c502bd5453709d7ff8c7b80223a
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Preserve the original 397-test reference suite
+        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true clean test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-reference-test-results
+          path: build/test-results/test/
+          if-no-files-found: warn
