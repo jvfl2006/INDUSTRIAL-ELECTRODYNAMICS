@@ -20,6 +20,28 @@ public final class LegacyCableInstallationCapture {
         }
         return null;
     }
+    /** A real incomplete routed entity has no legacy transmission part. Its
+     * missing ends become distinct, stable open native nodes, never ground. */
+    static EmbeddedWorldSnapshot.Endpoint openEnd(java.util.UUID cable,int side,net.minecraft.world.phys.Vec3 point){
+        if(side<0||side>1)throw new IllegalArgumentException("open end side");
+        var id=java.util.UUID.nameUUIDFromBytes(("IED:PG:open:"+cable+":"+side).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new EmbeddedWorldSnapshot.Endpoint(net.minecraft.core.BlockPos.containing(point).asLong(),0,id,point);
+    }
+    static EmbeddedWorldSnapshot.Part stub(org.patryk3211.powergrid.electricity.wire.BaseWireEntity entity){
+        if(!(entity instanceof BlockWireEntity wire)||wire.getWire()!=null||
+            (wire.getEndpoint1()!=null&&wire.getEndpoint2()!=null))return null;
+        var visual=LegacyRoutedGeometry.capture(wire);
+        if(visual==null||IndustrialCableRuntime.captureProfile(wire)==null||!((Object)wire instanceof CableThermalView view))return null;
+        var heat=view.ied$captureThermal();if(heat==null||heat.conductorFailed())return null;
+        if(heat.insulationFailed())visual=visual.exposed();
+        var a=wire.getEndpoint1()==null?openEnd(wire.getUUID(),0,visual.a()):endpoint(wire.getEndpoint1());
+        var b=wire.getEndpoint2()==null?openEnd(wire.getUUID(),1,visual.b()):endpoint(wire.getEndpoint2());
+        if(a==null||b==null)return null;
+        var install=new CableSavedState(a.installation(),b.installation(),BuiltInRegistries.ITEM.getKey(wire.getItem()),
+            wire.getWireCount(),wire.getColor(),wire.getTemperature(),heat.overheatTicks(),heat.insulationFailed(),false,wire.blockPosition(),visual.a(),visual.b());
+        var part=new EmbeddedWorldSnapshot.Part(wire.getUUID(),a,b,heat.resistance(),true,heat,visual);
+        return EmbeddedWorldSnapshot.withInstallation(part,install.write());
+    }
     public static net.minecraft.nbt.CompoundTag capture(TransmissionLinePart part){
         if(!(part.owner instanceof WireEntity h)||IndustrialCableRuntime.captureProfile(h)==null||
             !(h instanceof CableThermalView view))return null;
