@@ -3,10 +3,10 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.PowerDiode;
 import io.github.jvfl2006.industrialelectrodynamics.physics.RectifierReference;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.sim.ElectricWire;
-import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
-import org.patryk3211.powergrid.electricity.sim.node.FloatingNode;
-import org.patryk3211.powergrid.electricity.sim.node.VoltageSourceCoupling;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricWire;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.FloatingNode;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.VoltageSourceCoupling;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises Power Grid's actual Java MNA rather than a second hand-written solver. */
@@ -17,7 +17,7 @@ class RectifierCircuitTest {
         final FloatingNode neutral=node(),pos=node(),neg=node();
         final FloatingNode[] ac;
         final VoltageSourceCoupling[] sources;
-        final java.util.List<PowerDiodeWire> diodes;
+        final java.util.List<EmbeddedPowerDiodeWire> diodes;
         final ElectricWire load;
         Rig(int phases){
             ac=new FloatingNode[phases];sources=new VoltageSourceCoupling[phases];
@@ -26,7 +26,7 @@ class RectifierCircuitTest {
                 sources[j]=new VoltageSourceCoupling(ac[j],neutral,0,0);
                 net.addNode(sources[j]);
             }
-            diodes=RectifierCircuit.bridge(RectifierCircuit.INDUSTRIAL_DIODE,pos,neg,ac);
+            diodes=EmbeddedRectifierCircuit.bridge(EmbeddedRectifierCircuit.INDUSTRIAL_DIODE,pos,neg,ac);
             for(var d:diodes)net.addWire(d);
             load=new ElectricWire(100,pos,neg);net.addWire(load);
             net.warmUp(-1);

@@ -3,9 +3,9 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.Kind;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion.State;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
-import org.patryk3211.powergrid.electricity.sim.ElectricWire;
-import org.patryk3211.powergrid.electricity.sim.node.FloatingNode;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricWire;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.FloatingNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InductorShutdownTest {
@@ -16,9 +16,9 @@ class InductorShutdownTest {
         var n=new ElectricalNetwork(true);
         var a=node(n);var neutral=node(n);var mid=node(n);
         n.addWire(new ElectricWire(1,neutral,null));
-        var port=new InverterPortWire(a,neutral);n.addWire(port);
+        var port=new EmbeddedInverterPortWire(a,neutral);n.addWire(port);
         n.addWire(new ElectricWire(100,a,mid));
-        var l=new TrapezoidalReactiveWire(Kind.INDUCTOR,.1,.01,State.ZERO,mid,neutral,true);
+        var l=new EmbeddedTrapezoidalReactiveWire(Kind.INDUCTOR,.1,.01,State.ZERO,mid,neutral,true);
         n.addWire(l);
         n.warmUp(-1);
         port.configure(127,.05,160);

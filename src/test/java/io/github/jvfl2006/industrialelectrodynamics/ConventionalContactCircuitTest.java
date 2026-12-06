@@ -1,8 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.*;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.sim.*;
-import org.patryk3211.powergrid.electricity.sim.node.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import static org.junit.jupiter.api.Assertions.*;
 class ConventionalContactCircuitTest {
  @Test void referenceClosesPassiveLoad(){

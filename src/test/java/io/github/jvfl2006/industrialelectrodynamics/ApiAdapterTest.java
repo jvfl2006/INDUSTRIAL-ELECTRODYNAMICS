@@ -1,35 +1,28 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import java.util.ArrayList;
-import net.minecraft.core.BlockPos;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.base.IElectricEntity.CircuitBuilder;
-import org.patryk3211.powergrid.electricity.sim.AbstractElectricWire;
-import org.patryk3211.powergrid.electricity.sim.ElectricWire;
-import org.patryk3211.powergrid.electricity.sim.node.INode;
-import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ApiAdapterTest {
-    @Test void forwardsOriginalNodesComponentsAndFloatResistance(){
-        var external=new ArrayList<OwnedFloatingNode>();
-        var internal=new ArrayList<INode>();
-        var wires=new ArrayList<AbstractElectricWire>();
-        var nativeBuilder=new CircuitBuilder(BlockPos.ZERO,external,internal,wires);
-        var api=new PowerGridCircuitAccess(nativeBuilder);
+    @Test void nativeBuilderPreservesNodesComponentsAndFloatResistance(){
+        var api=EmbeddedCircuitAccess.isolated(4);
         api.setTerminalCount(4);
-        assertEquals(4,external.size());
         var a=api.terminalNode(0);var b=api.terminalNode(1);
-        assertSame(external.get(0),a);assertSame(external.get(1),b);
-        var n=api.addInternalNode();assertSame(n,internal.get(0));
-        var wire=new ElectricWire(.125f,a,n);api.addWire(wire);assertSame(wire,wires.get(0));
+        assertSame(api.terminals().get(0),a);assertSame(api.terminals().get(1),b);
+        var n=api.addInternalNode();assertSame(n,api.internal().get(0));
+        var wire=new ElectricWire(.125f,a,n);api.addWire(wire);assertSame(wire,api.wires().get(0));
         api.connect(.375f,n,b);
-        assertEquals(.375,assertInstanceOf(ElectricWire.class,wires.get(1)).getResistance(),0);
+        assertEquals(.375,assertInstanceOf(ElectricWire.class,api.wires().get(1)).getResistance(),0);
         api.couple(2f,.001f,a,b,api.terminalNode(2),api.terminalNode(3));
-        assertEquals(2,internal.size());
-        nativeBuilder.rebuildExternal(false);api.setTerminalCount(4);
-        assertSame(a,api.terminalNode(0));
+        assertEquals(2,api.internal().size());
+        api.setTerminalCount(4);assertSame(a,api.terminalNode(0));
+        assertThrows(IllegalArgumentException.class,()->api.setTerminalCount(3));
+        var network=new ElectricalNetwork(true);
+        try{for(var t:api.terminals())network.addNode(t);api.attach(network);api.detach();
+            assertEquals(4,network.size());assertNull(wire.getNetwork());
+        }finally{network.cleanup();}
     }
     @Test void dm300PublicationDoesNotRecomputeOrInventValue(){
         var out=new CompoundTag();out.putString("mode","ACV");out.putString("status","LIVE");

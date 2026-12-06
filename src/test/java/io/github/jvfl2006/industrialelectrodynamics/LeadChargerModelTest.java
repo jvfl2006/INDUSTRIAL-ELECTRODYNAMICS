@@ -34,13 +34,10 @@ class LeadChargerModelTest {
         assertEquals("REVERSED INPUT",m.panelData().getString("fault"));
         assertFalse(m.panelData().getBoolean("enabled"));
     }
-    @Test void nativeAndLegacyCatalogueRecognizeFourTerminalCharger(){
+    @Test void nativeCatalogueRecognizesFourTerminalCharger(){
         var m=new LeadChargerModel();m.configure(settings());var t=new CompoundTag();m.writeState(t);
-        assertEquals(4,PersistentGridDevice.terminals("lead_charger"));
         assertEquals(4,EmbeddedPersistentGridDevice.terminals("lead_charger"));
         var nativeModel=EmbeddedPersistentGridDevice.create("lead_charger",t);
         assertEquals(t,nativeModel.snapshot());
-        var legacy=PersistentGridDevice.create("lead_charger",t);
-        assertEquals(t,legacy.snapshot());
     }
 }

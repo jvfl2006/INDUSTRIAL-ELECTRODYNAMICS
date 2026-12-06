@@ -4,10 +4,10 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ContactPhysics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ExposureProfile;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.sim.ElectricWire;
-import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
-import org.patryk3211.powergrid.electricity.sim.node.FloatingNode;
-import org.patryk3211.powergrid.electricity.sim.node.VoltageSourceCoupling;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricWire;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.FloatingNode;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.VoltageSourceCoupling;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Solver-level integration: real PG MNA, IED cable and contact parameters.

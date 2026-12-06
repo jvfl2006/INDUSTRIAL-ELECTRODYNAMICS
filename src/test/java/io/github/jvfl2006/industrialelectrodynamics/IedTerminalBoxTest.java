@@ -4,33 +4,26 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.base.TerminalBoundingBox;
 import static org.junit.jupiter.api.Assertions.*;
 
 class IedTerminalBoxTest {
-    private static void parity(IedTerminalBox own,TerminalBoundingBox old){
-        assertEquals(old.getOrigin(),own.getOrigin());
-        assertEquals(old.getOutline(),own.getOutline());
-        assertEquals(old.getShape().bounds(),own.getShape().bounds());
-        assertEquals(old.getColor(),own.getColor());
-        assertEquals(old.getName(),own.getName());
-        var a=old.getOutline();
-        for(var p:new Vec3[]{old.getOrigin(),new Vec3(a.minX,a.minY,a.minZ),
-            new Vec3(a.maxX,a.maxY,a.maxZ),new Vec3(-2,-2,-2)})
-            assertEquals(old.check(p),own.check(p));
-    }
-    @Test void terminalGeometryMatchesPinnedBackend(){
+    @Test void nativeGeometryRotatesAndOffsetsWithoutMutatingOriginal(){
         var label=Component.literal("A / LINE");
         var own=new IedTerminalBox(label,2.5,3,0,6.5,7,2).withColor(0xc96c4e).withOrigin(4,5,1);
-        var old=new TerminalBoundingBox(label,2.5,3,0,6.5,7,2).withColor(0xc96c4e).withOrigin(4,5,1);
-        parity(own,old);
+        assertEquals(new Vec3(.25,.3125,.0625),own.getOrigin());
+        assertTrue(own.check(own.getOrigin()));
+        assertFalse(own.check(new Vec3(-2,-2,-2)));
         for(var axis:Direction.Axis.values())for(int angle:new int[]{0,90,180,270,-90}){
-            var a=own.rotate(axis,angle).offset(.25,1,-.5);
-            var b=old.rotate(axis,angle).offset(.25,1,-.5);
-            parity(a,b);
-            parity(a,LegacyTerminalAdapter.wrap(new IedTerminalBox[]{a})[0]);
+            var moved=own.rotate(axis,angle).offset(.25,1,-.5);
+            assertTrue(moved.check(moved.getOrigin()));
+            assertEquals(label,moved.getName());assertEquals(0xc96c4e,moved.getColor());
+            var restored=moved.offset(-.25,-1,.5).rotate(axis,-angle);
+            assertTrue(restored.getOrigin().distanceTo(own.getOrigin())<1e-12);
+            var x=restored.getShape().bounds();var y=own.getShape().bounds();
+            assertEquals(y.minX,x.minX,1e-12);assertEquals(y.maxX,x.maxX,1e-12);
+            assertEquals(y.minY,x.minY,1e-12);assertEquals(y.maxY,x.maxY,1e-12);
+            assertEquals(y.minZ,x.minZ,1e-12);assertEquals(y.maxZ,x.maxZ,1e-12);
         }
-        assertNull(LegacyTerminalAdapter.wrap(new IedTerminalBox[]{null})[0]);
     }
     @Test void nativeCollectionPreservesAbsentPortsAndOrdering(){
         var a=new IedTerminalBox(Component.literal("A"),1,2,3,4,5,6);
@@ -42,7 +35,5 @@ class IedTerminalBoxTest {
         assertEquals(a.rotateAroundY(90).getOrigin(),rotated[0].getOrigin());
         assertEquals(b.rotateAroundY(90).getOrigin(),rotated[2].getOrigin());
         assertSame(a,input[0]);assertSame(b,input[2]);
-        assertEquals(a.getOrigin(),LegacyTerminalAdapter.single(a).getOrigin());
-        assertNull(LegacyTerminalAdapter.single(null));
     }
 }

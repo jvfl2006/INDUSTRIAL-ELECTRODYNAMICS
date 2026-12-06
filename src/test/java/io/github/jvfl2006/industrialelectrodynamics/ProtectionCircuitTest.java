@@ -2,9 +2,9 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ProtectionLogic.*;
 import org.junit.jupiter.api.Test;
-import org.patryk3211.powergrid.electricity.sim.ElectricalNetwork;
-import org.patryk3211.powergrid.electricity.sim.ElectricWire;
-import org.patryk3211.powergrid.electricity.sim.node.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricWire;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProtectionCircuitTest {
@@ -28,7 +28,7 @@ class ProtectionCircuitTest {
         var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);var bus=node(n);
         var src=new VoltageSourceCoupling(a,b,0,0);n.addNode(src);n.addWire(new ElectricWire(10,a,bus));
         var model=new SurgeClamp(400,.2,1e-8,2000);
-        var clamp=new SurgeClampWire(model,bus,b);n.addWire(clamp);n.warmUp(-1);
+        var clamp=new EmbeddedSurgeClampWire(model,bus,b);n.addWire(clamp);n.warmUp(-1);
         for(double volts:new double[]{300,1000,-1000,-300,0}){
             src.setVoltage(volts);n.calculate(1);assertTrue(n.isConverged());
             double v=bus.getVoltage()-b.getVoltage();
