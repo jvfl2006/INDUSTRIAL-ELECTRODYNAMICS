@@ -22,8 +22,10 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
-      - name: Build audit variant, run regression tests, package numerical dependencies
-        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true clean test jarJar verifyStandaloneRuntime
+      - name: Compile and run regression tests
+        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true clean test
+      - name: Package numerical dependencies and verify runtime classpath
+        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true jarJar verifyStandaloneRuntime
       - name: Inventory independent JAR blockers (diagnostic only)
         run: |
           set -o pipefail

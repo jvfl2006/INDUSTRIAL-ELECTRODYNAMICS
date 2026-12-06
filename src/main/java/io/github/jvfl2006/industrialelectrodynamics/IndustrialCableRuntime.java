@@ -17,7 +17,6 @@ import org.patryk3211.powergrid.electricity.sim.special.TransmissionLinePart;
 
 /** Bridge between IED physical cable profiles and the existing PG graph.
  * Only new IED items are affected. Original wires and saved IDs remain unchanged. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class IndustrialCableRuntime {
     private static final Map<ServerLevel,Map<Integer,BaseWireEntity>> LOADED=new WeakHashMap<>();
     @SubscribeEvent public static void join(EntityJoinLevelEvent ev){

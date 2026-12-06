@@ -25,7 +25,6 @@ import org.patryk3211.powergrid.electricity.sim.node.OwnedFloatingNode;
  * No chunk ticket, no retained BlockEntity, no secondary electrical solver.
  * Enabled by default. -Died.persistentGrid=false is an emergency compatibility override.
  */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class PersistentGridRuntime {
     private static final Logger LOG=LogUtils.getLogger();
     private static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("ied.persistentGrid","true"));

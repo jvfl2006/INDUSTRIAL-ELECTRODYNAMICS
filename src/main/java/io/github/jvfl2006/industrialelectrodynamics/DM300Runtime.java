@@ -23,7 +23,6 @@ import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.wire.*;
 
 /** Server-authoritative portable measurement sessions. Probe branches are ephemeral. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class DM300Runtime {
     private static final int MAX_SESSIONS=128;
     private static final AtomicLong SERIALS=new AtomicLong();
@@ -122,6 +121,34 @@ public final class DM300Runtime {
         if(p.isSpectator()||!DM300Item.mode(stack).clamp)return false;
         if(NativeAuthorityRuntime.durableOwns(p.level()))return NativeDM300Runtime.selectClamp(p,stack);
         var w=aimed(p);return w!=null&&select(p,stack,w);
+    }
+    static boolean selectLegacyProbe(ServerPlayer p,ItemStack s,BlockPos pos,Vec3 hit){
+        var l=p.serverLevel();
+        var electric=IElectric.getAt(l,pos);
+        if(electric!=null){
+            int index=-1;double best=.65*.65;
+            for(int i=0;i<Math.min(32,electric.terminalCount());i++){
+                var v=l.getBlockState(pos).getBlock() instanceof IedElectricBlock?NativeEffectGeometry.point(l,pos,i):electric.terminal(l.getBlockState(pos),i)==null?null:IElectric.getTerminalPos(l,pos,i);if(v==null)continue;
+                double d=v.distanceToSqr(hit);if(d<best){best=d;index=i;}
+            }
+            if(index>=0){
+                var master=LargeEquipmentAssembly.master(l,pos);
+                var ep=new BlockWireEndpoint(master,index);
+                if(ep.isValid(l)&&DM300LeadGeometry.reachable(p.getEyePosition(),ep.getExactPosition(l))){
+                    var t=DM300Item.edit(s);DM300Item.dimension(p,t);var target=new CompoundTag();
+                    target.putLong("pos",master.asLong());target.putInt("terminal",index);target.putString("block",net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(l.getBlockState(master).getBlock()).toString());
+                    boolean black=p.isShiftKeyDown();t.put(black?"black":"red",target);p.getInventory().setChanged();
+                    DM300Runtime.invalidate(p);
+                    p.displayClientMessage(Component.translatable(black?"ied.dm300.black":"ied.dm300.red"),true);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    static Vec3 legacyLeadPoint(net.minecraft.world.level.Level l,BlockPos pos,int id){
+        var e=IElectric.getAt(l,pos);if(e==null||id>=e.terminalCount())return null;
+        return IElectric.getTerminalPos(l,pos,id);
     }
     private static boolean select(ServerPlayer p,ItemStack stack,WireEntity w){
         if(!reachable(p,w))return false;var t=DM300Item.edit(stack);DM300Item.dimension(p,t);

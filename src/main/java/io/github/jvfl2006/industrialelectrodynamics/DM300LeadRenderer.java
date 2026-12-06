@@ -15,7 +15,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.patryk3211.powergrid.electricity.base.IElectric;
 
 /** Render both test leads in world space for the wearer and nearby observers.
  * Hand roots are estimated from the view/body pose; terminal tips use actual geometry. */
@@ -76,8 +75,7 @@ public final class DM300LeadRenderer {
         var t=cfg.getCompound(key);var pos=BlockPos.of(t.getLong("pos"));int id=t.getInt("terminal");
         if(!l.hasChunkAt(pos)||id<0||id>=32)return null;
         if(l.getBlockState(pos).getBlock() instanceof IedTerminalProvider)return NativeEffectGeometry.point(l,pos,id);
-        var e=IElectric.getAt(l,pos);if(e==null||id>=e.terminalCount())return null;
-        return IElectric.getTerminalPos(l,pos,id);
+        return DM300Backend.legacyLeadPoint(l,pos,id);
     }
     private static void tube(VertexConsumer v,PoseStack.Pose pose,Vec3 cam,ArcVolumeGeometry.Path path,double radius,int rgb){
         for(int k=0;k<path.centers().length-1;k++)for(int j=0;j<ArcVolumeGeometry.SIDES;j++){

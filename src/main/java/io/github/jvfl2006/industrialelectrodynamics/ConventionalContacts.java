@@ -20,7 +20,6 @@ import java.util.*;
 /** Unified passive conventional contact adapter. All electrical values are
  * game calibration, never a biological or safety model. One node per entity;
  * distinct contacted terminals and cable endpoints are deduplicated. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class ConventionalContacts {
  private static final int MAX_ENTITIES=256,MAX_PORTS=8,MAX_WIRES_PER_TICK=256;
  private static final Map<ServerLevel,World> WORLDS=new WeakHashMap<>();

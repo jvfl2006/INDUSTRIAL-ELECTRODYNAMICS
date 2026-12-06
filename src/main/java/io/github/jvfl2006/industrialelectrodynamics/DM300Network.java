@@ -40,7 +40,7 @@ final class DM300Network {
             if(in.contains("continuity"))t.putDouble("continuity",DM300Item.continuity(in));
             if(in.contains("hudPos"))t.putInt("hudPos",Math.max(0,Math.min(3,in.getInt("hudPos"))));
             if(in.contains("hudSize"))t.putInt("hudSize",Math.max(0,Math.min(2,in.getInt("hudSize"))));
-            if(in.getBoolean("clear")||in.getBoolean("reset"))DM300Runtime.invalidate(p);p.getInventory().setChanged();
+            if(in.getBoolean("clear")||in.getBoolean("reset"))DM300Backend.invalidate(p);p.getInventory().setChanged();
         });c.setPacketHandled(true);
     }
     private static void receive(Snapshot m,Supplier<NetworkEvent.Context> context){

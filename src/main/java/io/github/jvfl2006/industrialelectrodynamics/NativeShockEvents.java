@@ -5,7 +5,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.patryk3211.powergrid.collections.ModdedDamageTypes;
 /** Keep the native wire contact solver; only adjust its game damage for IED equipment. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeShockEvents{
  @SubscribeEvent public static void shock(LivingHurtEvent event){
    var e=event.getEntity();

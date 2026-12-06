@@ -18,7 +18,6 @@ import org.patryk3211.powergrid.electricity.sim.node.IElectricNode;
 import org.patryk3211.powergrid.electricity.wire.*;
 /** One conventional world-level arc scheduler. Sources are actual solver ports,
  * including sampled exposed wires. No unpowered visual strike creates energy. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class WorldDischargeEngine {
  private static final int MAX_ACTIVE=64,MAX_ORIGINS=4096,SCAN_BUDGET=6;
  private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();

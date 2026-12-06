@@ -30,6 +30,20 @@ public final class LegacyAuthorityBridge {
         RETIRING.set(entity);try{entity.discard();}finally{RETIRING.remove();}
     }
     static void installRegistration(){
+        var eventBus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        eventBus.register(NativeShockEvents.class);
+        eventBus.register(IndustrialCableRuntime.class);
+        eventBus.register(ConventionalContacts.class);
+        eventBus.register(WorldDischargeEngine.class);
+        eventBus.register(PersistentGridRuntime.class);
+        eventBus.register(NativeAuthoritySmokeFixture.class);
+        eventBus.register(DM300Runtime.class);
+        DM300Backend.install(new DM300Backend.Legacy(){
+            public boolean selectClamp(net.minecraft.server.level.ServerPlayer p,net.minecraft.world.item.ItemStack s){return DM300Runtime.selectClamp(p,s);}
+            public boolean selectProbe(net.minecraft.server.level.ServerPlayer p,net.minecraft.world.item.ItemStack s,net.minecraft.core.BlockPos pos,net.minecraft.world.phys.Vec3 hit){return DM300Runtime.selectLegacyProbe(p,s,pos,hit);}
+            public net.minecraft.world.phys.Vec3 leadPoint(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos pos,int i){return DM300Runtime.legacyLeadPoint(l,pos,i);}
+            public void invalidate(net.minecraft.server.level.ServerPlayer p){DM300Runtime.invalidate(p);}
+        });
         IedHangingCableEntity.installRegistration();
         IedLargeEquipmentSection.installLegacyFactory(LargeEquipmentSection::create);
         SourceViewFactory.installLegacy(ProgrammableSourceBlock::new,ProgrammableSourceEntity::new);

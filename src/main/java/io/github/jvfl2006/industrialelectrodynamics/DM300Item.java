@@ -9,8 +9,6 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.patryk3211.powergrid.electricity.base.IElectric;
-import org.patryk3211.powergrid.electricity.wire.BlockWireEndpoint;
 
 final class DM300Item extends Item {
     DM300Item(Properties p){super(p);}
@@ -37,7 +35,7 @@ final class DM300Item extends Item {
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
         var s=player.getItemInHand(hand);
         if(player instanceof ServerPlayer p){
-            if(p.isShiftKeyDown()||!mode(s).clamp||!DM300Runtime.selectClamp(p,s))DM300Network.open(p,slot(p,hand));
+            if(p.isShiftKeyDown()||!mode(s).clamp||!DM300Backend.selectClamp(p,s))DM300Network.open(p,slot(p,hand));
         }
         return InteractionResultHolder.sidedSuccess(s,level.isClientSide);
     }
@@ -45,34 +43,15 @@ final class DM300Item extends Item {
         if(c.getLevel().isClientSide)return InteractionResult.SUCCESS;
         if(!(c.getPlayer() instanceof ServerPlayer p)||p.isSpectator())return InteractionResult.FAIL;
         var s=c.getItemInHand();var mode=mode(s);
-        if(mode.clamp&&!mode.probes){if(DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;}
+        if(mode.clamp&&!mode.probes){if(DM300Backend.selectClamp(p,s))return InteractionResult.SUCCESS;DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;}
         var l=p.serverLevel();var pos=c.getClickedPos();
         if(NativeAuthorityRuntime.durableOwns(l)){
             if(mode.probes&&NativeDM300Runtime.selectProbe(p,s,pos,c.getClickLocation()))return InteractionResult.SUCCESS;
             if(mode.clamp&&NativeDM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
             DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;
         }
-        var electric=IElectric.getAt(l,pos);
-        if(electric!=null){
-            int index=-1;double best=.65*.65;Vec3 hit=c.getClickLocation();
-            for(int i=0;i<Math.min(32,electric.terminalCount());i++){
-                var v=l.getBlockState(pos).getBlock() instanceof IedElectricBlock?NativeEffectGeometry.point(l,pos,i):electric.terminal(l.getBlockState(pos),i)==null?null:IElectric.getTerminalPos(l,pos,i);if(v==null)continue;
-                double d=v.distanceToSqr(hit);if(d<best){best=d;index=i;}
-            }
-            if(index>=0){
-                var master=LargeEquipmentAssembly.master(l,pos);
-                var ep=new BlockWireEndpoint(master,index);
-                if(ep.isValid(l)&&DM300LeadGeometry.reachable(p.getEyePosition(),ep.getExactPosition(l))){
-                    var t=edit(s);dimension(p,t);var target=new CompoundTag();
-                    target.putLong("pos",master.asLong());target.putInt("terminal",index);target.putString("block",net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(l.getBlockState(master).getBlock()).toString());
-                    boolean black=p.isShiftKeyDown();t.put(black?"black":"red",target);p.getInventory().setChanged();
-                    DM300Runtime.invalidate(p);
-                    p.displayClientMessage(Component.translatable(black?"ied.dm300.black":"ied.dm300.red"),true);
-                    return InteractionResult.SUCCESS;
-                }
-            }
-        }
-        if(mode.clamp&&DM300Runtime.selectClamp(p,s))return InteractionResult.SUCCESS;
+        if(DM300Backend.selectLegacyProbe(p,s,pos,c.getClickLocation()))return InteractionResult.SUCCESS;
+        if(mode.clamp&&DM300Backend.selectClamp(p,s))return InteractionResult.SUCCESS;
         DM300Network.open(p,slot(p,c.getHand()));return InteractionResult.SUCCESS;
     }
     @Override public void inventoryTick(ItemStack stack,Level level,net.minecraft.world.entity.Entity entity,int slot,boolean selected){

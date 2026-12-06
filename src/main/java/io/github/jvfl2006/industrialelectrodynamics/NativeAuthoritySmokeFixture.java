@@ -13,7 +13,6 @@ import com.mojang.logging.LogUtils;
 /** CI-only fixture in a freshly generated, disposable dedicated server.
  * Inert unless BOTH the explicit environment flag and exact test level name match.
  * No public command, player data or production world mutation. */
-@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeAuthoritySmokeFixture {
     private static final String MODE=System.getenv("IED_AUTHORITY_SMOKE");
     private static final boolean ENABLED="1".equals(MODE)||"2".equals(MODE);
