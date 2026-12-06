@@ -69,6 +69,31 @@ final class NativeCablePlacement {
         if(index<0)return InteractionResult.FAIL;
         return useResolved(level,player,stack,material,new CableSavedState.Endpoint(pos,index),forceRoute);
     }
+    /** Validate an attempted branch before splitting its target cable. A failed
+     * draft, blocked path or insufficient spool must not mutate the live graph. */
+    static boolean preflightNewJunction(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,Vec3 point){
+        var anchor=BlockPos.containing(point);
+        if(player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level||
+            !NativeLoadedWorld.loaded(level,anchor)||!level.mayInteract(player,anchor)||
+            player.getEyePosition().distanceToSqr(point)>64)return false;
+        try{
+            var material=NativeCableMaterial.fromItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            var pending=stack.getTagElement(KEY);
+            if(pending==null)return true;
+            var from=Selection.read(pending);
+            if(!NativeLoadedWorld.loaded(level,from.endpoint().pos())||!level.mayInteract(player,from.endpoint().pos()))return false;
+            var origin=resolve(level,from.endpoint());
+            if(!origin.selection().equals(from)||!level.mayInteract(player,origin.anchor()))return false;
+            if(from.endpoint().junction()==null){
+                var fromState=NativeLoadedWorld.state(level,from.endpoint().pos());
+                if(fromState==null||!(fromState.getBlock() instanceof IedTerminalProvider first)||!first.acceptsNativeCable(fromState,material))return false;
+            }
+            var route=NativeCableRoute.plan(origin.point(),point,NativeCableRoute.read(stack.getTag()),
+                material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),anchor));
+            int count=Math.max(1,(int)Math.ceil(NativeCableRoute.length(route)*material.itemsPerMetre()));
+            return CableInventory.hasEnough(player,stack,count);
+        }catch(IllegalArgumentException|IllegalStateException ex){return false;}
+    }
     static InteractionResult useJunction(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,CableSavedState.Endpoint endpoint){
         if(endpoint.junction()==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level)return InteractionResult.FAIL;
         try{
