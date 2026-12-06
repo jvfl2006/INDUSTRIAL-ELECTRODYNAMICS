@@ -37,11 +37,11 @@ public final class LabCommands {
             .requires(s -> s.hasPermission(2))
             .then(ElectricalApiCommands.tree())
             .then(Commands.literal("cables").executes(c->{
-                for(String line:IndustrialCableRuntime.report(c.getSource().getLevel(),c.getSource().getPosition()))
+                for(String line:ElectricalReadBackend.cables(c.getSource().getLevel(),c.getSource().getPosition()))
                     c.getSource().sendSuccess(()->Component.literal(line),false);
                 return 1;
             }))
-            .then(Commands.literal("contacts").executes(c->{c.getSource().sendSuccess(()->Component.literal(ConventionalContacts.report(c.getSource().getLevel())),false);return 1;}))
+            .then(Commands.literal("contacts").executes(c->{c.getSource().sendSuccess(()->Component.literal(ElectricalReadBackend.contacts(c.getSource().getLevel())),false);return 1;}))
             .then(Commands.literal("hv").then(Commands.literal("status").executes(c->{var l=c.getSource().getLevel();c.getSource().sendSuccess(()->Component.literal(HighVoltageWorld.report(l)),false);return 1;})))
             .then(Commands.literal("material").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->{
                 var l=c.getSource().getLevel();var p=BlockPosArgument.getLoadedBlockPos(c,"pos");var s=l.getBlockState(p);

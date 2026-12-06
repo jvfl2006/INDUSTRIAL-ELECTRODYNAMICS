@@ -30,6 +30,11 @@ public final class LegacyAuthorityBridge {
         RETIRING.set(entity);try{entity.discard();}finally{RETIRING.remove();}
     }
     static void installRegistration(){
+        ElectricalReadBackend.installLegacy(new ElectricalReadBackend.Legacy(){
+            public io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess read(ServerLevel l){return new PowerGridReadAccess(l);}
+            public java.util.List<String> cables(ServerLevel l,net.minecraft.world.phys.Vec3 origin){return IndustrialCableRuntime.report(l,origin);}
+            public String contacts(ServerLevel l){return ConventionalContacts.report(l);}
+        });
         var eventBus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         eventBus.register(NativeShockEvents.class);
         eventBus.register(IndustrialCableRuntime.class);

@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 final class RuntimeApiCommands {
     private RuntimeApiCommands(){}
-    private static RuntimeReadAccess api(CommandContext<CommandSourceStack> c){return new PowerGridReadAccess(c.getSource().getLevel());}
+    private static RuntimeReadAccess api(CommandContext<CommandSourceStack> c){return ElectricalReadBackend.open(c.getSource().getLevel());}
     private static int reply(CommandContext<CommandSourceStack> c,String s){c.getSource().sendSuccess(()->Component.literal(s),false);return 1;}
     static LiteralArgumentBuilder<CommandSourceStack> meter(){
         return Commands.literal("meter").executes(c->{

@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 
 final class DeviceApiCommands {
     private DeviceApiCommands(){}
-    private static DeviceReadAccess api(CommandContext<CommandSourceStack> c){return new PowerGridReadAccess(c.getSource().getLevel());}
+    private static DeviceReadAccess api(CommandContext<CommandSourceStack> c){return ElectricalReadBackend.open(c.getSource().getLevel());}
     private static Location location(CommandContext<CommandSourceStack> c){
         var p=BlockPosArgument.getBlockPos(c,"pos");var l=c.getSource().getLevel();
         return new Location(l.dimension().location().toString(),p.getX(),p.getY(),p.getZ());

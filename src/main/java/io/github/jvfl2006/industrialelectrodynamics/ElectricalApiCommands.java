@@ -19,7 +19,7 @@ final class ElectricalApiCommands {
             .then(DeviceApiCommands.cables()).then(DeviceApiCommands.graph())
             .then(Commands.literal("status").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("IED Electrical API " +
-                    ElectricalReadAccess.REVISION + " | backend: Power Grid | device, graph, instrument and event diagnostics"), false);
+                    ElectricalReadAccess.REVISION + " | backend: " + ElectricalReadBackend.name(c.getSource().getLevel()) + " | device, graph, instrument and event diagnostics"), false);
                 return 1;
             }))
             .then(Commands.literal("source").then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -27,7 +27,7 @@ final class ElectricalApiCommands {
                     var level = c.getSource().getLevel();
                     // Unlike getLoadedBlockPos, this only parses the address.
                     var p = BlockPosArgument.getBlockPos(c, "pos");
-                    ElectricalReadAccess api = new PowerGridReadAccess(level);
+                    ElectricalReadAccess api = ElectricalReadBackend.open(level);
                     var observation = api.source(new ElectricalReadAccess.Location(
                         level.dimension().location().toString(), p.getX(), p.getY(), p.getZ()));
                     c.getSource().sendSuccess(() -> Component.literal(format(observation)), false);
