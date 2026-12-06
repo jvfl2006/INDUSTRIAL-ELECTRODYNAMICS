@@ -76,6 +76,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 if(install.a().junction()!=null&&hit.point().distanceToSqr(path.get(0))<.04)endpoint=install.a();
                 else if(install.b().junction()!=null&&hit.point().distanceToSqr(path.get(path.size()-1))<.04)endpoint=install.b();
                 else {
+                    if(!routeEditable(server,player,path)||!NativeCablePlacement.preflightNewJunction(server,player,stack,hit.point()))return net.minecraft.world.InteractionResult.FAIL;
                     try{var split=splitAt(hit.segment(),hit.fraction());endpoint=NativeCableJunction.endpoint(split.junction);}
                     catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
                 }
@@ -121,10 +122,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             var amps=owner.current(lease);if(amps.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
             var plan=NativeCableSplit.cut(owner.snapshot(lease).orElseThrow(),segment,fraction,hit.segment(),hit.fraction());
             // Require permission and loaded chunks along the route, not only at its ends.
-            for(int i=0;i+1<path.size();i++){
-                var a=path.get(i);var b=path.get(i+1);int steps=Math.max(1,(int)Math.ceil(a.distanceTo(b)*2));
-                for(int k=0;k<=steps;k++){var pos=net.minecraft.core.BlockPos.containing(a.lerp(b,k/(double)steps));if(!NativeLoadedWorld.loaded(server,pos)||!server.mayInteract(player,pos))return net.minecraft.world.InteractionResult.FAIL;}
-            }
+            if(!routeEditable(server,player,path))return net.minecraft.world.InteractionResult.FAIL;
             var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(plan.recovered(),amps.getAsDouble(),NativeAuthorityRuntime.wireCutThreshold(),true);
             if(!NativeAuthorityRuntime.cutNativeSegment(server,this,owner,lease,plan))return net.minecraft.world.InteractionResult.FAIL;
             if(!player.isCreative()){
@@ -135,6 +133,18 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             }
             return net.minecraft.world.InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
+    }
+    private static boolean routeEditable(net.minecraft.server.level.ServerLevel server,net.minecraft.world.entity.player.Player player,java.util.List<Vec3> path){
+        double length=NativeCableRoute.length(path);
+        if(!Double.isFinite(length)||length<=0||length>512)return false;
+        for(int i=0;i+1<path.size();i++){
+            var a=path.get(i);var b=path.get(i+1);int steps=Math.max(1,(int)Math.ceil(a.distanceTo(b)*32));
+            for(int k=0;k<=steps;k++){
+                var pos=net.minecraft.core.BlockPos.containing(a.lerp(b,k/(double)steps));
+                if(!NativeLoadedWorld.loaded(server,pos)||!server.mayInteract(player,pos))return false;
+            }
+        }
+        return true;
     }
     private record RouteHit(int segment,double fraction,Vec3 point){}
     private RouteHit routeHit(net.minecraft.world.entity.player.Player player){
