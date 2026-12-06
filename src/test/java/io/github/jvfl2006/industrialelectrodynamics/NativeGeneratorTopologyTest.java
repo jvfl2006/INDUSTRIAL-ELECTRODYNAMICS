@@ -30,7 +30,7 @@ class NativeGeneratorTopologyTest {
         var a=coil(1,0,0,0,"z","y");var b=coil(2,0,0,1,"z","y");var c=coil(3,1,0,0,"z","y");
         var h=d(4,EmbeddedGeneratorDevices.HOUSING,2,0,0,"side0","west","side1","up");
         var f=coil(5,2,1,0,"z","x");var ca=connector(7,0,1,0,a,0);var cb=connector(8,0,1,1,b,1);
-        var src=new CompoundTag();src.putBoolean("Enabled",true);src.putBoolean("EarthReference",false);src.putDouble("DC",30);src.putDouble("Resistance",.01);src.putDouble("TripAmps",1000);
+        var src=new CompoundTag();src.putBoolean("Enabled",true);src.putBoolean("EarthReference",false);src.putDouble("DC",30);src.putDouble("RMS",0);src.putDouble("Hz",0);src.putDouble("Phase",0);src.putDouble("Resistance",.01);src.putDouble("TripAmps",1000);
         var env=new CompoundTag();env.put("IEDSource",src);var source=new EmbeddedPermanentGrid.Device(new UUID(0,9),new BlockPos(8,0,0).asLong(),"source",env);
         var wires=List.of(new EmbeddedPermanentGrid.Cable(new UUID(1,1),new EmbeddedPermanentGrid.Terminal(source.id(),0),new EmbeddedPermanentGrid.Terminal(ca.id(),0),.01),new EmbeddedPermanentGrid.Cable(new UUID(1,2),new EmbeddedPermanentGrid.Terminal(source.id(),1),new EmbeddedPermanentGrid.Terminal(cb.id(),0),.01));
         try(var grid=new EmbeddedPermanentGrid()){
