@@ -33,7 +33,7 @@ public final class HighVoltageWorld {
  private static boolean isolated(ServerLevel l,ConductiveStructure.Component c){
   if(!c.complete()||c.cells().isEmpty())return false;
   for(var p:c.cells())for(Direction d:Direction.values()){
-   var q=p.relative(d);if(!l.hasChunkAt(q)||(l.getBlockEntity(q) instanceof GridEntity||l.getBlockEntity(q) instanceof NativeGridEntity))return false;
+   var q=p.relative(d);if(!l.hasChunkAt(q)||(l.getBlockEntity(q) instanceof IedDeviceBlockEntity b&&b.nativeDeviceType()!=null&&b.nativeDeviceType().startsWith("grid:")))return false;
   }
   return true;
  }

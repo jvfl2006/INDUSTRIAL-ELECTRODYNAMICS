@@ -11,12 +11,10 @@ final class LargeEquipmentAssembly {
  private LargeEquipmentAssembly(){}
  static LargeEquipmentLayout layout(BlockState s){
   if(!s.hasProperty(LARGE)||!s.getValue(LARGE))return null;
-  if(s.getBlock() instanceof NativeLabDeviceBlock b)return LargeEquipmentLayout.of(b.kind.id);
-  if(s.getBlock() instanceof NativeGridBlock g)return LargeEquipmentLayout.of(g.kind);
-  if(s.getBlock() instanceof GridBlock g)return LargeEquipmentLayout.of(g.kind);
-  if(s.getBlock() instanceof BatteryCaseBlock b)return LargeEquipmentLayout.of(b.kind.id);
-  if(s.getBlock() instanceof ResistorBlock r)return LargeEquipmentLayout.of(r.kind.id);
-  if(s.getBlock() instanceof LargeTowerBlock p)return LargeEquipmentLayout.of(p.part);return null;
+  // The original registry identity is shared by both backends; never resolve legacy classes during block bake.
+  if(s.getBlock() instanceof LargeTowerBlock p)return LargeEquipmentLayout.of(p.part);
+  var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+  return IndustrialElectrodynamics.MOD_ID.equals(key.getNamespace())?LargeEquipmentLayout.of(key.getPath()):null;
  }
  static Direction facing(BlockState s){return s.getValue(BlockStateProperties.HORIZONTAL_FACING);}
  static BlockPos master(Level l,BlockPos p){

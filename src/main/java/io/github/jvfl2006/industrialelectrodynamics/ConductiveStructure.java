@@ -11,7 +11,7 @@ final class ConductiveStructure {
  enum Return { FLOATING, EARTH_LINK, UNKNOWN }
  static final int MAX_CELLS=128;
  record Component(Set<BlockPos> cells,boolean complete){}
- static boolean isMetal(ServerLevel l,BlockPos p){var s=l.getBlockState(p);return !(s.getBlock() instanceof GridBlock)&&!(s.getBlock() instanceof NativeGridBlock)&&!(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&!(s.getBlock() instanceof NativeTeslaBlock)&&ElectricalMaterialRegistry.conductor(s);}
+ static boolean isMetal(ServerLevel l,BlockPos p){var s=l.getBlockState(p);var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());if(IndustrialElectrodynamics.MOD_ID.equals(key.getNamespace())){if(key.getPath().equals("tesla_controller"))return false;for(var k:GridKind.values())if(k.id.equals(key.getPath()))return false;}return !(s.getBlock() instanceof TeslaModuleBlock)&&ElectricalMaterialRegistry.conductor(s);}
  /** Neighbouring collision boxes must actually meet at their shared face. */
  static boolean faceContact(ServerLevel l,BlockPos p,BlockPos q){
   if(!l.hasChunkAt(p)||!l.hasChunkAt(q))return false;

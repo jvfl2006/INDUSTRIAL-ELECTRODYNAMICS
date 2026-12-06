@@ -16,12 +16,9 @@ final class CabinetAssembly {
     static BlockPos master(BlockPos p,Direction front,CabinetLayout k,int i){return p.relative(front.getCounterClockWise(),k.x(i)).relative(front,k.z(i)).below(k.y(i));}
     static CabinetLayout layout(BlockState s){
         if(!s.hasProperty(LARGE)||!s.getValue(LARGE))return null;
-        if(s.getBlock() instanceof NativePhaseBlock b)return CabinetLayout.of(b.kind);
-        if(s.getBlock() instanceof NativeProtectionBlock b)return CabinetLayout.of(b.kind);
-        if(s.getBlock() instanceof NativeConverterBlock b)return CabinetLayout.of(b.kind);
-        if(s.getBlock() instanceof PhaseBlock b)return CabinetLayout.of(b.kind);
-        if(s.getBlock() instanceof ProtectionBlock b)return CabinetLayout.of(b.kind);
-        if(s.getBlock() instanceof ConverterBlock b)return CabinetLayout.of(b.kind);
+        var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        if(!IndustrialElectrodynamics.MOD_ID.equals(key.getNamespace()))return null;
+        for(var k:CabinetLayout.values())if(k.id.equals(key.getPath()))return k;
         return null;
     }
     static boolean owns(BlockState s,CabinetLayout k,Direction front,int i){
