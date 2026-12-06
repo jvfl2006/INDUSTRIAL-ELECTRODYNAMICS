@@ -97,6 +97,21 @@ public final class NativeAuthorityRuntime {
     static boolean cutNativeSegment(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableSplit.SegmentCut plan){
         return replaceNativeCable(level,original,owner,lease,plan.original(),plan.left(),plan.right(),()->owner.cutSegment(lease,plan));
     }
+    static boolean mergeNativeCables(ServerLevel level,NativeHangingCableEntity first,NativeHangingCableEntity second,NativeCableViewOwner owner,NativeCableViewOwner.Lease a,NativeCableViewOwner.Lease b,NativeCableSplit.Merge plan){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.healthy()||owner!=data.cableOwner()||!owner.owns(a)||!owner.owns(b)||
+            !first.getUUID().equals(plan.first().id())||!second.getUUID().equals(plan.second().id()))return false;
+        var next=NativeHangingCableEntity.create(level,plan.merged());
+        if(data.retiredCable(next.getUUID())||level.getEntity(next.getUUID())!=null||!NativeLoadedWorld.loaded(level,next.blockPosition()))return false;
+        boolean done=false;
+        try{
+            if(!level.tryAddFreshEntityWithPassengers(next)||!owner.merge(a,b,plan))return false;
+            done=true;first.discard();second.discard();
+            if(!data.healthy())return false;
+            next.attach(owner);publishNativeGeometry(level,data);return next.attached();
+        }catch(RuntimeException|LinkageError ex){if(done)data.fail("native merge projection: "+ex.getMessage());throw ex;}
+        finally{if(!done&&!next.isRemoved())next.discard();}
+    }
     private static boolean replaceNativeCable(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableViewState old,NativeCableViewState leftState,NativeCableViewState rightState,java.util.function.BooleanSupplier transaction){
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy()||owner!=data.cableOwner()||!owner.owns(lease)||!original.getUUID().equals(old.id()))return false;
