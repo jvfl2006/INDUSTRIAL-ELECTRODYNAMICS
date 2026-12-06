@@ -26,3 +26,6 @@ The clutch block and block entity are relocated with native registration injecti
 
 ## Stage 3
 Staged both housing classes, winding connection and field-provider contracts, and both rotor sizes with 4/12-position field sampling. No registration or playable generator yet; rotor placement overlap checks, native persistent field sampling across unloaded chunks, electrical branches and graphics still require integration. The field provider currently samples only loaded entities; do not use it as the durable electrical authority.
+
+## Stage 4
+Detached native MNA implementations for commutator, RL winding, three-terminal rheostat and four-terminal carbon-pile regulator are now wired into the device factory. The commutator receives explicit mechanical samples; RPM/field are not restored as an active drive. New regression tests exercise solver and snapshot behavior. These types are deliberately not admitted by the world runtime until a shaft topology/terminal/ownership bridge exists. Carbon coil/gain defaults are provisional and winding thermal failure, original multi-block winding topology and visual assets are not yet integrated. No claim of in-world parity.

@@ -1,0 +1,144 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.ReactiveCompanion;
+import net.minecraft.nbt.CompoundTag;
+
+/**
+ * Detached native MNA circuits for the modular DC machine, inspired by the
+ * Power Grid generator (patryk3211, Apache-2.0). No world references.
+ * World admission is deliberately deferred until topology and shaft ownership
+ * are connected. All electrical branches use the one IED solver.
+ */
+final class EmbeddedGeneratorDevices {
+    static final String COMMUTATOR="generator:commutator", WINDING="generator:winding",
+            RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile";
+    static boolean supports(String type) {
+        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type);
+    }
+    static int terminals(String type) {
+        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING -> 2;
+            default -> throw new IllegalArgumentException("unknown generator device"); };
+    }
+    static EmbeddedPersistentGridDevice create(String type,CompoundTag state) {
+        return switch(type) {
+            case COMMUTATOR -> new Commutator(state);
+            case WINDING -> new Winding(state);
+            case RHEOSTAT -> new Rheostat(state);
+            case CARBON -> new CarbonPile(state);
+            default -> throw new IllegalArgumentException("unknown generator device");
+        };
+    }
+    private static double number(CompoundTag t,String key,double fallback,double min,double max) {
+        double v=t.contains(key,99)?t.getDouble(key):fallback;
+        if(!Double.isFinite(v)||v<min||v>max)throw new IllegalArgumentException("invalid "+key);
+        return v;
+    }
+    private abstract static class Part extends EmbeddedPersistentGridDevice.Built {
+        final CompoundTag data;
+        Part(CompoundTag state){super(state);data=saved.getCompound("IEDGenerator");}
+        final CompoundTag saveData(){saved.put("IEDGenerator",data.copy());return saved.copy();}
+        CompoundTag panel(String kind){var t=new CompoundTag();t.putString("kind",kind);return t;}
+    }
+    static final class Commutator extends Part implements IRotor {
+        private GeneratorCoupling coupling;
+        private float rpm, inertia, field, reaction;
+        private double resistance;
+        // Input must be explicitly sampled from the authoritative mechanical assembly each tick.
+        // Neither saved RPM nor saved field is accepted as a fresh mechanical drive.
+        Commutator(CompoundTag state){super(state);resistance=number(data,"resistance",.5,1e-6,1e6);}
+        void mechanicalSample(double rpm,double inertia,double field,double resistance) {
+            if(!Double.isFinite(rpm)||Math.abs(rpm)>272||!Double.isFinite(inertia)||inertia<=0||inertia>1e6||
+               !Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<1e-6||resistance>1e6)
+                throw new IllegalArgumentException("invalid shaft sample");
+            this.rpm=(float)rpm;this.inertia=(float)inertia;this.field=(float)field;reaction=0;
+            if(this.resistance!=resistance){this.resistance=resistance;if(coupling!=null)coupling.setResistance((float)resistance);}
+        }
+        void clearMechanicalSample(){rpm=0;inertia=0;field=0;reaction=0;}
+        public float getInertia(){return inertia;}
+        public float getAngularVelocity(){return rpm;}
+        public void applyTickForce(float force){if(Float.isFinite(force))reaction+=force;}
+        double reactionTorque(){return reaction;}
+        void build(EmbeddedCircuitAccess b){
+            b.setTerminalCount(2);coupling=new GeneratorCoupling(b.terminalNode(0),b.terminalNode(1),(float)resistance,this);
+            coupling.setFieldStrengthProvider(()->field);b.addComponent(coupling);
+        }
+        CompoundTag apiPanel(){
+            var t=panel("generator_commutator");t.putDouble("rpm",rpm);t.putDouble("field",field);
+            t.putDouble("reactionTorque",reaction);t.putDouble("resistance",resistance);
+            if(coupling!=null&&coupling.isConverged()){
+                t.putDouble("emf",coupling.getVoltage());t.putDouble("current",-coupling.getCurrent());
+            }
+            return t;
+        }
+        CompoundTag snapshot(){data.putDouble("resistance",resistance);return saveData();}
+    }
+    static final class Winding extends Part {
+        private EmbeddedTrapezoidalReactiveWire wire;
+        private final double resistance,inductance;
+        private ReactiveCompanion.State history;
+        private double field;
+        Winding(CompoundTag state){
+            super(state);resistance=number(data,"resistance",.1,.0001,1e6);
+            inductance=GeneratorExcitation.windingInductance(resistance);
+            history=new ReactiveCompanion.State(number(data,"voltage",0,-1e9,1e9),number(data,"current",0,-1e9,1e9));
+            field=number(data,"field",.001,-1e6,1e6);
+        }
+        void build(EmbeddedCircuitAccess b){
+            b.setTerminalCount(2);
+            if(wire!=null)history=wire.history();
+            wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,resistance,history,b.terminalNode(0),b.terminalNode(1),true){
+                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State next){
+                    double f=GeneratorExcitation.field(i);
+                    field=field*f<0?.001*Math.signum(f):f;
+                }
+                @Override protected void onInvalid(){field=0;}
+            };b.addWire(wire);
+        }
+        double solvedField(){return field;}
+        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
+        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
+    }
+    static final class Rheostat extends Part {
+        private double resistance,arm;
+        private ElectricWire first,second;
+        Rheostat(CompoundTag state){super(state);resistance=number(data,"resistance",100,.0001,1e8);arm=number(data,"arm",.5,0,1);}
+        void build(EmbeddedCircuitAccess b){
+            b.setTerminalCount(3);var r=GeneratorRegulation.rheostat(resistance,arm);
+            first=new ElectricWire(r.firstOhms(),b.terminalNode(0),b.terminalNode(1));
+            second=new ElectricWire(r.secondOhms(),b.terminalNode(1),b.terminalNode(2));b.addWire(first);b.addWire(second);
+        }
+        void setArm(double arm){
+            if(!Double.isFinite(arm)||arm<0||arm>1)throw new IllegalArgumentException("invalid arm");
+            this.arm=arm;var r=GeneratorRegulation.rheostat(resistance,arm);
+            if(first!=null){first.setResistance(r.firstOhms());second.setResistance(r.secondOhms());}
+        }
+        CompoundTag apiPanel(){var t=panel("generator_rheostat");var r=GeneratorRegulation.rheostat(resistance,arm);t.putDouble("arm",arm);t.putDouble("firstOhms",r.firstOhms());t.putDouble("secondOhms",r.secondOhms());return t;}
+        CompoundTag snapshot(){data.putDouble("resistance",resistance);data.putDouble("arm",arm);return saveData();}
+    }
+    static final class CarbonPile extends Part {
+        private final double coilResistance,gain;
+        private double base,trim,pull;
+        private ElectricWire coil;
+        private SwitchedWire pile;
+        CarbonPile(CompoundTag state){
+            super(state);coilResistance=number(data,"coilResistance",100,.0001,1e6);
+            base=number(data,"base",0,0,1e6);trim=number(data,"trim",1,.01,10);
+            gain=number(data,"gain",1,0,100);pull=number(data,"pull",0,0,2);
+        }
+        void build(EmbeddedCircuitAccess b){
+            b.setTerminalCount(4);coil=new ElectricWire(coilResistance,b.terminalNode(0),b.terminalNode(1));
+            pile=new SwitchedWire(1,b.terminalNode(2),b.terminalNode(3),false);
+            refresh();b.addWire(coil);b.addWire(pile);
+        }
+        private void refresh(){
+            double r=GeneratorRegulation.pileResistance(base,trim,pull,gain);
+            if(pile!=null){if(Double.isFinite(r)){pile.setResistance(r);pile.setState(true);}else pile.setState(false);}
+        }
+        @Override void endTick(long tick){
+            if(coil!=null&&coil.isConverged()){pull=GeneratorRegulation.coilPull(pull,coil.current());refresh();}
+        }
+        CompoundTag apiPanel(){var t=panel("generator_carbon_pile");t.putDouble("pull",pull);t.putBoolean("closed",base>0);if(base>0)t.putDouble("resistance",GeneratorRegulation.pileResistance(base,trim,pull,gain));return t;}
+        CompoundTag snapshot(){data.putDouble("coilResistance",coilResistance);data.putDouble("base",base);data.putDouble("trim",trim);data.putDouble("gain",gain);data.putDouble("pull",pull);return saveData();}
+    }
+}
