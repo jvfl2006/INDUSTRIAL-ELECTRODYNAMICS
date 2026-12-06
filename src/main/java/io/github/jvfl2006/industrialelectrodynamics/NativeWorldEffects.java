@@ -28,7 +28,7 @@ public final class NativeWorldEffects {
     private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
     private static State state(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new State());}
     private NativeWorldEffects(){}
-    static void unload(ServerLevel l){WORLDS.remove(l);}
+    static void unload(ServerLevel l){WORLDS.remove(l);NativeTeslaRF.unload(l);}
     static EmbeddedTransientEffects.Frame lastFrame(ServerLevel l){return state(l).last;}
     @SubscribeEvent public static void living(LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
@@ -214,9 +214,11 @@ public final class NativeWorldEffects {
         s.moving=ports.stream().filter(p->{var d=grid.deviceSpec(p.terminal().device()).orElse(null);return d!=null&&d.type().startsWith("grid:")&&GridKind.valueOf(d.type().substring(5)).airSwitch;}).toList();
         contacts(l,grid,s,ports);arcs(l,grid,s,ports);
         grid.monitorEffectTerminals(ports.stream().map(NativeWorldConductors.Port::terminal).distinct().toList());
+        NativeTeslaRF.prepare(l,grid,ports);
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=state(l);var frame=grid.drainEffects();s.last=frame;
+        NativeTeslaRF.deliver(l,grid);
         NativeWorldConductors.deliverDeviceEffects(l,grid);
         for(var sample:frame.contacts())if(l.getEntity(sample.entity()) instanceof LivingEntity e&&EntityArcTarget.eligible(e))
             ElectricalContactEngine.contact(l,e,sample.joules(),sample.bodyJ(),sample.hz(),sample.path(),sample.gear());

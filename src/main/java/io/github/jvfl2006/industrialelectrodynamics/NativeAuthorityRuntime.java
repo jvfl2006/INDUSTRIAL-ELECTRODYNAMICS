@@ -500,7 +500,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);compatibility.reconcileCables(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);NativeWorldEffects.prepare(level,data.grid());if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating())){NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);}}
+        try{verifyCommitted(level,data);compatibility.reconcileCables(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);NativeWorldEffects.prepare(level,data.grid());if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->NativeTeslaRF.settle(level,g))){NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);}}
         catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)

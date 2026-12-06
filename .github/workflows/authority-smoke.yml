@@ -77,6 +77,7 @@ jobs:
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-fresh.log
           grep -F 'IED_NATIVE_D_METER_CONTACT_PASS:' authority-fresh.log
           grep -F 'IED_NATIVE_D_ARC_PASS:' authority-fresh.log
+          grep -F 'IED_NATIVE_D_RF_PASS:' authority-fresh.log
           grep -F 'IED_NATIVE_FRESH_PASS:' authority-fresh.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-fresh.log
       - name: Restart native source world and verify original IDs and checkpoints

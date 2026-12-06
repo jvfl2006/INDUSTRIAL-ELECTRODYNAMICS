@@ -199,7 +199,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException ex){next.close();throw ex;}
         data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;setDirty();
     }
-    boolean advance(long tick,int substeps,boolean heat){
+    boolean advance(long tick,int substeps,boolean heat){return advance(tick,substeps,heat,g->{});}
+    boolean advance(long tick,int substeps,boolean heat,java.util.function.Consumer<EmbeddedPermanentGrid> settle){
         if(!owns())return false;
         if(serverTick==tick)return false;
         if(tick<serverTick){fail("server tick order violation");return false;}
@@ -208,6 +209,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         try{
             data.grid().tick(tick,substeps,heat);
             if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge");
+            settle.accept(data.grid());
             // A burnt conductor is removed by the graph owner even when its
             // entity is not resident. Its late save must never recreate an edge.
             var failed=data.grid().physicalCableIds().stream().filter(id->data.grid().cableThermal(id).orElseThrow().conductorFailed()).toList();

@@ -33,7 +33,7 @@ public final class HighVoltageWorld {
  private static boolean isolated(ServerLevel l,ConductiveStructure.Component c){
   if(!c.complete()||c.cells().isEmpty())return false;
   for(var p:c.cells())for(Direction d:Direction.values()){
-   var q=p.relative(d);if(!l.hasChunkAt(q)||l.getBlockEntity(q) instanceof GridEntity)return false;
+   var q=p.relative(d);if(!l.hasChunkAt(q)||(l.getBlockEntity(q) instanceof GridEntity||l.getBlockEntity(q) instanceof NativeGridEntity))return false;
   }
   return true;
  }
@@ -94,7 +94,7 @@ public final class HighVoltageWorld {
    if(!exposed)continue;
    for(var q:BlockPos.betweenClosed(p.offset(-3,-3,-3),p.offset(3,3,3))){
     if(e.cells.contains(q)||!l.hasChunkAt(q))continue;
-    boolean terminal=l.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode();
+    boolean terminal=EarthNetwork.electrodeQuality(l,q)>0;
     if(!terminal&&!ConductiveStructure.isMetal(l,q))continue;
     var other=s.index.get(q);if(other==e)continue;
     double difference=e.energy.field()-(other==null?0:other.energy.field());

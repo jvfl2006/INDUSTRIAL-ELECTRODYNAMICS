@@ -28,7 +28,9 @@ public final class NativeFreshAuthorityFixture {
     private static long startTick;
     private static net.minecraftforge.common.util.FakePlayer effectActor;
     private static UUID contactPig;
-    private static BlockPos arcSource;
+    private static BlockPos arcSource,rfSupply;
+    private static long rfStarted;
+    private static boolean rfObserved;
     private static boolean contactObserved,arcObserved;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
@@ -109,12 +111,34 @@ public final class NativeFreshAuthorityFixture {
                 require(level.getBlockEntity(pos) instanceof NativeTeslaEntity,"Tesla legacy view");
                 var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putBoolean("enabled",true);NativePanelDispatch.apply(level,view,config);
                 require(grid.livePanel(id).getBoolean("enabled"),"Tesla enable");
+                rfSupply=pos.offset(0,0,4);
+                require(level.isEmptyBlock(rfSupply)&&level.setBlock(rfSupply,LabRegistry.SOURCE.get().defaultBlockState(),3),"RF supply placement");
+                phase=35;return;
+            }
+            if(phase==35){
+                var pos=modularPos.offset(0,0,5);
+                if(grid.deviceAt(rfSupply.asLong()).isEmpty())return;
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(rfSupply)).configure(new SourceSettings(true,240,0,0,0,1,100));
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                for(int i=0;i<2;i++){
+                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(rfSupply,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(pos,i));
+                    require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"RF supply cable");
+                }
+                rfStarted=owner.totalTicks();phase=36;return;
+            }
+            if(phase==36){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                if(NativeTeslaRF.lastDelivered(level,id)>0)rfObserved=true;
+                if(!rfObserved){require(owner.totalTicks()-rfStarted<400,"Tesla did not emit debited world RF energy: "+grid.livePanel(id));return;}
+                require(level.removeBlock(rfSupply,false),"RF supply cleanup");
                 require(level.removeBlock(pos.offset(3,2,0),false),"Tesla top removal");
                 phase=15;return;
             }
             if(phase==15){
                 var pos=modularPos.offset(0,0,5);var center=pos.offset(3,0,0);var id=grid.deviceAt(pos.asLong()).orElseThrow();
                 require(!grid.livePanel(id).getBoolean("formed")&&!grid.livePanel(id).getBoolean("enabled"),"broken Tesla remained armed");
+                require(NativeTeslaRF.lastDelivered(level,id)==0,"RF emitted after structure break");
+                LogUtils.getLogger().info("IED_NATIVE_D_RF_PASS: loaded coil discharged settled energy and stopped on top removal");
                 require(level.removeBlock(pos,false),"Tesla controller removal");
                 for(var q:new TeslaStructure.Layout(center,1,1).primary())level.removeBlock(q,false);
                 level.removeBlock(center,false);level.removeBlock(center.above(),false);
