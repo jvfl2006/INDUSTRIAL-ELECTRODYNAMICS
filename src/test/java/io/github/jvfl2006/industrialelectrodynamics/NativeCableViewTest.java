@@ -137,6 +137,36 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void routedSeriesMergePreservesStockResistanceHeatAndRejectsBranch(){
+        var a=A.getCenter();var b=B.getCenter();var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
+        var view=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),List.of(a,b),material,0x123456);
+        try(var data=fixture()){
+            var retired=new LinkedHashSet<UUID>();var owner=new NativeCableViewOwner(data,()->{},retired::add);
+            owner.install(view);var lease=owner.attach(view);data.tick(1,32);
+            var old=owner.snapshot(lease).orElseThrow();var current=owner.current(lease).orElseThrow();
+            var split=NativeCableSplit.prepare(old,0,.5);assertTrue(owner.split(lease,split));
+            var l=owner.attach(split.left);var r=owner.attach(split.right);var endpoint=NativeCableJunction.endpoint(split.junction);
+            var plan=NativeCableSplit.merge(owner.snapshot(r).orElseThrow(),owner.snapshot(l).orElseThrow(),endpoint);
+            assertEquals(old.installation().count(),plan.merged().installation().count());
+            assertEquals(old.physical().resistance(),plan.merged().physical().resistance(),1e-12);
+            assertEquals(old.physical().thermal().capacity(),plan.merged().physical().thermal().capacity(),1e-9);
+            assertEquals(old.physical().thermal().temperature(),plan.merged().physical().thermal().temperature(),1e-9);
+            assertEquals(List.of(b,a.lerp(b,.5),a),plan.merged().visual().route());
+            var branch=NativeCableInstallation.routed(id(11),new CableSavedState.Endpoint(A,1),endpoint,List.of(a,a.lerp(b,.5)),material,0x123456);
+            owner.install(branch);var branchLease=owner.attach(branch);
+            assertThrows(IllegalArgumentException.class,()->owner.merge(r,l,plan));
+            assertTrue(owner.owns(l));assertTrue(owner.owns(r));assertTrue(owner.destroy(branchLease));
+            assertTrue(owner.merge(r,l,plan));assertFalse(owner.merge(r,l,plan));assertFalse(owner.owns(l));assertFalse(owner.owns(r));
+            assertTrue(retired.containsAll(Set.of(split.left.id(),split.right.id())));assertTrue(data.grid().deviceSpec(split.junction.id()).isEmpty());
+            var merged=owner.attach(plan.merged());data.tick(2,32);
+            assertEquals(Math.abs(current),Math.abs(owner.current(merged).orElseThrow()),1e-4);
+            try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
+                assertFalse(restored.quarantined(),restored.error());
+                assertEquals(plan.merged().visual().route(),restored.grid().cableView(plan.merged().id()).orElseThrow().visual().route());
+                assertTrue(restored.grid().cableSpec(split.left.id()).isEmpty());assertTrue(restored.grid().cableSpec(split.right.id()).isEmpty());
+            }
+        }
+    }
     @Test void routedIntervalCutConservesStockAndCreatesTwoDisconnectedPersistentEnds(){
         var a=A.getCenter();var b=B.getCenter();var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
         var view=NativeCableInstallation.routed(id(10),new CableSavedState.Endpoint(A,0),new CableSavedState.Endpoint(B,0),List.of(a,b),material,0x123456);
