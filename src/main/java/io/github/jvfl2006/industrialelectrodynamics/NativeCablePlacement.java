@@ -52,7 +52,24 @@ final class NativeCablePlacement {
             var normal=ctx.getClickedFace().getNormal();
             var point=NativeCableRoute.snap(ctx.getClickLocation().add(normal.getX()*.08,normal.getY()*.08,normal.getZ()*.08));
             var points=new java.util.ArrayList<>(NativeCableRoute.read(stack.getTag()));points.add(point);
-            NativeCableRoute.plan(origin.point(),point,points,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),origin.anchor()));
+            var route=NativeCableRoute.plan(origin.point(),point,points,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),origin.anchor()));
+            if(player.isShiftKeyDown()){
+                if(!level.mayInteract(player,origin.anchor())||!level.mayInteract(player,from.endpoint().pos()))return InteractionResult.FAIL;
+                if(from.endpoint().junction()==null){
+                    var first=NativeLoadedWorld.state(level,from.endpoint().pos());
+                    if(first==null||!(first.getBlock() instanceof IedTerminalProvider provider)||!provider.acceptsNativeCable(first,material))return InteractionResult.FAIL;
+                }
+                var open=NativeCableJunction.device(UUID.randomUUID(),point);
+                int color=material.profile().insulated?0x413c31:-1;
+                if(material.profile().insulated&&player.getOffhandItem().getItem() instanceof DyeItem dye){
+                    var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
+                }
+                var view=NativeCableInstallation.routed(UUID.randomUUID(),from.endpoint(),NativeCableJunction.endpoint(open),route,material,color);
+                if(!CableInventory.hasEnough(player,stack,view.installation().count())||!NativeAuthorityRuntime.installNativeOpenCable(level,view,open))return InteractionResult.FAIL;
+                CableInventory.consume(player,stack,view.installation().count());
+                stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
+                return InteractionResult.SUCCESS;
+            }
             NativeCableRoute.write(stack.getOrCreateTag(),points);
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: route waypoint "+points.size()),true);return InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){return InteractionResult.FAIL;}
