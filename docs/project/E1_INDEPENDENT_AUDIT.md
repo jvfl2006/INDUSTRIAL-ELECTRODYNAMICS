@@ -13,3 +13,6 @@ Audit 47604184866 completed compile and regression successfully, but JarJar reje
 
 ## E1 linkage pass
 Audit 47604483253 compiled, tested, packaged EJML and passed runtime classpath scan. Startup failed at LargeEquipmentAssembly.layout during registry block-state cache bake (missing IElectric). Replace legacy concrete class tests with shared registered equipment identity, move legacy discharge search into a PG-only class, keep native discharge geometry and grounding neutral, and remove obsolete PG data from audit output. Pending CI; no claim of zero references or release readiness.
+
+## E1 resource regression correction
+Audit 47604884468 (geometry-only) reached the actual dedicated server Done marker and IED_NO_PG_RUNTIME_PASS; the native owner's first validation then quarantined on unresolved IElectric. Audit 47604914572 compiled, ran 397 tests, 396 passed; CableResourceTest failed because the historical PG JSON was removed from main output. Copy the original source wire JSON into test-only resources for comparative verification, leaving the original assertions unchanged and preserving the strict packaged no-PG gate. Emit complete stack traces when native authority fails closed. Current combined candidate has not yet booted; no independent release.

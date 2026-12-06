@@ -86,6 +86,13 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+// Preserve the original cable compatibility regression without putting PG data
+// back into the packaged mod or Forge development runtime.
+if (standaloneAudit) tasks.named('processTestResources') {
+    from('src/main/resources') {
+        include 'data/industrialelectrodynamics/powergrid/wire_types/*.json'
+    }
+}
 tasks.named('test', Test) {
     useJUnitPlatform()
     testLogging { events 'failed'; exceptionFormat 'full'; showCauses = true; showStackTraces = true }

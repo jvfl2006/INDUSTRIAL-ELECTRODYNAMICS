@@ -501,7 +501,7 @@ public final class NativeAuthorityRuntime {
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
         try{verifyCommitted(level,data);compatibility.reconcileCables(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);NativeWorldEffects.prepare(level,data.grid());if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->NativeTeslaRF.settle(level,g))){NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);}}
-        catch(RuntimeException|LinkageError ex){data.fail("world validation: "+ex.getMessage());}
+        catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native tick validation failed",ex);data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void load(LevelEvent.Load e){
@@ -521,7 +521,7 @@ public final class NativeAuthorityRuntime {
     @SubscribeEvent public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
         var durable=committed.get(l);if(durable!=null&&durable.owns()){
-            if(durable.healthy())try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}
+            if(durable.healthy())try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native end-tick validation failed",ex);durable.fail("world validation: "+ex.getMessage());}
             return;
         }
         compatibility.end(l);
