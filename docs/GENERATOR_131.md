@@ -23,3 +23,6 @@ Solver coupling and rotor contract, standalone excitation helpers, and the Creat
 
 ## Stage 2
 The clutch block and block entity are relocated with native registration injection; not registered yet. Original stress impact constants are provisional and the UI uses a generic Create icon until original icons are ported. Rheostat and carbon-pile mathematical primitives and tests are staged; no world electrical branches yet. Apache-2.0 and upstream NOTICE verified and retained in solver-lab; asset-specific provenance must be maintained when importing assets.
+
+## Stage 3
+Staged both housing classes, winding connection and field-provider contracts, and both rotor sizes with 4/12-position field sampling. No registration or playable generator yet; rotor placement overlap checks, native persistent field sampling across unloaded chunks, electrical branches and graphics still require integration. The field provider currently samples only loaded entities; do not use it as the durable electrical authority.
