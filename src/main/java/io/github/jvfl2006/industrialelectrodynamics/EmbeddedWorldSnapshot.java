@@ -17,6 +17,10 @@ final class EmbeddedWorldSnapshot {
         boolean matches(CableSavedState.Endpoint other){return other!=null&&installation().equals(other);}
         UUID device(Map<Long,UUID> positions){return junction!=null?junction:positions.get(pos);}
     }
+    static UUID openEndId(UUID cable,int side){
+        if(side<0||side>1)throw new IllegalArgumentException("open end side");
+        return UUID.nameUUIDFromBytes(("IED:PG:open:"+cable+":"+side).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
     static Map<UUID,EmbeddedPermanentGrid.Device> junctions(Collection<Part> parts){
         var nodes=new LinkedHashMap<UUID,EmbeddedPermanentGrid.Device>();
         for(var p:parts)for(var e:new Endpoint[]{p.a(),p.b()})if(e!=null&&e.junction()!=null){
