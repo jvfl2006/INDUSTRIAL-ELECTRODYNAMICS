@@ -76,9 +76,28 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 if(install.a().junction()!=null&&hit.point().distanceToSqr(path.get(0))<.04)endpoint=install.a();
                 else if(install.b().junction()!=null&&hit.point().distanceToSqr(path.get(path.size()-1))<.04)endpoint=install.b();
                 else {
+                    if(player.isShiftKeyDown()&&stack.getTagElement(NativeCablePlacement.KEY)==null)return net.minecraft.world.InteractionResult.FAIL;
                     if(!routeEditable(server,player,path)||!NativeCablePlacement.preflightNewJunction(server,player,stack,hit.point()))return net.minecraft.world.InteractionResult.FAIL;
                     try{var split=splitAt(hit.segment(),hit.fraction());endpoint=NativeCableJunction.endpoint(split.junction);}
                     catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
+                }
+                if(player.isShiftKeyDown()&&stack.getTagElement(NativeCablePlacement.KEY)==null){
+                    var data=NativeAuthorityRuntime.durable(server);
+                    if(data==null||!data.healthy())return net.minecraft.world.InteractionResult.FAIL;
+                    try{
+                        var incident=data.grid().incidentCables(endpoint.junction());
+                        if(incident.size()==2){
+                            var otherId=incident.stream().map(c->c.id()).filter(id->!id.equals(getUUID())).findFirst().orElseThrow();
+                            if(!(server.getEntity(otherId) instanceof NativeHangingCableEntity other)||!other.attached()||other.owner!=owner)return net.minecraft.world.InteractionResult.FAIL;
+                            var first=owner.snapshot(lease).orElseThrow();var second=owner.snapshot(other.lease).orElseThrow();
+                            var plan=NativeCableSplit.merge(first,second,endpoint);
+                            if(!routeEditable(server,player,plan.merged().visual().route())||
+                                !server.mayInteract(player,plan.merged().installation().a().pos())||
+                                !server.mayInteract(player,plan.merged().installation().b().pos()))return net.minecraft.world.InteractionResult.FAIL;
+                            return NativeAuthorityRuntime.mergeNativeCables(server,this,other,owner,lease,other.lease,plan)
+                                ?net.minecraft.world.InteractionResult.SUCCESS:net.minecraft.world.InteractionResult.FAIL;
+                        }
+                    }catch(IllegalArgumentException|IllegalStateException|java.util.NoSuchElementException ex){return net.minecraft.world.InteractionResult.FAIL;}
                 }
                 return NativeCablePlacement.useJunction(server,player,stack,endpoint);
             }
