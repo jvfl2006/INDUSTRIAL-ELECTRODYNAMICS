@@ -137,6 +137,32 @@ class NativeCableViewTest {
             }
         }
     }
+    @Test void lateLegacyOpenStubCannotDuplicateOrReconnectRetiredIdentity(){
+        try(var data=fixture();var authority=new NativeAuthoritySavedData()){
+            var complete=install(10,CableProfile.IED_COPPER_16_INSULATED);
+            new NativeCableViewOwner(data).install(complete);
+            authority.commit(data.save(new CompoundTag()),id(100),0);
+            var pa=A.getCenter();var pb=pa.add(0,0,4);var stubId=id(90);
+            var endId=EmbeddedWorldSnapshot.openEndId(stubId,1);
+            var device=NativeCableJunction.device(endId,pb);
+            var a=new EmbeddedWorldSnapshot.Endpoint(A.asLong(),0);
+            var b=new EmbeddedWorldSnapshot.Endpoint(device.position(),0,endId,pb);
+            var material=NativeCableMaterial.of(CableProfile.LEGACY_CONTROL_CABLE);
+            var view=NativeCableInstallation.routed(stubId,a.installation(),b.installation(),List.of(pa,pb),material,0x413c31);
+            var part=new EmbeddedWorldSnapshot.Part(stubId,a,b,view.physical().resistance(),true,view.physical().thermal(),view.visual(),view.installation());
+            authority.importLegacyStub(part);
+            assertEquals(1,authority.grid().incidentCables(endId).size());
+            assertThrows(IllegalArgumentException.class,()->authority.importLegacyStub(part));
+            assertTrue(authority.advance(1,32,true),authority.failure());
+            assertEquals(0,authority.grid().cableCurrent(stubId).orElseThrow(),1e-7);
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                var owner=restored.cableOwner();var lease=owner.attach(restored.grid().cableView(stubId).orElseThrow());
+                assertTrue(owner.destroy(lease));assertTrue(restored.retiredCable(stubId));
+                assertThrows(IllegalArgumentException.class,()->restored.importLegacyStub(part));
+            }
+        }
+    }
     @Test void legacyJunctionCheckpointRetainsSharedIdentityAndExactCablePaths(){
         var pa=A.getCenter();var pb=B.getCenter();var point=pa.lerp(pb,.5);
         var junction=NativeCableJunction.device(id(70),point);var endpoint=NativeCableJunction.endpoint(junction);
