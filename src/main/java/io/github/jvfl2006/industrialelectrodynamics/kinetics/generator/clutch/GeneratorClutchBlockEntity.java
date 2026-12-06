@@ -258,8 +258,8 @@ public class GeneratorClutchBlockEntity extends GeneratingKineticBlockEntity imp
         @Override
         public AllIcons getIcon() {
             return switch(this) {
-                case GENERATOR -> AllIcons.I_CONFIG;
-                case MOTOR -> AllIcons.I_CONFIG;
+                case GENERATOR -> AllIcons.I_ROTATE_CCW;
+                case MOTOR -> AllIcons.I_PLAY;
             };
         }
 
