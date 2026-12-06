@@ -7,7 +7,24 @@ import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
 /** Immutable copied world catalogue inputs; never holds native circuit objects. */
 final class EmbeddedWorldSnapshot {
     static final int MAX_DEVICES=128,MAX_CABLES=256;
-    record Endpoint(long pos,int terminal) {}
+    record Endpoint(long pos,int terminal,UUID junction,net.minecraft.world.phys.Vec3 point) {
+        Endpoint(long pos,int terminal){this(pos,terminal,null,null);}
+        Endpoint {
+            if(junction==null){if(point!=null)throw new IllegalArgumentException("block endpoint has junction point");}
+            else if(terminal!=0||point==null||NativeCableJunction.device(junction,point).position()!=pos)throw new IllegalArgumentException("invalid junction endpoint");
+        }
+        CableSavedState.Endpoint installation(){return new CableSavedState.Endpoint(net.minecraft.core.BlockPos.of(pos),terminal,junction);}
+        boolean matches(CableSavedState.Endpoint other){return other!=null&&installation().equals(other);}
+        UUID device(Map<Long,UUID> positions){return junction!=null?junction:positions.get(pos);}
+    }
+    static Map<UUID,EmbeddedPermanentGrid.Device> junctions(Collection<Part> parts){
+        var nodes=new LinkedHashMap<UUID,EmbeddedPermanentGrid.Device>();
+        for(var p:parts)for(var e:new Endpoint[]{p.a(),p.b()})if(e!=null&&e.junction()!=null){
+            var d=NativeCableJunction.device(e.junction(),e.point());var old=nodes.putIfAbsent(d.id(),d);
+            if(old!=null&&!old.equals(d))throw new IllegalArgumentException("conflicting junction identity "+d.id());
+        }
+        return Map.copyOf(nodes);
+    }
     record Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual,CableSavedState installation) {
         Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal,CableVisual visual){this(id,a,b,resistance,supported,thermal,visual,null);}
         Part(UUID id,Endpoint a,Endpoint b,double resistance,boolean supported,io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal.State thermal){this(id,a,b,resistance,supported,thermal,null);}
@@ -29,8 +46,11 @@ final class EmbeddedWorldSnapshot {
     static Part withInstallation(Part p,CompoundTag saved){
         if(saved==null||p.id()==null||p.a()==null||p.b()==null||p.visual()==null||p.thermal()==null)return p;
         try{
-            var i=CableSavedState.read(saved);var a=new Endpoint(i.a().pos().asLong(),i.a().terminal());var b=new Endpoint(i.b().pos().asLong(),i.b().terminal());
-            if(!(a.equals(p.a())&&b.equals(p.b())||a.equals(p.b())&&b.equals(p.a())))return p;
+            var i=CableSavedState.read(saved);
+            boolean forward=p.a().matches(i.a())&&p.b().matches(i.b());
+            boolean reverse=p.b().matches(i.a())&&p.a().matches(i.b());
+            if(!forward&&!reverse)return p;
+            var a=forward?p.a():p.b();var b=forward?p.b():p.a();
             var v=p.visual();
             if(!Objects.equals(i.pointA(),v.a())||!Objects.equals(i.pointB(),v.b()))return p;
             var state=new NativeCableViewState(p.id(),i,new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),v)).withPhysical(new PhysicalCableSnapshot(p.id(),p.resistance(),p.thermal(),v));
@@ -50,11 +70,12 @@ final class EmbeddedWorldSnapshot {
             positions.put(e.pos(),e.token());
             devices.add(new EmbeddedPermanentGrid.Device(e.token(),e.pos(),e.type(),e.state()));
         }
+        devices.addAll(junctions(physical).values());
         for(var p:physical){
             parts.put(p.id(),p);
             cables.add(new EmbeddedPermanentGrid.Cable(p.id(),
-                new EmbeddedPermanentGrid.Terminal(positions.get(p.a().pos()),p.a().terminal()),
-                new EmbeddedPermanentGrid.Terminal(positions.get(p.b().pos()),p.b().terminal()),p.resistance()));
+                new EmbeddedPermanentGrid.Terminal(p.a().device(positions),p.a().terminal()),
+                new EmbeddedPermanentGrid.Terminal(p.b().device(positions),p.b().terminal()),p.resistance()));
         }
         var grid=new EmbeddedPermanentGrid();
         try{
@@ -67,6 +88,7 @@ final class EmbeddedWorldSnapshot {
     /** Include the whole cable-connected component; never silently truncate or
      * substitute an unknown device or external wire endpoint. */
     static Capture build(long seed,Collection<Entry> catalog,Collection<Part> physical){
+        if(!junctions(physical).isEmpty())throw new IllegalArgumentException("junction graph requires full-dimension checkpoint capture");
         var entries=new HashMap<Long,Entry>();
         for(var e:catalog)if(entries.putIfAbsent(e.pos(),e)!=null)throw new IllegalArgumentException("duplicate catalogue position");
         var adj=new HashMap<Long,List<Part>>();
