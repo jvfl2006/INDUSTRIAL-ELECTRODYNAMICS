@@ -29,7 +29,7 @@ final class EmbeddedGeneratorDevices {
             default -> throw new IllegalArgumentException("unknown generator device");
         };
     }
-    private static double number(CompoundTag t,String key,double fallback,double min,double max) {
+    private static double boundedNumber(CompoundTag t,String key,double fallback,double min,double max) {
         double v=t.contains(key,99)?t.getDouble(key):fallback;
         if(!Double.isFinite(v)||v<min||v>max)throw new IllegalArgumentException("invalid "+key);
         return v;
@@ -46,7 +46,7 @@ final class EmbeddedGeneratorDevices {
         private double resistance;
         // Input must be explicitly sampled from the authoritative mechanical assembly each tick.
         // Neither saved RPM nor saved field is accepted as a fresh mechanical drive.
-        Commutator(CompoundTag state){super(state);resistance=number(data,"resistance",.5,1e-6,1e6);}
+        Commutator(CompoundTag state){super(state);resistance=boundedNumber(data,"resistance",.5,1e-6,1e6);}
         void mechanicalSample(double rpm,double inertia,double field,double resistance) {
             if(!Double.isFinite(rpm)||Math.abs(rpm)>272||!Double.isFinite(inertia)||inertia<=0||inertia>1e6||
                !Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<1e-6||resistance>1e6)
@@ -79,10 +79,10 @@ final class EmbeddedGeneratorDevices {
         private ReactiveCompanion.State history;
         private double field;
         Winding(CompoundTag state){
-            super(state);resistance=number(data,"resistance",.1,.0001,1e6);
+            super(state);resistance=boundedNumber(data,"resistance",.1,.0001,1e6);
             inductance=GeneratorExcitation.windingInductance(resistance);
-            history=new ReactiveCompanion.State(number(data,"voltage",0,-1e9,1e9),number(data,"current",0,-1e9,1e9));
-            field=number(data,"field",.001,-1e6,1e6);
+            history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
+            field=boundedNumber(data,"field",.001,-1e6,1e6);
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(2);
@@ -102,7 +102,7 @@ final class EmbeddedGeneratorDevices {
     static final class Rheostat extends Part {
         private double resistance,arm;
         private ElectricWire first,second;
-        Rheostat(CompoundTag state){super(state);resistance=number(data,"resistance",100,.0001,1e8);arm=number(data,"arm",.5,0,1);}
+        Rheostat(CompoundTag state){super(state);resistance=boundedNumber(data,"resistance",100,.0001,1e8);arm=boundedNumber(data,"arm",.5,0,1);}
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(3);var r=GeneratorRegulation.rheostat(resistance,arm);
             first=new ElectricWire(r.firstOhms(),b.terminalNode(0),b.terminalNode(1));
@@ -122,9 +122,9 @@ final class EmbeddedGeneratorDevices {
         private ElectricWire coil;
         private SwitchedWire pile;
         CarbonPile(CompoundTag state){
-            super(state);coilResistance=number(data,"coilResistance",100,.0001,1e6);
-            base=number(data,"base",0,0,1e6);trim=number(data,"trim",1,.01,10);
-            gain=number(data,"gain",1,0,100);pull=number(data,"pull",0,0,2);
+            super(state);coilResistance=boundedNumber(data,"coilResistance",100,.0001,1e6);
+            base=boundedNumber(data,"base",0,0,1e6);trim=boundedNumber(data,"trim",1,.01,10);
+            gain=boundedNumber(data,"gain",1,0,100);pull=boundedNumber(data,"pull",0,0,2);
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(4);coil=new ElectricWire(coilResistance,b.terminalNode(0),b.terminalNode(1));
