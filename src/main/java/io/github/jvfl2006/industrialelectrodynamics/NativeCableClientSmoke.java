@@ -35,10 +35,15 @@ public final class NativeCableClientSmoke {
         try{
             require(++ticks<6000,"client fixture timeout phase "+phase);
             if(phase==0){
-                if(!(mc.screen instanceof TitleScreen title)||mc.getOverlay()!=null)return;
-                ConnectScreen.startConnecting(title,mc,ServerAddress.parseString("127.0.0.1:25570"),new ServerData("IED graphical fixture","127.0.0.1:25570",false),false);
-                phase=1;return;
+                if(mc.getOverlay()!=null||mc.screen==null){settle=0;return;}
+                if(++settle<40)return;
+                // Forge may replace the title screen with its first-run mod
+                // warning. This isolated client always connects to loopback.
+                LogUtils.getLogger().info("IED_CABLE_CLIENT_CONNECT: screen="+mc.screen.getClass().getName());
+                ConnectScreen.startConnecting(new TitleScreen(),mc,ServerAddress.parseString("127.0.0.1:25570"),new ServerData("IED graphical fixture","127.0.0.1:25570",false),false);
+                phase=1;settle=0;return;
             }
+            if(mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)throw new IllegalStateException("loopback client disconnected: "+mc.screen.getTitle().getString());
             if(mc.level==null||mc.player==null||mc.gameMode==null||mc.screen!=null)return;
             NativeHangingCableEntity hanging=null,route=null;
             for(var entity:mc.level.entitiesForRendering())if(entity instanceof NativeHangingCableEntity cable&&cable.visual()!=null){
