@@ -74,13 +74,15 @@ public final class CreativeCatalog {
                 family("Inverters", "inverter_single_phase", "inverter_three_phase")
             );
             case TOOLS -> List.of(
-                family("Commissioning tools", "hot_stick", "protection_link"),
+                family("Commissioning tools", "hot_stick", "wire_cutters", "protection_link"),
                 family("Insulating PPE", "insulating_shield", "insulating_gloves", "insulating_boots"),
                 family("Arc PPE", "arc_helmet", "arc_jacket", "arc_leggings"),
                 family("Faraday PPE", "faraday_helmet", "faraday_jacket", "faraday_leggings", "faraday_boots")
             );
         };
     }
+    // Preserve old registry IDs for decoding existing saves, but retire them from creative selection.
+    public static boolean retired(String id){return Set.of("transformer_controller","module_winding","module_secondary_winding","heavy_copper_cable","insulated_control_cable","overhead_aluminium").contains(id);}
     public static List<String> items(Section section) {
         return families(section).stream().flatMap(f->f.items().stream()).toList();
     }

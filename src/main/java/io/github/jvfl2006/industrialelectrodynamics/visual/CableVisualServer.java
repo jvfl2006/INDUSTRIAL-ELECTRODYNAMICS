@@ -67,7 +67,7 @@ public final class CableVisualServer {
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l)LEVELS.remove(l);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
-        if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||l.getGameTime()%5!=0)return;
+        if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l))return;
         var s=LEVELS.get(l);if(s==null)return;
         for(ServerPlayer p:l.players()){
             var w=s.players.get(p.getUUID());if(w==null)continue;

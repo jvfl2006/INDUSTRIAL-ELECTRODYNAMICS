@@ -50,9 +50,9 @@ public final class LabScreen extends Screen {
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+133,137,20).build());
             updateFields();
         }else if(resistor()){
-            field("resistance",12,54,137);
-            addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+160,y+54,67,19).build()).active=data.getBoolean("editable")&&!data.getBoolean("failed");
-            addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+232,y+54,65,19).build());
+            field("resistance",12,54,90);
+            addRenderableWidget(Button.builder(tr("apply_short"),b->apply()).bounds(x+108,y+54,91,19).build()).active=data.getBoolean("editable")&&!data.getBoolean("failed");
+            addRenderableWidget(Button.builder(tr("reset_short"),b->reset()).bounds(x+205,y+54,92,19).build());
         }else if(passive()){
             field("value",12,65,137);field("resistance",160,65,137);
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+97,140,20).build()).active=data.getBoolean("editable");
@@ -62,9 +62,14 @@ public final class LabScreen extends Screen {
     }
     private void field(String key,int dx,int dy,int w){
         EditBox e=new EditBox(font,x+dx,y+dy,w,19,tr(key));
-        e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(key)));e.setEditable(data.getBoolean("editable"));
+        e.setMaxLength(20);e.setValue(editValue(key));e.setEditable(data.getBoolean("editable"));
         e.setTooltip(Tooltip.create(Component.translatable("ied.help."+key)));
         e.setTextColor(0xffc5f5dc);fields.put(key,e);addRenderableWidget(e);
+    }
+    private String editValue(String key){
+        double value=data.getDouble(key);
+        return passive()&&"value".equals(key)&&Double.isFinite(value)
+            ?java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString():Double.toString(value);
     }
     private void updateFields(){
         if(!source())return;
@@ -74,7 +79,7 @@ public final class LabScreen extends Screen {
         fields.get("hz").setTextColor(ac?0xffc5f5dc:0xff777777);fields.get("phase").setTextColor(ac?0xffc5f5dc:0xff777777);
     }
     private void reset(){
-        fields.forEach((k,e)->e.setValue(Double.toString(data.getDouble(k))));
+        fields.forEach((k,e)->e.setValue(editValue(k)));
         ac=data.getBoolean("ac");enabled=data.getBoolean("enabled");
         if(source()){mode.setMessage(Component.literal(ac?"AC / CA":"DC / CC"));power.setMessage(tr(enabled?"output_on":"output_off"));updateFields();}
         error="";

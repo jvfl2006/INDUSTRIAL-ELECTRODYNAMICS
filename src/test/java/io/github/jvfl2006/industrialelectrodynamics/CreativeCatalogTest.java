@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
         Set<String> ids=Set.of(
-            "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
+            "wire_cutters", "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
             "ehv_arrester", "ehv_breaker", "ehv_bushing", "ehv_current_transformer", "ehv_disconnector", "ehv_earth_switch",
             "ehv_post_insulator", "ehv_suspension", "ehv_voltage_transformer", "faraday_boots", "faraday_helmet", "faraday_jacket",
             "faraday_leggings", "heavy_copper_cable", "hot_stick", "hv145_anchor", "hv145_bushing", "hv145_suspension",
@@ -31,6 +31,12 @@ class CreativeCatalogTest {
         );
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);
+    }
+    @Test void retiredItemsAreNotNewEquipment(){
+        assertTrue(CreativeCatalog.retired("module_winding"));
+        assertTrue(CreativeCatalog.retired("heavy_copper_cable"));
+        assertFalse(CreativeCatalog.retired("linked_primary_coil"));
+        assertFalse(CreativeCatalog.retired("wire_cutters"));
     }
     @Test void familyOrderAndNoOrphans() {
         var infrastructure=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);

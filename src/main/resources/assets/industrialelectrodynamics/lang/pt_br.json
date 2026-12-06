@@ -1,4 +1,7 @@
 {
+  "ied.ui.apply_short": "Aplicar",
+  "ied.ui.reset_short": "Recarregar",
+  "item.industrialelectrodynamics.wire_cutters": "Alicate de corte",
   "block.industrialelectrodynamics.lead_acid_charger": "Carregador DC de Chumbo-Ácido",
   "itemGroup.industrialelectrodynamics.laboratory": "Industrial Electrodynamics",
   "block.industrialelectrodynamics.programmable_source": "Fonte programável de laboratório",

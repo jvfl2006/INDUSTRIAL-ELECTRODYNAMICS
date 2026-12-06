@@ -1,4 +1,7 @@
 {
+  "ied.ui.apply_short": "Apply",
+  "ied.ui.reset_short": "Reload",
+  "item.industrialelectrodynamics.wire_cutters": "Cable Cutters",
   "block.industrialelectrodynamics.lead_acid_charger": "Lead-Acid DC Charger",
   "itemGroup.industrialelectrodynamics.laboratory": "IED | Laboratory",
   "block.industrialelectrodynamics.programmable_source": "Programmable Source (AC/DC)",

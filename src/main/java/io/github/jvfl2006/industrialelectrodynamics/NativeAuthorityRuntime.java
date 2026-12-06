@@ -417,7 +417,7 @@ public final class NativeAuthorityRuntime {
                 var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
                     data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
-                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%20==0){
+                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE ){
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();}
                 }
@@ -443,7 +443,7 @@ public final class NativeAuthorityRuntime {
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
                 if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();}
-                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()&&level.getGameTime()%10==0){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}}
+                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}}
             }
             if(d.type().startsWith("conductor:")){
                 var s=NativeLoadedWorld.state(level,net.minecraft.core.BlockPos.of(d.position()));
@@ -498,7 +498,21 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
-        try{verifyCommitted(level,data);compatibility.reconcileCables(level,data);if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);NativeWorldEffects.prepare(level,data.grid());if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->NativeTeslaRF.settle(level,g))){NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);}}
+        try{
+            verifyCommitted(level,data);compatibility.reconcileCables(level,data);
+            if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
+            NativeWorldEffects.prepare(level,data.grid());
+            var cableEffects=new ArrayList<PhysicalCableSnapshot>();
+            if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->{
+                NativeTeslaRF.settle(level,g);
+                for(var id:g.physicalCableIds())g.physicalCable(id).ifPresent(c->{
+                    var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&level.getGameTime()%5==0))cableEffects.add(c);
+                });
+            })){
+                for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
+                NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
+            }
+        }
         catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native tick validation failed",ex);data.fail("world validation: "+ex.getMessage());}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
