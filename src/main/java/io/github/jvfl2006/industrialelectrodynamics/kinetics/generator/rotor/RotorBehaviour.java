@@ -204,6 +204,14 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         return controller.inertia;
     }
 
+    public float nominalStressImpact() {
+        // Provisional original values, independent of the old Registrate stress config.
+        if (damageRadius > 1) return 128f;
+        if (damageRadius > 0) return 32f;
+        if (forceSupplier != null) return 32f;
+        return 8f;
+    }
+
     public float getAngle() {
         var controller = getControllerOrThis();
         return controller.angle;

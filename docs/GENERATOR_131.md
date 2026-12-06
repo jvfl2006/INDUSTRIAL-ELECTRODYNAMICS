@@ -20,3 +20,6 @@ External DC excitation; correct polarity and reversal; open-circuit vs loaded vo
 
 ## Initial implementation notes
 Solver coupling and rotor contract, standalone excitation helpers, and the Create segmented rotor behavior are staged. Block registration, native terminal/solver lifecycle, winding construction, clutch block and controls, visuals/audio, hazard effects and regulation remain unimplemented. Original rotor settings are provisional constants. The original client audio, entity collision damage and legacy electric sync hooks are deliberately not copied into this first mechanical stage. Review original topology rebuild and unit scaling before world activation.
+
+## Stage 2
+The clutch block and block entity are relocated with native registration injection; not registered yet. Original stress impact constants are provisional and the UI uses a generic Create icon until original icons are ported. Rheostat and carbon-pile mathematical primitives and tests are staged; no world electrical branches yet. Apache-2.0 and upstream NOTICE verified and retained in solver-lab; asset-specific provenance must be maintained when importing assets.
