@@ -31,6 +31,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg
           git worktree add --detach "$RUNNER_TEMP/ied-client" HEAD
+          # The Power Grid LevelEntitiesAccessor invoker collides with the
+          # protected vanilla getEntities override under official dev names.
+          # Widen only that method in this disposable ForgeGradle client.
+          # Do not disable the raycast mixin or modify the shipped mod/JAR.
+          cat > "$RUNNER_TEMP/ied-client/ied-client-smoke-at.cfg" <<'EOF'
+          public net.minecraft.world.level.Level m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.client.multiplayer.ClientLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.server.level.ServerLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          EOF
+          cat >> "$RUNNER_TEMP/ied-client/build.gradle" <<'EOF'
+
+          minecraft {
+              accessTransformer = file('ied-client-smoke-at.cfg')
+          }
+          EOF
           for root in "$PWD" "$RUNNER_TEMP/ied-client"; do
             (cd "$root" && python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds)
           done
@@ -64,7 +79,7 @@ jobs:
             sleep 2
           done
           grep -F 'IED_CABLE_CLIENT_READY:' cable-server.log
-          (cd "$RUNNER_TEMP/ied-client" && JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx5g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1) || { tail -n 100 cable-client.log; tail -n 40 cable-server.log; exit 1; }
+          (cd "$RUNNER_TEMP/ied-client" && JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx5g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1) || { grep -n -m 8 -A 18 -E 'IllegalAccessError|Exception in thread|IED_CABLE_CLIENT_FAIL|OutOfMemoryError|Caused by:|What went wrong:' cable-client.log || true; tail -n 100 cable-client.log; tail -n 40 cable-server.log; exit 1; }
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
           ! grep -E 'IED_CABLE_CLIENT_(SERVER_)?FAIL' cable-server.log cable-client.log
@@ -78,3 +93,5 @@ jobs:
             cable-server.log
             cable-client.log
             ied-cable-client-smoke.png
+            ${{ runner.temp }}/ied-client/run/crash-reports/*.txt
+            ${{ runner.temp }}/ied-client/ied-client-smoke-at.cfg
