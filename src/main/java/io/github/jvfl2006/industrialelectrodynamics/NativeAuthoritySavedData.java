@@ -128,6 +128,44 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(retiredMasters.containsKey(device.id()))throw new IllegalArgumentException("retired device identity reused");
         mutate(d->d.editTopology(java.util.List.of(),java.util.List.of(),java.util.List.of(device),java.util.List.of()));
     }
+    /** Lazy migration of a previously unloaded, electrically incomplete wire.
+     * Never import a completed unknown branch or reconnect to replacement equipment. */
+    void importLegacyStub(EmbeddedWorldSnapshot.Part part){
+        if(!healthy()||retiredCable(part.id())||grid().cableSpec(part.id()).isPresent()||part.installation()==null||!part.supported())
+            throw new IllegalArgumentException("invalid late legacy stub");
+        var endpoints=java.util.List.of(part.a(),part.b());var nodes=new java.util.ArrayList<EmbeddedPermanentGrid.Device>();
+        var terminals=new java.util.ArrayList<EmbeddedPermanentGrid.Terminal>();boolean open=false;
+        for(int side=0;side<2;side++){
+            var endpoint=endpoints.get(side);UUID id;
+            if(endpoint.junction()!=null){
+                id=endpoint.junction();var existing=grid().deviceSpec(id);
+                boolean synthetic=id.equals(EmbeddedWorldSnapshot.openEndId(part.id(),side));
+                if(synthetic)open=true;
+                var expected=NativeCableJunction.device(id,endpoint.point());
+                if(existing.isPresent()){if(!expected.equals(existing.get()))throw new IllegalArgumentException("late stub junction mismatch");}
+                else if(synthetic)nodes.add(expected);
+                else throw new IllegalArgumentException("late stub original junction absent");
+            }else{
+                id=grid().deviceAt(endpoint.pos()).orElseThrow(()->new IllegalArgumentException("late stub original device absent"));
+                boolean original=false;
+                for(var entry:initial.getList("Devices",10)){
+                    var d=(CompoundTag)entry;if(d.getLong("Pos")==endpoint.pos()&&d.getUUID("Id").equals(id)){original=true;break;}
+                }
+                if(!original)throw new IllegalArgumentException("late stub would reconnect to replacement device");
+            }
+            terminals.add(new EmbeddedPermanentGrid.Terminal(id,endpoint.terminal()));
+        }
+        if(!open)throw new IllegalArgumentException("late cable has no original open end");
+        var physical=new PhysicalCableSnapshot(part.id(),part.resistance(),part.thermal(),part.visual());
+        var view=new NativeCableViewState(part.id(),part.installation(),physical);
+        if(!part.a().matches(view.installation().a())||!part.b().matches(view.installation().b())||physical.thermal().conductorFailed())
+            throw new IllegalArgumentException("late stub payload mismatch");
+        var cable=new EmbeddedPermanentGrid.Cable(part.id(),terminals.get(0),terminals.get(1),part.resistance());
+        mutate(d->{
+            d.editTopology(java.util.List.of(),java.util.List.of(),nodes,java.util.List.of(cable));
+            d.grid().attachPhysical(physical);d.attachInstallation(view);
+        });
+    }
     boolean retiredCable(UUID id){return retiredCables.contains(id);}
     java.util.List<NativeRetiredMaster> retiredMasters(){return java.util.List.copyOf(retiredMasters.values());}
     boolean retiredMaster(UUID id,long pos,String kind){var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
