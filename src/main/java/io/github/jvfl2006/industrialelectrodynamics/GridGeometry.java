@@ -6,6 +6,17 @@ final class GridGeometry {
     private GridGeometry(){}
  static void initialize(IedDeviceBlock block,GridKind kind){
    IedTerminalBox[] t;
+   if(kind.miniConnector()){
+     t=kind.junction()?new IedTerminalBox[]{
+       terminal("WEST",4,3,7,6,5,9,0xd4ba77),terminal("EAST",10,3,7,12,5,9,0xd4ba77),
+       terminal("NORTH",7,3,4,9,5,6,0xd4ba77),terminal("SOUTH",7,3,10,9,5,12,0xd4ba77)}:
+       new IedTerminalBox[]{terminal("A",4.5,3,7,6.5,5,9,0xd4ba77),terminal("B",9.5,3,7,11.5,5,9,0xd4ba77)};
+     var shape=Shapes.or(Block.box(4,0,4,12,1,12),Block.box(6,1,6,10,3,10),Block.box(4,3,7,12,4,9));
+     if(kind.junction())shape=Shapes.or(shape,Block.box(7,3,4,9,4,12),Block.box(4,4,7,6,5,9),Block.box(10,4,7,12,5,9),Block.box(7,4,4,9,5,6),Block.box(7,4,10,9,5,12));
+     else shape=Shapes.or(shape,Block.box(4.5,4,7,6.5,5,9),Block.box(9.5,4,7,11.5,5,9));
+     block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));
+     return;
+   }
    if(kind.compactConnector()){
      t=kind.junction()?new IedTerminalBox[]{
        terminal("WEST",0,6,6,4,10,10,0xd4ba77),terminal("EAST",12,6,6,16,10,10,0xd4ba77),
@@ -28,6 +39,6 @@ final class GridGeometry {
    else shape=Shapes.or(shape,Block.box(1,12,6,5,16,10),Block.box(11,12,6,15,16,10));
    block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));
  }
- private static IedTerminalBox terminal(String name,int x,int y,int z,int X,int Y,int Z,int color){return new IedTerminalBox(Component.literal(name),x,y,z,X,Y,Z).withColor(color);}
+ private static IedTerminalBox terminal(String name,double x,double y,double z,double X,double Y,double Z,int color){return new IedTerminalBox(Component.literal(name),x,y,z,X,Y,Z).withColor(color);}
 
 }

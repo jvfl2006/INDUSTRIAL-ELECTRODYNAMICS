@@ -115,7 +115,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
             if(result.damage()>0&&!player.isCreative())player.hurt(ElectricalDamage.source(level(),ElectricalDamage.SHOCK),result.damage());
             if(!player.isCreative()&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
-            level().playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEARS_SNIP,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
+            level().playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
             discard();return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
@@ -152,7 +152,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 if(result.damage()>0)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
                 if(stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
             }
-            server.playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEARS_SNIP,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
+            server.playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
             return net.minecraft.world.InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
     }

@@ -68,7 +68,8 @@ public final class CreativeCatalog {
                 family("Copper cables", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
                 family("Aluminium cables", "ied_aluminium_240"),
                 family("Legacy cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium"),
-                family("Terminals and junctions", "ied_terminal", "ied_junction"),
+                family("Compact wire connection points", "ied_wire_terminal", "ied_wire_relay"),
+                family("Industrial terminals and junctions", "ied_terminal", "ied_junction"),
                 family("Winding connections", "three_phase_star_board", "three_phase_delta_board"),
                 family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase"),
                 family("Inverters", "inverter_single_phase", "inverter_three_phase")

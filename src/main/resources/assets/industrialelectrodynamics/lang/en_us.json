@@ -1,4 +1,6 @@
 {
+  "block.industrialelectrodynamics.ied_wire_terminal": "Compact Wire Connector (2-way)",
+  "block.industrialelectrodynamics.ied_wire_relay": "Compact Wire Junction (4-way)",
   "ied.ui.apply_short": "Apply",
   "ied.ui.reset_short": "Reload",
   "item.industrialelectrodynamics.wire_cutters": "Cable Cutters",

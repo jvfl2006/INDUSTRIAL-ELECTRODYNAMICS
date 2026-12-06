@@ -1,4 +1,6 @@
 {
+  "block.industrialelectrodynamics.ied_wire_terminal": "Conector compacto de cabos (2 vias)",
+  "block.industrialelectrodynamics.ied_wire_relay": "Derivador compacto de cabos (4 vias)",
   "ied.ui.apply_short": "Aplicar",
   "ied.ui.reset_short": "Recarregar",
   "item.industrialelectrodynamics.wire_cutters": "Alicate de corte",

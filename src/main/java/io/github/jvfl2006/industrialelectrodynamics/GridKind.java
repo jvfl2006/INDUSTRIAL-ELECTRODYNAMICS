@@ -50,13 +50,16 @@ public enum GridKind {
  SUSPENSION_145("hv145_suspension",0.0003,800,145000,2,false,false,SUSPENSION),
  SUSPENSION_550("ehv_suspension",0.00018,2400,550000,2,false,false,SUSPENSION),
  ANCHOR_36("mv_anchor",0.0004,600,36000,2,false,false,ANCHOR),
- ANCHOR_145("hv145_anchor",0.0003,800,145000,2,false,false,ANCHOR);
+ ANCHOR_145("hv145_anchor",0.0003,800,145000,2,false,false,ANCHOR),
+ WIRE_TERMINAL("ied_wire_terminal",0.0002,600,36000,2,false,false),
+ WIRE_RELAY("ied_wire_relay",0.0002,600,36000,4,false,false);
  public final GridKind family;public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air){this(id,r,i,v,n,sw,air,null);}
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air,GridKind family){this.id=id;resistance=r;rating=i;voltage=v;terminals=n;switching=sw;airSwitch=air;this.family=family==null?this:family;}
  public boolean bus(){return this==BUS||this==BUS_AL||this==BUS_JUNCTION;}
- public boolean junction(){return this==BUS_JUNCTION||this==MESH||this==IED_JUNCTION;}
- public boolean compactConnector(){return this==IED_TERMINAL||this==IED_JUNCTION;}
+ public boolean junction(){return this==BUS_JUNCTION||this==MESH||this==IED_JUNCTION||this==WIRE_RELAY;}
+ public boolean compactConnector(){return this==IED_TERMINAL||this==IED_JUNCTION||miniConnector();}
+ public boolean miniConnector(){return this==WIRE_TERMINAL||this==WIRE_RELAY;}
  public boolean exposed(){return compactConnector()||bus()||family==ANCHOR||family==POST||family==SUSPENSION||family==BUSHING||airSwitch;}
  public boolean breaker(){return family==BREAKER;}
  public boolean currentTransformer(){return family==CT;}
