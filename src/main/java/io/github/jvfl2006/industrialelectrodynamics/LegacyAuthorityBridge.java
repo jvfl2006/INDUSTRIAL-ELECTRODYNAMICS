@@ -21,6 +21,14 @@ public final class LegacyAuthorityBridge {
         WorldNetworks graph;
     }
     private LegacyAuthorityBridge(){}
+    private static final ThreadLocal<org.patryk3211.powergrid.electricity.wire.BaseWireEntity> RETIRING=new ThreadLocal<>();
+    /** Only suppress legacy auto-splicing for the exact entity being projected
+     * into the already committed native graph. Normal gameplay is unchanged. */
+    public static boolean retiringJunctionHolder(org.patryk3211.powergrid.electricity.wire.BaseWireEntity holder){return RETIRING.get()==holder;}
+    private static void retireLegacy(org.patryk3211.powergrid.electricity.wire.BaseWireEntity entity){
+        if(RETIRING.get()!=null)throw new IllegalStateException("nested legacy retirement");
+        RETIRING.set(entity);try{entity.discard();}finally{RETIRING.remove();}
+    }
     static void installRegistration(){
         IedHangingCableEntity.installRegistration();
         IedLargeEquipmentSection.installLegacyFactory(LargeEquipmentSection::create);
@@ -146,8 +154,7 @@ public final class LegacyAuthorityBridge {
         var s=sessions.get(level);
         if(s==null||s.trial.phase()!=ExclusiveGridAuthority.Phase.COMPLETE)throw new IllegalStateException("successful exclusive trial required");
         signature(level,s.graph);
-        if(!EmbeddedWorldSnapshot.junctions(EmbeddedWorldBridge.savedParts(level)).isEmpty())
-            throw new IllegalStateException("legacy junction checkpoint verified only; entity retirement adapter not yet validated");
+        if(!EmbeddedWorldSnapshot.junctions(EmbeddedWorldBridge.savedParts(level)).isEmpty())throw new IllegalStateException("junction retirement adapter awaiting registration");
         var durable=NativeAuthorityRuntime.openCommitted(level);
         try(var capture=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),EmbeddedWorldBridge.savedParts(level))){
             durable.commit(capture.grid().save(),UUID.randomUUID(),level.getServer().getTickCount());
@@ -173,11 +180,16 @@ public final class LegacyAuthorityBridge {
             if(entity.isRemoved())continue;var id=entity.getUUID();
             if(data.retiredCable(id)){retired.add(entity);continue;}
             var view=grid.cableView(id).orElseThrow(()->new IllegalStateException("legacy cable missing from committed graph "+id));
-            if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.WireEntity old)
-                ||!(old.getEndpoint1() instanceof BlockWireEndpoint a)||!(old.getEndpoint2() instanceof BlockWireEndpoint b))
+            if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.WireEntity old))
                 throw new IllegalStateException("unsupported legacy cable view "+id);
+            var a=LegacyCableInstallationCapture.endpoint(old.getEndpoint1());var b=LegacyCableInstallationCapture.endpoint(old.getEndpoint2());
+            if(a==null||b==null)throw new IllegalStateException("unsupported legacy cable endpoint "+id);
             var install=view.installation();
-            var x=new CableSavedState.Endpoint(a.getPos(),a.getTerminal());var y=new CableSavedState.Endpoint(b.getPos(),b.getTerminal());
+            var x=a.installation();var y=b.installation();
+            for(var e:List.of(a,b))if(e.junction()!=null){
+                var d=grid.deviceSpec(e.junction()).orElseThrow();
+                if(!NativeCableJunction.point(d).equals(e.point()))throw new IllegalStateException("legacy junction coordinate mismatch "+id);
+            }
             var material=IndustrialCableRuntime.captureProfile(old);
             if(!install.a().equals(x)||!install.b().equals(y)||old.getWireCount()!=install.count()||material==null
                 ||!NativeCableViewState.compatible(material,view.physical().thermal().profile()))
@@ -189,9 +201,9 @@ public final class LegacyAuthorityBridge {
         }
         // Validate every resident replacement before touching any old entity.
         // Unloaded entities have no entry in the resident map and need no ticket.
-        for(var entity:retired)entity.discard();
+        for(var entity:retired)retireLegacy(entity);
         for(var entry:candidates.entrySet()){
-            var old=entry.getKey();var next=entry.getValue();old.discard();
+            var old=entry.getKey();var next=entry.getValue();retireLegacy(old);
             if(!level.tryAddFreshEntityWithPassengers(next))throw new IllegalStateException("native cable view spawn rejected "+next.getUUID());
             NativeAuthorityRuntime.bindNativeCable(level,next);if(!next.attached())throw new IllegalStateException("native cable lease not attached");
         }
