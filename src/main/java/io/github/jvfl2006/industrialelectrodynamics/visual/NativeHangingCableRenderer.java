@@ -16,7 +16,7 @@ import io.github.jvfl2006.industrialelectrodynamics.NativeHangingCableEntity;
 public final class NativeHangingCableRenderer extends EntityRenderer<NativeHangingCableEntity>{
     public NativeHangingCableRenderer(EntityRendererProvider.Context ctx){super(ctx);}
     @Override public ResourceLocation getTextureLocation(NativeHangingCableEntity entity){
-        var v=entity.visual();return v==null?new ResourceLocation("powergrid","textures/special/copper_wire.png"):v.texture();
+        var v=entity.visual();return v==null?new ResourceLocation("industrialelectrodynamics","textures/special/copper_wire.png"):v.texture();
     }
     @Override public void render(NativeHangingCableEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light){
         var v=entity.visual();if(v==null||CableVisualClient.managed(entity.getUUID()))return;

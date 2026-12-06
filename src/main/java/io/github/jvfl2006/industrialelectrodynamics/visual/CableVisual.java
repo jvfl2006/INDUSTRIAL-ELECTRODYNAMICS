@@ -31,7 +31,7 @@ public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double ver
     }
     public boolean routed(){return !route.isEmpty();}
     private static boolean finite(Vec3 p){return p!=null&&Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z)&&Math.abs(p.x)<=3e7&&Math.abs(p.z)<=3e7&&Math.abs(p.y)<=4096;}
-    public CableVisual exposed(){return new CableVisual(id,a,b,horizontal,vertical,thickness,new ResourceLocation("powergrid","textures/special/copper_wire.png"),-1,route);}
+    public CableVisual exposed(){return new CableVisual(id,a,b,horizontal,vertical,thickness,new ResourceLocation("industrialelectrodynamics","textures/special/copper_wire.png"),-1,route);}
     public CompoundTag write(){
         var t=new CompoundTag();t.putInt("Schema",1);t.putUUID("Id",id);
         t.putDouble("AX",a.x);t.putDouble("AY",a.y);t.putDouble("AZ",a.z);

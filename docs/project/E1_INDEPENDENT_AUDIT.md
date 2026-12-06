@@ -16,3 +16,9 @@ Audit 47604483253 compiled, tested, packaged EJML and passed runtime classpath s
 
 ## E1 resource regression correction
 Audit 47604884468 (geometry-only) reached the actual dedicated server Done marker and IED_NO_PG_RUNTIME_PASS; the native owner's first validation then quarantined on unresolved IElectric. Audit 47604914572 compiled, ran 397 tests, 396 passed; CableResourceTest failed because the historical PG JSON was removed from main output. Copy the original source wire JSON into test-only resources for comparative verification, leaving the original assertions unchanged and preserving the strict packaged no-PG gate. Emit complete stack traces when native authority fails closed. Current combined candidate has not yet booted; no independent release.
+
+## E1 footprint and texture pass
+Audit 47605250063 passed compile, all regression tests and EJML packaging. Static findings fell from 157 to 143. Dedicated Forge boot confirmed PG absent; the detailed native tick stack identified PersistentGridFootprint.of during device admission (legacy ConverterBlock class load). Replace both converter type checks with registered identity and native section geometry. Vendor the three byte-identical wire textures from pinned Apache-2.0 upstream PowerGrid commit d681ac986adb92553ed4177c57e2e02bedb01672; preserve packaged upstream LICENSE/NOTICE and record blob provenance. Native texture IDs now use IED namespace. Client appearance and next server run remain unverified.
+- src/main/resources/assets/industrialelectrodynamics/textures/special/copper_wire.png: upstream blob b52bf1e25b05e98322ac25669cb0a15524ead920
+- src/main/resources/assets/industrialelectrodynamics/textures/special/insulated_wire.png: upstream blob 5dc15962bfc32e6f0bcb9cf613b8b509bfc57aa1
+- src/main/resources/assets/industrialelectrodynamics/textures/special/iron_wire.png: upstream blob 9203d89da8feed005cd67a66a5889673cff31f53
