@@ -176,6 +176,12 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         }
         return result;
     }
+    NativeCableSplit.Merge mergeWith(NativeHangingCableEntity other,CableSavedState.Endpoint endpoint){
+        if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||!attached()||other.level()!=server||!other.attached()||other.owner!=owner)throw new IllegalStateException("unattached merge");
+        var plan=NativeCableSplit.merge(owner.snapshot(lease).orElseThrow(),owner.snapshot(other.lease).orElseThrow(),endpoint);
+        if(!NativeAuthorityRuntime.mergeNativeCables(server,this,other,owner,lease,other.lease,plan))throw new IllegalStateException("merge rejected");
+        return plan;
+    }
     NativeCableSplit splitAt(int segment,double fraction){
         if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||!attached())throw new IllegalStateException("unattached route");
         var plan=NativeCableSplit.prepare(owner.snapshot(lease).orElseThrow(),segment,fraction);
