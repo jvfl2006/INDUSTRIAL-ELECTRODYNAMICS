@@ -13,7 +13,8 @@
     "EmbeddedJavaBackendMixin",
     "EmbeddedDefaultMnaMixin",
     "CableVisualPartMixin",
-    "CableVisualWorldMixin"
+    "CableVisualWorldMixin",
+    "LegacyJunctionRetirementMixin"
   ],
   "injectors": {
     "defaultRequire": 1
