@@ -79,7 +79,7 @@ final class EmbeddedGeneratorDevices {
         private ReactiveCompanion.State history;
         private double field;
         Winding(CompoundTag state){
-            super(state);resistance=boundedNumber(data,"resistance",.1,.0001,1e6);
+            super(state);resistance=boundedNumber(data,"resistance",7.5,.0001,1e6);
             inductance=GeneratorExcitation.windingInductance(resistance);
             history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
             field=boundedNumber(data,"field",.001,-1e6,1e6);
@@ -90,7 +90,7 @@ final class EmbeddedGeneratorDevices {
             wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,resistance,history,b.terminalNode(0),b.terminalNode(1),true){
                 @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State next){
                     double f=GeneratorExcitation.field(i);
-                    field=field*f<0?.001*Math.signum(f):f;
+                    field=f;
                 }
                 @Override protected void onInvalid(){field=0;}
             };b.addWire(wire);
@@ -122,9 +122,9 @@ final class EmbeddedGeneratorDevices {
         private ElectricWire coil;
         private SwitchedWire pile;
         CarbonPile(CompoundTag state){
-            super(state);coilResistance=boundedNumber(data,"coilResistance",100,.0001,1e6);
+            super(state);coilResistance=boundedNumber(data,"coilResistance",50,.0001,1e6);
             base=boundedNumber(data,"base",0,0,1e6);trim=boundedNumber(data,"trim",1,.01,10);
-            gain=boundedNumber(data,"gain",1,0,100);pull=boundedNumber(data,"pull",0,0,2);
+            gain=boundedNumber(data,"gain",10,0,100);pull=boundedNumber(data,"pull",0,0,2);
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(4);coil=new ElectricWire(coilResistance,b.terminalNode(0),b.terminalNode(1));
@@ -135,10 +135,12 @@ final class EmbeddedGeneratorDevices {
             double r=GeneratorRegulation.pileResistance(base,trim,pull,gain);
             if(pile!=null){if(Double.isFinite(r)){pile.setResistance(r);pile.setState(true);}else pile.setState(false);}
         }
+        void setBase(double next){if(!Double.isFinite(next)||next<0||next>100)throw new IllegalArgumentException("invalid pile stack");if(base!=next){base=next;refresh();}}
+        void setTrim(double next){if(!Double.isFinite(next)||next<.01||next>10)throw new IllegalArgumentException("invalid trim");trim=next;refresh();}
         @Override void endTick(long tick){
             if(coil!=null&&coil.isConverged()){pull=GeneratorRegulation.coilPull(pull,coil.current());refresh();}
         }
-        CompoundTag apiPanel(){var t=panel("generator_carbon_pile");t.putDouble("pull",pull);t.putBoolean("closed",base>0);if(base>0)t.putDouble("resistance",GeneratorRegulation.pileResistance(base,trim,pull,gain));return t;}
+        CompoundTag apiPanel(){var t=panel("generator_carbon_pile");t.putDouble("pull",pull);t.putDouble("trim",trim);t.putBoolean("closed",base>0);if(base>0)t.putDouble("resistance",GeneratorRegulation.pileResistance(base,trim,pull,gain));return t;}
         CompoundTag snapshot(){data.putDouble("coilResistance",coilResistance);data.putDouble("base",base);data.putDouble("trim",trim);data.putDouble("gain",gain);data.putDouble("pull",pull);return saveData();}
     }
 }

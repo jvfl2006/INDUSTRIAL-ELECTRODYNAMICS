@@ -1,0 +1,62 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
+import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.inductionrotor.*;
+import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+
+/** Samples only resident assemblies. Unloaded or ambiguous shafts are de-energized;
+ * no duplicate source or chunk ticket is created. */
+final class NativeGeneratorBridge {
+    private NativeGeneratorBridge(){}
+    record Drive(UUID id,RotorBehaviour rotor){}
+    static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid){
+        grid.clearGeneratorSamples();
+        List<Drive> active=new ArrayList<>();
+        for(var d:grid.deviceSpecs()){
+            if(!d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR)&&!d.type().equals(EmbeddedGeneratorDevices.CARBON))continue;
+            var pos=BlockPos.of(d.position());
+            if(!(NativeLoadedWorld.entity(level,pos) instanceof GeneratorElectricalEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))continue;
+            if(d.type().equals(EmbeddedGeneratorDevices.CARBON)){
+                int count=0;for(int j=1;j<=5;j++){var state=NativeLoadedWorld.state(level,pos.above(j));if(state==null||!state.is(GeneratorRegistry.CARBON_STACK.get()))break;count++;}
+                grid.generatorStack(d.id(),count*20.0);continue;
+            }
+            var rotor=view.rotor();if(rotor==null||!rotor.assemblyReady())continue;
+            var axis=view.magneticAxis();
+            var members=new LinkedHashSet<BlockPos>();members.add(pos);
+            boolean complete=true;
+            for(var sign:Direction.AxisDirection.values()){
+                var direction=Direction.fromAxisAndDirection(axis,sign);BlockPos last=pos;
+                for(int j=1;j<=12;j++){
+                    var next=last.relative(direction);var a=NativeLoadedWorld.state(level,last);var b=NativeLoadedWorld.state(level,next);
+                    if(a==null||b==null){complete=false;break;}
+                    if(!(a.getBlock() instanceof IRotorAssemblyPart part)||!part.canConnect(a,direction)||!(b.getBlock() instanceof IRotorAssemblyPart other)||!other.canConnect(b,direction.getOpposite()))break;
+                    members.add(next);last=next;if(j==12)complete=false;
+                }
+            }
+            if(!complete)continue;
+            double field=0,resistance=0;int rotors=0,commutators=0;
+            for(var p:members){
+                var state=NativeLoadedWorld.state(level,p);var entity=NativeLoadedWorld.entity(level,p);
+                var behavior=BlockEntityBehaviour.get(level,p,RotorBehaviour.TYPE);
+                if(behavior==null||!behavior.assemblyReady()||behavior.getControllerOrThis()!=rotor.getControllerOrThis()){complete=false;break;}
+                if(state.getBlock() instanceof GeneratorElectricalBlock.Commutator)commutators++;
+                if(state.getBlock() instanceof InductionRotorBlock block&&entity instanceof InductionRotorBlockEntity induction){
+                    field+=induction.totalField();resistance+=block.armatureResistance();rotors++;
+                }
+            }
+            if(!complete||rotors<1||rotors>8||commutators!=1)continue;
+            double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
+            if(!Double.isFinite(rpm)||Math.abs(rpm)>272||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
+            grid.generatorDrive(d.id(),rpm,inertia,field,resistance);active.add(new Drive(d.id(),rotor));
+        }
+        return active;
+    }
+    static void settle(EmbeddedPermanentGrid grid,List<Drive> active){
+        for(var d:active){double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);}
+    }
+}

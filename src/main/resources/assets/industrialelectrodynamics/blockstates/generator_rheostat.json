@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/generator_rheostat"
+    },
+    "axis=x": {
+      "model": "industrialelectrodynamics:block/generator_rheostat",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "industrialelectrodynamics:block/generator_rheostat",
+      "x": 90
+    }
+  }
+}

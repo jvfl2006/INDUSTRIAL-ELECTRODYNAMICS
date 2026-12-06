@@ -351,5 +351,12 @@
   "block.industrialelectrodynamics.vertical_generator_housing": "Carcaça vertical do gerador",
   "industrialelectrodynamics.gui.clutch_mode": "Modo da embreagem",
   "industrialelectrodynamics.gui.clutch_mode.generator": "Gerador",
-  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor"
+  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor",
+  "block.industrialelectrodynamics.generator_commutator": "Comutador do gerador",
+  "block.industrialelectrodynamics.generator_vertical_commutator": "Comutador vertical do gerador",
+  "block.industrialelectrodynamics.generator_winding": "Enrolamento de excitação",
+  "block.industrialelectrodynamics.generator_rheostat": "Reostato do gerador",
+  "block.industrialelectrodynamics.generator_carbon_pile_coil": "Bobina da pilha de carbono",
+  "block.industrialelectrodynamics.generator_carbon_pile": "Pilha de carbono",
+  "item.industrialelectrodynamics.generator_copper_coil": "Bobina de cobre"
 }

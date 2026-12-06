@@ -632,6 +632,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    void clearGeneratorSamples(){editable();for(var d:devices.values())if(d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR))((EmbeddedGeneratorDevices.Commutator)model(d.id())).clearMechanicalSample();}
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();((EmbeddedGeneratorDevices.Commutator)model(id)).mechanicalSample(rpm,inertia,field,r);}
+    double generatorReaction(UUID id){return ((EmbeddedGeneratorDevices.Commutator)model(id)).reactionTorque();}
+    double generatorField(UUID id){return ((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
+    void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
+    void generatorStack(UUID id,double base){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setBase(base);}
+    void generatorTrim(UUID id,double trim){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setTrim(trim);}
     void armTeslaRF(UUID id,double demandW){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
     double settleTeslaRF(UUID id,boolean targetStillValid){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");return tesla.model.settleRF(targetStillValid);}
     void commandTesla(UUID id,boolean enable){
@@ -863,7 +870,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
         if(type.equals("supervisor"))return m.livePanel(supervisorWired(id));
-        if(supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
+        if(EmbeddedGeneratorDevices.supports(type)||supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }

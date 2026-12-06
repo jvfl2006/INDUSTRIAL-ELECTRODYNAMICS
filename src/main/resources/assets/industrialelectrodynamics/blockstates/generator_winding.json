@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding"
+    },
+    "axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90
+    }
+  }
+}

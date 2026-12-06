@@ -97,6 +97,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         }
         List<RotorBehaviour> entities = new LinkedList<>();
         for(var dir : checkDirs) {
+            if(!world.hasChunkAt(pos.relative(dir)))continue;
             var rotor = get(world, pos.relative(dir), getType());
             if(rotor == null)
                 continue;
@@ -203,6 +204,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         var controller = getControllerOrThis();
         return controller.inertia;
     }
+
+    public boolean assemblyReady(){return (isController()||getController().isPresent())&&getInertia()>0;}
 
     public float nominalStressImpact() {
         // Provisional original values, independent of the old Registrate stress config.

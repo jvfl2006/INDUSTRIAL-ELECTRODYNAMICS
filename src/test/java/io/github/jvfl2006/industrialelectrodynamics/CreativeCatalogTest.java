@@ -8,6 +8,7 @@ class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
         Set<String> ids=Set.of(
             "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing",
+            "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil",
             "wire_cutters", "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
             "ehv_arrester", "ehv_breaker", "ehv_bushing", "ehv_current_transformer", "ehv_disconnector", "ehv_earth_switch",
             "ehv_post_insulator", "ehv_suspension", "ehv_voltage_transformer", "faraday_boots", "faraday_helmet", "faraday_jacket",

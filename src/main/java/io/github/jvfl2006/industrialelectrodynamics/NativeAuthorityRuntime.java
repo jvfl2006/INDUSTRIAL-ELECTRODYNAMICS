@@ -25,7 +25,7 @@ public final class NativeAuthorityRuntime {
     private NativeAuthorityRuntime(){}
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean eligible(String kind){
-        if(kind.equals("source"))return true;
+        if(kind.equals("source")||EmbeddedGeneratorDevices.supports(kind))return true;
         try{var k=LabKind.valueOf(kind);return k.resistive()||k.passive()||k.meter();}
         catch(IllegalArgumentException ex){return false;}
     }
@@ -501,9 +501,11 @@ public final class NativeAuthorityRuntime {
         try{
             verifyCommitted(level,data);compatibility.reconcileCables(level,data);
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
+            var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
             NativeWorldEffects.prepare(level,data.grid());
             var cableEffects=new ArrayList<PhysicalCableSnapshot>();
             if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->{
+                NativeGeneratorBridge.settle(g,generatorDrives);
                 NativeTeslaRF.settle(level,g);
                 for(var id:g.physicalCableIds())g.physicalCable(id).ifPresent(c->{
                     var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&level.getGameTime()%5==0))cableEffects.add(c);

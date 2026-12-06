@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "industrialelectrodynamics:block/generator_carbon_pile"
+    }
+  }
+}

@@ -446,5 +446,12 @@
   "block.industrialelectrodynamics.vertical_generator_housing": "Vertical Generator Housing",
   "industrialelectrodynamics.gui.clutch_mode": "Clutch mode",
   "industrialelectrodynamics.gui.clutch_mode.generator": "Generator",
-  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor"
+  "industrialelectrodynamics.gui.clutch_mode.motor": "Motor",
+  "block.industrialelectrodynamics.generator_commutator": "Generator Commutator",
+  "block.industrialelectrodynamics.generator_vertical_commutator": "Vertical Generator Commutator",
+  "block.industrialelectrodynamics.generator_winding": "Generator Excitation Winding",
+  "block.industrialelectrodynamics.generator_rheostat": "Generator Rheostat",
+  "block.industrialelectrodynamics.generator_carbon_pile_coil": "Carbon Pile Coil",
+  "block.industrialelectrodynamics.generator_carbon_pile": "Carbon Pile",
+  "item.industrialelectrodynamics.generator_copper_coil": "Copper Winding Coil"
 }
