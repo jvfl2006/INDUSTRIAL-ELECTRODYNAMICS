@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 // Ported from PowerGrid v0.6.2 (d681ac986adb92553ed4177c57e2e02bedb01672).
-// Only package and class name changed; preserve legacy geometry exactly.
+// IED adaptation: descending vertical cables use unsigned arc length and UV offsets.
 package io.github.jvfl2006.industrialelectrodynamics.visual;
 
 import net.minecraft.util.RandomSource;
@@ -62,7 +62,7 @@ public class CableCurve {
             a = 0;
             b = 0;
             c = 0;
-            L = dy;
+            L = Math.abs(dy);
             this.dy = dy;
         }
 
@@ -112,14 +112,14 @@ public class CableCurve {
             for (int i = 1; i <= segmentCount; ++i) {
                 double y = ((double) i / segmentCount) * dy;
 
-                double dy = y - prevY;
+                double length = Math.abs(y - prevY);
                 consumer.apply(
                         0, prevY, 0,
                         0, y, 0,
-                        offset, dy, i == 1, i == segmentCount
+                        offset, length, i == 1, i == segmentCount
                 );
 
-                offset += dy;
+                offset += length;
                 prevY = y;
             }
         }

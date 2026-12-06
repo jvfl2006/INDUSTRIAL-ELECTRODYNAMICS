@@ -60,4 +60,24 @@ final class CableVisualTest {
             }
         }
     }
+    @Test void verticalCablesUsePositiveLengthsAndMonotonicOffsetsInBothDirections(){
+        for(double dy:new double[]{-70,70})for(double step:new double[]{.25,.5,2,4}){
+            var curve=new CableCurve(Vec3.ZERO,new Vec3(0,dy,0),1.04,1.04,.035);
+            var segments=new ArrayList<List<Double>>();
+            curve.runForSegments((x,y,z,X,Y,Z,o,l)->segments.add(List.of(x,y,z,X,Y,Z,o,l)),step);
+            assertEquals(Math.max((int)Math.round(Math.abs(dy)/step),5),segments.size());
+            double previous=0,offset=0;
+            for(var segment:segments){
+                assertEquals(previous,segment.get(1),1e-12);
+                assertEquals(offset,segment.get(6),1e-10);
+                double next=segment.get(4);
+                assertEquals(Math.abs(next-previous),segment.get(7),1e-12);
+                assertTrue(segment.get(7)>0);
+                offset+=segment.get(7);previous=next;
+            }
+            assertEquals(dy,previous,1e-12);
+            assertEquals(Math.abs(dy),offset,1e-10);
+        }
+    }
+
 }
