@@ -448,7 +448,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             if(d.type().equals("grid:MESH"))meshes.add(NativeEarthTopology.mesh(d.id(),d.position(),d.state()));
         }
-        var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));contacts.addAll(NativeWindingTopology.contacts(ds));
+        var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));contacts.addAll(NativeWindingTopology.contacts(ds));contacts.addAll(NativeGeneratorTopology.contacts(ds.values()));
         for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
         var validMetal=worldMetal.stream().filter(c->validTransient(ds,c.a())&&validTransient(ds,c.b())).toList();
         var contactGroups=validGroups(ds,worldContacts);var instrumentGroups=validGroups(ds,worldInstruments);

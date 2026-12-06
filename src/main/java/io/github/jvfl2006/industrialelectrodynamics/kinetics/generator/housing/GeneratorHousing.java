@@ -53,7 +53,7 @@ import java.util.function.Predicate;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class GeneratorHousing extends Block implements IWrenchable, IWindingConnectable {
+public class GeneratorHousing extends io.github.jvfl2006.industrialelectrodynamics.IedDeviceBlock implements IWrenchable, IWindingConnectable, com.simibubi.create.foundation.block.IBE<io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> {
     public static final EnumProperty<Direction> HORIZONTAL_FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty UP = BlockStateProperties.UP;
     private static final int placementHelperId = PlacementHelpers.register(new GeneratorHousing.PlacementHelper());
@@ -61,11 +61,17 @@ public class GeneratorHousing extends Block implements IWrenchable, IWindingConn
     private static final VoxelShape SHAPE = box(1, 1, 1, 15, 15, 15);
 
     private final java.util.function.Supplier<? extends Block> vertical;
-    public GeneratorHousing(Properties settings, java.util.function.Supplier<? extends Block> vertical) {
+    private final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<? extends io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity>> entityType;
+    public GeneratorHousing(Properties settings, java.util.function.Supplier<? extends Block> vertical, java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<? extends io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity>> entityType) {
         super(settings);
         this.vertical = vertical;
+        this.entityType=entityType;
     }
 
+    @Override public Class<io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> getBlockEntityClass(){return io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity.class;}
+    @Override public net.minecraft.world.level.block.entity.BlockEntityType<? extends io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> getBlockEntityType(){return entityType.get();}
+    // A facing change needs an electrical topology transaction. Require replacement in this candidate.
+    @Override public InteractionResult onWrenched(BlockState state,net.minecraft.world.item.context.UseOnContext context){return InteractionResult.FAIL;}
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;

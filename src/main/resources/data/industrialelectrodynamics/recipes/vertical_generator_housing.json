@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "industrialelectrodynamics:generator_housing"
+    }
+  ],
+  "result": {
+    "item": "industrialelectrodynamics:vertical_generator_housing",
+    "count": 1
+  }
+}

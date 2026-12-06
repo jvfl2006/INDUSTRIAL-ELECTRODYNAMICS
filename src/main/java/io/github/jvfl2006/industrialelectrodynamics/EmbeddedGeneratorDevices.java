@@ -12,12 +12,12 @@ import net.minecraft.nbt.CompoundTag;
  */
 final class EmbeddedGeneratorDevices {
     static final String COMMUTATOR="generator:commutator", WINDING="generator:winding",
-            RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile";
+            RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile", HOUSING="generator:housing";
     static boolean supports(String type) {
-        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type);
+        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type)||HOUSING.equals(type);
     }
     static int terminals(String type) {
-        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING -> 2;
+        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING,HOUSING -> 2;
             default -> throw new IllegalArgumentException("unknown generator device"); };
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state) {
@@ -26,6 +26,7 @@ final class EmbeddedGeneratorDevices {
             case WINDING -> new Winding(state);
             case RHEOSTAT -> new Rheostat(state);
             case CARBON -> new CarbonPile(state);
+            case HOUSING -> new Housing(state);
             default -> throw new IllegalArgumentException("unknown generator device");
         };
     }
@@ -39,6 +40,12 @@ final class EmbeddedGeneratorDevices {
         Part(CompoundTag state){super(state);data=saved.getCompound("IEDGenerator");}
         final CompoundTag saveData(){saved.put("IEDGenerator",data.copy());return saved.copy();}
         CompoundTag panel(String kind){var t=new CompoundTag();t.putString("kind",kind);return t;}
+    }
+    static final class Housing extends Part {
+        Housing(CompoundTag state){super(state);}
+        void build(EmbeddedCircuitAccess b){b.setTerminalCount(2);b.connect(.00005f,b.terminalNode(0),b.terminalNode(1));}
+        CompoundTag snapshot(){return saveData();}
+        CompoundTag apiPanel(){return panel("generator_housing");}
     }
     static final class Commutator extends Part implements IRotor {
         private GeneratorCoupling coupling;

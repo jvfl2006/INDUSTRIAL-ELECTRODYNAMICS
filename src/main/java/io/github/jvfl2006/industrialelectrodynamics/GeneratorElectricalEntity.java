@@ -21,7 +21,7 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     }
     @Override String nativeDeviceType(){return ((GeneratorElectricalBlock)getBlockState().getBlock()).type;}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
-    @Override void writeNativeInitialState(CompoundTag t){t.put("IEDGenerator",seed.copy());}
+    @Override void writeNativeInitialState(CompoundTag t){var n=seed.copy();if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.Winding&&getBlockState().getValue(GeneratorElectricalBlock.Winding.SERIES)){n.putString("seriesAxis",getBlockState().getValue(GeneratorElectricalBlock.Winding.SERIES_AXIS).getName());n.putString("magneticAxis",magneticAxis().getName());}t.put("IEDGenerator",n);}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(!client&&t.hasUUID("IEDGridToken"))token=t.getUUID("IEDGridToken");if(t.contains("IEDGenerator",10))seed=t.getCompound("IEDGenerator").copy();}
     @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDGenerator"))writeNativeInitialState(t);}
     @Override public void remove(){if(rotor!=null&&level!=null)rotor.remove();super.remove();}

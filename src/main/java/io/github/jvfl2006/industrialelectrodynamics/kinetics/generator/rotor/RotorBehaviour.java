@@ -155,6 +155,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         compound.putFloat("AngularVelocity", angularVelocity);
     }
 
+    @Override protected void beforeRebuildSegments(){inertia=individualInertia;segmentCount=1;}
+
     @Override
     public void segmentAdded(RotorBehaviour segment) {
         super.segmentAdded(segment);
@@ -253,6 +255,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     @Override
     public void tick() {
         super.tick();
+        if(getWorld()==null)return;
+        if(getWorld().isClientSide){if(isController())angle=(angle+angularVelocity*.3f)%360;else{angularVelocity=getAngularVelocity();angle=getAngle();}return;}
         if(isController()) {
             /* Get the old and current Angular Velocity */
             var oldAV = getOldAngVel();
@@ -327,6 +331,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
             angularVelocity = getAngularVelocity();
             angle = getAngle();
         }
+        if(isController()&&getWorld().getGameTime()%10==0)blockEntity.sendData();
         getWorld().blockEntityChanged(getPos());
 
     }

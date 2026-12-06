@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "industrialelectrodynamics:generator_commutator"
+    }
+  ],
+  "result": {
+    "item": "industrialelectrodynamics:generator_vertical_commutator",
+    "count": 1
+  }
+}

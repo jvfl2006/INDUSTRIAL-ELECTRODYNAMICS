@@ -307,6 +307,7 @@ public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extend
             }
         }
         // Add newly connected segments
+        beforeRebuildSegments();
         segments.clear();
         for(var segment : allConnected) {
             if(segment == this)
@@ -318,8 +319,10 @@ public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extend
         isChecking = false;
     }
 
+    protected void beforeRebuildSegments(){}
+
     public void remove() {
-        if(getWorld().isClientSide)
+        if(getWorld()==null||getWorld().isClientSide)
             return;
         var controller = getControllerOrThis();
         controller.checkConnectivity((T) this);

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "CRC",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "minecraft:copper_block"
+    },
+    "R": {
+      "item": "industrialelectrodynamics:generator_induction_rotor"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:generator_large_induction_rotor",
+    "count": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "IRI",
+    "III"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "industrialelectrodynamics:resistor_bench"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:generator_rheostat",
+    "count": 1
+  }
+}

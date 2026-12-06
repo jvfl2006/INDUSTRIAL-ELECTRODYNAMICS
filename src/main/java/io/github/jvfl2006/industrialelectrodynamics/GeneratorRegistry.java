@@ -17,17 +17,19 @@ final class GeneratorRegistry {
     static final RegistryObject<GeneratorClutchBlock> CLUTCH=LabRegistry.BLOCKS.register("generator_clutch",()->new GeneratorClutchBlock(props(),GeneratorRegistry::clutchType));
     static final RegistryObject<InductionRotorBlock> ROTOR=LabRegistry.BLOCKS.register("generator_induction_rotor",()->new InductionRotorBlock(props(),GeneratorRegistry::rotorType));
     static final RegistryObject<LargeInductionRotorBlock> LARGE_ROTOR=LabRegistry.BLOCKS.register("generator_large_induction_rotor",()->new LargeInductionRotorBlock(props(),GeneratorRegistry::rotorType));
-    static final RegistryObject<GeneratorHousing> HOUSING=LabRegistry.BLOCKS.register("generator_housing",()->new GeneratorHousing(props(),GeneratorRegistry::vertical));
-    static final RegistryObject<VerticalGeneratorHousing> VERTICAL_HOUSING=LabRegistry.BLOCKS.register("vertical_generator_housing",()->new VerticalGeneratorHousing(props(),HOUSING::get));
+    static final RegistryObject<GeneratorHousing> HOUSING=LabRegistry.BLOCKS.register("generator_housing",()->new GeneratorHousing(props(),GeneratorRegistry::vertical,GeneratorRegistry::housingType));
+    static final RegistryObject<VerticalGeneratorHousing> VERTICAL_HOUSING=LabRegistry.BLOCKS.register("vertical_generator_housing",()->new VerticalGeneratorHousing(props(),HOUSING::get,GeneratorRegistry::housingType));
     static final RegistryObject<BlockEntityType<GeneratorClutchBlockEntity>> CLUTCH_ENTITY=LabRegistry.ENTITIES.register("generator_clutch",()->BlockEntityType.Builder.of((p,s)->new GeneratorClutchBlockEntity(clutchType(),p,s),CLUTCH.get()).build(null));
     static final RegistryObject<BlockEntityType<InductionRotorBlockEntity>> ROTOR_ENTITY=LabRegistry.ENTITIES.register("generator_induction_rotor",()->BlockEntityType.Builder.of((p,s)->new InductionRotorBlockEntity(rotorType(),p,s),ROTOR.get(),LARGE_ROTOR.get()).build(null));
     static final RegistryObject<GeneratorElectricalBlock.Commutator> COMMUTATOR=LabRegistry.BLOCKS.register("generator_commutator",()->new GeneratorElectricalBlock.Commutator(props(),false));
     static final RegistryObject<GeneratorElectricalBlock.Commutator> VERTICAL_COMMUTATOR=LabRegistry.BLOCKS.register("generator_vertical_commutator",()->new GeneratorElectricalBlock.Commutator(props(),true));
-    static final RegistryObject<GeneratorElectricalBlock> WINDING=LabRegistry.BLOCKS.register("generator_winding",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.WINDING,false));
+    static final RegistryObject<GeneratorElectricalBlock> WINDING=LabRegistry.BLOCKS.register("generator_winding",()->new GeneratorElectricalBlock.Winding(props()));
     static final RegistryObject<GeneratorElectricalBlock> RHEOSTAT=LabRegistry.BLOCKS.register("generator_rheostat",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.RHEOSTAT,false));
     static final RegistryObject<GeneratorElectricalBlock> CARBON=LabRegistry.BLOCKS.register("generator_carbon_pile_coil",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.CARBON,false));
     static final RegistryObject<Block> CARBON_STACK=LabRegistry.BLOCKS.register("generator_carbon_pile",()->new Block(props()));
     static final RegistryObject<BlockEntityType<GeneratorElectricalEntity>> ELECTRIC_ENTITY=LabRegistry.ENTITIES.register("generator_electrical",()->BlockEntityType.Builder.of(GeneratorElectricalEntity::new,COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get()).build(null));
+    static final RegistryObject<BlockEntityType<GeneratorHousingEntity>> HOUSING_ENTITY=LabRegistry.ENTITIES.register("generator_housing",()->BlockEntityType.Builder.of(GeneratorHousingEntity::new,HOUSING.get(),VERTICAL_HOUSING.get()).build(null));
+    private static BlockEntityType<GeneratorHousingEntity> housingType(){return HOUSING_ENTITY.get();}
     static void initGeometry(){for(var block:java.util.List.of(COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get()))block.initGeometry();}
     private static BlockEntityType<GeneratorClutchBlockEntity> clutchType(){return CLUTCH_ENTITY.get();}
     private static BlockEntityType<InductionRotorBlockEntity> rotorType(){return ROTOR_ENTITY.get();}
@@ -36,6 +38,6 @@ final class GeneratorRegistry {
     static void register(){
         item("generator_clutch",CLUTCH);item("generator_induction_rotor",ROTOR);item("generator_large_induction_rotor",LARGE_ROTOR);
         item("generator_housing",HOUSING);item("vertical_generator_housing",VERTICAL_HOUSING);
-        item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);item("generator_copper_coil",WINDING);
+        item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);LabRegistry.ITEMS.register("generator_copper_coil",()->new GeneratorCoilItem(new Item.Properties()));
     }
 }

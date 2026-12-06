@@ -60,8 +60,7 @@ public class InductionRotorBlock extends AbstractRotorBlock implements IBE<Induc
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        // Temporary static model until the native animated renderer is attached.
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     public double armatureResistance() { return .5; }

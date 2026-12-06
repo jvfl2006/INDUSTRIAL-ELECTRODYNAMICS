@@ -62,6 +62,12 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorEl
         }
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
+    static final class Winding extends GeneratorElectricalBlock {
+        static final EnumProperty<Direction.Axis> SERIES_AXIS=EnumProperty.create("series_axis",Direction.Axis.class);
+        static final net.minecraft.world.level.block.state.properties.BooleanProperty SERIES=net.minecraft.world.level.block.state.properties.BooleanProperty.create("series");
+        Winding(Properties p){super(p,EmbeddedGeneratorDevices.WINDING,false);registerDefaultState(defaultBlockState().setValue(SERIES_AXIS,Direction.Axis.X).setValue(SERIES,false));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(SERIES_AXIS,SERIES);}
+    }
     static final class Commutator extends GeneratorElectricalBlock implements IRotorAssemblyPart {
         Commutator(Properties p,boolean vertical){super(p,EmbeddedGeneratorDevices.COMMUTATOR,vertical);}
         @Override public boolean canConnect(BlockState s,Direction d){return s.getValue(AXIS)==d.getAxis();}
