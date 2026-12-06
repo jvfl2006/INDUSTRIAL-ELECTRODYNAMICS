@@ -46,7 +46,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
         final Map<Terminal,IElectricNode> nodes=new HashMap<>();
         final Map<UUID,ElectricWire> branches=new HashMap<>();
-        List<NativeEarthTopology.Contact> meshContacts=List.of();
+        List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
         void close(){closeInstruments();effects.close();network.cleanup();}
     }
@@ -56,6 +56,53 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private List<Island> islands=List.of();
     private Map<UUID,Island> byDevice=Map.of();
     private Map<Long,UUID> byPosition=Map.of();
+    // Transient physical world links never enter device/cable checkpoints.
+    private List<NativeEarthTopology.Contact> worldMetal=List.of();
+    private Map<UUID,List<Terminal>> worldContacts=Map.of(),worldInstruments=Map.of();
+    private static final Comparator<Terminal> TERMINAL_ORDER=Comparator.comparing(Terminal::device).thenComparingInt(Terminal::index);
+    private static List<Terminal> orderedTerminals(Collection<Terminal> input){return input.stream().distinct().sorted(TERMINAL_ORDER).toList();}
+    private static boolean validTransient(Map<UUID,Device> ds,Terminal t){
+        var d=ds.get(t.device());return d!=null&&t.index()>=0&&t.index()<EmbeddedPersistentGridDevice.terminals(d.type());
+    }
+    private static Map<UUID,List<Terminal>> validGroups(Map<UUID,Device> ds,Map<UUID,List<Terminal>> groups){
+        var out=new LinkedHashMap<UUID,List<Terminal>>();
+        for(var e:groups.entrySet())if(e.getValue().stream().allMatch(t->validTransient(ds,t)))out.put(e.getKey(),e.getValue());
+        return Map.copyOf(out);
+    }
+    private void worldTopology(List<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> contacts,Map<UUID,List<Terminal>> instruments){
+        editable();
+        if(worldMetal.equals(metal)&&worldContacts.equals(contacts)&&worldInstruments.equals(instruments))return;
+        var oldMetal=worldMetal;var oldContacts=worldContacts;var oldInstruments=worldInstruments;
+        worldMetal=List.copyOf(metal);worldContacts=Map.copyOf(contacts);worldInstruments=Map.copyOf(instruments);
+        try{replace(new LinkedHashMap<>(devices),new LinkedHashMap<>(cables),null,true);}
+        catch(RuntimeException|LinkageError ex){worldMetal=oldMetal;worldContacts=oldContacts;worldInstruments=oldInstruments;throw ex;}
+    }
+    void setWorldConnections(Collection<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> groups){
+        editable();if(metal.size()>1024||groups.size()>256)throw new IllegalArgumentException("transient world capacity");
+        var links=new ArrayList<NativeEarthTopology.Contact>();
+        for(var link:metal){
+            validateTerminal(devices,link.a());validateTerminal(devices,link.b());
+            if(link.a().equals(link.b()))continue;
+            links.add(TERMINAL_ORDER.compare(link.a(),link.b())<0?link:new NativeEarthTopology.Contact(link.b(),link.a()));
+        }
+        var next=links.stream().distinct().sorted(Comparator.comparing(NativeEarthTopology.Contact::a,TERMINAL_ORDER).thenComparing(NativeEarthTopology.Contact::b,TERMINAL_ORDER)).toList();
+        var contacts=new LinkedHashMap<UUID,List<Terminal>>();
+        for(var e:groups.entrySet()){
+            var terms=orderedTerminals(e.getValue());if(terms.size()>8)throw new IllegalArgumentException("too many contact ports");
+            for(var t:terms)validateTerminal(devices,t);
+            if(terms.size()>1)contacts.put(e.getKey(),terms);
+        }
+        worldTopology(next,contacts,worldInstruments);
+    }
+    void setWorldInstrument(UUID id,Collection<Terminal> terminals){
+        editable();var next=new LinkedHashMap<>(worldInstruments);var terms=orderedTerminals(terminals);
+        if(terms.size()>2)throw new IllegalArgumentException("too many probe ports");
+        for(var t:terms)validateTerminal(devices,t);
+        if(terms.size()>1)next.put(id,terms);else next.remove(id);
+        if(next.size()>128)throw new IllegalArgumentException("instrument capacity");
+        worldTopology(worldMetal,worldContacts,next);
+    }
+    int worldMetalContactCount(){check();return islands.stream().mapToInt(i->i.metalContacts.size()).sum();}
     private Map<UUID,List<UUID>> cableIdsByDevice=Map.of();
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
@@ -365,7 +412,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return root;
     }
     private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs){replace(ds,cs,null);}
-    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild){
+    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild){replace(ds,cs,forceRebuild,false);}
+    private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild,boolean worldOnly){
         // A multi-terminal device is a single scheduling unit, even when its poles
         // are open. Real conduction remains solely the responsibility of MNA.
         // No orphan virtual junctions after physical removal. A degree-one
@@ -402,6 +450,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));contacts.addAll(NativeWindingTopology.contacts(ds));
         for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
+        var validMetal=worldMetal.stream().filter(c->validTransient(ds,c.a())&&validTransient(ds,c.b())).toList();
+        var contactGroups=validGroups(ds,worldContacts);var instrumentGroups=validGroups(ds,worldInstruments);
+        for(var link:validMetal)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
+        // These joins schedule a common MNA solve; only the actual body/probe
+        // branch added by the world adapter conducts. No synthetic earth bond.
+        for(var groups:List.of(contactGroups,instrumentGroups))for(var terms:groups.values()){
+            var first=terms.get(0).device();
+            for(var term:terms)parent.put(find(parent,term.device()),find(parent,first));
+        }
+        var metalByRoot=new HashMap<UUID,List<NativeEarthTopology.Contact>>();
+        for(var link:validMetal)metalByRoot.computeIfAbsent(find(parent,link.a().device()),k->new ArrayList<>()).add(link);
         var contactsByRoot=new HashMap<UUID,List<NativeEarthTopology.Contact>>();
         for(var link:contacts)contactsByRoot.computeIfAbsent(find(parent,link.a().device()),k->new ArrayList<>()).add(link);
         var groups=new LinkedHashMap<UUID,LinkedHashMap<UUID,Device>>();
@@ -415,12 +474,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var specs=entry.getValue();var links=lines.getOrDefault(entry.getKey(),new LinkedHashMap<>());
                 var first=specs.keySet().iterator().next();var prior=byDevice.get(first);
                 var meshLinks=List.copyOf(contactsByRoot.getOrDefault(entry.getKey(),List.of()));
+                var metalLinks=List.copyOf(metalByRoot.getOrDefault(entry.getKey(),List.of()));
                 Island island;
-                if(prior!=null&&(forceRebuild==null||!specs.containsKey(forceRebuild))&&prior.specs.equals(specs)&&prior.cables.equals(links)&&prior.meshContacts.equals(meshLinks)){
+                if(prior!=null&&(forceRebuild==null||!specs.containsKey(forceRebuild))&&prior.specs.equals(specs)&&prior.cables.equals(links)&&prior.meshContacts.equals(meshLinks)&&prior.metalContacts.equals(metalLinks)){
                     island=prior; // Preserve exact model and solver identity for unaffected islands.
                 }else{
                     island=new Island();created.add(island);
-                    island.specs.putAll(specs);island.cables.putAll(links);island.meshContacts=meshLinks;
+                    island.specs.putAll(specs);island.cables.putAll(links);island.meshContacts=meshLinks;island.metalContacts=metalLinks;
                     for(var d:specs.values()){
                         int count=EmbeddedPersistentGridDevice.terminals(d.type());
                         for(int i=0;i<count;i++){
@@ -441,6 +501,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         island.network.addWire(w);island.branches.put(c.id(),w);
                     }
                     for(var link:meshLinks)island.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,island.nodes.get(link.a()),island.nodes.get(link.b())));
+                    for(var link:metalLinks)island.network.addWire(new ElectricWire(.02f,island.nodes.get(link.a()),island.nodes.get(link.b())));
                     island.network.setDirty();
                 }
                 next.add(island);for(var id:specs.keySet())index.put(id,island);
@@ -448,18 +509,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }catch(RuntimeException|LinkageError ex){for(var i:created)i.close();throw ex;}
         var keep=Collections.newSetFromMap(new IdentityHashMap<Island,Boolean>());keep.addAll(next);
         // Any topology transaction invalidates transient world contact identity.
-        for(var old:islands){if(!keep.contains(old))old.close();else {old.effects.close();old.closeInstruments();}}
-        deviceEffects=List.of();effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
+        for(var old:islands){if(!keep.contains(old))old.close();else if(!worldOnly){old.effects.close();old.closeInstruments();}}
+        boolean rebuilt=!created.isEmpty()||keep.size()!=islands.size();
+        if(!worldOnly||rebuilt){deviceEffects=List.of();effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());}
+        worldMetal=validMetal;worldContacts=contactGroups;worldInstruments=instrumentGroups;
         devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
         cableIdsByDevice=Map.copyOf(adjacency);
-        effectMonitors.removeIf(t->!devices.containsKey(t.device()));for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
+        effectMonitors.removeIf(t->!devices.containsKey(t.device()));
+        if(!worldOnly)for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         installations.keySet().retainAll(cables.keySet());cableLifetimes.keySet().retainAll(cables.keySet());
         for(var id:cables.keySet())cableLifetimes.computeIfAbsent(id,k->new Object());
-        lastCableSamples.clear();
-        meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();
+        if(!worldOnly||rebuilt){lastCableSamples.clear();meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();}
     }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}

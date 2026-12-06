@@ -42,6 +42,38 @@ class EmbeddedPermanentGridTest {
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertEquals(1,restored.status().islands());assertEquals(1,restored.meshContactCount());restored.removeDevice(id(2));assertEquals(0,restored.meshContactCount());}
         }
     }
+    @Test void loadedMetalLinksAreFiniteAndNeverPersistAsCables(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10)),List.of());
+            assertEquals(2,g.status().islands());
+            var links=List.of(new NativeEarthTopology.Contact(term(1,0),term(2,0)),new NativeEarthTopology.Contact(term(1,1),term(2,1)));
+            g.setWorldConnections(links,Map.of());
+            assertEquals(1,g.status().islands());assertEquals(2,g.worldMetalContactCount());assertEquals(0,g.status().cables());
+            for(int t=0;t<10;t++)g.tick(t,16);
+            assertTrue(g.voltage(term(2,0),term(2,1)).orElseThrow()>230);
+            double before=energy(g);assertTrue(before>0);
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(2,restored.status().islands());assertEquals(0,restored.worldMetalContactCount());assertEquals(0,restored.status().cables());near(before,energy(restored));
+            }
+            g.setWorldConnections(List.of(),Map.of());
+            assertEquals(2,g.status().islands());near(before,energy(g));
+            g.tick(11,16);assertEquals(0,g.worldMetalContactCount());
+        }
+    }
+    @Test void physicalProbeCanTemporarilyScheduleTwoIslandsWithoutPersistentBond(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10)),List.of());
+            var probe=id(99);
+            assertEquals(2,g.status().islands());
+            g.setWorldInstrument(probe,List.of(term(1,0),term(2,0)));
+            assertEquals(1,g.status().islands());assertEquals(0,g.status().cables());
+            g.connectInstrument(probe,new EmbeddedDM300Session.Spec(DM300Mode.DCV,term(1,0),term(2,0),null,false,1,1));
+            for(int t=0;t<10;t++)g.tick(t,16);
+            assertTrue(g.allIslandsConvergedLastTick());
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertEquals(2,restored.status().islands());assertTrue(restored.readInstrument(probe).isEmpty());}
+            g.disconnectInstrument(probe);g.setWorldInstrument(probe,List.of());assertEquals(2,g.status().islands());
+        }
+    }
     @Test void sourceEarthControlRegroupsIslandsAndPreservesSourceEnergy(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,1),ground(3,new BlockPos(0,64,2),.5)),List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));

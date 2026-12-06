@@ -41,6 +41,23 @@ final class EarthNetwork {
    if(ConductiveStructure.faceContact(l,p,q))best=Math.max(best,earth);
   }return best;
  }
+ static double electrodeQuality(ServerLevel l,BlockPos p){
+  if(!NativeLoadedWorld.loaded(l,p))return 0;
+  if(NativeAuthorityRuntime.durableOwns(l)){
+   var data=NativeAuthorityRuntime.durable(l);if(data==null||!data.healthy())return 0;
+   var grid=data.grid();var id=grid.deviceAt(p.asLong()).orElse(null);
+   if(id==null||!grid.deviceSpec(id).orElseThrow().type().equals("grid:GROUND"))return 0;
+   var electrode=GroundElectrodeState.read(grid.deviceState(id).getCompound("IEDGrid"));return electrode.valid()?electrode.quality():0;
+  }
+  return l.getBlockEntity(p) instanceof GridEntity g&&g.groundedElectrode()?g.groundQuality():0;
+ }
+ static double electrodeContact(ServerLevel l,BlockPos metal,BlockPos electrode){
+  double quality=electrodeQuality(l,electrode);if(quality<=0)return 0;
+  Vec3 terminal;
+  if(NativeAuthorityRuntime.durableOwns(l)){var p=NativeWorldConductors.terminal(l,electrode,0);terminal=p==null?null:p.point();}
+  else terminal=org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(l,electrode,0);
+  return terminal!=null&&MetalNetworkBridge.touches(l,metal,terminal)?quality:0;
+ }
  static double connectedMetal(ServerLevel l,BlockPos p){
   var c=CACHE.computeIfAbsent(l,k->new Cache());long now=l.getGameTime();
   if(c.tick!=now){c.tick=now;c.values.clear();c.metal.clear();}
@@ -49,7 +66,7 @@ final class EarthNetwork {
   if(component.complete())for(var cell:component.cells()){
    quality=Math.max(quality,metal(l,cell));
    for(Direction d:Direction.values()){var adjacent=cell.relative(d);if(!l.hasChunkAt(adjacent))continue;var q=LargeEquipmentAssembly.master(l,adjacent);
-    if(l.hasChunkAt(q)&&l.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode()&&MetalNetworkBridge.touches(l,cell,org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(l,q,0)))quality=Math.max(quality,g.groundQuality());}
+    quality=Math.max(quality,electrodeContact(l,cell,q));}
   }
   if(c.metal.size()<4096){c.metal.put(p.immutable(),quality);if(component.complete())for(var q:component.cells())c.metal.put(q,quality);}
   return quality;

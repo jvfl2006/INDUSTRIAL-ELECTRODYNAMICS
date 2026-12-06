@@ -11,7 +11,7 @@ final class ConductiveStructure {
  enum Return { FLOATING, EARTH_LINK, UNKNOWN }
  static final int MAX_CELLS=128;
  record Component(Set<BlockPos> cells,boolean complete){}
- static boolean isMetal(ServerLevel l,BlockPos p){var s=l.getBlockState(p);return !(s.getBlock() instanceof GridBlock)&&!(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&ElectricalMaterialRegistry.conductor(s);}
+ static boolean isMetal(ServerLevel l,BlockPos p){var s=l.getBlockState(p);return !(s.getBlock() instanceof GridBlock)&&!(s.getBlock() instanceof NativeGridBlock)&&!(s.getBlock() instanceof TeslaModuleBlock)&&!(s.getBlock() instanceof TeslaBlock)&&!(s.getBlock() instanceof NativeTeslaBlock)&&ElectricalMaterialRegistry.conductor(s);}
  /** Neighbouring collision boxes must actually meet at their shared face. */
  static boolean faceContact(ServerLevel l,BlockPos p,BlockPos q){
   if(!l.hasChunkAt(p)||!l.hasChunkAt(q))return false;
@@ -38,10 +38,10 @@ final class ConductiveStructure {
    seen.add(start.immutable());open.add(start.immutable());boolean earth=false,truncated=false;
    while(!open.isEmpty()){
     if(budget--<=0){truncated=true;break;}var p=open.remove();
-    if(EarthNetwork.metal(level,p)>0||level.getBlockEntity(p) instanceof GridEntity g&&g.groundedElectrode()){earth=true;break;}
+    if(EarthNetwork.metal(level,p)>0||EarthNetwork.electrodeQuality(level,p)>0){earth=true;break;}
     for(Direction d:Direction.values()){
      var q=p.relative(d);if(!level.hasChunkAt(q)){truncated=true;continue;}
-     if(level.getBlockEntity(q) instanceof GridEntity g&&g.groundedElectrode()&&MetalNetworkBridge.touches(level,p,org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(level,q,0))){earth=true;break;}
+     if(EarthNetwork.electrodeContact(level,p,q)>0){earth=true;break;}
      if(!isMetal(level,q)||seen.contains(q)||!faceContact(level,p,q))continue;
      if(seen.size()>=MAX_CELLS){truncated=true;continue;}
      seen.add(q.immutable());open.add(q.immutable());

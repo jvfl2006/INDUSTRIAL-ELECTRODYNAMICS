@@ -546,6 +546,10 @@ public final class NativeFreshAuthorityFixture {
                 if(owner.totalTicks()<startTick+12)return;
                 var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
                 require(reading.getBoolean("valid")&&Math.abs(reading.getDouble("value")-24)<1,"native DM300 world measurement incorrect: "+reading);
+                if(!contactObserved){
+                    var mob=level.getEntity(contactPig);
+                    LogUtils.getLogger().error("D contact diagnostic: entity="+mob+" box="+(mob==null?"absent":mob.getBoundingBox())+" source="+a+" sample="+NativeWorldEffects.lastFrame(level).contacts()+" active="+grid.hasContactEffect(contactPig));
+                }
                 require(contactObserved,"loaded mob contact did not draw solved energy");
                 NativeDM300Runtime.release(effectActor.getUUID());effectActor.getInventory().clearContent();
                 if(level.getEntity(contactPig)!=null)level.getEntity(contactPig).discard();

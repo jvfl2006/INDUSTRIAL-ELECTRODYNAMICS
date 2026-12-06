@@ -22,7 +22,7 @@ public final class NativeWorldEffects {
         final Map<UUID,Link> arcs=new LinkedHashMap<>();
         final Map<UUID,EmbeddedTransientEffects.ContactSpec> contacts=new HashMap<>();
         EmbeddedTransientEffects.Frame last=new EmbeddedTransientEffects.Frame(List.of(),List.of());
-        int cursor;
+        int cursor,contactCursor;
         List<NativeWorldConductors.Port> moving=List.of();
     }
     private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
@@ -36,8 +36,17 @@ public final class NativeWorldEffects {
             var s=state(l);if(s.observed.size()<256)s.observed.add(e.getUUID());
         }
     }
-    private static void contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state){
+    private static void contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state,List<NativeWorldConductors.Port> conductors){
         var wanted=new HashMap<UUID,EmbeddedTransientEffects.ContactSpec>();
+        // Loaded entity collision queries complement LivingTickEvent: a
+        // resident entity must not disappear from the electrical world merely
+        // because its vanilla AI tick is suspended.
+        for(int i=0;i<Math.min(128,conductors.size())&&state.observed.size()<256;i++){
+            var p=conductors.get(Math.floorMod(state.contactCursor++,conductors.size())).point();
+            for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(p,p).inflate(1),EntityArcTarget::eligible)){
+                if(state.observed.size()>=256)break;state.observed.add(e.getUUID());
+            }
+        }
         for(var id:state.observed){
             if(!(level.getEntity(id) instanceof LivingEntity e)||!EntityArcTarget.eligible(e))continue;
             var box=e.getBoundingBox().inflate(.13);var ports=new LinkedHashSet<EmbeddedPermanentGrid.Terminal>();int checked=0;
@@ -66,23 +75,39 @@ public final class NativeWorldEffects {
                 if(ports.size()>=8)break;
                 if(box.contains(point.point()))ports.add(point.terminal());
             }
-            if(ports.isEmpty())continue;
-            // Contacts spanning solver islands are not approximated as ground.
-            // Retain only verified same-island closed return paths until the
-            // inter-island transient bridge is implemented.
-            double soil=EarthNetwork.feet(level,e);List<EmbeddedPermanentGrid.Terminal> selected=List.of();double ground=0;
-            for(var first:ports){
-                var group=ports.stream().filter(p->grid.effectConnected(first,p)).toList();
-                double q=grid.effectGrounded(first)?soil:0;
-                if((group.size()>1||q>0)&&(group.size()>selected.size()||group.size()==selected.size()&&q>ground)){selected=group;ground=q;}
+            double soil=EarthNetwork.feet(level,e);
+            var gear=SafetyGear.profile(e);
+            if(!ports.isEmpty()){
+                double ground=ports.stream().anyMatch(grid::effectGrounded)?soil:0;
+                if(ports.size()>1||ground>0){
+                    var path=ports.size()>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
+                    wanted.put(id,new EmbeddedTransientEffects.ContactSpec(id,List.copyOf(ports),path,gear,ground,1,false));
+                    continue;
+                }
             }
-            if(selected.isEmpty())continue;
-            var path=selected.size()>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
-            var spec=new EmbeddedTransientEffects.ContactSpec(id,selected,path,SafetyGear.profile(e),ground,1,false);
-            var previous=state.contacts.get(id);if(previous!=null&&!previous.equals(spec))grid.removeContactEffect(id);
-            grid.contactEffect(spec);wanted.put(id,spec);
+            // A finite, verified earth return is also required for step
+            // exposure; never ground a floating circuit as a convenience.
+            if(soil<=0||!e.onGround())continue;
+            EmbeddedPermanentGrid.Terminal step=null;double coupling=0;
+            var feet=e.position();double yaw=Math.toRadians(e.getYRot()),stride=Math.max(.12,Math.min(.65,e.getBbWidth()*.45));
+            for(var p:BlockPos.betweenClosed(BlockPos.containing(feet.add(-3,-2,-3)),BlockPos.containing(feet.add(3,2,3)))){
+                var d=grid.deviceAt(p.asLong()).flatMap(grid::deviceSpec).orElse(null);
+                if(d==null||!d.type().equals("grid:GROUND")&&!d.type().equals("grid:MESH")||!NativeLoadedWorld.loaded(level,p))continue;
+                var t=new EmbeddedPermanentGrid.Terminal(d.id(),0);if(!grid.effectGrounded(t))continue;
+                if(d.type().equals("grid:GROUND")&&!GroundElectrodeState.read(grid.deviceState(d.id()).getCompound("IEDGrid")).valid())continue;
+                var center=p.getCenter();double dx=feet.x-center.x,dz=feet.z-center.z;
+                if(Math.hypot(dx,dz)>=2.4)continue;
+                double sx=stride*Math.cos(yaw),sz=stride*Math.sin(yaw);
+                double q=GroundField.stepCoupling(Math.hypot(dx+sx,dz+sz),Math.hypot(dx-sx,dz-sz),1,d.type().equals("grid:MESH"));
+                if(q>Math.max(1e-4,coupling)){coupling=q;step=t;}
+            }
+            if(step!=null)wanted.put(id,new EmbeddedTransientEffects.ContactSpec(id,List.of(step),ContactPhysics.Path.STEP,gear,soil,coupling,false));
         }
-        for(var id:state.contacts.keySet())if(!wanted.containsKey(id))grid.removeContactEffect(id);
+        for(var entry:state.contacts.entrySet())if(!Objects.equals(entry.getValue(),wanted.get(entry.getKey())))grid.removeContactEffect(entry.getKey());
+        var groups=new LinkedHashMap<UUID,List<EmbeddedPermanentGrid.Terminal>>();
+        for(var entry:wanted.entrySet())groups.put(entry.getKey(),entry.getValue().ports());
+        grid.setWorldConnections(NativeMetalContacts.scan(level,grid,conductors),groups);
+        for(var spec:wanted.values())grid.contactEffect(spec);
         state.contacts.clear();state.contacts.putAll(wanted);state.observed.clear();
     }
     private static List<NativeWorldConductors.Port> ports(ServerLevel l,EmbeddedPermanentGrid grid){
@@ -187,7 +212,7 @@ public final class NativeWorldEffects {
     static void prepare(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=state(l);var ports=ports(l,grid);
         s.moving=ports.stream().filter(p->{var d=grid.deviceSpec(p.terminal().device()).orElse(null);return d!=null&&d.type().startsWith("grid:")&&GridKind.valueOf(d.type().substring(5)).airSwitch;}).toList();
-        arcs(l,grid,s,ports);contacts(l,grid,s);
+        contacts(l,grid,s,ports);arcs(l,grid,s,ports);
         grid.monitorEffectTerminals(ports.stream().map(NativeWorldConductors.Port::terminal).distinct().toList());
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
