@@ -7,3 +7,6 @@ Remaining gates: resolve linkage and source/data references, remove compile/test
 
 ## E1 follow-up
 Initial audit 47603953737 failed at jarJar resolving EJML metadata from the unrelated Maven mirror (HTTP 502); no no-PG boot was executed. Resolve EJML exclusively via Maven Central, pin exact dependencies and separate test/package stages. Move six PG-linked auto-event subscribers into the conditional legacy registration bridge; split neutral DM300 item/network/renderer and event path from PG implementation, retain original callbacks when PG is installed. Not yet compiled or validated. Further direct references, resources, production activation and packaged client/server remain open.
+
+## JarJar metadata correction
+Audit 47604184866 completed compile and regression successfully, but JarJar rejected the bare version specification 0.44.0 before task execution. Restore the Maven-compatible range [0.44.0,0.44.1), retain the exact artifact pin 0.44.0 and the exclusive Maven Central resolution for org.ejml. Pending packaging and runtime validation; no independent release or no-PG boot certified.
