@@ -3,16 +3,16 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 group = 'io.github.jvfl2006.industrialelectrodynamics'
-// E1 audit: keep the verified D build unchanged unless explicitly requested.
-def standaloneAudit = providers.gradleProperty('iedStandaloneAudit').map { it.toBoolean() }.orElse(false).get()
-if (standaloneAudit) jarJar.enable()
-version = standaloneAudit ? "${mod_version}-independence-audit" : mod_version
+// Native-only candidate; comparative baseline remains at ce007afabfc93c502bd5453709d7ff8c7b80223a.
+def standaloneAudit = true
+jarJar.enable()
+version = "${mod_version}-native-candidate"
 base { archivesName = 'industrial-electrodynamics' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
 // One canonical source tree: the tested isolated Java engine enters the playable JAR.
 sourceSets.main.java.srcDir('solver-lab/src/main/java')
-sourceSets.test.java.srcDirs('solver-lab/src/test/java', 'solver-lab/src/referenceTest/java')
+sourceSets.test.java.srcDir('solver-lab/src/test/java')
 
 minecraft {
     mappings channel: 'official', version: minecraft_version
@@ -57,24 +57,14 @@ dependencies {
     implementation fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}")
     implementation 'io.github.llamalad7:mixinextras-forge:0.4.1'
     implementation fg.deobf('maven.modrinth:lhGA9TYQ:1MKTLiiG')
-    if (standaloneAudit) {
-        // Transitional compile/test oracle only. It must not enter runServer or the JAR.
-        compileOnly fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
-        testImplementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
-        ['ejml-core', 'ejml-ddense', 'ejml-dsparse', 'ejml-simple'].each { module ->
-            // Forge dev launch must recognize non-mod libraries, not just Gradle runtime.
-            minecraftLibrary "org.ejml:${module}:0.44.0"
-            jarJar(group: 'org.ejml', name: module, version: '[0.44.0,0.44.1)') {
-                jarJar.pin(it, '0.44.0')
-            }
+    ['ejml-core', 'ejml-ddense', 'ejml-dsparse', 'ejml-simple'].each { module ->
+        minecraftLibrary "org.ejml:${module}:0.44.0"
+        jarJar(group: 'org.ejml', name: module, version: '[0.44.0,0.44.1)') {
+            jarJar.pin(it, '0.44.0')
         }
-    } else {
-        implementation fg.deobf('maven.modrinth:eWiBLJ9R:CBWW1upo')
     }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
-    // Exact EJML version used by the isolated engine and bundled by mandatory Power Grid 0.6.2.
-    // Do not bundle a competing EJML copy while PG is mandatory. Own library packaging
-    // is a separate gate before removing the PG runtime dependency.
+    // Pinned numerical dependency used by the native solver.
     compileOnly 'org.ejml:ejml-core:0.44.0'
     compileOnly 'org.ejml:ejml-ddense:0.44.0'
     compileOnly 'org.ejml:ejml-dsparse:0.44.0'
@@ -87,13 +77,6 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-// Preserve the original cable compatibility regression without putting PG data
-// back into the packaged mod or Forge development runtime.
-if (standaloneAudit) tasks.named('processTestResources') {
-    from('src/main/resources') {
-        include 'data/industrialelectrodynamics/powergrid/wire_types/*.json'
-    }
-}
 tasks.named('test', Test) {
     useJUnitPlatform()
     testLogging { events 'failed'; exceptionFormat 'full'; showCauses = true; showStackTraces = true }
@@ -102,25 +85,7 @@ tasks.named('processResources') {
     inputs.property 'mod_version', project.version.toString()
     inputs.property 'standaloneAudit', standaloneAudit
     filesMatching('META-INF/mods.toml') { expand(mod_version: project.version.toString()) }
-    // Only the disposable audit output is changed. Source resources remain the D baseline.
-    doLast {
-        if (standaloneAudit) {
-            // PG wire definitions are not consumed by the native cable catalog.
-            delete new File(destinationDir, 'data/powergrid')
-            delete new File(destinationDir, 'data/industrialelectrodynamics/powergrid')
-            def metadata = new File(destinationDir, 'META-INF/mods.toml')
-            def legacy = '[[dependencies.industrialelectrodynamics]]\nmodId="powergrid"\nmandatory=true\nversionRange="[0.6.2,0.6.3)"\nordering="AFTER"\nside="BOTH"'
-            def original = metadata.getText('UTF-8')
-            if (!original.contains(legacy)) throw new GradleException('Unexpected Power Grid dependency declaration')
-            metadata.setText(original.replace(legacy, ''), 'UTF-8')
-            // All current mixins are legacy PG hooks. Native fixtures do not need them.
-            def mixins = new File(destinationDir, 'industrialelectrodynamics.mixins.json')
-            def config = new groovy.json.JsonSlurper().parse(mixins)
-            config.mixins = []
-            config.client = []
-            mixins.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
-        }
-    }
+
 }
 tasks.named('jar', Jar) {
     from('solver-lab/LICENSE') { into 'META-INF/licenses/PowerGrid' }
@@ -134,7 +99,7 @@ tasks.named('jar', Jar) {
 // Fail before launching a purportedly independent development runtime if the oracle leaks in.
 tasks.register('verifyStandaloneRuntime') {
     doLast {
-        if (!standaloneAudit) throw new GradleException('Use -PiedStandaloneAudit=true')
+        // Always verify the native-only runtime.
         def leaking = configurations.runtimeClasspath.files.findAll { file ->
             if (!file.name.endsWith('.jar')) return false
             def zip = new java.util.zip.ZipFile(file)

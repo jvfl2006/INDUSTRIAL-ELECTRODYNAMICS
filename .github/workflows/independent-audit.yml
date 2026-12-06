@@ -1,7 +1,7 @@
-name: E1 standalone runtime audit (not a release)
+name: E2 native-only compile and runtime audit (not a release)
 on:
   push:
-    branches: [build-130-independent-audit]
+    branches: [build-130-native-only]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,18 +24,22 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
-      - name: Compile and run regression tests
-        run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true clean test
+      - name: Compile native-only production sources
+        run: gradle --no-daemon --stacktrace clean compileJava
+      - name: Compile native regression tests (report unresolved legacy tests)
+        run: gradle --no-daemon --stacktrace compileTestJava
+      - name: Run native regression tests
+        run: gradle --no-daemon --stacktrace test
       - name: Package numerical dependencies and verify runtime classpath
         run: gradle --no-daemon --stacktrace -PiedStandaloneAudit=true jarJar verifyStandaloneRuntime
       - name: Inventory independent JAR blockers (diagnostic only)
         run: |
           set -o pipefail
-          python3 tools/verify_independent_jar.py --inventory build/libs/*-independence-audit-all.jar | tee independent-inventory.log
+          python3 tools/verify_independent_jar.py --inventory build/libs/*-native-candidate-all.jar | tee independent-inventory.log
       - name: Map transitive legacy linkage
         run: |
           set -o pipefail
-          python3 tools/audit_legacy_linkage.py build/libs/*-independence-audit-all.jar --json independent-linkage.json | tee independent-linkage.log
+          python3 tools/audit_legacy_linkage.py build/libs/*-native-candidate-all.jar --json independent-linkage.json | tee independent-linkage.log
       - name: Prepare disposable world
         run: |
           mkdir -p run
@@ -75,7 +79,7 @@ jobs:
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' independent-restart.log
       - name: Strict release prerequisite (must have zero blockers)
         if: always()
-        run: python3 tools/verify_independent_jar.py build/libs/*-independence-audit-all.jar
+        run: python3 tools/verify_independent_jar.py build/libs/*-native-candidate-all.jar
       - uses: actions/upload-artifact@v4
         if: always()
         with:

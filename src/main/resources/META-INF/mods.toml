@@ -30,9 +30,4 @@ mandatory=true
 versionRange="[9.2.14,10)"
 ordering="AFTER"
 side="BOTH"
-[[dependencies.industrialelectrodynamics]]
-modId="powergrid"
-mandatory=true
-versionRange="[0.6.2,0.6.3)"
-ordering="AFTER"
-side="BOTH"
+
