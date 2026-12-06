@@ -27,7 +27,7 @@ public final class NativeFreshAuthorityFixture {
     private static double remoteEnergy;
     private static long startTick;
     private static net.minecraftforge.common.util.FakePlayer effectActor;
-    private static UUID contactPig;
+    private static UUID contactPig,clampCable;
     private static BlockPos arcSource,rfSupply;
     private static long rfStarted;
     private static boolean rfObserved;
@@ -575,9 +575,57 @@ public final class NativeFreshAuthorityFixture {
                     LogUtils.getLogger().error("D contact diagnostic: entity="+mob+" box="+(mob==null?"absent":mob.getBoundingBox())+" source="+a+" sample="+NativeWorldEffects.lastFrame(level).contacts()+" active="+grid.hasContactEffect(contactPig));
                 }
                 require(contactObserved,"loaded mob contact did not draw solved energy");
-                NativeDM300Runtime.release(effectActor.getUUID());effectActor.getInventory().clearContent();
+                NativeDM300Runtime.release(effectActor.getUUID());
                 if(level.getEntity(contactPig)!=null)level.getEntity(contactPig).discard();
                 LogUtils.getLogger().info("IED_NATIVE_D_METER_CONTACT_PASS: actual probe selection and solved DC reading, living entity contact energy");
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(a)).configure(new SourceSettings(true,0,48,60,0,.25,100));
+                DM300Item.edit(effectActor.getMainHandItem()).putString("mode","ACV");
+                NativeDM300Runtime.tick(effectActor);
+                startTick=owner.totalTicks();phase=37;return;
+            }
+            if(phase==37&&owner.totalTicks()>=startTick+12){
+                var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
+                require(reading.getBoolean("valid")&&Math.abs(reading.getDouble("value")-48)<1,"native AC voltage incorrect: "+reading);
+                DM300Item.edit(effectActor.getMainHandItem()).putString("mode","HZ");
+                NativeDM300Runtime.tick(effectActor);startTick=owner.totalTicks();phase=38;return;
+            }
+            if(phase==38&&owner.totalTicks()>=startTick+12){
+                var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
+                require(reading.getBoolean("valid")&&Math.abs(reading.getDouble("value")-60)<1,"native frequency incorrect: "+reading);
+                DM300Item.edit(effectActor.getMainHandItem()).putString("mode","ACA");
+                boolean selected=false;
+                for(var id:grid.physicalCableIds()){
+                    var view=NativeWorldConductors.cable(level,grid,id);if(view==null)continue;
+                    var segments=NativeWorldConductors.segments(level,view);if(segments.isEmpty())continue;
+                    var segment=segments.stream().min(java.util.Comparator.comparingDouble(q->q.a().lerp(q.b(),.5).distanceToSqr(view.visual().a().lerp(view.visual().b(),.5)))).orElseThrow();
+                    var target=segment.a().lerp(segment.b(),.5);
+                    for(int side:new int[]{1,-1}){
+                        var eye=target.add(0,0,side*2);
+                        effectActor.setPos(eye.x,eye.y-effectActor.getEyeHeight(),eye.z);
+                        effectActor.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,target);
+                        if(NativeDM300Runtime.selectClamp(effectActor,effectActor.getMainHandItem())){
+                            clampCable=DM300Item.edit(effectActor.getMainHandItem()).getUUID("wire");selected=true;break;
+                        }
+                    }
+                    if(selected)break;
+                }
+                require(selected&&grid.physicalCableIds().contains(clampCable),"native aimed clamp selection failed");
+                NativeDM300Runtime.tick(effectActor);startTick=owner.totalTicks();phase=39;return;
+            }
+            if(phase==39&&owner.totalTicks()>=startTick+12){
+                var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
+                require(reading.getBoolean("valid")&&Math.abs(reading.getDouble("value")-48.0/20.25)<.15,"native AC clamp incorrect: "+reading);
+                DM300Item.edit(effectActor.getMainHandItem()).putString("mode","DCA");
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(a)).configure(new SourceSettings(true,24,0,0,0,.25,100));
+                NativeDM300Runtime.tick(effectActor);startTick=owner.totalTicks();phase=40;return;
+            }
+            if(phase==40&&owner.totalTicks()>=startTick+12){
+                var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
+                require(reading.getBoolean("valid")&&Math.abs(Math.abs(reading.getDouble("value"))-24.0/20.25)<.08,"native DC clamp incorrect: "+reading);
+                effectActor.setPos(a.getX()+30,a.getY(),a.getZ()+30);NativeDM300Runtime.tick(effectActor);
+                require(grid.readInstrument(effectActor.getUUID()).isEmpty()&&!DM300Item.edit(effectActor.getMainHandItem()).contains("wire"),"clamp survived out of range");
+                NativeDM300Runtime.release(effectActor.getUUID());effectActor.getInventory().clearContent();
+                LogUtils.getLogger().info("IED_NATIVE_D_AC_CLAMP_PASS: actual AC voltage, 60Hz, aimed native cable clamp AC/DC and range invalidation");
                 arcSource=a.offset(0,0,12);
                 require(level.isEmptyBlock(arcSource)&&level.setBlock(arcSource,LabRegistry.SOURCE.get().defaultBlockState(),3),"arc fixture source placement");
                 phase=32;return;
