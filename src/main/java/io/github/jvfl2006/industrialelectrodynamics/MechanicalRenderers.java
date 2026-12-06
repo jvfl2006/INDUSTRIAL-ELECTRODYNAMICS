@@ -44,7 +44,7 @@ public final class MechanicalRenderers{
    face(p,v,t,light,overlay,0,1,0,new float[][]{{x,b,c},{a,b,c},{a,b,z},{x,b,z}});
  }
  private static void orient(PoseStack p,BlockState s){
-   var d=s.getValue(GridBlock.HORIZONTAL_FACING);float angle=switch(d){case EAST->-90;case SOUTH->180;case WEST->90;default->0;};
+   var d=s.getValue(IedHorizontalDeviceBlock.HORIZONTAL_FACING);float angle=switch(d){case EAST->-90;case SOUTH->180;case WEST->90;default->0;};
    p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(angle));p.translate(-.5,0,-.5);
  }
  private static void blade(PoseStack ps,MultiBufferSource b,int l,int o,float f){
@@ -75,7 +75,7 @@ public final class MechanicalRenderers{
  private static final class GridRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
       var k=GridKind.valueOf(e.nativeDeviceType().substring(5));if(!k.switching)return;
-      var s=e.getBlockState();float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.CLOSED);
+      var s=e.getBlockState();float f=e.visualMotion(partial);boolean closed=s.getValue(EquipmentMotionProperties.CLOSED);
       ps.pushPose();orient(ps,s);
       var layout=LargeEquipmentAssembly.layout(s);
       if(layout!=null){
@@ -137,12 +137,12 @@ public final class MechanicalRenderers{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
       var s=e.getBlockState();var kind=PhaseKind.valueOf(e.nativeDeviceType().substring(6));
       if(kind==PhaseKind.SOURCE&&s.getValue(CabinetAssembly.LARGE)){
-          ps.pushPose();orient(ps,s);boolean active=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
+          ps.pushPose();orient(ps,s);boolean active=s.getValue(EquipmentMotionProperties.MOTION)==MotionProfile.STEPS;
           for(int j=0;j<3;j++)lamp(ps,buffers,light,overlay,active,3+4*j,4,.1,1.8,1.2,.45);
           ps.popPose();return;
       }
       if(kind!=PhaseKind.BREAKER)return;
-      float f=e.visualMotion(partial);boolean closed=s.getValue(GridBlock.MOTION)==MotionProfile.STEPS;
+      float f=e.visualMotion(partial);boolean closed=s.getValue(EquipmentMotionProperties.MOTION)==MotionProfile.STEPS;
       ps.pushPose();orient(ps,s);
       if(s.getValue(CabinetAssembly.LARGE)){for(int j=0;j<3;j++){double x=2+4*j;ps.pushPose();ps.translate(0,1.1*f/16,0);cube(ps,buffers,light,overlay,"silver",x-.5,7.5,0,x+.5,8.7,.6);ps.popPose();}ps.popPose();return;}
       for(int j=0;j<3;j++){
