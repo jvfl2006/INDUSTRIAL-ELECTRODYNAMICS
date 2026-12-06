@@ -1,0 +1,22 @@
+# Build 131: modular DC machine port
+
+Reference source: https://github.com/patryk3211/PowerGrid/tree/f2f987df6a6f6abda3be8473cd0c2bea1660337e
+Reference binary: Power Grid 0.6.2, Minecraft 1.20.1; Ponder generator_1/2/3, generator_clutch, generator_winding, parallel_generator_winding, generator_housing, carbon_pile and rheostat.
+Reference example assemblies: https://createmod.com/schematics/create-power-grid-electricity-generator and https://createmod.com/schematics/power-generator-from-power-grid.
+
+## Required playable scope (not yet registered)
+- generator_clutch: Create kinetic interface, generator AND motor modes, redstone coupling, stress and telemetry.
+- generator_induction_rotor and generator_large_induction_rotor: modular shaft, magnetic field collection, animated models.
+- generator_commutator and generator_vertical_commutator: two electrical output terminals, aggregate field/resistance, shared assembly source.
+- winding and copper_coil item: right-click two Create shafts with the coil to construct the stator; RL impedance, temperature and series wiring.
+- generator_housing and vertical_generator_housing: connect windings around corners.
+- Device Connector: connect the winding and commutator to native IED cables; reuse native terminal/connector infrastructure where appropriate.
+- rheostat: kinetic variable resistance for self-excitation control.
+- carbon_pile_coil and carbon_pile: variable resistance from excitation current; coal block stack and trim setting; automatic voltage regulation.
+- textures, meshes, sounds, recipes, tooltips, Ponder structures/scenes, Creative entries and display integration.
+
+## Acceptance
+External DC excitation; correct polarity and reversal; open-circuit vs loaded voltage and reaction torque; self-excitation with residual magnetism and correct feedback; adjustable rheostat; automatic carbon pile regulation; modular length and both rotor sizes; both orientations; motor mode; redstone clutch; save/reload and chunk boundaries; no Power Grid classes/runtime; regression against native baseline; Forge/Create CI and in-world tests.
+
+## Initial implementation notes
+Solver coupling and rotor contract, standalone excitation helpers, and the Create segmented rotor behavior are staged. Block registration, native terminal/solver lifecycle, winding construction, clutch block and controls, visuals/audio, hazard effects and regulation remain unimplemented. Original rotor settings are provisional constants. The original client audio, entity collision damage and legacy electric sync hooks are deliberately not copied into this first mechanical stage. Review original topology rebuild and unit scaling before world activation.
