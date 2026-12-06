@@ -154,7 +154,6 @@ public final class LegacyAuthorityBridge {
         var s=sessions.get(level);
         if(s==null||s.trial.phase()!=ExclusiveGridAuthority.Phase.COMPLETE)throw new IllegalStateException("successful exclusive trial required");
         signature(level,s.graph);
-        if(!EmbeddedWorldSnapshot.junctions(EmbeddedWorldBridge.savedParts(level)).isEmpty())throw new IllegalStateException("junction retirement adapter awaiting registration");
         var durable=NativeAuthorityRuntime.openCommitted(level);
         try(var capture=EmbeddedWorldSnapshot.buildAll(PersistentGridRuntime.migrationEntries(level),EmbeddedWorldBridge.savedParts(level))){
             durable.commit(capture.grid().save(),UUID.randomUUID(),level.getServer().getTickCount());
