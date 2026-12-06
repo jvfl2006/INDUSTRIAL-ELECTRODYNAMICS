@@ -50,6 +50,26 @@ final class NativeCableViewOwner {
         if(accepted)changed.run();
         return accepted;
     }
+    /** New player-created routed stub, with its open end and physical branch
+     * admitted together. Roll back both if the projection cannot be spawned. */
+    boolean installOpen(NativeCableViewState view,EmbeddedPermanentGrid.Device open,java.util.function.BooleanSupplier publish){
+        check();Objects.requireNonNull(publish);var g=grid();
+        if(!NativeCableJunction.endpoint(open).equals(view.installation().b())||!view.visual().routed()||
+            !NativeCableJunction.point(open).equals(view.visual().b())||g.deviceSpec(open.id()).isPresent()||
+            g.cableSpec(view.id()).isPresent()||view.physical().thermal().conductorFailed())
+            throw new IllegalArgumentException("invalid new open cable");
+        var a=g.resolveCableEndpoint(view.installation().a());var b=new EmbeddedPermanentGrid.Terminal(open.id(),0);
+        data.editTopology(List.of(),List.of(),List.of(open),List.of(new EmbeddedPermanentGrid.Cable(view.id(),a,b,view.physical().resistance())));
+        boolean accepted=false;
+        try{
+            g.attachPhysical(view.physical());data.attachInstallation(view);
+            accepted=publish.getAsBoolean();
+        }finally{
+            if(!accepted){leases.remove(view.id());data.editTopology(List.of(),List.of(view.id()),List.of(),List.of());}
+        }
+        if(accepted)changed.run();
+        return accepted;
+    }
     Lease attach(NativeCableViewState view){
         check();
         if(!matches(view))throw new IllegalArgumentException("cable view does not match persistent edge");
