@@ -73,7 +73,11 @@ public final class NativeAuthorityRuntime {
     /** Server-thread installation boundary for a committed native graph. The caller
      * must validate player permission, inventory and terminal geometry before use.
      * No legacy cable factory or legacy network mutation is involved. */
-    static boolean installNativeCable(ServerLevel level,NativeCableViewState state){
+    static boolean installNativeCable(ServerLevel level,NativeCableViewState state){return installNativeCable(level,state,null);}
+    static boolean installNativeOpenCable(ServerLevel level,NativeCableViewState state,EmbeddedPermanentGrid.Device open){
+        return installNativeCable(level,state,java.util.Objects.requireNonNull(open));
+    }
+    private static boolean installNativeCable(ServerLevel level,NativeCableViewState state,EmbeddedPermanentGrid.Device open){
         check(level);var data=committed.get(level);
         if(data==null||!data.healthy())return false;
         var owner=data.cableOwner();
@@ -81,10 +85,11 @@ public final class NativeAuthorityRuntime {
         var entity=NativeHangingCableEntity.create(level,state);
         boolean installed=false;
         try{
-            installed=owner.install(state,()->{
+            java.util.function.BooleanSupplier publish=()->{
                 if(!level.tryAddFreshEntityWithPassengers(entity))return false;
                 entity.attach(owner);return entity.attached();
-            });
+            };
+            installed=open==null?owner.install(state,publish):owner.installOpen(state,open,publish);
             if(installed&&data.healthy())publishNativeGeometry(level,data);
             return installed&&data.healthy();
         }finally{
