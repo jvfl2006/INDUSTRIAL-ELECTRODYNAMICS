@@ -16,7 +16,7 @@ jobs:
       IED_AUTHORITY_SMOKE: '5'
       IED_CABLE_CLIENT_SMOKE: '1'
       LIBGL_ALWAYS_SOFTWARE: '1'
-      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
+      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -54,7 +54,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 runServer > cable-server.log 2>&1 &
+          free -h
+          JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx1200m' timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > cable-server.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 240); do
@@ -63,7 +64,7 @@ jobs:
             sleep 2
           done
           grep -F 'IED_CABLE_CLIENT_READY:' cable-server.log
-          (cd "$RUNNER_TEMP/ied-client" && timeout 600s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1)
+          (cd "$RUNNER_TEMP/ied-client" && JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx5g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1) || { tail -n 100 cable-client.log; tail -n 40 cable-server.log; exit 1; }
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
           ! grep -E 'IED_CABLE_CLIENT_(SERVER_)?FAIL' cable-server.log cable-client.log
