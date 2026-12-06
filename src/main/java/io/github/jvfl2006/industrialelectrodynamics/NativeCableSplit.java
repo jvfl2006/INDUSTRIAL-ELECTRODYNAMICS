@@ -53,6 +53,38 @@ final class NativeCableSplit {
         var right=part(old,NativeCableJunction.endpoint(jb),install.b(),b,retained-n,lenB,r*(legacy?(retained-n)/(double)count:lenB/total));
         return new SegmentCut(old,left,right,ja,jb,recovered);
     }
+    record Merge(NativeCableViewState first,NativeCableViewState second,CableSavedState.Endpoint junction,NativeCableViewState merged){}
+    /** Join two series pieces without inventing cable items, resistance or heat.
+     * Refuse different materials, insulation states or thermally incompatible
+     * pieces instead of silently averaging away a fault. */
+    static Merge merge(NativeCableViewState first,NativeCableViewState second,CableSavedState.Endpoint junction){
+        if(first.id().equals(second.id())||junction.junction()==null)throw new IllegalArgumentException("invalid merge identity");
+        var i=first.installation();var j=second.installation();var x=first.physical().thermal();var y=second.physical().thermal();
+        var a=first.visual();var b=second.visual();
+        if(!a.routed()||!b.routed()||!i.item().equals(j.item())||i.color()!=j.color()||a.color()!=b.color()||
+            !a.texture().equals(b.texture())||a.thickness()!=b.thickness()||a.horizontal()!=b.horizontal()||a.vertical()!=b.vertical()||
+            x.profile()!=y.profile()||x.conductorFailed()||y.conductorFailed()||x.insulationFailed()!=y.insulationFailed()||
+            x.ambient()!=y.ambient()||x.threshold()!=y.threshold()||x.limit()!=y.limit()||x.overheatTicks()!=y.overheatTicks())
+            throw new IllegalArgumentException("incompatible cable merge");
+        boolean reverseA=i.a().equals(junction),reverseB=j.b().equals(junction);
+        if(!(reverseA||i.b().equals(junction))||!(reverseB||j.a().equals(junction)))throw new IllegalArgumentException("merge endpoints");
+        var start=reverseA?i.b():i.a();var end=reverseB?j.a():j.b();
+        if(start.equals(end))throw new IllegalArgumentException("merge loop");
+        var route=new ArrayList<>(a.route());if(reverseA)Collections.reverse(route);
+        var next=new ArrayList<>(b.route());if(reverseB)Collections.reverse(next);
+        if(!route.get(route.size()-1).equals(next.get(0)))throw new IllegalArgumentException("merge gap");
+        route.addAll(next.subList(1,next.size()));
+        double length=NativeCableRoute.length(route),capacity=x.capacity()+y.capacity(),resistance=first.physical().resistance()+second.physical().resistance();
+        if(length>x.profile().maxSpan||Math.abs(length-x.length()-y.length())>Math.max(1e-6,length*1e-6))throw new IllegalArgumentException("merge length");
+        int count=Math.addExact(i.count(),j.count());
+        double temp=(x.capacity()*x.temperature()+y.capacity()*y.temperature())/capacity;
+        var heat=new RemoteCableThermal.State(x.profile(),length,temp,capacity,x.cooling()+y.cooling(),x.ambient(),x.threshold(),x.overheatTicks(),x.limit(),x.insulationFailed(),false,x.profile().legacy()?count:0);
+        if(Math.abs(heat.resistance()-resistance)>Math.max(1e-9,resistance*1e-6))throw new IllegalArgumentException("merge cannot preserve electrical and thermal state");
+        var id=UUID.randomUUID();var pa=route.get(0);var pb=route.get(route.size()-1);
+        var visual=new CableVisual(id,pa,pb,a.horizontal(),a.vertical(),a.thickness(),a.texture(),a.color(),route);
+        var install=new CableSavedState(start,end,i.item(),count,i.color(),(float)temp,Math.min(127,heat.overheatTicks()),heat.insulationFailed(),false,BlockPos.containing((pa.x+pb.x)*.5,pa.y,(pa.z+pb.z)*.5),pa,pb);
+        return new Merge(first,second,junction,new NativeCableViewState(id,install,new PhysicalCableSnapshot(id,resistance,heat,visual)));
+    }
     private static NativeCableViewState part(NativeCableViewState old,CableSavedState.Endpoint a,CableSavedState.Endpoint b,List<Vec3> path,int count,double length,double resistance){
         var id=UUID.randomUUID();var i=old.installation();var heat=old.physical().thermal();var v=old.visual();
         double ratio=count/(double)i.count();
