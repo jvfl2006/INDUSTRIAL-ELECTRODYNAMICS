@@ -16,7 +16,7 @@ final class NativeMetalContacts {
             var kind=GridKind.valueOf(d.type().substring(5));if(!kind.exposed()&&kind!=GridKind.GROUND&&kind!=GridKind.MESH)continue;
             var cell=BlockPos.containing(p.point());
             for(Direction dir:Direction.values()){
-                var q=cell.relative(dir);if(!NativeLoadedWorld.loaded(l,q)||!ConductiveStructure.isMetal(l,q)||!MetalNetworkBridge.touches(l,q,p.point()))continue;
+                var q=cell.relative(dir);if(!NativeLoadedWorld.loaded(l,q)||!ConductiveStructure.isMetal(l,q)||!DischargeTargetResolver.touchesMetal(l,q,p.point()))continue;
                 near.computeIfAbsent(q.immutable(),k->new ArrayList<>()).add(p);
             }
         }

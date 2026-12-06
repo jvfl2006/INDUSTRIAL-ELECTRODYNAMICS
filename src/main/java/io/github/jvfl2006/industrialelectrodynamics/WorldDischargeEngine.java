@@ -84,7 +84,7 @@ public final class WorldDischargeEngine {
  }
  private static Route find(ServerLevel l,Key k,Origin o,IElectricNode n){
   double reach=DischargeDynamics.airReach(Math.abs(SolverVoltageHistory.peak(n,null))*2,wet(l,o.point()));if(reach<.015)return null;
-  var t=DischargeTargetResolver.find(l,BlockPos.containing(o.point()),o.point(),reach,x->route(l,k,o,n,x,true)!=null);
+  var t=LegacyDischargeTargetResolver.find(l,BlockPos.containing(o.point()),o.point(),reach,x->route(l,k,o,n,x,true)!=null);
   Route best=route(l,k,o,n,t,true);
   // Soil is an actual reference candidate, not an arbitrary visual target.
   BlockPos start=BlockPos.containing(o.point());
@@ -113,7 +113,7 @@ public final class WorldDischargeEngine {
   Origin o=null;double best=Double.POSITIVE_INFINITY;
   for(var p:origins(l,s,x.key))if(p.endpoint().equals(x.source)){double d=p.point().distanceToSqr(x.target.point());if(d<best){best=d;o=p;}}
   if(o==null)return false;
-  var t=DischargeTargetResolver.refresh(l,o.point(),x.target);var r=route(l,x.key,o,a,t,false);
+  var t=LegacyDischargeTargetResolver.refresh(l,o.point(),x.target);var r=route(l,x.key,o,a,t,false);
   if(r==null||!Objects.equals(r.endpoint(),x.dest))return false;
   double j=x.wire.drainJ(),body=x.wire.drainReturnJ();
   x.origin=o.point();x.target=t;x.wire.gap(gap(l,x.origin,t.point()));x.wire.returnResistance(r.resistance());

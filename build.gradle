@@ -97,6 +97,9 @@ tasks.named('processResources') {
     // Only the disposable audit output is changed. Source resources remain the D baseline.
     doLast {
         if (standaloneAudit) {
+            // PG wire definitions are not consumed by the native cable catalog.
+            delete new File(destinationDir, 'data/powergrid')
+            delete new File(destinationDir, 'data/industrialelectrodynamics/powergrid')
             def metadata = new File(destinationDir, 'META-INF/mods.toml')
             def legacy = '[[dependencies.industrialelectrodynamics]]\nmodId="powergrid"\nmandatory=true\nversionRange="[0.6.2,0.6.3)"\nordering="AFTER"\nside="BOTH"'
             def original = metadata.getText('UTF-8')

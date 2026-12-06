@@ -28,6 +28,7 @@ public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
     // Dependent views (linked coils, conductors and supervisors) do not own an
     // independent circuit yet. They explicitly remain outside admission.
     String nativeDeviceType(){return null;}
+    double legacyElectrodeQuality(){return 0;}
     UUID nativeDeviceToken(){throw new IllegalStateException("view has no independent device identity");}
     void writeNativeInitialState(CompoundTag tag){throw new IllegalStateException("view has no independent device state");}
     PersistentGridFootprint nativeDynamicFootprint(){return null;}

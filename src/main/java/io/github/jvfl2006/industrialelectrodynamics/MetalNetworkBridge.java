@@ -18,13 +18,12 @@ final class MetalNetworkBridge {
  private final Map<Edge,NativeLink> links=new HashMap<>();
  private static final int MAX_PORTS=16,MAX_COMPONENTS=8;
  static boolean touches(ServerLevel l,BlockPos metal,Vec3 terminal){
-  Vec3 surface=DischargeTargetResolver.surface(l,metal,terminal);
-  return surface!=null&&surface.distanceToSqr(terminal)<=.27*.27;
+  return DischargeTargetResolver.touchesMetal(l,metal,terminal);
  }
  private static List<Port> ports(ServerLevel l,Set<BlockPos> cells){
   var result=new TreeSet<Port>();
   for(var p:cells)for(Direction d:Direction.values()){
-   var q=LargeEquipmentAssembly.master(l,p.relative(d));if(!l.hasChunkAt(q)||!(l.getBlockEntity(q) instanceof GridEntity g)||!DischargeTargetResolver.exposed(g))continue;
+   var q=LargeEquipmentAssembly.master(l,p.relative(d));if(!l.hasChunkAt(q)||!(l.getBlockEntity(q) instanceof GridEntity g)||!LegacyDischargeTargetResolver.exposed(g))continue;
    for(int i=0;i<g.gridKind().terminals;i++){
     if(touches(l,p,IElectric.getTerminalPos(l,q,i)))result.add(new Port(q.immutable(),i));
     if(result.size()>MAX_PORTS)return List.of();
@@ -33,7 +32,7 @@ final class MetalNetworkBridge {
  }
  void refresh(ServerLevel l,GridEntity owner){
   var pos=owner.getBlockPos();var wanted=new HashSet<Edge>();var visited=new HashSet<BlockPos>();int groups=0;
-  if(DischargeTargetResolver.exposed(owner))for(int j=0;j<owner.gridKind().terminals;j++)for(Direction d:Direction.values()){
+  if(LegacyDischargeTargetResolver.exposed(owner))for(int j=0;j<owner.gridKind().terminals;j++)for(Direction d:Direction.values()){
     var p=BlockPos.containing(IElectric.getTerminalPos(l,pos,j)).relative(d);if(!l.hasChunkAt(p)||visited.contains(p)||!ConductiveStructure.isMetal(l,p)||groups>=MAX_COMPONENTS)continue;
    boolean contact=false;for(int i=0;i<owner.gridKind().terminals;i++)if(touches(l,p,IElectric.getTerminalPos(l,pos,i))){contact=true;break;}
    if(!contact)continue;

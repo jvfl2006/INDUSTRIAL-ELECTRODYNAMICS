@@ -10,3 +10,6 @@ Initial audit 47603953737 failed at jarJar resolving EJML metadata from the unre
 
 ## JarJar metadata correction
 Audit 47604184866 completed compile and regression successfully, but JarJar rejected the bare version specification 0.44.0 before task execution. Restore the Maven-compatible range [0.44.0,0.44.1), retain the exact artifact pin 0.44.0 and the exclusive Maven Central resolution for org.ejml. Pending packaging and runtime validation; no independent release or no-PG boot certified.
+
+## E1 linkage pass
+Audit 47604483253 compiled, tested, packaged EJML and passed runtime classpath scan. Startup failed at LargeEquipmentAssembly.layout during registry block-state cache bake (missing IElectric). Replace legacy concrete class tests with shared registered equipment identity, move legacy discharge search into a PG-only class, keep native discharge geometry and grounding neutral, and remove obsolete PG data from audit output. Pending CI; no claim of zero references or release readiness.

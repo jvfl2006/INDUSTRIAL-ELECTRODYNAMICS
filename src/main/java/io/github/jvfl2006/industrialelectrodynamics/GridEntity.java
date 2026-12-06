@@ -245,6 +245,7 @@ public final class GridEntity extends IedElectricBlockEntity {
  }
  /** Explicit active rod only; mesh and ordinary metal do not imply earth. */
  double groundQuality(){return earthQuality;}
+ @Override double legacyElectrodeQuality(){return groundedElectrode()?groundQuality():0;}
  boolean groundedElectrode(){return kind()==GridKind.GROUND&&groundValid;}
  private Vec3 terminal(int j){return IElectric.getTerminalPos(level,worldPosition,j);}
  private boolean clearGap(Vec3 a,Vec3 b){

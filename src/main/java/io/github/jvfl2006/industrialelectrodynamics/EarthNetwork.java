@@ -49,14 +49,14 @@ final class EarthNetwork {
    if(id==null||!grid.deviceSpec(id).orElseThrow().type().equals("grid:GROUND"))return 0;
    var electrode=GroundElectrodeState.read(grid.deviceState(id).getCompound("IEDGrid"));return electrode.valid()?electrode.quality():0;
   }
-  return l.getBlockEntity(p) instanceof GridEntity g&&g.groundedElectrode()?g.groundQuality():0;
+  return l.getBlockEntity(p) instanceof IedDeviceBlockEntity g?g.legacyElectrodeQuality():0;
  }
  static double electrodeContact(ServerLevel l,BlockPos metal,BlockPos electrode){
   double quality=electrodeQuality(l,electrode);if(quality<=0)return 0;
   Vec3 terminal;
   if(NativeAuthorityRuntime.durableOwns(l)){var p=NativeWorldConductors.terminal(l,electrode,0);terminal=p==null?null:p.point();}
-  else terminal=org.patryk3211.powergrid.electricity.base.IElectric.getTerminalPos(l,electrode,0);
-  return terminal!=null&&MetalNetworkBridge.touches(l,metal,terminal)?quality:0;
+  else terminal=NativeEffectGeometry.point(l,electrode,0);
+  return terminal!=null&&DischargeTargetResolver.touchesMetal(l,metal,terminal)?quality:0;
  }
  static double connectedMetal(ServerLevel l,BlockPos p){
   var c=CACHE.computeIfAbsent(l,k->new Cache());long now=l.getGameTime();

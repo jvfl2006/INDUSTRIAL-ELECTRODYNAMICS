@@ -77,7 +77,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
    TeslaStructure.clearVisuals(l,layout);layout=null;design=null;ready=false;requested=false;target=null;c.enable(false);if(input!=null)input.demandW(0);diagnosis="STRUCTURE BROKEN";setChanged();
   }
   if(input!=null){double j=input.drainDischargeJ();lastDischarge=0;
-   boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=DischargeTargetResolver.refresh(l,origin(layout.top()),target);
+   boolean hadTarget=target!=null;if(layout!=null&&target!=null)target=LegacyDischargeTargetResolver.refresh(l,origin(layout.top()),target);
    if(j>0){Vec3 end=layout==null?null:target!=null&&validTarget(l,layout.top(),target)?target.point():!hadTarget&&target==null&&freeEnd!=null&&clear(l,origin(layout.top()),freeEnd,null)?freeEnd:null;
     if(end!=null){if(discharge.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,end,j,ticks);else {double retained=HighVoltageWorld.absorb(l,target,j);ArcEffects.emit(l,worldPosition,origin(layout.top()),end,j-retained,ticks,true,target!=null&&target.kind()==DischargeTargetResolver.Kind.ENTITY?target.entityId():-1,true);}lastDischarge=j;}else c.rejectDischarge(j);}
   }
@@ -107,7 +107,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
     if(target!=null&&(!validTarget(l,layout.top(),target)||!discharge.canHold(field,a.distanceTo(target.point()),wet,key(target))))target=null;
     if(target!=null&&target.kind()==DischargeTargetResolver.Kind.METAL&&ticks%5==1){var t=target;target=new DischargeTargetResolver.Target(t.block(),t.terminal(),t.point(),t.kind(),new ConductiveStructure.Search(l).classify(t.block()),t.entityId());}
     if(ticks%5==1){
-     var candidate=DischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet),t->discharge.canStart(field,a.distanceTo(t.point()),wet));
+     var candidate=LegacyDischargeTargetResolver.find(l,layout.top(),a,RFDischarge.reach(field,wet),t->discharge.canStart(field,a.distanceTo(t.point()),wet));
      if(candidate!=null&&discharge.canStart(field,a.distanceTo(candidate.point()),wet)){
       double score=DischargeRanking.score(a.distanceTo(candidate.point()),DischargeTargetResolver.coupling(l,candidate),DischargeTargetResolver.returnQuality(candidate));
       double old=target==null?Double.POSITIVE_INFINITY:DischargeRanking.score(a.distanceTo(target.point()),DischargeTargetResolver.coupling(l,target),DischargeTargetResolver.returnQuality(target));
@@ -133,7 +133,7 @@ final class TeslaEntity extends IedElectricBlockEntity {
  }
  private static Vec3 origin(BlockPos top){return Vec3.atCenterOf(top).add(0,.51,0);}
  private static boolean clear(ServerLevel l,Vec3 a,Vec3 b,BlockPos allowed){return DischargeTargetResolver.clear(l,a,b,allowed);}
- private static boolean validTarget(ServerLevel l,BlockPos top,DischargeTargetResolver.Target t){return DischargeTargetResolver.valid(l,origin(top),t);}
+ private static boolean validTarget(ServerLevel l,BlockPos top,DischargeTargetResolver.Target t){return LegacyDischargeTargetResolver.valid(l,origin(top),t);}
  private static Vec3 freeStreamer(ServerLevel l,BlockPos top,double length){
   Vec3 a=origin(top);double phase=l.getGameTime()*.47+top.asLong()%29;
   for(int j=0;j<4;j++){double angle=phase+j*Math.PI*.5;Vec3 b=a.add(Math.cos(angle)*length,length*.24,Math.sin(angle)*length);
