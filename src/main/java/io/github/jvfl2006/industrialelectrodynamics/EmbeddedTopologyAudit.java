@@ -46,18 +46,22 @@ final class EmbeddedTopologyAudit {
                 terminalCounts.put(e.pos(),count);
             }catch(RuntimeException ex){issues.add("unsupported/invalid device at "+e.pos()+": "+ex.getClass().getSimpleName());}
         }
+        Map<UUID,EmbeddedPermanentGrid.Device> junctions=Map.of();
+        try{junctions=EmbeddedWorldSnapshot.junctions(parts);for(var id:junctions.keySet())if(!tokens.add(id))issues.add("junction UUID collides with device "+id);}
+        catch(IllegalArgumentException ex){issues.add(ex.getMessage());}
         for(var p:parts){
             if(p.id()==null||!ids.add(p.id()))issues.add("missing/duplicate cable UUID "+p.id());
             if(!p.supported()||p.thermal()==null||p.thermal().conductorFailed())issues.add("unsupported cable or missing/failed thermal state "+p.id());
             if(!Double.isFinite(p.resistance())||p.resistance()<=0)issues.add("invalid resistance "+p.id());
             if(p.a()!=null&&p.a().equals(p.b()))issues.add("identical cable endpoints "+p.id());
-            endpoint(p.a(),terminalCounts,issues,p.id());
-            endpoint(p.b(),terminalCounts,issues,p.id());
+            endpoint(p.a(),terminalCounts,junctions,issues,p.id());
+            endpoint(p.b(),terminalCounts,junctions,issues,p.id());
         }
         return new Result(catalog.size(),parts.size(),resident,issues.count,issues.details);
     }
-    private static void endpoint(EmbeddedWorldSnapshot.Endpoint endpoint,Map<Long,Integer> counts,Problems issues,UUID id){
+    private static void endpoint(EmbeddedWorldSnapshot.Endpoint endpoint,Map<Long,Integer> counts,Map<UUID,EmbeddedPermanentGrid.Device> junctions,Problems issues,UUID id){
         if(endpoint==null){issues.add("external/unknown endpoint on "+id);return;}
+        if(endpoint.junction()!=null){if(!junctions.containsKey(endpoint.junction()))issues.add("unresolved junction on "+id);return;}
         var count=counts.get(endpoint.pos());
         if(count==null||endpoint.terminal()<0||endpoint.terminal()>=count)
             issues.add("unresolved terminal on "+id+" at "+endpoint.pos()+":"+endpoint.terminal());
