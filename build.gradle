@@ -8,7 +8,10 @@ def standaloneAudit = true
 jarJar.enable()
 // The distributed all archive must use production/SRG mappings.
 tasks.named('jarJar').configure { finalizedBy 'reobfJarJar' }
-version = "${mod_version}-native-candidate"
+// Unique CI build/retry suffix, also embedded in mods.toml and archive filenames.
+def ciRun = System.getenv("GITHUB_RUN_NUMBER")
+def ciAttempt = System.getenv("GITHUB_RUN_ATTEMPT") ?: "1"
+version = "${mod_version}${ciRun ? ".ci${ciRun}.${ciAttempt}" : ""}-native-candidate"
 base { archivesName = 'industrial-electrodynamics' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
