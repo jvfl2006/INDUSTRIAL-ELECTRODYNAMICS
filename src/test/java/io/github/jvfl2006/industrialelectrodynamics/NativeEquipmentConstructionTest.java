@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeEquipmentConstructionTest {
+    private static CompoundTag tag(String key,CompoundTag payload){var t=new CompoundTag();t.put(key,payload);return t;}
     @Test void allModelVariantsConstructAndDetach(){
         for(var kind:PhaseKind.values()){
             var b=EmbeddedCircuitAccess.isolated(kind.count);var m=new EmbeddedPhaseModel(kind);m.buildCircuit(b);
