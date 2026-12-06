@@ -248,6 +248,24 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
         }
     }
+    /** Replace exactly two series edges at a degree-two ideal junction.
+     * Never collapse a branch or disturb another path between the endpoints. */
+    void mergePhysical(NativeCableSplit.Merge plan){
+        editable();
+        var first=cableView(plan.first().id()).orElseThrow();var second=cableView(plan.second().id()).orElseThrow();
+        if(!first.equals(plan.first())||!second.equals(plan.second()))throw new IllegalArgumentException("stale cable merge");
+        var middle=resolveCableEndpoint(plan.junction());
+        var incident=incidentCables(middle.device());
+        if(incident.size()!=2||incident.stream().anyMatch(c->!c.id().equals(first.id())&&!c.id().equals(second.id())))throw new IllegalArgumentException("merge requires degree-two junction");
+        var view=plan.merged();if(cables.containsKey(view.id()))throw new IllegalArgumentException("merge identity reused");
+        var a=resolveCableEndpoint(view.installation().a());var b=resolveCableEndpoint(view.installation().b());
+        for(var c:incidentCables(a.device()))if(!c.id().equals(first.id())&&!c.id().equals(second.id())&&(c.a().equals(a)&&c.b().equals(b)||c.a().equals(b)&&c.b().equals(a)))throw new IllegalArgumentException("duplicate merged path");
+        var ds=new LinkedHashMap<>(devices);var cs=new LinkedHashMap<>(cables);
+        cs.remove(first.id());cs.remove(second.id());ds.remove(middle.device());
+        cs.put(view.id(),new Cable(view.id(),a,b,view.physical().resistance()));
+        replace(ds,cs);
+        thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
+    }
     void cutPhysical(NativeCableSplit.SegmentCut plan){
         editable();var old=cableView(plan.original().id()).orElseThrow();
         if(!old.equals(plan.original()))throw new IllegalArgumentException("stale cable cut");
