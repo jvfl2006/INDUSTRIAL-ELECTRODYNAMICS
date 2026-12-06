@@ -1,9 +1,11 @@
 {
   "textures": {
-    "particle": "minecraft:block/copper_block",
+    "particle": "industrialelectrodynamics:block/winding",
     "metal": "minecraft:block/iron_block",
-    "copper": "minecraft:block/copper_block",
-    "carbon": "minecraft:block/coal_block"
+    "copper": "industrialelectrodynamics:block/winding",
+    "carbon": "minecraft:block/coal_block",
+    "terminalA": "minecraft:block/copper_block",
+    "terminalB": "minecraft:block/iron_block"
   },
   "elements": [
     {
@@ -51,22 +53,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         },
         "south": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         },
         "west": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         },
         "east": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         },
         "up": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         },
         "down": {
-          "texture": "#copper"
+          "texture": "#terminalA"
         }
       }
     },
@@ -83,22 +85,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         },
         "south": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         },
         "west": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         },
         "east": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         },
         "up": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         },
         "down": {
-          "texture": "#copper"
+          "texture": "#terminalB"
         }
       }
     }

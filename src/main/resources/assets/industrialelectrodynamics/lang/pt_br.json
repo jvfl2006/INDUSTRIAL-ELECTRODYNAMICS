@@ -360,5 +360,6 @@
   "block.industrialelectrodynamics.generator_carbon_pile": "Pilha de carbono",
   "item.industrialelectrodynamics.generator_copper_coil": "Bobina de cobre",
   "block.industrialelectrodynamics.generator_device_connector": "Conector de dispositivos do gerador",
-  "subtitles.industrialelectrodynamics.generator": "Gerador girando"
+  "subtitles.industrialelectrodynamics.generator": "Gerador girando",
+  "ied.generator.connector.hint": "Enrolamento modular: botão direito = A; Shift + botão direito = B."
 }

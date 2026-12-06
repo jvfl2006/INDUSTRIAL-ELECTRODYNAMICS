@@ -45,9 +45,9 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
         var t=g.livePanel(nativeDeviceToken());
         return switch(nativeDeviceType()){
             case EmbeddedGeneratorDevices.COMMUTATOR -> String.format(Locale.ROOT,"%.1f RPM | %.2f V EMF | %.2f A | %.2f torque",t.getDouble("rpm"),t.getDouble("emf"),t.getDouble("current"),t.getDouble("reactionTorque"));
-            case EmbeddedGeneratorDevices.WINDING -> String.format(Locale.ROOT,"Excitation %.3f A | field %.3f",t.getDouble("current"),t.getDouble("field"));
+            case EmbeddedGeneratorDevices.WINDING -> String.format(Locale.ROOT,"Excitation %.3f A | field %.3f | group %d sections",t.getDouble("current"),t.getDouble("field"),g.generatorGroupSize(nativeDeviceToken()));
             case EmbeddedGeneratorDevices.RHEOSTAT -> String.format(Locale.ROOT,"Rheostat %.0f%% | %.2f / %.2f ohm",100*t.getDouble("arm"),t.getDouble("firstOhms"),t.getDouble("secondOhms"));
-            case EmbeddedGeneratorDevices.CONNECTOR -> "Native generator device connector";
+            case EmbeddedGeneratorDevices.CONNECTOR -> "Generator connector "+(getBlockState().getValue(GeneratorElectricalBlock.Connector.PORT)==0?"A":"B")+" | "+g.generatorConnectorGroupSize(nativeDeviceToken())+" winding sections";
             default -> String.format(Locale.ROOT,"Carbon pile | trim %.2f | %s",t.getDouble("trim"),t.getBoolean("closed")?String.format(Locale.ROOT,"%.2f ohm",t.getDouble("resistance")):"open");
         };
     }

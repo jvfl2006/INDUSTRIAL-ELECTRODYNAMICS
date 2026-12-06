@@ -455,5 +455,6 @@
   "block.industrialelectrodynamics.generator_carbon_pile": "Carbon Pile",
   "item.industrialelectrodynamics.generator_copper_coil": "Copper Winding Coil",
   "block.industrialelectrodynamics.generator_device_connector": "Generator Device Connector",
-  "subtitles.industrialelectrodynamics.generator": "Generator rotating"
+  "subtitles.industrialelectrodynamics.generator": "Generator rotating",
+  "ied.generator.connector.hint": "Modular winding: right-click = A; sneak-right-click = B."
 }

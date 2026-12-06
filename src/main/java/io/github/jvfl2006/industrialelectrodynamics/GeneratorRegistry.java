@@ -39,6 +39,8 @@ final class GeneratorRegistry {
     static void register(){
         item("generator_clutch",CLUTCH);item("generator_induction_rotor",ROTOR);item("generator_large_induction_rotor",LARGE_ROTOR);
         item("generator_housing",HOUSING);item("vertical_generator_housing",VERTICAL_HOUSING);
-        item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);item("generator_device_connector",CONNECTOR);LabRegistry.ITEMS.register("generator_copper_coil",()->new GeneratorCoilItem(new Item.Properties()));
+        item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);LabRegistry.ITEMS.register("generator_device_connector",()->new BlockItem(CONNECTOR.get(),new Item.Properties()){
+            @Override public void appendHoverText(net.minecraft.world.item.ItemStack stack,net.minecraft.world.level.Level level,java.util.List<net.minecraft.network.chat.Component> tooltip,net.minecraft.world.item.TooltipFlag flag){super.appendHoverText(stack,level,tooltip,flag);tooltip.add(net.minecraft.network.chat.Component.translatable("ied.generator.connector.hint").withStyle(net.minecraft.ChatFormatting.GRAY));}
+        });LabRegistry.ITEMS.register("generator_copper_coil",()->new GeneratorCoilItem(new Item.Properties()));
     }
 }

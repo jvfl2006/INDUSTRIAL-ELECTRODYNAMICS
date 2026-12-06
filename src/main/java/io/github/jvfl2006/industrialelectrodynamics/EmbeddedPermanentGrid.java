@@ -632,6 +632,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
+    int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
     void clearGeneratorSamples(){editable();for(var d:devices.values())if(d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR))((EmbeddedGeneratorDevices.Commutator)model(d.id())).clearMechanicalSample();}
     void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();((EmbeddedGeneratorDevices.Commutator)model(id)).mechanicalSample(rpm,inertia,field,r);}
     double generatorReaction(UUID id){return ((EmbeddedGeneratorDevices.Commutator)model(id)).reactionTorque();}

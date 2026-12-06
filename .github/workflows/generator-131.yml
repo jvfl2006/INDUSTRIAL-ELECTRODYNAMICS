@@ -46,7 +46,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-131-generator-test-JAR
+          name: IED-131.1-generator-test-JAR
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

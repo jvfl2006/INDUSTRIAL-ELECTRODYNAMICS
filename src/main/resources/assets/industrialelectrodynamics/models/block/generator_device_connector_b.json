@@ -1,0 +1,73 @@
+{
+  "textures": {
+    "particle": "industrialelectrodynamics:block/conductive_casing",
+    "metal": "industrialelectrodynamics:block/conductive_casing",
+    "lug": "minecraft:block/black_terracotta"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        3,
+        0
+      ],
+      "to": [
+        13,
+        13,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        11
+      ],
+      "to": [
+        11,
+        11,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lug"
+        },
+        "south": {
+          "texture": "#lug"
+        },
+        "east": {
+          "texture": "#lug"
+        },
+        "west": {
+          "texture": "#lug"
+        },
+        "up": {
+          "texture": "#lug"
+        },
+        "down": {
+          "texture": "#lug"
+        }
+      }
+    }
+  ]
+}

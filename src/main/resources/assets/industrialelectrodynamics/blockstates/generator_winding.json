@@ -1,14 +1,71 @@
 {
   "variants": {
-    "axis=y": {
-      "model": "industrialelectrodynamics:block/generator_winding"
+    "axis=x,series=true,series_axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "y": 90
     },
-    "axis=x": {
+    "axis=x,series=false,series_axis=x": {
       "model": "industrialelectrodynamics:block/generator_winding",
       "x": 90,
       "y": 90
     },
-    "axis=z": {
+    "axis=x,series=true,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "x": 90
+    },
+    "axis=x,series=false,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,series=true,series_axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding_series"
+    },
+    "axis=x,series=false,series_axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,series=true,series_axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "y": 90
+    },
+    "axis=y,series=false,series_axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding"
+    },
+    "axis=y,series=true,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "x": 90
+    },
+    "axis=y,series=false,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding"
+    },
+    "axis=y,series=true,series_axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding_series"
+    },
+    "axis=y,series=false,series_axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding"
+    },
+    "axis=z,series=true,series_axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "y": 90
+    },
+    "axis=z,series=false,series_axis=x": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90
+    },
+    "axis=z,series=true,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding_series",
+      "x": 90
+    },
+    "axis=z,series=false,series_axis=y": {
+      "model": "industrialelectrodynamics:block/generator_winding",
+      "x": 90
+    },
+    "axis=z,series=true,series_axis=z": {
+      "model": "industrialelectrodynamics:block/generator_winding_series"
+    },
+    "axis=z,series=false,series_axis=z": {
       "model": "industrialelectrodynamics:block/generator_winding",
       "x": 90
     }
