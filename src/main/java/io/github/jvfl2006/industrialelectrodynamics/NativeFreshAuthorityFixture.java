@@ -26,6 +26,10 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos cableChunk;
     private static double remoteEnergy;
     private static long startTick;
+    private static net.minecraftforge.common.util.FakePlayer effectActor;
+    private static UUID contactPig;
+    private static BlockPos arcSource;
+    private static boolean contactObserved,arcObserved;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.fresh(level)||NativePreviewPolicy.clientSmoke(level)||phase==9)return;
@@ -520,6 +524,53 @@ public final class NativeFreshAuthorityFixture {
                 startTick=owner.totalTicks();phase=8;return;
             }
             if(phase==8&&owner.totalTicks()>=startTick+5){
+                require(grid.status().devices()==2&&grid.status().cables()==2,"fresh checkpoint graph incomplete");
+                effectActor=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.fromString("0ac17ee0-2e45-41f2-9000-000000000d01"),"IED_Effect_CI"));
+                effectActor.getInventory().clearContent();
+                var meter=new ItemStack(LabRegistry.DM300.get());effectActor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,meter);
+                DM300Item.edit(meter).putString("mode","DCV");
+                for(int i=0;i<2;i++){
+                    var port=NativeWorldConductors.terminal(level,a,i);require(port!=null,"missing source instrument terminal");
+                    effectActor.setPos(port.point().x,port.point().y,port.point().z+1);effectActor.setShiftKeyDown(i==1);
+                    require(NativeDM300Runtime.selectProbe(effectActor,meter,a,port.point()),"native instrument probe selection");
+                }
+                effectActor.setShiftKeyDown(false);effectActor.tickCount=1;
+                NativeDM300Runtime.tick(effectActor);
+                var pig=net.minecraft.world.entity.EntityType.PIG.create(level);require(pig!=null,"contact fixture mob creation");
+                pig.setNoAi(true);pig.setNoGravity(true);pig.setPos(a.getX()+.5,a.getY()+.98,a.getZ()+.5);
+                require(level.addFreshEntity(pig),"contact fixture mob spawn");contactPig=pig.getUUID();
+                startTick=owner.totalTicks();phase=31;return;
+            }
+            if(phase==31){
+                for(var sample:NativeWorldEffects.lastFrame(level).contacts())if(sample.entity().equals(contactPig)&&sample.joules()>0)contactObserved=true;
+                if(owner.totalTicks()<startTick+12)return;
+                var reading=grid.readInstrument(effectActor.getUUID()).orElseThrow();
+                require(reading.getBoolean("valid")&&Math.abs(reading.getDouble("value")-24)<1,"native DM300 world measurement incorrect: "+reading);
+                require(contactObserved,"loaded mob contact did not draw solved energy");
+                NativeDM300Runtime.release(effectActor.getUUID());effectActor.getInventory().clearContent();
+                if(level.getEntity(contactPig)!=null)level.getEntity(contactPig).discard();
+                LogUtils.getLogger().info("IED_NATIVE_D_METER_CONTACT_PASS: actual probe selection and solved DC reading, living entity contact energy");
+                arcSource=a.offset(0,0,12);
+                require(level.isEmptyBlock(arcSource)&&level.setBlock(arcSource,LabRegistry.SOURCE.get().defaultBlockState(),3),"arc fixture source placement");
+                phase=32;return;
+            }
+            if(phase==32){
+                if(grid.deviceAt(arcSource.asLong()).isEmpty())return;
+                require(!grid.hasContactEffect(contactPig)&&grid.readInstrument(effectActor.getUUID()).isEmpty(),"transient contact or instrument survived release");
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(arcSource)).configure(new SourceSettings(true,350000,0,0,0,1000,10000));
+                startTick=owner.totalTicks();phase=33;return;
+            }
+            if(phase==33){
+                for(var sample:NativeWorldEffects.lastFrame(level).arcs())if(sample.channelJ()>0)arcObserved=true;
+                if(!arcObserved){require(owner.totalTicks()<startTick+80,"native arc scheduler never delivered solved channel energy");return;}
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(arcSource)).setEnabled(false);
+                startTick=owner.totalTicks();phase=34;return;
+            }
+            if(phase==34&&owner.totalTicks()>=startTick+10){
+                require(NativeWorldEffects.lastFrame(level).arcs().stream().noneMatch(s->s.channelJ()>0||s.live()),"arc survived source shutdown");
+                require(level.removeBlock(arcSource,false),"arc fixture cleanup");
+                require(grid.status().devices()==2&&grid.status().cables()==2,"D fixture changed durable topology");
+                LogUtils.getLogger().info("IED_NATIVE_D_ARC_PASS: actual loaded terminals, voltage-driven channel energy and extinction on shutdown");
                 require(grid.status().devices()==2&&grid.status().cables()==2,"fresh checkpoint graph incomplete");
                 require(grid.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>0,"fresh checkpoint has no delivered energy");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");

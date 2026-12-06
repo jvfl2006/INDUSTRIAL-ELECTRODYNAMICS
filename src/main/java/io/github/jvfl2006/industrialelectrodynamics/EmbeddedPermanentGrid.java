@@ -543,6 +543,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         double instant=a.getVoltage()-(b==null?0:b.getVoltage());
         if(i.effects.arc(spec,a,b,i.voltageSweep.peak(spec.a(),spec.b(),instant),solvedTicks))i.sampled=false;
     }
+    boolean hasContactEffect(UUID id){check();return islands.stream().anyMatch(i->i.effects.hasContact(id));}
+    boolean hasArcEffect(UUID id){check();return islands.stream().anyMatch(i->i.effects.hasArc(id));}
     void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
     void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
     List<DeviceEffect> drainDeviceEffects(){check();var e=deviceEffects;deviceEffects=List.of();return e;}

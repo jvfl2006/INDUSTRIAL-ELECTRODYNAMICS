@@ -20,13 +20,16 @@ public final class NativeWorldEffects {
     private static final class State{
         final Set<UUID> observed=new LinkedHashSet<>();
         final Map<UUID,Link> arcs=new LinkedHashMap<>();
-        final Set<UUID> contacts=new HashSet<>();
+        final Map<UUID,EmbeddedTransientEffects.ContactSpec> contacts=new HashMap<>();
+        EmbeddedTransientEffects.Frame last=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         int cursor;
+        List<NativeWorldConductors.Port> moving=List.of();
     }
     private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
     private static State state(ServerLevel l){return WORLDS.computeIfAbsent(l,k->new State());}
     private NativeWorldEffects(){}
     static void unload(ServerLevel l){WORLDS.remove(l);}
+    static EmbeddedTransientEffects.Frame lastFrame(ServerLevel l){return state(l).last;}
     @SubscribeEvent public static void living(LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
         if(e.level() instanceof ServerLevel l&&NativeAuthorityRuntime.durableOwns(l)&&EntityArcTarget.eligible(e)){
@@ -34,7 +37,7 @@ public final class NativeWorldEffects {
         }
     }
     private static void contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state){
-        var wanted=new HashSet<UUID>();
+        var wanted=new HashMap<UUID,EmbeddedTransientEffects.ContactSpec>();
         for(var id:state.observed){
             if(!(level.getEntity(id) instanceof LivingEntity e)||!EntityArcTarget.eligible(e))continue;
             var box=e.getBoundingBox().inflate(.13);var ports=new LinkedHashSet<EmbeddedPermanentGrid.Terminal>();int checked=0;
@@ -57,6 +60,12 @@ public final class NativeWorldEffects {
                     ports.add(NativeWorldConductors.cableTerminal(spec,view.visual(),NativeWorldConductors.closest(segment.a(),segment.b(),box.getCenter())));break;
                 }
             }
+            // Moving switch blades may extend beyond the block containing a
+            // terminal; consult the same loaded native mechanism geometry.
+            for(var point:state.moving){
+                if(ports.size()>=8)break;
+                if(box.contains(point.point()))ports.add(point.terminal());
+            }
             if(ports.isEmpty())continue;
             // Contacts spanning solver islands are not approximated as ground.
             // Retain only verified same-island closed return paths until the
@@ -69,10 +78,12 @@ public final class NativeWorldEffects {
             }
             if(selected.isEmpty())continue;
             var path=selected.size()>1?ContactPhysics.Path.HAND_HAND:ContactPhysics.Path.HAND_GROUND;
-            grid.contactEffect(new EmbeddedTransientEffects.ContactSpec(id,selected,path,SafetyGear.profile(e),ground,1,false));wanted.add(id);
+            var spec=new EmbeddedTransientEffects.ContactSpec(id,selected,path,SafetyGear.profile(e),ground,1,false);
+            var previous=state.contacts.get(id);if(previous!=null&&!previous.equals(spec))grid.removeContactEffect(id);
+            grid.contactEffect(spec);wanted.put(id,spec);
         }
-        for(var id:state.contacts)if(!wanted.contains(id))grid.removeContactEffect(id);
-        state.contacts.clear();state.contacts.addAll(wanted);state.observed.clear();
+        for(var id:state.contacts.keySet())if(!wanted.containsKey(id))grid.removeContactEffect(id);
+        state.contacts.clear();state.contacts.putAll(wanted);state.observed.clear();
     }
     private static List<NativeWorldConductors.Port> ports(ServerLevel l,EmbeddedPermanentGrid grid){
         var out=new ArrayList<NativeWorldConductors.Port>();
@@ -82,7 +93,14 @@ public final class NativeWorldEffects {
             var pos=BlockPos.of(device.position());var bs=NativeLoadedWorld.state(l,pos);
             if(bs==null||!(bs.getBlock() instanceof IedTerminalProvider provider))continue;
             for(int j=0;j<Math.min(32,provider.terminalCount())&&out.size()<4096;j++){
-                var p=NativeWorldConductors.terminal(l,pos,j);if(p!=null)out.add(p);
+                var p=NativeWorldConductors.terminal(l,pos,j);if(p!=null){
+                    out.add(p);
+                    if(bs.getBlock() instanceof NativeGridBlock g&&g.kind.airSwitch){
+                        int motion=bs.getValue(EquipmentMotionProperties.MOTION);
+                        for(var point:NativeWorldConductors.movingPoints(l,pos,j,motion))
+                            if(out.size()<4096&&NativeLoadedWorld.loaded(l,BlockPos.containing(point)))out.add(new NativeWorldConductors.Port(p.terminal(),point,BlockPos.containing(point)));
+                    }
+                }
             }
         }
         for(var id:grid.physicalCableIds()){
@@ -104,7 +122,7 @@ public final class NativeWorldEffects {
         return length>=.015&&length<=6&&DischargeTargetResolver.clear(l,from.point(),end,allowed);
     }
     private static Link refresh(ServerLevel l,EmbeddedPermanentGrid grid,List<NativeWorldConductors.Port> ports,Link link,boolean starting){
-        var from=link.from();if(!ports.contains(from))return null;
+        var from=link.from();if(!ports.contains(from)||!starting&&!grid.hasArcEffect(link.id()))return null;
         var to=link.to();Vec3 end;double r=0;BlockPos allowed=null;EmbeddedPermanentGrid.Terminal dest=null;
         if(to.port()!=null){
             var port=to.port();if(!ports.contains(port)||from.terminal().equals(port.terminal())||!grid.effectConnected(from.terminal(),port.terminal()))return null;
@@ -168,11 +186,13 @@ public final class NativeWorldEffects {
     }
     static void prepare(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=state(l);var ports=ports(l,grid);
+        s.moving=ports.stream().filter(p->{var d=grid.deviceSpec(p.terminal().device()).orElse(null);return d!=null&&d.type().startsWith("grid:")&&GridKind.valueOf(d.type().substring(5)).airSwitch;}).toList();
         arcs(l,grid,s,ports);contacts(l,grid,s);
         grid.monitorEffectTerminals(ports.stream().map(NativeWorldConductors.Port::terminal).distinct().toList());
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
-        var s=state(l);var frame=grid.drainEffects();
+        var s=state(l);var frame=grid.drainEffects();s.last=frame;
+        NativeWorldConductors.deliverDeviceEffects(l,grid);
         for(var sample:frame.contacts())if(l.getEntity(sample.entity()) instanceof LivingEntity e&&EntityArcTarget.eligible(e))
             ElectricalContactEngine.contact(l,e,sample.joules(),sample.bodyJ(),sample.hz(),sample.path(),sample.gear());
         for(var sample:frame.arcs()){
