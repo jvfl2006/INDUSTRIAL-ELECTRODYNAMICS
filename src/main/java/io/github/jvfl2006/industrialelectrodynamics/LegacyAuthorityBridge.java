@@ -175,13 +175,21 @@ public final class LegacyAuthorityBridge {
         check(level);if(!data.healthy()||!NativePreviewPolicy.permitted(level))return;
         var grid=data.grid();var candidates=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.WireEntity,NativeHangingCableEntity>();
         var retired=new ArrayList<org.patryk3211.powergrid.electricity.wire.BaseWireEntity>();
+        var lateStubs=new LinkedHashMap<org.patryk3211.powergrid.electricity.wire.WireEntity,EmbeddedWorldSnapshot.Part>();
         for(var entity:IndustrialCableRuntime.residentLegacyCables(level)){
             if(entity.isRemoved())continue;var id=entity.getUUID();
             if(data.retiredCable(id)){retired.add(entity);continue;}
-            var view=grid.cableView(id).orElseThrow(()->new IllegalStateException("legacy cable missing from committed graph "+id));
             if(!(entity instanceof org.patryk3211.powergrid.electricity.wire.WireEntity old))
                 throw new IllegalStateException("unsupported legacy cable view "+id);
-            var a=LegacyCableInstallationCapture.endpoint(old.getEndpoint1());var b=LegacyCableInstallationCapture.endpoint(old.getEndpoint2());
+            var stub=old.getEndpoint1()==null||old.getEndpoint2()==null?LegacyCableInstallationCapture.stub(old):null;
+            var found=grid.cableView(id);
+            if(found.isEmpty()){
+                if(stub==null||stub.installation()==null)throw new IllegalStateException("legacy cable missing from committed graph "+id);
+                lateStubs.put(old,stub);continue;
+            }
+            var view=found.get();
+            var a=stub!=null?stub.a():LegacyCableInstallationCapture.endpoint(old.getEndpoint1());
+            var b=stub!=null?stub.b():LegacyCableInstallationCapture.endpoint(old.getEndpoint2());
             if(a==null||b==null)throw new IllegalStateException("unsupported legacy cable endpoint "+id);
             var install=view.installation();
             var x=a.installation();var y=b.installation();
@@ -200,6 +208,12 @@ public final class LegacyAuthorityBridge {
         }
         // Validate every resident replacement before touching any old entity.
         // Unloaded entities have no entry in the resident map and need no ticket.
+        // Previously unloaded open stubs have no connected legacy graph edge.
+        // Admit only exact original open ends; checkpoint before retiring the view.
+        for(var entry:lateStubs.entrySet()){
+            data.importLegacyStub(entry.getValue());
+            candidates.put(entry.getKey(),NativeHangingCableEntity.create(level,grid.cableView(entry.getValue().id()).orElseThrow()));
+        }
         for(var entity:retired)retireLegacy(entity);
         for(var entry:candidates.entrySet()){
             var old=entry.getKey();var next=entry.getValue();retireLegacy(old);
