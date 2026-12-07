@@ -1,0 +1,77 @@
+name: IED 134 multichemistry candidate validation
+on:
+  push:
+    branches: [wip-multichemistry-batteries]
+    paths:
+      - '.github/workflows/multichemistry-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Static enclosure and resource preflight
+        run: python3 scripts/verify_multichemistry_assets.py
+      - name: Standalone solver regression suite
+        run: gradle --no-daemon -p solver-lab test
+      - name: Compile Forge sources and execute regression tests
+        run: gradle --no-daemon --stacktrace test verifyStandaloneRuntime
+      - name: Package only after the regression tests pass
+        run: gradle --no-daemon --stacktrace jarJar verifyStandaloneRuntime
+      - name: Verify new packaged content and original visual resources
+        run: |
+          python3 scripts/verify_multichemistry_assets.py build/libs/*-native-candidate-all.jar
+          python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
+      - name: Prepare disposable native-only world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_native_normal_world
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25570
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          spawn-npcs=false
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Native Forge smoke test, no Power Grid
+        env:
+          IED_NORMAL_WORLD_FIXTURE: '1'
+          IED_REQUIRE_NO_PG: '1'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee multichemistry-server.log
+          grep -F 'IED_NO_PG_RUNTIME_PASS:' multichemistry-server.log
+          grep -F 'IED_NATIVE_FRESH_PASS:' multichemistry-server.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' multichemistry-server.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-134-multichemistry-test-candidate
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IED-134-validation-reports
+          path: |
+            solver-lab/build/test-results/test/
+            build/test-results/test/
+            multichemistry-server.log
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: warn

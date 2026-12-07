@@ -41,6 +41,15 @@ public final class CellPackPhysics {
         }
         return new Step(state,steps,dt,isolated?0:emf,isolated?BatteryPhysics.OPEN_R:r,isolated,shunts);
     }
+    public static double groupCurrent(Step step,int index,double packAmps){
+        if(index<0||index>=step.groups.length||!Double.isFinite(packAmps))throw new IllegalArgumentException("Invalid group sample");
+        if(step.isolated)return 0;
+        var g=step.groups[index];double shunt=step.shunts[index];
+        return (packAmps+shunt*g.emf())/(1+shunt*g.resistance());
+    }
+    public static double groupVoltage(Step step,int index,double packAmps){
+        return BatteryPhysics.terminalV(step.groups[index],groupCurrent(step,index,packAmps));
+    }
     public static State advance(CellPackDesign.Compiled c,Step step,double voltage,double amps,double ambient){
         if(!Double.isFinite(voltage)||!Double.isFinite(amps)||!Double.isFinite(ambient))throw new IllegalArgumentException("Nonfinite pack input");
         double expected=step.terminalV(amps);
@@ -51,8 +60,8 @@ public final class CellPackPhysics {
             loss=Math.max(0,-voltage*amps*step.dt);
         }else{
             for(int j=0;j<next.length;j++){
-                var g=step.groups[j];double shunt=step.shunts[j],cellI=(amps+shunt*g.emf())/(1+shunt*g.resistance());
-                double cellV=BatteryPhysics.terminalV(g,cellI);next[j]=BatteryPhysics.advance(c.group(),g,cellV,cellI,ambient);
+                var g=step.groups[j];double shunt=step.shunts[j],cellI=groupCurrent(step,j,amps);
+                double cellV=groupVoltage(step,j,amps);next[j]=BatteryPhysics.advance(c.group(),g,cellV,cellI,ambient);
                 balance+=cellV*cellV*shunt*step.dt;
             }
             loss=amps*amps*c.busbarR()*step.dt;

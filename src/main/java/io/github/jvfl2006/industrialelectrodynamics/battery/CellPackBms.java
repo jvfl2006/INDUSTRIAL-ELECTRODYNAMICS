@@ -19,22 +19,25 @@ public final class CellPackBms {
         return out;
     }
     public static String trip(CellPackDesign.Compiled compiled,CellPackPhysics.State state,double current){
-        for(var g:state.groups())if(g.failed())return "GROUP FAILURE";
-        if(current<-.001){
-            if(-current>compiled.chargeA())return "CHARGE CURRENT";
-            var p=compiled.group();
-            for(var g:state.groups()){
+        return trip(compiled,state,current,null);
+    }
+    /** The native adapter supplies the accepted circuit step. Protection uses the
+     * actual solved group terminal voltage, including the balancing branch. */
+    public static String trip(CellPackDesign.Compiled compiled,CellPackPhysics.State state,double current,CellPackPhysics.Step step){
+        var groups=state.groups();var p=compiled.group();
+        for(var g:groups)if(g.failed())return "GROUP FAILURE";
+        if(current<-.001&&-current>compiled.chargeA())return "CHARGE CURRENT";
+        if(current>.001&&current>compiled.continuousA())return "DISCHARGE CURRENT";
+        for(int j=0;j<groups.length;j++){
+            var g=groups[j];double i=step==null?current:CellPackPhysics.groupCurrent(step,j,current);
+            double v=step==null?p.voltage(g.soc())-i*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization():CellPackPhysics.groupVoltage(step,j,current);
+            if(i<-.001){
+                if(-i>p.maxCharge)return "GROUP CHARGE CURRENT";
                 if(g.celsius()<p.chargeMinC||g.celsius()>p.chargeMaxC)return "CHARGE TEMPERATURE";
-                double v=p.voltage(g.soc())-current*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization();
                 if(g.soc()>=1||v>=p.chargeV)return "GROUP OVERVOLTAGE / FULL";
-            }
-        }
-        if(current>.001){
-            if(current>compiled.continuousA())return "DISCHARGE CURRENT";
-            var p=compiled.group();
-            for(var g:state.groups()){
+            }else if(i>.001){
+                if(i>p.continuous)return "GROUP DISCHARGE CURRENT";
                 if(g.celsius()<p.dischargeMinC||g.celsius()>p.dischargeMaxC)return "DISCHARGE TEMPERATURE";
-                double v=p.voltage(g.soc())-current*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization();
                 if(g.soc()<=0||v<=p.cutV)return "GROUP UNDERVOLTAGE / EMPTY";
             }
         }

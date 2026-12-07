@@ -16,6 +16,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
     private CellPackPhysics.State state;
     private Port wire;
     private boolean numericalFault,measured;
+    private CellPackPhysics.Step lastMeasuredStep;
     private double solved,voltage,current,dt,ambient=25;
     private String fault="";
     private int[] stock=new int[4];
@@ -123,8 +124,8 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
             synchronized(EmbeddedCellPackDevice.this){
                 var step=pending;pending=null;if(step==null||!active()||!isConverged())return;
                 double v=polarity()*potentialDifference(),i=-polarity()*current();
-                try{state=advance(step,v,i);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();
-                    if(bms.enabled()&&bmsTrip.isEmpty()&&!step.isolated())bmsTrip=CellPackBms.trip(compiled,state,i);
+                try{state=advance(step,v,i);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();lastMeasuredStep=measured?step:null;
+                    if(bms.enabled()&&bmsTrip.isEmpty()&&!step.isolated())bmsTrip=CellPackBms.trip(compiled,state,i,step);
                 }
                 catch(IllegalArgumentException ex){numericalFault=true;fault="NUMERICAL FAULT";measured=false;}
             }
@@ -153,12 +154,12 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         if(draft!=null)t.put("draft",CellPackNbt.design(draft));if(design!=null){t.put("design",CellPackNbt.design(design));t.put("state",CellPackNbt.state(state));}
         saved.put("IEDCellPack",t);return saved.copy();
     }
-    @Override synchronized CompoundTag apiPanel(){return livePanel(false);}
+    @Override synchronized CompoundTag apiPanel(){var t=livePanel(false);t.remove("wired");return t;}
     @Override synchronized CompoundTag livePanel(boolean wired){
         var t=new CompoundTag();t.putString("kind","cell_pack");t.putString("chemistry",chemistry.name());t.putString("case",box.name());
         t.putIntArray("stock",stock);t.putString("reference",chemistry.reference);t.putBoolean("configured",design!=null);t.putBoolean("wired",wired);t.putString("fault",fault);
         var d=design!=null?design:draft!=null?draft:CellPackDesign.auto(chemistry,box,4,1,5,50,false);
-        var p=d.compile();t.put("design",CellPackNbt.design(d));t.putDouble("nominalV",p.nominalV());t.putDouble("nominalAh",p.ah());
+        var p=design!=null?compiled:d.compile();t.put("design",CellPackNbt.design(d));t.putDouble("nominalV",p.nominalV());t.putDouble("nominalAh",p.ah());
         t.putDouble("massKg",p.massKg());t.putDouble("occupied",p.occupiedFraction());t.putDouble("busbarR",p.busbarR());t.putDouble("copperKg",p.copperKg());
         var m=CellPackMaterials.requirements(d);t.putIntArray("materials",new int[]{m.cells(),m.copperBundles(),m.insulationBundles(),m.supportBundles()});
         t.putInt("series",d.series());t.putInt("parallel",d.parallel());t.putInt("busbar",d.busbarMm2());
@@ -167,14 +168,17 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         if(state!=null){
             double soc=CellPackPhysics.minSOC(state),soh=CellPackPhysics.minSOH(state),ocv=0,r0=p.busbarR(),rc=0,chemical=0,cycles=0,damage=0,polarization=0;
             boolean failed=false;double remaining=Double.POSITIVE_INFINITY;
-            var groups=new ListTag();for(var g:state.groups()){
+            var groups=new ListTag();int groupIndex=0;for(var g:state.groups()){
                 var sample=CellPackNbt.group(g);
                 double groupOcv=p.group().voltage(g.soc()),groupR=p.group().resistance(g.soc(),g.celsius(),g.soh());
                 sample.putDouble("ocv",groupOcv);sample.putDouble("resistance",groupR);
                 sample.putDouble("capacity",p.group().ah*g.soh());
                 sample.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p.group(),g));
-                if(measured)sample.putDouble("terminalEstimate",groupOcv-g.polarization()-current*groupR);
-                groups.add(sample);ocv+=groupOcv;r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
+                if(measured&&lastMeasuredStep!=null){
+                    sample.putDouble("terminalV",CellPackPhysics.groupVoltage(lastMeasuredStep,groupIndex,current));
+                    sample.putDouble("current",CellPackPhysics.groupCurrent(lastMeasuredStep,groupIndex,current));
+                }
+                groupIndex++;groups.add(sample);ocv+=groupOcv;r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
                 rc+=BatteryPhysics.polarizationJ(p.group(),g);chemical+=BatteryPhysics.chemicalJ(p.group(),g);
                 cycles=Math.max(cycles,g.cycles());damage=Math.max(damage,g.damage());polarization+=g.polarization();
                 remaining=Math.min(remaining,p.group().ah*g.soh()*g.soc());failed|=g.failed();

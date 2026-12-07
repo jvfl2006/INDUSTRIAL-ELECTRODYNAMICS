@@ -142,6 +142,7 @@ final class CellPackScreen extends Screen {
             text(g,"Cycles "+n(c.getDouble("cycles")),164,156,FG);
             text(g,"OCV "+n(c.getDouble("ocv"))+" V",164,170,FG);
             text(g,"R "+n(c.getDouble("resistance")*1000)+" mOhm",164,184,FG);
+            if(c.contains("terminalV",99))text(g,n(c.getDouble("terminalV"))+" V / "+n(c.getDouble("current"))+" A",164,197,accent());
         }else text(g,"Unassembled / no stored energy",164,100,MUTED);
     }
     private void layoutView(GuiGraphics g){
