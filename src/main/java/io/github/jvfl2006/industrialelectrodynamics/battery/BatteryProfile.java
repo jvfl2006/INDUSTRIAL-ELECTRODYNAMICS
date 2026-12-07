@@ -29,15 +29,16 @@ public final class BatteryProfile {
             throw new IllegalArgumentException("Invalid sealed cell group");
         double count=(double)c.series*c.parallel;
         return new BatteryProfile(c,"Cell group: "+c.reference,c.nominalV/c.series,c.ah/c.parallel*parallel,
-            c.r0*c.parallel/c.series/parallel,c.r1*c.parallel/c.series/parallel,
+            c==BatteryChemistry.LI_ION?.025/parallel:c.r0*c.parallel/c.series/parallel,
+            c==BatteryChemistry.LI_ION?.012/parallel:c.r1*c.parallel/c.series/parallel,
             c.heatCapacity/count*parallel,cooling,c.massKg/count*parallel,c.cycleLife,Double.POSITIVE_INFINITY);
     }
     BatteryProfile withBusbar(double totalR,double limit,double copperKg){
         return new BatteryProfile(chemistry,reference,nominalV,ah,totalR,r1,heatCapacity+copperKg*385,cooling,massKg+copperKg,cycleLife,limit);
     }
-    public double voltage(double s){return chemistry.voltage(s)*voltageScale;}
-    public double integral(double s){return chemistry.integral(s)*voltageScale;}
-    public double maxSlope(){return chemistry.maxSlope()*voltageScale;}
+    public double voltage(double s){return constructedCell&&chemistry==BatteryChemistry.LI_ION?CellPackPerformance.lithiumVoltage(s):chemistry.voltage(s)*voltageScale;}
+    public double integral(double s){return constructedCell&&chemistry==BatteryChemistry.LI_ION?CellPackPerformance.lithiumIntegral(s):chemistry.integral(s)*voltageScale;}
+    public double maxSlope(){return constructedCell&&chemistry==BatteryChemistry.LI_ION?CellPackPerformance.lithiumMaxSlope():chemistry.maxSlope()*voltageScale;}
     public double resistance(double s,double t,double h){
         if(!constructedCell)return chemistry.resistance(s,t,h)*r0/chemistry.r0;
         return CellPackPerformance.resistance(chemistry,r0,s,t,h);

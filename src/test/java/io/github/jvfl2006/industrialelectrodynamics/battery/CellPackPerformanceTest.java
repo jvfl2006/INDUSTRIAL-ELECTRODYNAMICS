@@ -12,6 +12,14 @@ class CellPackPerformanceTest {
             var s=BatteryPhysics.fresh(.5);assertEquals(BatteryPhysics.chemicalJ(p,s),BatteryPhysics.chemicalJ(p,BatteryPhysics.restore(.5,1,0,-10,0,0,0,0,false)),0);
         }
     }
+    @Test void samsungApproximateCutoffCapacityAnchors(){
+        var p=BatteryProfile.cellGroup(BatteryChemistry.LI_ION,1,1);
+        double baseline=CellPackPerformance.accessibleFraction(p,.98,23,1,0);
+        assertEquals(.97,CellPackPerformance.accessibleFraction(p,4.9,23,1,0)/baseline,.035);
+        assertEquals(.95,CellPackPerformance.accessibleFraction(p,9.8,23,1,0)/baseline,.035);
+        assertEquals(.60,CellPackPerformance.accessibleFraction(p,4.9,-10,1,0)/baseline,.05);
+        assertEquals(3.6,BatteryProfile.reference(BatteryChemistry.LI_ION).nominalV/3,1e-12);
+    }
     @Test void lfpPulseAndLegacyReferenceStaySeparate(){
         assertEquals(560,BatteryProfile.cellGroup(BatteryChemistry.LFP,1,1).pulse,0);
         assertEquals(280,BatteryProfile.reference(BatteryChemistry.LFP).pulse,0);
