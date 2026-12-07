@@ -83,6 +83,9 @@ public final class CreativeCatalog {
                 family("Industrial terminals and junctions", "ied_terminal", "ied_junction"),
                 family("Winding connections", "three_phase_star_board", "three_phase_delta_board"),
                 family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase"),
+                family("MV rectifiers","mv_rectifier_3k3","mv_rectifier_6k6","mv_rectifier_13k8","mv_rectifier_34k5"),
+                family("MV inverters","mv_inverter_3k3","mv_inverter_6k6","mv_inverter_13k8","mv_inverter_34k5"),
+                family("Static frequency converters","frequency_converter_single","frequency_converter_three","mv_frequency_3k3","mv_frequency_6k6","mv_frequency_13k8","mv_frequency_34k5"),
                 family("Inverters", "inverter_single_phase", "inverter_three_phase")
             );
             case TOOLS -> List.of(

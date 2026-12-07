@@ -122,5 +122,6 @@ if (standaloneAudit) tasks.matching { it.name in ['runServer', 'runClient'] }.co
 apply from: 'gradle/atelier.gradle'
 
 apply from: 'gradle/industrial_cabinets.gradle'
+apply from: 'gradle/advanced_converters.gradle'
 
 apply from: 'gradle/large_equipment.gradle'

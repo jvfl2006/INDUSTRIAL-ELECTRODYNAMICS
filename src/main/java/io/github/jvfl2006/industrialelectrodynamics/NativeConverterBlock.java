@@ -39,6 +39,7 @@ final class NativeConverterBlock extends IedHorizontalDeviceBlock implements Ied
     }
     boolean complete(Level l,BlockPos base,BlockState s){
         if(s.getValue(CabinetAssembly.LARGE))return CabinetAssembly.complete(l,base,s);
+        if(kind.advanced())return false;
         var facing=s.getValue(HORIZONTAL_FACING);
         for(int i=1;i<kind.cells();i++){
             var q=cell(base,facing,kind.width,i);

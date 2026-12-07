@@ -22,7 +22,7 @@ final class NativeCabinetEntity extends IedDeviceBlockEntity{
         if(seed!=null){t.put(key(),seed.copy());return;}
         var b=getBlockState().getBlock();
         if(b instanceof NativePhaseBlock p)new EmbeddedPhaseModel(p.kind).writeState(t);
-        else if(b instanceof NativeConverterBlock c)new EmbeddedConverterModel(c.kind).writeState(t);
+        else if(b instanceof NativeConverterBlock c){if(c.kind.advanced())t.put("IEDConverter",new EmbeddedAdvancedConverter(c.kind,new CompoundTag()).snapshot().getCompound("IEDConverter"));else new EmbeddedConverterModel(c.kind).writeState(t);}
         else if(b instanceof NativeProtectionBlock r)new EmbeddedProtectionModel(r.kind).writeState(t);
         else throw new IllegalStateException("unknown cabinet");
     }

@@ -30,6 +30,17 @@ final class CabinetGeometry {
             .withShapeMapper(state->(state.getValue(CabinetAssembly.LARGE)?largeShape:legacyShape).get(state.getValue(HORIZONTAL_FACING))).build());
  }
     static void initialize(IedDeviceBlock block,ConverterKind kind){
+        if(kind.advanced()){
+            var t=new IedTerminalBox[kind.terminals()];var shape=Block.box(0,0,3,16,16,16);
+            for(int j=0;j<t.length;j++){
+                boolean input=j<kind.inputCount();int index=input?j:j-kind.inputCount(),count=input?kind.inputCount():kind.outputCount();
+                int x=count==4?2+4*index:count==3?3+5*index:5+6*index,y=input?11:4;
+                boolean dc=input?kind.mode==ConverterKind.Mode.INVERT:kind.mode==ConverterKind.Mode.RECTIFY;
+                String label=(input?"IN ":"OUT ")+(dc?index==0?"DC +":"DC -":index==3?"N":count==2?"AC "+(index+1):"AC "+(char)('A'+index));
+                t[j]=new IedTerminalBox(Component.literal(label),x-1.5,y-2,0,x+1.5,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[index]);
+            }
+            block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));return;
+        }
         var t=new IedTerminalBox[kind.terminals()];
         var shape=Block.box(0,0,3,16,16,16);
         int[] colors={0xbd6650,0xd7b958,0x6f96c3,0x999a8c};

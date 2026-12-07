@@ -1,0 +1,147 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import net.minecraft.nbt.CompoundTag;
+
+/** New family only. Rectifiers use actual six-pulse passive bridges. AC-AC uses
+ * the same physical diode bridge at its input, a finite-energy averaged link
+ * and an independently phased voltage port. No automatic earth reference.
+ * DC link is an energy-equivalent buffer, not a switched semiconductor model. */
+final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built {
+    private static final double EFF=.96,OPEN=1e9;
+    private final ConverterKind kind;
+    private boolean enabled,reverse,live;
+    private String fault="",status="OFF";
+    private double volts,hz=60,angle,stored,loss,inputJ,outputJ,unresolved,temperature=25,lastBus,busEnvelope,lastOutputW;
+    private double inV,inA,outV,outA,inputW,outputW,inputHz=Double.NaN,outputHz=Double.NaN,load;
+    private boolean measured;
+    private IElectricNode[] input,output;
+    private List<EmbeddedPowerDiodeWire> diodes=List.of();
+    private EmbeddedInverterPortWire[] ports;
+    private final SignalSampler inMeter=new SignalSampler(true),outMeter=new SignalSampler(true);
+    private double windowSeconds,windowInJ,windowOutJ;
+    EmbeddedAdvancedConverter(ConverterKind kind,CompoundTag root){
+        super(root);this.kind=kind;volts=Math.min(400,kind.acRating);
+        var t=root.getCompound("IEDConverter");
+        if(t.contains("schema",3)){
+            if(t.getInt("schema")!=1)throw new IllegalArgumentException("Unknown industrial converter state");
+            enabled=t.getBoolean("enabled");reverse=t.getBoolean("reverse");fault=t.getString("faultCode");
+            volts=number(t,"volts");hz=number(t,"hz");angle=number(t,"angle");stored=number(t,"storedJ");loss=number(t,"lossJ");inputJ=number(t,"inputJ");outputJ=number(t,"outputJ");unresolved=number(t,"unresolvedJ");temperature=number(t,"temperature");
+            if(volts<1||volts>kind.acRating||hz<1||hz>400||stored<0||stored>capacity()||loss<0||unresolved<0||temperature< -100)throw new IllegalArgumentException("Invalid industrial converter state");
+        }
+    }
+    double capacity(){return kind.mode==ConverterKind.Mode.RECTIFY?0:IndustrialConversion.capacity(kind.watts);}
+    private double resistance(){return Math.max(.002,kind.acRating*.005/kind.amps);}
+    private void trip(String reason){if(fault.isEmpty())fault=reason;enabled=false;live=false;status="FAULT";}
+    @Override void configurePanel(CompoundTag t){
+        if(t.getBoolean("reset")){if(temperature>65)throw new IllegalArgumentException("Cool converter first");fault="";enabled=false;return;}
+        double v=number(t,"volts"),f=number(t,"hz");
+        if(v<1||v>kind.acRating||f<1||f>400)throw new IllegalArgumentException("Outside converter rating");
+        volts=v;hz=f;reverse=t.getBoolean("reverse");enabled=t.getBoolean("enabled")&&fault.isEmpty();
+    }
+    @Override int requiredSubsteps(){return kind.mode!=ConverterKind.Mode.RECTIFY&&enabled?(int)Math.ceil(hz*1.00001):1;}
+    @Override void build(EmbeddedCircuitAccess b){
+        b.setTerminalCount(kind.terminals());input=new IElectricNode[kind.inputCount()];output=new IElectricNode[kind.outputCount()];
+        for(int j=0;j<input.length;j++)input[j]=b.terminalNode(j);
+        for(int j=0;j<output.length;j++)output[j]=b.terminalNode(input.length+j);
+        IElectricNode busP,busN;
+        if(kind.mode!=ConverterKind.Mode.INVERT){
+            busP=b.addInternalNode();busN=kind.mode==ConverterKind.Mode.RECTIFY?output[1]:b.addInternalNode();
+            // Aggregate series semiconductor stacks. Ratings are gameplay
+            // equivalent values rather than actual device switching ratings.
+            var diode=new PowerDiode(Math.max(.8,kind.dcRating/1800),resistance(),1e-8);
+            diodes=EmbeddedRectifierCircuit.bridge(diode,busP,busN,input);for(var d:diodes)b.addWire(d);
+        }else{busP=input[0];busN=input[1];}
+        if(kind.mode==ConverterKind.Mode.RECTIFY){
+            b.addWire(new Controller(busP,output[0],busP,busN,true));return;
+        }
+        ports=new EmbeddedInverterPortWire[kind.phases];for(int j=0;j<ports.length;j++){ports[j]=new EmbeddedInverterPortWire(output[j],output[output.length-1]);b.addWire(ports[j]);}
+        // Numerical reference, not a protective earth or certified insulation barrier.
+        b.connect(1e8f,busN,output[output.length-1]);
+        b.addWire(new Controller(busP,busN,busP,busN,false));
+    }
+    private double inputLineV(){return input[0].getVoltage()-input[1].getVoltage();}
+    private double outputLineV(){return output[0].getVoltage()-output[1].getVoltage();}
+    private double rectifierLoss(double dt){double sum=0;for(var d:diodes)sum+=Math.max(0,d.internalPower())*dt;return sum;}
+    private double peakLine(IElectricNode[] nodes,int count){double m=0;for(int j=0;j<count;j++)for(int k=j+1;k<count;k++)m=Math.max(m,Math.abs(nodes[j].getVoltage()-nodes[k].getVoltage()));return m;}
+    private void heat(double joules,double dt){
+        loss+=joules;double thermal=Math.max(8000,kind.watts*.06),cooling=thermal/180;
+        temperature=25+(temperature-25)*Math.exp(-dt/180)+joules/thermal;
+        if(!Double.isFinite(temperature)||temperature>=120)trip("OVERHEAT");
+    }
+    private final class Controller extends EmbeddedMonitoredResistance implements IOuterHook {
+        final IElectricNode positive,busP,busN;final boolean passive;double budget,reserved,dt;
+        Controller(IElectricNode a,IElectricNode b,IElectricNode bp,IElectricNode bn,boolean passive){super(OPEN,a,b);positive=a;busP=bp;busN=bn;this.passive=passive;}
+        @Override public void preSolve(){
+            dt=network.getDeltaTime();live=false;budget=stored;reserved=0;
+            if(!Double.isFinite(dt)||dt<=0)return;
+            if(passive){setResistance(enabled&&fault.isEmpty()?resistance():OPEN);status=enabled?"RECTIFYING":"OFF";return;}
+            if(enabled&&hz*dt>.05)trip("FREQUENCY / TIME STEP");
+            double targetPeak=IndustrialConversion.peak(volts,busEnvelope,kind.phases);
+            double max=enabled&&fault.isEmpty()?IndustrialConversion.outputLimit(budget,EFF,dt,targetPeak,kind.phases,kind.amps,kind.watts):0;
+            // Reserve strictly from the previous accepted link balance.
+            for(int j=0;j<ports.length;j++){
+                double target=targetPeak*Math.sin(angle+(reverse?1:-1)*j*2*Math.PI/3);
+                ports[j].configure(max>0?target:0,resistance(),max);
+                reserved+=Math.abs(target)*max*dt;
+            }
+            angle=Math.IEEEremainder(angle+2*Math.PI*hz*dt,2*Math.PI);
+            live=max>.001;status=!enabled?"OFF":live?"CONVERTING":"PRECHARGE";
+            double desire=Math.min(kind.watts,Math.max(0,lastOutputW/EFF+(capacity()*.65-stored)/.2));
+            double i=enabled&&fault.isEmpty()&&lastBus>1&&lastBus<=kind.dcRating?Math.min(kind.amps,desire/lastBus):0;
+            setResistance(i>.001?Math.max(resistance(),lastBus/i):OPEN);
+        }
+        @Override public void postUpperSolve(){
+            if(!Double.isFinite(dt)||dt<=0)return;
+            if(!isConverged()){
+                if(!passive){double next=ConverterEnergy.afterUnresolvedExport(budget,reserved,EFF);unresolved+=budget-next;stored=next;}
+                measured=false;live=false;inMeter.reset();outMeter.reset();windowSeconds=windowInJ=windowOutJ=0;status="SOLVER RECOVERY";return;
+            }
+            double bus=busP.getVoltage()-busN.getVoltage(),i=getNode1()==positive?current():-current();
+            double vi=inputLineV(),vo=outputLineV();
+            if(!Double.isFinite(bus)||!Double.isFinite(i)||!Double.isFinite(vi)||!Double.isFinite(vo)){trip("INVALID SAMPLE");return;}
+            lastBus=bus;busEnvelope=Math.max(Math.max(0,bus),busEnvelope*Math.exp(-dt/.12));
+            double diodeLoss=rectifierLoss(dt),resLoss=Math.max(0,internalPower())*dt;
+            double consumed,delivered,outputCurrent=i,inputCurrent=i;
+            if(passive){
+                delivered=vo*i*dt;consumed=delivered+diodeLoss+resLoss;
+                heat(diodeLoss+resLoss,dt);live=enabled&&fault.isEmpty();
+            }else{
+                consumed=resLoss+diodeLoss;double absorbed=0;delivered=0;outputCurrent=-ports[0].orientedCurrent();
+                for(var port:ports){double w=port.internalPower()*dt;delivered+=Math.max(0,-w);absorbed+=Math.max(0,w);}
+                // Actual drawn input is counted even when protection rejects it.
+                double accepted=enabled&&fault.isEmpty()&&bus>0&&bus<=kind.dcRating?resLoss:0;
+                var ledger=ConverterEnergy.step(budget,capacity(),accepted,delivered,EFF);
+                stored=ledger.storedJ();if(delivered>ledger.deliveredJ()+1e-5){trip("ENERGY DEFICIT");unresolved+=delivered-ledger.deliveredJ();}
+                heat(ledger.dissipatedJ()+diodeLoss+resLoss-accepted+absorbed,dt);
+                delivered-=absorbed;lastOutputW=Math.max(0,delivered/dt);
+            }
+            if(kind.mode!=ConverterKind.Mode.INVERT){
+                // Actual AC terminal current: sum all connected bridge wires
+                // with the terminal's passive sign convention.
+                inputCurrent=0;for(var d:diodes){if(d.getNode1()==input[0])inputCurrent+=d.current();else if(d.getNode2()==input[0])inputCurrent-=d.current();}
+                if(peakLine(input,input.length)>kind.acRating*Math.sqrt(2)*1.1)trip("AC INPUT OVERVOLTAGE");
+            }
+            if(Math.abs(bus)>kind.dcRating*1.05)trip("DC OVERVOLTAGE");
+            if(Math.abs(i)>kind.amps*Math.sqrt(2)*1.5)trip("OVERCURRENT");
+            if(passive&&Math.abs(vo*i)>kind.watts*1.5)trip("OVERPOWER");
+            if(!passive)for(var port:ports)if(Math.abs(port.current())>kind.amps*Math.sqrt(2)*1.05)trip("AC OVERCURRENT");
+            inputJ+=consumed;outputJ+=delivered;windowInJ+=consumed;windowOutJ+=delivered;windowSeconds+=dt;
+            var a=inMeter.add(vi,inputCurrent,dt);var z=outMeter.add(vo,outputCurrent,dt);
+            if(a!=null&&z!=null&&windowSeconds>0){inV=a.reading().rmsVolts();inA=a.reading().rmsAmps();outV=z.reading().rmsVolts();outA=z.reading().rmsAmps();inputHz=a.frequency();outputHz=z.frequency();inputW=windowInJ/windowSeconds;outputW=windowOutJ/windowSeconds;load=Math.min(1,Math.abs(outputW)/kind.watts);measured=true;windowSeconds=windowInJ=windowOutJ=0;}
+        }
+    }
+    @Override void endTick(long tick){}
+    @Override CompoundTag snapshot(){
+        var t=new CompoundTag();t.putInt("schema",1);t.putBoolean("formed",true);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("fault",!fault.isEmpty());t.putString("faultCode",fault);t.putDouble("volts",volts);t.putDouble("hz",hz);t.putDouble("angle",angle);t.putDouble("storedJ",stored);t.putDouble("lossJ",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolvedJ",unresolved);t.putDouble("temperature",temperature);t.putDouble("heat",Math.max(0,temperature-25));t.putDouble("load",load);
+        saved.put("IEDConverter",t);return saved.copy();
+    }
+    @Override CompoundTag apiPanel(){
+        var t=new CompoundTag();t.putString("kind","advanced_converter");t.putString("device",kind.id);t.putString("mode",kind.mode.name());t.putString("status",status);t.putString("faultCode",fault);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("live",live);t.putBoolean("measured",measured);t.putInt("phases",kind.phases);
+        t.putDouble("acRating",kind.acRating);t.putDouble("dcRating",kind.dcRating);t.putDouble("watts",kind.watts);t.putDouble("amps",kind.amps);t.putDouble("hz",hz);t.putDouble("volts",volts);t.putDouble("storedJ",stored);t.putDouble("capacityJ",capacity());t.putDouble("temperature",temperature);t.putDouble("lossJ",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolvedJ",unresolved);t.putDouble("bus",lastBus);
+        if(measured){t.putDouble("inV",inV);t.putDouble("inA",inA);t.putDouble("outV",outV);t.putDouble("outA",outA);t.putDouble("inputW",inputW);t.putDouble("outputW",outputW);if(Double.isFinite(inputHz))t.putDouble("inputHz",inputHz);if(Double.isFinite(outputHz))t.putDouble("outputHz",outputHz);}
+        return t;
+    }
+}

@@ -13,7 +13,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 final class IndustrialCabinetSection extends Block {
     static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
-    static final IntegerProperty CELL=IntegerProperty.create("cell",1,17);
+    static final IntegerProperty CELL=IntegerProperty.create("cell",1,71);
     final CabinetLayout layout;
     IndustrialCabinetSection(Properties p,CabinetLayout k){super(p);layout=k;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(CELL,1));}
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,CELL);}

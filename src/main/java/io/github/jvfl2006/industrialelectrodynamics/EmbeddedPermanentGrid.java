@@ -546,6 +546,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
                 boolean storm=!i.lightning.isEmpty();
                 int steps=storm?Math.max(128,multiTicks):multiTicks;
+                for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
                 if(!storm&&meters.isEmpty()&&watched.isEmpty()&&i.instruments.isEmpty())i.network.calculate(steps);
                 else{

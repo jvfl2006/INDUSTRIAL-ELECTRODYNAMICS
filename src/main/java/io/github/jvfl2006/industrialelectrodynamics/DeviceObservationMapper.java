@@ -115,6 +115,9 @@ final class DeviceObservationMapper {
                 v.copy(t,"volts:absorption_V","floatV:float_V","amps:limit_A","status:s/state","fault:s/fault","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J");
                 if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","target:target_V","limit:current_limit_A");
             }
+            case "advanced_converter" -> {
+                v.copy(t,"mode:s/mode","faultCode:s/fault","status:s/state","enabled:b/enabled","live:b/live","acRating:ac_rating_V","dcRating:dc_rating_V","watts:rating_W","amps:rating_A","hz:target_Hz","volts:target_V","inV:input_rms_V","inA:input_rms_A","inputW:input_W","outV:output_rms_V","outA:output_rms_A","outputW:output_W","inputHz:input_Hz","outputHz:output_Hz","storedJ:stored_J","capacityJ:capacity_J","temperature:temperature_C","lossJ:loss_J","inputJ:input_J","outputJ:output_J","unresolvedJ:unresolved_J");
+            }
             case "generator_ac" -> {
                 v.copy(t,"connection:s/connection","fault:s/fault","enabled:b/enabled","active:b/active","rpm:rpm","hz:nominal_Hz","poles:poles","field:field","reactionTorque:reaction_Nm","mechanicalJ:shaft_J","electricalJ:output_J","lossJ:loss_J","temperature:temperature_C","voltageLimit:voltage_limit_V","currentLimit:current_limit_A");
                 for(int j=0;j<3;j++)v.copy(t,"v"+j+":phase"+j+".rms_V","i"+j+":phase"+j+".rms_A","w"+j+":phase"+j+".active_W");

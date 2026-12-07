@@ -23,6 +23,7 @@ abstract class EmbeddedPersistentGridDevice {
     }
     abstract void unbind();
     void endTick(long tick){}
+    int requiredSubsteps(){return 1;}
     abstract CompoundTag snapshot();
     /** Optional live read-only projection. Never invoke the mutating checkpoint writer for API reads. */
     CompoundTag apiPanel(){return null;}
@@ -116,6 +117,7 @@ abstract class EmbeddedPersistentGridDevice {
             void build(EmbeddedCircuitAccess b){model.build(b,design,!modular);}
             CompoundTag snapshot(){var t=saved.getCompound("IEDTransformer");t.put("dynamics",model.state());return saved.copy();}
         };
+        if(type.startsWith("converter:")&&ConverterKind.valueOf(type.substring(10)).advanced())return new EmbeddedAdvancedConverter(ConverterKind.valueOf(type.substring(10)),state);
         if(type.startsWith("converter:"))return new Built(state){
             final EmbeddedConverterModel model=new EmbeddedConverterModel(ConverterKind.valueOf(type.substring(10)));{model.readState(saved);model.formed(true);}
             void configurePanel(CompoundTag t){model.configure(t);}

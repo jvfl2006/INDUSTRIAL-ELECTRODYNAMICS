@@ -28,6 +28,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;
     }
     double reactionTorque(){return reaction;}
+    @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
     @Override void configurePanel(CompoundTag n){
         if(n.getBoolean("reset")){if(temperature>70||Math.abs(rpm)>1)throw new IllegalArgumentException("Stop and cool armature before reset");fault="";enabled=false;return;}
         int next=n.getInt("poles");double v=number(n,"voltageLimit"),i=number(n,"currentLimit");

@@ -1,0 +1,156 @@
+[
+  {
+    "id": "mv_rectifier_3k3",
+    "w": 3,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 3,
+    "output": 2,
+    "volts": 3300
+  },
+  {
+    "id": "mv_inverter_3k3",
+    "w": 3,
+    "h": 3,
+    "d": 2,
+    "mode": "INVERT",
+    "phases": 3,
+    "input": 2,
+    "output": 4,
+    "volts": 3300
+  },
+  {
+    "id": "mv_frequency_3k3",
+    "w": 3,
+    "h": 3,
+    "d": 2,
+    "mode": "FREQUENCY",
+    "phases": 3,
+    "input": 3,
+    "output": 4,
+    "volts": 3300
+  },
+  {
+    "id": "mv_rectifier_6k6",
+    "w": 4,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 3,
+    "output": 2,
+    "volts": 6600
+  },
+  {
+    "id": "mv_inverter_6k6",
+    "w": 4,
+    "h": 3,
+    "d": 2,
+    "mode": "INVERT",
+    "phases": 3,
+    "input": 2,
+    "output": 4,
+    "volts": 6600
+  },
+  {
+    "id": "mv_frequency_6k6",
+    "w": 4,
+    "h": 3,
+    "d": 2,
+    "mode": "FREQUENCY",
+    "phases": 3,
+    "input": 3,
+    "output": 4,
+    "volts": 6600
+  },
+  {
+    "id": "mv_rectifier_13k8",
+    "w": 5,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 3,
+    "output": 2,
+    "volts": 13800
+  },
+  {
+    "id": "mv_inverter_13k8",
+    "w": 5,
+    "h": 3,
+    "d": 2,
+    "mode": "INVERT",
+    "phases": 3,
+    "input": 2,
+    "output": 4,
+    "volts": 13800
+  },
+  {
+    "id": "mv_frequency_13k8",
+    "w": 5,
+    "h": 3,
+    "d": 2,
+    "mode": "FREQUENCY",
+    "phases": 3,
+    "input": 3,
+    "output": 4,
+    "volts": 13800
+  },
+  {
+    "id": "mv_rectifier_34k5",
+    "w": 6,
+    "h": 4,
+    "d": 3,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 3,
+    "output": 2,
+    "volts": 34500
+  },
+  {
+    "id": "mv_inverter_34k5",
+    "w": 6,
+    "h": 4,
+    "d": 3,
+    "mode": "INVERT",
+    "phases": 3,
+    "input": 2,
+    "output": 4,
+    "volts": 34500
+  },
+  {
+    "id": "mv_frequency_34k5",
+    "w": 6,
+    "h": 4,
+    "d": 3,
+    "mode": "FREQUENCY",
+    "phases": 3,
+    "input": 3,
+    "output": 4,
+    "volts": 34500
+  },
+  {
+    "id": "frequency_converter_single",
+    "w": 1,
+    "h": 2,
+    "d": 1,
+    "mode": "FREQUENCY",
+    "phases": 1,
+    "input": 2,
+    "output": 2,
+    "volts": 1000
+  },
+  {
+    "id": "frequency_converter_three",
+    "w": 2,
+    "h": 2,
+    "d": 1,
+    "mode": "FREQUENCY",
+    "phases": 3,
+    "input": 3,
+    "output": 4,
+    "volts": 1000
+  }
+]

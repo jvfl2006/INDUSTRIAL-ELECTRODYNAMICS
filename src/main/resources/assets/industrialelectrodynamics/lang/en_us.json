@@ -520,5 +520,19 @@
   "block.industrialelectrodynamics.cell_charger_industrial": "Industrial multichemistry charger",
   "block.industrialelectrodynamics.generator_ac_pickup_single": "Single-phase AC Pickup",
   "block.industrialelectrodynamics.generator_ac_pickup_star": "Three-phase Star AC Pickup",
-  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Three-phase Delta AC Pickup"
+  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Three-phase Delta AC Pickup",
+  "block.industrialelectrodynamics.mv_rectifier_3k3": "MV Rectifier 3.3 kV",
+  "block.industrialelectrodynamics.mv_inverter_3k3": "MV Inverter 3.3 kV",
+  "block.industrialelectrodynamics.mv_frequency_3k3": "MV Static Frequency Converter 3.3 kV",
+  "block.industrialelectrodynamics.mv_rectifier_6k6": "MV Rectifier 6.6 kV",
+  "block.industrialelectrodynamics.mv_inverter_6k6": "MV Inverter 6.6 kV",
+  "block.industrialelectrodynamics.mv_frequency_6k6": "MV Static Frequency Converter 6.6 kV",
+  "block.industrialelectrodynamics.mv_rectifier_13k8": "MV Rectifier 13.8 kV",
+  "block.industrialelectrodynamics.mv_inverter_13k8": "MV Inverter 13.8 kV",
+  "block.industrialelectrodynamics.mv_frequency_13k8": "MV Static Frequency Converter 13.8 kV",
+  "block.industrialelectrodynamics.mv_rectifier_34k5": "MV Rectifier 34.5 kV",
+  "block.industrialelectrodynamics.mv_inverter_34k5": "MV Inverter 34.5 kV",
+  "block.industrialelectrodynamics.mv_frequency_34k5": "MV Static Frequency Converter 34.5 kV",
+  "block.industrialelectrodynamics.frequency_converter_single": "Single-phase Static Frequency Converter",
+  "block.industrialelectrodynamics.frequency_converter_three": "Three-phase Static Frequency Converter"
 }

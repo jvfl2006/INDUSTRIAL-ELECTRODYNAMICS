@@ -425,5 +425,19 @@
   "block.industrialelectrodynamics.cell_charger_industrial": "Carregador multiquímica industrial",
   "block.industrialelectrodynamics.generator_ac_pickup_single": "Coletor CA monofásico",
   "block.industrialelectrodynamics.generator_ac_pickup_star": "Coletor CA trifásico estrela",
-  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Coletor CA trifásico triângulo"
+  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Coletor CA trifásico triângulo",
+  "block.industrialelectrodynamics.mv_rectifier_3k3": "Retificador MT 3.3 kV",
+  "block.industrialelectrodynamics.mv_inverter_3k3": "Inversor MT 3.3 kV",
+  "block.industrialelectrodynamics.mv_frequency_3k3": "Conversor estático MT 3.3 kV",
+  "block.industrialelectrodynamics.mv_rectifier_6k6": "Retificador MT 6.6 kV",
+  "block.industrialelectrodynamics.mv_inverter_6k6": "Inversor MT 6.6 kV",
+  "block.industrialelectrodynamics.mv_frequency_6k6": "Conversor estático MT 6.6 kV",
+  "block.industrialelectrodynamics.mv_rectifier_13k8": "Retificador MT 13.8 kV",
+  "block.industrialelectrodynamics.mv_inverter_13k8": "Inversor MT 13.8 kV",
+  "block.industrialelectrodynamics.mv_frequency_13k8": "Conversor estático MT 13.8 kV",
+  "block.industrialelectrodynamics.mv_rectifier_34k5": "Retificador MT 34.5 kV",
+  "block.industrialelectrodynamics.mv_inverter_34k5": "Inversor MT 34.5 kV",
+  "block.industrialelectrodynamics.mv_frequency_34k5": "Conversor estático MT 34.5 kV",
+  "block.industrialelectrodynamics.frequency_converter_single": "Conversor estático monofásico",
+  "block.industrialelectrodynamics.frequency_converter_three": "Conversor estático trifásico"
 }
