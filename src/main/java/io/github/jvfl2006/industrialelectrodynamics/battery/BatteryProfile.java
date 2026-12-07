@@ -23,6 +23,15 @@ public final class BatteryProfile {
     static BatteryProfile lead(double v,double ah,double r0,double r1,double thermal,double cooling,double mass,double cycles){
         return new BatteryProfile(BatteryChemistry.LEAD_AGM,"Constructed lead-acid",v,ah,r0,r1,thermal,cooling,mass,cycles,Double.POSITIVE_INFINITY);
     }
+    /** Uniform group of manufactured cells in parallel, independent from flooded-plate geometry. */
+    public static BatteryProfile cellGroup(BatteryChemistry c,int parallel,double cooling) {
+        if(c==BatteryChemistry.LEAD_AGM||parallel<1||parallel>128||!Double.isFinite(cooling)||cooling<=0)
+            throw new IllegalArgumentException("Invalid sealed cell group");
+        double count=(double)c.series*c.parallel;
+        return new BatteryProfile(c,c.reference,c.nominalV/c.series,c.ah/c.parallel*parallel,
+            c.r0*c.parallel/c.series/parallel,c.r1*c.parallel/c.series/parallel,
+            c.heatCapacity/count*parallel,cooling,c.massKg/count*parallel,c.cycleLife,Double.POSITIVE_INFINITY);
+    }
     BatteryProfile withBusbar(double totalR,double limit,double copperKg){
         return new BatteryProfile(chemistry,reference,nominalV,ah,totalR,r1,heatCapacity+copperKg*385,cooling,massKg+copperKg,cycleLife,limit);
     }
