@@ -29,3 +29,6 @@ All OCV tables, effective DC impedance, thermal parameters, charge envelopes, cy
 - [ ] Climate sampled into persistent thermal state; no chunk-force-loading regressions.
 - [ ] Lightning and protection system is a separate unfinished feature; no release claim.
 - [ ] Full automated regression suite and Forge/in-game acceptance; no build before implementation complete.
+
+## Second WIP commit
+Added strict group-state NBT, materials calculations, an unregistered native floating MNA adapter, and tests for round-trip and material authorization. The adapter is not yet connected to block registration, inventory or UI. Do not confuse the isolated model with a playable battery. No tests or build executed.

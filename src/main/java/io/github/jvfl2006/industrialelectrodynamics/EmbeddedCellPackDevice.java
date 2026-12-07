@@ -1,0 +1,125 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.battery.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+
+/** Persistent native solver adapter. Intended for new manufactured-cell block family;
+ * no independent ticking block entity and no automatic ground reference. */
+final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
+    private final BatteryChemistry chemistry;
+    private final LeadAcidDesign.Case box;
+    private CellPackDesign design,draft;
+    private CellPackDesign.Compiled compiled;
+    private CellPackPhysics.State state;
+    private Port wire;
+    private boolean numericalFault,measured;
+    private double solved,voltage,current,dt,ambient=25;
+    private String fault="";
+    EmbeddedCellPackDevice(BatteryChemistry chemistry,LeadAcidDesign.Case box,CompoundTag payload){
+        super(payload);this.chemistry=chemistry;this.box=box;
+        var t=payload.getCompound("IEDCellPack");
+        ambient=t.contains("ambient",99)?CellPackNbt.number(t,"ambient"):25;
+        numericalFault=t.getBoolean("numericalFault");fault=t.getString("fault");
+        if(t.contains("draft",10)){draft=validated(CellPackNbt.design(t.getCompound("draft")));}
+        if(t.contains("design",10)){
+            design=validated(CellPackNbt.design(t.getCompound("design")));compiled=design.compile();
+            state=CellPackNbt.state(t.getCompound("state"),design);
+        }else if(t.contains("state"))throw new IllegalArgumentException("Cell state without design");
+        if(t.contains("solved",99))solved=Math.max(0,Math.min(.05,CellPackNbt.number(t,"solved")));
+    }
+    private CellPackDesign validated(CellPackDesign d){
+        if(d.chemistry()!=chemistry||d.enclosure()!=box)throw new IllegalArgumentException("Cell pack chemistry or enclosure mismatch");
+        d.compile();return d;
+    }
+    synchronized void setAmbient(double value){
+        if(!Double.isFinite(value)||value< -100||value>100)throw new IllegalArgumentException("Invalid ambient temperature");ambient=value;
+    }
+    synchronized void setDesign(CellPackDesign d,boolean saveDraft,boolean materialsPaid){
+        if(design!=null)throw new IllegalArgumentException("Assembly locked");
+        if(wire!=null&&wire.pending!=null)throw new IllegalArgumentException("Electrical solve in progress");
+        d=validated(d);
+        if(saveDraft){draft=d;return;}
+        if(!materialsPaid)throw new IllegalArgumentException("Assembly material payment required");
+        var next=d.compile();var initial=CellPackPhysics.fresh(d,0);
+        design=d;compiled=next;state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
+    }
+    @Override synchronized void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){
+        if(wire!=null)throw new IllegalStateException("Duplicate cell pack port");wire=new Port(a,b);n.addWire(wire);
+    }
+    @Override synchronized void unbind(){if(wire!=null){wire.remove();wire=null;}}
+    private final class Port extends AbstractElectricWire implements ITimeAwareWire,IOuterHook,IStaticResidual {
+        private CellPackPhysics.Step pending;
+        private double g=1/BatteryPhysics.OPEN_R,history;
+        private int orientation=1;
+        Port(IElectricNode a,IElectricNode b){super(a,b);}
+        @Override public boolean isSource(){return true;}
+        @Override public double conductance(){return g;}
+        private boolean active(){return network!=null&&(node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))&&(node2==null||(!network.isLeaf(node2)&&node2.getIndex()>=0));}
+        private int polarity(){return orientation*(design!=null&&design.reversed()?-1:1);}
+        @Override public void preSolve(){
+            synchronized(EmbeddedCellPackDevice.this){
+                double elapsed=getDeltaTime(),old=g;pending=null;history=0;g=1/BatteryPhysics.OPEN_R;
+                if(state!=null&&Double.isFinite(elapsed)&&elapsed>0){
+                    pending=CellPackPhysics.prepare(compiled,state,elapsed,numericalFault);g=1/pending.resistance();
+                    history=-polarity()*g*pending.emf();
+                }
+                if(network!=null&&g!=old)network.updateConductance(this,g-old);
+            }
+        }
+        @Override public void addStaticResidual(IResidualAdder rhs){
+            if(node1!=null&&node1.getIndex()>=0)rhs.add(node1.getIndex(),-history);
+            if(node2!=null&&node2.getIndex()>=0)rhs.add(node2.getIndex(),history);
+        }
+        @Override public double current(){return active()?super.current()+history:0;}
+        @Override public void postUpperSolve(){
+            synchronized(EmbeddedCellPackDevice.this){
+                var step=pending;pending=null;if(step==null||!active()||!isConverged())return;
+                double v=polarity()*potentialDifference(),i=-polarity()*current();
+                try{state=CellPackPhysics.advance(compiled,step,v,i,ambient);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();}
+                catch(IllegalArgumentException ex){numericalFault=true;fault="NUMERICAL FAULT";measured=false;}
+            }
+        }
+        @Override public void flipNodes(){super.flipNodes();orientation=-orientation;history=-history;}
+    }
+    @Override synchronized void endTick(long tick){
+        if(state==null||wire!=null&&wire.pending!=null)return;
+        if(solved<=0)measured=false;double elapsed=Math.max(0,.05-solved);
+        if(elapsed>0){var step=CellPackPhysics.prepare(compiled,state,elapsed,numericalFault);state=CellPackPhysics.advance(compiled,step,step.terminalV(0),0,ambient);}
+        solved=0;
+    }
+    @Override synchronized CompoundTag snapshot(){
+        var t=new CompoundTag();t.putInt("schema",CellPackNbt.SCHEMA);t.putDouble("ambient",ambient);t.putDouble("solved",solved);
+        t.putBoolean("numericalFault",numericalFault);t.putString("fault",fault);
+        if(draft!=null)t.put("draft",CellPackNbt.design(draft));if(design!=null){t.put("design",CellPackNbt.design(design));t.put("state",CellPackNbt.state(state));}
+        saved.put("IEDCellPack",t);return saved.copy();
+    }
+    @Override synchronized CompoundTag livePanel(boolean wired){
+        var t=new CompoundTag();t.putString("kind","cell_pack");t.putString("chemistry",chemistry.name());t.putString("case",box.name());
+        t.putString("reference",chemistry.reference);t.putBoolean("configured",design!=null);t.putBoolean("wired",wired);t.putString("fault",fault);
+        var d=design!=null?design:draft!=null?draft:CellPackDesign.auto(chemistry,box,4,1,5,50,false);
+        var p=d.compile();t.put("design",CellPackNbt.design(d));t.putDouble("nominalV",p.nominalV());t.putDouble("nominalAh",p.ah());
+        t.putDouble("massKg",p.massKg());t.putDouble("occupied",p.occupiedFraction());t.putDouble("busbarR",p.busbarR());t.putDouble("copperKg",p.copperKg());
+        var m=CellPackMaterials.requirements(d);t.putIntArray("materials",new int[]{m.cells(),m.copperBundles(),m.insulationBundles(),m.supportBundles()});
+        t.putDouble("chargeV",p.group().chargeV*d.series());t.putDouble("cutV",p.group().cutV*d.series());t.putDouble("maxCharge",p.chargeA());t.putDouble("continuous",p.continuousA());
+        t.putDouble("ambient",ambient);t.putBoolean("measured",measured);t.putBoolean("isolated",numericalFault);
+        if(state!=null){
+            double soc=CellPackPhysics.minSOC(state),soh=CellPackPhysics.minSOH(state),ocv=0,r0=p.busbarR(),rc=0,chemical=0,cycles=0,damage=0,polarization=0;
+            boolean failed=false;double remaining=Double.POSITIVE_INFINITY;
+            var groups=new ListTag();for(var g:state.groups()){
+                groups.add(CellPackNbt.group(g));ocv+=p.group().voltage(g.soc());r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
+                rc+=BatteryPhysics.polarizationJ(p.group(),g);chemical+=BatteryPhysics.chemicalJ(p.group(),g);
+                cycles=Math.max(cycles,g.cycles());damage=Math.max(damage,g.damage());polarization+=g.polarization();
+                remaining=Math.min(remaining,p.group().ah*g.soh()*g.soc());failed|=g.failed();
+            }
+            t.put("groups",groups);t.putDouble("soc",soc);t.putDouble("maxSOC",CellPackPhysics.maxSOC(state));t.putDouble("soh",soh);
+            t.putDouble("capacity",p.ah()*soh);t.putDouble("remainingAh",remaining);t.putDouble("ocv",ocv);t.putDouble("resistance",r0);
+            t.putDouble("polarization",polarization);t.putDouble("chemicalJ",chemical);t.putDouble("rcJ",rc);t.putDouble("heatJ",CellPackPhysics.heatJ(state));
+            t.putDouble("terminalJ",state.terminalJ());t.putDouble("temperature",CellPackPhysics.maxTemperature(state));t.putDouble("cycles",cycles);t.putDouble("damage",damage);t.putBoolean("failed",failed);
+            if(measured){t.putDouble("voltage",voltage);t.putDouble("current",current);t.putDouble("power",voltage*current);t.putDouble("dt",dt);}
+            t.putString("state",failed?"FAILED":numericalFault?"NUM FAULT":!measured||Math.abs(current)<.001?"IDLE":current>0?"DISCHARGE":"CHARGE");
+        }else t.putString("state",draft!=null?"DRAFT":"EMPTY");
+        return t;
+    }
+}
