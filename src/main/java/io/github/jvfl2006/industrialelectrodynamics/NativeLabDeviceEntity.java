@@ -16,13 +16,14 @@ final class NativeLabDeviceEntity extends IedDeviceBlockEntity{
     private UUID token;private CompoundTag seed;private int visualTicks;
     NativeLabDeviceEntity(BlockPos p,BlockState s){super(LabRegistry.DEVICE_ENTITY.get(),p,s);}
     LabKind kind(){return ((NativeLabDeviceBlock)getBlockState().getBlock()).kind;}
-    private String key(){return kind().battery()?"IEDBattery":"IEDDevice";}
+    private String key(){return kind().cellBattery()?"IEDCellPack":kind().battery()?"IEDBattery":"IEDDevice";}
     @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){return kind().name();}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     private CompoundTag initial(){
         var n=new CompoundTag();var k=kind();
-        if(k.battery()){
+        if(k.cellBattery()){n.putInt("schema",CellPackNbt.SCHEMA);n.putDouble("ambient",25);n.putIntArray("stock",new int[4]);}
+        else if(k.battery()){
             var s=k.leadBattery()?BatteryPhysics.restore(0,1,0,25,0,1,0,0,true):BatteryPhysics.fresh(.5);
             n.putInt("schema",1);n.putDouble("solvedSeconds",0);n.putString("chemistry","LEAD_AGM");
             n.putDouble("soc",s.soc());n.putDouble("soh",s.soh());n.putDouble("polarization",s.polarization());n.putDouble("temperature",s.celsius());n.putDouble("cycles",s.cycles());n.putDouble("damage",s.damage());n.putDouble("heatJ",s.heatJ());n.putDouble("terminalJ",s.terminalJ());n.putBoolean("failed",s.failed());n.putBoolean("isolated",k.leadBattery());n.putString("fault","");
@@ -46,7 +47,7 @@ final class NativeLabDeviceEntity extends IedDeviceBlockEntity{
             double temp=n.getDouble("temperature");var next=s.setValue(ResistorVisualProperties.HOT,temp>=525).setValue(ResistorVisualProperties.FAILED,n.getBoolean("failed"));
             if(next!=s){server.setBlock(worldPosition,next,3);setChanged();}
             if(visualTicks%10==0&&temp>k.resistor.failureC()*.8){var layout=LargeEquipmentAssembly.layout(s);var c=layout==null?worldPosition.getCenter():layout.world(worldPosition,LargeEquipmentAssembly.facing(s),new Vec3(layout.width*8,layout.height*16-2,layout.depth*8));server.sendParticles(ParticleTypes.SMOKE,c.x,c.y,c.z,3,.15,.15,.15,.015);}
-        }else if(k.leadBattery()){
+        }else if(k.constructedBattery()){
             var design=n.contains("design",10)?n.getCompound("design"):n.getCompound("draft");boolean sealed=n.contains("design",10)||n.getBoolean("invalidLeadSave"),reversed=design.getBoolean("reversed");
             var next=s.setValue(BatteryVisualProperties.SEALED,sealed).setValue(BatteryVisualProperties.REVERSED,reversed);if(next!=s)server.setBlock(worldPosition,next,2);
             var layout=LargeEquipmentAssembly.layout(next);if(layout!=null){var facing=LargeEquipmentAssembly.facing(next);for(int i=1;i<layout.cells();i++){var p=layout.cell(worldPosition,facing,i);if(!server.hasChunkAt(p))continue;var part=server.getBlockState(p);if(!LargeEquipmentAssembly.owns(part,layout,facing,i)||!part.hasProperty(BatteryVisualProperties.SEALED))continue;var v=part.setValue(BatteryVisualProperties.SEALED,sealed).setValue(BatteryVisualProperties.REVERSED,reversed);if(v!=part)server.setBlock(p,v,2);}}

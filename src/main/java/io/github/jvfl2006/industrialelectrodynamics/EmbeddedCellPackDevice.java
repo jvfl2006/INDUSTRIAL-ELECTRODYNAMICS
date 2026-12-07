@@ -17,11 +17,12 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
     private boolean numericalFault,measured;
     private double solved,voltage,current,dt,ambient=25;
     private String fault="";
+    private int[] stock=new int[4];
     EmbeddedCellPackDevice(BatteryChemistry chemistry,LeadAcidDesign.Case box,CompoundTag payload){
         super(payload);this.chemistry=chemistry;this.box=box;
         var t=payload.getCompound("IEDCellPack");
         ambient=t.contains("ambient",99)?CellPackNbt.number(t,"ambient"):25;
-        numericalFault=t.getBoolean("numericalFault");fault=t.getString("fault");
+        numericalFault=t.getBoolean("numericalFault");fault=t.getString("fault");if(t.contains("stock",11))stock=checkedStock(t.getIntArray("stock"));
         if(t.contains("draft",10)){draft=validated(CellPackNbt.design(t.getCompound("draft")));}
         if(t.contains("design",10)){
             design=validated(CellPackNbt.design(t.getCompound("design")));compiled=design.compile();
@@ -44,6 +45,30 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         if(!materialsPaid)throw new IllegalArgumentException("Assembly material payment required");
         var next=d.compile();var initial=CellPackPhysics.fresh(d,0);
         design=d;compiled=next;state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
+    }
+    private static int[] checkedStock(int[] a){
+        if(a.length!=4)throw new IllegalArgumentException("Invalid cell material inventory");int[] copy=a.clone();
+        for(int n:copy)if(n<0||n>1_000_000)throw new IllegalArgumentException("Invalid material stock");return copy;
+    }
+    synchronized void stock(int[] a,boolean depositing){if(depositing&&design!=null)throw new IllegalArgumentException("Pack assembled");stock=checkedStock(a);}
+    synchronized void configure(CompoundTag t,boolean creative,boolean operator,boolean wired){
+        if(wire!=null&&wire.pending!=null)throw new IllegalArgumentException("Electrical solve in progress");
+        if(t.getBoolean("resetNumericalFault")){
+            if(!operator||wired||state==null||!numericalFault||java.util.Arrays.stream(state.groups()).anyMatch(BatteryPhysics.State::failed))throw new IllegalArgumentException("Disconnected recoverable pack and creative operator required");
+            numericalFault=false;fault="";measured=false;return;
+        }
+        if(t.contains("creativeSoc",99)){
+            if(!operator||wired||state==null||numericalFault||java.util.Arrays.stream(state.groups()).anyMatch(BatteryPhysics.State::failed))throw new IllegalArgumentException("Disconnected healthy pack and creative operator required");
+            double soc=CellPackNbt.number(t,"creativeSoc");if(soc<0||soc>1)throw new IllegalArgumentException("SOC 0..100%");
+            var groups=state.groups();for(int i=0;i<groups.length;i++){var g=groups[i];groups[i]=BatteryPhysics.restore(soc,g.soh(),0,g.celsius(),g.cycles(),g.damage(),g.heatJ(),g.terminalJ(),false);}
+            state=new CellPackPhysics.State(groups,state.busbarHeatJ(),state.terminalJ());measured=false;return;
+        }
+        var d=validated(CellPackNbt.design(t));
+        if(t.getBoolean("saveDraft")){setDesign(d,true,false);return;}
+        var materials=CellPackMaterials.requirements(d);
+        var old=new CellPackMaterials(stock[0],stock[1],stock[2],stock[3]);
+        var next=creative?old:old.consume(materials);
+        setDesign(d,false,true);stock=new int[]{next.cells(),next.copperBundles(),next.insulationBundles(),next.supportBundles()};
     }
     @Override synchronized void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){
         if(wire!=null)throw new IllegalStateException("Duplicate cell pack port");wire=new Port(a,b);n.addWire(wire);
@@ -91,13 +116,13 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
     }
     @Override synchronized CompoundTag snapshot(){
         var t=new CompoundTag();t.putInt("schema",CellPackNbt.SCHEMA);t.putDouble("ambient",ambient);t.putDouble("solved",solved);
-        t.putBoolean("numericalFault",numericalFault);t.putString("fault",fault);
+        t.putBoolean("numericalFault",numericalFault);t.putString("fault",fault);t.putIntArray("stock",stock);
         if(draft!=null)t.put("draft",CellPackNbt.design(draft));if(design!=null){t.put("design",CellPackNbt.design(design));t.put("state",CellPackNbt.state(state));}
         saved.put("IEDCellPack",t);return saved.copy();
     }
     @Override synchronized CompoundTag livePanel(boolean wired){
         var t=new CompoundTag();t.putString("kind","cell_pack");t.putString("chemistry",chemistry.name());t.putString("case",box.name());
-        t.putString("reference",chemistry.reference);t.putBoolean("configured",design!=null);t.putBoolean("wired",wired);t.putString("fault",fault);
+        t.putIntArray("stock",stock);t.putString("reference",chemistry.reference);t.putBoolean("configured",design!=null);t.putBoolean("wired",wired);t.putString("fault",fault);
         var d=design!=null?design:draft!=null?draft:CellPackDesign.auto(chemistry,box,4,1,5,50,false);
         var p=d.compile();t.put("design",CellPackNbt.design(d));t.putDouble("nominalV",p.nominalV());t.putDouble("nominalAh",p.ah());
         t.putDouble("massKg",p.massKg());t.putDouble("occupied",p.occupiedFraction());t.putDouble("busbarR",p.busbarR());t.putDouble("copperKg",p.copperKg());

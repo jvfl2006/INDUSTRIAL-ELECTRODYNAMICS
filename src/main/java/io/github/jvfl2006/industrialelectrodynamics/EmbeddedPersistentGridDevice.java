@@ -128,6 +128,7 @@ abstract class EmbeddedPersistentGridDevice {
         LabKind kind=LabKind.valueOf(type);
         if(kind.resistive())return new Resistor(kind,state);
         if(kind.passive())return new Reactive(kind,state);
+        if(kind.cellBattery())return new EmbeddedCellPackDevice(kind.cellChemistry(),kind.cellEnclosure(),state);
         if(kind.battery())return new Battery(kind,state);
         if(kind.meter())return new Built(state){
             final FixedMeterModel meter=new FixedMeterModel(kind,saved);

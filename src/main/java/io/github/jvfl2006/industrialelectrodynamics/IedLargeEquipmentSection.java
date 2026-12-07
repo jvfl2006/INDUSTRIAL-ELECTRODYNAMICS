@@ -26,7 +26,7 @@ class IedLargeEquipmentSection extends Block implements IedTerminalProvider {
  private static final class BatteryMedium extends Medium {BatteryMedium(Properties p,LargeEquipmentLayout k){super(p,k);} @Override boolean hasBatteryVisual(){return true;}}
  boolean hasBatteryVisual(){return false;}
  private static IedLargeEquipmentSection createNative(Properties p,LargeEquipmentLayout k){
-  if(k.id.startsWith("lead_battery_"))return k.cells()<=16?new BatterySmall(p,k):new BatteryMedium(p,k);
+  if(k.id.startsWith("lead_battery_")||k.id.startsWith("cell_battery_"))return k.cells()<=16?new BatterySmall(p,k):new BatteryMedium(p,k);
   return k.cells()<=16?new Small(p,k):k.cells()<=64?new Medium(p,k):k.cells()<=112?new Legacy(p,k):new IedLargeEquipmentSection(p,k);
  }
  private static java.util.function.BiFunction<Properties,LargeEquipmentLayout,IedLargeEquipmentSection> legacyFactory;

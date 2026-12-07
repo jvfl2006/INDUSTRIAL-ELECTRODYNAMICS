@@ -718,11 +718,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     static boolean batteryType(String type){try{return LabKind.valueOf(type).battery();}catch(IllegalArgumentException ex){return false;}}
     void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){
-        editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Battery b))throw new IllegalArgumentException("not a battery");
-        b.configureBattery(config.copy(),creative,operator,!incidentCables(id).isEmpty());invalidateSamples(id);
+        editable();var m=model(id);
+        if(m instanceof EmbeddedCellPackDevice cell)cell.configure(config.copy(),creative,operator,!incidentCables(id).isEmpty());
+        else if(m instanceof EmbeddedPersistentGridDevice.Battery b)b.configureBattery(config.copy(),creative,operator,!incidentCables(id).isEmpty());
+        else throw new IllegalArgumentException("not a battery");invalidateSamples(id);
     }
     void batteryStock(UUID id,int[] stock,boolean depositing){
-        editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Battery b))throw new IllegalArgumentException("not a battery");b.stock(stock,depositing);
+        editable();var m=model(id);
+        if(m instanceof EmbeddedCellPackDevice cell)cell.stock(stock,depositing);
+        else if(m instanceof EmbeddedPersistentGridDevice.Battery b)b.stock(stock,depositing);
+        else throw new IllegalArgumentException("not a battery");
     }
     static boolean supportsFamilyPanel(String type){
         return type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");

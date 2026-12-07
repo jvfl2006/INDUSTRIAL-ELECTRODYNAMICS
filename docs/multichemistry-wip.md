@@ -32,3 +32,6 @@ All OCV tables, effective DC impedance, thermal parameters, charge envelopes, cy
 
 ## Second WIP commit
 Added strict group-state NBT, materials calculations, an unregistered native floating MNA adapter, and tests for round-trip and material authorization. The adapter is not yet connected to block registration, inventory or UI. Do not confuse the isolated model with a playable battery. No tests or build executed.
+
+## Third WIP commit
+Added 42 new enclosure registrations (seven chemistry families, six sizes), a first native studio with five views, material item/catalog wiring and per-chemistry exterior model variants through existing geometry generation. New cells are manufactured gameplay components, not editable flooded electrodes. Material item icons are placeholders. The 3D appearance, screen usability, break/place projection, material transaction and all native integration remain uncompiled and unvalidated. Charger and BMS actuation, chemistry calibration, thermal coupling and lightning remain release gates.

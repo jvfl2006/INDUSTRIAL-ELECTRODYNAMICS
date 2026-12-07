@@ -340,14 +340,17 @@ public final class NativeAuthorityRuntime {
         return command(level,view,EmbeddedPermanentGrid::batteryType,(data,id)->{
             if(config.getBoolean("deposit")||config.getBoolean("withdraw")){
                 if(config.getBoolean("deposit")&&config.getBoolean("withdraw"))throw new IllegalArgumentException("Conflicting inventory commands");
-                var panel=data.grid().livePanel(id);if(!panel.getString("kind").equals("lead_battery"))throw new IllegalArgumentException("not a lead battery");
+                var panel=data.grid().livePanel(id);boolean cell=panel.getString("kind").equals("cell_pack");
+                if(!cell&&!panel.getString("kind").equals("lead_battery"))throw new IllegalArgumentException("not a constructed battery");
                 boolean depositing=config.getBoolean("deposit");
                 if(depositing&&(panel.getBoolean("configured")||panel.getBoolean("invalidLeadSave")))throw new IllegalArgumentException("Case already assembled or damaged");
                 var stock=panel.getIntArray("stock");var inv=actor.getInventory();
                 var before=inv.items.stream().map(net.minecraft.world.item.ItemStack::copy).toList();
                 try{
-                    for(var material:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()){
-                        int index=material.ordinal();var item=LabRegistry.LEAD_MATERIALS.get(material).get();
+                    var items=cell?LabRegistry.cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.valueOf(panel.getString("chemistry"))):
+                        java.util.Arrays.stream(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()).map(m->LabRegistry.LEAD_MATERIALS.get(m).get()).toArray(net.minecraft.world.item.Item[]::new);
+                    for(int index=0;index<items.length;index++){
+                        var item=items[index];
                         if(depositing){for(var stack:inv.items)if(stack.is(item)){
                             int count=Math.min(stack.getCount(),io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.STOCK_LIMIT-stock[index]);
                             if(count>0){stack.shrink(count);stock[index]+=count;}
@@ -361,7 +364,7 @@ public final class NativeAuthorityRuntime {
                     for(int i=0;i<before.size();i++)inv.items.set(i,before.get(i));inv.setChanged();throw ex;
                 }
             }else{
-                if(LabKind.valueOf(view.nativeDeviceType()).leadBattery()&&!config.getBoolean("resetNumericalFault")&&!config.contains("creativeSoc",99)){
+                if(LabKind.valueOf(view.nativeDeviceType()).constructedBattery()&&!config.getBoolean("resetNumericalFault")&&!config.contains("creativeSoc",99)){
                     var state=level.getBlockState(view.getBlockPos());var layout=LargeEquipmentAssembly.layout(state);
                     if(layout==null)throw new IllegalArgumentException("Place complete enclosure first");
                     var footprint=PersistentGridFootprint.read(data.grid().deviceState(id));

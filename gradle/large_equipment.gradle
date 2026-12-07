@@ -66,6 +66,7 @@ tasks.register('generateLargeEquipment') {
                 }
                 def textures=finish?:[particle:ns+':block/atelier/steel']
                 if(!finish)boxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
+                if(k.cellStyle){textures['battery_open_case']=ns+':block/atelier/'+k.cellStyle;textures['battery_closed_case']=ns+':block/atelier/'+k.cellStyle}
                 def model='large_equipment/'+k.id+'/'+i+suffix
                 if(k.battery)assert elements.every{e->(0..2).every{j->e.from[j]>=0&&e.to[j]<=16&&e.to[j]>e.from[j]}}
                 save("assets/${ns}/models/block/${model}.json",[parent:'minecraft:block/block',textures:textures,elements:elements])
@@ -111,7 +112,7 @@ tasks.register('generateLargeEquipment') {
                 if(k.generatedMaster){
                     save("assets/${ns}/models/block/${k.id}.json",itemModel)
                     save("assets/${ns}/models/item/${k.id}.json",[parent:ns+':block/large_equipment/'+k.id+'/inventory'])
-                    save("data/${ns}/loot_tables/blocks/${k.id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+k.id]+(k.battery?[functions:[[function:'minecraft:copy_nbt',source:'block_entity',ops:[[source:'IEDBattery',target:'BlockEntityTag.IEDBattery',op:'replace']]]]]:[:])],conditions:[[condition:'minecraft:survives_explosion']]+(k.resistor?[[condition:'minecraft:block_state_property',block:ns+':'+k.id,properties:[failed:'false']]]:[])]]])
+                    save("data/${ns}/loot_tables/blocks/${k.id}.json",[type:'minecraft:block',pools:[[rolls:1,entries:[[type:'minecraft:item',name:ns+':'+k.id]+(k.battery?[functions:[[function:'minecraft:copy_nbt',source:'block_entity',ops:[[source:(k.cellStyle?'IEDCellPack':'IEDBattery'),target:(k.cellStyle?'BlockEntityTag.IEDCellPack':'BlockEntityTag.IEDBattery'),op:'replace']]]]]:[:])],conditions:[[condition:'minecraft:survives_explosion']]+(k.resistor?[[condition:'minecraft:block_state_property',block:ns+':'+k.id,properties:[failed:'false']]]:[])]]])
                 }
             }
         }

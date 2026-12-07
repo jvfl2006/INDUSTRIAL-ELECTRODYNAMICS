@@ -31,7 +31,7 @@ public final class LabRegistry {
     static {
         for (LabKind kind : LabKind.values()) {
             DEVICES.put(kind, BLOCKS.register(kind.id, () -> LabDeviceViewFactory.block(kind)));
-            DEVICE_ITEMS.put(kind, ITEMS.register(kind.id, () -> new BlockItem(DEVICES.get(kind).get(), kind.leadBattery()?new Item.Properties().stacksTo(1):new Item.Properties())));
+            DEVICE_ITEMS.put(kind, ITEMS.register(kind.id, () -> new BlockItem(DEVICES.get(kind).get(), kind.constructedBattery()?new Item.Properties().stacksTo(1):new Item.Properties())));
         }
     }
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> DEVICE_ENTITY = ENTITIES.register("laboratory_device",
@@ -135,6 +135,14 @@ public final class LabRegistry {
     }
     public static final java.util.Map<io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial,RegistryObject<Item>> LEAD_MATERIALS=new java.util.EnumMap<>(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.class);
     static {for(var m:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values())LEAD_MATERIALS.put(m,ITEMS.register(m.id,()->new Item(new Item.Properties())));}
+    public static final java.util.Map<io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry,RegistryObject<Item>> SEALED_CELLS=new java.util.EnumMap<>(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.class);
+    static {for(var c:io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.values())if(c!=io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.LEAD_AGM)
+        SEALED_CELLS.put(c,ITEMS.register("sealed_cell_"+c.name().toLowerCase(java.util.Locale.ROOT),()->new Item(new Item.Properties())));}
+    public static final RegistryObject<Item> CELL_INSULATION=ITEMS.register("cell_insulation_stock",()->new Item(new Item.Properties()));
+    public static final RegistryObject<Item> CELL_SUPPORT=ITEMS.register("cell_support_stock",()->new Item(new Item.Properties()));
+    static Item[] cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry c){
+        return new Item[]{SEALED_CELLS.get(c).get(),LEAD_MATERIALS.get(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.COPPER).get(),CELL_INSULATION.get(),CELL_SUPPORT.get()};
+    }
     static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
     private static RegistryObject<Item> creativeItem(String id) {

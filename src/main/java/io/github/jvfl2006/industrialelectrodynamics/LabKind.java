@@ -8,6 +8,48 @@ public enum LabKind {
     LEAD_STATIONARY("lead_battery_stationary",0,0.01),
     LEAD_HIGH_CAPACITY("lead_battery_high_capacity",0,0.01),
     LEAD_CENTRAL("lead_battery_central",0,0.01),
+    CELL_LI_ION_COMPACT("cell_battery_li_ion_compact",0,0.01),
+    CELL_LI_ION_COMMERCIAL("cell_battery_li_ion_commercial",0,0.01),
+    CELL_LI_ION_INDUSTRIAL("cell_battery_li_ion_industrial",0,0.01),
+    CELL_LI_ION_STATIONARY("cell_battery_li_ion_stationary",0,0.01),
+    CELL_LI_ION_HIGH_CAPACITY("cell_battery_li_ion_high_capacity",0,0.01),
+    CELL_LI_ION_CENTRAL("cell_battery_li_ion_central",0,0.01),
+    CELL_NMC_COMPACT("cell_battery_nmc_compact",0,0.01),
+    CELL_NMC_COMMERCIAL("cell_battery_nmc_commercial",0,0.01),
+    CELL_NMC_INDUSTRIAL("cell_battery_nmc_industrial",0,0.01),
+    CELL_NMC_STATIONARY("cell_battery_nmc_stationary",0,0.01),
+    CELL_NMC_HIGH_CAPACITY("cell_battery_nmc_high_capacity",0,0.01),
+    CELL_NMC_CENTRAL("cell_battery_nmc_central",0,0.01),
+    CELL_LFP_COMPACT("cell_battery_lfp_compact",0,0.01),
+    CELL_LFP_COMMERCIAL("cell_battery_lfp_commercial",0,0.01),
+    CELL_LFP_INDUSTRIAL("cell_battery_lfp_industrial",0,0.01),
+    CELL_LFP_STATIONARY("cell_battery_lfp_stationary",0,0.01),
+    CELL_LFP_HIGH_CAPACITY("cell_battery_lfp_high_capacity",0,0.01),
+    CELL_LFP_CENTRAL("cell_battery_lfp_central",0,0.01),
+    CELL_LTO_COMPACT("cell_battery_lto_compact",0,0.01),
+    CELL_LTO_COMMERCIAL("cell_battery_lto_commercial",0,0.01),
+    CELL_LTO_INDUSTRIAL("cell_battery_lto_industrial",0,0.01),
+    CELL_LTO_STATIONARY("cell_battery_lto_stationary",0,0.01),
+    CELL_LTO_HIGH_CAPACITY("cell_battery_lto_high_capacity",0,0.01),
+    CELL_LTO_CENTRAL("cell_battery_lto_central",0,0.01),
+    CELL_NICD_COMPACT("cell_battery_nicd_compact",0,0.01),
+    CELL_NICD_COMMERCIAL("cell_battery_nicd_commercial",0,0.01),
+    CELL_NICD_INDUSTRIAL("cell_battery_nicd_industrial",0,0.01),
+    CELL_NICD_STATIONARY("cell_battery_nicd_stationary",0,0.01),
+    CELL_NICD_HIGH_CAPACITY("cell_battery_nicd_high_capacity",0,0.01),
+    CELL_NICD_CENTRAL("cell_battery_nicd_central",0,0.01),
+    CELL_NIMH_COMPACT("cell_battery_nimh_compact",0,0.01),
+    CELL_NIMH_COMMERCIAL("cell_battery_nimh_commercial",0,0.01),
+    CELL_NIMH_INDUSTRIAL("cell_battery_nimh_industrial",0,0.01),
+    CELL_NIMH_STATIONARY("cell_battery_nimh_stationary",0,0.01),
+    CELL_NIMH_HIGH_CAPACITY("cell_battery_nimh_high_capacity",0,0.01),
+    CELL_NIMH_CENTRAL("cell_battery_nimh_central",0,0.01),
+    CELL_SODIUM_ION_COMPACT("cell_battery_sodium_ion_compact",0,0.01),
+    CELL_SODIUM_ION_COMMERCIAL("cell_battery_sodium_ion_commercial",0,0.01),
+    CELL_SODIUM_ION_INDUSTRIAL("cell_battery_sodium_ion_industrial",0,0.01),
+    CELL_SODIUM_ION_STATIONARY("cell_battery_sodium_ion_stationary",0,0.01),
+    CELL_SODIUM_ION_HIGH_CAPACITY("cell_battery_sodium_ion_high_capacity",0,0.01),
+    CELL_SODIUM_ION_CENTRAL("cell_battery_sodium_ion_central",0,0.01),
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
     MULTIMETER("multimeter", 0, 10_000_000),
@@ -26,7 +68,20 @@ public enum LabKind {
     }
     LabKind(String id,ResistorPhysics.Profile p){this.id=id;this.defaultValue=0;this.defaultResistance=p.defaultOhms();this.resistor=p;}
     public boolean leadBattery(){return id.startsWith("lead_battery_");}
-    public boolean battery(){return this==BATTERY_TEST||leadBattery();}
+    public boolean cellBattery(){return id.startsWith("cell_battery_");}
+    public boolean constructedBattery(){return leadBattery()||cellBattery();}
+    public io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry cellChemistry(){
+        if(!cellBattery())throw new IllegalStateException("Not a manufactured cell pack");
+        for(var c:io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.values())
+            if(id.startsWith("cell_battery_"+c.name().toLowerCase(java.util.Locale.ROOT)+"_"))return c;
+        throw new IllegalStateException("Missing chemistry");
+    }
+    public io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.Case cellEnclosure(){
+        if(!cellBattery())throw new IllegalStateException("Not a manufactured cell pack");
+        String prefix="cell_battery_"+cellChemistry().name().toLowerCase(java.util.Locale.ROOT)+"_";
+        return io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.Case.valueOf(id.substring(prefix.length()).toUpperCase(java.util.Locale.ROOT));
+    }
+    public boolean battery(){return this==BATTERY_TEST||constructedBattery();}
     public boolean resistive(){return resistor!=null;}
     public boolean meter(){return this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
