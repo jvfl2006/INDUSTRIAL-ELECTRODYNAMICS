@@ -43,6 +43,46 @@ public final class NativeWorldEffects {
             ||event.loadedFromDisk()||!level.isThundering()||!NativeAuthorityRuntime.durableOwns(level))return;
         var s=state(level);if(s.lightning.size()<16)s.lightning.addLast(bolt.position());
     }
+    private static boolean sky(ServerLevel level,Vec3 point){
+        var block=BlockPos.containing(point);return NativeLoadedWorld.loaded(level,block)&&level.canSeeSky(block.above());
+    }
+    private static NativeWorldConductors.Port rodPort(ServerLevel level,Vec3 strike,List<NativeWorldConductors.Port> ports){
+        // A vanilla upright rod struck by vanilla lightning may be electrically
+        // coupled to an IED terminal immediately beneath it. The rod is not
+        // an invisible wire; the terminal must actually be below its block.
+        var hit=BlockPos.containing(strike);
+        for(var pos:List.of(hit,hit.below())){
+            var bs=NativeLoadedWorld.state(level,pos);
+            if(bs==null||!bs.is(net.minecraft.world.level.block.Blocks.LIGHTNING_ROD)
+                ||bs.getValue(net.minecraft.world.level.block.LightningRodBlock.FACING)!=net.minecraft.core.Direction.UP)continue;
+            var below=pos.below();
+            return ports.stream().filter(p->BlockPos.containing(p.point()).equals(below)
+                ||p.anchor().equals(below)&&p.point().distanceToSqr(pos.getCenter())<=2.25)
+                .min(Comparator.comparingDouble(p->p.point().distanceToSqr(pos.getCenter()))).orElse(null);
+        }
+        return null;
+    }
+    private static NativeWorldConductors.Port shieldPort(ServerLevel level,EmbeddedPermanentGrid grid,Vec3 point,
+                                                           LightningEarthPath earth,NativeWorldConductors.Port candidate){
+        // Existing bare cable can be installed as an overhead grounded shield.
+        // Geometry is a bounded interception heuristic, not a certified protection zone.
+        NativeWorldConductors.Port best=null;double score=Double.POSITIVE_INFINITY;
+        for(var id:grid.physicalCableIds()){
+            var view=NativeWorldConductors.cable(level,grid,id);if(view==null||!NativeWorldConductors.exposed(view))continue;
+            var spec=grid.cableSpec(id).orElse(null);if(spec==null)continue;
+            if(earth.resistance(spec.a()).isEmpty()&&earth.resistance(spec.b()).isEmpty())continue;
+            for(var segment:NativeWorldConductors.segments(level,view)){
+                var p=NativeWorldConductors.closest(segment.a(),segment.b(),point);
+                double dx=p.x-point.x,dz=p.z-point.z,horizontal=dx*dx+dz*dz;
+                if(horizontal>9||p.y<candidate.point().y+1||p.y<point.y-.5||p.y>point.y+12||!sky(level,p))continue;
+                var t=NativeWorldConductors.cableTerminal(spec,view.visual(),p);
+                if(earth.resistance(t).isEmpty())continue;
+                double d=horizontal+(p.y-point.y)*(p.y-point.y)*.1;
+                if(d<score){score=d;best=new NativeWorldConductors.Port(t,p,BlockPos.containing(p));}
+            }
+        }
+        return best;
+    }
     private static void strike(ServerLevel level,EmbeddedPermanentGrid grid,State s,List<NativeWorldConductors.Port> ports){
         while(!s.lightning.isEmpty()){
             var point=s.lightning.removeFirst();var hitBlock=BlockPos.containing(point);
@@ -52,8 +92,13 @@ public final class NativeWorldEffects {
                 &&NativeLoadedWorld.loaded(level,p.anchor())&&NativeLoadedWorld.loaded(level,BlockPos.containing(p.point()))
                 &&level.canSeeSky(BlockPos.containing(p.point()).above()))
                 .sorted(java.util.Comparator.comparingDouble(p->p.point().distanceToSqr(point))).toList();
-            if(near.isEmpty())continue;
-            var first=near.get(0);boolean direct=first.point().distanceToSqr(point)<=2.25;
+            var rod=rodPort(level,point,ports);
+            if(near.isEmpty()&&rod==null)continue;
+            var first=rod!=null?rod:near.get(0);
+            var earth=grid.lightningEarthPath();
+            var shield=rod==null?shieldPort(level,grid,point,earth,first):null;
+            if(shield!=null){grid.lightning(shield.terminal(),null,true);continue;}
+            boolean direct=rod!=null||first.point().distanceToSqr(point)<=2.25;
             var a=first.terminal();
             if(grid.effectGrounded(a)){grid.lightning(a,null,direct);continue;}
             // No arbitrary grounding of a floating installation: represent only a

@@ -588,6 +588,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return false;
     }
+    /** Build a conservative continuity graph once per lightning event, not per tick.
+     * Uses only closed metallic paths and verified ground electrodes. */
+    LightningEarthPath lightningEarthPath(){
+        check();var edges=new ArrayList<LightningEarthPath.Edge>();var ground=new HashMap<Terminal,Double>();
+        for(var e:cables.values()){
+            var h=thermal.get(e.id());if(h!=null&&h.conductorFailed())continue;
+            edges.add(new LightningEarthPath.Edge(e.a(),e.b(),e.resistance()));
+        }
+        for(var island:islands){
+            for(var e:island.meshContacts)edges.add(new LightningEarthPath.Edge(e.a(),e.b(),NativeEarthTopology.MESH_CONTACT_OHMS));
+            for(var e:island.metalContacts)edges.add(new LightningEarthPath.Edge(e.a(),e.b(),.02));
+            for(var e:island.models.entrySet()){
+                if(e.getValue() instanceof EmbeddedPersistentGridSeriesDevice g&&!g.state.failed()){
+                    var id=e.getKey();
+                    if(g.kind==GridKind.GROUND&&g.electrode.valid())ground.put(new Terminal(id,0),g.electrode.resistance());
+                    else if(LightningEarthPath.passive(g.kind))
+                        for(int j=1;j<g.kind.terminals;j++)edges.add(new LightningEarthPath.Edge(new Terminal(id,0),new Terminal(id,j),g.kind.resistance));
+                }else if(island.specs.get(e.getKey()).type().startsWith("conductor:"))
+                    edges.add(new LightningEarthPath.Edge(new Terminal(e.getKey(),0),new Terminal(e.getKey(),1),.0004));
+            }
+        }
+        return new LightningEarthPath(edges,ground);
+    }
     /** One finite game disturbance attached to the existing island. A null
      * return is accepted only where an explicit physical earth return exists. */
     boolean lightning(Terminal a,Terminal b,boolean direct){
