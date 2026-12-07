@@ -46,6 +46,7 @@ final class PersistentGridFootprint {
     }
     long master(){return cells.get(0).pos();}
     PersistentGridFootprint masterOnly(){return new PersistentGridFootprint(List.of(cells.get(0)));}
+    boolean overlaps(PersistentGridFootprint other){return cells.stream().anyMatch(c->other.contains(c.pos()));}
     boolean contains(long pos){return cells.stream().anyMatch(c->c.pos()==pos);}
     boolean matchesCell(long pos,BlockState state){return cells.stream().anyMatch(c->c.pos()==pos&&c.matches(state));}
     static PersistentGridFootprint of(IedDeviceBlockEntity e){

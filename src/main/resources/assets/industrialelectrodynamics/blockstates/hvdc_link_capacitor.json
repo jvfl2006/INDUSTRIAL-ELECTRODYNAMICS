@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "industrialelectrodynamics:block/hvdc_link_capacitor"
+    }
+  }
+}

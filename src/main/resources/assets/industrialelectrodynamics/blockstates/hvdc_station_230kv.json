@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/hvdc_station_230kv",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/hvdc_station_230kv",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/hvdc_station_230kv",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/hvdc_station_230kv",
+      "y": 270
+    }
+  }
+}

@@ -441,5 +441,16 @@
   "block.industrialelectrodynamics.frequency_converter_single": "Conversor estático monofásico",
   "block.industrialelectrodynamics.frequency_converter_three": "Conversor estático trifásico",
   "block.industrialelectrodynamics.mechanical_governor": "Regulador mecânico de velocidade",
-  "block.industrialelectrodynamics.sync_check_breaker_mv": "Disjuntor MT com verificação de sincronismo"
+  "block.industrialelectrodynamics.sync_check_breaker_mv": "Disjuntor MT com verificação de sincronismo",
+  "block.industrialelectrodynamics.hvdc_valve_module": "Cassete de válvula VSC",
+  "block.industrialelectrodynamics.hvdc_link_capacitor": "Rack de capacitores do elo CC",
+  "block.industrialelectrodynamics.hvdc_cooling_skid": "Unidade de refrigeração das válvulas",
+  "block.industrialelectrodynamics.hvdc_ac_bay": "Baia de interface do pátio CA",
+  "block.industrialelectrodynamics.hvdc_dc_bay": "Baia de interface dos polos CC",
+  "block.industrialelectrodynamics.hvdc_filter_module": "Rack de filtros harmônicos",
+  "block.industrialelectrodynamics.hvdc_reactor_module": "Conjunto de reator de alisamento",
+  "block.industrialelectrodynamics.hvdc_station_69kv": "Controlador de estação HVDC 69 kV",
+  "block.industrialelectrodynamics.hvdc_station_138kv": "Controlador de estação HVDC 138 kV",
+  "block.industrialelectrodynamics.hvdc_station_230kv": "Controlador de estação HVDC 230 kV",
+  "block.industrialelectrodynamics.hvdc_station_500kv": "Controlador de estação HVDC 500 kV"
 }

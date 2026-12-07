@@ -60,7 +60,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             for(var l:acLoads)l.setResistance(acR);setResistance(dcR);
             double acPeak=acTarget*Math.sqrt(2.0/3),dcPeak=dcTarget;
             double acLimit=run&&!acToDc?IndustrialConversion.outputLimit(budget,EFF,dt,acPeak,3,rating.amps,rating.watts):0;
-            double dcLimit=run&&acToDc?IndustrialConversion.outputLimit(budget,EFF,dt,dcPeak,1,rating.amps,rating.watts):0;
+            double dcLimit=run&&acToDc?Math.min(rating.amps,IndustrialConversion.outputLimit(budget,EFF,dt,dcPeak,1,rating.amps,rating.watts)):0;
             for(int j=0;j<3;j++){double target=acPeak*Math.sin(angle-j*2*Math.PI/3);acPorts[j].configure(acLimit>0?target:0,Math.max(.01,rating.ac*.005/rating.amps),acLimit);reserved+=Math.abs(target)*acLimit*dt;}
             dcPort.configure(dcLimit>0?dcPeak:0,Math.max(.01,rating.dc*.005/rating.amps),dcLimit);reserved+=dcPeak*dcLimit*dt;
             angle=Math.IEEEremainder(angle+2*Math.PI*hz*dt,2*Math.PI);
@@ -72,10 +72,10 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             double vdc=dcP.getVoltage()-dcN.getVoltage(),vac=line();
             if(!Double.isFinite(vdc)||!Double.isFinite(vac)){trip("INVALID SOLUTION");return;}
             dcInputEnvelope=Math.max(0,vdc);acInputEnvelope=Math.max(vac,acInputEnvelope*Math.exp(-dt/.05));
-            double acLoad=0,acOut=0,dcLoadW=Math.max(0,internalPower()),dcOut=dcPort.internalPower(),maxI=0;
-            for(int j=0;j<3;j++){acLoad+=Math.max(0,acLoads[j].internalPower());acOut+=acPorts[j].internalPower();maxI=Math.max(maxI,Math.abs(acPorts[j].orientedCurrent()+acLoads[j].current()));}
-            double drawn=(acLoad+dcLoadW+Math.max(0,acOut)+Math.max(0,dcOut))*dt;
-            double exported=(Math.max(0,-acOut)+Math.max(0,-dcOut))*dt;
+            double acLoad=0,acAbsorb=0,acExport=0,dcLoadW=Math.max(0,internalPower()),dcOut=dcPort.internalPower(),maxI=0;
+            for(int j=0;j<3;j++){acLoad+=Math.max(0,acLoads[j].internalPower());double w=acPorts[j].internalPower();acAbsorb+=Math.max(0,w);acExport+=Math.max(0,-w);maxI=Math.max(maxI,Math.abs(acPorts[j].orientedCurrent())+Math.abs(acLoads[j].current()));}
+            double drawn=(acLoad+dcLoadW+acAbsorb+Math.max(0,dcOut))*dt;
+            double exported=(acExport+Math.max(0,-dcOut))*dt;
             boolean run=formed&&enabled&&fault.isEmpty();
             double accepted=run?(acToDc?acLoad:dcLoadW)*dt:0;
             var step=ConverterEnergy.step(budget,rating.capacity(),accepted,exported,EFF);

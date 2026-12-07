@@ -822,6 +822,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         var next=new LinkedHashMap<>(devices);next.put(id,nextSpec);replace(next,new LinkedHashMap<>(cables),id);
     }
+    boolean hvdcCanClaim(UUID id,PersistentGridFootprint layout){for(var other:devices.values())if(!other.id().equals(id)&&!other.type().equals(NativeCableJunction.TYPE)&&layout.overlaps(PersistentGridFootprint.read(other.state())))return false;return true;}
     void updateHvdcStructure(UUID id,PersistentGridFootprint layout){
         editable();var spec=devices.get(id);if(spec==null||!spec.type().startsWith("hvdc:"))throw new IllegalArgumentException("not HVDC");
         var root=deviceState(id);var n=root.getCompound("IEDHvdc");var previous=PersistentGridFootprint.read(root);
@@ -829,14 +830,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(layout!=null&&(n.getBoolean("formed")||n.getDouble("storedJ")>1||!incidentCables(id).isEmpty()))throw new IllegalArgumentException("Disconnect and discharge before forming station");
         var fp=layout==null?previous.masterOnly():layout;
         if(fp.master()!=spec.position())throw new IllegalArgumentException("HVDC footprint identity");
-        if(layout!=null)for(var other:devices.values())if(!other.id().equals(id)&&!other.type().equals(NativeCableJunction.TYPE)){
-            var claimed=PersistentGridFootprint.read(other.state());
-            for(var cell:HvdcStructure.slots(HvdcRating.valueOf(spec.type().substring(5)))){
-                var face=net.minecraft.core.Direction.byName(root.getList("IEDFootprint",10).getCompound(0).getString("Facing"));
-                if(face==null)throw new IllegalArgumentException("Missing station facing");
-                if(claimed.contains(HvdcStructure.position(net.minecraft.core.BlockPos.of(spec.position()),face,cell).asLong()))throw new IllegalArgumentException("Module already owned");
-            }
-        }
+        if(layout!=null&&!hvdcCanClaim(id,layout))throw new IllegalArgumentException("Module already owned");
         n.putBoolean("formed",layout!=null);n.putBoolean("enabled",false);
         if(layout==null){n.remove("IEDFootprint");n.putString("fault","STRUCTURE LOST");}else n.put("IEDFootprint",fp.write());
         root.put("IEDHvdc",n);root.put("IEDFootprint",fp.write());

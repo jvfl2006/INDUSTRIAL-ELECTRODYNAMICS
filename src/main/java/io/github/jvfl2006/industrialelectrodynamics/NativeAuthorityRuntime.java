@@ -446,7 +446,7 @@ public final class NativeAuthorityRuntime {
                     data.updateHvdcStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0&&grid.incidentCables(d.id()).isEmpty()&&n.getDouble("storedJ")<=1){
                     var fp=HvdcStructure.scan(level,net.minecraft.core.BlockPos.of(d.position()),HvdcRating.valueOf(d.type().substring(5)));
-                    if(fp!=null){data.updateHvdcStructure(d.id(),fp);d=grid.deviceSpec(d.id()).orElseThrow();}
+                    if(fp!=null&&grid.hvdcCanClaim(d.id(),fp)){data.updateHvdcStructure(d.id(),fp);d=grid.deviceSpec(d.id()).orElseThrow();}
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){

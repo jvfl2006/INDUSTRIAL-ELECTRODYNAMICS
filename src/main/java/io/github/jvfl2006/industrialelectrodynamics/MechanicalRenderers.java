@@ -117,6 +117,7 @@ public final class MechanicalRenderers{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
       var s=e.getBlockState();int speed=s.getValue(EquipmentMotionProperties.FAN);boolean fault=s.getValue(EquipmentMotionProperties.FAULT);var kind=ConverterKind.valueOf(e.nativeDeviceType().substring(10));
       ps.pushPose();orient(ps,s);
+      if(kind.advanced()){lamp(ps,b,light,overlay,!fault&&speed>0,2,6,.1,1.2,1.2,.5);lamp(ps,b,light,overlay,fault,13,6,.1,1.2,1.2,.5);ps.popPose();return;}
       // Top bay fan on the front face. Angle is local to the client, speed is synchronized by block state.
       int width=s.getValue(CabinetAssembly.LARGE)?CabinetLayout.of(kind).width:kind.width;
       int fanY=s.getValue(CabinetAssembly.LARGE)?41:25;
