@@ -56,3 +56,10 @@ Reviewed the following manufacturer specifications (some hosted by third parties
 Safety standard scopes verified: IEC 62619:2022 industrial lithium (https://webstore.iec.ch/en/publication/64073), IEC 62133-2:2017+A1:2021 portable sealed lithium (https://webstore.iec.ch/en/publication/70017), IEC 62133-1:2026 portable sealed nickel (https://webstore.iec.ch/en/publication/82493). Panasonic IEC 61951-2 cycle-count comparison: https://www.panasonic.com/global/energy/products/eneloop/en/lineup.html . These are reference standards, not certification of the mod or all referenced products. The standards differ in scope. No claimed certification.
 
 Added geometry-based group heat exchange with exact pairwise exponential updates, bounded work proportional to occupied slots, and supplemental busbar/balance heat without double-counting the electrical ledger. Individual parallel members remain symmetric; contact conductance and cooling are estimates. Added group OCV, resistance, capacity, chemical energy and approximate terminal-voltage telemetry. Added unexecuted conservation tests. No build or CI requested.
+
+## Seventh WIP commit: studio visualization and asset review
+- Replaced all seven placeholder vanilla item icons with individual 3D manufactured-cell models (stepped cylindrical or prismatic construction, terminals, label panel, vent where appropriate); added actual component models for BMS, insulation and support stock.
+- Added an OCV/predicted steady-load curve view to the battery studio, fixed missing-measurement display and improved layout lookup performance. Model curves are not claimed to be measured.
+- Added smoke projection for overheated manufactured-cell packs. Cosmetic only, no extra energy or damage.
+- Bound multichemistry charger output by its equipment power rating and added a provisional nickel compliance termination fallback.
+- No client render, compilation or tests executed. Exterior case assets still need in-game visual acceptance. Lightning still pending.

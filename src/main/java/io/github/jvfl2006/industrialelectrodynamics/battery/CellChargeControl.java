@@ -34,7 +34,8 @@ public final class CellChargeControl {
             if(qualified)peak=Math.max(peak,voltage);
             double drop=(s.chemistry==BatteryChemistry.NICD?.010:.005)*s.series;
             boolean fell=qualified&&peak-voltage>=drop&&ah>=.1*s.ah();
-            taper=fell?taper+dt:0;
+            boolean compliance=load&&voltage>=s.targetV()-.01*s.series&&amps<=s.amps*.15;
+            taper=fell||compliance?taper+dt:0;
             // Independent conservative delivered-charge ceiling; no indefinite trickle.
             done=taper>=30||ah>=s.ah()*1.35||load&&seconds>=3600*(s.ah()/s.amps)*1.6;
         }

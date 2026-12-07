@@ -16,7 +16,7 @@ import java.util.ArrayList;
  * but sealed cell geometry, group telemetry and material inventory are distinct. */
 final class CellPackScreen extends Screen {
     private static final int W=330,H=240,FG=0xffdce8ed,MUTED=0xff9aacb6,OK=0xff8edab1,BAD=0xffff9985;
-    private enum Tab { DESIGN, INSPECT, LAYOUT, MATERIALS, METRICS, BMS }
+    private enum Tab { DESIGN, INSPECT, LAYOUT, MATERIALS, METRICS, BMS, CURVE }
     private final BlockPos pos;private CompoundTag data;private CellPackDesign design;
     private Tab tab=Tab.DESIGN;private int x,y,ticks,deck,colPage,rowPage,selected=-1,inspectGroup;
     private String error="";private EditBox[] fields;private EditBox soc;
@@ -39,7 +39,8 @@ final class CellPackScreen extends Screen {
     private void text(GuiGraphics g,String a,int dx,int dy,int c){g.drawString(font,font.plainSubstrByWidth(a,W-dx-8),x+dx,y+dy,c,false);}
     private Button button(String t,int dx,int dy,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(t),b->r.run()).bounds(x+dx,y+dy,w,18).build());}
     private void command(String key){var t=new CompoundTag();t.putBoolean(key,true);LabNetwork.request(pos,true,t);}
-    private void fillFields(){if(fields==null)return;int[] vals={design.series(),design.parallel(),design.clearanceMm(),design.busbarMm2()};for(int i=0;i<4;i++)fields[i].setValue(Integer.toString(vals[i]));}
+    private boolean filling;
+    private void fillFields(){if(fields==null)return;filling=true;try{int[] vals={design.series(),design.parallel(),design.clearanceMm(),design.busbarMm2()};for(int i=0;i<4;i++)fields[i].setValue(Integer.toString(vals[i]));}finally{filling=false;}}
     private boolean applyFields(){
         if(!editable()||fields==null)return true;
         try{
@@ -77,10 +78,10 @@ final class CellPackScreen extends Screen {
     private void page(int dx,int dz,int dy){var g=design.compile().grid();colPage=Math.max(0,Math.min((g.columns()-1)/12,colPage+dx));rowPage=Math.max(0,Math.min((g.rows()-1)/7,rowPage+dz));deck=Math.max(0,Math.min(g.decks()-1,deck+dy));}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;nav.clear();
-        int i=0;for(var t:Tab.values()){final Tab choice=t;button(t.name(),7+i++*53,24,51,()->switchTab(choice));}
+        int i=0;for(var t:Tab.values()){final Tab choice=t;button(t.name().equals("MATERIALS")?"STOCK":t.name(),6+i++*45,24,44,()->switchTab(choice));}
         fields=new EditBox[4];String[] labels={"Series","Parallel","Clearance mm","Busbar mm2"};
         for(i=0;i<4;i++){var f=new EditBox(font,x+8,y+66+i*31,112,17,Component.literal(labels[i]));f.setMaxLength(5);fields[i]=f;addRenderableWidget(f);}
-        fillFields();for(var f:fields)f.setResponder(v->{if(tab==Tab.DESIGN)applyFields();});
+        fillFields();for(var f:fields)f.setResponder(v->{if(tab==Tab.DESIGN&&!filling)applyFields();});
         reverse=button("A + / B -",8,187,112,()->{if(applyFields()){design=new CellPackDesign(design.chemistry(),design.enclosure(),design.series(),design.parallel(),design.clearanceMm(),design.busbarMm2(),!design.reversed(),design.slots());visibility();}});
         assemble=button("Assemble (0% SOC)",8,211,125,()->send(false));draft=button("Save draft",137,211,88,()->send(true));
         deposit=button("Deposit inventory",8,183,125,()->command("deposit"));withdraw=button("Withdraw excess",137,183,125,()->command("withdraw"));
@@ -109,7 +110,7 @@ final class CellPackScreen extends Screen {
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
         if(tab==Tab.LAYOUT&&editable()&&button==0&&mx>=x+10&&mx<x+238&&my>=y+86&&my<y+198){
-            int slot=slotAt(mx,my);if(slot>=0){var slots=design.slots();if(selected>=0){design=design.move(selected,slot);selected=-1;}else for(int j=0;j<slots.length;j++)if(slots[j]==slot){selected=j;break;}return true;}
+            int slot=slotAt(mx,my);if(slot>=0){var slots=design.slots();if(selected>=0){try{var next=design.move(selected,slot);next.compile();design=next;error="";}catch(IllegalArgumentException e){error=e.getMessage();}selected=-1;}else for(int j=0;j<slots.length;j++)if(slots[j]==slot){selected=j;break;}return true;}
         }
         return super.mouseClicked(mx,my,button);
     }
@@ -144,10 +145,11 @@ final class CellPackScreen extends Screen {
     }
     private void layoutView(GuiGraphics g){
         var gr=design.compile().grid();var slots=design.slots();text(g,"Deck "+(deck+1)+"/"+gr.decks()+" X "+(colPage*12+1)+" Z "+(rowPage*7+1),8,74,MUTED);
+        var occupied=new java.util.HashMap<Integer,Integer>();
+        for(int j=0;j<slots.length;j++)occupied.put(slots[j],j);
         for(int b=0;b<7;b++)for(int a=0;a<12;a++){
             int ix=a+colPage*12,iz=b+rowPage*7;if(ix>=gr.columns()||iz>=gr.rows())continue;
-            int s=ix+gr.columns()*(iz+gr.rows()*deck),xx=x+10+a*19,yy=y+86+b*16;int at=-1;
-            for(int j=0;j<slots.length;j++)if(slots[j]==s){at=j;break;}
+            int s=ix+gr.columns()*(iz+gr.rows()*deck),xx=x+10+a*19,yy=y+86+b*16;int at=occupied.getOrDefault(s,-1);
             g.fill(xx,yy,xx+17,yy+14,at==selected&&at>=0?0xffefc66b:at>=0?accent():0xff101a20);
             if(at>=0){String n=Integer.toString(at/design.parallel()+1);if(font.width(n)<=16)g.drawString(font,n,xx+1,yy+3,0xff101a20,false);}
         }
@@ -168,6 +170,36 @@ final class CellPackScreen extends Screen {
         String[][] rows={{"Nominal "+v("nominalV")+" V","Terminal "+m("voltage")+" V"},{"OCV "+v("ocv")+" V","Current "+m("current")+" A"},{"Power "+m("power")+" W","R0 "+n(data.getDouble("resistance")*1000)+" mOhm"},{"SOC "+n(data.getDouble("soc")*100)+"%","Max SOC "+n(data.getDouble("maxSOC")*100)+"%"},{"SOH "+n(data.getDouble("soh")*100)+"%","Temp "+v("temperature")+" C"},{"Capacity "+v("capacity")+" Ah","Remaining "+v("remainingAh")+" Ah"},{"Polarization "+v("polarization")+" V","RC "+v("rcJ")+" J"},{"Chemical "+n(data.getDouble("chemicalJ")/3600)+" Wh","Heat "+n(data.getDouble("heatJ")/3600)+" Wh"},{"Net out "+n(data.getDouble("terminalJ")/3600)+" Wh","Cycles "+v("cycles")},{"Charge "+v("chargeV")+" V","Cutoff "+v("cutV")+" V"},{"Charge "+v("maxCharge")+" A","Continuous "+v("continuous")+" A"},{"Damage "+n(data.getDouble("damage")*100)+"%","dt "+(data.getBoolean("measured")?n(data.getDouble("dt")*1000):"--")+" ms"}};
         for(int i=0;i<rows.length;i++){text(g,rows[i][0],8,49+i*11,FG);text(g,rows[i][1],170,49+i*11,FG);}
     }
+    private static void pixelLine(GuiGraphics g,int x0,int y0,int x1,int y1,int color){
+        int dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
+        while(true){g.fill(x0,y0,x0+1,y0+1,color);if(x0==x1&&y0==y1)break;int twice=2*err;if(twice>=dy){err+=dy;x0+=sx;}if(twice<=dx){err+=dx;y0+=sy;}}
+    }
+    private void curveView(GuiGraphics g){
+        var compiled=design.compile();var profile=compiled.group();
+        int left=x+44,top=y+68,w=266,h=105;
+        double highest=Math.max(profile.chargeV,profile.voltage(1))*1.05;
+        double testA=Math.min(profile.ah*.2,compiled.continuousA());
+        text(g,"Model voltage per series group / 25 C / 100% SOH",8,51,MUTED);
+        g.fill(left,top,left+w+1,top+h+1,0xff101a20);
+        for(int j=0;j<=4;j++){
+            int yy=top+h-j*h/4;g.fill(left,yy,left+w,yy+1,0xff394c56);
+            text(g,String.format(Locale.ROOT,"%.2f",highest*j/4),5,yy-y-4,MUTED);
+        }
+        for(int j=0;j<=4;j++){
+            int xx=left+j*w/4;g.fill(xx,top,xx+1,top+h,0xff394c56);
+            text(g,(j*25)+"%",xx-x-7,top+h-y+4,MUTED);
+        }
+        int lastY=top+h,loadedY=top+h;
+        for(int j=0;j<=100;j++){
+            double soc=j/100.0,ocv=profile.voltage(soc);
+            double v=Math.max(0,ocv-testA*(profile.resistance(soc,25,1)+profile.r1+compiled.busbarR()/design.series()));
+            int yy=top+h-(int)Math.round(h*ocv/highest),ly=top+h-(int)Math.round(h*v/highest),xx=left+j*w/100;
+            if(j>0){int prev=left+(j-1)*w/100;pixelLine(g,prev,lastY,xx,yy,accent());pixelLine(g,prev,loadedY,xx,ly,0xffe9c575);}
+            lastY=yy;loadedY=ly;
+        }
+        text(g,"OCV (model)",8,192,accent());text(g,"Steady load "+n(testA)+" A",119,192,0xffe9c575);
+        text(g,"Estimated model curves; not laboratory measurements.",8,204,MUTED);
+    }
     private void bmsView(GuiGraphics g){
         boolean installed=data.getBoolean("bmsInstalled");
         text(g,installed?"Installed optional BMS":"Bare battery / no electronic protection",8,54,installed?OK:MUTED);
@@ -181,7 +213,7 @@ final class CellPackScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff64747d);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);
         text(g,title.getString(),8,7,accent());text(g,data.getString("state"),245,7,data.getBoolean("failed")?BAD:OK);
-        try{switch(tab){case DESIGN->designView(g);case INSPECT->inspect(g);case LAYOUT->layoutView(g);case MATERIALS->materials(g);case METRICS->metrics(g);case BMS->bmsView(g);}}
+        try{switch(tab){case DESIGN->designView(g);case INSPECT->inspect(g);case LAYOUT->layoutView(g);case MATERIALS->materials(g);case METRICS->metrics(g);case BMS->bmsView(g);case CURVE->curveView(g);}}
         catch(IllegalArgumentException ex){text(g,ex.getMessage(),8,54,BAD);}
         if(!error.isEmpty()||!data.getString("fault").isEmpty())text(g,error.isEmpty()?data.getString("fault"):error,8,201,BAD);
         super.render(g,mx,my,partial);

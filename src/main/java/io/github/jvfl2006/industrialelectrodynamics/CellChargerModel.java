@@ -38,7 +38,7 @@ final class CellChargerModel {
         budget=stored;planned=target=limit=0;live=false;
         if(!Double.isFinite(dt)||dt<=0)return new Ports(0,0,1e9,0);
         live=settings.enabled()&&fault.isEmpty()&&validInput(bus)&&!stage.complete();
-        if(live){target=settings.targetV();limit=Math.max(0,Math.min(settings.amps(),budget*EFFICIENCY/(target*dt)));planned=target*limit*dt;}
+        if(live){target=settings.targetV();limit=Math.max(0,Math.min(Math.min(settings.amps(),rating.watts/target),budget*EFFICIENCY/(target*dt)));planned=target*limit*dt;}
         double watts=Math.max(0,lastOut/EFFICIENCY+(rating.buffer*.6-stored)/.25);
         double a=live?Math.min(rating.inA,Math.min(rating.watts,watts)/bus):0;
         status=!fault.isEmpty()?"FAULT":!settings.enabled()?"OFF":stage.complete()?"COMPLETE":!live?"WAITING FOR DC":limit<.001?"BUFFER RECOVERY":settings.mode().name();
@@ -58,7 +58,7 @@ final class CellChargerModel {
         if(settings.enabled()&&ov<-.5)fault="REVERSED BATTERY";
         if(settings.enabled()&&ov>settings.targetV()+Math.max(.5,settings.series()*.1))fault="OUTPUT OVERVOLTAGE";
         double charge=Math.max(0,-oi);
-        if(live&&fault.isEmpty()&&limit>=settings.amps()*.99)stage=CellChargeControl.sample(settings,stage,ov,charge,dt);
+        if(live&&fault.isEmpty()&&limit>=Math.min(settings.amps(),rating.watts/settings.targetV())*.99)stage=CellChargeControl.sample(settings,stage,ov,charge,dt);
         if(!fault.isEmpty())status="FAULT";else if(stage.complete())status="COMPLETE";else if(live)status=charge>=limit*.98?"CONSTANT CURRENT":"VOLTAGE LIMITED";
         inV=v;inA=i;outV=ov;outA=charge;lastOut=delivered/dt;measured=true;
     }
