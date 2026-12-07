@@ -1,94 +1,278 @@
 {
   "variants": {
-    "facing=north,port=0": {
+    "axis=x,facing=north,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a"
     },
-    "facing=north,port=1": {
+    "axis=x,facing=north,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b"
     },
-    "facing=north,port=2": {
+    "axis=x,facing=north,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b"
     },
-    "facing=north,port=3": {
+    "axis=x,facing=north,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b"
     },
-    "facing=south,port=0": {
+    "axis=x,facing=south,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a",
       "y": 180
     },
-    "facing=south,port=1": {
+    "axis=x,facing=south,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 180
     },
-    "facing=south,port=2": {
+    "axis=x,facing=south,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 180
     },
-    "facing=south,port=3": {
+    "axis=x,facing=south,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 180
     },
-    "facing=east,port=0": {
+    "axis=x,facing=east,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a",
       "y": 90
     },
-    "facing=east,port=1": {
+    "axis=x,facing=east,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 90
     },
-    "facing=east,port=2": {
+    "axis=x,facing=east,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 90
     },
-    "facing=east,port=3": {
+    "axis=x,facing=east,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 90
     },
-    "facing=west,port=0": {
+    "axis=x,facing=west,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a",
       "y": 270
     },
-    "facing=west,port=1": {
+    "axis=x,facing=west,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 270
     },
-    "facing=west,port=2": {
+    "axis=x,facing=west,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 270
     },
-    "facing=west,port=3": {
+    "axis=x,facing=west,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "y": 270
     },
-    "facing=up,port=0": {
+    "axis=x,facing=up,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a",
       "x": 270
     },
-    "facing=up,port=1": {
+    "axis=x,facing=up,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 270
     },
-    "facing=up,port=2": {
+    "axis=x,facing=up,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 270
     },
-    "facing=up,port=3": {
+    "axis=x,facing=up,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 270
     },
-    "facing=down,port=0": {
+    "axis=x,facing=down,port=0": {
       "model": "industrialelectrodynamics:block/generator_device_connector_a",
       "x": 90
     },
-    "facing=down,port=1": {
+    "axis=x,facing=down,port=1": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 90
     },
-    "facing=down,port=2": {
+    "axis=x,facing=down,port=2": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 90
     },
-    "facing=down,port=3": {
+    "axis=x,facing=down,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=y,facing=north,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a"
+    },
+    "axis=y,facing=north,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=y,facing=north,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=y,facing=north,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=y,facing=south,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 180
+    },
+    "axis=y,facing=south,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=y,facing=south,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=y,facing=south,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=y,facing=east,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 90
+    },
+    "axis=y,facing=east,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=y,facing=east,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=y,facing=east,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=y,facing=west,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 270
+    },
+    "axis=y,facing=west,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=y,facing=west,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=y,facing=west,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=y,facing=up,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "x": 270
+    },
+    "axis=y,facing=up,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=y,facing=up,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=y,facing=up,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=y,facing=down,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "x": 90
+    },
+    "axis=y,facing=down,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=y,facing=down,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=y,facing=down,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=z,facing=north,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a"
+    },
+    "axis=z,facing=north,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=z,facing=north,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=z,facing=north,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b"
+    },
+    "axis=z,facing=south,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 180
+    },
+    "axis=z,facing=south,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=z,facing=south,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=z,facing=south,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 180
+    },
+    "axis=z,facing=east,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 90
+    },
+    "axis=z,facing=east,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=z,facing=east,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=z,facing=east,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 90
+    },
+    "axis=z,facing=west,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "y": 270
+    },
+    "axis=z,facing=west,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=z,facing=west,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=z,facing=west,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "y": 270
+    },
+    "axis=z,facing=up,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "x": 270
+    },
+    "axis=z,facing=up,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=z,facing=up,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=z,facing=up,port=3": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 270
+    },
+    "axis=z,facing=down,port=0": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_a",
+      "x": 90
+    },
+    "axis=z,facing=down,port=1": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=z,facing=down,port=2": {
+      "model": "industrialelectrodynamics:block/generator_device_connector_b",
+      "x": 90
+    },
+    "axis=z,facing=down,port=3": {
       "model": "industrialelectrodynamics:block/generator_device_connector_b",
       "x": 90
     }

@@ -1,7 +1,7 @@
-name: Generator 133 standalone mechanics validation
+name: Generator 133.1 visual validation
 on:
   push:
-    branches: [build-131-modular-generator, build-132-native-mechanics, build-133-standalone-mechanics]
+    branches: [build-131-modular-generator, build-132-native-mechanics, build-133-standalone-mechanics, build-133.1-generator-visuals]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,13 +46,13 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-133-standalone-mechanics-test-JAR
+          name: IED-133.1-generator-visuals-JAR
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: generator-133-test-reports
+          name: generator-133.1-test-reports
           path: |
             solver-lab/build/test-results/test/
             build/test-results/test/

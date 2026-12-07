@@ -1,19 +1,16 @@
 {
   "variants": {
-    "facing=east": {
-      "model": "industrialelectrodynamics:block/generator/housing_vertical",
-      "y": 90
-    },
     "facing=north": {
-      "model": "industrialelectrodynamics:block/generator/housing_vertical"
+      "model": "industrialelectrodynamics:block/generator/housing_horizontal_north"
     },
     "facing=south": {
-      "model": "industrialelectrodynamics:block/generator/housing_vertical",
-      "y": 180
+      "model": "industrialelectrodynamics:block/generator/housing_horizontal_south"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/generator/housing_horizontal_east"
     },
     "facing=west": {
-      "model": "industrialelectrodynamics:block/generator/housing_vertical",
-      "y": 270
+      "model": "industrialelectrodynamics:block/generator/housing_horizontal_west"
     }
   }
 }
