@@ -789,7 +789,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         else throw new IllegalArgumentException("not a battery");
     }
     static boolean supportsFamilyPanel(String type){
-        return EmbeddedGeneratorDevices.acOutput(type)||type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return type.startsWith("hvdc:")||EmbeddedGeneratorDevices.acOutput(type)||type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     private Device unformedSupervisor(Device spec){
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
@@ -821,6 +821,26 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             nextSpec=new Device(id,spec.position(),spec.type(),root);
         }
         var next=new LinkedHashMap<>(devices);next.put(id,nextSpec);replace(next,new LinkedHashMap<>(cables),id);
+    }
+    void updateHvdcStructure(UUID id,PersistentGridFootprint layout){
+        editable();var spec=devices.get(id);if(spec==null||!spec.type().startsWith("hvdc:"))throw new IllegalArgumentException("not HVDC");
+        var root=deviceState(id);var n=root.getCompound("IEDHvdc");var previous=PersistentGridFootprint.read(root);
+        if(layout==null&&!n.getBoolean("formed"))return;
+        if(layout!=null&&(n.getBoolean("formed")||n.getDouble("storedJ")>1||!incidentCables(id).isEmpty()))throw new IllegalArgumentException("Disconnect and discharge before forming station");
+        var fp=layout==null?previous.masterOnly():layout;
+        if(fp.master()!=spec.position())throw new IllegalArgumentException("HVDC footprint identity");
+        if(layout!=null)for(var other:devices.values())if(!other.id().equals(id)&&!other.type().equals(NativeCableJunction.TYPE)){
+            var claimed=PersistentGridFootprint.read(other.state());
+            for(var cell:HvdcStructure.slots(HvdcRating.valueOf(spec.type().substring(5)))){
+                var face=net.minecraft.core.Direction.byName(root.getList("IEDFootprint",10).getCompound(0).getString("Facing"));
+                if(face==null)throw new IllegalArgumentException("Missing station facing");
+                if(claimed.contains(HvdcStructure.position(net.minecraft.core.BlockPos.of(spec.position()),face,cell).asLong()))throw new IllegalArgumentException("Module already owned");
+            }
+        }
+        n.putBoolean("formed",layout!=null);n.putBoolean("enabled",false);
+        if(layout==null){n.remove("IEDFootprint");n.putString("fault","STRUCTURE LOST");}else n.put("IEDFootprint",fp.write());
+        root.put("IEDHvdc",n);root.put("IEDFootprint",fp.write());
+        var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint footprint){
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("tesla"))throw new IllegalArgumentException("not Tesla");

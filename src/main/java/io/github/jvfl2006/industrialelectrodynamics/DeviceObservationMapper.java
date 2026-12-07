@@ -45,6 +45,7 @@ final class DeviceObservationMapper {
         if(type.startsWith("generator:"))return type;
         if(type.startsWith("cell_charger:"))return "cell_charger_"+type.substring(13).toLowerCase(java.util.Locale.ROOT);
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
+        if(type.startsWith("hvdc:"))return HvdcRating.valueOf(type.substring(5)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
         if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
         if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).id;
@@ -118,6 +119,7 @@ final class DeviceObservationMapper {
             case "synchronizer" -> {
                 v.copy(t,"closed:b/closed","ready:b/ready","armed:b/armed","fault:s/fault","generatorV:generator_V","busV:bus_V","generatorHz:generator_Hz","busHz:bus_Hz","angle:angle_deg","deltaHz:delta_Hz","deltaV:delta_V","stable:stable_s","lossJ:loss_J","sequenceMatch:b/sequence_match");
             }
+            case "hvdc" -> v.copy(t,"formed:b/formed","enabled:b/enabled","acToDc:b/ac_to_dc","storedJ:stored_J","lossJ:loss_J","inputJ:input_J","outputJ:output_J","temperature:temperature_C","fault:s/fault","status:s/status");
             case "advanced_converter" -> {
                 v.copy(t,"mode:s/mode","faultCode:s/fault","status:s/state","enabled:b/enabled","live:b/live","acRating:ac_rating_V","dcRating:dc_rating_V","watts:rating_W","amps:rating_A","hz:target_Hz","volts:target_V","inV:input_rms_V","inA:input_rms_A","inputW:input_W","outV:output_rms_V","outA:output_rms_A","outputW:output_W","inputHz:input_Hz","outputHz:output_Hz","storedJ:stored_J","capacityJ:capacity_J","temperature:temperature_C","lossJ:loss_J","inputJ:input_J","outputJ:output_J","unresolvedJ:unresolved_J");
             }

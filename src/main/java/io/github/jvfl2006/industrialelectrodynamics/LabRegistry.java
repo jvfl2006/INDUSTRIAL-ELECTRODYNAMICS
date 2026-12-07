@@ -33,7 +33,7 @@ public final class LabRegistry {
         ITEMS.register(id,()->new BlockItem(CELL_CHARGERS.get(r).get(),new Item.Properties()));
     }}
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> CELL_CHARGER_ENTITY=ENTITIES.register("cell_charger",
-        ()->BlockEntityType.Builder.of(NativeCellChargerEntity::new,CELL_CHARGERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+        ()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeCellChargerEntity::new,CELL_CHARGERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final java.util.Map<LabKind, RegistryObject<IedDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {
@@ -152,6 +152,13 @@ public final class LabRegistry {
     static Item[] cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry c){
         return new Item[]{SEALED_CELLS.get(c).get(),LEAD_MATERIALS.get(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.COPPER).get(),CELL_INSULATION.get(),CELL_SUPPORT.get()};
     }
+    static final java.util.Map<HvdcRating,RegistryObject<NativeHvdcBlock>> HVDC=new java.util.EnumMap<>(HvdcRating.class);
+    static final java.util.Map<HvdcModuleBlock.Role,RegistryObject<HvdcModuleBlock>> HVDC_MODULES=new java.util.EnumMap<>(HvdcModuleBlock.Role.class);
+    static {
+        for(var r:HvdcRating.values()){HVDC.put(r,BLOCKS.register(r.id,()->new NativeHvdcBlock(BlockBehaviour.Properties.of().strength(5).noOcclusion(),r)));ITEMS.register(r.id,()->new BlockItem(HVDC.get(r).get(),new Item.Properties()));}
+        for(var r:HvdcModuleBlock.Role.values()){HVDC_MODULES.put(r,BLOCKS.register(r.id,()->new HvdcModuleBlock(BlockBehaviour.Properties.of().strength(5).noOcclusion(),r)));ITEMS.register(r.id,()->new BlockItem(HVDC_MODULES.get(r).get(),new Item.Properties()));}
+    }
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> HVDC_ENTITY=ENTITIES.register("hvdc_controller",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeHvdcEntity::new,HVDC.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
     private static RegistryObject<Item> creativeItem(String id) {

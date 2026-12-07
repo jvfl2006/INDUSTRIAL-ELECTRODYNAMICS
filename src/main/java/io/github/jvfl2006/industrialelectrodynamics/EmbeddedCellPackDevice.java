@@ -109,7 +109,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
             synchronized(EmbeddedCellPackDevice.this){
                 double elapsed=getDeltaTime(),old=g;pending=null;history=0;g=1/BatteryPhysics.OPEN_R;
                 if(state!=null&&Double.isFinite(elapsed)&&elapsed>0){
-                    pending=prepare(elapsed);g=1/pending.resistance();
+                    pending=EmbeddedCellPackDevice.this.prepare(elapsed);g=1/pending.resistance();
                     history=-polarity()*g*pending.emf();
                 }
                 if(network!=null&&g!=old)network.updateConductance(this,g-old);

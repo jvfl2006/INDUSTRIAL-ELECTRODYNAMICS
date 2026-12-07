@@ -439,6 +439,16 @@ public final class NativeAuthorityRuntime {
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();}
                 }
             }
+            if(NativePreviewPolicy.fresh(level)&&d.type().startsWith("hvdc:")){
+                var current=PersistentGridFootprint.read(d.state());var status=current.verify(level);
+                var n=grid.deviceState(d.id()).getCompound("IEDHvdc");
+                if(n.getBoolean("formed")&&status==PersistentGridFootprint.Status.BROKEN&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){
+                    data.updateHvdcStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
+                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0&&grid.incidentCables(d.id()).isEmpty()&&n.getDouble("storedJ")<=1){
+                    var fp=HvdcStructure.scan(level,net.minecraft.core.BlockPos.of(d.position()),HvdcRating.valueOf(d.type().substring(5)));
+                    if(fp!=null){data.updateHvdcStructure(d.id(),fp);d=grid.deviceSpec(d.id()).orElseThrow();}
+                }
+            }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
                 var n=grid.deviceState(d.id()).getCompound("IEDTesla");
