@@ -44,6 +44,8 @@ jobs:
               assert 'assets/industrialelectrodynamics/sounds/generator.ogg' in names
               print('Generator 131 inventory verified:',jars[0])
           PY
+      - name: Verify winding and connector geometry
+        run: python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
       - uses: actions/upload-artifact@v4
         with:
           name: IED-133.1-generator-visuals-JAR

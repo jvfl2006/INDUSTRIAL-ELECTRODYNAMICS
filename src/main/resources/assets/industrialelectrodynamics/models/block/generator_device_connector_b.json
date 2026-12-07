@@ -8,7 +8,7 @@
     "housing": "industrialelectrodynamics:block/generator/housing",
     "dark": "minecraft:block/polished_deepslate",
     "terminalA": "minecraft:block/copper_block",
-    "terminalB": "minecraft:block/iron_block"
+    "terminalB": "minecraft:block/black_terracotta"
   },
   "elements": [
     {
