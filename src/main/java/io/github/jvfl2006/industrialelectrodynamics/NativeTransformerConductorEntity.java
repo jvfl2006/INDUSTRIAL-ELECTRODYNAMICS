@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.List;
 import java.util.UUID;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,7 +10,7 @@ final class NativeTransformerConductorEntity extends IedDeviceBlockEntity{
  private UUID token;private CompoundTag seed;
  NativeTransformerConductorEntity(BlockPos p,BlockState s){super(LabRegistry.TRANSFORMER_CONDUCTOR_ENTITY.get(),p,s);}
  private boolean bushing(){return ((NativeTransformerConductorBlock)getBlockState().getBlock()).bushing;}
- @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+ @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
  @Override String nativeDeviceType(){return bushing()?"conductor:bushing":"conductor:busbar";}
  @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
  @Override void writeNativeInitialState(CompoundTag t){var n=seed==null?new CompoundTag():seed.copy();n.putString("axis",getBlockState().getValue(FACING).getName());t.put("IEDConductor",n);}

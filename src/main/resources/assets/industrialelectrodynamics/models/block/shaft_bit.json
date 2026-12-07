@@ -1,9 +1,9 @@
 {
 	"credit": "Made with Blockbench",
 	"textures": {
-		"0": "create:block/axis",
-		"1": "create:block/axis_top",
-		"particle": "create:block/axis"
+		"0": "minecraft:block/iron_block",
+		"1": "minecraft:block/iron_block",
+		"particle": "minecraft:block/iron_block"
 	},
 	"elements": [
 		{

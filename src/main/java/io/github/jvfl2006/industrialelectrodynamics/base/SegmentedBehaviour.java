@@ -16,9 +16,9 @@
 // Modified for IED: native namespace and isolated generator boundary.
 package io.github.jvfl2006.industrialelectrodynamics.base;
 
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBaseBlockEntity;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBehaviourType;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
@@ -32,7 +32,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extends BlockEntityBehaviour {
+public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extends IedEntityBehaviour {
     @Nullable
     protected BlockPos controllerPos;
     protected BlockPos lastKnownPos;
@@ -46,7 +46,7 @@ public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extend
 
     private boolean isChecking = false;
 
-    public SegmentedBehaviour(SmartBlockEntity be, int maxSize, Predicate<T> countToSize) {
+    public SegmentedBehaviour(IedBaseBlockEntity be, int maxSize, Predicate<T> countToSize) {
         super(be);
 
         this.maxSize = maxSize;
@@ -139,7 +139,7 @@ public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extend
 
     protected abstract List<T> getConnected();
     @Override
-    public abstract BehaviourType<T> getType();
+    public abstract IedBehaviourType<T> getType();
 
     public Optional<T> getController() {
         if(controllerPos == null)
@@ -182,7 +182,7 @@ public abstract class SegmentedBehaviour<T extends SegmentedBehaviour<T>> extend
                 var level = getWorld();
                 for(int i = 0; i < segments.size(); ++i) {
                     var pos = NbtUtils.readBlockPos(segments.getCompound(i));
-                    var behavior = BlockEntityBehaviour.get(level, pos, getType());
+                    var behavior = IedEntityBehaviour.get(level, pos, getType());
                     if(behavior == null)
                         continue;
                     behavior.makePeripheral((T) this);

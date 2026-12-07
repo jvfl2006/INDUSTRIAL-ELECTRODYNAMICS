@@ -16,8 +16,8 @@
 // Modified for IED: native namespace and isolated generator boundary.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor;
 
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBaseBlockEntity;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBehaviourType;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -39,7 +39,7 @@ import java.util.List;
 import static io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.AbstractRotorBlock.AXIS;
 
 public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implements IRotor {
-    public static final BehaviourType<RotorBehaviour> TYPE = new BehaviourType<>("generator_rotor");
+    public static final IedBehaviourType<RotorBehaviour> TYPE = new IedBehaviourType<>("generator_rotor");
     private static final int OVERSPEED_TICKS = 5;
 
     // Energy values get loaded from NBT.
@@ -70,7 +70,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     private BlockState bbState;
     private DamageSource dmgSource;
 
-    public RotorBehaviour(SmartBlockEntity be, float inertia, float damageRadius) {
+    public RotorBehaviour(IedBaseBlockEntity be, float inertia, float damageRadius) {
         super(be, 8, segment -> segment.damageRadius > 0);
         this.individualInertia = inertia;
         this.damageRadius = damageRadius;
@@ -113,7 +113,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     }
 
     @Override
-    public BehaviourType<RotorBehaviour> getType() {
+    public IedBehaviourType<RotorBehaviour> getType() {
         return TYPE;
     }
 
@@ -223,8 +223,13 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         return controller.angle;
     }
 
+    private int ratedRpm(){
+        final int[] limit={30000};
+        forEachSegment(s->limit[0]=Math.min(limit[0],s.damageRadius>1?1800:s.damageRadius>0?3600:7200));
+        return limit[0];
+    }
     public static int getMaxRotationSpeed() {
-        return 272;
+        return 30000;
     }
 	/* Get the Proportional constant for calculations */
 	public static float getRotorKp() {
@@ -295,7 +300,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
 
             if(!getWorld().isClientSide) {
                 var V = Math.abs(angularVelocity);
-                var Vmax = getMaxRotationSpeed();
+                var Vmax = ratedRpm();
                 if(V > Vmax) {
                     if(overspeedTicks++ >= OVERSPEED_TICKS) {
                         // Overspeed for too long

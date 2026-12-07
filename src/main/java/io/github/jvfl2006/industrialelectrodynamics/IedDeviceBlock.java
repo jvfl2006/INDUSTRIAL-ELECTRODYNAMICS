@@ -17,7 +17,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import com.google.common.collect.ImmutableMap;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +66,7 @@ public abstract class IedDeviceBlock extends Block implements IedTerminalProvide
             if(world.getBlockEntity(pos) instanceof IedDeviceBlockEntity view)NativeAuthorityRuntime.removing(server,view);
             else NativeAuthorityRuntime.cancelPlacement(server,pos);
         }
-        IBE.onRemove(state, world, pos, newState);
+        IedEntityBlock.onRemove(state, world, pos, newState);
     }
 
     @Override

@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 /** Real native charger block with its unchanged original ID and terminal geometry. */
-final class NativeLeadChargerBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+final class NativeLeadChargerBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
     NativeLeadChargerBlock(Properties p){super(p);}
     public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
     public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.LEAD_CHARGER_ENTITY.get();}

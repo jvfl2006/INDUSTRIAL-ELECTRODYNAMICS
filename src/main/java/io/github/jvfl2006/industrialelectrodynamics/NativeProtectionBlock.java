@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-final class NativeProtectionBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+final class NativeProtectionBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
     static final BooleanProperty TRIPPED=EquipmentMotionProperties.TRIPPED;
     final ProtectionKind kind;
     NativeProtectionBlock(Properties p,ProtectionKind k){

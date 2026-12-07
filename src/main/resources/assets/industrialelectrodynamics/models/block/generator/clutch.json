@@ -2,9 +2,9 @@
 	"credit": "Made with Blockbench",
 	"parent": "block/block",
 	"textures": {
-		"0": "create:block/gearbox",
+		"0": "minecraft:block/iron_block",
 		"1": "industrialelectrodynamics:block/generator/clutch",
-		"particle": "create:block/gearbox"
+		"particle": "minecraft:block/iron_block"
 	},
 	"elements": [
 		{

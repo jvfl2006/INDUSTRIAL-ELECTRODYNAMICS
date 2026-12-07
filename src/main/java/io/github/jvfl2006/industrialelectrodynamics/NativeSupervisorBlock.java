@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** The control panel exposes no physical power terminals. */
-public final class NativeSupervisorBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+public final class NativeSupervisorBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  public NativeSupervisorBlock(Properties p){super(p);}
  void initializeTerminals(){WindingViewFactory.supervisorGeometry(this);}
  @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}

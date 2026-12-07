@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.*;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.winding.GeneratorFieldProvider;
 import net.minecraft.core.BlockPos;
@@ -16,7 +16,7 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     private CompoundTag seed=new CompoundTag();
     private RotorBehaviour rotor;
     GeneratorElectricalEntity(BlockPos p,BlockState s){super(GeneratorRegistry.ELECTRIC_ENTITY.get(),p,s);}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> b){
+    @Override public void addBehaviours(List<IedEntityBehaviour> b){
         if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.Commutator){rotor=new RotorBehaviour(this,.1f,0);b.add(rotor);}
     }
     @Override String nativeDeviceType(){return ((GeneratorElectricalBlock)getBlockState().getBlock()).type;}

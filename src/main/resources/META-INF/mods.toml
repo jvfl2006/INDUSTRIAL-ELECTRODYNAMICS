@@ -20,7 +20,7 @@ ordering="NONE"
 side="BOTH"
 [[dependencies.industrialelectrodynamics]]
 modId="create"
-mandatory=true
+mandatory=false
 versionRange="[6.0.8,6.1.0)"
 ordering="AFTER"
 side="BOTH"

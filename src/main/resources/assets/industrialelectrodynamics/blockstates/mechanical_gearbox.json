@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/mechanical_gearbox",
+      "x": 90
+    }
+  }
+}

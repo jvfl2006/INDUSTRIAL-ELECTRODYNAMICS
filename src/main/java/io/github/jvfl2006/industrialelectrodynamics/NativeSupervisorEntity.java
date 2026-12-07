@@ -1,13 +1,13 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.*;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 final class NativeSupervisorEntity extends IedDeviceBlockEntity{
  private UUID token;private CompoundTag seed;
  NativeSupervisorEntity(BlockPos p,BlockState s){super(LabRegistry.SUPERVISOR_ENTITY.get(),p,s);}
- @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+ @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
  @Override String nativeDeviceType(){return "supervisor";}
  @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
  @Override void writeNativeInitialState(CompoundTag t){var n=seed==null?new CompoundTag():seed.copy();if(seed==null){n.putInt("p",100);n.putInt("s",100);n.putBoolean("formed",false);}t.put("IEDSupervisor",n);}

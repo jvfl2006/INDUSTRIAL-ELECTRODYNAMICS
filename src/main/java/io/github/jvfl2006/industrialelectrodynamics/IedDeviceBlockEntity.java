@@ -17,13 +17,13 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.UUID;
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBaseBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-public abstract class IedDeviceBlockEntity extends SmartBlockEntity {
+public abstract class IedDeviceBlockEntity extends IedBaseBlockEntity {
     protected IedDeviceBlockEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
     // Dependent views (linked coils, conductors and supervisors) do not own an
     // independent circuit yet. They explicitly remain outside admission.

@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
-final class NativeTeslaBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+final class NativeTeslaBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  NativeTeslaBlock(Properties p){super(p);}
  void initializeTerminals(){TeslaGeometry.initialize(this);}
  @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState s){return net.minecraft.world.level.material.PushReaction.BLOCK;}

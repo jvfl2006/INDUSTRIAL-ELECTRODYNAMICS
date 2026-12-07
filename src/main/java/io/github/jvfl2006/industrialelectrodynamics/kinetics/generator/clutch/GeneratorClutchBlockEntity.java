@@ -16,299 +16,74 @@
 // Modified for IED: native namespace, provisional mechanical constants and UI labels.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.clutch;
 
-import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
-import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.INamedIconOptions;
-import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
-import com.simibubi.create.foundation.gui.AllIcons;
-import net.minecraft.core.BlockPos;
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.base.*;
+import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.mechanics.*;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import org.apache.commons.lang3.mutable.MutableFloat;
-import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
-import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
 
-import java.util.List;
-import io.github.jvfl2006.industrialelectrodynamics.solverlab.CreateStressCalibration;
-import io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics;
-import com.simibubi.create.content.kinetics.base.IRotate;
-import com.simibubi.create.infrastructure.config.AllConfigs;
-
-
-public class GeneratorClutchBlockEntity extends GeneratingKineticBlockEntity implements RotorBehaviour.IForceSource {
+public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements RotorBehaviour.IForceSource {
     protected RotorBehaviour rotorBehaviour;
-
-    private ScrollOptionBehaviour<ClutchMode> mode;
-
-    private int currentRedstonePower;
-
-    public float load;
-    private float motorLoad;
-    private float transmittedTorqueNm;
-    private boolean recalculateStress = false;
-    private int generatedSpeed;
-    private int prevRedstoneOut;
-
-    public GeneratorClutchBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
-        super(typeIn, pos, state);
-        currentRedstonePower = 0;
-        setLazyTickRate(10);
+    private boolean motor;
+    private int currentRedstonePower,previousSignal;
+    private float load,appliedTorque;
+    private double sourceRpm;
+    private NativeMechanicalTransmission.Link link;
+    public GeneratorClutchBlockEntity(BlockEntityType<?> t,BlockPos p,BlockState s){super(t,p,s);}
+    @Override public void addBehaviours(List<IedEntityBehaviour> b){
+        rotorBehaviour=new RotorBehaviour(this,.1f,0);rotorBehaviour.forceSource(this);b.add(rotorBehaviour);
     }
-
-    public void changeMode() {
-        transmittedTorqueNm=0;
-        load=0;
-        recalculateStress=true;
-        if(level!=null && !level.isClientSide && hasNetwork()) {
-            var network = getOrCreateNetwork();
-            network.remove(this);
-            if(mode.get() == ClutchMode.GENERATOR)
-                generatedSpeed = 0;
-            network.add(this);
-            updateGeneratedRotation();
-        }
+    public void rebuildRotor(){if(level!=null&&!level.isClientSide&&rotorBehaviour!=null)rotorBehaviour.checkConnectivity(null);}
+    public void updateStrength(int p){currentRedstonePower=Math.max(0,Math.min(15,p));setChanged();}
+    public void toggleMode(){motor=!motor;load=0;appliedTorque=0;notifyUpdate();}
+    private double nominalTorque(){
+        final double[] sum={0};rotorBehaviour.forEachSegment(s->sum[0]+=s.nominalStressImpact());
+        return sum[0]*(Math.PI/2)*(15-currentRedstonePower)/15;
     }
-
-    @Override
-    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
-        super.addBehaviours(behaviours);
-        rotorBehaviour = new RotorBehaviour(this, ((IRotorAssemblyPart) getBlockState().getBlock()).getInertia(), 0);
-        rotorBehaviour.forceSource(this);
-        rotorBehaviour.setChangeCallback(this::assemblyChanged);
-        behaviours.add(rotorBehaviour);
-
-        mode = new ScrollOptionBehaviour<>(ClutchMode.class, net.minecraft.network.chat.Component.translatable("industrialelectrodynamics.gui.clutch_mode"), this, new Box());
-        mode.setValue(0);
-        mode.withCallback(i -> changeMode());
-        behaviours.add(mode);
+    private NativeMechanicalTransmission.Link resolve(){
+        return NativeMechanicalTransmission.resolve(level,worldPosition,getBlockState().getValue(GeneratorClutchBlock.FACING));
     }
-
-    private void assemblyChanged() {
-        recalculateStress = true;
+    @Override public float forceSpeed(){
+        link=motor?null:resolve();
+        sourceRpm=link==null?0:link.drive().rpm();
+        if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
+        return (float)sourceRpm;
     }
-
-    private float couplingStrength() {
-        return Mth.clamp((15-currentRedstonePower)/15f,0,1);
+    @Override public float sourceForce(float velocity){
+        if(motor||link==null)return 0;
+        return (float)Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm()));
     }
-
-    private float nominalTorqueNm() {
-        return (float)CreateStressCalibration.torqueForImpact(stressSum()*couplingStrength());
+    @Override public void receiveAppliedTorque(float torque,float limit){
+        if(motor)return;
+        appliedTorque=Math.abs(torque);double nominal=nominalTorque();load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
+        if(link!=null)link.draw(appliedTorque,sourceRpm);
     }
-
-    @Override
-    public float sourceForce(float velocity) {
-        if(mode.get()!=ClutchMode.GENERATOR || getSpeed()==0 || !hasNetwork()) return 0;
-        float nominal=nominalTorqueNm();
-        if(!IRotate.StressImpact.isEnabled()) return nominal;
-        var network=getOrCreateNetwork();
-        if(!network.members.containsKey(this)) return 0;
-        float own=network.members.getOrDefault(this,0f);
-        double allowed=CreateStressCalibration.availableTorque(capacity,stress,own,getTheoreticalSpeed());
-        return (float)Math.min(nominal,Math.max(0,allowed*.999999));
-    }
-
-    @Override
-    public float forceSpeed() {
-        return mode.get()==ClutchMode.GENERATOR ? getSpeed() : 0;
-    }
-
-    @Override
-    public void receiveAppliedTorque(float torqueNm,float maximumNm) {
-        if(mode.get()!=ClutchMode.GENERATOR) return;
-        transmittedTorqueNm=Float.isFinite(torqueNm)?Math.abs(torqueNm):0;
-        float nominal=nominalTorqueNm();
-        load=nominal>0 ? Mth.clamp(transmittedTorqueNm/nominal,0,1):0;
-        if(level!=null&&!level.isClientSide&&hasNetwork()) {
-            var network=getOrCreateNetwork();
-            if(network.members.containsKey(this)) {
-                float impact=calculateStressApplied();
-                if(Math.abs(network.members.get(this)-impact)>1e-5f)
-                    network.updateStressFor(this,impact);
-            }
-        }
-    }
-
-    public void updateStrength(int receivedRedstonePower) {
-        if(currentRedstonePower != receivedRedstonePower) {
-            currentRedstonePower = receivedRedstonePower;
-            if(couplingStrength()==0){transmittedTorqueNm=0;load=0;}
-            recalculateStress = true;
-        }
-    }
-
-    @Override
-    public float getGeneratedSpeed() {
-        return generatedSpeed;
-    }
-
-    @Override
-    public void lazyTick() {
-        super.lazyTick();
-        if(mode.get() == ClutchMode.MOTOR && !level.isClientSide) {
-            var newSpeed = (int) rotorBehaviour.getAngularVelocity();
-            // Max speed constraints.
-            int limit=Math.min(RotorBehaviour.getMaxRotationSpeed(),AllConfigs.server().kinetics.maxRotationSpeed.get());
-            newSpeed=Mth.clamp(newSpeed,-limit,limit);
-            if(couplingStrength()==0) newSpeed=0;
-
-            // Update speed from average power.
-            if(newSpeed != generatedSpeed) {
-                generatedSpeed = newSpeed;
-                updateGeneratedRotation();
-            }
-        }
-    }
-
-    @Override
-    public void updateFromNetwork(float maxStress, float currentStress, int networkSize) {
-        super.updateFromNetwork(maxStress, currentStress, networkSize);
-        motorLoad = maxStress == 0 ? 0 : currentStress / maxStress;
-    }
-
-    @Override
-    public void onSpeedChanged(float previousSpeed) {
-        super.onSpeedChanged(previousSpeed);
-        if(hasNetwork())
-            updateFromNetwork(capacity, stress, getOrCreateNetwork().getSize());
-    }
-
-    public int getRedstoneOutput() {
-        float load = getLoad();
-        return Mth.floor(load * 14.0f) + (load > 0.001 ? 1 : 0);
-    }
-
-    public float getLoad() {
-        float load;
-        if(mode.get() == ClutchMode.MOTOR) {
-            load = this.motorLoad;
-        } else {
-            load = this.load;
-        }
-        return load;
-    }
-
-    @Override
-    public void tick() {
+    public int getRedstoneOutput(){return Math.min(15,(int)Math.ceil(load*15));}
+    @Override public void tick(){
         super.tick();
-        if(recalculateStress) {
-            if(hasNetwork() && !level.isClientSide) {
-                var network = getOrCreateNetwork();
-                network.updateStressFor(this, calculateStressApplied());
-                network.updateCapacityFor(this, calculateAddedStressCapacity());
-                notifyUpdate();
-            }
-            recalculateStress = false;
+        if(level==null||level.isClientSide)return;
+        currentRedstonePower=level.getBestNeighborSignal(worldPosition);
+        if(motor&&rotorBehaviour.assemblyReady()){
+            var path=resolve();double rpm=rotorBehaviour.getAngularVelocity(),limit=nominalTorque();
+            double demand=path==null?0:path.load(rpm,limit);
+            double brake=RotationalDynamics.brakeTorque(RotationalDynamics.radiansPerSecond(rpm),rotorBehaviour.getInertia(),Math.min(limit,Math.max(0,demand)),.05);
+            rotorBehaviour.applyTickForce((float)brake);appliedTorque=(float)Math.abs(brake);sourceRpm=rpm;
+            load=limit>0?(float)Math.min(1,appliedTorque/limit):0;
+            if(path!=null)path.delivered(appliedTorque,rpm);
         }
-        if(level!=null && !level.isClientSide && mode.get()==ClutchMode.GENERATOR &&
-            (getSpeed()==0 || couplingStrength()==0 || !rotorBehaviour.assemblyReady())) {
-            receiveAppliedTorque(0,0);
-        }
-        if(level!=null && !level.isClientSide && mode.get()==ClutchMode.MOTOR &&
-            rotorBehaviour.assemblyReady() && rotorBehaviour.getInertia()>0 && getSpeed()!=0) {
-            // Create supplies the total load fraction; draw the corresponding SI torque
-            // from this rotor. The rotor's stored energy is not an infinite source.
-            double maxTorque=CreateStressCalibration.torqueForImpact(
-                Mth.clamp(motorLoad,0,1)*lastCapacityProvided);
-            double brake=RotationalDynamics.brakeTorque(
-                RotationalDynamics.radiansPerSecond(rotorBehaviour.getAngularVelocity()),
-                rotorBehaviour.getInertia(),maxTorque,RotationalDynamics.GAME_TICK_SECONDS);
-            rotorBehaviour.applyTickForce((float)brake);
-        }
-        if(getRedstoneOutput() != prevRedstoneOut) {
-            level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
-            prevRedstoneOut = getRedstoneOutput();
-        }
+        int signal=getRedstoneOutput();if(signal!=previousSignal){previousSignal=signal;level.updateNeighbourForOutputSignal(worldPosition,getBlockState().getBlock());}
     }
-
-    @Override
-    protected void write(CompoundTag compound, boolean clientPacket) {
-        super.write(compound, clientPacket);
-        compound.putByte("Power", (byte) currentRedstonePower);
-        if(generatedSpeed != 0)
-            compound.putInt("GeneratedSpeed", generatedSpeed);
-        if(clientPacket && mode.get() == ClutchMode.MOTOR) {
-            compound.putFloat("MotorLoad", motorLoad);
-        }
+    public String report(){
+        double rpm=rotorBehaviour.getAngularVelocity();
+        return String.format(Locale.ROOT,"%s | shaft %.1f RPM | rotor %.1f RPM | %.2f N m | %.1f W | slip %.1f W",
+            motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,Math.abs(appliedTorque*rpm*Math.PI/30),
+            motor?0:Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rpm))*Math.PI/30));
     }
-
-    @Override
-    protected void read(CompoundTag compound, boolean clientPacket) {
-        super.read(compound, clientPacket);
-        currentRedstonePower = compound.getByte("Power");
-        if(compound.contains("GeneratedSpeed")) {
-            generatedSpeed = compound.getInt("GeneratedSpeed");
-        } else {
-            generatedSpeed = 0;
-        }
-        if(clientPacket && mode.get() == ClutchMode.MOTOR) {
-            motorLoad = compound.getFloat("MotorLoad");
-        }
-    }
-
-    public float stressSum() {
-        if (rotorBehaviour == null) return 0;
-        var totalImpact = new MutableFloat(0.0f);
-        rotorBehaviour.forEachSegment(segment ->
-                totalImpact.add(segment.nominalStressImpact())
-        );
-        return totalImpact.getValue();
-    }
-
-    @Override
-    public float calculateStressApplied() {
-        if(mode != null && mode.get() == ClutchMode.GENERATOR) {
-            this.lastStressApplied = (float)CreateStressCalibration.impactForTorque(
-                Math.min(transmittedTorqueNm,nominalTorqueNm()));
-            return lastStressApplied;
-        } else {
-            this.lastStressApplied=0;
-            return 0;
-        }
-    }
-
-    @Override
-    public float calculateAddedStressCapacity() {
-        if(mode != null && mode.get() == ClutchMode.MOTOR) {
-            this.lastCapacityProvided = stressSum()*couplingStrength();
-            return lastCapacityProvided;
-        } else {
-            this.lastCapacityProvided=0;
-            return 0;
-        }
-    }
-
-    @Override
-    public void remove() {
-        super.remove();
-        rotorBehaviour.remove();
-    }
-
-    public enum ClutchMode implements INamedIconOptions {
-        GENERATOR, MOTOR;
-
-        @Override
-        public AllIcons getIcon() {
-            return switch(this) {
-                case GENERATOR -> AllIcons.I_ROTATE_CCW;
-                case MOTOR -> AllIcons.I_PLAY;
-            };
-        }
-
-        @Override
-        public String getTranslationKey() {
-            return switch(this) {
-                case GENERATOR -> "industrialelectrodynamics.gui.clutch_mode.generator";
-                case MOTOR -> "industrialelectrodynamics.gui.clutch_mode.motor";
-            };
-        }
-    }
-
-    public static class Box extends CenteredSideValueBoxTransform {
-        public Box() {
-            super((state, dir) -> state.getValue(GeneratorClutchBlock.FACING).getAxis() != dir.getAxis());
-        }
-    }
+    @Override public void remove(){rotorBehaviour.remove();super.remove();}
+    @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");}
+    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putBoolean("IEDMotorMode",motor);t.putByte("Power",(byte)currentRedstonePower);}
 }

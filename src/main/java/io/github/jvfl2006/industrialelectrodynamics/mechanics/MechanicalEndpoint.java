@@ -1,0 +1,13 @@
+package io.github.jvfl2006.industrialelectrodynamics.mechanics;
+import net.minecraft.core.Direction;
+/** Optional external and native prime movers/loads share only this SI interface. */
+public interface MechanicalEndpoint {
+    record Drive(double rpm,double torqueLimitNm) {
+        public static final Drive OFF=new Drive(0,0);
+    }
+    boolean accepts(Direction face);
+    default Drive drive(){return Drive.OFF;}
+    default void draw(double torqueNm,double rpm){}
+    default double load(double rpm,double maxTorqueNm){return 0;}
+    default void delivered(double torqueNm,double rpm){}
+}

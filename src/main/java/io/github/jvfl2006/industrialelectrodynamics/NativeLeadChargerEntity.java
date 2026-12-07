@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.List;
 import java.util.UUID;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,7 +10,7 @@ final class NativeLeadChargerEntity extends IedDeviceBlockEntity{
     private UUID token;
     private final LeadChargerModel seed=new LeadChargerModel();
     NativeLeadChargerEntity(BlockPos p,BlockState s){super(LabRegistry.LEAD_CHARGER_ENTITY.get(),p,s);}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+    @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){return "lead_charger";}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     @Override void writeNativeInitialState(CompoundTag t){seed.writeState(t);}

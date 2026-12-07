@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,7 +14,7 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 /** Original laboratory geometry, large assembly and properties; no PG block interface. */
-class NativeLabDeviceBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+class NativeLabDeviceBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
     final LabKind kind;
     NativeLabDeviceBlock(Properties p,LabKind kind){super(p);this.kind=kind;}
     @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}

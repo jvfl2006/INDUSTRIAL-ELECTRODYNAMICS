@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-public final class NativeTransformerBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity> {
+public final class NativeTransformerBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
     final boolean modular;
     public NativeTransformerBlock(Properties p,boolean modular){super(p);this.modular=modular;}
     public void initializeTerminals(){TransformerGeometry.initialize(this);}

@@ -16,10 +16,6 @@
 // Modified for IED: native namespace and registry injection.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.housing;
 
-import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import net.createmod.catnip.placement.IPlacementHelper;
-import net.createmod.catnip.placement.PlacementHelpers;
-import net.createmod.catnip.placement.PlacementOffset;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,9 +46,8 @@ import java.util.function.Predicate;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class VerticalGeneratorHousing extends io.github.jvfl2006.industrialelectrodynamics.IedDeviceBlock implements IWrenchable, IWindingConnectable, com.simibubi.create.foundation.block.IBE<io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> {
+public class VerticalGeneratorHousing extends io.github.jvfl2006.industrialelectrodynamics.IedDeviceBlock implements IWindingConnectable, io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock<io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> {
     public static final EnumProperty<Direction> HORIZONTAL_FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final int placementHelperId = PlacementHelpers.register(new VerticalGeneratorHousing.PlacementHelper());
 
     private static final VoxelShape SHAPE = box(1, 1, 1, 15, 15, 15);
 
@@ -66,8 +61,6 @@ public class VerticalGeneratorHousing extends io.github.jvfl2006.industrialelect
 
     @Override public Class<io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> getBlockEntityClass(){return io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity.class;}
     @Override public net.minecraft.world.level.block.entity.BlockEntityType<? extends io.github.jvfl2006.industrialelectrodynamics.GeneratorHousingEntity> getBlockEntityType(){return entityType.get();}
-    // A facing change needs an electrical topology transaction. Require replacement in this candidate.
-    @Override public InteractionResult onWrenched(BlockState state,net.minecraft.world.item.context.UseOnContext context){return InteractionResult.FAIL;}
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
@@ -77,55 +70,6 @@ public class VerticalGeneratorHousing extends io.github.jvfl2006.industrialelect
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(HORIZONTAL_FACING);
-    }
-
-    @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        ItemStack heldItem = player.getItemInHand(hand);
-        IPlacementHelper placementHelper = PlacementHelpers.get(placementHelperId);
-        if (!player.isShiftKeyDown() && player.mayBuild()) {
-            if (placementHelper.matchesItem(heldItem)) {
-                placementHelper.getOffset(player, level, state, pos, hit)
-                        .placeInWorld(level, (BlockItem) heldItem.getItem(), player, hand, hit);
-                return InteractionResult.SUCCESS;
-            }
-        }
-        return super.use(state, level, pos, player, hand, hit);
-    }
-
-    @Override
-    public BlockState getRotatedBlockState(BlockState originalState, Direction targetedFace) {
-        var firstFacing = originalState.getValue(HORIZONTAL_FACING);
-        var secondFacing = firstFacing.getCounterClockWise();
-        BlockState newState = horizontal.get().defaultBlockState();
-        switch (targetedFace.getAxis()) {
-            case Y -> {
-                return IWrenchable.super.getRotatedBlockState(originalState, targetedFace);
-            }
-            case X -> {
-                if(firstFacing.getAxis() == Direction.Axis.X) {
-                    newState = newState
-                            .setValue(GeneratorHousing.HORIZONTAL_FACING, firstFacing)
-                            .setValue(GeneratorHousing.UP, secondFacing.getAxisDirection() != firstFacing.getAxisDirection());
-                } else {
-                    newState = newState
-                            .setValue(GeneratorHousing.HORIZONTAL_FACING, secondFacing)
-                            .setValue(GeneratorHousing.UP, firstFacing.getAxisDirection() != secondFacing.getAxisDirection());
-                }
-            }
-            case Z -> {
-                if(firstFacing.getAxis() == Direction.Axis.Z) {
-                    newState = newState
-                            .setValue(GeneratorHousing.HORIZONTAL_FACING, firstFacing)
-                            .setValue(GeneratorHousing.UP, secondFacing.getAxisDirection() == firstFacing.getAxisDirection());
-                } else {
-                    newState = newState
-                            .setValue(GeneratorHousing.HORIZONTAL_FACING, secondFacing)
-                            .setValue(GeneratorHousing.UP, firstFacing.getAxisDirection() == secondFacing.getAxisDirection());
-                }
-            }
-        }
-        return newState;
     }
 
     @Override
@@ -159,32 +103,4 @@ public class VerticalGeneratorHousing extends io.github.jvfl2006.industrialelect
         return state.rotate(mirrorIn.getRotation(state.getValue(HORIZONTAL_FACING)));
     }
 
-    @MethodsReturnNonnullByDefault
-    private static class PlacementHelper implements IPlacementHelper {
-        @Override
-        public Predicate<ItemStack> getItemPredicate() {
-            return stack -> stack.getItem() instanceof BlockItem item && item.getBlock() instanceof VerticalGeneratorHousing;
-        }
-
-        @Override
-        public Predicate<BlockState> getStatePredicate() {
-            return s -> s.getBlock() instanceof VerticalGeneratorHousing;
-        }
-
-        @Override
-        public PlacementOffset getOffset(Player player, Level world, BlockState state, BlockPos pos, BlockHitResult ray) {
-            List<Direction> directions = IPlacementHelper.orderedByDistanceExceptAxis(pos, ray.getLocation(),
-                    state.getValue(HORIZONTAL_FACING).getAxis(), dir -> dir == Direction.DOWN || dir == Direction.UP &&
-                            world.getBlockState(pos.relative(dir)).canBeReplaced()
-                    );
-
-
-            if (directions.isEmpty())
-                return PlacementOffset.fail();
-            else {
-                return PlacementOffset.success(pos.relative(directions.get(0)),
-                        s -> s.setValue(HORIZONTAL_FACING, state.getValue(HORIZONTAL_FACING)));
-            }
-        }
-    }
 }

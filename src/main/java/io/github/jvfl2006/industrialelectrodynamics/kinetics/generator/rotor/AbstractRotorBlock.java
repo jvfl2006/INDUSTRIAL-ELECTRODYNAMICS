@@ -16,9 +16,6 @@
 // Modified for IED: native namespace and isolated generator boundary.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor;
 
-import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import com.simibubi.create.content.kinetics.base.IRotate;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,7 +42,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public abstract class AbstractRotorBlock extends Block implements IRotorAssemblyPart, IWrenchable, IRotate {
+public abstract class AbstractRotorBlock extends Block implements IRotorAssemblyPart {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
 
     public AbstractRotorBlock(Properties properties) {
@@ -60,20 +57,6 @@ public abstract class AbstractRotorBlock extends Block implements IRotorAssembly
     @Override
     public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return true;
-    }
-
-    @Override
-    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
-        var world = context.getLevel();
-        InteractionResult result = IRotate.super.onWrenched(state, context);
-        if(!result.consumesAction())
-            return result;
-
-        var behaviour = BlockEntityBehaviour.get(world, context.getClickedPos(), RotorBehaviour.TYPE);
-        if(behaviour != null)
-            behaviour.checkConnectivity(null);
-
-        return result;
     }
 
     @Override
@@ -132,17 +115,6 @@ public abstract class AbstractRotorBlock extends Block implements IRotorAssembly
     @NotNull
     public Direction.Axis getAssemblyRotationAxis(BlockState state) {
         return state.getValue(AXIS);
-    }
-
-    // This is only for the stress impact tooltip
-    @Override
-    public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
-        return false;
-    }
-
-    @Override
-    public Direction.Axis getRotationAxis(BlockState state) {
-        return null;
     }
 
     @Override

@@ -3,7 +3,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.List;
 import java.util.UUID;
 import java.util.Locale;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.physics.PersistentSourceModel;
 import io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings;
 import net.minecraft.core.BlockPos;
@@ -20,7 +20,7 @@ final class NativeProgrammableSourceEntity extends IedDeviceBlockEntity implemen
     private boolean earthReference=true;
     private double earthQuality;
     NativeProgrammableSourceEntity(BlockPos pos,BlockState state){super(LabRegistry.SOURCE_ENTITY.get(),pos,state);}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+    @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){return "source";}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     @Override void writeNativeInitialState(CompoundTag t){t.put("IEDSource",SourceStateCodec.write(seed,earthReference,earthQuality));}

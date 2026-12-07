@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.List;
 import java.util.UUID;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.physics.MotionProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class NativeCabinetEntity extends IedDeviceBlockEntity{
     private UUID token;private CompoundTag seed;private final MotionTrack visual=new MotionTrack();
     NativeCabinetEntity(BlockEntityType<?> type,BlockPos p,BlockState s){super(type,p,s);}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+    @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){
         var b=getBlockState().getBlock();if(b instanceof NativePhaseBlock p)return "phase:"+p.kind.name();if(b instanceof NativeConverterBlock c)return "converter:"+c.kind.name();if(b instanceof NativeProtectionBlock r)return "protection:"+r.kind.name();throw new IllegalStateException("unknown cabinet");
     }

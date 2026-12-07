@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.*;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.winding.IWindingConnectable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class GeneratorHousingEntity extends IedDeviceBlockEntity {
     private UUID token;
     public GeneratorHousingEntity(BlockPos p,BlockState s){super(GeneratorRegistry.HOUSING_ENTITY.get(),p,s);}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> b){}
+    @Override public void addBehaviours(List<IedEntityBehaviour> b){}
     @Override String nativeDeviceType(){return EmbeddedGeneratorDevices.HOUSING;}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     @Override void writeNativeInitialState(CompoundTag t){

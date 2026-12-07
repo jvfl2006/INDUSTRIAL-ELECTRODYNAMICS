@@ -18,7 +18,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 
-import net.createmod.catnip.math.VoxelShaper;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -56,7 +56,7 @@ public abstract class IedHorizontalDeviceBlock extends IedDeviceBlock {
     }
 
     public static IedTerminalCollection horizontalNorthTerminals(Block block, IedTerminalBox[] terminals, VoxelShape northShape) {
-        var shaper = VoxelShaper.forHorizontal(northShape, Direction.NORTH);
+        var shaper = IedVoxelShaper.forHorizontal(northShape, Direction.NORTH);
         return IedTerminalCollection.builder(block)
                 .forAllStates(state -> IedTerminalCollection.each(terminals, terminal -> switch(state.getValue(HORIZONTAL_FACING)) {
                     case NORTH -> terminal;

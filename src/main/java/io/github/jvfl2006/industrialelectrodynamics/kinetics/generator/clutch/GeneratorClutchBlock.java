@@ -16,155 +16,59 @@
 // Modified for IED: native namespace, registry injection and native comparator output.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.clutch;
 
-import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
-import com.simibubi.create.foundation.block.IBE;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import net.createmod.catnip.math.VoxelShaper;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import io.github.jvfl2006.industrialelectrodynamics.base.*;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
-import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
+import net.minecraft.core.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.*;
 
-public class GeneratorClutchBlock extends DirectionalKineticBlock implements IBE<GeneratorClutchBlockEntity>, IRotorAssemblyPart {
-    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    public static final VoxelShaper SHAPER = VoxelShaper.forDirectional(Shapes.or(
-            box(0, 0, 0, 16, 16, 10),
-            box(4, 4, 10, 12, 12, 16)
-    ), Direction.NORTH).withVerticalShapes(Shapes.or(
-            box(0, 6, 0, 16, 16, 16),
-            box(4, 0, 4, 12, 6, 12)
-    ));
-
-    private final java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> entityType;
-    public GeneratorClutchBlock(Properties properties, java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> entityType) {
-        super(properties);
-        this.entityType = entityType;
+public class GeneratorClutchBlock extends Block implements IedEntityBlock<GeneratorClutchBlockEntity>,IRotorAssemblyPart {
+    public static final DirectionProperty FACING=BlockStateProperties.FACING;
+    public static final BooleanProperty POWERED=BlockStateProperties.POWERED;
+    private static final IedVoxelShaper SHAPER=IedVoxelShaper.forHorizontal(Shapes.or(
+        box(0,0,0,16,16,10),box(4,4,10,12,12,16)),Direction.NORTH)
+        .withVerticalShapes(Shapes.or(box(0,6,0,16,16,16),box(4,0,4,12,6,12)),
+                            Shapes.or(box(0,0,0,16,10,16),box(4,10,4,12,16,12)));
+    private final java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type;
+    public GeneratorClutchBlock(Properties p,java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type){
+        super(p);this.type=type;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(POWERED,false));
     }
-
-    @Override
-    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
-        var world = context.getLevel();
-        InteractionResult result = super.onWrenched(state, context);
-        if(!result.consumesAction())
-            return result;
-
-        var behaviour = BlockEntityBehaviour.get(world, context.getClickedPos(), RotorBehaviour.TYPE);
-        if(behaviour != null)
-            behaviour.checkConnectivity(null);
-
-        return result;
-    }
-
-    @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(POWERED);
-    }
-
-    @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
-        var initial = super.getStateForPlacement(context);
-        if(initial == null)
-            return null;
-        return initial
-                .setValue(FACING, initial.getValue(FACING).getOpposite())
-                .setValue(POWERED, context.getLevel().hasNeighborSignal(context.getClickedPos()));
-    }
-
-    @Override
-    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return SHAPER.get(state.getValue(FACING));
-    }
-
-    @Override
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean isMoving) {
-        if(world.isClientSide)
-            return;
-        var powered = world.hasNeighborSignal(pos);
-        world.setBlock(pos, state.setValue(POWERED, powered), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
-        withBlockEntityDo(world, pos, be -> {
-            be.updateStrength(world.getBestNeighborSignal(pos));
-        });
-    }
-
-    @Override
-    public Direction.Axis getRotationAxis(BlockState state) {
-        return state.getValue(FACING).getAxis();
-    }
-
-    @Override
-    public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
-        return state.getValue(FACING) == face;
-    }
-
-    @Override
-    public Class<GeneratorClutchBlockEntity> getBlockEntityClass() {
-        return GeneratorClutchBlockEntity.class;
-    }
-
-    @Override
-    public BlockEntityType<? extends GeneratorClutchBlockEntity> getBlockEntityType() {
-        return entityType.get();
-    }
-
-    @Override
-    public boolean canConnect(BlockState state, Direction dir) {
-        // Facing side is the kinetic input, opposite is the rotor assembly.
-        return state.getValue(FACING) == dir.getOpposite();
-    }
-
-    @Override
-    public boolean hasAnalogOutputSignal(BlockState state) {
-        return true;
-    }
-
-    @Override
-    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-        return getBlockEntityOptional(level, pos)
-                .map(GeneratorClutchBlockEntity::getRedstoneOutput)
-                .orElse(0);
-    }
-
-
-    @Override
-    public float getInertia() {
-        return 0.1f;
-    }
-
-    @Override
-    public Direction getPreferredFacing(BlockPlaceContext context) {
-        var preferredFacing = super.getPreferredFacing(context);
-        if(preferredFacing != null)
-            return preferredFacing;
-
-        Level world = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-
-        for(Direction facing : Direction.values()) {
-            BlockState state = world.getBlockState(pos.relative(facing, -1));
-            if(state.getBlock() instanceof IRotorAssemblyPart assembly && assembly.canConnect(state, facing)) {
-                if(preferredFacing == null) {
-                    preferredFacing = facing;
-                    continue;
-                }
-                return null;
-            }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,POWERED);}
+    @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+        Direction facing=c.getClickedFace().getOpposite();
+        for(Direction d:Direction.values()){
+            var n=c.getLevel().getBlockState(c.getClickedPos().relative(d));
+            if(n.getBlock() instanceof IRotorAssemblyPart a&&a.canConnect(n,d.getOpposite())){facing=d.getOpposite();break;}
         }
-        return preferredFacing;
+        return defaultBlockState().setValue(FACING,facing).setValue(POWERED,c.getLevel().hasNeighborSignal(c.getClickedPos()));
     }
+    @Override public VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return SHAPER.get(s.getValue(FACING));}
+    @Override public boolean canConnect(BlockState s,Direction d){return s.getValue(FACING)==d.getOpposite();}
+    @Override public float getInertia(){return .1f;}
+    @Override public Class<GeneratorClutchBlockEntity> getBlockEntityClass(){return GeneratorClutchBlockEntity.class;}
+    @Override public BlockEntityType<? extends GeneratorClutchBlockEntity> getBlockEntityType(){return type.get();}
+    @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
+    @Override public BlockState mirror(BlockState s,Mirror m){return rotate(s,m.getRotation(s.getValue(FACING)));}
+    @Override public void neighborChanged(BlockState s,Level l,BlockPos p,Block b,BlockPos other,boolean moving){
+        if(l.isClientSide)return;
+        boolean powered=l.hasNeighborSignal(p);
+        if(powered!=s.getValue(POWERED))l.setBlock(p,s.setValue(POWERED,powered),UPDATE_CLIENTS|UPDATE_KNOWN_SHAPE);
+        withBlockEntityDo(l,p,e->{e.updateStrength(l.getBestNeighborSignal(p));e.rebuildRotor();});
+    }
+    @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
+        if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
+        if(!l.isClientSide&&getBlockEntity(l,p)!=null){var e=getBlockEntity(l,p);if(player.isShiftKeyDown()&&player.mayBuild())e.toggleMode();player.displayClientMessage(Component.literal(e.report()),true);}
+        return InteractionResult.sidedSuccess(l.isClientSide);
+    }
+    @Override public boolean hasAnalogOutputSignal(BlockState s){return true;}
+    @Override public int getAnalogOutputSignal(BlockState s,Level l,BlockPos p){return getBlockEntityOptional(l,p).map(GeneratorClutchBlockEntity::getRedstoneOutput).orElse(0);}
 }

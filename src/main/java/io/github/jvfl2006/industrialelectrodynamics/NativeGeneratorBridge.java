@@ -4,7 +4,10 @@ import java.util.*;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.inductionrotor.*;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity;
+import io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat;
+import net.minecraftforge.fml.ModList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -25,9 +28,11 @@ final class NativeGeneratorBridge {
                 Float speed=null;boolean conflict=false;
                 for(var dir:List.of(Direction.UP,Direction.DOWN)){
                     var neighbor=pos.relative(dir);var state=NativeLoadedWorld.state(level,neighbor);
-                    if(state!=null&&state.getBlock() instanceof com.simibubi.create.content.kinetics.base.IRotate r&&r.hasShaftTowards(level,neighbor,state,dir.getOpposite())&&NativeLoadedWorld.entity(level,neighbor) instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity kinetic){
-                        float next=kinetic.getSpeed();if(speed!=null&&Math.abs(speed-next)>.001f)conflict=true;speed=next;
-                    }
+                    Float next=null;
+                    var be=NativeLoadedWorld.entity(level,neighbor);
+                    if(be instanceof MechanicalMachineEntity m&&m.facing().getAxis()==dir.getAxis())next=(float)m.speed();
+                    else if(ModList.get().isLoaded("create"))next=CreateMechanicalCompat.speedAt(level,neighbor,dir.getOpposite());
+                    if(next!=null){if(speed!=null&&Math.abs(speed-next)>.001f)conflict=true;speed=next;}
                 }
                 if(!conflict&&speed!=null&&Float.isFinite(speed)&&speed!=0){double arm=grid.livePanel(d.id()).getDouble("arm");grid.generatorArm(d.id(),Math.max(0,Math.min(1,arm+speed/1200.0)));}
                 continue;
@@ -53,7 +58,7 @@ final class NativeGeneratorBridge {
             double field=0,resistance=0;int rotors=0,commutators=0;
             for(var p:members){
                 var state=NativeLoadedWorld.state(level,p);var entity=NativeLoadedWorld.entity(level,p);
-                var behavior=BlockEntityBehaviour.get(level,p,RotorBehaviour.TYPE);
+                var behavior=IedEntityBehaviour.get(level,p,RotorBehaviour.TYPE);
                 if(behavior==null||!behavior.assemblyReady()||behavior.getControllerOrThis()!=rotor.getControllerOrThis()){complete=false;break;}
                 if(state.getBlock() instanceof GeneratorElectricalBlock.Commutator)commutators++;
                 if(state.getBlock() instanceof InductionRotorBlock block&&entity instanceof InductionRotorBlockEntity induction){
@@ -62,7 +67,7 @@ final class NativeGeneratorBridge {
             }
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
-            if(!Double.isFinite(rpm)||Math.abs(rpm)>272||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
+            if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
             grid.generatorDrive(d.id(),rpm,inertia,field,resistance);active.add(new Drive(d.id(),rotor));
         }
         return active;

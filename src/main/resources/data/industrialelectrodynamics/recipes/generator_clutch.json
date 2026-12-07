@@ -13,10 +13,10 @@
       "item": "minecraft:copper_ingot"
     },
     "S": {
-      "item": "create:shaft"
+      "item": "industrialelectrodynamics:mechanical_shaft"
     },
     "C": {
-      "item": "create:andesite_casing"
+      "item": "minecraft:iron_block"
     }
   },
   "result": {

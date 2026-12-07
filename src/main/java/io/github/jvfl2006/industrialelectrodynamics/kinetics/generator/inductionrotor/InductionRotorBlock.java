@@ -16,7 +16,7 @@
 // Modified for IED: native registry injection and rotor parameter access.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.inductionrotor;
 
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +30,7 @@ import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.Abs
 
 import java.util.List;
 
-public class InductionRotorBlock extends AbstractRotorBlock implements IBE<InductionRotorBlockEntity> {
+public class InductionRotorBlock extends AbstractRotorBlock implements IedEntityBlock<InductionRotorBlockEntity> {
     private final java.util.function.Supplier<BlockEntityType<? extends InductionRotorBlockEntity>> entityType;
     public InductionRotorBlock(Properties properties, java.util.function.Supplier<BlockEntityType<? extends InductionRotorBlockEntity>> entityType) {
         super(properties);

@@ -16,8 +16,8 @@
 // Modified for IED: native namespace and isolated generator boundary.
 package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor;
 
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedBaseBlockEntity;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,7 +25,7 @@ import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAss
 
 import java.util.List;
 
-public abstract class RotorBlockEntity extends SmartBlockEntity {
+public abstract class RotorBlockEntity extends IedBaseBlockEntity {
     protected RotorBehaviour rotorBehaviour;
 
     public RotorBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
@@ -33,7 +33,7 @@ public abstract class RotorBlockEntity extends SmartBlockEntity {
     }
 
     @Override
-    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+    public void addBehaviours(List<IedEntityBehaviour> behaviours) {
         assert getBlockState().getBlock() instanceof IRotorAssemblyPart;
         rotorBehaviour = new RotorBehaviour(this, ((IRotorAssemblyPart) getBlockState().getBlock()).getInertia(), damageRadius());
         behaviours.add(rotorBehaviour);

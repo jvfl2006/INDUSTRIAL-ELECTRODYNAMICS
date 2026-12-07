@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.List;
 import java.util.UUID;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.battery.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics;
 import net.minecraft.core.BlockPos;
@@ -17,7 +17,7 @@ final class NativeLabDeviceEntity extends IedDeviceBlockEntity{
     NativeLabDeviceEntity(BlockPos p,BlockState s){super(LabRegistry.DEVICE_ENTITY.get(),p,s);}
     LabKind kind(){return ((NativeLabDeviceBlock)getBlockState().getBlock()).kind;}
     private String key(){return kind().battery()?"IEDBattery":"IEDDevice";}
-    @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+    @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){return kind().name();}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     private CompoundTag initial(){

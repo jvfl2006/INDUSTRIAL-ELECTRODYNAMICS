@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,7 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-public final class NativeGridBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+public final class NativeGridBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  public static final BooleanProperty CLOSED=EquipmentMotionProperties.CLOSED;
  public static final IntegerProperty MOTION=EquipmentMotionProperties.MOTION;
  final GridKind kind;

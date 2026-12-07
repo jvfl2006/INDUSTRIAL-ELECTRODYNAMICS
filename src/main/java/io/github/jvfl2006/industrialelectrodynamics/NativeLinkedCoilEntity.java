@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.*;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class NativeLinkedCoilEntity extends IedDeviceBlockEntity{
  private UUID token;private int turns=100;
  NativeLinkedCoilEntity(BlockPos p,BlockState s){super(LabRegistry.COIL_ENTITY.get(),p,s);}
- @Override public void addBehaviours(List<BlockEntityBehaviour> behaviours){}
+ @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
  @Override String nativeDeviceType(){return ((NativeLinkedCoilBlock)getBlockState().getBlock()).secondary?"coil:secondary":"coil:primary";}
  @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
  @Override int visualTurns(){return turns;}

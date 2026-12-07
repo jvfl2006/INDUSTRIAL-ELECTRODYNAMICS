@@ -13,7 +13,7 @@
       "item": "minecraft:copper_ingot"
     },
     "S": {
-      "item": "create:shaft"
+      "item": "industrialelectrodynamics:mechanical_shaft"
     }
   },
   "result": {

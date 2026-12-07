@@ -21,8 +21,8 @@ final class CabinetGeometry {
             var label=t[j].getName();
             large[j]=new IedTerminalBox(label,xx-1.5,yy-1.8,0,xx+1.5,yy+1.8,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[column]);
         }
-        var legacyShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
-        var largeShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
+        var legacyShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
+        var largeShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
         block.setTerminalCollection(IedTerminalCollection.builder(block)
             .forAllStatesExcept(state->IedTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:t,terminal->switch(state.getValue(HORIZONTAL_FACING)){
                 case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();
@@ -62,8 +62,8 @@ final class CabinetGeometry {
             var label=terminals[j].getName();
             large[j]=new IedTerminalBox(label,xx-1.5,yy-1.8,0,xx+1.5,yy+1.8,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[column]);
         }
-        var legacyShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
-        var largeShape=net.createmod.catnip.math.VoxelShaper.forHorizontal(Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
+        var legacyShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
+        var largeShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
         block.setTerminalCollection(IedTerminalCollection.builder(block)
             .forAllStatesExcept(state->IedTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:terminals,terminal->switch(state.getValue(HORIZONTAL_FACING)){
                 case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();

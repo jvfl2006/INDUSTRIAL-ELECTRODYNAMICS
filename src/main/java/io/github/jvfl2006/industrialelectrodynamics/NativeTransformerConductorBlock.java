@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
 /** A single pole through a transformer wall or a rigid conductor segment. */
-public final class NativeTransformerConductorBlock extends IedDeviceBlock implements IBE<IedDeviceBlockEntity> {
+public final class NativeTransformerConductorBlock extends IedDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
  public static final DirectionProperty FACING=BlockStateProperties.FACING;
  private static final int[] INNER={5,0,5,11,2,11},OUTER={5,14,5,11,16,11};
  private static final int[] FLANGE={1,4,1,15,6,15},INSULATOR={3,2,3,13,14,13},BAR={6,2,6,10,14,10};

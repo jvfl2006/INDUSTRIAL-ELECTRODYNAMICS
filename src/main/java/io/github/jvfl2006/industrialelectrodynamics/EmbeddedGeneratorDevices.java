@@ -55,7 +55,7 @@ final class EmbeddedGeneratorDevices {
         // Neither saved RPM nor saved field is accepted as a fresh mechanical drive.
         Commutator(CompoundTag state){super(state);resistance=boundedNumber(data,"resistance",.5,1e-6,1e6);}
         void mechanicalSample(double rpm,double inertia,double field,double resistance) {
-            if(!Double.isFinite(rpm)||Math.abs(rpm)>272||!Double.isFinite(inertia)||inertia<=0||inertia>1e6||
+            if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||inertia>1e6||
                !Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<1e-6||resistance>1e6)
                 throw new IllegalArgumentException("invalid shaft sample");
             this.rpm=(float)rpm;this.inertia=(float)inertia;this.field=(float)field;reaction=0;

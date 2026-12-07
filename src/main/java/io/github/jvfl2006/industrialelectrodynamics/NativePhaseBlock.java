@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-public final class NativePhaseBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity>{
+public final class NativePhaseBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  final PhaseKind kind;
  public NativePhaseBlock(Properties p,PhaseKind kind){super(p);this.kind=kind;registerDefaultState(defaultBlockState().setValue(EquipmentMotionProperties.MOTION,0).setValue(CabinetAssembly.LARGE,false));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(EquipmentMotionProperties.MOTION,CabinetAssembly.LARGE);}

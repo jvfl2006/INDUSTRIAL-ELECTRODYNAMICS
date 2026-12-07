@@ -361,5 +361,10 @@
   "item.industrialelectrodynamics.generator_copper_coil": "Bobina de cobre",
   "block.industrialelectrodynamics.generator_device_connector": "Conector de dispositivos do gerador",
   "subtitles.industrialelectrodynamics.generator": "Gerador girando",
-  "ied.generator.connector.hint": "Enrolamento modular: botão direito = A; Shift + botão direito = B."
+  "ied.generator.connector.hint": "Enrolamento modular: botão direito = A; Shift + botão direito = B.",
+  "block.industrialelectrodynamics.mechanical_shaft": "Eixo mecânico",
+  "block.industrialelectrodynamics.mechanical_gearbox": "Caixa de transmissão modular",
+  "block.industrialelectrodynamics.mechanical_test_drive": "Acionador de testes (criativo)",
+  "block.industrialelectrodynamics.mechanical_dynamometer": "Dinamômetro mecânico",
+  "block.industrialelectrodynamics.create_kinetic_adapter": "Adaptador cinético Create"
 }

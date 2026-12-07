@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Same registry identity and geometry, but no legacy electrical interface. */
-final class NativeProgrammableSourceBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity> {
+final class NativeProgrammableSourceBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
     NativeProgrammableSourceBlock(Properties properties){super(properties);}
     @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
     @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.SOURCE_ENTITY.get();}

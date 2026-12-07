@@ -135,7 +135,7 @@ public final class LabRegistry {
     }
     public static final java.util.Map<io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial,RegistryObject<Item>> LEAD_MATERIALS=new java.util.EnumMap<>(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.class);
     static {for(var m:io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values())LEAD_MATERIALS.put(m,ITEMS.register(m.id,()->new Item(new Item.Properties())));}
-    static { GeneratorRegistry.register(); }
+    static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
     private static RegistryObject<Item> creativeItem(String id) {
         return ITEMS.getEntries().stream().filter(i->i.getId().getPath().equals(id)).findFirst()

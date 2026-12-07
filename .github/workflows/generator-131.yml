@@ -1,7 +1,7 @@
-name: Generator 132 mechanics validation
+name: Generator 133 standalone mechanics validation
 on:
   push:
-    branches: [build-131-modular-generator, build-132-native-mechanics]
+    branches: [build-131-modular-generator, build-132-native-mechanics, build-133-standalone-mechanics]
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
               for c in ('GeneratorRegistry','NativeGeneratorBridge','EmbeddedGeneratorDevices','NativeGeneratorTopology','GeneratorCoilItem','GeneratorPonderPlugin'):
                   assert root+c+'.class' in names, c
               assert not any(n.startswith('org/patryk3211/powergrid/') and n.endswith('.class') for n in names)
-              for f in ('generator_clutch','generator_induction_rotor','generator_large_induction_rotor','generator_housing','vertical_generator_housing','generator_commutator','generator_vertical_commutator','generator_winding','generator_rheostat','generator_carbon_pile_coil','generator_carbon_pile','generator_device_connector'):
+              for f in ('generator_clutch','generator_induction_rotor','generator_large_induction_rotor','generator_housing','vertical_generator_housing','generator_commutator','generator_vertical_commutator','generator_winding','generator_rheostat','generator_carbon_pile_coil','generator_carbon_pile','generator_device_connector','mechanical_shaft','mechanical_gearbox','mechanical_test_drive','mechanical_dynamometer','create_kinetic_adapter'):
                   for path in ('blockstates/'+f+'.json','models/item/'+f+'.json'):
                       assert 'assets/industrialelectrodynamics/'+path in names, path
               assert 'assets/industrialelectrodynamics/ponder/generator/native_assembly.nbt' in names
@@ -46,13 +46,13 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-132-mechanics-test-JAR
+          name: IED-133-standalone-mechanics-test-JAR
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: generator-132-test-reports
+          name: generator-133-test-reports
           path: |
             solver-lab/build/test-results/test/
             build/test-results/test/

@@ -1,5 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -24,7 +24,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
 /** Two real local terminals per coil. Facing determines winding dot and core axis. */
-public final class NativeLinkedCoilBlock extends IedDeviceBlock implements IBE<IedDeviceBlockEntity>{
+public final class NativeLinkedCoilBlock extends IedDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  public static final DirectionProperty AXIS_DIRECTION=CoilGeometry.AXIS_DIRECTION;
  public static final IntegerProperty PORT_ROTATION=CoilGeometry.PORT_ROTATION;
  public static final BooleanProperty START=CoilGeometry.START, END=CoilGeometry.END;

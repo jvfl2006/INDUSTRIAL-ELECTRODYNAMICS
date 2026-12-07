@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import java.util.*;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBehaviour;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.sounds.SoundSource;
@@ -18,7 +18,7 @@ final class GeneratorClientAudio {
         @Override public boolean canStartSilent(){return true;}
         @Override public void tick(){
             var world=rotor.getWorld();float rpm=Math.abs(rotor.getAngularVelocity());
-            if(world==null||Minecraft.getInstance().level!=world||!world.hasChunkAt(rotor.getPos())||!rotor.isController()||BlockEntityBehaviour.get(world,rotor.getPos(),RotorBehaviour.TYPE)!=rotor||rpm<32){active.remove(rotor);stop();return;}
+            if(world==null||Minecraft.getInstance().level!=world||!world.hasChunkAt(rotor.getPos())||!rotor.isController()||IedEntityBehaviour.get(world,rotor.getPos(),RotorBehaviour.TYPE)!=rotor||rpm<32){active.remove(rotor);stop();return;}
             volume=Mth.clamp(rpm/128f*.6f,0,1);pitch=Mth.clamp(rpm/136f,.5f,2f);
         }
     }

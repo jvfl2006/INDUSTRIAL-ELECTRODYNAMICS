@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 
-final class NativeConverterBlock extends IedHorizontalDeviceBlock implements IBE<IedDeviceBlockEntity> {
+final class NativeConverterBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
     static final IntegerProperty FAN=EquipmentMotionProperties.FAN;
     static final BooleanProperty FAULT=EquipmentMotionProperties.FAULT;
     final ConverterKind kind;

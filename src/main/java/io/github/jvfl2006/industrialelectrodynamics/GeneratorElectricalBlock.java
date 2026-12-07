@@ -1,7 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
-import com.simibubi.create.foundation.block.IBE;
+import io.github.jvfl2006.industrialelectrodynamics.base.IedEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Experimental native terminal view. Axis is magnetic axis for a winding, shaft axis for a commutator. */
-class GeneratorElectricalBlock extends IedDeviceBlock implements IBE<GeneratorElectricalEntity> {
+class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<GeneratorElectricalEntity> {
     static final EnumProperty<Direction.Axis> AXIS=BlockStateProperties.AXIS;
     final String type;
     final boolean vertical;
