@@ -43,6 +43,7 @@ tasks.register('generateLargeEquipment') {
                     }else if(a[6]=='brass'){a[6]='silver';out<<a}
                     else out<<a
                 }
+                if(!sealed&&k.openDetails)out.addAll(k.openDetails)
                 out
             }
             if(k.battery){assert batteryBoxes(false,false).any{it[6]=="battery_open_case"};assert batteryBoxes(true,false).any{it[6]=="battery_closed_case"};assert batteryBoxes(false,false).count{it[6]=="red"}==1;assert batteryBoxes(false,false).count{it[6]=="black"}==1;assert batteryBoxes(false,true).find{it[6]=="red"}[0]>batteryBoxes(false,false).find{it[6]=="red"}[0]}

@@ -160,6 +160,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         var p=d.compile();t.put("design",CellPackNbt.design(d));t.putDouble("nominalV",p.nominalV());t.putDouble("nominalAh",p.ah());
         t.putDouble("massKg",p.massKg());t.putDouble("occupied",p.occupiedFraction());t.putDouble("busbarR",p.busbarR());t.putDouble("copperKg",p.copperKg());
         var m=CellPackMaterials.requirements(d);t.putIntArray("materials",new int[]{m.cells(),m.copperBundles(),m.insulationBundles(),m.supportBundles()});
+        t.putInt("series",d.series());t.putInt("parallel",d.parallel());t.putInt("busbar",d.busbarMm2());
         t.putDouble("chargeV",p.group().chargeV*d.series());t.putDouble("cutV",p.group().cutV*d.series());t.putDouble("maxCharge",p.chargeA());t.putDouble("continuous",p.continuousA());
         t.putDouble("ambient",ambient);t.putBoolean("bmsInstalled",bmsInstalled);t.putBoolean("bmsEnabled",bms.enabled());t.putBoolean("bmsBalance",bms.balance());t.putDouble("bmsConductance",bms.conductance());t.putString("bmsTrip",bmsTrip);t.putBoolean("measured",measured);t.putBoolean("isolated",numericalFault);
         if(state!=null){
