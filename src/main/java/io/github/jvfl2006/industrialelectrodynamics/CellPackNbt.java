@@ -19,8 +19,9 @@ final class CellPackNbt {
         if(t.getInt("schema")!=SCHEMA||!t.contains("chemistry",8)||!t.contains("case",8)||!t.contains("slots",11)||!t.contains("reversed",1))
             throw new IllegalArgumentException("Invalid cell pack design");
         for(String k:new String[]{"series","parallel","clearance","busbar"})if(!t.contains(k,3))throw new IllegalArgumentException("Missing "+k);
+        int[] slots=t.getIntArray("slots");if(slots.length>CellPackDesign.MAX_CELLS)throw new IllegalArgumentException("Too many cells");
         var d=new CellPackDesign(BatteryChemistry.valueOf(t.getString("chemistry")),LeadAcidDesign.Case.valueOf(t.getString("case")),
-            t.getInt("series"),t.getInt("parallel"),t.getInt("clearance"),t.getInt("busbar"),t.getBoolean("reversed"),t.getIntArray("slots"));
+            t.getInt("series"),t.getInt("parallel"),t.getInt("clearance"),t.getInt("busbar"),t.getBoolean("reversed"),slots);
         d.compile();return d;
     }
     static CompoundTag group(BatteryPhysics.State s){

@@ -121,7 +121,7 @@ final class DeviceObservationMapper {
             }
             case "cell_pack" -> {
                 v.copy(t,"chemistry:s/chemistry","reference:s/reference","case:s/enclosure","configured:b/configured",
-                    "nominalV:nominal_V","nominalAh:nominal_Ah","massKg:mass_kg","occupied:volume_fraction","busbarR:busbar_ohm",
+                    "nominalV:nominal_V","nominalAh:nominal_Ah","series:series_groups","parallel:parallel_cells","busbar:busbar_mm2","massKg:mass_kg","occupied:volume_fraction","busbarR:busbar_ohm",
                     "copperKg:copper_kg","chargeV:charge_V","cutV:cutoff_V","maxCharge:max_charge_A","continuous:continuous_A",
                     "ambient:ambient_C","soc:soc_fraction","maxSOC:max_soc_fraction","soh:soh_fraction",
                     "capacity:capacity_Ah","remainingAh:remaining_Ah","temperature:temperature_C","cycles:cycles",

@@ -27,7 +27,7 @@ public record CellPackDesign(BatteryChemistry chemistry, LeadAcidDesign.Case enc
         return switch(c){
             case LI_ION -> new CellSize(Form.CYLINDRICAL,.0216,.0708,.0216);
             case NMC -> new CellSize(Form.PRISMATIC,.1206,.0691,.0126);
-            case LFP -> new CellSize(Form.PRISMATIC,.1742,.2077,.0725);
+            case LFP -> new CellSize(Form.PRISMATIC,.1742,.208,.073);
             case LTO -> new CellSize(Form.PRISMATIC,.116,.106,.022);
             case NICD -> new CellSize(Form.VENTED,.195,.411,.0395); // conservative half of 79 mm two-cell block
             case NIMH -> new CellSize(Form.CYLINDRICAL,.01435,.0504,.01435);
@@ -76,14 +76,21 @@ public record CellPackDesign(BatteryChemistry chemistry, LeadAcidDesign.Case enc
         if(slots.length!=series*parallel||g.size()<slots.length)throw new IllegalArgumentException("Invalid cell count");
         var seen=new HashSet<Integer>();for(int i:slots)if(i<0||i>=g.size()||!seen.add(i))throw new IllegalArgumentException("Cell overlap or outside case");
         double seriesM=terminal(g,slots[0],enclosure,!reversed)+terminal(g,slots[(series-1)*parallel],enclosure,reversed);
-        double parallelM=0;
+        double parallelM=0,parallelEffectiveM=0;
         for(int s=0;s<series;s++){
             int first=s*parallel;
             if(s+1<series)seriesM+=distance(g,slots[first],slots[first+parallel]);
-            for(int j=1;j<parallel;j++)parallelM+=2*distance(g,slots[first+j-1],slots[first+j]);
+            for(int j=1;j<parallel;j++){
+                double length=2*distance(g,slots[first+j-1],slots[first+j]);parallelM+=length;
+                // Symmetric members draw equal current; the upstream busbar
+                // segment carries all members downstream. I^2 weighting is
+                // distinct from the physical copper volume and mass.
+                double fraction=(double)(parallel-j)/parallel;
+                parallelEffectiveM+=length*fraction*fraction;
+            }
         }
-        // Conservative lumped routing: all estimated parallel links included in the series loss.
-        // Explicit unequal current sharing and routed conductor crossings are future work.
+        // Equivalent loss with equal cell current sharing. Explicit unequal branch
+        // currents and exact routed conductor crossings are outside this model.
         double copperM=seriesM+parallelM,area=busbarMm2*1e-6,copperKg=copperM*area*8960;
         double surface=2.0*(enclosure.width*enclosure.height+enclosure.width*enclosure.depth+enclosure.height*enclosure.depth);
         var group=BatteryProfile.cellGroup(chemistry,parallel,Math.max(.01,4*surface/series));
@@ -92,7 +99,7 @@ public record CellPackDesign(BatteryChemistry chemistry, LeadAcidDesign.Case enc
         double mass=group.massKg*series+copperKg;
         if(occupied>.97||mass>4500*gross)throw new IllegalArgumentException("Case volume or mass exceeded");
         return new Compiled(g,group,group.nominalV*series,group.ah,copperM,copperKg,
-            Math.max(1e-9,1.724e-8*copperM/area),mass,occupied,
+            Math.max(1e-9,1.724e-8*(seriesM+parallelEffectiveM)/area),mass,occupied,
             Math.min(group.continuous,2.5*busbarMm2),Math.min(group.maxCharge,2.5*busbarMm2),slots.length);
     }
 }

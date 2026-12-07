@@ -26,6 +26,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         super(payload);this.chemistry=chemistry;this.box=box;
         var t=payload.getCompound("IEDCellPack");
         ambient=t.contains("ambient",99)?CellPackNbt.number(t,"ambient"):25;
+        if(ambient< -100||ambient>100)throw new IllegalArgumentException("Invalid saved ambient");
         numericalFault=t.getBoolean("numericalFault");fault=t.getString("fault");if(t.contains("stock",11))stock=checkedStock(t.getIntArray("stock"));
         if(t.contains("bms",10)){
             var m=t.getCompound("bms");bmsInstalled=m.getBoolean("installed");
@@ -51,8 +52,8 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         d=validated(d);
         if(saveDraft){draft=d;return;}
         if(!materialsPaid)throw new IllegalArgumentException("Assembly material payment required");
-        var next=d.compile();var initial=CellPackPhysics.fresh(d,0);
-        design=d;compiled=next;thermal=new CellPackThermal(d,next);state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
+        var next=d.compile();var initial=CellPackPhysics.fresh(d,0);var nextThermal=new CellPackThermal(d,next);
+        design=d;compiled=next;thermal=nextThermal;state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
     }
     private static int[] checkedStock(int[] a){
         if(a.length!=4)throw new IllegalArgumentException("Invalid cell material inventory");int[] copy=a.clone();

@@ -24,6 +24,7 @@ public final class NativeWorldEffects {
         EmbeddedTransientEffects.Frame last=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         int cursor,contactCursor;
         final java.util.ArrayDeque<Vec3> lightning=new java.util.ArrayDeque<>();
+        final LinkedHashSet<UUID> observedLightning=new LinkedHashSet<>();
         List<NativeWorldConductors.Port> moving=List.of();
     }
     private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
@@ -41,7 +42,9 @@ public final class NativeWorldEffects {
     public static void lightning(net.minecraftforge.event.entity.EntityJoinLevelEvent event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof net.minecraft.world.entity.LightningBolt bolt)
             ||event.loadedFromDisk()||!level.isThundering()||!NativeAuthorityRuntime.durableOwns(level))return;
-        var s=state(level);if(s.lightning.size()<16)s.lightning.addLast(bolt.position());
+        var s=state(level);if(!s.observedLightning.add(bolt.getUUID()))return;
+        while(s.observedLightning.size()>256)s.observedLightning.remove(s.observedLightning.iterator().next());
+        if(s.lightning.size()<16)s.lightning.addLast(bolt.position());
     }
     private static boolean sky(ServerLevel level,Vec3 point){
         var block=BlockPos.containing(point);return NativeLoadedWorld.loaded(level,block)&&level.canSeeSky(block.above());

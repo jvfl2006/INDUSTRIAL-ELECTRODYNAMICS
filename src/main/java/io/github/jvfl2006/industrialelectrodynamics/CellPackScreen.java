@@ -47,7 +47,7 @@ final class CellPackScreen extends Screen {
             int s=Integer.parseInt(fields[0].getValue()),p=Integer.parseInt(fields[1].getValue()),cl=Integer.parseInt(fields[2].getValue()),cu=Integer.parseInt(fields[3].getValue());
             if(s==design.series()&&p==design.parallel()&&cl==design.clearanceMm()){
                 var next=new CellPackDesign(design.chemistry(),design.enclosure(),s,p,cl,cu,design.reversed(),design.slots());next.compile();design=next;
-            }else{design=CellPackDesign.auto(design.chemistry(),design.enclosure(),s,p,cl,cu,design.reversed());deck=colPage=rowPage=0;selected=-1;}
+            }else{var next=CellPackDesign.auto(design.chemistry(),design.enclosure(),s,p,cl,cu,design.reversed());next.compile();design=next;deck=colPage=rowPage=0;selected=-1;}
             error="";return true;
         }catch(IllegalArgumentException ex){error="Invalid geometry: "+ex.getMessage();return false;}
     }
@@ -201,8 +201,10 @@ final class CellPackScreen extends Screen {
             lastY=yy;loadedY=ly;
         }
         text(g,"OCV (model)",8,192,accent());text(g,"Steady load "+n(testA)+" A",119,192,0xffe9c575);
-        text(g,CellReferenceData.of(design.chemistry()).certificateScope(),8,204,MUTED);
-        text(g,"Model estimates; see documentation for source conditions.",8,220,MUTED);
+        double ambient=data.getDouble("ambient");
+        double available=CellPackPerformance.accessibleFraction(profile,testA,ambient,1,compiled.busbarR()/design.series());
+        text(g,"At "+n(ambient)+" C: estimated usable "+n(available*100)+"% (fixed load)",8,204,MUTED);
+        text(g,CellReferenceData.of(design.chemistry()).certificateScope(),8,220,MUTED);
     }
     private void bmsView(GuiGraphics g){
         boolean installed=data.getBoolean("bmsInstalled");

@@ -25,7 +25,8 @@ public final class CellChargeControl {
         double seconds=old.elapsed+(amps>.001?dt:0),ah=old.deliveredAh+amps*dt/3600,peak=old.peak,taper=old.taper;
         boolean done=false;
         if(s.mode()==Mode.CC_CV){
-            double termination=Math.max(.005,Math.min(s.amps*.1,s.ah()*.05));
+            double ratio=s.chemistry==BatteryChemistry.LI_ION?.02:.05;
+            double termination=Math.max(.005,Math.min(s.amps*.5,s.ah()*ratio));
             boolean qualified=load&&amps>.0005&&amps<=termination&&voltage>=s.targetV()-.015*s.series;
             taper=qualified?taper+dt:0;done=taper>=30;
         }else{

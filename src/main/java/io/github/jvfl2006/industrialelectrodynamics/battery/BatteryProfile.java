@@ -7,12 +7,12 @@ public final class BatteryProfile {
     public final double nominalV,ah,chargeV,cutV,standardCharge,maxCharge,continuous,pulse;
     public final double chargeMinC,chargeMaxC,dischargeMinC,dischargeMaxC,r0,r1,tau,heatCapacity,cooling,efficiency,monthlyLoss,cycleLife,failureC,massKg;
     private final double voltageScale;
-    public final boolean constructedLead;
+    public final boolean constructedLead,constructedCell;
     private BatteryProfile(BatteryChemistry c,String reference,double v,double ah,double r0,double r1,double heatCapacity,double cooling,double massKg,double cycleLife,double terminalAmps){
-        this.chemistry=c;this.reference=reference;this.constructedLead=reference.equals("Constructed lead-acid");this.voltageScale=v/c.nominalV;this.nominalV=v;this.ah=ah;
+        this.chemistry=c;this.reference=reference;this.constructedLead=reference.equals("Constructed lead-acid");this.constructedCell=reference.startsWith("Cell group: ");this.voltageScale=v/c.nominalV;this.nominalV=v;this.ah=ah;
         double a=ah/c.ah;
         chargeV=c.chargeV*voltageScale;cutV=c.cutV*voltageScale;
-        standardCharge=Math.min(c.standardCharge*a,terminalAmps);maxCharge=Math.min(c.maxCharge*a,terminalAmps);continuous=Math.min(c.continuous*a,terminalAmps);pulse=Math.min(c.pulse*a,terminalAmps*3.2);
+        standardCharge=Math.min(c.standardCharge*a,terminalAmps);maxCharge=Math.min(c.maxCharge*a,terminalAmps);continuous=Math.min(c.continuous*a,terminalAmps);pulse=Math.min((constructedCell&&c==BatteryChemistry.LFP?560:c.pulse)*a,terminalAmps*3.2);
         chargeMinC=c.chargeMinC;chargeMaxC=c.chargeMaxC;dischargeMinC=c.dischargeMinC;dischargeMaxC=c.dischargeMaxC;
         this.r0=r0;this.r1=r1;tau=c.tau;this.heatCapacity=heatCapacity;this.cooling=cooling;
         efficiency=c.efficiency;monthlyLoss=c.monthlyLoss;this.cycleLife=cycleLife;failureC=c.failureC;this.massKg=massKg;
@@ -28,7 +28,7 @@ public final class BatteryProfile {
         if(c==BatteryChemistry.LEAD_AGM||parallel<1||parallel>128||!Double.isFinite(cooling)||cooling<=0)
             throw new IllegalArgumentException("Invalid sealed cell group");
         double count=(double)c.series*c.parallel;
-        return new BatteryProfile(c,c.reference,c.nominalV/c.series,c.ah/c.parallel*parallel,
+        return new BatteryProfile(c,"Cell group: "+c.reference,c.nominalV/c.series,c.ah/c.parallel*parallel,
             c.r0*c.parallel/c.series/parallel,c.r1*c.parallel/c.series/parallel,
             c.heatCapacity/count*parallel,cooling,c.massKg/count*parallel,c.cycleLife,Double.POSITIVE_INFINITY);
     }
@@ -38,6 +38,9 @@ public final class BatteryProfile {
     public double voltage(double s){return chemistry.voltage(s)*voltageScale;}
     public double integral(double s){return chemistry.integral(s)*voltageScale;}
     public double maxSlope(){return chemistry.maxSlope()*voltageScale;}
-    public double resistance(double s,double t,double h){return chemistry.resistance(s,t,h)*r0/chemistry.r0;}
+    public double resistance(double s,double t,double h){
+        if(!constructedCell)return chemistry.resistance(s,t,h)*r0/chemistry.r0;
+        return CellPackPerformance.resistance(chemistry,r0,s,t,h);
+    }
     public double nominalWh(){return nominalV*ah;}
 }
