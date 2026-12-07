@@ -93,7 +93,15 @@ public final class BatteryPhysics {
                 Math.max(0,Math.max(p.dischargeMinC-s.celsius,s.celsius-p.dischargeMaxC));
             double overflow=chemicalI<0?Math.max(0,s.soc+dq/q-1):0;
             double underflow=chemicalI>0?Math.max(0,-(s.soc+dq/q)):0;
-            double chemicalStress=p.chemistry==BatteryChemistry.NICD?.15:p.chemistry==BatteryChemistry.LEAD_AGM?.5:1;
+            double chemicalStress=switch(p.chemistry){
+                case NICD -> .15;case LEAD_AGM -> .5;case NIMH -> .35;case LTO -> .45;case SODIUM_ION -> .8;default -> 1;
+            };
+            // Provisional calendar aging response of manufactured cells; not a lifetime prediction.
+            double calendar=switch(p.chemistry){
+                case LI_ION,NMC -> .025;case LFP -> .012;case LTO -> .006;case SODIUM_ION -> .018;case NIMH -> .009;default -> 0;
+            };
+            double highSoc=soc>.7?Math.pow((soc-.7)/.3,2):0;
+            if(calendar>0)soh=clamp(soh-calendar*dt/(365*86400)*agingTemp*(.25+.75*highSoc),.05,1);
             damage=clamp(damage+dt*(overCurrent*overCurrent/7200+overPulse*overPulse/30+
                 chemicalStress*overVoltage*overVoltage/30+reverse*reverse/20+
                 Math.abs(chemicalI)/p.ah*temperatureExcess/360000)
@@ -105,10 +113,11 @@ public final class BatteryPhysics {
         // Phenomenological exothermic decomposition for lithium packs. The rate is
         // a game calibration, NOT a cell safety prediction. Heat comes exclusively
         // from consumed chemical energy; it can persist after electrical failure.
-        if(p.chemistry==BatteryChemistry.LI_ION||p.chemistry==BatteryChemistry.LFP){
+        if(p.chemistry==BatteryChemistry.LI_ION||p.chemistry==BatteryChemistry.LFP||p.chemistry==BatteryChemistry.NMC||p.chemistry==BatteryChemistry.LTO||p.chemistry==BatteryChemistry.SODIUM_ION){
             double onset=p.failureC-20;
             if(s.celsius>onset){
-                double rate=Math.min(1,.0005*Math.expm1(Math.min(8,(s.celsius-onset)/10)));
+                double factor=switch(p.chemistry){case LFP,LTO->.2;case SODIUM_ION->.5;default->1;};
+                double rate=Math.min(1,.0005*factor*Math.expm1(Math.min(8,(s.celsius-onset)/10)));
                 soc*=Math.exp(-rate*dt);
             }
         }

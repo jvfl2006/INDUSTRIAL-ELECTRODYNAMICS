@@ -39,12 +39,12 @@ final class CellPackNbt {
     }
     static CompoundTag state(CellPackPhysics.State s){
         var t=new CompoundTag();t.putInt("schema",SCHEMA);var list=new ListTag();for(var g:s.groups())list.add(group(g));
-        t.put("groups",list);t.putDouble("busbarHeatJ",s.busbarHeatJ());t.putDouble("terminalJ",s.terminalJ());return t;
+        t.put("groups",list);t.putDouble("busbarHeatJ",s.busbarHeatJ());t.putDouble("terminalJ",s.terminalJ());t.putDouble("balanceHeatJ",s.balanceHeatJ());return t;
     }
     static CellPackPhysics.State state(CompoundTag t,CellPackDesign d){
         if(t.getInt("schema")!=SCHEMA||!t.contains("groups",9))throw new IllegalArgumentException("Missing cell state");
         var list=t.getList("groups",10);if(list.size()!=d.series())throw new IllegalArgumentException("Series group count mismatch");
         var groups=new BatteryPhysics.State[list.size()];for(int i=0;i<groups.length;i++)groups[i]=group(list.getCompound(i));
-        return new CellPackPhysics.State(groups,number(t,"busbarHeatJ"),number(t,"terminalJ"));
+        return new CellPackPhysics.State(groups,number(t,"busbarHeatJ"),number(t,"terminalJ"),t.contains("balanceHeatJ",99)?number(t,"balanceHeatJ"):0);
     }
 }

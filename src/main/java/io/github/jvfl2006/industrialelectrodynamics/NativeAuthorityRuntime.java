@@ -338,6 +338,20 @@ public final class NativeAuthorityRuntime {
         if(actor==null||actor.serverLevel()!=level||actor.isSpectator()||!actor.getAbilities().mayBuild||!level.mayInteract(actor,view.getBlockPos())
             ||!LargeEquipmentAssembly.nearby(level,view.getBlockPos(),actor.getX(),actor.getY(),actor.getZ()))throw new IllegalArgumentException("Battery actor not authorized");
         return command(level,view,EmbeddedPermanentGrid::batteryType,(data,id)->{
+            if(config.getBoolean("installBms")){
+                var panel=data.grid().livePanel(id);
+                if(!panel.getString("kind").equals("cell_pack")||!panel.getBoolean("configured")||panel.getBoolean("bmsInstalled")||panel.getBoolean("wired"))
+                    throw new IllegalArgumentException("Assembled disconnected pack without BMS required");
+                net.minecraft.world.item.ItemStack payment=null;
+                if(!actor.isCreative()){
+                    for(var s:actor.getInventory().items)if(s.is(LabRegistry.CELL_BMS.get())&&!s.isEmpty()){payment=s;break;}
+                    if(payment==null)throw new IllegalArgumentException("BMS module required");
+                    payment.shrink(1);
+                }
+                try{data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));}
+                catch(RuntimeException|LinkageError ex){if(payment!=null)payment.grow(1);actor.getInventory().setChanged();throw ex;}
+                actor.getInventory().setChanged();return;
+            }
             if(config.getBoolean("deposit")||config.getBoolean("withdraw")){
                 if(config.getBoolean("deposit")&&config.getBoolean("withdraw"))throw new IllegalArgumentException("Conflicting inventory commands");
                 var panel=data.grid().livePanel(id);boolean cell=panel.getString("kind").equals("cell_pack");
@@ -488,6 +502,13 @@ public final class NativeAuthorityRuntime {
             var type=view.nativeDeviceType();var id=binding.device();
             if(type.equals("source")){
                 var p=grid.livePanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
+            }else if(type.startsWith("CELL_")){
+                // Minecraft biome climate is dimensionless. This is an explicitly game-calibrated mapping.
+                double biome=level.getBiome(pos).value().getBaseTemperature();
+                double ambient=Math.max(-35,Math.min(65,25+30*(biome-.8)));
+                var layout=LargeEquipmentAssembly.layout(view.getBlockState());
+                if(level.isRainingAt(pos.above(layout==null?1:layout.height)))ambient-=3;
+                grid.sampleCellAmbient(id,ambient);
             }else if(type.startsWith("grid:")){
                 var kind=GridKind.valueOf(type.substring(5));var layout=LargeEquipmentAssembly.layout(view.getBlockState());
                 if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.livePanel(id).getBoolean("weatherWet")!=wet)grid.updateSwitchWeather(id,wet);}

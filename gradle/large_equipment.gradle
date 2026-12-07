@@ -98,6 +98,7 @@ tasks.register('generateLargeEquipment') {
                 def textures=finish?:[particle:ns+':block/atelier/steel']
                 def inventoryBoxes=new ArrayList(k.battery?batteryBoxes(false,false):k.boxes)
                 if(!finish)inventoryBoxes.collect{it[6]}.unique().each{m->textures[m]=ns+':block/atelier/'+m}
+                if(k.cellStyle){textures['battery_open_case']=ns+':block/atelier/'+k.cellStyle;textures['battery_closed_case']=ns+':block/atelier/'+k.cellStyle}
                 if(k.airSwitch && k.ports.size()==2){
                     def a=k.ports[0], b=k.ports[1]
                     def ax=(a[0]+a[3])/2d, bx=(b[0]+b[3])/2d, y=(a[1]+a[4])/2d, z=(a[2]+a[5])/2d

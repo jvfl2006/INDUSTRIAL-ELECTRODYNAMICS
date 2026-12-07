@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
-        Set<String> ids=Set.of("mechanical_shaft","mechanical_gearbox","mechanical_test_drive","mechanical_dynamometer","create_kinetic_adapter",
+        Set<String> ids=new java.util.HashSet<>(Set.of("mechanical_shaft","mechanical_gearbox","mechanical_test_drive","mechanical_dynamometer","create_kinetic_adapter",
             "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing",
             "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector",
             "wire_cutters", "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
@@ -30,7 +30,12 @@ class CreativeCatalogTest {
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",
             "transformer_compact", "transformer_controller", "transformer_supervisor", "voltage_protection_relay",
             "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module", "battery_core_test", "lead_acid_charger", "lead_battery_compact", "lead_battery_commercial", "lead_battery_industrial", "lead_battery_stationary", "lead_battery_high_capacity", "lead_battery_central", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"
-        );
+        ));
+        for(String chemistry:List.of("li_ion","nmc","lfp","lto","nicd","nimh","sodium_ion")){
+            ids.add("sealed_cell_"+chemistry);
+            for(String size:List.of("compact","commercial","industrial","stationary","high_capacity","central"))ids.add("cell_battery_"+chemistry+"_"+size);
+        }
+        ids.addAll(List.of("cell_insulation_stock","cell_support_stock","cell_bms_module"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);
     }

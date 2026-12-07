@@ -35,3 +35,6 @@ Added strict group-state NBT, materials calculations, an unregistered native flo
 
 ## Third WIP commit
 Added 42 new enclosure registrations (seven chemistry families, six sizes), a first native studio with five views, material item/catalog wiring and per-chemistry exterior model variants through existing geometry generation. New cells are manufactured gameplay components, not editable flooded electrodes. Material item icons are placeholders. The 3D appearance, screen usability, break/place projection, material transaction and all native integration remain uncompiled and unvalidated. Charger and BMS actuation, chemistry calibration, thermal coupling and lightning remain release gates.
+
+## Fourth WIP commit
+Reduced enum initializer size by reusing immutable collision envelopes, corrected creative-catalog regression fixture and item color generation. Added a first optional, inventory-funded BMS with latched next-step contactor trip and energy-accounted passive balancing. Added resident biome/rain temperature sampling (retains last sample when unloaded) and preliminary chemistry-dependent calendar and thermal effects. BMS is bidirectional isolation with manual reset, not directional FET actuation, and must be validated in-game. New battery charging equipment and lightning are not yet implemented. No compilation, tests or release.

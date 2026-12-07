@@ -716,6 +716,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
         reactive.configure(value,resistance);invalidateSamples(id);
     }
+    void sampleCellAmbient(UUID id,double celsius){
+        editable();if(model(id) instanceof EmbeddedCellPackDevice cell)cell.setAmbient(celsius);
+    }
     static boolean batteryType(String type){try{return LabKind.valueOf(type).battery();}catch(IllegalArgumentException ex){return false;}}
     void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){
         editable();var m=model(id);

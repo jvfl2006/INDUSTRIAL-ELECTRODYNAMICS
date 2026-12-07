@@ -140,6 +140,7 @@ public final class LabRegistry {
         SEALED_CELLS.put(c,ITEMS.register("sealed_cell_"+c.name().toLowerCase(java.util.Locale.ROOT),()->new Item(new Item.Properties())));}
     public static final RegistryObject<Item> CELL_INSULATION=ITEMS.register("cell_insulation_stock",()->new Item(new Item.Properties()));
     public static final RegistryObject<Item> CELL_SUPPORT=ITEMS.register("cell_support_stock",()->new Item(new Item.Properties()));
+    public static final RegistryObject<Item> CELL_BMS=ITEMS.register("cell_bms_module",()->new Item(new Item.Properties()));
     static Item[] cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry c){
         return new Item[]{SEALED_CELLS.get(c).get(),LEAD_MATERIALS.get(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.COPPER).get(),CELL_INSULATION.get(),CELL_SUPPORT.get()};
     }

@@ -72,7 +72,7 @@ public final class CreativeCatalog {
                 family("NiCd battery enclosures","cell_battery_nicd_compact","cell_battery_nicd_commercial","cell_battery_nicd_industrial","cell_battery_nicd_stationary","cell_battery_nicd_high_capacity","cell_battery_nicd_central"),
                 family("NiMH battery enclosures","cell_battery_nimh_compact","cell_battery_nimh_commercial","cell_battery_nimh_industrial","cell_battery_nimh_stationary","cell_battery_nimh_high_capacity","cell_battery_nimh_central"),
                 family("Sodium-ion battery enclosures","cell_battery_sodium_ion_compact","cell_battery_sodium_ion_commercial","cell_battery_sodium_ion_industrial","cell_battery_sodium_ion_stationary","cell_battery_sodium_ion_high_capacity","cell_battery_sodium_ion_central"),
-                family("Manufactured cells and pack materials","sealed_cell_li_ion","sealed_cell_nmc","sealed_cell_lfp","sealed_cell_lto","sealed_cell_nicd","sealed_cell_nimh","sealed_cell_sodium_ion","cell_insulation_stock","cell_support_stock"),
+                family("Manufactured cells and pack materials","sealed_cell_li_ion","sealed_cell_nmc","sealed_cell_lfp","sealed_cell_lto","sealed_cell_nicd","sealed_cell_nimh","sealed_cell_sodium_ion","cell_insulation_stock","cell_support_stock","cell_bms_module"),
                 family("Lead-acid construction materials", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"),
                 family("Passive components", "industrial_capacitor", "industrial_reactor"),
                 family("Copper cables", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),

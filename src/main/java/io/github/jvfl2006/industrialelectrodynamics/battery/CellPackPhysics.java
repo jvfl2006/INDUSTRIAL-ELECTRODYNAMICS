@@ -6,48 +6,61 @@ import java.util.Arrays;
  * Uses the existing passive RC model and includes actual busbar dissipation. */
 public final class CellPackPhysics {
     private CellPackPhysics(){}
-    public record State(BatteryPhysics.State[] groups,double busbarHeatJ,double terminalJ) {
+    public record State(BatteryPhysics.State[] groups,double busbarHeatJ,double terminalJ,double balanceHeatJ) {
+        public State(BatteryPhysics.State[] groups,double busbarHeatJ,double terminalJ){this(groups,busbarHeatJ,terminalJ,0);}
         public State {
-            if(groups==null||groups.length<1||groups.length>256||!Double.isFinite(busbarHeatJ)||busbarHeatJ<0||!Double.isFinite(terminalJ))
+            if(groups==null||groups.length<1||groups.length>256||!Double.isFinite(busbarHeatJ)||busbarHeatJ<0||!Double.isFinite(terminalJ)||!Double.isFinite(balanceHeatJ)||balanceHeatJ<0)
                 throw new IllegalArgumentException("Invalid pack state");
             groups=groups.clone();for(var g:groups)if(g==null)throw new IllegalArgumentException("Missing group");
         }
         @Override public BatteryPhysics.State[] groups(){return groups.clone();}
     }
-    public record Step(State initial,BatteryPhysics.Step[] groups,double dt,double emf,double resistance,boolean isolated) {
-        public Step {groups=groups.clone();}
+    public record Step(State initial,BatteryPhysics.Step[] groups,double dt,double emf,double resistance,boolean isolated,double[] shunts) {
+        public Step {groups=groups.clone();shunts=shunts.clone();}
         @Override public BatteryPhysics.Step[] groups(){return groups.clone();}
+        @Override public double[] shunts(){return shunts.clone();}
         public double terminalV(double current){return emf-resistance*current;}
     }
     public static State fresh(CellPackDesign design,double soc){
         design.compile();var g=new BatteryPhysics.State[design.series()];Arrays.fill(g,BatteryPhysics.fresh(soc));return new State(g,0,0);
     }
     public static Step prepare(CellPackDesign.Compiled c,State state,double dt,boolean disconnect){
-        if(!Double.isFinite(dt)||dt<=0)throw new IllegalArgumentException("Invalid timestep");
-        var g=state.groups;boolean isolated=disconnect;
+        return prepare(c,state,dt,disconnect,new double[state.groups.length]);
+    }
+    public static Step prepare(CellPackDesign.Compiled c,State state,double dt,boolean disconnect,double[] requestedShunts){
+        if(!Double.isFinite(dt)||dt<=0||requestedShunts.length!=state.groups.length)throw new IllegalArgumentException("Invalid timestep or shunts");
+        var g=state.groups;boolean isolated=disconnect;var shunts=requestedShunts.clone();
         for(var s:g)isolated|=s.failed();
         var steps=new BatteryPhysics.Step[g.length];double emf=0,r=c.busbarR();
-        for(int i=0;i<g.length;i++){steps[i]=BatteryPhysics.prepare(c.group(),g[i],dt,isolated);emf+=steps[i].emf();r+=steps[i].resistance();}
-        return new Step(state,steps,dt,isolated?0:emf,isolated?BatteryPhysics.OPEN_R:r,isolated);
+        for(int i=0;i<g.length;i++){
+            if(!Double.isFinite(shunts[i])||shunts[i]<0||shunts[i]>1)throw new IllegalArgumentException("Invalid balancing conductance");
+            if(isolated)shunts[i]=0;
+            steps[i]=BatteryPhysics.prepare(c.group(),g[i],dt,isolated);
+            double divisor=1+shunts[i]*steps[i].resistance();
+            emf+=steps[i].emf()/divisor;r+=steps[i].resistance()/divisor;
+        }
+        return new Step(state,steps,dt,isolated?0:emf,isolated?BatteryPhysics.OPEN_R:r,isolated,shunts);
     }
     public static State advance(CellPackDesign.Compiled c,Step step,double voltage,double amps,double ambient){
         if(!Double.isFinite(voltage)||!Double.isFinite(amps)||!Double.isFinite(ambient))throw new IllegalArgumentException("Nonfinite pack input");
         double expected=step.terminalV(amps);
         if(Math.abs(voltage-expected)>1e-7+1e-8*Math.max(Math.abs(step.emf),Math.abs(amps*step.resistance)))throw new IllegalArgumentException("Inconsistent pack solve");
-        var next=new BatteryPhysics.State[step.groups.length];double loss;
+        var next=new BatteryPhysics.State[step.groups.length];double loss,balance=0;
         if(step.isolated){
             for(int j=0;j<next.length;j++)next[j]=BatteryPhysics.advance(c.group(),step.groups[j],0,0,ambient);
             loss=Math.max(0,-voltage*amps*step.dt);
         }else{
             for(int j=0;j<next.length;j++){
-                var g=step.groups[j];next[j]=BatteryPhysics.advance(c.group(),g,BatteryPhysics.terminalV(g,amps),amps,ambient);
+                var g=step.groups[j];double shunt=step.shunts[j],cellI=(amps+shunt*g.emf())/(1+shunt*g.resistance());
+                double cellV=BatteryPhysics.terminalV(g,cellI);next[j]=BatteryPhysics.advance(c.group(),g,cellV,cellI,ambient);
+                balance+=cellV*cellV*shunt*step.dt;
             }
             loss=amps*amps*c.busbarR()*step.dt;
         }
-        return new State(next,step.initial.busbarHeatJ+loss,step.initial.terminalJ+voltage*amps*step.dt);
+        return new State(next,step.initial.busbarHeatJ+loss,step.initial.terminalJ+voltage*amps*step.dt,step.initial.balanceHeatJ+balance);
     }
     public static double storedJ(CellPackDesign.Compiled c,State state){double total=0;for(var s:state.groups)total+=BatteryPhysics.storedJ(c.group(),s);return total;}
-    public static double heatJ(State s){double total=s.busbarHeatJ;for(var g:s.groups)total+=g.heatJ();return total;}
+    public static double heatJ(State s){double total=s.busbarHeatJ+s.balanceHeatJ;for(var g:s.groups)total+=g.heatJ();return total;}
     public static double minSOC(State s){double v=1;for(var g:s.groups)v=Math.min(v,g.soc());return v;}
     public static double maxSOC(State s){double v=0;for(var g:s.groups)v=Math.max(v,g.soc());return v;}
     public static double maxTemperature(State s){double v=-100;for(var g:s.groups)v=Math.max(v,g.celsius());return v;}

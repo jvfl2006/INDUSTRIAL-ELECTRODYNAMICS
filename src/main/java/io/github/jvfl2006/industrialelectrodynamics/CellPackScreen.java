@@ -16,11 +16,13 @@ import java.util.ArrayList;
  * but sealed cell geometry, group telemetry and material inventory are distinct. */
 final class CellPackScreen extends Screen {
     private static final int W=330,H=240,FG=0xffdce8ed,MUTED=0xff9aacb6,OK=0xff8edab1,BAD=0xffff9985;
-    private enum Tab { DESIGN, INSPECT, LAYOUT, MATERIALS, METRICS }
+    private enum Tab { DESIGN, INSPECT, LAYOUT, MATERIALS, METRICS, BMS }
     private final BlockPos pos;private CompoundTag data;private CellPackDesign design;
     private Tab tab=Tab.DESIGN;private int x,y,ticks,deck,colPage,rowPage,selected=-1,inspectGroup;
     private String error="";private EditBox[] fields;private EditBox soc;
-    private Button reverse,assemble,draft,deposit,withdraw,setSoc;
+    private Button reverse,assemble,draft,deposit,withdraw,setSoc,bmsInstall,bmsPower,bmsBalance,bmsApply,bmsReset;
+    private EditBox bmsG;
+    private boolean wantEnabled,wantBalance;
     private final java.util.List<Button> nav=new ArrayList<>();
     private CellPackScreen(BlockPos pos,CompoundTag data){super(Component.literal(data.getString("chemistry")+" / cell pack studio"));this.pos=pos;this.data=data;design=CellPackNbt.design(data.getCompound("design"));}
     static void receive(LabNetwork.Panel m){
@@ -58,6 +60,13 @@ final class CellPackScreen extends Screen {
         soc.setVisible(commission&&!data.getBoolean("isolated"));setSoc.visible=commission;setSoc.active=commission&&!data.getBoolean("wired");
         setSoc.setMessage(Component.literal(data.getBoolean("isolated")?"Reset numeric fault":"Set SOC % (creative)"));
         reverse.setMessage(Component.literal(design.reversed()?"A - / B +":"A + / B -"));
+        if(bmsInstall!=null){
+            boolean b=tab==Tab.BMS,installed=data.getBoolean("bmsInstalled"),control=b&&installed&&data.getBoolean("editable")&&!data.getBoolean("wired");
+            bmsInstall.visible=b&&!installed;bmsInstall.active=data.getBoolean("configured")&&data.getBoolean("editable")&&!data.getBoolean("wired");
+            bmsPower.visible=bmsBalance.visible=bmsApply.visible=bmsReset.visible=b&&installed;bmsG.setVisible(b&&installed);
+            bmsPower.active=bmsBalance.active=bmsApply.active=bmsReset.active=control;bmsG.setEditable(control);
+            bmsPower.setMessage(Component.literal(wantEnabled?"Protection ON":"Protection OFF"));bmsBalance.setMessage(Component.literal(wantBalance?"Balance ON":"Balance OFF"));
+        }
     }
     private void send(boolean save){
         if(!editable()||!applyFields())return;
@@ -66,7 +75,7 @@ final class CellPackScreen extends Screen {
     private void page(int dx,int dz,int dy){var g=design.compile().grid();colPage=Math.max(0,Math.min((g.columns()-1)/12,colPage+dx));rowPage=Math.max(0,Math.min((g.rows()-1)/7,rowPage+dz));deck=Math.max(0,Math.min(g.decks()-1,deck+dy));}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;nav.clear();
-        int i=0;for(var t:Tab.values()){final Tab choice=t;button(t.name(),7+i++*63,24,61,()->switchTab(choice));}
+        int i=0;for(var t:Tab.values()){final Tab choice=t;button(t.name(),7+i++*53,24,51,()->switchTab(choice));}
         fields=new EditBox[4];String[] labels={"Series","Parallel","Clearance mm","Busbar mm2"};
         for(i=0;i<4;i++){var f=new EditBox(font,x+8,y+66+i*31,112,17,Component.literal(labels[i]));f.setMaxLength(5);fields[i]=f;addRenderableWidget(f);}
         fillFields();for(var f:fields)f.setResponder(v->{if(tab==Tab.DESIGN)applyFields();});
@@ -80,6 +89,13 @@ final class CellPackScreen extends Screen {
         nav.add(button("Group -",8,183,72,()->inspectGroup=Math.max(0,inspectGroup-1)));nav.add(button("Group +",84,183,72,()->inspectGroup=Math.min(design.series()-1,inspectGroup+1)));
         soc=new EditBox(font,x+8,y+190,49,17,Component.literal("SOC"));soc.setValue("50");addRenderableWidget(soc);
         setSoc=button("Set SOC % (creative)",62,190,140,()->{try{if(data.getBoolean("isolated")){command("resetNumericalFault");return;}var t=new CompoundTag();t.putDouble("creativeSoc",Double.parseDouble(soc.getValue().replace(',','.'))/100);LabNetwork.request(pos,true,t);}catch(NumberFormatException ex){error="Invalid SOC";}});
+        wantEnabled=data.getBoolean("bmsEnabled");wantBalance=data.getBoolean("bmsBalance");
+        bmsInstall=button("Install BMS module",8,179,138,()->command("installBms"));
+        bmsPower=button("Protection ON",8,126,115,()->{wantEnabled=!wantEnabled;visibility();});
+        bmsBalance=button("Balance ON",8,147,115,()->{wantBalance=!wantBalance;visibility();});
+        bmsG=new EditBox(font,x+164,y+147,72,17,Component.literal("Conductance S"));bmsG.setValue(n(data.getDouble("bmsConductance")));addRenderableWidget(bmsG);
+        bmsApply=button("Apply BMS",8,180,95,()->{try{var t=new CompoundTag();t.putBoolean("configureBms",true);t.putBoolean("enabled",wantEnabled);t.putBoolean("balance",wantBalance);t.putDouble("conductance",Double.parseDouble(bmsG.getValue().replace(',','.')));LabNetwork.request(pos,true,t);}catch(NumberFormatException e){error="Invalid balance setting";}});
+        bmsReset=button("Reset trip",111,180,95,()->command("resetBms"));
         button("Close",255,211,67,()->onClose());visibility();
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -148,10 +164,20 @@ final class CellPackScreen extends Screen {
         String[][] rows={{"Nominal "+v("nominalV")+" V","Terminal "+m("voltage")+" V"},{"OCV "+v("ocv")+" V","Current "+m("current")+" A"},{"Power "+m("power")+" W","R0 "+n(data.getDouble("resistance")*1000)+" mOhm"},{"SOC "+n(data.getDouble("soc")*100)+"%","Max SOC "+n(data.getDouble("maxSOC")*100)+"%"},{"SOH "+n(data.getDouble("soh")*100)+"%","Temp "+v("temperature")+" C"},{"Capacity "+v("capacity")+" Ah","Remaining "+v("remainingAh")+" Ah"},{"Polarization "+v("polarization")+" V","RC "+v("rcJ")+" J"},{"Chemical "+n(data.getDouble("chemicalJ")/3600)+" Wh","Heat "+n(data.getDouble("heatJ")/3600)+" Wh"},{"Net out "+n(data.getDouble("terminalJ")/3600)+" Wh","Cycles "+v("cycles")},{"Charge "+v("chargeV")+" V","Cutoff "+v("cutV")+" V"},{"Charge "+v("maxCharge")+" A","Continuous "+v("continuous")+" A"},{"Damage "+n(data.getDouble("damage")*100)+"%","dt "+n(data.getDouble("dt")*1000)+" ms"}};
         for(int i=0;i<rows.length;i++){text(g,rows[i][0],8,49+i*11,FG);text(g,rows[i][1],170,49+i*11,FG);}
     }
+    private void bmsView(GuiGraphics g){
+        boolean installed=data.getBoolean("bmsInstalled");
+        text(g,installed?"Installed optional BMS":"Bare battery / no electronic protection",8,54,installed?OK:MUTED);
+        text(g,"Disconnect external cables before changing the controller.",8,68,MUTED);
+        text(g,"Trip: "+(data.getString("bmsTrip").isEmpty()?"none":data.getString("bmsTrip")),8,82,data.getString("bmsTrip").isEmpty()?OK:BAD);
+        text(g,"Passive balance heat "+n(data.getDouble("balanceHeatJ"))+" J",8,96,FG);
+        text(g,"Min/max SOC "+n(data.getDouble("soc")*100)+" / "+n(data.getDouble("maxSOC")*100)+" %",8,110,FG);
+        if(installed){text(g,"Balance conductance (S)",164,133,MUTED);text(g,"Trip opens contactor on next solve",8,202,MUTED);}
+        else text(g,"Requires one BMS module from inventory",8,155,MUTED);
+    }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff64747d);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);
         text(g,title.getString(),8,7,accent());text(g,data.getString("state"),245,7,data.getBoolean("failed")?BAD:OK);
-        try{switch(tab){case DESIGN->designView(g);case INSPECT->inspect(g);case LAYOUT->layoutView(g);case MATERIALS->materials(g);case METRICS->metrics(g);}}
+        try{switch(tab){case DESIGN->designView(g);case INSPECT->inspect(g);case LAYOUT->layoutView(g);case MATERIALS->materials(g);case METRICS->metrics(g);case BMS->bmsView(g);}}
         catch(IllegalArgumentException ex){text(g,ex.getMessage(),8,54,BAD);}
         if(!error.isEmpty()||!data.getString("fault").isEmpty())text(g,error.isEmpty()?data.getString("fault"):error,8,201,BAD);
         super.render(g,mx,my,partial);

@@ -514,5 +514,6 @@
   "block.industrialelectrodynamics.cell_battery_sodium_ion_central": "Sodium-ion Battery — Central",
   "item.industrialelectrodynamics.sealed_cell_sodium_ion": "Sodium-ion manufactured cell",
   "item.industrialelectrodynamics.cell_insulation_stock": "Cell insulation (5 m²)",
-  "item.industrialelectrodynamics.cell_support_stock": "Cell supports (2 m²)"
+  "item.industrialelectrodynamics.cell_support_stock": "Cell supports (2 m²)",
+  "item.industrialelectrodynamics.cell_bms_module": "Battery management module"
 }
