@@ -47,7 +47,8 @@ final class CellChargerScreen extends Screen {
         text(g,"Buffer "+n("stored")+" / "+n("capacity")+" J",8,88,FG);text(g,"Loss "+n("loss")+" J",169,88,FG);
         text(g,"Input "+n("inputJ")+" J",8,101,FG);text(g,"Output "+n("outputJ")+" J",169,101,FG);
         text(g,"Target "+n("target")+" V / "+n("limit")+" A",8,114,FG);text(g,"Delivered "+n("deliveredAh")+" Ah",169,114,FG);
-        text(g,"Mode: "+data.getString("mode")+" / no float",132,142,MUTED);
+        text(g,"Mode: "+data.getString("mode")+" / no float",132,137,MUTED);
+        text(g,"Rated "+n("ratedW")+" W / "+n("currentMax")+" A",132,149,MUTED);
         text(g,"Series",8,160,MUTED);text(g,"Parallel",119,160,MUTED);text(g,"Limit A",230,160,MUTED);
         text(g,"DC "+n("inputMin")+"–"+n("inputMax")+" V / max out "+n("outputMax")+" V",8,220,MUTED);
         String fault=error.isEmpty()?data.getString("fault"):error;if(!fault.isEmpty())text(g,fault,8,126,BAD);super.render(g,mx,my,partial);

@@ -20,9 +20,24 @@ public final class CellPackBms {
     }
     public static String trip(CellPackDesign.Compiled compiled,CellPackPhysics.State state,double current){
         for(var g:state.groups())if(g.failed())return "GROUP FAILURE";
-        var check=CellPackPhysics.protection(compiled,state,current);
-        if(current<-.001&&check.chargeBlocked())return check.reason();
-        if(current>.001&&check.dischargeBlocked())return check.reason();
+        if(current<-.001){
+            if(-current>compiled.chargeA())return "CHARGE CURRENT";
+            var p=compiled.group();
+            for(var g:state.groups()){
+                if(g.celsius()<p.chargeMinC||g.celsius()>p.chargeMaxC)return "CHARGE TEMPERATURE";
+                double v=p.voltage(g.soc())-current*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization();
+                if(g.soc()>=1||v>=p.chargeV)return "GROUP OVERVOLTAGE / FULL";
+            }
+        }
+        if(current>.001){
+            if(current>compiled.continuousA())return "DISCHARGE CURRENT";
+            var p=compiled.group();
+            for(var g:state.groups()){
+                if(g.celsius()<p.dischargeMinC||g.celsius()>p.dischargeMaxC)return "DISCHARGE TEMPERATURE";
+                double v=p.voltage(g.soc())-current*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization();
+                if(g.soc()<=0||v<=p.cutV)return "GROUP UNDERVOLTAGE / EMPTY";
+            }
+        }
         return "";
     }
 }

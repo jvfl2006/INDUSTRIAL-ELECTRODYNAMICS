@@ -122,7 +122,8 @@ final class CellPackScreen extends Screen {
         text(g,n(p.nominalV()*p.ah()/1000)+" kWh nominal",134,97,FG);text(g,n(p.massKg())+" kg / "+n(p.occupiedFraction()*100)+"% occupied",134,112,FG);
         text(g,"Cu "+n(p.copperM())+" m / "+n(p.copperKg())+" kg",134,127,FG);text(g,"Bus R "+n(p.busbarR()*1000)+" mOhm",134,142,FG);
         text(g,"Cell "+n(size.x()*1000)+" x "+n(size.y()*1000)+" x "+n(size.z()*1000)+" mm",134,157,MUTED);
-        text(g,"No implicit BMS / sealed cells",134,173,MUTED);
+        var reference=CellReferenceData.of(design.chemistry());
+        text(g,reference.referenceEvidence(),134,173,MUTED);
     }
     private void inspect(GuiGraphics g){
         inspectGroup=Math.min(inspectGroup,design.series()-1);
@@ -157,7 +158,8 @@ final class CellPackScreen extends Screen {
         text(g,selected<0?"None":"Cell "+(selected+1),246,132,FG);
     }
     private void materials(GuiGraphics g){
-        int[] required={CellPackMaterials.requirements(design).cells(),CellPackMaterials.requirements(design).copperBundles(),CellPackMaterials.requirements(design).insulationBundles(),CellPackMaterials.requirements(design).supportBundles()},stock=data.getIntArray("stock");
+        var requirements=CellPackMaterials.requirements(design);
+        int[] required={requirements.cells(),requirements.copperBundles(),requirements.insulationBundles(),requirements.supportBundles()},stock=data.getIntArray("stock");
         String[] labels={"Manufactured cells","Copper (10 kg)","Insulation (5 m2)","Supports (2 m2)"};
         text(g,"Material",8,53,MUTED);text(g,"Required",175,53,MUTED);text(g,"Staged",253,53,MUTED);
         for(int i=0;i<4;i++){int yy=70+i*24;int have=i<stock.length?stock[i]:0;text(g,labels[i],8,yy,FG);text(g,Integer.toString(required[i]),175,yy,FG);text(g,Integer.toString(have),253,yy,have>=required[i]||data.getBoolean("freeBuild")?OK:BAD);}
@@ -179,7 +181,8 @@ final class CellPackScreen extends Screen {
         int left=x+44,top=y+68,w=266,h=105;
         double highest=Math.max(profile.chargeV,profile.voltage(1))*1.05;
         double testA=Math.min(profile.ah*.2,compiled.continuousA());
-        text(g,"Model voltage per series group / 25 C / 100% SOH",8,51,MUTED);
+        text(g,"Model voltage per series group / 25 C / 100% SOH",8,45,MUTED);
+        text(g,CellReferenceData.of(design.chemistry()).standard(),8,56,MUTED);
         g.fill(left,top,left+w+1,top+h+1,0xff101a20);
         for(int j=0;j<=4;j++){
             int yy=top+h-j*h/4;g.fill(left,yy,left+w,yy+1,0xff394c56);
@@ -198,7 +201,8 @@ final class CellPackScreen extends Screen {
             lastY=yy;loadedY=ly;
         }
         text(g,"OCV (model)",8,192,accent());text(g,"Steady load "+n(testA)+" A",119,192,0xffe9c575);
-        text(g,"Estimated model curves; not laboratory measurements.",8,204,MUTED);
+        text(g,CellReferenceData.of(design.chemistry()).certificateScope(),8,204,MUTED);
+        text(g,"Model estimates; see documentation for source conditions.",8,220,MUTED);
     }
     private void bmsView(GuiGraphics g){
         boolean installed=data.getBoolean("bmsInstalled");

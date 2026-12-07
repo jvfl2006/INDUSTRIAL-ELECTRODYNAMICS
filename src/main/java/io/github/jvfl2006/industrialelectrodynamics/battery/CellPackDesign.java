@@ -27,11 +27,11 @@ public record CellPackDesign(BatteryChemistry chemistry, LeadAcidDesign.Case enc
         return switch(c){
             case LI_ION -> new CellSize(Form.CYLINDRICAL,.0216,.0708,.0216);
             case NMC -> new CellSize(Form.PRISMATIC,.1206,.0691,.0126);
-            case LFP -> new CellSize(Form.PRISMATIC,.174,.207,.072);
+            case LFP -> new CellSize(Form.PRISMATIC,.1742,.2077,.0725);
             case LTO -> new CellSize(Form.PRISMATIC,.116,.106,.022);
             case NICD -> new CellSize(Form.VENTED,.195,.411,.0395); // conservative half of 79 mm two-cell block
             case NIMH -> new CellSize(Form.CYLINDRICAL,.01435,.0504,.01435);
-            case SODIUM_ION -> new CellSize(Form.CYLINDRICAL,.0332,.140,.0332);
+            case SODIUM_ION -> new CellSize(Form.CYLINDRICAL,.0334,.1403,.0334);
             default -> throw new IllegalArgumentException("Use flooded lead-acid design for lead");
         };
     }

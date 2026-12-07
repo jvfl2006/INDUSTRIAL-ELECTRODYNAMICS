@@ -22,7 +22,8 @@ final class CellChargerModel {
     CellChargerModel(Rating r){rating=r;}
     private static CellChargeControl.Settings defaults(){return new CellChargeControl.Settings(BatteryChemistry.LFP,4,1,20,false);}
     private void validate(CellChargeControl.Settings s){
-        if(s.targetV()>rating.outV||s.amps()>rating.outA)throw new IllegalArgumentException("Charger equipment rating exceeded");
+        if(s.targetV()>rating.outV||s.amps()>rating.outA||s.targetV()*s.amps()>rating.watts)
+            throw new IllegalArgumentException("Charger equipment voltage/current/power rating exceeded");
     }
     void configure(CompoundTag t){
         if(t.getBoolean("reset")){
@@ -83,6 +84,6 @@ final class CellChargerModel {
         t.putDouble("inV",inV);t.putDouble("inA",inA);t.putDouble("outV",outV);t.putDouble("outA",outA);t.putDouble("inputW",inV*inA);t.putDouble("outputW",outV*outA);
         t.putDouble("stored",stored);t.putDouble("capacity",rating.buffer);t.putDouble("loss",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolved",unresolved);
         t.putDouble("target",settings.targetV());t.putDouble("limit",limit);t.putDouble("deliveredAh",stage.deliveredAh());t.putBoolean("complete",stage.complete());
-        t.putDouble("inputMin",rating.inMin);t.putDouble("inputMax",rating.inMax);t.putDouble("outputMax",rating.outV);t.putDouble("currentMax",rating.outA);return t;
+        t.putDouble("inputMin",rating.inMin);t.putDouble("inputMax",rating.inMax);t.putDouble("outputMax",rating.outV);t.putDouble("currentMax",rating.outA);t.putDouble("ratedW",rating.watts);return t;
     }
 }

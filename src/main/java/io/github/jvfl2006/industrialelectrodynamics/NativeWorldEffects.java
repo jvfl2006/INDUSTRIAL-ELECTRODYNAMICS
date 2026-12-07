@@ -49,7 +49,8 @@ public final class NativeWorldEffects {
             if(!NativeLoadedWorld.loaded(level,hitBlock))continue;
             // Candidate positions come from the same loaded terminal/cable geometry as the arc engine.
             var near=ports.stream().filter(p->p.point().distanceToSqr(point)<=144
-                &&NativeLoadedWorld.loaded(level,p.anchor())&&level.canSeeSky(BlockPos.containing(p.point()).above()))
+                &&NativeLoadedWorld.loaded(level,p.anchor())&&NativeLoadedWorld.loaded(level,BlockPos.containing(p.point()))
+                &&level.canSeeSky(BlockPos.containing(p.point()).above()))
                 .sorted(java.util.Comparator.comparingDouble(p->p.point().distanceToSqr(point))).toList();
             if(near.isEmpty())continue;
             var first=near.get(0);boolean direct=first.point().distanceToSqr(point)<=2.25;

@@ -170,7 +170,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
                 sample.putDouble("ocv",groupOcv);sample.putDouble("resistance",groupR);
                 sample.putDouble("capacity",p.group().ah*g.soh());
                 sample.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p.group(),g));
-                sample.putDouble("terminalEstimate",groupOcv-g.polarization()-current*groupR);
+                if(measured)sample.putDouble("terminalEstimate",groupOcv-g.polarization()-current*groupR);
                 groups.add(sample);ocv+=groupOcv;r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
                 rc+=BatteryPhysics.polarizationJ(p.group(),g);chemical+=BatteryPhysics.chemicalJ(p.group(),g);
                 cycles=Math.max(cycles,g.cycles());damage=Math.max(damage,g.damage());polarization+=g.polarization();
