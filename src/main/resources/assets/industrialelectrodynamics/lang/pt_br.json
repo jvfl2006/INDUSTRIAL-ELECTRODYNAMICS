@@ -420,5 +420,7 @@
   "item.industrialelectrodynamics.sealed_cell_sodium_ion": "Célula Íons de sódio",
   "item.industrialelectrodynamics.cell_insulation_stock": "Isolação de células (5 m²)",
   "item.industrialelectrodynamics.cell_support_stock": "Suportes de células (2 m²)",
-  "item.industrialelectrodynamics.cell_bms_module": "Módulo de gerenciamento de bateria"
+  "item.industrialelectrodynamics.cell_bms_module": "Módulo de gerenciamento de bateria",
+  "block.industrialelectrodynamics.cell_charger_bench": "Carregador multiquímica de bancada",
+  "block.industrialelectrodynamics.cell_charger_industrial": "Carregador multiquímica industrial"
 }

@@ -38,3 +38,6 @@ Added 42 new enclosure registrations (seven chemistry families, six sizes), a fi
 
 ## Fourth WIP commit
 Reduced enum initializer size by reusing immutable collision envelopes, corrected creative-catalog regression fixture and item color generation. Added a first optional, inventory-funded BMS with latched next-step contactor trip and energy-accounted passive balancing. Added resident biome/rain temperature sampling (retains last sample when unloaded) and preliminary chemistry-dependent calendar and thermal effects. BMS is bidirectional isolation with manual reset, not directional FET actuation, and must be validated in-game. New battery charging equipment and lightning are not yet implemented. No compilation, tests or release.
+
+## Fifth WIP commit
+Added separate four-terminal multichemistry bench and industrial charger candidates, a common charge controller with lithium/sodium CC/CV termination and preliminary nickel constant-current delta-V/charge/time termination (no automatic float), finite input/output energy buffers and complete electrical telemetry. The nickel profile cannot infer battery temperature from the two output wires; this is not a real-world charger design. Tests are authored but not executed. Charging calibration, complete visual acceptance, native smoke tests, thermal coupling and lightning remain unfinished. No compilation or release.

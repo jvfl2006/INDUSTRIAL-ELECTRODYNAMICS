@@ -35,7 +35,7 @@ class CreativeCatalogTest {
             ids.add("sealed_cell_"+chemistry);
             for(String size:List.of("compact","commercial","industrial","stationary","high_capacity","central"))ids.add("cell_battery_"+chemistry+"_"+size);
         }
-        ids.addAll(List.of("cell_insulation_stock","cell_support_stock","cell_bms_module"));
+        ids.addAll(List.of("cell_insulation_stock","cell_support_stock","cell_bms_module","cell_charger_bench","cell_charger_industrial"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);
     }

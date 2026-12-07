@@ -28,7 +28,9 @@ final class CellPackScreen extends Screen {
     static void receive(LabNetwork.Panel m){
         var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new CellPackScreen(m.pos(),m.data()));
         else if(mc.screen instanceof CellPackScreen s&&s.pos.equals(m.pos())){
-            boolean built=!s.data.getBoolean("configured")&&m.data().getBoolean("configured");s.data=m.data();
+            boolean built=!s.data.getBoolean("configured")&&m.data().getBoolean("configured");
+            boolean installed=!s.data.getBoolean("bmsInstalled")&&m.data().getBoolean("bmsInstalled");s.data=m.data();
+            if(installed){s.wantEnabled=s.data.getBoolean("bmsEnabled");s.wantBalance=s.data.getBoolean("bmsBalance");if(s.bmsG!=null)s.bmsG.setValue(n(s.data.getDouble("bmsConductance")));}
             if(built){s.design=CellPackNbt.design(m.data().getCompound("design"));s.fillFields();}s.visibility();
         }
     }

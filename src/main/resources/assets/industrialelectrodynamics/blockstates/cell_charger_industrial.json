@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/cell_charger_industrial"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/cell_charger_industrial",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/cell_charger_industrial",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/cell_charger_industrial",
+      "y": 270
+    }
+  }
+}

@@ -26,6 +26,14 @@ public final class LabRegistry {
     public static final RegistryObject<IedDeviceBlock> LEAD_CHARGER=BLOCKS.register("lead_acid_charger",()->LeadChargerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
     public static final RegistryObject<Item> LEAD_CHARGER_ITEM=ITEMS.register("lead_acid_charger",()->new BlockItem(LEAD_CHARGER.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> LEAD_CHARGER_ENTITY=ENTITIES.register("lead_acid_charger",()->BlockEntityType.Builder.of(LeadChargerViewFactory::entity,LEAD_CHARGER.get()).build(null));
+    public static final java.util.Map<CellChargerModel.Rating,RegistryObject<IedDeviceBlock>> CELL_CHARGERS=new java.util.EnumMap<>(CellChargerModel.Rating.class);
+    static {for(var r:CellChargerModel.Rating.values()){
+        String id="cell_charger_"+r.name().toLowerCase(java.util.Locale.ROOT);
+        CELL_CHARGERS.put(r,BLOCKS.register(id,()->new NativeCellChargerBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),r)));
+        ITEMS.register(id,()->new BlockItem(CELL_CHARGERS.get(r).get(),new Item.Properties()));
+    }}
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> CELL_CHARGER_ENTITY=ENTITIES.register("cell_charger",
+        ()->BlockEntityType.Builder.of(NativeCellChargerEntity::new,CELL_CHARGERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final java.util.Map<LabKind, RegistryObject<IedDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {

@@ -733,7 +733,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         else throw new IllegalArgumentException("not a battery");
     }
     static boolean supportsFamilyPanel(String type){
-        return type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     private Device unformedSupervisor(Device spec){
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
