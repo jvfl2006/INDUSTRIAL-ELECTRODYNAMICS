@@ -46,9 +46,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
         final Map<Terminal,IElectricNode> nodes=new HashMap<>();
         final Map<UUID,ElectricWire> branches=new HashMap<>();
+        final List<EmbeddedLightningPulseWire> lightning=new ArrayList<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
-        void close(){closeInstruments();effects.close();network.cleanup();}
+        void clearLightning(){for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();}
+        void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
@@ -362,13 +364,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** One detached thermal step after the numerical solve, using the existing
      * native remote-cable convention: final solved sample (zero if unresolved),
      * not RMS. Read all currents before changing any branch. */
-    private void advanceThermal(boolean enabled){
+    private void advanceThermal(boolean enabled,Map<UUID,Double> transientI2t){
         var next=new LinkedHashMap<UUID,RemoteCableThermal.State>();
         for(var e:thermal.entrySet()){
             var sample=cableCurrent(e.getKey());
             if(sample.isPresent())lastCableSamples.put(e.getKey(),new CableSample(sample.getAsDouble(),cables.get(e.getKey()).resistance(),lastTick));
             else lastCableSamples.remove(e.getKey());
-            double current=sample.orElse(0);
+            double current=transientI2t.containsKey(e.getKey())?Math.sqrt(Math.max(0,transientI2t.get(e.getKey()))/.05):sample.orElse(0);
             next.put(e.getKey(),RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
         }
         for(var e:next.entrySet()){
@@ -534,14 +536,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
+        var transientI2t=new HashMap<UUID,Double>();
         try{
             for(var i:islands){
                 i.sampled=false;i.effects.expire(solvedTicks);
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
                 var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
-                i.voltageSweep.begin(watched,multiTicks);
-                if(meters.isEmpty()&&watched.isEmpty()&&i.instruments.isEmpty())i.network.calculate(multiTicks);
-                else{ i.network.prepare(multiTicks);for(int sub=0;sub<multiTicks;sub++){i.network.singleTick();for(var instrument:i.instruments.values())instrument.sample(gameTick);sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());} }
+                boolean storm=!i.lightning.isEmpty();
+                int steps=storm?Math.max(128,multiTicks):multiTicks;
+                i.voltageSweep.begin(watched,steps);
+                if(!storm&&meters.isEmpty()&&watched.isEmpty()&&i.instruments.isEmpty())i.network.calculate(steps);
+                else{
+                    i.network.prepare(steps);
+                    if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
+                    for(int sub=0;sub<steps;sub++){
+                        i.network.singleTick();
+                        if(storm&&i.network.isConverged())for(var e:i.branches.entrySet())if(transientI2t.containsKey(e.getKey())){
+                            double amps=e.getValue().current(),energy=amps*amps*i.network.getDeltaTime();
+                            if(Double.isFinite(energy))transientI2t.merge(e.getKey(),energy,Double::sum);
+                        }
+                        for(var instrument:i.instruments.values())instrument.sample(gameTick);
+                        sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
+                    }
+                }
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
@@ -551,11 +568,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
             tripLinkedPilots();
-            advanceThermal(heatEnabled);
+            advanceThermal(heatEnabled,transientI2t);
+            // Clear after thermal sampling so the last converged sample remains usable.
+            for(var island:islands)island.clearLightning();
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
         }catch(RuntimeException|LinkageError ex){
-            faulted=true;for(var i:islands)i.sampled=false;throw ex;
+            faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;
         }
     }
     // World adapter must prove loaded target/path and renew/remove transient loads.
@@ -568,6 +587,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(model instanceof EmbeddedPersistentGridSeriesDevice g&&g.kind==GridKind.GROUND&&g.electrode.valid())return true;
         }
         return false;
+    }
+    /** One finite game disturbance attached to the existing island. A null
+     * return is accepted only where an explicit physical earth return exists. */
+    boolean lightning(Terminal a,Terminal b,boolean direct){
+        editable();var island=effectIsland(a);
+        if(island.lightning.size()>=4)return false;
+        if(b==null&&!physicallyGrounded(island)||b!=null&&(a.equals(b)||effectIsland(b)!=island))return false;
+        var profile=direct?io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.DIRECT:
+            io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.NEARBY;
+        var w=new EmbeddedLightningPulseWire(island.nodes.get(a),b==null?null:island.nodes.get(b),profile);
+        island.network.addWire(w);island.lightning.add(w);island.sampled=false;return true;
     }
     boolean effectConnected(Terminal a,Terminal b){
         check();return !faulted&&byDevice.containsKey(a.device())&&byDevice.get(a.device())==byDevice.get(b.device());

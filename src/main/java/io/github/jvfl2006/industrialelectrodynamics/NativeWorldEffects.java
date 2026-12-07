@@ -23,6 +23,7 @@ public final class NativeWorldEffects {
         final Map<UUID,EmbeddedTransientEffects.ContactSpec> contacts=new HashMap<>();
         EmbeddedTransientEffects.Frame last=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         int cursor,contactCursor;
+        final java.util.ArrayDeque<Vec3> lightning=new java.util.ArrayDeque<>();
         List<NativeWorldConductors.Port> moving=List.of();
     }
     private static final Map<ServerLevel,State> WORLDS=new WeakHashMap<>();
@@ -34,6 +35,33 @@ public final class NativeWorldEffects {
         var e=event.getEntity();
         if(e.level() instanceof ServerLevel l&&NativeAuthorityRuntime.durableOwns(l)&&EntityArcTarget.eligible(e)){
             var s=state(l);if(s.observed.size()<256)s.observed.add(e.getUUID());
+        }
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void lightning(net.minecraftforge.event.entity.EntityJoinLevelEvent event){
+        if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof net.minecraft.world.entity.LightningBolt bolt)
+            ||event.loadedFromDisk()||!level.isThundering()||!NativeAuthorityRuntime.durableOwns(level))return;
+        var s=state(level);if(s.lightning.size()<16)s.lightning.addLast(bolt.position());
+    }
+    private static void strike(ServerLevel level,EmbeddedPermanentGrid grid,State s,List<NativeWorldConductors.Port> ports){
+        while(!s.lightning.isEmpty()){
+            var point=s.lightning.removeFirst();var hitBlock=BlockPos.containing(point);
+            if(!NativeLoadedWorld.loaded(level,hitBlock))continue;
+            // Candidate positions come from the same loaded terminal/cable geometry as the arc engine.
+            var near=ports.stream().filter(p->p.point().distanceToSqr(point)<=144
+                &&NativeLoadedWorld.loaded(level,p.anchor())&&level.canSeeSky(BlockPos.containing(p.point()).above()))
+                .sorted(java.util.Comparator.comparingDouble(p->p.point().distanceToSqr(point))).toList();
+            if(near.isEmpty())continue;
+            var first=near.get(0);boolean direct=first.point().distanceToSqr(point)<=2.25;
+            var a=first.terminal();
+            if(grid.effectGrounded(a)){grid.lightning(a,null,direct);continue;}
+            // No arbitrary grounding of a floating installation: represent only a
+            // differential induced disturbance where a distinct return is present.
+            for(var candidate:near){
+                if(candidate.terminal().equals(a)||candidate.point().distanceToSqr(first.point())<.25
+                    ||!grid.effectConnected(a,candidate.terminal()))continue;
+                grid.lightning(a,candidate.terminal(),false);break;
+            }
         }
     }
     private static void contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state,List<NativeWorldConductors.Port> conductors){
@@ -215,6 +243,9 @@ public final class NativeWorldEffects {
         contacts(l,grid,s,ports);arcs(l,grid,s,ports);
         grid.monitorEffectTerminals(ports.stream().map(NativeWorldConductors.Port::terminal).distinct().toList());
         NativeTeslaRF.prepare(l,grid,ports);
+        // Apply after other world topology/effect preparation; no later topology
+        // rebuild should detach the event before its single logical solve.
+        strike(l,grid,s,ports);
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=state(l);var frame=grid.drainEffects();s.last=frame;
