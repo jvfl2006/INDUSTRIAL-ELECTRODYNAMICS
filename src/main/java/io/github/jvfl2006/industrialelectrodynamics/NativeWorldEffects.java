@@ -93,8 +93,22 @@ public final class NativeWorldEffects {
                 &&level.canSeeSky(BlockPos.containing(p.point()).above()))
                 .sorted(java.util.Comparator.comparingDouble(p->p.point().distanceToSqr(point))).toList();
             var rod=rodPort(level,point,ports);
-            if(near.isEmpty()&&rod==null)continue;
-            var first=rod!=null?rod:near.get(0);
+            // A direct strike is allowed to hit an intact insulated cable too.
+            // Human contact/arc exposure rules are deliberately unchanged.
+            NativeWorldConductors.Port directCable=null;double cableDistance=2.25;
+            for(var id:grid.physicalCableIds()){
+                var view=NativeWorldConductors.cable(level,grid,id);if(view==null||view.physical().thermal().conductorFailed())continue;
+                var edge=grid.cableSpec(id).orElse(null);if(edge==null)continue;
+                var aabb=new AABB(view.visual().a(),view.visual().b()).inflate(2+view.visual().a().distanceTo(view.visual().b())*.25);
+                if(!aabb.contains(point))continue;
+                for(var segment:NativeWorldConductors.segments(level,view)){
+                    var p=NativeWorldConductors.closest(segment.a(),segment.b(),point);
+                    double d=p.distanceToSqr(point);if(d>=cableDistance||!sky(level,p))continue;
+                    cableDistance=d;directCable=new NativeWorldConductors.Port(NativeWorldConductors.cableTerminal(edge,view.visual(),p),p,BlockPos.containing(p));
+                }
+            }
+            if(near.isEmpty()&&rod==null&&directCable==null)continue;
+            var first=rod!=null?rod:directCable!=null&&(near.isEmpty()||cableDistance<near.get(0).point().distanceToSqr(point))?directCable:near.get(0);
             var earth=grid.lightningEarthPath();
             var shield=rod==null?shieldPort(level,grid,point,earth,first):null;
             if(shield!=null){grid.lightning(shield.terminal(),null,true);continue;}

@@ -41,6 +41,7 @@ final class DeviceObservationMapper {
     }
     static String kindId(String type){
         if(type.startsWith("coil:")||type.startsWith("conductor:")||type.equals("supervisor")||type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
+        if(type.startsWith("cell_charger:"))return "cell_charger_"+type.substring(13).toLowerCase(java.util.Locale.ROOT);
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
         if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).id;
@@ -112,6 +113,23 @@ final class DeviceObservationMapper {
                 v.copy(t,"volts:absorption_V","floatV:float_V","amps:limit_A","status:s/state","fault:s/fault","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J");
                 if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","target:target_V","limit:current_limit_A");
             }
+            case "cell_charger" -> {
+                v.copy(t,"chemistry:s/chemistry","rating:s/rating","mode:s/mode","status:s/state","fault:s/fault",
+                    "series:series_groups","parallel:parallel_cells","amps:limit_A","target:target_V","ratedW:rated_W",
+                    "stored:stored_J","capacity:capacity_J","loss:loss_J","inputJ:input_J","outputJ:output_J","unresolved:unresolved_J","deliveredAh:delivered_Ah","complete:b/complete");
+                if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","inputW:input_W","outputW:output_W");
+            }
+            case "cell_pack" -> {
+                v.copy(t,"chemistry:s/chemistry","reference:s/reference","case:s/enclosure","configured:b/configured",
+                    "nominalV:nominal_V","nominalAh:nominal_Ah","massKg:mass_kg","occupied:volume_fraction","busbarR:busbar_ohm",
+                    "copperKg:copper_kg","chargeV:charge_V","cutV:cutoff_V","maxCharge:max_charge_A","continuous:continuous_A",
+                    "ambient:ambient_C","soc:soc_fraction","maxSOC:max_soc_fraction","soh:soh_fraction",
+                    "capacity:capacity_Ah","remainingAh:remaining_Ah","temperature:temperature_C","cycles:cycles",
+                    "damage:damage","ocv:open_circuit_V","resistance:internal_ohm","polarization:polarization_V",
+                    "chemicalJ:chemical_J","rcJ:polarization_J","heatJ:heat_J","terminalJ:terminal_J","balanceHeatJ:balance_heat_J",
+                    "bmsInstalled:b/bms_installed","bmsEnabled:b/bms_enabled","bmsBalance:b/bms_balance","bmsTrip:s/bms_trip","thermalLinks:thermal_links");
+                if(t.getBoolean("measured"))v.copy(t,"voltage:terminal_V","current:discharge_A","power:output_W","dt:step_s");
+            }
             case "battery" -> {
                 v.copy(t,"chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V",
                     "temperature:temperature_C","cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J",
@@ -141,6 +159,24 @@ final class DeviceObservationMapper {
         var v=new Values();
         if(root.contains("IEDTesla",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDTesla"),"formed:b/formed","enabled:b/enabled","p:primary_turns","s:secondary_turns","stored:stored_J","heat:heat_J","loss:loss_J","fault:s/fault");
         else if(root.contains("IEDLeadCharger",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDLeadCharger"),"volts:absorption_V","floatV:float_V","amps:limit_A","enabled:b/enabled","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J","fault:s/fault");
+        else if(root.contains("IEDCellCharger",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDCellCharger"),
+            "chemistry:s/chemistry","series:series_groups","parallel:parallel_cells","amps:limit_A","enabled:b/enabled",
+            "stored:stored_J","loss:loss_J","inputJ:input_J","outputJ:output_J","unresolved:unresolved_J","fault:s/fault");
+        else if(root.contains("IEDCellPack",Tag.TAG_COMPOUND)){
+            var pack=root.getCompound("IEDCellPack");v.copy(pack,"ambient:ambient_C","numericalFault:b/isolated","fault:s/fault");
+            boolean assembled=pack.contains("design",Tag.TAG_COMPOUND)&&pack.contains("state",Tag.TAG_COMPOUND);v.b("configured",assembled);
+            if(assembled){
+                var design=pack.getCompound("design");v.copy(design,"chemistry:s/chemistry","case:s/enclosure","series:series_groups","parallel:parallel_cells","busbar:busbar_mm2");
+                var state=pack.getCompound("state");v.copy(state,"terminalJ:terminal_J","balanceHeatJ:balance_heat_J");
+                var groups=state.getList("groups",Tag.TAG_COMPOUND);
+                if(!groups.isEmpty()){
+                    double minSoc=1,maxSoc=0,minSoh=1,temp=-100,cycles=0,damage=0,heat=state.getDouble("busbarHeatJ")+state.getDouble("balanceHeatJ");boolean failed=false;
+                    for(int i=0;i<groups.size();i++){var g=groups.getCompound(i);minSoc=Math.min(minSoc,g.getDouble("soc"));maxSoc=Math.max(maxSoc,g.getDouble("soc"));minSoh=Math.min(minSoh,g.getDouble("soh"));temp=Math.max(temp,g.getDouble("temperature"));cycles=Math.max(cycles,g.getDouble("cycles"));damage=Math.max(damage,g.getDouble("damage"));heat+=g.getDouble("heatJ");failed|=g.getBoolean("failed");}
+                    v.n("soc_fraction",minSoc);v.n("max_soc_fraction",maxSoc);v.n("soh_fraction",minSoh);v.n("temperature_C",temp);v.n("cycles",cycles);v.n("damage",damage);v.n("heat_J",heat);v.b("failed",failed);
+                }
+            }
+            if(pack.contains("bms",Tag.TAG_COMPOUND))v.copy(pack.getCompound("bms"),"installed:b/bms_installed","enabled:b/bms_enabled","balance:b/bms_balance","trip:s/bms_trip");
+        }
         else if(root.contains("IEDBattery",Tag.TAG_COMPOUND))v.copy(root.getCompound("IEDBattery"),
             "chemistry:s/chemistry","soc:soc_fraction","soh:soh_fraction","polarization:polarization_V","temperature:temperature_C",
             "cycles:cycles","damage:damage","heatJ:heat_J","terminalJ:terminal_J","failed:b/failed","isolated:b/isolated","fault:s/fault");

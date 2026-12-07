@@ -77,3 +77,10 @@ Added a server-side storm lightning queue, selecting exposed resident terminal/c
 
 ## Tenth WIP commit: interception and earth-path validation
 Added a conservative metallic-continuity graph for lightning interception using intact native cable links, passive metallic devices, mesh contacts and verified ground electrodes; scheduling-island membership alone is not proof of a shield's earth continuity. Existing bare cables may serve as overhead shield wires if they have a verified metallic route to earth and pass the game geometry interception heuristic. A vanilla upright lightning rod with an actual IED terminal immediately below routes a strike into the network rather than suppressing it. The source still solves against the actual finite ground, clamps and connected equipment. No universal immunity or engineering-certified protection radius is claimed. Dedicated rod/cable item variants not added; reuses existing assets. Test sources added for continuity, open paths and device exclusion. Not compiled or executed.
+
+## Eleventh WIP commit: external observations and surge heating
+- Fixed native device observations for both new charger ratings and all cell packs, including explicit live/checkpoint telemetry mappings. Checkpoint observations deliberately omit unavailable terminal measurements.
+- Earth continuity now uses one cached multi-source shortest-path computation per event, instead of repeating a traversal for every shield-wire sample.
+- Direct strike selection includes intact insulated cables; ordinary shock/arc contact rules stay unchanged. Injection remains approximated at a connected cable endpoint, not a midspan traveling wave.
+- Added an integrated square-current surge thermal path, with immediate conductor failure when the estimated temperature crosses the material melting point; ordinary heat timer and overheating configuration retained. No synthetic damage applied in parallel with the actual solved current.
+- Added cable surge tests, not executed. No compilation or release. New API observations, protection behavior, candidate selection, assets, chemistry calibration and all acceptance tests still require validation.

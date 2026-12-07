@@ -152,6 +152,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         if(draft!=null)t.put("draft",CellPackNbt.design(draft));if(design!=null){t.put("design",CellPackNbt.design(design));t.put("state",CellPackNbt.state(state));}
         saved.put("IEDCellPack",t);return saved.copy();
     }
+    @Override synchronized CompoundTag apiPanel(){return livePanel(false);}
     @Override synchronized CompoundTag livePanel(boolean wired){
         var t=new CompoundTag();t.putString("kind","cell_pack");t.putString("chemistry",chemistry.name());t.putString("case",box.name());
         t.putIntArray("stock",stock);t.putString("reference",chemistry.reference);t.putBoolean("configured",design!=null);t.putBoolean("wired",wired);t.putString("fault",fault);

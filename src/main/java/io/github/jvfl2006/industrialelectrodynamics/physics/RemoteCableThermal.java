@@ -21,6 +21,19 @@ public final class RemoteCableThermal {
         }
         public double resistance(){return conductorFailed?OPEN_R:profile.legacy()?profile.paidResistance(paidItems):profile.resistance(length,temperature);}
     }
+    /** Integrate a converged surge window without confusing its last sample with RMS.
+     * A conductor reaching its material melting threshold fails in this game model,
+     * even when the ordinary overheat timer has not yet expired. */
+    public static State advanceSurge(State s,double ampSquaredSeconds,double dt,boolean enabled){
+        if(!enabled||s.conductorFailed()||!Double.isFinite(ampSquaredSeconds)||ampSquaredSeconds<0||!Double.isFinite(dt)||dt<=0)return s;
+        double energy=ampSquaredSeconds*s.resistance()-s.cooling()*(s.temperature()-s.ambient())*dt;
+        double t=s.temperature()+energy/s.capacity();if(!Double.isFinite(t))return s;
+        var regular=advance(s,Math.sqrt(ampSquaredSeconds/dt),dt,true);
+        double melt=s.profile().material==CableProfile.Material.ALUMINIUM?660.3:1084.6;
+        if(t<melt)return regular;
+        return new State(s.profile(),s.length(),t,s.capacity(),s.cooling(),s.ambient(),s.threshold(),
+            s.limit(),s.limit(),CableInsulationState.failedAfterHeating(s.profile(),s.insulationFailed(),t),true,s.paidItems());
+    }
     public static State advance(State s,double amps,double dt,boolean enabled){
         if(!enabled||s.conductorFailed()||!Double.isFinite(amps)||!Double.isFinite(dt)||dt<=0)return s;
         double energy=(amps*amps*s.resistance()-s.cooling()*(s.temperature()-s.ambient()))*dt;

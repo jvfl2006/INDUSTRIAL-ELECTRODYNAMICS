@@ -370,8 +370,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var sample=cableCurrent(e.getKey());
             if(sample.isPresent())lastCableSamples.put(e.getKey(),new CableSample(sample.getAsDouble(),cables.get(e.getKey()).resistance(),lastTick));
             else lastCableSamples.remove(e.getKey());
-            double current=transientI2t.containsKey(e.getKey())?Math.sqrt(Math.max(0,transientI2t.get(e.getKey()))/.05):sample.orElse(0);
-            next.put(e.getKey(),RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
+            double current=sample.orElse(0);
+            next.put(e.getKey(),transientI2t.containsKey(e.getKey())?
+                RemoteCableThermal.advanceSurge(e.getValue(),transientI2t.get(e.getKey()),.05,enabled):
+                RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
         }
         for(var e:next.entrySet()){
             var state=e.getValue();var c=cables.get(e.getKey());
