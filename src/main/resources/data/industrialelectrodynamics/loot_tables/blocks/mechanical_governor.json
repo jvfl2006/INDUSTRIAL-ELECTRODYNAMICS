@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"industrialelectrodynamics:mechanical_governor"}],"conditions":[{"condition":"minecraft:survives_explosion"}]}]}

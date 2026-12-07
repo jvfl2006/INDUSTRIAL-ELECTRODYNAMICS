@@ -31,7 +31,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private boolean motor;
     private int currentRedstonePower,previousSignal;
     private float load,appliedTorque;
-    private double sourceRpm;
+    private double sourceRpm,governedTorque,governedTarget;
     private NativeMechanicalTransmission.Link link;
     public GeneratorClutchBlockEntity(BlockEntityType<?> t,BlockPos p,BlockState s){super(t,p,s);}
     @Override public void addBehaviours(List<IedEntityBehaviour> b){
@@ -51,16 +51,23 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         link=motor?null:resolve();
         sourceRpm=link==null?0:link.drive().rpm();
         if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
-        return (float)sourceRpm;
+        governedTarget=sourceRpm;governedTorque=0;
+        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm())),appliedTorque);
+            governedTarget=command.targetRpm();governedTorque=command.torqueLimit();
+        }
+        return (float)governedTarget;
     }
     @Override public float sourceForce(float velocity){
         if(motor||link==null)return 0;
+        if(link.governor()!=null)return (float)governedTorque;
         return (float)Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm()));
     }
     @Override public void receiveAppliedTorque(float torque,float limit){
         if(motor)return;
         appliedTorque=Math.abs(torque);double nominal=nominalTorque();load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
-        if(link!=null)link.draw(appliedTorque,sourceRpm);
+        if(link!=null){link.draw(appliedTorque,sourceRpm);
+            if(link.governor()!=null)link.governor().governorSlip(Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rotorBehaviour.getAngularVelocity()))*Math.PI/30*.05));
+        }
     }
     public int getRedstoneOutput(){return Math.min(15,(int)Math.ceil(load*15));}
     @Override public void tick(){

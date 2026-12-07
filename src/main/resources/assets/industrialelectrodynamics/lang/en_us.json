@@ -534,5 +534,7 @@
   "block.industrialelectrodynamics.mv_inverter_34k5": "MV Inverter 34.5 kV",
   "block.industrialelectrodynamics.mv_frequency_34k5": "MV Static Frequency Converter 34.5 kV",
   "block.industrialelectrodynamics.frequency_converter_single": "Single-phase Static Frequency Converter",
-  "block.industrialelectrodynamics.frequency_converter_three": "Three-phase Static Frequency Converter"
+  "block.industrialelectrodynamics.frequency_converter_three": "Three-phase Static Frequency Converter",
+  "block.industrialelectrodynamics.mechanical_governor": "Mechanical Governor",
+  "block.industrialelectrodynamics.sync_check_breaker_mv": "MV Synchronism Check Breaker"
 }

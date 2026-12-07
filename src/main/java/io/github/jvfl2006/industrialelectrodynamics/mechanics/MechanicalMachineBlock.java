@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 
 /** Axis-aligned modular transmission. FACING marks the declared output end. */
 public final class MechanicalMachineBlock extends Block implements IedEntityBlock<MechanicalMachineEntity> {
-    public enum Kind { SHAFT, GEARBOX, DRIVE, BRAKE, DISCONNECTED_PORT }
+    public enum Kind { SHAFT, GEARBOX, DRIVE, BRAKE, DISCONNECTED_PORT, GOVERNOR }
     public static final DirectionProperty FACING=BlockStateProperties.FACING;
     public final Kind kind;
     private final Supplier<BlockEntityType<? extends MechanicalMachineEntity>> type;
@@ -40,6 +40,7 @@ public final class MechanicalMachineBlock extends Block implements IedEntityBloc
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
         if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
         if(!l.isClientSide&&l.getBlockEntity(p) instanceof MechanicalMachineEntity e){
+            if(kind==Kind.GOVERNOR&&player instanceof net.minecraft.server.level.ServerPlayer sp){io.github.jvfl2006.industrialelectrodynamics.LabNetwork.open(sp,p);return InteractionResult.CONSUME;}
             if(player.mayBuild())e.adjust(player.isShiftKeyDown(),player.isCreative());
             player.displayClientMessage(Component.literal(e.report()),true);
         }

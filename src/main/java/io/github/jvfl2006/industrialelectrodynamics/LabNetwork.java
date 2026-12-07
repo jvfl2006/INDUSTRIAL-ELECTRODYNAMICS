@@ -66,12 +66,14 @@ public final class LabNetwork {
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p,BlockEntity be){
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof IedDeviceBlockEntity view&&("lead_charger".equals(view.nativeDeviceType())||view.nativeDeviceType()!=null&&view.nativeDeviceType().startsWith("cell_charger:")||view.nativeDeviceType()!=null&&(view.nativeDeviceType().startsWith("LEAD_")||view.nativeDeviceType().startsWith("CELL_"))))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         return p.isCreative()&&p.hasPermissions(2);
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
         var be=nearby(p,pos);CompoundTag data;
-        if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())data=m.governorPanel();
+        else if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
             try{data=NativePanelDispatch.read(p.serverLevel(),view);}
             catch(IllegalArgumentException|IllegalStateException ex){if(open)p.sendSystemMessage(Component.literal("IED: "+ex.getMessage()));return;}
         }
@@ -105,7 +107,8 @@ public final class LabNetwork {
                 if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
-                    if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t,p);
+                    if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m2&&m2.governor())m2.configureGovernor(t);
+                    else if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t,p);
                     else if(legacyPanel!=null)legacyPanel.apply(be,t,p);
                 }catch(IllegalArgumentException|IllegalStateException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
             }
@@ -113,6 +116,6 @@ public final class LabNetwork {
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
-        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.open()){openNativePanel=m.data()!=null&&m.data().contains(NativePanelStamp.KEY,10)?new OpenNativePanel(m.pos(),m.data().getCompound(NativePanelStamp.KEY).copy()):null;}if(m.data()!=null&&"advanced_converter".equals(m.data().getString("kind")))AdvancedConverterScreen.receive(m);else if(m.data()!=null&&"generator_ac".equals(m.data().getString("kind")))AcGeneratorScreen.receive(m);else if(m.data()!=null&&"lead_battery".equals(m.data().getString("kind")))LeadAcidScreen.receive(m);else if(m.data()!=null&&"cell_pack".equals(m.data().getString("kind")))CellPackScreen.receive(m);else if(m.data()!=null&&"cell_charger".equals(m.data().getString("kind")))CellChargerScreen.receive(m);else if(m.data()!=null&&"lead_charger".equals(m.data().getString("kind")))LeadChargerScreen.receive(m);else if(m.data()!=null&&"battery_core_test".equals(m.data().getString("kind")))BatteryTestScreen.receive(m);else if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
+        var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{if(m.open()){openNativePanel=m.data()!=null&&m.data().contains(NativePanelStamp.KEY,10)?new OpenNativePanel(m.pos(),m.data().getCompound(NativePanelStamp.KEY).copy()):null;}if(m.data()!=null&&"mechanical_governor".equals(m.data().getString("kind")))GovernorScreen.receive(m);else if(m.data()!=null&&"synchronizer".equals(m.data().getString("kind")))SynchronizerScreen.receive(m);else if(m.data()!=null&&"advanced_converter".equals(m.data().getString("kind")))AdvancedConverterScreen.receive(m);else if(m.data()!=null&&"generator_ac".equals(m.data().getString("kind")))AcGeneratorScreen.receive(m);else if(m.data()!=null&&"lead_battery".equals(m.data().getString("kind")))LeadAcidScreen.receive(m);else if(m.data()!=null&&"cell_pack".equals(m.data().getString("kind")))CellPackScreen.receive(m);else if(m.data()!=null&&"cell_charger".equals(m.data().getString("kind")))CellChargerScreen.receive(m);else if(m.data()!=null&&"lead_charger".equals(m.data().getString("kind")))LeadChargerScreen.receive(m);else if(m.data()!=null&&"battery_core_test".equals(m.data().getString("kind")))BatteryTestScreen.receive(m);else if(m.data()!=null&&"transformer".equals(m.data().getString("kind")))TransformerScreen.receive(m);else if(m.data()!=null&&"tesla".equals(m.data().getString("kind")))TeslaScreen.receive(m);else if(m.data()!=null&&"protection".equals(m.data().getString("kind")))ProtectionScreen.receive(m);else if(m.data()!=null&&"converter".equals(m.data().getString("kind")))ConverterScreen.receive(m);else if(m.data()!=null&&"phase".equals(m.data().getString("kind")))PhaseScreen.receive(m);else if(m.data()!=null&&"supervisor".equals(m.data().getString("kind")))SupervisorScreen.receive(m);else if(m.data()!=null&&"grid".equals(m.data().getString("kind")))GridScreen.receive(m);else if(m.data()!=null&&"part".equals(m.data().getString("kind")))IndustrialPartScreen.receive(m);else LabScreen.receive(m);}));c.setPacketHandled(true);
     }
 }

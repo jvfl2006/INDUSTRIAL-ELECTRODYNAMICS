@@ -13,7 +13,8 @@ public final class NativeMechanicalTransmission {
     public static final double GEAR_EFFICIENCY=.98;
     public static final int MAX_PARTS=64;
     private record Stage(MechanicalMachineEntity view,double downstreamRatio,double downstreamEfficiency){}
-    public record Link(MechanicalEndpoint endpoint,double ratio,double efficiency,List<Stage> stages){
+    public record Link(MechanicalEndpoint endpoint,double ratio,double efficiency,List<Stage> stages,MechanicalMachineEntity governor){
+        public Link(MechanicalEndpoint endpoint,double ratio,double efficiency,List<Stage> stages){this(endpoint,ratio,efficiency,stages,null);}
         public MechanicalEndpoint.Drive drive(){
             var d=endpoint.drive();
             return new MechanicalEndpoint.Drive(d.rpm()*ratio,d.torqueLimitNm()*efficiency/Math.abs(ratio));
@@ -39,19 +40,20 @@ public final class NativeMechanicalTransmission {
     public static Link resolve(Level level,BlockPos clutch,Direction outward){
         if(level==null)return null;
         double ratio=1,efficiency=1;
-        List<Stage> stages=new ArrayList<>();
+        List<Stage> stages=new ArrayList<>();MechanicalMachineEntity governor=null;
         for(int n=1;n<=MAX_PARTS;n++){
             BlockEntity e=resident(level,clutch.relative(outward,n));
-            if(e instanceof MechanicalMachineEntity m&&(m.kind()==MechanicalMachineBlock.Kind.SHAFT||m.kind()==MechanicalMachineBlock.Kind.GEARBOX)){
+            if(e instanceof MechanicalMachineEntity m&&(m.kind()==MechanicalMachineBlock.Kind.SHAFT||m.kind()==MechanicalMachineBlock.Kind.GEARBOX||m.kind()==MechanicalMachineBlock.Kind.GOVERNOR)){
                 if(m.facing().getAxis()!=outward.getAxis())return null;
                 stages.add(new Stage(m,ratio,efficiency));
+                if(m.kind()==MechanicalMachineBlock.Kind.GOVERNOR){if(governor!=null)return null;governor=m;}
                 if(m.kind()==MechanicalMachineBlock.Kind.GEARBOX){
                     ratio*=m.facing()==outward.getOpposite()?m.ratio():1/m.ratio();
                     efficiency*=GEAR_EFFICIENCY;
                     if(!Double.isFinite(ratio)||Math.abs(ratio)<1e-4||Math.abs(ratio)>1e4)return null;
                 }
             }else if(e instanceof MechanicalEndpoint endpoint&&endpoint.accepts(outward.getOpposite())){
-                return new Link(endpoint,ratio,efficiency,List.copyOf(stages));
+                return new Link(endpoint,ratio,efficiency,List.copyOf(stages),governor);
             }else return null;
         }
         return null;

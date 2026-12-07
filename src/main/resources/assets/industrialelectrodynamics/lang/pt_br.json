@@ -439,5 +439,7 @@
   "block.industrialelectrodynamics.mv_inverter_34k5": "Inversor MT 34.5 kV",
   "block.industrialelectrodynamics.mv_frequency_34k5": "Conversor estático MT 34.5 kV",
   "block.industrialelectrodynamics.frequency_converter_single": "Conversor estático monofásico",
-  "block.industrialelectrodynamics.frequency_converter_three": "Conversor estático trifásico"
+  "block.industrialelectrodynamics.frequency_converter_three": "Conversor estático trifásico",
+  "block.industrialelectrodynamics.mechanical_governor": "Regulador mecânico de velocidade",
+  "block.industrialelectrodynamics.sync_check_breaker_mv": "Disjuntor MT com verificação de sincronismo"
 }

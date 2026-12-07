@@ -41,7 +41,7 @@ public final class CreativeCatalog {
                 family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
                 family("Modular DC generator", "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector"),
                 family("AC generator pickups","generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta"),
-                family("Mechanical transmissions", "mechanical_shaft", "mechanical_gearbox", "mechanical_test_drive", "mechanical_dynamometer", "create_kinetic_adapter"),
+                family("Mechanical transmissions", "mechanical_shaft", "mechanical_gearbox", "mechanical_test_drive", "mechanical_dynamometer", "create_kinetic_adapter","mechanical_governor"),
                 family("Machine supports", "module_base", "module_frame"),
                 family("High voltage circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker"),
                 family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector"),
@@ -61,6 +61,7 @@ public final class CreativeCatalog {
                 family("Residual current devices", "residual_current_breaker_2p", "residual_current_breaker_4p"),
                 family("Overcurrent and pilot relays", "hv_overcurrent_relay", "hv_pilot_relay"),
                 family("Other protection relays", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
+                family("Synchronism", "sync_check_breaker_mv"),
                 family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester")
             );
             case COMPONENTS -> List.of(

@@ -115,6 +115,9 @@ final class DeviceObservationMapper {
                 v.copy(t,"volts:absorption_V","floatV:float_V","amps:limit_A","status:s/state","fault:s/fault","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J");
                 if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","target:target_V","limit:current_limit_A");
             }
+            case "synchronizer" -> {
+                v.copy(t,"closed:b/closed","ready:b/ready","armed:b/armed","fault:s/fault","generatorV:generator_V","busV:bus_V","generatorHz:generator_Hz","busHz:bus_Hz","angle:angle_deg","deltaHz:delta_Hz","deltaV:delta_V","stable:stable_s","lossJ:loss_J","sequenceMatch:b/sequence_match");
+            }
             case "advanced_converter" -> {
                 v.copy(t,"mode:s/mode","faultCode:s/fault","status:s/state","enabled:b/enabled","live:b/live","acRating:ac_rating_V","dcRating:dc_rating_V","watts:rating_W","amps:rating_A","hz:target_Hz","volts:target_V","inV:input_rms_V","inA:input_rms_A","inputW:input_W","outV:output_rms_V","outA:output_rms_A","outputW:output_W","inputHz:input_Hz","outputHz:output_Hz","storedJ:stored_J","capacityJ:capacity_J","temperature:temperature_C","lossJ:loss_J","inputJ:input_J","outputJ:output_J","unresolvedJ:unresolved_J");
             }

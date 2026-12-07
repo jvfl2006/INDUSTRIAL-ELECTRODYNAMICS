@@ -5,6 +5,7 @@ enum CabinetLayout {
     LINE("three_phase_line",2,2,1),
     BREAKER("three_phase_breaker",3,3,2),
     RCD4("residual_current_breaker_4p",1,2,1),
+    SYNC("sync_check_breaker_mv",2,2,1),
     THERMAL("thermal_overload_relay",2,2,1),
     PHASE("phase_monitor_relay",1,2,1),
     RECTIFIER("rectifier_three_phase",3,3,2),
@@ -30,6 +31,6 @@ enum CabinetLayout {
     int y(int i){return i/(width*depth);}
     int z(int i){return i/width%depth;}
     static CabinetLayout of(PhaseKind k){return switch(k){case SOURCE->SOURCE;case LINE->LINE;case BREAKER->BREAKER;default->null;};}
-    static CabinetLayout of(ProtectionKind k){return switch(k){case RCD4->RCD4;case THERMAL->THERMAL;case PHASE->PHASE;default->null;};}
+    static CabinetLayout of(ProtectionKind k){return switch(k){case RCD4->RCD4;case THERMAL->THERMAL;case PHASE->PHASE;case SYNC->SYNC;default->null;};}
     static CabinetLayout of(ConverterKind k){return switch(k){case RECTIFIER_THREE->RECTIFIER;case INVERTER_THREE->INVERTER;default->k.advanced()?valueOf(k.name()):null;};}
 }

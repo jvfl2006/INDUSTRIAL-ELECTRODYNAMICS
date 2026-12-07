@@ -8,7 +8,8 @@ enum ProtectionKind {
     VOLTAGE("voltage_protection_relay",2,Mode.VOLTAGE,100),
     THERMAL("thermal_overload_relay",3,Mode.THERMAL,160),
     PHASE("phase_monitor_relay",4,Mode.PHASE,160),
-    SURGE("surge_protection_device",0,null,0);
+    SURGE("surge_protection_device",0,null,0),
+    SYNC("sync_check_breaker_mv",3,null,1000);
     final String id;final int poles;final Mode mode;final double rating;
     ProtectionKind(String id,int poles,Mode mode,double rating){this.id=id;this.poles=poles;this.mode=mode;this.rating=rating;}
     boolean surge(){return this==SURGE;}

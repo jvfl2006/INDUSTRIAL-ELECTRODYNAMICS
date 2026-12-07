@@ -126,6 +126,7 @@ abstract class EmbeddedPersistentGridDevice {
             void endTick(long tick){model.endTick();}
             CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
         };
+        if(type.equals("protection:SYNC"))return new EmbeddedSynchronizer(state);
         if(type.startsWith("protection:"))return new Built(state){
             final EmbeddedProtectionModel model=new EmbeddedProtectionModel(ProtectionKind.valueOf(type.substring(11)));{model.readState(saved);model.cabinetReady(true);}
             void configurePanel(CompoundTag t){model.configure(t);}
