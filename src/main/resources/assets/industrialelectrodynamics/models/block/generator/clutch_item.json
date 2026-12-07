@@ -2,12 +2,12 @@
 	"credit": "Made with Blockbench",
 	"parent": "block/block",
 	"textures": {
-		"0": "minecraft:block/iron_block",
+		"0": "industrialelectrodynamics:block/generator/legacy_gearbox",
 		"1": "industrialelectrodynamics:block/generator/clutch",
 		"4": "industrialelectrodynamics:block/generator/clutch_shaft",
-		"particle": "minecraft:block/iron_block",
-		"1_0": "minecraft:block/iron_block",
-		"1_1": "minecraft:block/iron_block"
+		"particle": "industrialelectrodynamics:block/generator/legacy_axis",
+		"1_0": "industrialelectrodynamics:block/generator/legacy_axis",
+		"1_1": "industrialelectrodynamics:block/generator/legacy_axis_top"
 	},
 	"elements": [
 		{

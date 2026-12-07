@@ -100,9 +100,39 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
     }
     static final class Winding extends GeneratorElectricalBlock {
         static final EnumProperty<Direction.Axis> SERIES_AXIS=EnumProperty.create("series_axis",Direction.Axis.class);
+        static final net.minecraft.world.level.block.state.properties.IntegerProperty PART=net.minecraft.world.level.block.state.properties.IntegerProperty.create("part",0,2);
+        static final net.minecraft.world.level.block.state.properties.BooleanProperty LEFT=net.minecraft.world.level.block.state.properties.BooleanProperty.create("left"), RIGHT=net.minecraft.world.level.block.state.properties.BooleanProperty.create("right");
         static final net.minecraft.world.level.block.state.properties.BooleanProperty SERIES=net.minecraft.world.level.block.state.properties.BooleanProperty.create("series");
-        Winding(Properties p){super(p,EmbeddedGeneratorDevices.WINDING,false);registerDefaultState(defaultBlockState().setValue(SERIES_AXIS,Direction.Axis.X).setValue(SERIES,false));}
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(SERIES_AXIS,SERIES);}
+        Winding(Properties p){super(p,EmbeddedGeneratorDevices.WINDING,false);registerDefaultState(defaultBlockState().setValue(SERIES_AXIS,Direction.Axis.X).setValue(SERIES,false).setValue(PART,1).setValue(LEFT,false).setValue(RIGHT,false));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(SERIES_AXIS,SERIES,PART,LEFT,RIGHT);}
+        private static boolean aligned(BlockState a,BlockState b){
+            return b.getBlock() instanceof Winding && b.getValue(SERIES)
+                && a.getValue(AXIS)==b.getValue(AXIS) && a.getValue(SERIES_AXIS)==b.getValue(SERIES_AXIS);
+        }
+        private static boolean casing(BlockState a,BlockState b,Direction side){
+            if(aligned(a,b))return true;
+            return b.getBlock() instanceof io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.winding.IWindingConnectable h && h.canConnect(b,side.getOpposite());
+        }
+        // Only visual properties; durable circuit identity and both physical axes are unchanged.
+        BlockState visualState(BlockState s,Level l,BlockPos p){
+            if(!s.getValue(SERIES))return s;
+            var along=s.getValue(SERIES_AXIS);var magnetic=s.getValue(AXIS);
+            if(along==magnetic)return s;
+            Direction.Axis transverse=java.util.Arrays.stream(Direction.Axis.values()).filter(a->a!=along&&a!=magnetic).findFirst().orElseThrow();
+            var n=Direction.fromAxisAndDirection(along,Direction.AxisDirection.NEGATIVE);
+            var left=Direction.fromAxisAndDirection(transverse,Direction.AxisDirection.NEGATIVE);
+            for(var d:new Direction[]{n,n.getOpposite(),left,left.getOpposite()})if(!l.hasChunkAt(p.relative(d)))return s;
+            boolean before=aligned(s,l.getBlockState(p.relative(n))),after=aligned(s,l.getBlockState(p.relative(n.getOpposite())));
+            int part=before==after?1:before?2:0;
+            return s.setValue(PART,part).setValue(LEFT,casing(s,l.getBlockState(p.relative(left)),left)).setValue(RIGHT,casing(s,l.getBlockState(p.relative(left.getOpposite())),left.getOpposite()));
+        }
+        @Override public void neighborChanged(BlockState s,Level l,BlockPos p,Block b,BlockPos from,boolean moving){
+            super.neighborChanged(s,l,p,b,from,moving);
+            if(!l.isClientSide&&l.getBlockState(p).is(this)){
+                var now=l.getBlockState(p);var next=visualState(now,l,p);
+                if(next!=now)l.setBlock(p,next,Block.UPDATE_CLIENTS);
+            }
+        }
         // Existing save endpoints remain resolvable/removable, but new direct taps
         // on a modular winding are forbidden. Use two group connectors instead.
         @Override public boolean acceptsNativeCable(BlockState s,NativeCableMaterial m){return !s.getValue(SERIES)&&super.acceptsNativeCable(s,m);}

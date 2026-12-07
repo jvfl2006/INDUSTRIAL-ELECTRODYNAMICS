@@ -1,56 +1,45 @@
-"""Verify packaged generator visual geometry; no external libraries needed."""
+"""Audit the packaged native audiovisual resources, including every winding state."""
 import json,sys,zipfile,itertools
 from pathlib import Path
-jar=Path(sys.argv[1])
-with zipfile.ZipFile(jar) as z:
-    root='assets/industrialelectrodynamics/'
+root='assets/industrialelectrodynamics/'
+ns='industrialelectrodynamics:'
+with zipfile.ZipFile(Path(sys.argv[1])) as z:
     names=set(z.namelist())
-    def load(p): return json.loads(z.read(root+p))
-    def model(ref): return load('models/'+ref.split(':',1)[1]+'.json')
-    def check(m):
-        for e in m['elements']:
-            assert all(0<=a<b<=16 for a,b in zip(e['from'],e['to'])),e
+    def load(path):return json.loads(z.read(root+path))
+    seen=set()
+    def model(ref):
+        assert ref.startswith(ns),ref
+        path='models/'+ref.split(':',1)[1]+'.json'
+        if path in seen:return
+        seen.add(path)
+        d=load(path)
+        if d.get('parent','').startswith(ns):model(d['parent'])
+        for val in d.get('textures',{}).values():
+            assert not val.startswith(('create:','powergrid:')), (path,val)
+            if val.startswith(ns):assert root+'textures/'+val.split(':',1)[1]+'.png' in names,(path,val)
+        for e in d.get('elements',[]):
+            assert all(-16<=a<=b<=32 for a,b in zip(e['from'],e['to'])),(path,e)
             for f in e['faces'].values():
-                assert all(0<=v<=16 for v in f['uv']),f
-                k=f['texture']
-                if k.startswith('#'): k=m['textures'][k[1:]]
-                if k.startswith('industrialelectrodynamics:'):
-                    assert root+'textures/'+k.split(':',1)[1]+'.png' in names,k
-    axes='xyz'
-    variants=load('blockstates/generator_winding.json')['variants']
-    assert len(variants)==18
-    for magnetic,series in itertools.product(axes,repeat=2):
-        for enabled in ('true','false'):
-            m=model(variants[f'axis={magnetic},series={enabled},series_axis={series}']['model'])
-            check(m)
-            if enabled=='true' and magnetic!=series:
-                s=axes.index(series); ma=axes.index(magnetic)
-                core=m['elements'][0]
-                assert core['from'][s]==0 and core['to'][s]==16
-                assert core['from'][ma]==2 and core['to'][ma]==14
-                for end in (0,16):
-                    assert any((e['from'] if end==0 else e['to'])[ma]==end for e in m['elements'])
-            elif enabled=='false':
-                if magnetic=='x': expected=([13,10,2],[16,14,6]),([13,2,2],[16,6,6])
-                elif magnetic=='z': expected=([2,10,13],[6,14,16]),([10,10,13],[14,14,16])
-                else: expected=([2,13,2],[6,16,6]),([10,13,2],[14,16,6])
-                assert [(e['from'],e['to']) for e in m['elements'][-2:]]==list(expected),magnetic
-    directions={'west':(0,0),'east':(0,16),'down':(1,0),'up':(1,16),'north':(2,0),'south':(2,16)}
-    ccw={'north':'west','west':'south','south':'east','east':'north'}
-    def face_contact(m,face):
-        i,end=directions[face]
-        return any((e['from'] if end==0 else e['to'])[i]==end and all(e['from'][j]<=2 and e['to'][j]>=14 for j in range(3) if i!=j) for e in m['elements'])
-    for name,vertical,count in [('generator_housing',False,8),('vertical_generator_housing',True,4)]:
-        vs=load('blockstates/'+name+'.json')['variants']; assert len(vs)==count
-        for state,v in vs.items():
-            p=dict(x.split('=') for x in state.split(','))
-            m=model(v['model']);check(m)
-            ends=[p['facing'],ccw[p['facing']] if vertical else 'up' if p['up']=='true' else 'down']
-            assert all(face_contact(m,f) for f in ends),(state,ends)
-    vs=load('blockstates/generator_device_connector.json')['variants']
-    assert len(vs)==72
-    for v in vs.values():
-        m=model(v['model']);check(m)
-        assert m['elements'][0]['from'][2]==0
-        assert m['elements'][-1]['from']==[5,5,13] and m['elements'][-1]['to']==[11,11,16]
-print('Visual geometry: all 18 winding, 12 housing and 72 connector states verified.')
+                assert all(-16<=v<=32 for v in f.get('uv',[])),(path,f)
+    def apply(a):
+        for v in a if isinstance(a,list) else [a]:
+            assert all(v.get(k,0) in (0,90,180,270) for k in ('x','y')),v
+            model(v['model'])
+    mp=load('blockstates/generator_winding.json')['multipart']
+    assert len(mp)==60
+    for axis,series_axis,series,part,left,right in itertools.product('xyz','xyz',('true','false'),('0','1','2'),('true','false'),('true','false')):
+        s=dict(axis=axis,series_axis=series_axis,series=series,part=part,left=left,right=right)
+        matching=[r for r in mp if all(s.get(k)==v for k,v in r.get('when',{}).items())]
+        assert len(matching)==(1+(left=='true')+(right=='true') if series=='true' and axis!=series_axis else 1),(s,matching)
+        for r in matching:apply(r['apply'])
+    for name,count in [('generator_housing',8),('vertical_generator_housing',4),('generator_device_connector',72),('generator_carbon_pile',2),('generator_clutch',12),('mechanical_shaft',6),('mechanical_test_drive',6),('mechanical_dynamometer',6),('mechanical_gearbox',6),('create_kinetic_adapter',6)]:
+        vs=load('blockstates/'+name+'.json')['variants'];assert len(vs)==count,(name,len(vs))
+        for a in vs.values():apply(a)
+    for k,v in load('sounds.json').items():
+        for sound in v['sounds']:
+            name=sound if isinstance(sound,str) else sound['name']
+            if name.startswith(ns):assert root+'sounds/'+name.split(':',1)[1]+'.ogg' in names,(k,name)
+    for p in ('generator_spark','magnetization'):
+        for tex in load('particles/'+p+'.json')['textures']:
+            if tex.startswith(ns):assert root+'textures/particle/'+tex.split(':',1)[1]+'.png' in names
+    print('PASS: 216 winding states, 12 housing states, 72 connector states, carbon/clutch/mechanical models, audio and particle resources.')

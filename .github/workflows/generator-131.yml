@@ -1,4 +1,4 @@
-name: Generator 133.1 visual validation
+name: Generator 133.2 audiovisual validation
 on:
   push:
     branches: [build-131-modular-generator, build-132-native-mechanics, build-133-standalone-mechanics, build-133.1-generator-visuals]
@@ -41,20 +41,23 @@ jobs:
                   for path in ('blockstates/'+f+'.json','models/item/'+f+'.json'):
                       assert 'assets/industrialelectrodynamics/'+path in names, path
               assert 'assets/industrialelectrodynamics/ponder/generator/native_assembly.nbt' in names
-              assert 'assets/industrialelectrodynamics/sounds/generator.ogg' in names
+              for audio in ('generator','spark','magnetizing','arc_crackle','tesla_hum'):
+                  assert 'assets/industrialelectrodynamics/sounds/'+audio+'.ogg' in names
+              for particle in ('generator_spark','magnetization'):
+                  assert 'assets/industrialelectrodynamics/particles/'+particle+'.json' in names
               print('Generator 131 inventory verified:',jars[0])
           PY
       - name: Verify winding and connector geometry
         run: python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-133.1-generator-visuals-JAR
+          name: IED-133.2-audiovisual-JAR
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: generator-133.1-test-reports
+          name: generator-133.2-test-reports
           path: |
             solver-lab/build/test-results/test/
             build/test-results/test/

@@ -1,58 +1,735 @@
 {
-  "variants": {
-    "axis=x,series=true,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_y_x"
+  "multipart": [
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "0",
+        "left": "true"
+      }
     },
-    "axis=x,series=false,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_x"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "0",
+        "right": "true"
+      }
     },
-    "axis=x,series=true,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_x_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "0"
+      }
     },
-    "axis=x,series=false,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_x"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "0",
+        "left": "true"
+      }
     },
-    "axis=x,series=true,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_x_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "0",
+        "right": "true"
+      }
     },
-    "axis=x,series=false,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_x"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "0"
+      }
     },
-    "axis=y,series=true,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_y_x"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_n",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "1",
+        "left": "true"
+      }
     },
-    "axis=y,series=false,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_p",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "1",
+        "right": "true"
+      }
     },
-    "axis=y,series=true,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_x_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "1"
+      }
     },
-    "axis=y,series=false,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_p",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "1",
+        "left": "true"
+      }
     },
-    "axis=y,series=true,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_y_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_n",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "1",
+        "right": "true"
+      }
     },
-    "axis=y,series=false,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle",
+        "y": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "1"
+      }
     },
-    "axis=z,series=true,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_z_x"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "2",
+        "left": "true"
+      }
     },
-    "axis=z,series=false,series_axis=x": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "2",
+        "right": "true"
+      }
     },
-    "axis=z,series=true,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_z_y"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "x",
+        "part": "2"
+      }
     },
-    "axis=z,series=false,series_axis=y": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "2",
+        "left": "true"
+      }
     },
-    "axis=z,series=true,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_x_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "2",
+        "right": "true"
+      }
     },
-    "axis=z,series=false,series_axis=z": {
-      "model": "industrialelectrodynamics:block/generator/winding_single_z"
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_1",
+        "y": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "x",
+        "part": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "0",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "0",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "0",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "0",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_p",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "1",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_n",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "1",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_n",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "1",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_p",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "1",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle",
+        "x": 90
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "2",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "2",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "y",
+        "part": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "2",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "2",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end",
+        "x": 270
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "y",
+        "part": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "0",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "0",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "0",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "0",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_p"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "1",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v_case_n"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "1",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_v"
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_p"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "1",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle_case_n"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "1",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/middle"
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_n",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "2",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v_case_p",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "2",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_v",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "z",
+        "part": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_p",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "2",
+        "left": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_case_n",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "2",
+        "right": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "industrialelectrodynamics:block/winding/end_1",
+        "y": 180
+      },
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "z",
+        "part": "2"
+      }
+    },
+    {
+      "when": {
+        "series": "false",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_x"
+      }
+    },
+    {
+      "when": {
+        "series": "true",
+        "axis": "x",
+        "series_axis": "x"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_x"
+      }
+    },
+    {
+      "when": {
+        "series": "false",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_y"
+      }
+    },
+    {
+      "when": {
+        "series": "true",
+        "axis": "y",
+        "series_axis": "y"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_y"
+      }
+    },
+    {
+      "when": {
+        "series": "false",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_z"
+      }
+    },
+    {
+      "when": {
+        "series": "true",
+        "axis": "z",
+        "series_axis": "z"
+      },
+      "apply": {
+        "model": "industrialelectrodynamics:block/generator/winding_single_z"
+      }
     }
-  }
+  ]
 }

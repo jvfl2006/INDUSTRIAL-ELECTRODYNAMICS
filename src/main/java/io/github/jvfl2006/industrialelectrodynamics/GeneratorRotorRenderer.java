@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.blockentity.*;
 final class GeneratorRotorRenderer implements BlockEntityRenderer<InductionRotorBlockEntity>{
     GeneratorRotorRenderer(BlockEntityRendererProvider.Context c){}
     @Override public void render(InductionRotorBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
-        var r=be.getBehaviour(RotorBehaviour.TYPE);if(r==null)return;GeneratorClientAudio.play(r);
+        var r=be.getBehaviour(RotorBehaviour.TYPE);if(r==null)return;
         var s=be.getBlockState();p.pushPose();GeneratorMachineRenderer.rotate(p,s.getValue(AbstractRotorBlock.AXIS),GeneratorMachineRenderer.angle(r,partial));
         GeneratorMachineRenderer.bake(p,b,s,Minecraft.getInstance().getBlockRenderer().getBlockModel(s),light,overlay);p.popPose();
     }

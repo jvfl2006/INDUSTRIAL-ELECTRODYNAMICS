@@ -262,7 +262,11 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     public void tick() {
         super.tick();
         if(getWorld()==null)return;
-        if(getWorld().isClientSide){if(isController())angle=(angle+angularVelocity*.3f)%360;else{angularVelocity=getAngularVelocity();angle=getAngle();}return;}
+        if(getWorld().isClientSide){
+            if(isController()){angle=(angle+angularVelocity*.3f)%360;io.github.jvfl2006.industrialelectrodynamics.GeneratorAudioHooks.tick(this);}
+            else{angularVelocity=getAngularVelocity();angle=getAngle();}
+            return;
+        }
         if(isController()) {
             // Keep RPM for NBT and render compatibility, but integrate torques in SI.
             if (inertia <= 0 || !Float.isFinite(inertia)) { totalForce = 0; return; }

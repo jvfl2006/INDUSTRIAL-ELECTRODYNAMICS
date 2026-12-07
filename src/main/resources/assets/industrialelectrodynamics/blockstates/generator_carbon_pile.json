@@ -1,1 +1,10 @@
-{"variants":{"":{"model":"industrialelectrodynamics:block/carbon_pile/top"}}}
+{
+  "variants": {
+    "top=false": {
+      "model": "industrialelectrodynamics:block/carbon_pile/center"
+    },
+    "top=true": {
+      "model": "industrialelectrodynamics:block/carbon_pile/top"
+    }
+  }
+}

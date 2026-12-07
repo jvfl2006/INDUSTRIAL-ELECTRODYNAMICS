@@ -366,5 +366,7 @@
   "block.industrialelectrodynamics.mechanical_gearbox": "Caixa de transmissão modular",
   "block.industrialelectrodynamics.mechanical_test_drive": "Acionador de testes (criativo)",
   "block.industrialelectrodynamics.mechanical_dynamometer": "Dinamômetro mecânico",
-  "block.industrialelectrodynamics.create_kinetic_adapter": "Adaptador cinético Create"
+  "block.industrialelectrodynamics.create_kinetic_adapter": "Adaptador cinético Create",
+  "subtitles.industrialelectrodynamics.spark": "Faíscas do comutador",
+  "subtitles.industrialelectrodynamics.magnetizing": "Magnetização"
 }

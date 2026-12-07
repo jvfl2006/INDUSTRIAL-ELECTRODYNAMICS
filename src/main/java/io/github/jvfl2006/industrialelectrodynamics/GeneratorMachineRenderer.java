@@ -36,7 +36,7 @@ final class GeneratorMachineRenderer {
     static final class Clutch implements BlockEntityRenderer<GeneratorClutchBlockEntity>{
         Clutch(BlockEntityRendererProvider.Context c){}
         @Override public void render(GeneratorClutchBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
-            var rotor=be.getBehaviour(RotorBehaviour.TYPE);if(rotor==null)return;GeneratorClientAudio.play(rotor);
+            var rotor=be.getBehaviour(RotorBehaviour.TYPE);if(rotor==null)return;
             var s=be.getBlockState();var face=s.getValue(BlockStateProperties.FACING);
             p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face);part(p,b,s,"shaft_bit",light,overlay);p.popPose();
             p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face.getOpposite());part(p,b,s,"generator/clutch_shaft",light,overlay);p.popPose();
@@ -45,7 +45,7 @@ final class GeneratorMachineRenderer {
     static final class Commutator implements BlockEntityRenderer<GeneratorElectricalEntity>{
         Commutator(BlockEntityRendererProvider.Context c){}
         @Override public void render(GeneratorElectricalEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
-            var r=be.rotor();if(r==null)return;GeneratorClientAudio.play(r);
+            var r=be.rotor();if(r==null)return;
             var s=be.getBlockState();var axis=s.getValue(GeneratorElectricalBlock.AXIS);
             float a=angle(r,partial);var face=Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
             p.pushPose();rotate(p,axis,a);orientSouth(p,face);part(p,b,s,"generator/commutator_shaft",light,overlay);p.popPose();

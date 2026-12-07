@@ -1,9 +1,9 @@
 {
 	"credit": "Made with Blockbench",
 	"textures": {
-		"0": "minecraft:block/iron_block",
-		"1": "minecraft:block/iron_block",
-		"particle": "minecraft:block/iron_block"
+		"0": "industrialelectrodynamics:block/generator/legacy_axis",
+		"1": "industrialelectrodynamics:block/generator/legacy_axis_top",
+		"particle": "industrialelectrodynamics:block/generator/legacy_axis"
 	},
 	"elements": [
 		{

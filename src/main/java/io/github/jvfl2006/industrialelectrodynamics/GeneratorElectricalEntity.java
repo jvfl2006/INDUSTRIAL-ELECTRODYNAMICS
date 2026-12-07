@@ -25,6 +25,14 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(!client&&t.hasUUID("IEDGridToken"))token=t.getUUID("IEDGridToken");if(t.contains("IEDGenerator",10))seed=t.getCompound("IEDGenerator").copy();}
     @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDGenerator"))writeNativeInitialState(t);}
     @Override public void remove(){if(rotor!=null&&level!=null)rotor.remove();super.remove();}
+    @Override public void tick(){
+        super.tick();
+        if(level instanceof ServerLevel server&&getBlockState().getBlock() instanceof GeneratorElectricalBlock.Winding winding
+                && Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)==0){
+            var state=getBlockState();var updated=winding.visualState(state,server,worldPosition);
+            if(updated!=state)server.setBlock(worldPosition,updated,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
     RotorBehaviour rotor(){return rotor;}
     @Override public Direction.Axis magneticAxis(){return getBlockState().getValue(GeneratorElectricalBlock.AXIS);}
     @Override public double solvedField(){

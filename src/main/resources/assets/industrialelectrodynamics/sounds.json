@@ -25,5 +25,23 @@
         "stream": false
       }
     ]
+  },
+  "spark": {
+    "subtitle": "subtitles.industrialelectrodynamics.spark",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:spark",
+        "stream": false
+      }
+    ]
+  },
+  "magnetizing": {
+    "subtitle": "subtitles.industrialelectrodynamics.magnetizing",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:magnetizing",
+        "stream": false
+      }
+    ]
   }
 }
