@@ -12,6 +12,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
     private final LeadAcidDesign.Case box;
     private CellPackDesign design,draft;
     private CellPackDesign.Compiled compiled;
+    private CellPackThermal thermal;
     private CellPackPhysics.State state;
     private Port wire;
     private boolean numericalFault,measured;
@@ -32,7 +33,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         }
         if(t.contains("draft",10)){draft=validated(CellPackNbt.design(t.getCompound("draft")));}
         if(t.contains("design",10)){
-            design=validated(CellPackNbt.design(t.getCompound("design")));compiled=design.compile();
+            design=validated(CellPackNbt.design(t.getCompound("design")));compiled=design.compile();thermal=new CellPackThermal(design,compiled);
             state=CellPackNbt.state(t.getCompound("state"),design);
         }else if(t.contains("state"))throw new IllegalArgumentException("Cell state without design");
         if(t.contains("solved",99))solved=Math.max(0,Math.min(.05,CellPackNbt.number(t,"solved")));
@@ -51,7 +52,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
         if(saveDraft){draft=d;return;}
         if(!materialsPaid)throw new IllegalArgumentException("Assembly material payment required");
         var next=d.compile();var initial=CellPackPhysics.fresh(d,0);
-        design=d;compiled=next;state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
+        design=d;compiled=next;thermal=new CellPackThermal(d,next);state=initial;draft=null;fault="";numericalFault=false;measured=false;solved=0;
     }
     private static int[] checkedStock(int[] a){
         if(a.length!=4)throw new IllegalArgumentException("Invalid cell material inventory");int[] copy=a.clone();
@@ -121,13 +122,18 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
             synchronized(EmbeddedCellPackDevice.this){
                 var step=pending;pending=null;if(step==null||!active()||!isConverged())return;
                 double v=polarity()*potentialDifference(),i=-polarity()*current();
-                try{state=CellPackPhysics.advance(compiled,step,v,i,ambient);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();
+                try{state=advance(step,v,i);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();
                     if(bms.enabled()&&bmsTrip.isEmpty()&&!step.isolated())bmsTrip=CellPackBms.trip(compiled,state,i);
                 }
                 catch(IllegalArgumentException ex){numericalFault=true;fault="NUMERICAL FAULT";measured=false;}
             }
         }
         @Override public void flipNodes(){super.flipNodes();orientation=-orientation;history=-history;}
+    }
+    private CellPackPhysics.State advance(CellPackPhysics.Step step,double v,double i){
+        var next=CellPackPhysics.advance(compiled,step,v,i,ambient);
+        double supplemental=Math.max(0,next.busbarHeatJ()-state.busbarHeatJ()+next.balanceHeatJ()-state.balanceHeatJ());
+        return thermal.exchange(next,step.dt(),supplemental,compiled.group().failureC);
     }
     private CellPackPhysics.Step prepare(double elapsed){
         boolean tripped=bms.enabled()&&!bmsTrip.isEmpty();
@@ -136,7 +142,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
     @Override synchronized void endTick(long tick){
         if(state==null||wire!=null&&wire.pending!=null)return;
         if(solved<=0)measured=false;double elapsed=Math.max(0,.05-solved);
-        if(elapsed>0){var step=prepare(elapsed);state=CellPackPhysics.advance(compiled,step,step.terminalV(0),0,ambient);}
+        if(elapsed>0){var step=prepare(elapsed);state=advance(step,step.terminalV(0),0);}
         solved=0;
     }
     @Override synchronized CompoundTag snapshot(){
@@ -159,7 +165,13 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
             double soc=CellPackPhysics.minSOC(state),soh=CellPackPhysics.minSOH(state),ocv=0,r0=p.busbarR(),rc=0,chemical=0,cycles=0,damage=0,polarization=0;
             boolean failed=false;double remaining=Double.POSITIVE_INFINITY;
             var groups=new ListTag();for(var g:state.groups()){
-                groups.add(CellPackNbt.group(g));ocv+=p.group().voltage(g.soc());r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
+                var sample=CellPackNbt.group(g);
+                double groupOcv=p.group().voltage(g.soc()),groupR=p.group().resistance(g.soc(),g.celsius(),g.soh());
+                sample.putDouble("ocv",groupOcv);sample.putDouble("resistance",groupR);
+                sample.putDouble("capacity",p.group().ah*g.soh());
+                sample.putDouble("chemicalJ",BatteryPhysics.chemicalJ(p.group(),g));
+                sample.putDouble("terminalEstimate",groupOcv-g.polarization()-current*groupR);
+                groups.add(sample);ocv+=groupOcv;r0+=p.group().resistance(g.soc(),g.celsius(),g.soh());
                 rc+=BatteryPhysics.polarizationJ(p.group(),g);chemical+=BatteryPhysics.chemicalJ(p.group(),g);
                 cycles=Math.max(cycles,g.cycles());damage=Math.max(damage,g.damage());polarization+=g.polarization();
                 remaining=Math.min(remaining,p.group().ah*g.soh()*g.soc());failed|=g.failed();
@@ -167,7 +179,7 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
             t.put("groups",groups);t.putDouble("soc",soc);t.putDouble("maxSOC",CellPackPhysics.maxSOC(state));t.putDouble("soh",soh);
             t.putDouble("capacity",p.ah()*soh);t.putDouble("remainingAh",remaining);t.putDouble("ocv",ocv);t.putDouble("resistance",r0);
             t.putDouble("polarization",polarization);t.putDouble("chemicalJ",chemical);t.putDouble("rcJ",rc);t.putDouble("heatJ",CellPackPhysics.heatJ(state));
-            t.putDouble("balanceHeatJ",state.balanceHeatJ());t.putDouble("terminalJ",state.terminalJ());t.putDouble("temperature",CellPackPhysics.maxTemperature(state));t.putDouble("cycles",cycles);t.putDouble("damage",damage);t.putBoolean("failed",failed);
+            t.putInt("thermalLinks",thermal.connections());t.putDouble("balanceHeatJ",state.balanceHeatJ());t.putDouble("terminalJ",state.terminalJ());t.putDouble("temperature",CellPackPhysics.maxTemperature(state));t.putDouble("cycles",cycles);t.putDouble("damage",damage);t.putBoolean("failed",failed);
             if(measured){t.putDouble("voltage",voltage);t.putDouble("current",current);t.putDouble("power",voltage*current);t.putDouble("dt",dt);}
             t.putString("state",failed?"FAILED":numericalFault?"NUM FAULT":bms.enabled()&&!bmsTrip.isEmpty()?"BMS TRIP":!measured||Math.abs(current)<.001?"IDLE":current>0?"DISCHARGE":"CHARGE");
         }else t.putString("state",draft!=null?"DRAFT":"EMPTY");

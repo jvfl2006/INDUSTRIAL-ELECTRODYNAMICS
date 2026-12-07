@@ -138,6 +138,8 @@ final class CellPackScreen extends Screen {
             var c=list.getCompound(inspectGroup);text(g,"SOC "+n(c.getDouble("soc")*100)+"%",164,100,FG);text(g,"SOH "+n(c.getDouble("soh")*100)+"%",164,114,FG);
             text(g,"Temp "+n(c.getDouble("temperature"))+" C",164,128,FG);text(g,"Damage "+n(c.getDouble("damage")*100)+"%",164,142,c.getBoolean("failed")?BAD:FG);
             text(g,"Cycles "+n(c.getDouble("cycles")),164,156,FG);
+            text(g,"OCV "+n(c.getDouble("ocv"))+" V",164,170,FG);
+            text(g,"R "+n(c.getDouble("resistance")*1000)+" mOhm",164,184,FG);
         }else text(g,"Unassembled / no stored energy",164,100,MUTED);
     }
     private void layoutView(GuiGraphics g){
@@ -163,7 +165,7 @@ final class CellPackScreen extends Screen {
     private String v(String key){return n(data.getDouble(key));}
     private void metrics(GuiGraphics g){
         if(!data.getBoolean("configured")){text(g,"Assemble to enable live telemetry",8,55,MUTED);return;}
-        String[][] rows={{"Nominal "+v("nominalV")+" V","Terminal "+m("voltage")+" V"},{"OCV "+v("ocv")+" V","Current "+m("current")+" A"},{"Power "+m("power")+" W","R0 "+n(data.getDouble("resistance")*1000)+" mOhm"},{"SOC "+n(data.getDouble("soc")*100)+"%","Max SOC "+n(data.getDouble("maxSOC")*100)+"%"},{"SOH "+n(data.getDouble("soh")*100)+"%","Temp "+v("temperature")+" C"},{"Capacity "+v("capacity")+" Ah","Remaining "+v("remainingAh")+" Ah"},{"Polarization "+v("polarization")+" V","RC "+v("rcJ")+" J"},{"Chemical "+n(data.getDouble("chemicalJ")/3600)+" Wh","Heat "+n(data.getDouble("heatJ")/3600)+" Wh"},{"Net out "+n(data.getDouble("terminalJ")/3600)+" Wh","Cycles "+v("cycles")},{"Charge "+v("chargeV")+" V","Cutoff "+v("cutV")+" V"},{"Charge "+v("maxCharge")+" A","Continuous "+v("continuous")+" A"},{"Damage "+n(data.getDouble("damage")*100)+"%","dt "+n(data.getDouble("dt")*1000)+" ms"}};
+        String[][] rows={{"Nominal "+v("nominalV")+" V","Terminal "+m("voltage")+" V"},{"OCV "+v("ocv")+" V","Current "+m("current")+" A"},{"Power "+m("power")+" W","R0 "+n(data.getDouble("resistance")*1000)+" mOhm"},{"SOC "+n(data.getDouble("soc")*100)+"%","Max SOC "+n(data.getDouble("maxSOC")*100)+"%"},{"SOH "+n(data.getDouble("soh")*100)+"%","Temp "+v("temperature")+" C"},{"Capacity "+v("capacity")+" Ah","Remaining "+v("remainingAh")+" Ah"},{"Polarization "+v("polarization")+" V","RC "+v("rcJ")+" J"},{"Chemical "+n(data.getDouble("chemicalJ")/3600)+" Wh","Heat "+n(data.getDouble("heatJ")/3600)+" Wh"},{"Net out "+n(data.getDouble("terminalJ")/3600)+" Wh","Cycles "+v("cycles")},{"Charge "+v("chargeV")+" V","Cutoff "+v("cutV")+" V"},{"Charge "+v("maxCharge")+" A","Continuous "+v("continuous")+" A"},{"Damage "+n(data.getDouble("damage")*100)+"%","dt "+(data.getBoolean("measured")?n(data.getDouble("dt")*1000):"--")+" ms"}};
         for(int i=0;i<rows.length;i++){text(g,rows[i][0],8,49+i*11,FG);text(g,rows[i][1],170,49+i*11,FG);}
     }
     private void bmsView(GuiGraphics g){
