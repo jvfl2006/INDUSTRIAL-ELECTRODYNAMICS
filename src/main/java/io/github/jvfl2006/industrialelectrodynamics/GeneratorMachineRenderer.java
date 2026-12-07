@@ -18,7 +18,7 @@ import net.minecraftforge.client.event.ModelEvent;
 final class GeneratorMachineRenderer {
     private static ResourceLocation model(String path){return new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"block/"+path);}
     static void registerModels(ModelEvent.RegisterAdditional e){
-        for(String name:new String[]{"shaft_bit","generator/clutch_shaft","generator/commutator_shaft","generator/commutator_brush","generator/vertical_commutator_brush"})e.register(model(name));
+        for(String name:new String[]{"shaft_bit","generator/clutch_shaft","generator/commutator_shaft","generator/commutator_brush","generator/vertical_commutator_brush","generator/ac_ring_rotor"})e.register(model(name));
     }
     static float angle(RotorBehaviour r,float partial){return (r.getAngle()+r.getAngularVelocity()*.3f*partial)%360;}
     static void rotate(PoseStack p,Direction.Axis axis,float degrees){
@@ -48,6 +48,9 @@ final class GeneratorMachineRenderer {
             var r=be.rotor();if(r==null)return;
             var s=be.getBlockState();var axis=s.getValue(GeneratorElectricalBlock.AXIS);
             float a=angle(r,partial);var face=Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
+            if(s.getBlock() instanceof GeneratorElectricalBlock.AcPickup){
+                p.pushPose();rotate(p,axis,a);orientSouth(p,face);part(p,b,s,"generator/ac_ring_rotor",light,overlay);p.popPose();return;
+            }
             p.pushPose();rotate(p,axis,a);orientSouth(p,face);part(p,b,s,"generator/commutator_shaft",light,overlay);p.popPose();
             for(int j=0;j<2;j++){
                 p.pushPose();

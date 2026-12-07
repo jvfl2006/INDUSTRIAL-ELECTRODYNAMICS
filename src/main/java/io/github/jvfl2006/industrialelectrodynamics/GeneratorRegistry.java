@@ -23,15 +23,18 @@ final class GeneratorRegistry {
     static final RegistryObject<BlockEntityType<InductionRotorBlockEntity>> ROTOR_ENTITY=LabRegistry.ENTITIES.register("generator_induction_rotor",()->BlockEntityType.Builder.of((p,s)->new InductionRotorBlockEntity(rotorType(),p,s),ROTOR.get(),LARGE_ROTOR.get()).build(null));
     static final RegistryObject<GeneratorElectricalBlock.Commutator> COMMUTATOR=LabRegistry.BLOCKS.register("generator_commutator",()->new GeneratorElectricalBlock.Commutator(props(),false));
     static final RegistryObject<GeneratorElectricalBlock.Commutator> VERTICAL_COMMUTATOR=LabRegistry.BLOCKS.register("generator_vertical_commutator",()->new GeneratorElectricalBlock.Commutator(props(),true));
+    static final RegistryObject<GeneratorElectricalBlock.AcPickup> AC_SINGLE=LabRegistry.BLOCKS.register("generator_ac_pickup_single",()->new GeneratorElectricalBlock.AcPickup(props(),EmbeddedGeneratorDevices.AC_SINGLE));
+    static final RegistryObject<GeneratorElectricalBlock.AcPickup> AC_STAR=LabRegistry.BLOCKS.register("generator_ac_pickup_star",()->new GeneratorElectricalBlock.AcPickup(props(),EmbeddedGeneratorDevices.AC_STAR));
+    static final RegistryObject<GeneratorElectricalBlock.AcPickup> AC_DELTA=LabRegistry.BLOCKS.register("generator_ac_pickup_delta",()->new GeneratorElectricalBlock.AcPickup(props(),EmbeddedGeneratorDevices.AC_DELTA));
     static final RegistryObject<GeneratorElectricalBlock> WINDING=LabRegistry.BLOCKS.register("generator_winding",()->new GeneratorElectricalBlock.Winding(props()));
     static final RegistryObject<GeneratorElectricalBlock> RHEOSTAT=LabRegistry.BLOCKS.register("generator_rheostat",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.RHEOSTAT,false));
     static final RegistryObject<GeneratorElectricalBlock> CARBON=LabRegistry.BLOCKS.register("generator_carbon_pile_coil",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.CARBON,false));
     static final RegistryObject<GeneratorElectricalBlock> CONNECTOR=LabRegistry.BLOCKS.register("generator_device_connector",()->new GeneratorElectricalBlock.Connector(props()));
     static final RegistryObject<Block> CARBON_STACK=LabRegistry.BLOCKS.register("generator_carbon_pile",()->new CarbonStackBlock(props()));
-    static final RegistryObject<BlockEntityType<GeneratorElectricalEntity>> ELECTRIC_ENTITY=LabRegistry.ENTITIES.register("generator_electrical",()->BlockEntityType.Builder.of(GeneratorElectricalEntity::new,COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()).build(null));
+    static final RegistryObject<BlockEntityType<GeneratorElectricalEntity>> ELECTRIC_ENTITY=LabRegistry.ENTITIES.register("generator_electrical",()->BlockEntityType.Builder.of(GeneratorElectricalEntity::new,COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),AC_SINGLE.get(),AC_STAR.get(),AC_DELTA.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()).build(null));
     static final RegistryObject<BlockEntityType<GeneratorHousingEntity>> HOUSING_ENTITY=LabRegistry.ENTITIES.register("generator_housing",()->BlockEntityType.Builder.of(GeneratorHousingEntity::new,HOUSING.get(),VERTICAL_HOUSING.get()).build(null));
     private static BlockEntityType<GeneratorHousingEntity> housingType(){return HOUSING_ENTITY.get();}
-    static void initGeometry(){for(var block:java.util.List.of(COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()))block.initGeometry();}
+    static void initGeometry(){for(var block:java.util.List.of(COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),AC_SINGLE.get(),AC_STAR.get(),AC_DELTA.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()))block.initGeometry();}
     private static BlockEntityType<GeneratorClutchBlockEntity> clutchType(){return CLUTCH_ENTITY.get();}
     private static BlockEntityType<InductionRotorBlockEntity> rotorType(){return ROTOR_ENTITY.get();}
     private static Block vertical(){return VERTICAL_HOUSING.get();}
@@ -39,6 +42,7 @@ final class GeneratorRegistry {
     static void register(){
         item("generator_clutch",CLUTCH);item("generator_induction_rotor",ROTOR);item("generator_large_induction_rotor",LARGE_ROTOR);
         item("generator_housing",HOUSING);item("vertical_generator_housing",VERTICAL_HOUSING);
+        item("generator_ac_pickup_single",AC_SINGLE);item("generator_ac_pickup_star",AC_STAR);item("generator_ac_pickup_delta",AC_DELTA);
         item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);LabRegistry.ITEMS.register("generator_device_connector",()->new BlockItem(CONNECTOR.get(),new Item.Properties()){
             @Override public void appendHoverText(net.minecraft.world.item.ItemStack stack,net.minecraft.world.level.Level level,java.util.List<net.minecraft.network.chat.Component> tooltip,net.minecraft.world.item.TooltipFlag flag){super.appendHoverText(stack,level,tooltip,flag);tooltip.add(net.minecraft.network.chat.Component.translatable("ied.generator.connector.hint").withStyle(net.minecraft.ChatFormatting.GRAY));}
         });LabRegistry.ITEMS.register("generator_copper_coil",()->new GeneratorCoilItem(new Item.Properties()));

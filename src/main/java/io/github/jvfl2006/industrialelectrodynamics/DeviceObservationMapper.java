@@ -41,6 +41,8 @@ final class DeviceObservationMapper {
     }
     static String kindId(String type){
         if(type.startsWith("coil:")||type.startsWith("conductor:")||type.equals("supervisor")||type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
+        if(EmbeddedGeneratorDevices.acOutput(type))return "generator_ac_pickup_"+type.substring("generator:ac_".length());
+        if(type.startsWith("generator:"))return type;
         if(type.startsWith("cell_charger:"))return "cell_charger_"+type.substring(13).toLowerCase(java.util.Locale.ROOT);
         if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).id;
         if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).id;
@@ -112,6 +114,10 @@ final class DeviceObservationMapper {
             case "lead_charger" -> {
                 v.copy(t,"volts:absorption_V","floatV:float_V","amps:limit_A","status:s/state","fault:s/fault","storedJ:stored_J","lossJ:loss_J","unresolvedJ:unresolved_J");
                 if(t.getBoolean("measured"))v.copy(t,"inV:input_V","inA:input_A","outV:output_V","outA:output_A","target:target_V","limit:current_limit_A");
+            }
+            case "generator_ac" -> {
+                v.copy(t,"connection:s/connection","fault:s/fault","enabled:b/enabled","active:b/active","rpm:rpm","hz:nominal_Hz","poles:poles","field:field","reactionTorque:reaction_Nm","mechanicalJ:shaft_J","electricalJ:output_J","lossJ:loss_J","temperature:temperature_C","voltageLimit:voltage_limit_V","currentLimit:current_limit_A");
+                for(int j=0;j<3;j++)v.copy(t,"v"+j+":phase"+j+".rms_V","i"+j+":phase"+j+".rms_A","w"+j+":phase"+j+".active_W");
             }
             case "cell_charger" -> {
                 v.copy(t,"chemistry:s/chemistry","rating:s/rating","mode:s/mode","status:s/state","fault:s/fault",

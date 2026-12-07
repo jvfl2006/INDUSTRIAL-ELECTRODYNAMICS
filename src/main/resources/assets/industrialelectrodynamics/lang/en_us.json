@@ -517,5 +517,8 @@
   "item.industrialelectrodynamics.cell_support_stock": "Cell supports (2 m²)",
   "item.industrialelectrodynamics.cell_bms_module": "Battery management module",
   "block.industrialelectrodynamics.cell_charger_bench": "Multichemistry bench charger",
-  "block.industrialelectrodynamics.cell_charger_industrial": "Industrial multichemistry charger"
+  "block.industrialelectrodynamics.cell_charger_industrial": "Industrial multichemistry charger",
+  "block.industrialelectrodynamics.generator_ac_pickup_single": "Single-phase AC Pickup",
+  "block.industrialelectrodynamics.generator_ac_pickup_star": "Three-phase Star AC Pickup",
+  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Three-phase Delta AC Pickup"
 }

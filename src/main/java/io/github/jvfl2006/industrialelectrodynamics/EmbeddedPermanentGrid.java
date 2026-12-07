@@ -689,9 +689,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
     int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
-    void clearGeneratorSamples(){editable();for(var d:devices.values())if(d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR))((EmbeddedGeneratorDevices.Commutator)model(d.id())).clearMechanicalSample();}
-    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();((EmbeddedGeneratorDevices.Commutator)model(id)).mechanicalSample(rpm,inertia,field,r);}
-    double generatorReaction(UUID id){return ((EmbeddedGeneratorDevices.Commutator)model(id)).reactionTorque();}
+    void clearGeneratorSamples(){editable();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);}
+    double generatorReaction(UUID id){var m=model(id);return m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
     double generatorField(UUID id){return ((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
     void generatorStack(UUID id,double base){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setBase(base);}
@@ -788,7 +788,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         else throw new IllegalArgumentException("not a battery");
     }
     static boolean supportsFamilyPanel(String type){
-        return type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return EmbeddedGeneratorDevices.acOutput(type)||type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     private Device unformedSupervisor(Device spec){
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");

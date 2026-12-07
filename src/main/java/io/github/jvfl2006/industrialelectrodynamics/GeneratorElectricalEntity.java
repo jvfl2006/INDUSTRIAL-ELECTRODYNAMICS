@@ -17,7 +17,7 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     private RotorBehaviour rotor;
     GeneratorElectricalEntity(BlockPos p,BlockState s){super(GeneratorRegistry.ELECTRIC_ENTITY.get(),p,s);}
     @Override public void addBehaviours(List<IedEntityBehaviour> b){
-        if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.Commutator){rotor=new RotorBehaviour(this,.1f,0);b.add(rotor);}
+        if(getBlockState().getBlock() instanceof GeneratorElectricalBlock device&&EmbeddedGeneratorDevices.output(device.type)){rotor=new RotorBehaviour(this,.1f,0);b.add(rotor);}
     }
     @Override String nativeDeviceType(){return ((GeneratorElectricalBlock)getBlockState().getBlock()).type;}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}

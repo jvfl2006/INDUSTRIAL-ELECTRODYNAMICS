@@ -13,16 +13,19 @@ import net.minecraft.nbt.CompoundTag;
 final class EmbeddedGeneratorDevices {
     static final String COMMUTATOR="generator:commutator", WINDING="generator:winding",
             RHEOSTAT="generator:rheostat", CARBON="generator:carbon_pile", HOUSING="generator:housing", CONNECTOR="generator:connector";
+    static final String AC_SINGLE="generator:ac_single",AC_STAR="generator:ac_star",AC_DELTA="generator:ac_delta";
+    static boolean acOutput(String type){return AC_SINGLE.equals(type)||AC_STAR.equals(type)||AC_DELTA.equals(type);}
+    static boolean output(String type){return COMMUTATOR.equals(type)||acOutput(type);}
     static boolean supports(String type) {
-        return COMMUTATOR.equals(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type)||HOUSING.equals(type)||CONNECTOR.equals(type);
+        return output(type)||WINDING.equals(type)||RHEOSTAT.equals(type)||CARBON.equals(type)||HOUSING.equals(type)||CONNECTOR.equals(type);
     }
     static int terminals(String type) {
-        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,WINDING,HOUSING,CONNECTOR -> 2;
+        return switch(type) { case RHEOSTAT -> 3; case CARBON -> 4; case COMMUTATOR,AC_SINGLE,WINDING,HOUSING,CONNECTOR -> 2; case AC_STAR -> 4; case AC_DELTA -> 3;
             default -> throw new IllegalArgumentException("unknown generator device"); };
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state) {
         return switch(type) {
-            case COMMUTATOR -> new Commutator(state);
+            case COMMUTATOR -> new Commutator(state); case AC_SINGLE,AC_STAR,AC_DELTA -> new EmbeddedAcGenerator(type,state);
             case WINDING -> new Winding(state);
             case RHEOSTAT -> new Rheostat(state);
             case CARBON -> new CarbonPile(state);

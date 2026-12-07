@@ -21,7 +21,7 @@ final class NativeGeneratorBridge {
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
         for(var d:grid.deviceSpecs()){
-            if(!d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR)&&!d.type().equals(EmbeddedGeneratorDevices.CARBON)&&!d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT))continue;
+            if(!EmbeddedGeneratorDevices.output(d.type())&&!d.type().equals(EmbeddedGeneratorDevices.CARBON)&&!d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT))continue;
             var pos=BlockPos.of(d.position());
             if(!(NativeLoadedWorld.entity(level,pos) instanceof GeneratorElectricalEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))continue;
             if(d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT)){
@@ -60,7 +60,7 @@ final class NativeGeneratorBridge {
                 var state=NativeLoadedWorld.state(level,p);var entity=NativeLoadedWorld.entity(level,p);
                 var behavior=IedEntityBehaviour.get(level,p,RotorBehaviour.TYPE);
                 if(behavior==null||!behavior.assemblyReady()||behavior.getControllerOrThis()!=rotor.getControllerOrThis()){complete=false;break;}
-                if(state.getBlock() instanceof GeneratorElectricalBlock.Commutator)commutators++;
+                if(state.getBlock() instanceof GeneratorElectricalBlock b&&EmbeddedGeneratorDevices.output(b.type))commutators++;
                 if(state.getBlock() instanceof InductionRotorBlock block&&entity instanceof InductionRotorBlockEntity induction){
                     field+=induction.totalField();resistance+=block.armatureResistance();rotors++;
                 }

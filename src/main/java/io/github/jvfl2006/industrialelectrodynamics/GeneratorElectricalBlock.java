@@ -31,6 +31,7 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){
         var axis=c.getClickedFace().getAxis();
         if(type.equals(EmbeddedGeneratorDevices.RHEOSTAT)||type.equals(EmbeddedGeneratorDevices.CARBON))axis=Direction.Axis.Y;
+        if(EmbeddedGeneratorDevices.acOutput(type))return defaultBlockState().setValue(AXIS,c.getClickedFace().getAxis());
         if(type.equals(EmbeddedGeneratorDevices.COMMUTATOR)){
             if(vertical)axis=Direction.Axis.Y;
             else {axis=c.getHorizontalDirection().getAxis();for(var d:Direction.Plane.HORIZONTAL){
@@ -137,6 +138,27 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
         // on a modular winding are forbidden. Use two group connectors instead.
         @Override public boolean acceptsNativeCable(BlockState s,NativeCableMaterial m){return !s.getValue(SERIES)&&super.acceptsNativeCable(s,m);}
         @Override public int nativeTerminalIndexAt(BlockState s,net.minecraft.world.phys.Vec3 point){return s.getValue(SERIES)?-1:super.nativeTerminalIndexAt(s,point);}
+    }
+    static final class AcPickup extends GeneratorElectricalBlock implements IRotorAssemblyPart {
+        AcPickup(Properties p,String type){super(p,type,false);}
+        @Override public boolean canConnect(BlockState s,Direction d){return s.getValue(AXIS)==d.getAxis();}
+        @Override public float getInertia(){return .1f;}
+        @Override void initGeometry(){
+            setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(s->{
+                int n=EmbeddedGeneratorDevices.terminals(type);var terminals=new IedTerminalBox[n];var axis=s.getValue(AXIS);
+                for(int j=0;j<n;j++){
+                    int x=2+7*(j%2),z=2+7*(j/2);
+                    var label=type.equals(EmbeddedGeneratorDevices.AC_SINGLE)?(j==0?"L1":"L2"):j==3?"N":String.valueOf((char)('A'+j));
+                    var t=new IedTerminalBox(Component.literal(label),x,13,z,x+4,16,z+4).withColor(new int[]{0xc77d48,0xd0b14d,0x9a4f4f,0x82959d}[j]);
+                    terminals[j]=axis==Direction.Axis.X?t.rotateAroundY(90):axis==Direction.Axis.Y?t.rotateAroundX(90):t;
+                }return terminals;
+            }).build());
+        }
+        @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
+            if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
+            if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,p);
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
     }
     static final class Commutator extends GeneratorElectricalBlock implements IRotorAssemblyPart {
         Commutator(Properties p,boolean vertical){super(p,EmbeddedGeneratorDevices.COMMUTATOR,vertical);}

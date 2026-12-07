@@ -40,6 +40,7 @@ public final class CreativeCatalog {
                 family("Legacy transformer assembly", "transformer_controller", "module_winding", "module_secondary_winding"),
                 family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
                 family("Modular DC generator", "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector"),
+                family("AC generator pickups","generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta"),
                 family("Mechanical transmissions", "mechanical_shaft", "mechanical_gearbox", "mechanical_test_drive", "mechanical_dynamometer", "create_kinetic_adapter"),
                 family("Machine supports", "module_base", "module_frame"),
                 family("High voltage circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker"),

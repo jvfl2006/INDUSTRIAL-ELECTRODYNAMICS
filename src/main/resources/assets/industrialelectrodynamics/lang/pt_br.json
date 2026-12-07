@@ -422,5 +422,8 @@
   "item.industrialelectrodynamics.cell_support_stock": "Suportes de células (2 m²)",
   "item.industrialelectrodynamics.cell_bms_module": "Módulo de gerenciamento de bateria",
   "block.industrialelectrodynamics.cell_charger_bench": "Carregador multiquímica de bancada",
-  "block.industrialelectrodynamics.cell_charger_industrial": "Carregador multiquímica industrial"
+  "block.industrialelectrodynamics.cell_charger_industrial": "Carregador multiquímica industrial",
+  "block.industrialelectrodynamics.generator_ac_pickup_single": "Coletor CA monofásico",
+  "block.industrialelectrodynamics.generator_ac_pickup_star": "Coletor CA trifásico estrela",
+  "block.industrialelectrodynamics.generator_ac_pickup_delta": "Coletor CA trifásico triângulo"
 }
