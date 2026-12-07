@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import io.github.jvfl2006.industrialelectrodynamics.base.SegmentedBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.IRotor;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
 
 import java.util.ArrayList;
@@ -191,8 +192,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
             return forceIn;
         }
         // Max force is the force that stops the rotor.
-        var maxForce = controller.angularVelocity * 20f * controller.inertia;
-        return Math.signum(forceIn) * Math.min(Math.abs(forceIn), Math.abs(maxForce));
+        var maxForce = RotationalDynamics.radiansPerSecond(controller.angularVelocity) * 20 * controller.inertia;
+        return (float)(Math.signum(forceIn) * Math.min(Math.abs(forceIn), Math.abs(maxForce)));
     }
 
     @Override
@@ -258,46 +259,37 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         if(getWorld()==null)return;
         if(getWorld().isClientSide){if(isController())angle=(angle+angularVelocity*.3f)%360;else{angularVelocity=getAngularVelocity();angle=getAngle();}return;}
         if(isController()) {
-            /* Get the old and current Angular Velocity */
-            var oldAV = getOldAngVel();
-            var velocity = getAngularVelocity();
-
-            float friction = Math.abs(velocity * 20f * inertia);
-            friction = Math.min(friction, segmentCount * 0.25f);
-            totalForce -= Math.signum(velocity) * friction;
-
+            // Keep RPM for NBT and render compatibility, but integrate torques in SI.
             if (inertia <= 0 || !Float.isFinite(inertia)) { totalForce = 0; return; }
-            angularVelocity += totalForce / 20f / inertia;
-            if(Math.abs(angularVelocity) < 0.01 || Float.isNaN(angularVelocity))
-                angularVelocity = 0;
-
+            final double dt=RotationalDynamics.GAME_TICK_SECONDS;
+            final float velocity=angularVelocity;
+            double omega=RotationalDynamics.radiansPerSecond(angularVelocity);
+            // Electromagnetic torque is sampled once per game tick. Limit a stale braking
+            // sample at zero rather than numerically accelerating backwards. Motor torque
+            // from rest remains allowed; a fully coupled implicit solver is future work.
+            double reaction=totalForce;
+            if (omega!=0 && omega*reaction<0)
+                reaction=Math.copySign(Math.min(Math.abs(reaction),Math.abs(omega)*inertia/dt),reaction);
+            omega=RotationalDynamics.step(omega,inertia,reaction,dt).omega();
+            double friction=RotationalDynamics.brakeTorque(omega,inertia,segmentCount*.25,dt);
+            omega=RotationalDynamics.step(omega,inertia,friction,dt).omega();
+            angularVelocity=(float)RotationalDynamics.rpm(omega);
+            totalForce=(float)(reaction+friction);
+            power=0;
             forEachSegment(segment -> {
-                if(segment.forceSupplier != null) {
-                    var target = segment.forceSupplier.forceSpeed();
-                    /* Get the Kp and Kd factors for the equation coming up */
-                    float Kp = getRotorKp();
-                    float Kd = getRotorKd();
-                    /* Delta T is the diff between Target and AngVel
-                    (Analogous to Proportional control in PID) */
-                    float deltaT = (target - angularVelocity);
-                    if(target < 0)
-                        deltaT = -deltaT;
-                    deltaT = Math.max(0, deltaT);
-                    /* Delta A.V. is the change in AngVel since last tick 
-                    (Analogous to Derivative/Differential in PID) */
-                    float deltaAV = oldAV - angularVelocity;
-                    /* Maybe we can scale Kp by the field strength? */
-                    float maxForce = segment.forceSupplier.sourceForce(angularVelocity);
-                    /* Calculate with PD instead of simply P */
-                    float force = ((Kp * deltaT) + (Kd * deltaAV)) * 20f * inertia;
-                    force = Math.min(Math.abs(force), maxForce) * Math.signum(target);
-                    angularVelocity += force / 20f / inertia;
-                    segment.forceSupplier.receiveUsedForce(maxForce == 0 ? 0 : Math.abs(force / maxForce));
-                    totalForce += force;
-
-                    power = force * getAngularVelocityRadians();
-                }
+                if(segment.forceSupplier == null) return;
+                double target=RotationalDynamics.radiansPerSecond(segment.forceSupplier.forceSpeed());
+                double current=RotationalDynamics.radiansPerSecond(angularVelocity);
+                float maxTorque=segment.forceSupplier.sourceForce(angularVelocity);
+                if (!Float.isFinite(maxTorque) || maxTorque<0) maxTorque=0;
+                double applied=RotationalDynamics.driveTorque(target,current,inertia,maxTorque,dt);
+                var step=RotationalDynamics.step(current,inertia,applied,dt);
+                angularVelocity=(float)RotationalDynamics.rpm(step.omega());
+                segment.forceSupplier.receiveAppliedTorque((float)applied,maxTorque);
+                totalForce+=(float)applied;
+                power+=(float)(step.workJ()/dt);
             });
+            if (!Float.isFinite(angularVelocity) || Math.abs(angularVelocity)<.01f) angularVelocity=0;
             prevForce = totalForce;
             totalForce = 0;
 
@@ -349,5 +341,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         float sourceForce(float velocity);
         float forceSpeed();
         default void receiveUsedForce(float percent) { }
+        default void receiveAppliedTorque(float torqueNm, float maximumNm) {
+            receiveUsedForce(maximumNm<=0 ? 0 : Math.abs(torqueNm)/maximumNm);
+        }
     }
 }
