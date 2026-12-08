@@ -33,6 +33,10 @@ class EmbeddedPermanentGridTest {
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
     @Test void invalidMicrostepAutomaticallyRollsBackOnlyItsOwnIsland() throws ReflectiveOperationException {
+        auditFailedMicrostep(false);
+        auditFailedMicrostep(true);
+    }
+    private void auditFailedMicrostep(boolean exception) throws ReflectiveOperationException {
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
                 cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
@@ -48,7 +52,10 @@ class EmbeddedPermanentGridTest {
             network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
                 public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
                 public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
-                    if(network.getStamp()>=stamp+2)residual.add(0,Double.NaN);
+                    if(network.getStamp()>=stamp+2){
+                        if(exception)throw new ArithmeticException("test-only arithmetic failure");
+                        residual.add(0,Double.NaN);
+                    }
                 }
             });
             g.tick(5,32);

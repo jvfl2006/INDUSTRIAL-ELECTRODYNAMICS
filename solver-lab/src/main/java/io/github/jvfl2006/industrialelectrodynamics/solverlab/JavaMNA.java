@@ -159,26 +159,17 @@ public class JavaMNA implements IMNA {
     }
 
     private void computeScales(DynamicallyTypedMatrix workMatrix) {
-        int nodeCount = network.nodeCount();
-        int n = workMatrix.getNumRows();
-        for(int i = 0; i < n; ++i) {
-            if(network.isCouplingNode(i)) {
-                columnScales[i] = rowScales[i] = 1;
-                continue;
+        // Reuse the row scale buffer; sparse cost is proportional to nonzeros.
+        workMatrix.rowNorms(rowScales);
+        for(int i=0;i<rowScales.length;i++){
+            double norm=rowScales[i];
+            if(network.isCouplingNode(i)||norm==0){
+                columnScales[i]=rowScales[i]=1;
+            } else {
+                columnScales[i]=rowScales[i]=Math.sqrt(Math.min(1.0/norm,2000));
             }
-            // Accumulate the row norm without squaring large or tiny entries.
-            double norm = 0;
-            for(int j = 0; j < n; ++j) {
-                var v = Math.abs(workMatrix.unsafe_get(i, j));
-                if(v != 0) norm = Math.hypot(norm, v);
-            }
-            if(norm == 0) {
-                columnScales[i] = rowScales[i] = 1;
-                continue;
-            }
-            columnScales[i] = rowScales[i] = Math.sqrt(Math.min(1.0 / norm, 2000));
         }
-        scalesAge = 0;
+        scalesAge=0;
     }
 
     @Override
@@ -285,6 +276,8 @@ public class JavaMNA implements IMNA {
             enableRowExchange = false;
             recalculateScales = false;
         }
+        // Previously this counter was never advanced after allocation.
+        ++scalesAge;
     }
 
     @Override
@@ -409,6 +402,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void finishJacobianWrite() {
+        scalesAge=MAX_SCALE_REUSE_COUNT;
         recalculateScales = true;
         Jacobian.optimize();
 

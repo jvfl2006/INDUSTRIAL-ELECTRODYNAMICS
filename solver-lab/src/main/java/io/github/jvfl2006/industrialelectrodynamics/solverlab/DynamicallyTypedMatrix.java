@@ -144,6 +144,27 @@ public class DynamicallyTypedMatrix {
         return matrix.getNumRows();
     }
 
+    /** Stable row norms without scanning structural zeros of a sparse matrix. */
+    void rowNorms(double[] out) {
+        if(out.length != matrix.getNumRows())
+            throw new IllegalArgumentException("row norm output shape");
+        java.util.Arrays.fill(out,0);
+        if(sparse) {
+            var a=(DMatrixSparseCSC)matrix;
+            for(int k=0;k<a.nz_length;k++){
+                int row=a.nz_rows[k];
+                out[row]=Math.hypot(out[row],a.nz_values[k]);
+            }
+        } else {
+            for(int row=0;row<matrix.getNumRows();row++){
+                for(int col=0;col<matrix.getNumCols();col++){
+                    double value=matrix.unsafe_get(row,col);
+                    if(value!=0)out[row]=Math.hypot(out[row],value);
+                }
+            }
+        }
+    }
+
     public void optimize() {
         if(matrix.getNumRows() > SPARSE_THRESHOLD || matrix.getNumCols() > SPARSE_THRESHOLD) {
             convert(State.SPARSE);

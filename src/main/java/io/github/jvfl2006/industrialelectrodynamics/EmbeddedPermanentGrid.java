@@ -610,7 +610,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
                 boolean sampledExtras=storm||!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
-                {
+                ArithmeticException numericalFailure=null;
+                try{
                     i.network.prepare(steps);
                     if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
                     for(int sub=0;sub<steps;sub++){
@@ -624,11 +625,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         for(var instrument:i.instruments.values())instrument.sample(gameTick);
                         sampleMeters(i,meterBindings,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
                     }
+                }catch(ArithmeticException ex){
+                    // A numeric exception during island evaluation has the same
+                    // transactional semantics as an invalid residual. Structural,
+                    // ownership and linkage exceptions still fail the authority.
+                    numericalFailure=ex;
                 }
-                if(!i.network.lastSolveValid()){
+                if(numericalFailure!=null||!i.network.lastSolveValid()){
                     rollback.putAll(before);suspendIsland(i.specs.keySet().iterator().next());
                     for(var id:i.cables.keySet())transientI2t.remove(id);
-                    com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
+                    if(numericalFailure!=null)
+                        com.mojang.logging.LogUtils.getLogger().warn("IED suspended island after numerical exception: {} devices, {} cables",i.specs.size(),i.cables.size(),numericalFailure);
+                    else
+                        com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
                 }
                 for(var entry:i.models.entrySet()){

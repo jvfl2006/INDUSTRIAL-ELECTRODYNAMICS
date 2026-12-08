@@ -73,6 +73,35 @@ class StandaloneMnaTest {
             assertEquals(1e-4,e.stateVector().get(1,0),1e-12);
         }
     }
+    @Test void denseAndSparseRowNormsAgreeAndAvoidSquareOverflow(){
+        for(int size:new int[]{2,12}){
+            var a=new DynamicallyTypedMatrix(size,size);
+            a.set(0,0,3e200);a.set(0,1,4e200);
+            a.set(1,0,-3);a.set(1,1,4);
+            double[] out=new double[size];
+            a.optimize();a.rowNorms(out);
+            assertEquals(5e200,out[0],1e187);
+            assertEquals(5,out[1],1e-12);
+            for(int i=2;i<size;i++)assertEquals(0,out[i]);
+        }
+    }
+    @Test void scalingRefreshesAcrossRepeatedMatrixUpdates() throws ReflectiveOperationException {
+        var h=new Host(12);var e=h.engine;
+        var age=JavaMNA.class.getDeclaredField("scalesAge");age.setAccessible(true);
+        e.allocate(h.size);e.jacobianPrepareForWrite();
+        for(int i=0;i<h.size;i++)e.jacobianAdd(i,i,1);
+        e.finishJacobianWrite();
+        for(int t=0;t<120;t++){
+            e.zeroRHS();e.rhsAdd(0,t+1);e.singleTick();
+            assertTrue(e.lastSolveValid());assertEquals(t+1,e.stateVector().get(0,0),1e-8);
+            assertEquals(t%50+1,age.getInt(e));
+        }
+        e.jacobianPrepareForWrite();
+        for(int i=0;i<h.size;i++)e.jacobianAdd(i,i,2);
+        e.finishJacobianWrite();e.zeroRHS();e.rhsAdd(0,2);e.singleTick();
+        assertTrue(e.lastSolveValid());assertEquals(1,e.stateVector().get(0,0),1e-8);
+        assertEquals(1,age.getInt(e));
+    }
     @Test void checkedFactorizationRejectsSingularAndNonfiniteCandidates(){
         for(int size:new int[]{2,12}){
             var a=new DynamicallyTypedMatrix(size,size,DynamicallyTypedMatrix.Solver.LU);
