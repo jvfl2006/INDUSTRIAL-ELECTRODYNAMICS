@@ -286,6 +286,40 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void reportDefinedNativeSolverWorkload(){
+        // Reproducible game-only workload. Timing is diagnostic, not a
+        // wall-clock assertion or a claim about an entire Minecraft server.
+        int count=64,substeps=128,warmup=10,samples=20;
+        var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        for(int j=0;j<count;j++){
+            long a=2L*j+1,b=a+1;
+            var src=source(a,2*j);var state=src.state();
+            state.getCompound("IEDSource").putDouble("DC",24);
+            ds.add(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),state));
+            ds.add(resistor(b,2*j+1));
+            cs.add(cable(1000+a,a,0,b,0,.25));cs.add(cable(1000+b,a,1,b,1,.25));
+        }
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(ds,cs);
+            for(int t=0;t<warmup;t++){g.tick(t,substeps);assertTrue(g.allIslandsConvergedLastTick());}
+            long[] timings=new long[samples];
+            for(int t=0;t<samples;t++){
+                long start=System.nanoTime();g.tick(warmup+t,substeps);timings[t]=System.nanoTime()-start;
+                assertTrue(g.allIslandsConvergedLastTick());
+            }
+            Arrays.sort(timings);
+            System.out.printf(Locale.ROOT,"IED_SOLVER_WORKLOAD islands=%d devices=%d cables=%d substeps=%d samples=%d median_ms=%.3f p95_ms=%.3f max_ms=%.3f%n",
+                count,ds.size(),cs.size(),substeps,samples,timings[samples/2]/1e6,
+                timings[(int)Math.ceil(samples*.95)-1]/1e6,timings[samples-1]/1e6);
+            assertEquals(count,g.status().islands());assertEquals(0,g.suspendedIslandCount());
+            for(int j=0;j<count;j++){
+                long a=2L*j+1,b=a+1;
+                assertTrue(g.voltage(term(b,0),term(b,1)).orElseThrow()>20);
+                assertTrue(g.deviceState(id(a)).getCompound("IEDSource").getDouble("DeliveredJ")>0);
+            }
+        }
+    }
     @Test void splittingAndMergingDoNotDiscardUnaffectedIslands(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,1750),source(3,20),resistor(4,30)),
