@@ -1144,5 +1144,10 @@
   "ied.catalog.uhv_supervisor.description": "Industrial operator console for the native modular magnetic structure. Shares the standard supervisor simulation; no independent power output.",
   "ied.tx.uhv_console_title": "MONUMENTAL / CONTROL",
   "ied.tx.modular_console_title": "TRANSFORMER / MODULAR",
-  "ied.tx.console_note": "This console is a larger operator station. Capacity depends on the assembled virtual structure, not the console."
+  "ied.tx.console_note": "This console is a larger operator station. Capacity depends on the assembled virtual structure, not the console.",
+  "ied.tx.winding_custom": "Individual setting",
+  "ied.tx.winding_default": "Group default",
+  "ied.tx.winding_invalid": "Invalid turns for this winding.",
+  "ied.tx.winding_edit_note": "Individual edits: disconnect first. Group Apply resets overrides.",
+  "ied.tx.default_ratio": "Group ratio / ideal"
 }

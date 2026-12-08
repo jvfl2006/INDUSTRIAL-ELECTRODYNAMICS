@@ -23,6 +23,11 @@ final class SupervisorScreen extends Screen {
     private boolean flux=true;
     private EditBox p,s,v,f;
     private Button apply,choose,prev,next;
+    private final EditBox[] windingFields=new EditBox[2];
+    private final Button[] windingApply=new Button[2];
+    private final long[] windingPositions=new long[2];
+    private final int[] windingSections=new int[2];
+    private final int[] observedTurns=new int[]{-1,-1};
     private String error="";
     private String pDraft,sDraft,vDraft="24",fDraft="60";
     private SupervisorScreen(BlockPos p,CompoundTag d){
@@ -48,6 +53,7 @@ final class SupervisorScreen extends Screen {
     private void saveDraft(){if(p!=null){pDraft=p.getValue();sDraft=s.getValue();vDraft=v.getValue();fDraft=f.getValue();}}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;clearWidgets();p=s=v=f=null;apply=choose=prev=next=null;
+        java.util.Arrays.fill(windingFields,null);java.util.Arrays.fill(windingApply,null);java.util.Arrays.fill(observedTurns,-1);
         String[] tabs={"structure","windings","diagnostic","help","magnetics","thermal","electrical","protection","energy","overview"};
         int group=tab/3;
         addRenderableWidget(Button.builder(Component.literal("<"),b->{saveDraft();tab=((group+3)%4)*3;init();}).bounds(x+7,y+26,20,19).build());
@@ -60,8 +66,13 @@ final class SupervisorScreen extends Screen {
             addRenderableWidget(Button.builder(tr("flux"),b->flux=!flux).bounds(x+207,y+199,97,20).build());
         }else{
             if(tab==1||tab==6){
-                prev=addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);refresh();}).bounds(x+12,y+199,26,19).build());
-                next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refresh();}).bounds(x+42,y+199,26,19).build());
+                prev=addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);error="";init();}).bounds(x+12,y+199,26,19).build());
+                next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;error="";init();}).bounds(x+42,y+199,26,19).build());
+            }
+            if(tab==1)for(int j=0;j<2;j++){
+                int slot=j;
+                windingFields[j]=edit(19+j*150,133,65,"");
+                windingApply[j]=addRenderableWidget(Button.builder(tr("apply"),b->applyWinding(slot)).bounds(x+88+j*150,y+133,59,18).build());
             }
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+238,y+199,66,19).build());
         }
@@ -73,6 +84,26 @@ final class SupervisorScreen extends Screen {
     private void refresh(){
         boolean ok=editable();if(apply!=null){p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
         int pages=Math.max(1,(coils().size()+1)/2);page=Math.min(page,pages-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages;}
+        for(int j=0;j<2;j++)if(windingFields[j]!=null){
+            int index=page*2+j;boolean exists=index<coils().size();
+            windingFields[j].visible=exists;windingApply[j].visible=exists;
+            if(!exists){observedTurns[j]=-1;continue;}
+            var c=coils().getCompound(index);long pos=c.getLong("windingPos");int sections=c.getInt("sections"),turns=c.getInt("turns");
+            if(windingPositions[j]!=pos||windingSections[j]!=sections||observedTurns[j]!=turns){
+                windingPositions[j]=pos;windingSections[j]=sections;observedTurns[j]=turns;windingFields[j].setValue(Integer.toString(turns));
+            }
+            windingFields[j].setEditable(ok);windingApply[j].active=ok;
+        }
+    }
+    private void applyWinding(int slot){
+        int index=page*2+slot;if(!editable()||index>=coils().size())return;
+        var c=coils().getCompound(index);
+        double turns=val(windingFields[slot],-1);
+        if(turns!=(int)turns||turns<10||turns>c.getInt("capacity")){
+            error=tr("winding_invalid").getString();return;
+        }
+        var n=new CompoundTag();n.putInt("windingIndex",index);n.putLong("windingPos",windingPositions[slot]);n.putInt("windingSections",windingSections[slot]);n.putInt("windingTurns",(int)turns);
+        LabNetwork.request(pos,true,n);error="";
     }
     private void select(){
         var choices=data.getList("choices",10);if(choices.isEmpty())return;int index=-1;
@@ -138,7 +169,7 @@ final class SupervisorScreen extends Screen {
             int np=(int)Math.max(1,val(p,data.getInt("p"))),ns=(int)Math.max(1,val(s,data.getInt("s")));
             diagram(g,np,ns);
             text(g,"primary",12,132,DIM);text(g,"secondary",86,132,DIM);text(g,"refv",169,132,DIM);text(g,"reff",242,132,DIM);
-            draw(g,"Ns/Np "+fmt((double)ns/np)+"   Vs ideal "+fmt(val(v,24)*ns/np)+" V",12,169,INK);
+            draw(g,tr("default_ratio").getString()+" "+fmt((double)ns/np)+" | "+EngineeringDisplay.quantity(val(v,24)*ns/np,"V"),12,169,INK);
             draw(g,"Nearby: "+data.getList("choices",10).size()+" | "+(data.contains("selected")?"Pinned":"Auto")+" | "+data.getInt("segments")+" cells",12,181,DIM);
             if(!error.isEmpty())draw(g,error,12,190,WARN);else if(data.getBoolean("wired"))draw(g,"Disconnect wires to edit turns",12,190,WARN);else if(data.getDouble("energy")>1e-4)draw(g,"Discharge before editing",12,190,WARN);
         }else if(tab==1||tab==6){
@@ -149,9 +180,10 @@ final class SupervisorScreen extends Screen {
                 var c=list.getCompound(i);int color=c.getBoolean("secondary")?BRONZE:COPPER;
                 draw(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-"),a+7,59,color);
                 if(tab==1){
-                    draw(g,c.getString("pos"),a+7,80,DIM);
-                    draw(g,tr("segments").getString()+"  "+c.getInt("sections"),a+7,98,INK);
-                    draw(g,tr("capacity").getString()+"  "+c.getInt("capacity")+" T",a+7,118,INK);
+                    draw(g,c.getString("pos"),a+7,77,DIM);
+                    draw(g,tr("segments").getString()+"  "+c.getInt("sections"),a+7,90,INK);
+                    draw(g,tr("capacity").getString()+"  "+c.getInt("capacity")+" T",a+7,103,INK);
+                    draw(g,tr(c.getBoolean("customTurns")?"winding_custom":"winding_default").getString(),a+7,118,DIM);
                     continue;
                 }
                 draw(g,num(c,"vrms","V RMS"),a+7,76,GREEN);draw(g,num(c,"irms","A RMS"),a+7,90,GREEN);
@@ -159,7 +191,7 @@ final class SupervisorScreen extends Screen {
                 draw(g,"PF "+num(c,"pf",""),a+7,132,DIM);draw(g,num(c,"hz","Hz"),a+7,144,DIM);
             }
             draw(g,"Phi "+String.format(Locale.ROOT,"%.6f",data.getDouble("flux"))+" Wb   Em "+fmt(data.getDouble("energy"))+" J",12,165,INK);
-            draw(g,"Signed power: positive into winding",12,178,DIM);
+            draw(g,tab==1?(error.isEmpty()?tr("winding_edit_note").getString():error):"Signed power: positive into winding",12,178,error.isEmpty()?DIM:WARN);
             draw(g,"Core saturation: "+(data.getBoolean("saturated")?"detected":"not indicated"),12,189,data.getBoolean("saturated")?WARN:DIM);
             draw(g,"Page "+(page+1)+"/"+Math.max(1,(list.size()+1)/2),78,204,DIM);
         }else if(tab==2){

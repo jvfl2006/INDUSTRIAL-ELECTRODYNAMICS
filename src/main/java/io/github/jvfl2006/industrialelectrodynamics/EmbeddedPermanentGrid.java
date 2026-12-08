@@ -935,10 +935,23 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(config.getBoolean("select")){
                 root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
+            }else if(config.contains("windingIndex")){
+                if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||!config.contains("windingTurns",3))
+                    throw new IllegalArgumentException("Incomplete winding edit");
+                var coils=n.getList("coils",10);int index=config.getInt("windingIndex");
+                if(index<0||index>=coils.size())throw new IllegalArgumentException("Unknown winding");
+                var coil=coils.getCompound(index);int turns=config.getInt("windingTurns");
+                if(coil.getLong("pos")!=config.getLong("windingPos")||coil.getInt("sections")!=config.getInt("windingSections"))
+                    throw new IllegalArgumentException("Winding changed; reopen supervisor");
+                if(turns<10||turns>WindingGeometry.capacity(coil.getInt("sections")))throw new IllegalArgumentException("Winding turns exceed assembled capacity");
+                coil.putInt("turnsOverride",turns);
+                n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }else{
                 double p=config.getDouble("p"),s=config.getDouble("s");
                 if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>WindingGeometry.MAX_TURNS||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("Invalid supervisor turns");
-                n.putInt("p",(int)p);n.putInt("s",(int)s);n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
+                n.putInt("p",(int)p);n.putInt("s",(int)s);
+                for(var tag:n.getList("coils",10))((CompoundTag)tag).remove("turnsOverride");
+                n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }
             new EmbeddedSupervisorDevice(root); // validate candidate before publishing
             var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),type,root));replace(next,new LinkedHashMap<>(cables),id);

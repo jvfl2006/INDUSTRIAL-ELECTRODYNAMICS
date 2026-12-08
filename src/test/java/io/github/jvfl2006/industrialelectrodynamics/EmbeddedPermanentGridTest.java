@@ -731,6 +731,29 @@ class EmbeddedPermanentGridTest {
         }
     }
 
+    @Test void supervisorIndividualWindingEditsPersistAndRejectInvalidRequests(){
+        var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",20);n.putBoolean("formed",true);
+        var coils=new ListTag();
+        for(int j=0;j<3;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j>0);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,6).asLong(),"supervisor",state("IEDSupervisor",n))),List.of());
+            var cfg=new CompoundTag();cfg.putInt("windingIndex",2);cfg.putLong("windingPos",new BlockPos(2,64,5).asLong());cfg.putInt("windingSections",1);cfg.putInt("windingTurns",300);
+            g.configureFamily(id(2),cfg);
+            var panel=g.livePanel(id(2)).getList("coils",10);
+            assertEquals(200,panel.getCompound(1).getInt("turns"));
+            assertEquals(300,panel.getCompound(2).getInt("turns"));
+            assertTrue(panel.getCompound(2).getBoolean("customTurns"));
+            cfg.putInt("windingTurns",401);assertThrows(IllegalArgumentException.class,()->g.configureFamily(id(2),cfg));
+            cfg.putInt("windingTurns",250);cfg.putLong("windingPos",0);assertThrows(IllegalArgumentException.class,()->g.configureFamily(id(2),cfg));
+            assertEquals(300,g.livePanel(id(2)).getList("coils",10).getCompound(2).getInt("turns"));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(300,restored.livePanel(id(2)).getList("coils",10).getCompound(2).getInt("turns"));
+                var defaults=new CompoundTag();defaults.putDouble("p",100);defaults.putDouble("s",150);restored.configureFamily(id(2),defaults);
+                var reset=restored.livePanel(id(2)).getList("coils",10);
+                assertEquals(150,reset.getCompound(2).getInt("turns"));assertFalse(reset.getCompound(2).getBoolean("customTurns"));
+            }
+        }
+    }
     @Test void supervisorNativeWindingCircuitPreservesMagneticHistory(){
         var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
         var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);

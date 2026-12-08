@@ -25,7 +25,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   segments=settings.getInt("segments");var parsed=new ArrayList<Coil>();var tags=settings.getList("coils",10);
   if(tags.size()>MAX_COILS)throw new IllegalArgumentException("too many windings");
   var positions=new HashSet<Long>();int sections=0;
-  for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(secondary?s:p,n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
+  for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(NativeWindingTopology.configuredTurns(settings,n),n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
   coils=List.copyOf(parsed);
   if(!coils.isEmpty()&&(segments<8||segments>CoreMagnetics.MAX_SEGMENTS||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
   if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
@@ -77,6 +77,6 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   }
   double linkage=magnetizing==null?settings.getCompound("history").getDouble("flux"):magnetizing.fluxLinkage();
   n.putDouble("flux",core==null?0:linkage/coils.get(0).turns());n.putDouble("energy",energy());n.putBoolean("saturated",core!=null&&Math.abs(linkage)>=core.knee());
-  var list=new ListTag();for(int j=0;j<coils.size();j++){var c=coils.get(j);var t=new CompoundTag();t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}list.add(t);}n.put("coils",list);return n;
+  var list=new ListTag();for(int j=0;j<coils.size();j++){var c=coils.get(j);var t=new CompoundTag();t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());t.putBoolean("customTurns",settings.getList("coils",10).getCompound(j).contains("turnsOverride",99));if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}list.add(t);}n.put("coils",list);return n;
  }
 }

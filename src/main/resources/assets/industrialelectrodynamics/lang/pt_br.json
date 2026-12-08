@@ -1081,5 +1081,10 @@
   "ied.catalog.uhv_supervisor.description": "Console industrial para a estrutura magnética modular nativa. Compartilha a simulação do supervisor convencional; sem saída elétrica própria.",
   "ied.tx.uhv_console_title": "MONUMENTAL / CONTROLE",
   "ied.tx.modular_console_title": "TRANSFORMADOR / MODULAR",
-  "ied.tx.console_note": "Esta é uma estação de operação maior. A capacidade depende da estrutura virtual montada, não do console."
+  "ied.tx.console_note": "Esta é uma estação de operação maior. A capacidade depende da estrutura virtual montada, não do console.",
+  "ied.tx.winding_custom": "Ajuste individual",
+  "ied.tx.winding_default": "Padrão do grupo",
+  "ied.tx.winding_invalid": "Espiras inválidas para este enrolamento.",
+  "ied.tx.winding_edit_note": "Desconecte antes. Aplicar no grupo redefine ajustes.",
+  "ied.tx.default_ratio": "Relação padrão / ideal"
 }
