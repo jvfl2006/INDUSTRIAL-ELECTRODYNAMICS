@@ -37,7 +37,7 @@ final class AcGeneratorScreen extends Screen {
         case 1->{line(g,"Effective excitation field "+n("field"),70,FG);line(g,"Winding equivalent R "+n("resistance")+" ohm",89,FG);line(g,"Uses original field coils; no output tap on excitation.",110,MUTED);}
         case 2,4->{line(g,"Frequency "+n("hz")+" Hz / "+data.getInt("poles")+" poles",70,FG);line(g,"Temperature "+n("temperature")+" C / trip 160 C",88,FG);line(g,"Change poles with shaft stopped. Limits are peak-equivalent RMS.",108,MUTED);line(g,"V limit                 A limit",134,MUTED);}
         case 3->{line(g,"Sequence "+data.getString("sequence")+" / shaft angle "+n("angle")+" deg",70,FG);line(g,"Calculated "+n("hz")+" Hz / measured "+n("measuredHz0")+" Hz",90,FG);line(g,"Use external sync-check breaker before closing.",110,MUTED);}
-        case 5->{line(g,"Shaft work "+n("mechanicalJ")+" J",70,FG);line(g,"Signed electrical export "+n("electricalJ")+" J",89,FG);line(g,"Equivalent copper / damping loss "+n("lossJ")+" J",108,FG);line(g,"Reaction torque "+n("reactionTorque")+" N m",127,OK);}
+        case 5->{line(g,"Shaft work "+n("mechanicalJ")+" J",70,FG);line(g,"Signed electrical export "+n("electricalJ")+" J",89,FG);line(g,"Equivalent copper / damping loss "+n("lossJ")+" J",108,FG);line(g,"Reaction torque "+n("reactionTorque")+" N m",127,OK);line(g,"Unresolved energy "+n("unresolvedJ")+" J",146,MUTED);}
         }
         if(!error.isEmpty())line(g,error,194,BAD);super.render(g,mx,my,pt);
     }

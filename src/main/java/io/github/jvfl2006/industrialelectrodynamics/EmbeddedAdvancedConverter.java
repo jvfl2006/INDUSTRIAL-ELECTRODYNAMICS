@@ -125,26 +125,30 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 consumed=delivered+diodeLoss+resLoss+branchLoss;
                 heat(diodeLoss+resLoss+branchLoss,dt);live=enabled&&fault.isEmpty();
             }else{
-                consumed=resLoss+diodeLoss;double absorbed=0;delivered=0;outputCurrent=rectifier?-dcRegulator.orientedCurrent():-ports[0].orientedCurrent();
+                consumed=resLoss+diodeLoss;double absorbed=0;delivered=0;outputCurrent=rectifier?(bypass.getNode1()==busP?bypass.current():-bypass.current())-dcRegulator.orientedCurrent():-ports[0].orientedCurrent();
                 for(var port:rectifier?new EmbeddedInverterPortWire[]{dcRegulator}:ports){double w=port.internalPower()*dt;delivered+=Math.max(0,-w);absorbed+=Math.max(0,w);}
-                if(rectifier){double leak=Math.max(0,bypass.internalPower())*dt;consumed+=leak;resLoss+=leak;}
+                double bypassLoss=rectifier?Math.max(0,bypass.internalPower())*dt:0;
+                consumed+=bypassLoss;
                 // Actual drawn input is counted even when protection rejects it.
                 double accepted=enabled&&fault.isEmpty()&&bus>0&&bus<=kind.dcRating?resLoss:0;
                 var ledger=ConverterEnergy.step(budget,capacity(),accepted,delivered,EFF);
                 stored=ledger.storedJ();if(delivered>ledger.deliveredJ()+1e-5){trip("ENERGY DEFICIT");unresolved+=delivered-ledger.deliveredJ();}
-                heat(ledger.dissipatedJ()+diodeLoss+resLoss-accepted+absorbed,dt);
+                heat(ledger.dissipatedJ()+diodeLoss+resLoss-accepted+absorbed+bypassLoss,dt);
                 delivered-=absorbed;lastOutputW=Math.max(0,delivered/dt);
             }
             if(kind.mode!=ConverterKind.Mode.INVERT){
                 // Actual AC terminal current: sum all connected bridge wires
                 // with the terminal's passive sign convention.
-                inputCurrent=0;for(var d:diodes){if(d.getNode1()==input[0])inputCurrent+=d.current();else if(d.getNode2()==input[0])inputCurrent-=d.current();}
+                inputCurrent=0;double actual=0;for(var node:input){double phaseI=0;for(var d:diodes){if(d.getNode1()==node)phaseI+=d.current();else if(d.getNode2()==node)phaseI-=d.current();}
+                    actual+=(node.getVoltage()-input[0].getVoltage())*phaseI*dt;if(node==input[0])inputCurrent=phaseI;}
+                consumed=actual;
                 if(peakLine(input,input.length)>kind.acRating*Math.sqrt(2)*1.1)trip("AC INPUT OVERVOLTAGE");
             }
             if(Math.abs(bus)>kind.dcRating*1.05)trip("DC OVERVOLTAGE");
             if(Math.abs(i)>kind.amps*Math.sqrt(2)*1.5)trip("OVERCURRENT");
             if(rectifier&&Math.abs(vo*outputCurrent)>kind.watts*1.5)trip("OVERPOWER");
             if(rectifier&&Math.abs(outputCurrent)>kind.amps*1.1)trip("DC OVERCURRENT");
+            if(rectifier&&Math.abs(vo)>kind.dcRating*1.05)trip("DC OUTPUT OVERVOLTAGE");
             if(!rectifier)for(var port:ports)if(Math.abs(port.current())>kind.amps*Math.sqrt(2)*1.05)trip("AC OVERCURRENT");
             inputJ+=consumed;outputJ+=delivered;windowInJ+=consumed;windowOutJ+=delivered;windowSeconds+=dt;
             var a=inMeter.add(vi,inputCurrent,dt);var z=outMeter.add(vo,outputCurrent,dt);

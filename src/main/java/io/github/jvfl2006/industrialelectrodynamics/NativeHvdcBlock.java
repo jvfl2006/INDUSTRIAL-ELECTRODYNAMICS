@@ -14,10 +14,10 @@ final class NativeHvdcBlock extends IedHorizontalDeviceBlock implements IedEntit
     final HvdcRating rating;
     NativeHvdcBlock(Properties p,HvdcRating rating){super(p);this.rating=rating;}
     void initializeTerminals(){
-        var t=new IedTerminalBox[5];int[] xs={3,8,13,4,12};
+        var t=new IedTerminalBox[5];var shape=Block.box(0,0,3,16,16,16);int[] xs={3,8,13,4,12};
         for(int j=0;j<5;j++){int x=xs[j],y=j<3?11:4;
-            t[j]=new IedTerminalBox(Component.literal(new String[]{"AC A","AC B","AC C","DC +","DC -"}[j]),x-1.5,y-2,0,x+1.5,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0xc54e43,0x567eaf}[j]);}
-        setTerminalCollection(horizontalNorthTerminals(this,t,Block.box(0,0,3,16,16,16)));
+            t[j]=new IedTerminalBox(Component.literal(new String[]{"AC A","AC B","AC C","DC +","DC -"}[j]),x-1.5,y-2,0,x+1.5,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0xc54e43,0x567eaf}[j]);shape=net.minecraft.world.phys.shapes.Shapes.or(shape,Block.box(x-1.5,y-2,0,x+1.5,y+2,3));}
+        setTerminalCollection(horizontalNorthTerminals(this,t,shape));
     }
     @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
     @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.HVDC_ENTITY.get();}

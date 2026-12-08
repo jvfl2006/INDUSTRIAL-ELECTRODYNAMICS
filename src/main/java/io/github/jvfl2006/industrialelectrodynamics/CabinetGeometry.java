@@ -38,6 +38,7 @@ final class CabinetGeometry {
                 boolean dc=input?kind.mode==ConverterKind.Mode.INVERT:kind.mode==ConverterKind.Mode.RECTIFY;
                 String label=(input?"IN ":"OUT ")+(dc?index==0?"DC +":"DC -":index==3?"N":count==2?"AC "+(index+1):"AC "+(char)('A'+index));
                 t[j]=new IedTerminalBox(Component.literal(label),x-1.5,y-2,0,x+1.5,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[index]);
+                shape=Shapes.or(shape,Block.box(x-1.5,y-2,0,x+1.5,y+2,3));
             }
             block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));return;
         }

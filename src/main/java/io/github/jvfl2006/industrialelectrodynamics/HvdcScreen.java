@@ -16,15 +16,15 @@ final class HvdcScreen extends Screen {
     private Button button(String s,int x,int y,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(s),b->r.run()).bounds(x,y,w,20).build());}
     @Override protected void init(){int x=width/2-168,y=height/2-114;
         for(int j=0;j<TABS.length;j++){final int k=j;button(TABS[j],x+(j%5)*67,y+(j/5)*22,66,()->{page=k;rebuildWidgets();});}
-        if(page==7){ac=field(x+10,y+77,data.getDouble("acTarget"));dc=field(x+122,y+77,data.getDouble("dcTarget"));hz=field(x+234,y+77,data.getDouble("hz"));button(direction?"AC -> DC":"DC -> AC",x+10,y+105,105,()->{direction=!direction;rebuildWidgets();});button("Enable / apply",x+122,y+105,105,()->send("apply"));button("Stop",x+234,y+105,92,()->send("stop"));}
-        if(page==3){button("Previous valve",x+8,y+166,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));button("Next valve",x+122,y+166,110,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));}if(page==5)button("Change compensation",x+8,y+170,150,()->{var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
+        if(page==7){ac=field(x+10,y+77,data.getDouble("acTarget"));dc=field(x+122,y+77,data.getDouble("dcTarget"));hz=field(x+234,y+77,data.getDouble("hz"));button(direction?"AC -> DC":"DC -> AC",x+10,y+105,105,()->{direction=!direction;rebuildWidgets();});button("Enable / apply",x+122,y+105,105,()->send("apply")).active=data.getBoolean("editable");button("Stop",x+234,y+105,92,()->send("stop")).active=data.getBoolean("editable");}
+        if(page==3){button("Previous valve",x+8,y+166,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));button("Next valve",x+122,y+166,105,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));button("Replace",x+232,y+166,95,()->{var n=new CompoundTag();n.putInt("replaceValve",valveIndex);LabNetwork.request(pos,true,n);}).active=data.getBoolean("editable");}if(page==5)button("Change compensation",x+8,y+170,150,()->{var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
         if(page==6)button("Reset fault",x+10,y+170,110,()->send("reset"));
     }
     private EditBox field(int x,int y,double v){var b=new EditBox(font,x,y,102,20,Component.literal("Setpoint"));b.setValue(Double.toString(v));addRenderableWidget(b);return b;}
     private void send(String command){var n=new CompoundTag();if(command.equals("apply")){try{n.putDouble("acTarget",Double.parseDouble(ac.getValue()));n.putDouble("dcTarget",Double.parseDouble(dc.getValue()));n.putDouble("hz",Double.parseDouble(hz.getValue()));}catch(NumberFormatException e){return;}n.putBoolean("enabled",true);n.putBoolean("acToDc",direction);}else n.putBoolean(command,true);LabNetwork.request(pos,true,n);}
     @Override public void tick(){if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
-    private String v(String k,String unit){return String.format(Locale.ROOT,"%,.2f %s",data.getDouble(k),unit);}
+    private String v(String k,String unit){return data.contains(k,99)?String.format(Locale.ROOT,"%,.2f %s",data.getDouble(k),unit):"--";}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){renderBackground(g);int x=width/2-168,y=height/2-114;g.fill(x-4,y-18,x+340,y+118+102,0xff171e28);g.drawString(font,title,x,y-14,0xffcde9ff,false);super.render(g,mx,my,pt);
         String[] lines=switch(page){
         case 0->new String[]{data.getString("device"),data.getString("status")+" | "+(data.getBoolean("formed")?"FORMED":"ASSEMBLE MODULES"),"AC nominal "+v("acRating","V L-L"),"DC nominal "+v("dcRating","V pole-pole"),"Rated power "+v("watts","W"),"Transfer "+v("outputW","W")};
@@ -36,6 +36,6 @@ final class HvdcScreen extends Screen {
         case 6->new String[]{"Fault: "+data.getString("fault"),"Current rating "+v("amps","A"),"Overvoltage, polarity and temperature interlocks","Stop and discharge before reversing"};
         case 7->new String[]{"AC target V L-L       DC target V p-p      Hz"};
         default->new String[]{"Input energy "+v("inputJ","J"),"Output energy "+v("outputJ","J"),"Dissipated "+v("lossJ","J"),"Unresolved "+v("unresolvedJ","J"),"Stored "+v("storedJ","J"),"Averaged VSC equivalent, not switch-level MMC"};
-        };int ty=y+52;for(String l:lines){g.drawString(font,l,x+8,ty,0xffe4eaf1,false);ty+=15;}
+        };int ty=y+52;for(String l:lines){g.drawString(font,font.plainSubstrByWidth(l,320),x+8,ty,0xffe4eaf1,false);ty+=15;}
     }
 }

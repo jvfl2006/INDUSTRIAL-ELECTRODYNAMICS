@@ -31,6 +31,11 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     }
     private void trip(String why){if(fault.isEmpty())fault=why;enabled=false;status="TRIPPED";}
     @Override void configurePanel(CompoundTag n){
+        if(n.contains("replaceValve",3)){
+            int j=n.getInt("replaceValve");
+            if(!formed||enabled||stored>1||j<0||j>=valves.count()||valves.temperature(j)>60||valves.damage(j)<=0)throw new IllegalArgumentException("Stop, discharge and cool a worn valve first");
+            valves.restore(j,25,0);return;
+        }
         if(n.getBoolean("reset")){if(valves.failed()>0)throw new IllegalArgumentException("Failed valve modules require replacement");if(temp>60||valves.maxTemperature()>70)throw new IllegalArgumentException("Cool station first");enabled=false;fault="";return;}
         if(n.getBoolean("stop")){enabled=false;return;}
         if(n.contains("compensation",3)){int q=n.getInt("compensation");if(q< -1||q>1)throw new IllegalArgumentException("Compensation");if(!formed)throw new IllegalArgumentException("Unformed station");compensation=q;return;}
@@ -52,7 +57,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             final int index=j;var k=j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR;
             double value=reactiveValue(j),r=OPEN;
             reactive[j]=new EmbeddedTrapezoidalReactiveWire(k,value,r,reactiveHistory[j],ac[j%3],neutral,true){
-                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State s){reactiveHistory[index]=getNode1()==ac[index%3]?s:new ReactiveCompanion.State(-s.voltage(),-s.current());}
+                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State s){reactiveHistory[index]=getNode1()==ac[index%3]?s:new ReactiveCompanion.State(-s.voltage(),-s.current());reactiveLoss+=Math.max(0,(v-s.voltage())*i*dt);}
             };
             b.addWire(reactive[j]);
         }
@@ -100,24 +105,20 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             double heat=step.dissipatedJ()+Math.max(0,drawn-accepted);
             double[] armCurrent=new double[6];for(int j=0;j<3;j++){double i=acPorts[j].orientedCurrent()+(acLoads[j].getNode1()==ac[j]?acLoads[j].current():-acLoads[j].current());armCurrent[j]=Math.max(0,i);armCurrent[j+3]=Math.max(0,-i);}
             valves.step(heat,armCurrent,rating.amps*Math.sqrt(2),dt,Math.max(1000,rating.watts*.06/valves.count()),temp);
-            reactiveEnergy=0;double bankHeat=0;for(int j=0;j<6;j++){var w=reactive[j];var k=j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR;
-                reactiveEnergy+=ReactiveCompanion.energy(k,reactiveValue(j),w.history());
-                // Use the solved branch voltage and stored element voltage: R*i = v - v_element.
-                double dissipated=Math.max(0,(w.potentialDifference()-w.history().voltage())*w.current()*dt);bankHeat+=dissipated;
-            }
-            reactiveLoss+=bankHeat;reactiveVar=compensation==0?0:-compensation*rating.watts*.1*Math.pow(vac/rating.ac,2);
+            reactiveVar=run?-compensation*rating.watts*.1*Math.pow(vac/rating.ac,2):0;
             loss+=heat;inputJ+=drawn;outputJ+=exported;
-            temp+=heat/Math.max(10000,rating.watts*.06);
-            acV=vac;dcV=vdc;acI=maxI;dcI=Math.abs(dcPort.orientedCurrent()+current());inputW=drawn/dt;outputW=exported/dt;measured=true;lastDemand=outputW;
+            // Separate coolant mass and valve mass; heat enters valve histories only.
+            temp+=(valves.maxTemperature()-temp)*Math.min(1,dt/15);
+            acV=vac;dcV=vdc;acI=maxI;dcI=Math.abs(dcPort.orientedCurrent()+(getNode1()==dcP?current():-current()));inputW=drawn/dt;outputW=exported/dt;measured=true;lastDemand=outputW;
             if(vac>rating.ac*1.15||Math.abs(vdc)>rating.dc*1.05||vdc< -rating.dc*.02)trip("VOLTAGE / POLARITY");
-            if(maxI>rating.amps*Math.sqrt(2)*1.2||dcI>rating.amps*1.2)trip("OVERCURRENT");
+            if(maxI>rating.amps*Math.sqrt(2)*1.2||dcI>rating.amps*1.2||exported/dt>rating.watts*1.1)trip("OVERCURRENT");
             if(temp>105||valves.maxTemperature()>125)trip("VALVE TEMPERATURE");if(valves.failed()>0)trip("VALVE MODULE FAILED");
         }
     }
     @Override void endTick(long tick){
         // Bleed the stopped buffer; losses are explicitly booked.
         if(!enabled||!formed){double bleed=stored*(1-Math.exp(-.05/1.5));stored-=bleed;loss+=bleed;temp+=bleed/Math.max(10000,rating.watts*.06);}
-        temp=25+(temp-25)*Math.exp(-.05/(formed?30:180));if(elapsed<.05)valves.step(0,new double[6],rating.amps,.05-elapsed,Math.max(1000,rating.watts*.06/valves.count()),temp);elapsed=0;
+        temp=25+(temp-25)*Math.exp(-.05/(formed?30:180));if(elapsed<.05)valves.step(0,new double[6],rating.amps,.05-elapsed,Math.max(1000,rating.watts*.06/valves.count()),temp);reactiveEnergy=0;for(int j=0;j<6;j++)reactiveEnergy+=ReactiveCompanion.energy(j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR,reactiveValue(j),reactiveHistory[j]);elapsed=0;
     }
     @Override CompoundTag snapshot(){var n=saved.getCompound("IEDHvdc");n.putInt("schema",1);n.putBoolean("formed",formed);n.putBoolean("enabled",enabled);n.putBoolean("acToDc",acToDc);n.putString("fault",fault);n.putDouble("acTarget",acTarget);n.putDouble("dcTarget",dcTarget);n.putDouble("hz",hz);n.putDouble("angle",angle);n.putDouble("storedJ",stored);n.putDouble("lossJ",loss);n.putDouble("inputJ",inputJ);n.putDouble("outputJ",outputJ);n.putDouble("unresolvedJ",unresolved);n.putDouble("temperature",temp);n.putInt("compensation",compensation);n.putDouble("reactiveLoss",reactiveLoss);
         var list=new net.minecraft.nbt.ListTag();for(int j=0;j<valves.count();j++){var m=new CompoundTag();m.putDouble("temperature",valves.temperature(j));m.putDouble("damage",valves.damage(j));list.add(m);}n.put("valveHistory",list);

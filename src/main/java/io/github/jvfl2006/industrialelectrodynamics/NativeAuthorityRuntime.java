@@ -388,6 +388,21 @@ public final class NativeAuthorityRuntime {
             }
         });
     }
+    static boolean replaceHvdcValve(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config,net.minecraft.server.level.ServerPlayer actor){
+        if(actor==null||actor.serverLevel()!=level||actor.isSpectator()||!actor.getAbilities().mayBuild||!level.mayInteract(actor,view.getBlockPos())||!LargeEquipmentAssembly.nearby(level,view.getBlockPos(),actor.getX(),actor.getY(),actor.getZ()))throw new IllegalArgumentException("Valve maintenance not authorized");
+        return command(level,view,type->type.startsWith("hvdc:"),(data,id)->{
+            var grid=data.grid();var fp=PersistentGridFootprint.read(grid.deviceState(id));
+            if(fp.verify(level)!=PersistentGridFootprint.Status.COMPLETE||!grid.incidentCables(id).isEmpty())throw new IllegalArgumentException("Disconnect station and load all modules before service");
+            net.minecraft.world.item.ItemStack payment=null;
+            if(!actor.isCreative()){
+                for(var s:actor.getInventory().items)if(s.is(LabRegistry.HVDC_MODULES.get(HvdcModuleBlock.Role.VALVE).get().asItem())&&!s.isEmpty()){payment=s;break;}
+                if(payment==null)throw new IllegalArgumentException("Replacement valve module required");
+                payment.shrink(1);
+            }
+            try{data.configureFamily(id,config);}catch(RuntimeException|LinkageError ex){if(payment!=null)payment.grow(1);actor.getInventory().setChanged();throw ex;}
+            actor.getInventory().setChanged();
+        });
+    }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
         return command(level,view,EmbeddedPermanentGrid::supportsFamilyPanel,(data,id)->{
             if("supervisor".equals(view.nativeDeviceType())&&config.getBoolean("select")&&!config.getBoolean("auto")){

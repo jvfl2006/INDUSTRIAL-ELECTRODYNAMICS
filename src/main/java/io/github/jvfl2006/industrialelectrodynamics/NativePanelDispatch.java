@@ -36,6 +36,9 @@ final class NativePanelDispatch {
         if(EmbeddedPermanentGrid.batteryType(type)){
             if(!NativeAuthorityRuntime.configureBattery(level,view,config,actor))throw new IllegalStateException("native authority lost");return;
         }
+        if(type.startsWith("hvdc:")&&config.contains("replaceValve",3)){
+            if(!NativeAuthorityRuntime.replaceHvdcValve(level,view,config,actor))throw new IllegalStateException("native authority lost");return;
+        }
         if(EmbeddedPermanentGrid.supportsFamilyPanel(type)){
             if(!NativeAuthorityRuntime.configureFamily(level,view,config))throw new IllegalStateException("native authority lost");
             return;
