@@ -211,6 +211,7 @@ final class SupervisorScreen extends Screen {
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
                 yy=metric(g,"retained_heat",EngineeringDisplay.quantity(data.getDouble("retainedHeatJ"),"J"),yy);
                 yy=metric(g,"released_heat",EngineeringDisplay.quantity(data.getDouble("releasedHeatJ"),"J"),yy);
+                yy=metric(g,"thermal_services",Integer.toString(data.getInt("thermalServices")),yy);
                 wrap(g,tr("thermal_model_note").getString(),16,yy+4,280,DIM);
             }else if(tab==7){
                 yy=metric(g,"solver",tr(data.getBoolean("numericalSuspended")?"suspended":"available").getString(),yy);

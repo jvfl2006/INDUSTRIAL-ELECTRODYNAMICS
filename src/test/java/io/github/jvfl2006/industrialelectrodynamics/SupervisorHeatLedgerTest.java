@@ -5,6 +5,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SupervisorHeatLedgerTest {
+    @Test void virtualServiceOnlyTransfersAlreadyRecordedHeat(){
+        var passive=new SupervisorHeatLedger(new CompoundTag());passive.accept(100);
+        var serviced=new SupervisorHeatLedger(passive.save());serviced.setServiceUnits(2);
+        var unformed=new SupervisorHeatLedger(serviced.save());
+        passive.advance();serviced.advance();unformed.advance(false);
+        assertTrue(serviced.retained()<passive.retained());
+        assertEquals(passive.retained(),unformed.retained());
+        assertEquals(100,serviced.retained()+serviced.released(),1e-8);
+        assertEquals(2,new SupervisorHeatLedger(serviced.save()).serviceUnits());
+        assertThrows(IllegalArgumentException.class,()->serviced.setServiceUnits(5));
+    }
     @Test void heatIsTransferredNotDuplicatedAndSurvivesReload(){
         var h=new SupervisorHeatLedger(new CompoundTag());h.accept(100);
         h.advance();assertTrue(h.retained()<100);assertTrue(h.released()>0);

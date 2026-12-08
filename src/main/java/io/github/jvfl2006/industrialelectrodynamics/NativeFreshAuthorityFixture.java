@@ -200,6 +200,15 @@ public final class NativeFreshAuthorityFixture {
                 individual.putLong("windingPos",winding.getLong("windingPos"));individual.putInt("windingSections",winding.getInt("sections"));individual.putInt("windingTurns",250);
                 NativePanelDispatch.apply(level,view,individual);
                 require(grid.livePanel(id).getList("coils",10).getCompound(1).getInt("turns")==250,"individual setting rejected");
+                var servicePos=pos.west();var service=LabRegistry.PARTS.get("uhv_thermal_service").get();
+                require(level.setBlock(servicePos,service.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.EAST),3),"game thermal service placement");
+                var services=SupervisorServiceBlock.count(level,pos);
+                require(services.isPresent()&&services.getAsInt()==1,"game thermal service discovery");
+                grid.sampleSupervisorServices(id,services.getAsInt());
+                require(grid.livePanel(id).getInt("thermalServices")==1,"thermal service telemetry");
+                require(level.removeBlock(servicePos,false),"game thermal service removal");
+                grid.sampleSupervisorServices(id,SupervisorServiceBlock.count(level,pos).orElseThrow());
+                require(grid.livePanel(id).getInt("thermalServices")==0,"removed service still active");
                 var previous=grid.deviceState(id).getCompound("IEDSupervisor");
                 var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,id,pos),previous);
                 require(candidate!=null,"supervisor repair candidate");

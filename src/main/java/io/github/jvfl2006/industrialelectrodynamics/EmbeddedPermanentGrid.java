@@ -824,6 +824,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
         reactive.configure(value,resistance);invalidateSamples(id);
     }
+    void sampleSupervisorServices(UUID id,int units){
+        editable();if(model(id) instanceof EmbeddedSupervisorDevice supervisor)supervisor.sampleServices(units);
+    }
     void sampleCellAmbient(UUID id,double celsius){
         editable();if(model(id) instanceof EmbeddedCellPackDevice cell)cell.setAmbient(celsius);
     }

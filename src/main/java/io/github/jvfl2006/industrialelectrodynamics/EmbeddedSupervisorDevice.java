@@ -62,7 +62,8 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   if(core==null)return 0;var history=settings.getCompound("history");double e=magnetizing==null?core.energy(history.getDouble("flux")):magnetizing.energy();
   for(int j=0;j<coils.size();j++){double i=ports.size()>j?ports.get(j).history().current():history.getDouble("i"+j);e+=.5*leakage(coils.get(j))*i*i;}return e;
  }
- @Override void endTick(long tick){thermal.advance();}
+ void sampleServices(int units){thermal.setServiceUnits(units);}
+ @Override void endTick(long tick){thermal.advance(core!=null);}
  @Override CompoundTag snapshot(){
   var n=settings.copy();n.putDouble("copperLossJ",copperLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
   if(magnetizing!=null){h.putDouble("flux",magnetizing.fluxLinkage());h.putDouble("voltage",magnetizing.previousVoltage());}
@@ -73,7 +74,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  @Override CompoundTag livePanel(boolean wired){
   var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());
   n.putDouble("copperLossJ",copperLossJ);
-  n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());
+  n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
    n.putDouble("inductance",core.inductance());
    n.putDouble("knee",core.knee());

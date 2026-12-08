@@ -542,6 +542,8 @@ public final class NativeAuthorityRuntime {
             var type=view.nativeDeviceType();var id=binding.device();
             if(type.equals("source")){
                 var p=grid.livePanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
+            }else if(type.equals("supervisor")){
+                SupervisorServiceBlock.count(level,pos).ifPresent(units->grid.sampleSupervisorServices(id,units));
             }else if(type.startsWith("CELL_")){
                 // Minecraft biome climate is dimensionless. This is an explicitly game-calibrated mapping.
                 double biome=level.getBiome(pos).value().getBaseTemperature();

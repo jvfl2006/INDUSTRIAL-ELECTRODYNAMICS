@@ -1071,7 +1071,7 @@
   "ied.ui.suspended_trace": "Solver suspenso: sem forma de onda atual",
   "ied.ui.overrange_trace": "Fora de escala: medição indisponível",
   "ied.ui.pending_trace": "Coletando uma janela de medição válida",
-  "ied.tx.thermal_model_note": "Balanço térmico passivo do jogo. Não prevê temperatura física. Radiadores decorativos não têm efeito.",
+  "ied.tx.thermal_model_note": "Balanço térmico do jogo. Módulos de serviço alteram sua dissipação; sem previsão de temperatura real.",
   "ied.catalog.experimental_recorder_range": "Faixa no jogo: %s V eficaz | Entrada: %s Ω",
   "ied.catalog.core_pack_game": "Módulo de reforço virtual; não é um enrolamento independente.",
   "ied.tx.reinforcement_count": "Pacotes de reforço",
@@ -1121,5 +1121,10 @@
   "ied.converter.ui.heat": "CALOR",
   "ied.converter.ui.stop": "Desligar",
   "ied.tx.retained_heat": "Calor virtual retido",
-  "ied.tx.released_heat": "Calor virtual liberado"
+  "ied.tx.released_heat": "Calor virtual liberado",
+  "item.industrialelectrodynamics.uhv_thermal_service": "Módulo de Serviço Térmico Monumental",
+  "block.industrialelectrodynamics.uhv_thermal_service": "Módulo de Serviço Térmico Monumental",
+  "ied.catalog.uhv_thermal_service.description": "Melhoria de jogo para o balanço térmico virtual do supervisor. Instale na lateral do console. Não aumenta a classe de tensão ou potência.",
+  "ied.part.uhv_thermal_service": "Melhoria de jogo para o balanço térmico virtual do supervisor. Instale na lateral do console. Não aumenta a classe de tensão ou potência.",
+  "ied.tx.thermal_services": "Serviços virtuais ativos"
 }

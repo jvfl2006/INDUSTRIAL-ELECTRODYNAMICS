@@ -21,7 +21,7 @@ tasks.register('generateAtelier') {
         def decoded=new InflaterInputStream(new ByteArrayInputStream(Base64.decoder.decode(file('gradle/atelier_geometry.b64').text.trim()))).getText('UTF-8')
         def models=new JsonSlurper().parseText(decoded)
         assert models.size()==13 : "Unexpected Ateliê geometry"
-        def palette=[steel:[78,89,92],iron:[43,52,58],edge:[136,147,145],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],bronze:[132,72,39],brass:[179,145,75],ceramic:[212,202,172],black:[23,29,30],red:[158,51,42],blue:[54,98,144],amber:[215,161,57],led:[35,65,46],laminated:[111,121,123],plate:[174,166,139],warning:[191,149,56],scope:[16,30,23],display:[17,30,25],gauge:[221,214,183],oil:[60,79,83],vent:[42,49,52],silver:[162,173,175],insulation:[83,60,40],porcelain_brown:[112,65,42],glass_green:[96,157,138],polymer_dark:[79,86,88],polymer_gray:[132,141,145],tank_blue:[62,91,120],ground_green:[58,103,72],relay_case:[113,121,112],battery_open_case:[76,94,105],battery_closed_case:[34,42,48],monumental_console:[61,54,77],monumental_panel:[38,45,53],monumental_cladding:[69,77,89],monumental_gantry:[54,62,70],monumental_cooling:[75,82,84],monumental_deck:[91,96,103]]
+        def palette=[steel:[78,89,92],iron:[43,52,58],edge:[136,147,145],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],bronze:[132,72,39],brass:[179,145,75],ceramic:[212,202,172],black:[23,29,30],red:[158,51,42],blue:[54,98,144],amber:[215,161,57],led:[35,65,46],laminated:[111,121,123],plate:[174,166,139],warning:[191,149,56],scope:[16,30,23],display:[17,30,25],gauge:[221,214,183],oil:[60,79,83],vent:[42,49,52],silver:[162,173,175],insulation:[83,60,40],porcelain_brown:[112,65,42],glass_green:[96,157,138],polymer_dark:[79,86,88],polymer_gray:[132,141,145],tank_blue:[62,91,120],ground_green:[58,103,72],relay_case:[113,121,112],battery_open_case:[76,94,105],battery_closed_case:[34,42,48],monumental_console:[61,54,77],monumental_panel:[38,45,53],monumental_cladding:[69,77,89],monumental_gantry:[54,62,70],monumental_cooling:[75,82,84],monumental_deck:[91,96,103],thermal_service:[45,83,91]]
         def saveJson={String path,Object obj->
             def f=new File(output,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')
         }
@@ -45,6 +45,7 @@ tasks.register('generateAtelier') {
                 if(mat=='monumental_gantry'){if(x<3||x>28)d-=18;if(y==2||y==29)d+=20}
                 if(mat=='monumental_cooling'){if(y%4==0)d-=28;if(y%4==1)d+=13}
                 if(mat=='monumental_deck'){if((x+y)%8==0||(x-y)%8==0)d+=30;if((x+y)%8==1)d-=12}
+                if(mat=='thermal_service'){if(x<2||x>29||y<2||y>29)d-=18;if(y==5||y==26)d+=22;if(x%8==0&&y>9&&y<23)d-=11}
                 if(mat=='monumental_panel'){
                     if(x==0||y==0)d+=18
                     if(x==31||y==31)d-=18
