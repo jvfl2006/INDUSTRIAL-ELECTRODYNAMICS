@@ -32,7 +32,7 @@ final class AcGeneratorScreen extends Screen {
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+21,0xff46545c);line(g,title.getString(),7,FG);
-        line(g,data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getBoolean("active")?"SHAFT CONNECTED / OUTPUT ENABLED":data.getString("fault").isEmpty()?"OFF / SHAFT UNAVAILABLE":data.getString("fault"),48,data.getBoolean("active")?OK:BAD);
+        line(g,data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getBoolean("active")?"SHAFT CONNECTED / OUTPUT ENABLED":data.getString("fault").isEmpty()?"OFF / SHAFT UNAVAILABLE":data.getString("fault"),48,data.getBoolean("active")&&!data.getBoolean("numericalSuspended")?OK:BAD);
         switch(tab){
         case 0->{line(g,n("rpm")+" RPM / "+n("hz")+" Hz (calculated)",68,FG);for(int j=0;j<data.getInt("phases");j++)line(g,"Winding "+(char)('A'+j)+": "+n("v"+j)+" V rms / "+n("i"+j)+" A / "+n("w"+j)+" W",88+j*15,OK);line(g,"Torque "+n("reactionTorque")+" N m / "+n("temperature")+" C",143,FG);}
         case 1->{line(g,"Effective excitation field "+n("field"),70,FG);line(g,"Winding equivalent R "+n("resistance")+" ohm",89,FG);line(g,"Uses original field coils; no output tap on excitation.",110,MUTED);}

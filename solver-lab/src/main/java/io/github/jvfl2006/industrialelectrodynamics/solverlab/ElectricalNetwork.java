@@ -278,6 +278,10 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public boolean isConverged() {
         return mna != null ? mna.isConverged() : false;
     }
+    /** Valid numerical result even when warm-up deliberately suppresses publication. */
+    public boolean lastSolveValid(){
+        return mna instanceof JavaMNA java ? java.lastSolveValid() : mna!=null&&mna.isConverged();
+    }
 
     public void addWire(AbstractElectricWire wire) {
         if(wire.node1 != null && !hasNode(wire.node1) && !leafNodes.containsKey(wire.node1)) {

@@ -177,13 +177,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private List<DeviceEffect> deviceEffects=List.of();
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
-    private int convergedIslandsLastTick;
+    private int convergedIslandsLastTick,validIslandsLastTick;
     // Numerical suspension is distinct from world-integrity quarantine.
     // Device identities, not ephemeral island indices, survive graph rebuilds.
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
     boolean suspended(UUID device){check();var i=byDevice.get(device);return i!=null&&i.specs.keySet().stream().anyMatch(suspendedDevices::contains);}
     int suspendedIslandCount(){check();return (int)islands.stream().filter(i->i.specs.keySet().stream().anyMatch(suspendedDevices::contains)).count();}
-    boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&convergedIslandsLastTick+suspendedIslandCount()==islands.size();}
+    boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&validIslandsLastTick+suspendedIslandCount()==islands.size();}
     void suspendIsland(UUID device){
         editable();var i=byDevice.get(device);if(i==null)throw new IllegalArgumentException("unknown device");
         suspendedDevices.addAll(i.specs.keySet());
@@ -564,7 +564,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
-        lastTick=gameTick;convergedIslandsLastTick=0;
+        lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
@@ -587,12 +587,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 int steps=storm?Math.max(128,multiTicks):multiTicks;
                 for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
-                if(!storm&&meters.isEmpty()&&watched.isEmpty()&&i.instruments.isEmpty())i.network.calculate(steps);
-                else{
+                boolean sampledExtras=storm||!meters.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
+                {
                     i.network.prepare(steps);
                     if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
                     for(int sub=0;sub<steps;sub++){
                         i.network.singleTick();
+                        if(!i.network.lastSolveValid())break;
+                        if(!sampledExtras)continue;
                         if(storm&&i.network.isConverged())for(var e:i.branches.entrySet())if(transientI2t.containsKey(e.getKey())){
                             double amps=e.getValue().current(),energy=amps*amps*i.network.getDeltaTime();
                             if(Double.isFinite(energy))transientI2t.merge(e.getKey(),energy,Double::sum);
@@ -601,7 +603,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
                     }
                 }
-                if(!i.network.isConverged()){
+                if(!i.network.lastSolveValid()){
                     rollback.putAll(before);suspendIsland(i.specs.keySet().iterator().next());
                     for(var id:i.cables.keySet())transientI2t.remove(id);
                     com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
@@ -612,7 +614,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
                     model.endTick(gameTick);
                 }
-                i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
+                validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
             if(!rollback.isEmpty()){
@@ -667,7 +669,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
      * return is accepted only where an explicit physical earth return exists. */
     boolean lightning(Terminal a,Terminal b,boolean direct){
         editable();var island=effectIsland(a);
-        if(island.lightning.size()>=4)return false;
+        if(suspended(a.device())||island.lightning.size()>=4)return false;
         if(b==null&&!physicallyGrounded(island)||b!=null&&(a.equals(b)||effectIsland(b)!=island))return false;
         var profile=direct?io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.DIRECT:
             io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.NEARBY;
@@ -695,14 +697,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Double.isFinite(peak)?OptionalDouble.of(peak):OptionalDouble.empty();
     }
     void contactEffect(EmbeddedTransientEffects.ContactSpec spec){
-        editable();var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
+        editable();if(suspended(spec.ports().get(0).device()))return;var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
         for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
         if(spec.soil()>0&&!physicallyGrounded(island))throw new IllegalArgumentException("no verified earth return");
         for(var other:islands)if(other!=island&&other.effects.hasContact(spec.entity()))throw new IllegalArgumentException("contact identity in another island");
         if(island.effects.contact(spec,nodes,solvedTicks))island.sampled=false;
     }
     void arcEffect(EmbeddedTransientEffects.ArcSpec spec){
-        editable();var i=effectIsland(spec.a());
+        editable();if(suspended(spec.a().device()))return;var i=effectIsland(spec.a());
         if(spec.b()!=null&&effectIsland(spec.b())!=i)throw new IllegalArgumentException("cross-island arc unsupported");
         if(spec.b()==null&&!physicallyGrounded(i))throw new IllegalArgumentException("no verified earth return");
         for(var other:islands)if(other!=i&&other.effects.hasArc(spec.id()))throw new IllegalArgumentException("arc identity in another island");
@@ -775,7 +777,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void tripLinkedPilots(){
         for(var entry:devices.values())if(entry.type().equals("grid:PILOT")&&!suspended(entry.id())){
             var p=(EmbeddedPersistentGridSeriesDevice)model(entry.id());var b=pilotTarget(p,true);
-            if(b!=null&&p.pilotTripped()&&!b.apiPanel().getBoolean("tripped")){b.trip();var target=byPosition.get(p.pilotLink().getLong("pilotTarget"));invalidateSamples(target);}
+            if(b!=null&&p.pilotTripped()&&!b.apiPanel().getBoolean("tripped")){var target=byPosition.get(p.pilotLink().getLong("pilotTarget"));if(!suspended(target)){b.trip();invalidateSamples(target);}}
         }
     }
     void configureSourceEarth(UUID id,boolean grounded,double quality){
@@ -968,7 +970,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation observeSource(UUID id){
         var m=model(id);
-        if(faulted||!(m instanceof EmbeddedPersistentGridDevice.Source source))
+        if(faulted||suspended(id)||!(m instanceof EmbeddedPersistentGridDevice.Source source))
             return io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation.unavailable();
         return SourceObservationMapper.observe(source.model,residency(id));
     }
@@ -979,7 +981,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation observeDevice(UUID id){
         var m=model(id);
-        if(faulted)return io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation.unavailable();
+        if(faulted||suspended(id))return io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation.unavailable();
         if(m instanceof EmbeddedPersistentGridDevice.Source)return DeviceObservationMapper.source(observeSource(id));
         var spec=devices.get(id);
         return DeviceObservationMapper.panel(DeviceObservationMapper.kindId(spec.type()),

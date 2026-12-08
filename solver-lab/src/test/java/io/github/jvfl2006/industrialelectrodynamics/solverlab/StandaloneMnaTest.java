@@ -70,7 +70,7 @@ class StandaloneMnaTest {
             public void addResidual(IResidualAdder r){r.add(1,Double.NaN);}
         });
         e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
-        assertFalse(e.isConverged());
+        assertFalse(e.isConverged());assertFalse(e.lastSolveValid());
         h.hooks.clear();e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
         assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
@@ -88,7 +88,7 @@ class StandaloneMnaTest {
         });
         e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
         e.warmUp(2);
-        for(int i=0;i<3;i++){e.zeroRHS();e.rhsAdd(0,10);e.singleTick();assertEquals(i>=2,e.isConverged());}
+        for(int i=0;i<3;i++){e.zeroRHS();e.rhsAdd(0,10);e.singleTick();assertEquals(i>=2,e.isConverged());assertTrue(e.lastSolveValid());}
         assertTrue(h.iterationCalls>=3);assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
 }
