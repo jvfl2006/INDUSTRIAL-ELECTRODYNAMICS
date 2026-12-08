@@ -1,4 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
+import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
 
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.*;
@@ -936,7 +937,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
             }else{
                 double p=config.getDouble("p"),s=config.getDouble("s");
-                if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>800||s>800)throw new IllegalArgumentException("Invalid supervisor turns");
+                if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>WindingGeometry.MAX_TURNS||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("Invalid supervisor turns");
                 n.putInt("p",(int)p);n.putInt("s",(int)s);n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }
             new EmbeddedSupervisorDevice(root); // validate candidate before publishing

@@ -743,10 +743,12 @@ class EmbeddedPermanentGridTest {
             var primary=panel.getList("coils",10).getCompound(0);var secondary=panel.getList("coils",10).getCompound(1);
             assertTrue(primary.getBoolean("measured"),"primary measurement missing: "+primary);assertTrue(secondary.getBoolean("measured"),"secondary measurement missing: "+secondary);
             assertTrue(primary.getDouble("vrms")>0,"primary "+primary);assertTrue(secondary.getDouble("vrms")>primary.getDouble("vrms")*1.4,"winding ratio: "+primary+" / "+secondary);
+            assertTrue(panel.getDouble("copperLossJ")>0);
             var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
                 assertEquals(panel.getDouble("energy"),restored.livePanel(id(2)).getDouble("energy"),1e-8);
+                assertEquals(panel.getDouble("copperLossJ"),restored.livePanel(id(2)).getDouble("copperLossJ"));
                 for(int t=60;t<65;t++)restored.tick(t,128);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }

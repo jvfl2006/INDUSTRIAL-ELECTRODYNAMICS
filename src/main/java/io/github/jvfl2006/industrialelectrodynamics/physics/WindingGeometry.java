@@ -1,8 +1,8 @@
 package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class WindingGeometry {
- public static final int CAPACITY_PER_SECTION=400,MAX_TURNS=800;
+ public static final int CAPACITY_PER_SECTION=400,MAX_TURNS=CoreMagnetics.MAX_SEGMENTS*CAPACITY_PER_SECTION;
  private WindingGeometry(){}
- public static int capacity(int sections){return Math.min(MAX_TURNS,Math.max(0,sections)*CAPACITY_PER_SECTION);}
+ public static int capacity(int sections){return Math.min(CoreMagnetics.MAX_SEGMENTS,Math.max(0,sections))*CAPACITY_PER_SECTION;}
  public static int sectionTurns(int total,int sections,int index){
    if(sections<1||index<0||index>=sections||total<0||total>capacity(sections))throw new IllegalArgumentException();
    return total/sections+(index<total%sections?1:0);
