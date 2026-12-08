@@ -59,7 +59,9 @@ public final class NativeFreshAuthorityFixture {
     private static final UUID[] gameLoadIds=new UUID[GAME_WORKLOAD_COUNT];
     private static final double[] gameInitialEnergy=new double[GAME_WORKLOAD_COUNT];
     private static final long[] gameServerNanos=new long[20],gameAuthorityNanos=new long[20];
+    private static final long[] gameSolverNanos=new long[20],gameValidationNanos=new long[20];
     private static int gameWorkloadIndex,gameBaselineDevices,gameBaselineCables;
+    private static long gameHeapPeak;
     private static boolean measureGameWorkload;
     private static long gameServerStart,gameServerLast;
 
@@ -444,9 +446,15 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==163){
                 var timing=owner.runtimeTiming();
-                require(timing!=null&&timing.tick()==owner.totalTicks()&&gameServerLast>0,"game workload timing absent");
+                var solver=grid.lastWorkload();
+                require(timing!=null&&timing.tick()==owner.totalTicks()&&solver!=null
+                    &&solver.tick()==owner.totalTicks()&&gameServerLast>0,"game workload timing absent");
                 gameServerNanos[gameWorkloadIndex]=gameServerLast;
                 gameAuthorityNanos[gameWorkloadIndex]=timing.totalNanos();
+                gameSolverNanos[gameWorkloadIndex]=solver.nanos();
+                gameValidationNanos[gameWorkloadIndex]=timing.validationNanos();
+                var runtime=Runtime.getRuntime();
+                gameHeapPeak=Math.max(gameHeapPeak,runtime.totalMemory()-runtime.freeMemory());
                 if(++gameWorkloadIndex<gameServerNanos.length)return;
                 measureGameWorkload=false;
                 for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
@@ -455,9 +463,12 @@ public final class NativeFreshAuthorityFixture {
                     require(grid.voltage(new EmbeddedPermanentGrid.Terminal(gameLoadIds[j],0),new EmbeddedPermanentGrid.Terminal(gameLoadIds[j],1)).orElseThrow()>20,"game workload load voltage");
                 }
                 java.util.Arrays.sort(gameServerNanos);java.util.Arrays.sort(gameAuthorityNanos);
+                java.util.Arrays.sort(gameSolverNanos);java.util.Arrays.sort(gameValidationNanos);
                 LogUtils.getLogger().info(String.format(java.util.Locale.ROOT,
-                    "IED_NATIVE_LOT_A_GAME_WORKLOAD_PASS: active_circuits=%d samples=20 server_event_span_p95_ms=%.3f authority_p95_ms=%.3f",
-                    GAME_WORKLOAD_COUNT,gameServerNanos[18]/1e6,gameAuthorityNanos[18]/1e6));
+                    "IED_NATIVE_LOT_A_GAME_WORKLOAD_PASS: active_circuits=%d samples=%d server_event_span_p95_ms=%.3f authority_p95_ms=%.3f solver_p95_ms=%.3f validation_p95_ms=%.3f solver_islands=%d last_substeps=%d sampled_jvm_heap_peak_mib=%.1f",
+                    GAME_WORKLOAD_COUNT,gameServerNanos.length,gameServerNanos[18]/1e6,gameAuthorityNanos[18]/1e6,
+                    gameSolverNanos[18]/1e6,gameValidationNanos[18]/1e6,solver.attemptedIslands(),
+                    solver.attemptedSubsteps(),gameHeapPeak/1048576.0));
                 for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
                     require(level.removeBlock(gameLoads[j],false)&&level.removeBlock(gameSources[j],false),"game workload cleanup");
                     require(grid.deviceAt(gameSources[j].asLong()).isEmpty()&&grid.deviceAt(gameLoads[j].asLong()).isEmpty(),"game workload orphan device");

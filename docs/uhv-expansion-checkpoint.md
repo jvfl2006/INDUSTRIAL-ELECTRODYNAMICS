@@ -588,11 +588,11 @@ validated new electrical envelope. All six lots remain partial.
   installation driven from a 1.2 MV setpoint. That installation failed
   acceptance. The compact, exposed source terminals are a plausible arc
   path at that voltage in the game, and the failed run lacked the source
-  trip diagnostics to establish it. The next world gate checks the physical terminals at 24 kV with a
-  floating source. The strict 1.2 MV, 2 MV isolation and restart tests on
-  the component remain in the automated suite. Verify a suitably isolated
-  rated world installation separately, including the source trip state and
-  the arc geometry, before certifying it.
+  trip diagnostics to establish it. The physical terminal gate now passes
+  at 24 kV with a floating source. The strict 1.2 MV, 2 MV isolation and
+  restart tests on the component remain in the automated suite. Verify a
+  suitably isolated rated world installation separately, including the source
+  trip state and the arc geometry, before certifying it.
 - The graphical workflow checks the divider's four baked orientations and
   captures its instrument panel.
 
@@ -604,11 +604,40 @@ validated new electrical envelope. All six lots remain partial.
   fixed displacement. Existing source saves open in manual mode. The
   configured mode persists, and local redstone is resampled on world load.
   Sampling never requires loading a missing chunk.
-- The loaded two-bridge unit test checks both sources wait for a signal,
+- The loaded two-bridge unit test checks that both sources wait for a signal,
   a 30° displacement, sequence, energy balance and synchronized restart.
   The long-line fixture installs a physical redstone block per source only
-  after checking that each one is armed and inactive. Check full and isolated
-  native workflows before certifying the new gameplay gate.
+  after checking that each one is armed and inactive.
+- Full run [48155787001](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48155787001)
+  on `9945f40` passed native compilation, unit tests, packaging, world tests
+  and restart without Power Grid. Its three formed cabinets and placed wiring
+  measured 30.006° displacement, 537.550 J in the converter, 524.409 J out,
+  13.141 J of converter losses and 524.393 J at the load. Removing the common
+  trigger stopped both sources. The physical voltage divider measured
+  23999.99999 V input and 23.99998 V at the tap. The independent Lot B run
+  48155787022 passed. Workflow candidate artifact 16214355251 is the
+  approved build for that source revision.
+- The visible divider panel was inspected in graphical artifact 16212047706.
+  That run checked all four baked orientations. The new phase-source screen
+  is exercised separately in client run 48155786927. The first attempt hit
+  Maven Central HTTP 429 during compilation and was retried without changing
+  mod behavior.
+
+## Continuation — native electrical envelope and workload instrumentation (2026-12-08)
+
+- The standalone 19-voltage solver regression already covered DC from 24 V
+  through 100 MV. The new direct-graph regression exercises the actual native
+  programmable source and experimental recorder at each of those 19 points
+  in DC and 60 Hz AC, checking current, voltage and energy against the
+  analytical circuit. All 19 parameter cases passed locally. This is a
+  numerical laboratory matrix. Physical world UHV operation has a separate
+  acceptance gate.
+- The 32-circuit Minecraft workload now records solver and footprint
+  validation p95, attempted substeps, solver islands and observed process
+  heap. Heap is the peak of 20 instantaneous JVM observations, not memory
+  attributed to the mod or a general TPS guarantee. Earlier full run
+  48155787001 recorded 14.625 ms server-event and 9.557 ms authority p95
+  with that workload. Validate the extended columns in the next full run.
 
 ### Manual instrument check in Minecraft
 

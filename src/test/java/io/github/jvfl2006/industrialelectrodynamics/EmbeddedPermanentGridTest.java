@@ -5,6 +5,8 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmbeddedPermanentGridTest {
@@ -977,6 +979,43 @@ class EmbeddedPermanentGridTest {
                 assertTrue(restored.livePanel(id(2)).getBoolean("failed"));
                 assertFalse(restored.suspended(id(2)));
                 assertEquals(0,restored.voltage(term(2,2),term(2,1)).orElseThrow(),.01);
+            }
+        }
+    }
+    @ParameterizedTest
+    @ValueSource(doubles = {
+        24, 220, 380, 1_000, 13_800, 34_500, 46_000, 100_000, 138_000,
+        500_000, 1_000_000, 1_200_000, 3_680_000, 5_000_000, 10_000_000,
+        13_800_000, 15_000_000, 50_000_000, 100_000_000
+    })
+    void experimentalRecorderMeasuresLoadedDcAndAcInNativeAuthority(double nominalVolts){
+        var recorder = new EmbeddedPermanentGrid.Device(id(2), new BlockPos(0, 64, 5).asLong(),
+                "EXPERIMENTAL_RECORDER", new CompoundTag());
+        double branchResistance = LabKind.EXPERIMENTAL_RECORDER.defaultResistance;
+        // A direct graph laboratory circuit, with explicit series resistors
+        // representing the specified analytical reference rather than physical cable.
+        double seriesResistance = branchResistance * .0001;
+        try(var grid = new EmbeddedPermanentGrid()){
+            grid.importAll(List.of(source(1, 0), recorder),
+                    List.of(cable(11, 1, 0, 2, 0, seriesResistance),
+                            cable(12, 1, 1, 2, 1, seriesResistance)));
+            double expectedAmps = nominalVolts / (branchResistance + 2 * seriesResistance + .25);
+            double expectedVolts = expectedAmps * branchResistance;
+            for (int mode = 0; mode < 2; mode++){
+                boolean ac = mode == 1;
+                double before = energy(grid);
+                grid.configureSource(id(1), new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(
+                        true, ac ? 0 : nominalVolts, ac ? nominalVolts : 0, ac ? 60 : 0, 0, .25, 100));
+                for(int tick = 0; tick < 30; tick++) grid.tick(mode * 30 + tick, 128);
+                var panel = grid.livePanel(id(2));
+                assertFalse(grid.suspended(id(2)), panel.toString());
+                assertTrue(panel.getBoolean("measured"), panel.toString());
+                assertEquals(expectedVolts, panel.getDouble("vrms"), expectedVolts * .001);
+                assertEquals(expectedAmps, panel.getDouble("irms"), expectedAmps * .001);
+                if (ac) assertEquals(60, panel.getDouble("frequency"), .5);
+                double delivered = energy(grid) - before;
+                double absorbed = expectedAmps * expectedAmps * (branchResistance + 2 * seriesResistance) * 1.5;
+                assertEquals(absorbed, delivered, absorbed * .005, panel.toString());
             }
         }
     }
