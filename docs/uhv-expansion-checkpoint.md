@@ -403,12 +403,38 @@ validated new electrical envelope. All six lots remain partial.
   No electrical ratings, protection limits or real equipment sizing were
   changed.
 
+## Continuation — Lot B energized colossal acceptance and Create regression (2026-12-08)
+
+- Full run 48136938629 at the cable attachment fix passed static, standalone,
+  Forge unit, packaging and resource checks, but failed at the actual Create
+  motor rotation fixture before reaching the remote cable reload gate.
+  Root-cause correction of remote cable reattachment is therefore still open.
+- Isolated Lot B run 48136938783 passed the actual game assembly lifecycle,
+  ordinary industrial cascade and restart with retained HV/EHV/experimental
+  structures. This confirms post-fix isolated acceptance, not the full suite.
+- `f9c7f568`: the disposable Create scene now holds bounded fixture-only chunk
+  tickets, initializes the passive shaft and adapter before the motor, and
+  reports separate motor/shaft/port/native speeds on timeout. The original
+  actual rotation, energy delivery, stop and cleanup assertions are retained.
+  No production force-loading or synthetic speed injection. Full run
+  48138409075 and isolated run 48138408978 were in progress at inspection.
+- `607a2c06`: the actual 420-cell experimental Minecraft assembly must now
+  deliver measurable energy to two independent secondary loads, meet the
+  ordinary sandbox energy budget, stop and remove the temporary circuit with
+  no orphan graph objects before proceeding to the existing support removal
+  and identity-preserving rebuild. No model coefficients or ratings changed.
+  Full run 48138795252 and isolated run 48138795386 are pending validation.
+- Remaining: independently differentiated magnetic equipment models, general
+  branched magnetic topology, requested virtual-range coverage, manual visual
+  review, and successful latest full and isolated CI. Do not mark Lot B closed
+  on the basis of the prior isolated success alone.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, isolated three-family restart passed | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest full CI, post-fix isolated CI and manual visual review |
+| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, post-fix isolated three-family restart passed | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest full CI, new powered colossal gate and manual visual review |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
