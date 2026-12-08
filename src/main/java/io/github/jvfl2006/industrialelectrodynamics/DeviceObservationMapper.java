@@ -124,6 +124,7 @@ final class DeviceObservationMapper {
                 v.copy(t,"mode:s/mode","faultCode:s/fault","status:s/state","enabled:b/enabled","live:b/live","acRating:ac_rating_V","dcRating:dc_rating_V","watts:rating_W","amps:rating_A","hz:target_Hz","volts:target_V","inV:input_rms_V","inA:input_rms_A","inputW:input_W","outV:output_rms_V","outA:output_rms_A","outputW:output_W","inputHz:input_Hz","outputHz:output_Hz","storedJ:stored_J","capacityJ:capacity_J","temperature:temperature_C","lossJ:loss_J","inputJ:input_J","outputJ:output_J","unresolvedJ:unresolved_J");
             }
             case "generator_ac" -> {
+                if(t.contains("thermalTripSample",Tag.TAG_COMPOUND))v.copy(t.getCompound("thermalTripSample"),"origin:s/thermal_trip_origin","temperatureBefore:thermal_trip_before_C","temperatureAfter:thermal_trip_after_C","lossDeltaJ:thermal_trip_step_loss_J","lossTotalJ:thermal_trip_total_loss_J","stepSeconds:thermal_trip_step_s");
                 v.copy(t,"connection:s/connection","fault:s/fault","enabled:b/enabled","active:b/active","rpm:rpm","hz:nominal_Hz","poles:poles","field:field","reactionTorque:reaction_Nm","mechanicalJ:shaft_J","electricalJ:output_J","lossJ:loss_J","temperature:temperature_C","voltageLimit:voltage_limit_V","currentLimit:current_limit_A");
                 for(int j=0;j<3;j++)v.copy(t,"v"+j+":phase"+j+".rms_V","i"+j+":phase"+j+".rms_A","w"+j+":phase"+j+".active_W");
             }

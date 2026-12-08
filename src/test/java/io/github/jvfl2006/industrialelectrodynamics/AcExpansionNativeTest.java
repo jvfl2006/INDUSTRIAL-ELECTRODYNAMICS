@@ -57,12 +57,19 @@ class AcExpansionNativeTest {
     @Test void hotOvervoltageCannotRearmAfterCoolingWithoutReset(){
         var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",1900,50000);
         assertEquals("OVERHEAT",m.apiPanel().getString("fault"));
+        assertEquals(1900,m.apiPanel().getDouble("temperature"),0);
+        var trace=m.apiPanel().getCompound("thermalTripSample");
+        assertEquals("restored_hot_state",trace.getString("origin"));
+        assertEquals(1900,trace.getDouble("temperatureAfter"),0);
+        assertFalse(trace.contains("lossDeltaJ"));assertFalse(trace.contains("stepSeconds"));
         var saved=m.snapshot();saved.getCompound("IEDGenerator").putDouble("temperature",25);
         var cooled=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,saved);
         cooled.configurePanel(acSettings(60000,true));
         assertFalse(cooled.apiPanel().getBoolean("enabled"));assertEquals("OVERHEAT",cooled.apiPanel().getString("fault"));
+        assertEquals(trace,cooled.apiPanel().getCompound("thermalTripSample"));
         var reset=new CompoundTag();reset.putBoolean("reset",true);cooled.configurePanel(reset);
         cooled.configurePanel(acSettings(60000,true));assertTrue(cooled.apiPanel().getBoolean("enabled"));
+        assertTrue(cooled.apiPanel().getCompound("thermalTripSample").isEmpty());
     }
     @Test void twoHighImpedanceMetersDoNotTripBelowVoltageLimit(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
