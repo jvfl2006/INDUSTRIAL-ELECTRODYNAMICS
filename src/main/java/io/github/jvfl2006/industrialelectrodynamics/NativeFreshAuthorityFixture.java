@@ -15,6 +15,7 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeFreshAuthorityFixture {
     private static int age,phase;
+    private static boolean lotBOnly(){return "1".equals(System.getenv("IED_LOT_B_FIXTURE"));}
     private static BlockPos a,b,large,remoteMaster,remoteSection,switchPos,chargerPos,transformerPos,phasePos,protectionPos,converterPos,modularPos;
     private static UUID remoteDevice,modularId;
     private static int remoteTerminal;
@@ -69,12 +70,18 @@ public final class NativeFreshAuthorityFixture {
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"fresh native owner missing or quarantined: "+(owner==null?"absent":owner.failure()));
             var grid=owner.grid();
-            if(NativePreviewPolicy.freshRestart()){restart(level,owner);return;}
+            if(NativePreviewPolicy.freshRestart()){if(lotBOnly())restartB(level,owner);else restart(level,owner);return;}
             if(phase==0){
                 require(owner.initial().getList("Devices",10).isEmpty()&&owner.initial().getList("Cables",10).isEmpty(),"fresh authority imported legacy graph");
                 var spawn=level.getSharedSpawnPos();int x=(spawn.getX()>>4)*16+4,z=(spawn.getZ()>>4)*16+4;
                 a=new BlockPos(x,spawn.getY()+6,z);b=a.offset(4,0,0);large=a.offset(0,0,4);
                 if(!level.hasChunkAt(a)||!level.hasChunkAt(b)||!level.hasChunkAt(large))return;
+                if(lotBOnly()){
+                    modularPos=a.offset(16,1,8);
+                    if(!NativeLoadedWorld.loaded(level,modularPos.offset(4,0,5)))return;
+                    require(grid.status().devices()==0&&grid.status().cables()==0,"isolated Lot B world not empty");
+                    phase=41;return;
+                }
                 require(level.isEmptyBlock(a)&&level.isEmptyBlock(b)&&level.isEmptyBlock(large),"fresh fixture occupied");
                 require(level.setBlock(a,LabRegistry.SOURCE.get().defaultBlockState(),3),"fresh source placement");
                 require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"fresh resistor placement");
@@ -571,7 +578,9 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==179){
                 if(!industrialChain.step(level,owner))return;
-                industrialChain=null;phase=43;return;
+                industrialChain=null;
+                if(lotBOnly()){placeExperimentalRestart(level,modularPos.offset(0,0,5));startTick=owner.totalTicks();phase=156;return;}
+                phase=43;return;
             }
             if(phase==43){
                 // New functional game parts: verify native registration and
@@ -1281,16 +1290,7 @@ public final class NativeFreshAuthorityFixture {
                 require(recorder.latest().state()==StationEventLoggerEntity.ABSENT&&recorder.events().size()==16,"event logger detached observation");
                 require(grid.deviceAt(logPos.asLong()).isEmpty()&&grid.status().devices()==3,"event logger entered electrical graph");
                 LogUtils.getLogger().info("IED_NATIVE_STATION_EVENT_PASS: observed beacon transitions, deduplication, bounded persistent history and detached state");
-                // Rebuild the already validated unpowered experimental game assembly
-                // and deliberately keep it present across the real server restart.
-                var pos=modularPos.offset(0,0,5);
-                require(level.isEmptyBlock(pos)&&level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"persistent experimental console placement");
-                for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
-                    if(x==2&&y!=-1&&y!=13)continue;
-                    var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
-                    var q=pos.offset(x,y,0);
-                    require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"persistent experimental assembly placement");
-                }
+                placeExperimentalRestart(level,modularPos.offset(0,0,5));
                 startTick=owner.totalTicks();phase=156;return;
             }
             if(phase==156){
@@ -1304,7 +1304,7 @@ public final class NativeFreshAuthorityFixture {
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"persistent experimental footprint");
                 var members=NativeWindingTopology.members(grid.deviceState(id));
                 require(members.size()==4,"expected four independently registered winding sections");
-                require(grid.status().devices()==8&&grid.status().cables()==4,"unexpected persistent fixture topology "+grid.status());
+                require(grid.status().devices()==(lotBOnly()?5:8)&&grid.status().cables()==(lotBOnly()?0:4),"unexpected persistent fixture topology "+grid.status());
                 for(var member:members)require(grid.deviceSpec(member).orElseThrow().type().startsWith("coil:"),"invalid retained winding identity");
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group supervisor for restart");
                 placeIndustrialRestart(level,modularPos.offset(0,20,5),false);
@@ -1315,14 +1315,52 @@ public final class NativeFreshAuthorityFixture {
                 var first=modularPos.offset(0,20,5);var second=modularPos.offset(7,20,5);
                 if(!formedAt(grid,first)||!formedAt(grid,second)){require(owner.totalTicks()<startTick+60,"industrial restart structures did not form");return;}
                 checkRetainedIndustrial(level,grid,first,false);checkRetainedIndustrial(level,grid,second,true);
-                require(grid.status().devices()==15&&grid.status().cables()==4,"retained industrial graph counts");
+                require(grid.status().devices()==(lotBOnly()?12:15)&&grid.status().cables()==(lotBOnly()?0:4),"retained industrial graph counts");
                 LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_CHECKPOINT_PASS: distinct HV/EHV game structures and volumetric support ownership");
-                LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
+                if(lotBOnly())LogUtils.getLogger().info("IED_NATIVE_LOT_B_WORLD_PASS: isolated game assembly lifecycle and ordinary two-stage energy test");
+                else LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
         }catch(RuntimeException|LinkageError ex){
             phase=9;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);level.getServer().halt(false);
         }
+    }
+    private static void placeExperimentalRestart(ServerLevel level,BlockPos pos){
+        require(level.isEmptyBlock(pos)&&level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"persistent experimental console placement");
+        for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
+            if(x==2&&y!=-1&&y!=13)continue;
+            var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+            var q=pos.offset(x,y,0);
+            require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"persistent experimental assembly placement");
+        }
+    }
+    private static void restartB(ServerLevel level,NativeAuthoritySavedData owner){
+        require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"Lot B checkpoint not restored");
+        var grid=owner.grid();require(grid.status().devices()==12&&grid.status().cables()==0,"Lot B restart topology");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=12)return;
+        var families=new java.util.HashSet<SupervisorAssemblyClass>();
+        for(var spec:grid.deviceSpecs()){
+            var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
+            require(view instanceof IedDeviceBlockEntity device&&device.matchesNativeIdentity(spec.id(),spec.type()),"Lot B restored device identity");
+            if(spec.type().equals("supervisor")){
+                var family=WindingViewFactory.assemblyClass(level.getBlockState(pos).getBlock());
+                require(families.add(family),"Lot B duplicate family");
+                if(family==SupervisorAssemblyClass.INDUSTRIAL||family==SupervisorAssemblyClass.HEAVY_INDUSTRIAL){
+                    boolean heavy=family==SupervisorAssemblyClass.HEAVY_INDUSTRIAL;
+                    checkRetainedIndustrial(level,grid,pos,heavy);
+                    LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_RESTART_PASS: "+(heavy?"EHV":"HV")+" formed identity and outer supports retained");
+                }else{
+                    require(family==SupervisorAssemblyClass.EXPERIMENTAL,"Lot B unexpected family");
+                    var panel=grid.livePanel(spec.id());
+                    require(panel.getBoolean("formed")&&panel.getInt("segments")==32&&NativeWindingTopology.members(grid.deviceState(spec.id())).size()==4,"Lot B experimental restore");
+                    require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"Lot B experimental footprint");
+                    LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_RESTART_PASS: formed identity and four groups");
+                }
+            }else require(spec.type().startsWith("coil:")&&view instanceof NativeLinkedCoilEntity,"Lot B unexpected retained device");
+        }
+        require(families.size()==3,"Lot B family coverage");
+        LogUtils.getLogger().info("IED_NATIVE_LOT_B_RESTART_PASS: original three family assemblies and nine winding identities");
+        phase=9;level.getDataStorage().save();level.getServer().halt(false);
     }
     private static boolean formedAt(EmbeddedPermanentGrid grid,BlockPos pos){
         return grid.deviceAt(pos.asLong()).map(id->grid.livePanel(id).getBoolean("formed")).orElse(false);
