@@ -192,6 +192,43 @@ class EmbeddedPermanentGridTest {
             assertTrue(energy(g)>oldEnergy);
         }
     }
+    @Test void manyIndependentGameCircuitsRetainCheckpointsAndIsolation(){
+        // Ordinary 24 V virtual circuits stress scheduling and persistence,
+        // not high-voltage equipment design. No wall-clock TPS claim.
+        final int count=64;
+        var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        for(int j=0;j<count;j++){
+            long a=2L*j+1,b=a+1;var original=source(a,2*j);
+            var n=original.state();n.getCompound("IEDSource").putDouble("DC",24);
+            ds.add(new EmbeddedPermanentGrid.Device(original.id(),original.position(),original.type(),n));
+            ds.add(resistor(b,2*j+1));cs.add(cable(1000+a,a,0,b,0,.25));cs.add(cable(1000+b,a,1,b,1,.25));
+        }
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(ds,cs);
+            assertEquals(count,g.status().islands());
+            for(int t=0;t<12;t++){g.tick(t,8);assertTrue(g.activeIslandsConvergedLastTick());}
+            double[] energy=new double[count];
+            for(int j=0;j<count;j++)energy[j]=g.deviceState(id(2L*j+1)).getCompound("IEDSource").getDouble("DeliveredJ");
+            for(int j=0;j<count;j+=8)g.suspendIsland(id(2L*j+1));
+            assertEquals(8,g.suspendedIslandCount());
+            for(int t=12;t<20;t++){g.tick(t,8);assertTrue(g.activeIslandsConvergedLastTick());}
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(count,restored.status().islands());assertEquals(8,restored.suspendedIslandCount());
+                restored.tick(0,8);assertTrue(restored.activeIslandsConvergedLastTick());
+                for(int j=0;j<count;j++){
+                    long a=2L*j+1,b=a+1;
+                    double now=restored.deviceState(id(a)).getCompound("IEDSource").getDouble("DeliveredJ");
+                    if(j%8==0){assertEquals(energy[j],now);assertTrue(restored.voltage(term(b,0),term(b,1)).isEmpty());}
+                    else{assertTrue(now>energy[j]);}
+                }
+                assertEquals(8,restored.resumeSuspended());
+                for(int t=1;t<5;t++)restored.tick(t,8);
+                assertTrue(restored.allIslandsConvergedLastTick());
+                for(int j=0;j<count;j++)assertTrue(restored.deviceState(id(2L*j+1)).getCompound("IEDSource").getDouble("DeliveredJ")>energy[j]);
+            }
+        }
+    }
     @Test void splittingAndMergingDoNotDiscardUnaffectedIslands(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,1750),source(3,20),resistor(4,30)),
