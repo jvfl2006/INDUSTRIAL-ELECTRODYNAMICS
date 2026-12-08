@@ -209,9 +209,16 @@ validated new electrical envelope. All six lots remain partial.
   RMS samples; missing/suspended observations are explicit. No new electrical
   graph component, persistent measurement cache or control operation. Unit and
   native world tests were added with catalog and resource checks.
-- Latest native validation at checkpoint: 48121933798 (`1d39372`), pending.
-  Intermediate run 48121772666 (`761d138`) was still executing. Use the latest
-  run to assess both persistence and the new phase observer.
+- Intermediate run 48121772666 passed the phase observer native world marker,
+  static/packaged resource checks and catalog (274 bilingual items, 23
+  expansion block models). It failed later on the superseded experimental
+  fixture device-count assertion. Run 48121933798 (`1d39372`) has passed the
+  first world execution and was running its same-world restart at checkpoint.
+- `82a7304`: dedicated read-only phase observer GUI with periodic snapshot
+  refresh, expiration handling and a real graphical client screenshot gate.
+  Latest native CI 48122316188; latest graphical CI 48122316155. Both were
+  executing at checkpoint. The phase observer's earlier native world pass
+  does not establish approval of the new GUI.
 - Original specification consulted; no lot is fully closed. The ordinary
   Create gameplay chain and experimental graphical test have passed, while
   distinct remaining machine families, broader numeric acceptance, structural
