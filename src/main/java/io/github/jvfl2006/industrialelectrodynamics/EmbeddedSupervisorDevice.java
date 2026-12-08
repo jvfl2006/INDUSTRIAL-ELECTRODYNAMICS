@@ -10,7 +10,7 @@ import net.minecraft.nbt.ListTag;
 final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
  static final int MAX_COILS=16;
  record Coil(int turns,int sign,boolean secondary,int sections,long position){
-  Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>124)throw new IllegalArgumentException("invalid winding");}
+  Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
  final List<Coil> coils;final int segments;private final CoreMagnetics core;
  private final CompoundTag settings;private EmbeddedSaturableCoreWire magnetizing;
@@ -24,9 +24,11 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   var positions=new HashSet<Long>();int sections=0;
   for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(secondary?s:p,n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
   coils=List.copyOf(parsed);
-  if(!coils.isEmpty()&&(segments<8||segments>124||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
+  if(!coils.isEmpty()&&(segments<8||segments>CoreMagnetics.MAX_SEGMENTS||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
   if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
-  core=coils.isEmpty()?null:CoreMagnetics.forCore(coils.get(0).turns(),segments);
+  core=coils.isEmpty()?null:CoreMagnetics.forCore(coils.get(0).turns(),segments,
+      settings.contains("effectiveSegments")?settings.getDouble("effectiveSegments"):segments,
+      settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
  }
  private double leakage(Coil c){return Math.max(1e-6,core.inductance()*.005*Math.pow((double)c.turns()/coils.get(0).turns(),2));}
  @Override void build(EmbeddedCircuitAccess b){

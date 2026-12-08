@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "CCC",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "industrialelectrodynamics:module_core_straight"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:uhv_core_pack"
+  }
+}

@@ -40,15 +40,20 @@ final class PersistentGridFootprint {
         }
     }
     private final List<Cell> cells;
+    private final Map<Long,Cell> byPosition;
     PersistentGridFootprint(List<Cell> cells){
-        if(cells.isEmpty()||cells.size()>2048||cells.stream().map(Cell::pos).distinct().count()!=cells.size())throw new IllegalArgumentException("invalid footprint");
+        if(cells.isEmpty()||cells.size()>2048)throw new IllegalArgumentException("invalid footprint");
         this.cells=List.copyOf(cells);
+        byPosition=new HashMap<>();
+        for(Cell cell:this.cells){
+            if(byPosition.put(cell.pos(),cell)!=null)throw new IllegalArgumentException("duplicate footprint cell");
+        }
     }
     long master(){return cells.get(0).pos();}
     PersistentGridFootprint masterOnly(){return new PersistentGridFootprint(List.of(cells.get(0)));}
     boolean overlaps(PersistentGridFootprint other){return cells.stream().anyMatch(c->other.contains(c.pos()));}
-    boolean contains(long pos){return cells.stream().anyMatch(c->c.pos()==pos);}
-    boolean matchesCell(long pos,BlockState state){return cells.stream().anyMatch(c->c.pos()==pos&&c.matches(state));}
+    boolean contains(long pos){return byPosition.containsKey(pos);}
+    boolean matchesCell(long pos,BlockState state){var cell=byPosition.get(pos);return cell!=null&&cell.matches(state);}
     static PersistentGridFootprint of(IedDeviceBlockEntity e){
         var dynamic=e.nativeDynamicFootprint();if(dynamic!=null)return dynamic;
         var s=e.getBlockState();var p=e.getBlockPos();

@@ -5,6 +5,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
+import io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics;
 /** Bounded, non-loading scan of the same arbitrary planar or 3D closed loop
  * as the legacy supervisor. UUIDs, axis, terminal orientation and every
  * member section are captured before publishing a circuit. */
@@ -19,7 +20,7 @@ final class NativeSupervisorStructure {
  private static Direction direction(BlockPos a,BlockPos b){for(var d:Direction.values())if(a.relative(d).equals(b))return d;throw new IllegalArgumentException("nonadjacent core");}
  private static Candidate trace(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master,BlockPos seed,Set<BlockPos> seen){
   var cells=new HashSet<BlockPos>();var todo=new ArrayDeque<BlockPos>();cells.add(seed);seen.add(seed);todo.add(seed);
-  while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:neighbors(l,p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>124)return null;}
+  while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:neighbors(l,p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>CoreMagnetics.MAX_SEGMENTS)return null;}
   if(cells.size()<8)return null;
   var root=cells.stream().min(Comparator.comparingLong(BlockPos::asLong)).orElseThrow();
   for(var p:cells){
@@ -56,8 +57,23 @@ final class NativeSupervisorStructure {
   var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=state(l,master);if(masterState==null)return null;
   expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
-  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=state(l,q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));}
-  var layout=new CompoundTag();layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
+  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=state(l,q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.is(LabRegistry.PARTS.get("uhv_core_pack").get())?s.getValue(IndustrialPartBlock.FACING):null,-1,-1));}
+  // Each pack belongs to the segment its mounting face points toward.
+  double reluctanceLength=0;
+  int smallestSection=5;
+  for(var segment:path){
+   int lanes=1;
+   for(var face:Direction.values()){
+    var neighbor=state(l,segment.relative(face));
+    if(neighbor.is(LabRegistry.PARTS.get("uhv_core_pack").get())
+       && neighbor.getValue(IndustrialPartBlock.FACING)==face.getOpposite())lanes++;
+   }
+   reluctanceLength+=1.0/lanes;
+   smallestSection=Math.min(smallestSection,lanes);
+  }
+  var layout=new CompoundTag();
+  layout.putDouble("effectiveSegments",reluctanceLength);
+  layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
   return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,new PersistentGridFootprint(expected));
  }
  private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}

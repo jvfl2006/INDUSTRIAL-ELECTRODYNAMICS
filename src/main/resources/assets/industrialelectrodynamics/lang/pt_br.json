@@ -1,4 +1,8 @@
 {
+  "item.industrialelectrodynamics.uhv_core_pack": "Pacote laminado de núcleo UHV",
+  "block.industrialelectrodynamics.uhv_core_pack": "Pacote laminado de núcleo UHV",
+  "ied.catalog.uhv_core_pack.description": "Encoste a face marcada em cada segmento magnético. O reforço contínuo eleva o limiar de saturação. A cobertura parcial reduz a relutância do circuito.",
+  "ied.part.uhv_core_pack": "Encoste a face marcada em cada segmento magnético. O reforço contínuo eleva o limiar de saturação. A cobertura parcial reduz a relutância do circuito.",
   "block.industrialelectrodynamics.ied_wire_terminal": "Terminal compacto (2 vias)",
   "block.industrialelectrodynamics.ied_wire_relay": "Junção compacta (4 vias)",
   "ied.ui.apply_short": "Aplicar",

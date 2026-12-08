@@ -1,4 +1,8 @@
 {
+  "item.industrialelectrodynamics.uhv_core_pack": "UHV Laminated Core Pack",
+  "block.industrialelectrodynamics.uhv_core_pack": "UHV Laminated Core Pack",
+  "ied.catalog.uhv_core_pack.description": "Mount the marked face against each magnetic segment. Continuous reinforcement raises the saturation knee. Partial coverage lowers loop reluctance.",
+  "ied.part.uhv_core_pack": "Mount the marked face against each magnetic segment. Continuous reinforcement raises the saturation knee. Partial coverage lowers loop reluctance.",
   "block.industrialelectrodynamics.ied_wire_terminal": "Compact Wire Terminal (2-way)",
   "block.industrialelectrodynamics.ied_wire_relay": "Compact Wire Junction (4-way)",
   "ied.ui.apply_short": "Apply",
