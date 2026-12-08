@@ -233,6 +233,41 @@ public final class NativeFreshAuthorityFixture {
                 level.removeBlock(pos.offset(2,-2,0),false);level.removeBlock(pos.offset(2,-1,1),false);
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(pos.offset(x,y,0),false);
                 LogUtils.getLogger().info("IED_NATIVE_SUPERVISOR_PASS: registered supervisor, linked loop, controls, physical coil terminal and atomic invalidation");
+                phase=41;return;
+            }
+            if(phase==41){
+                // Unpowered world-geometry regression: a large architectural
+                // loop in the same resident chunk. No electrical rating test.
+                var pos=modularPos.offset(0,0,5);
+                require(pos.getY()+50<level.getMaxBuildHeight(),"large structure exceeds fixture world");
+                require(level.setBlock(pos,LabRegistry.UHV_SUPERVISOR.get().defaultBlockState(),3),"large supervisor placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=50;y++){
+                    if(x==2&&y!=-1&&y!=50)continue;
+                    var q=pos.offset(x,y,0);
+                    require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q),"large fixture position unavailable");
+                    var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(q,part.defaultBlockState(),3),"large loop placement");
+                }
+                startTick=owner.totalTicks();phase=42;return;
+            }
+            if(phase==42){
+                var pos=modularPos.offset(0,0,5);
+                var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")){
+                    require(owner.totalTicks()<startTick+30,"large unpowered loop did not form");return;
+                }
+                require(panel.getInt("segments")==106,"large loop segment count");
+                require(panel.getList("path",10).size()==106,"large loop UI path");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"large loop footprint");
+                require(level.removeBlock(pos.offset(1,0,0),false),"large loop winding removal");
+                require(!grid.livePanel(id).getBoolean("formed"),"large loop failed to retire");
+                require(level.removeBlock(pos,false),"large supervisor cleanup");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=50;y++){
+                    if(x==2&&y!=-1&&y!=50)continue;
+                    level.removeBlock(pos.offset(x,y,0),false);
+                }
+                LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 106-cell unpowered world structure formation, UI path and cleanup");
                 phase=20;return;
             }
             if(phase==20){
