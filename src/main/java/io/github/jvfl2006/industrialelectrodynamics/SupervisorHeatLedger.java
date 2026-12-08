@@ -2,9 +2,8 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import net.minecraft.nbt.CompoundTag;
 
-/** Virtual heat bookkeeping for gameplay. Converts already counted copper
- * losses into a decaying game reservoir, with no new electrical power draw.
- * Not a physical temperature, materials or equipment-sizing model. */
+/** Already dissipated winding and magnetizing losses enter the same virtual
+ * heat reservoir. Passive cooling and service blocks transfer that heat. */
 final class SupervisorHeatLedger {
     private double accepted,retained,released;
     private int serviceUnits;
@@ -23,7 +22,7 @@ final class SupervisorHeatLedger {
     }
     void accept(double j){
         if(!Double.isFinite(j)||j<0||!Double.isFinite(accepted+j)||!Double.isFinite(retained+j))
-            throw new IllegalArgumentException("invalid virtual heat increment");
+            throw new ArithmeticException("invalid virtual heat increment");
         accepted+=j;retained+=j;
     }
     void setServiceUnits(int units){

@@ -24,7 +24,7 @@ class SupervisorHeatLedgerTest {
         for(int i=0;i<2000;i++)copy.advance();
         assertEquals(100,copy.accepted());assertEquals(100,copy.retained()+copy.released(),1e-8);
         assertTrue(copy.retained()<h.retained());
-        assertThrows(IllegalArgumentException.class,()->copy.accept(Double.NaN));
+        assertThrows(ArithmeticException.class,()->copy.accept(Double.NaN));
         var bad=copy.save();bad.putDouble("released",200);
         assertThrows(IllegalArgumentException.class,()->new SupervisorHeatLedger(bad));
     }

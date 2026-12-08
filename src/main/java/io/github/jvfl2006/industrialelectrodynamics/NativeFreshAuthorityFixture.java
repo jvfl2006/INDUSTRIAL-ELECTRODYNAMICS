@@ -41,11 +41,12 @@ public final class NativeFreshAuthorityFixture {
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
     private static BlockPos createBase;
+    private static net.minecraft.world.level.ChunkPos createTickChunk;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
-    private static double colossalInitialCopper,colossalSinglePathInductance;
+    private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
     private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
@@ -64,6 +65,14 @@ public final class NativeFreshAuthorityFixture {
         else if(gameServerStart!=0)gameServerLast=System.nanoTime()-gameServerStart;
     }
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
+    private static void releaseCreateFixture(ServerLevel level){
+        for(var chunk:createFixtureChunks)level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
+        createFixtureChunks.clear();
+        if(createTickChunk!=null){
+            level.setChunkForced(createTickChunk.x,createTickChunk.z,false);
+            createTickChunk=null;
+        }
+    }
     private static void wireColossalFixture(ServerLevel level,BlockPos a,BlockPos b,int index){
         var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
         var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,index));
@@ -496,6 +505,7 @@ public final class NativeFreshAuthorityFixture {
                 var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"branched colossal footprint");
                 colossalBaselineDevices=grid.status().devices();colossalBaselineCables=grid.status().cables();
                 colossalInitialCopper=panel.getDouble("copperLossJ");
+                colossalInitialMagnetizing=panel.getDouble("magnetizingLossJ");
                 colossalSource=pos.offset(-2,0,2);colossalLoadA=pos.offset(6,0,2);colossalLoadB=pos.offset(6,4,2);
                 require(level.isEmptyBlock(colossalSource)&&level.setBlock(colossalSource,LabRegistry.SOURCE.get().defaultBlockState(),3),"colossal game source");
                 for(var load:java.util.List.of(colossalLoadA,colossalLoadB))
@@ -533,9 +543,11 @@ public final class NativeFreshAuthorityFixture {
                 }
                 double delivered=grid.observeSource(source).snapshot().orElseThrow().deliveredJoules();
                 double copper=panel.getDouble("copperLossJ")-colossalInitialCopper;
+                double magnetizing=panel.getDouble("magnetizingLossJ")-colossalInitialMagnetizing;
                 require(panel.getBoolean("formed")&&!grid.suspended(source),"colossal game circuit lost authority");
                 require(Double.isFinite(first)&&Double.isFinite(second)&&Double.isFinite(delivered)&&Double.isFinite(copper)&&delivered>0&&copper>=0,"invalid colossal game energy ledger");
-                require(first+second+copper<=delivered+Math.max(.02,Math.abs(delivered)*.03),"colossal sandbox energy budget exceeded");
+                require(Double.isFinite(magnetizing)&&magnetizing>0&&panel.getDouble("temperature")>20,"colossal magnetic loss or thermal ledger absent");
+                require(first+second+copper+magnetizing<=delivered+Math.max(.02,Math.abs(delivered)*.03),"colossal sandbox energy budget exceeded");
                 ((NativeProgrammableSourceEntity)level.getBlockEntity(colossalSource)).setEnabled(false);
                 LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_POWERED_PASS: ordinary game input, two independently connected secondary loads, measured energy and bounded accounting");
                 LogUtils.getLogger().info("IED_NATIVE_BRANCHED_CORE_PASS: parallel return changed inductance and supplied two secondary loads within the measured energy budget");
@@ -752,6 +764,12 @@ public final class NativeFreshAuthorityFixture {
                 // Keep the motor inside the spawn chunk in this playerless test.
                 // The electrical end extends west into a separately ticketed chunk.
                 createBase=a.above(12);
+                // Vanilla stops ticking block entities after 300 ticks with
+                // no players or forced chunks. Region tickets alone do not
+                // reset that idle timer in this disposable Forge world.
+                var tickingChunk=new net.minecraft.world.level.ChunkPos(createBase);
+                require(level.setChunkForced(tickingChunk.x,tickingChunk.z,true),"Create fixture spawn chunk was already forced");
+                createTickChunk=tickingChunk;
                 for(int x=-8;x<=4;x++)for(int z=-2;z<=5;z++)createFixtureChunks.add(new net.minecraft.world.level.ChunkPos(createBase.offset(x,0,z)));
                 for(var chunk:createFixtureChunks)level.getChunkSource().addRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
                 startTick=owner.totalTicks();phase=190;return;
@@ -816,8 +834,7 @@ public final class NativeFreshAuthorityFixture {
                     require(owner.totalTicks()<startTick+140,"Create port retained ghost rotation");return;
                 }
                 for(int i=3;i>=1;i--)require(level.removeBlock(base.east(i),false),"Create integration cleanup");
-                for(var chunk:createFixtureChunks)level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
-                createFixtureChunks.clear();
+                releaseCreateFixture(level);
                 LogUtils.getLogger().info("IED_NATIVE_CREATE_SHAFT_PASS: real Create motor, shaft, IED adapter and native shaft telemetry; source removal stopped rotation");
                 phase=47;return;
             }
@@ -1421,7 +1438,7 @@ public final class NativeFreshAuthorityFixture {
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
         }catch(RuntimeException|LinkageError ex){
-            phase=9;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);level.getServer().halt(false);
+            phase=9;releaseCreateFixture(level);LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);level.getServer().halt(false);
         }
     }
     private static void placeExperimentalRestart(ServerLevel level,BlockPos pos){

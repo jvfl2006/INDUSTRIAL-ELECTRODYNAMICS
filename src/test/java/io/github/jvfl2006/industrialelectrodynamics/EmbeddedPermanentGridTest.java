@@ -966,10 +966,12 @@ class EmbeddedPermanentGridTest {
             assertTrue(primary.getBoolean("measured"),"primary measurement missing: "+primary);assertTrue(secondary.getBoolean("measured"),"secondary measurement missing: "+secondary);
             assertTrue(primary.getDouble("vrms")>0,"primary "+primary);assertTrue(secondary.getDouble("vrms")>primary.getDouble("vrms")*1.4,"winding ratio: "+primary+" / "+secondary);
             assertTrue(panel.getDouble("copperLossJ")>0);
+            assertTrue(panel.getDouble("magnetizingLossJ")>0);
             assertTrue(panel.getDouble("retainedHeatJ")>0);
             assertTrue(panel.getDouble("releasedHeatJ")>0);
-            assertEquals(panel.getDouble("copperLossJ"),panel.getDouble("trackedHeatJ"),1e-8);
+            assertEquals(panel.getDouble("copperLossJ")+panel.getDouble("magnetizingLossJ"),panel.getDouble("trackedHeatJ"),1e-8);
             assertEquals(panel.getDouble("trackedHeatJ"),panel.getDouble("retainedHeatJ")+panel.getDouble("releasedHeatJ"),1e-8);
+            assertEquals(20+panel.getDouble("retainedHeatJ")/panel.getDouble("heatCapacity"),panel.getDouble("temperature"));
             var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
             var corrupt=g.deviceState(id(2));corrupt.getCompound("IEDSupervisor").getCompound("history").putDouble("i0",Double.NaN);
             assertThrows(IllegalArgumentException.class,()->new EmbeddedSupervisorDevice(corrupt));
@@ -979,6 +981,8 @@ class EmbeddedPermanentGridTest {
                 assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
                 assertEquals(panel.getDouble("energy"),restored.livePanel(id(2)).getDouble("energy"),1e-8);
                 assertEquals(panel.getDouble("copperLossJ"),restored.livePanel(id(2)).getDouble("copperLossJ"));
+                assertEquals(panel.getDouble("magnetizingLossJ"),restored.livePanel(id(2)).getDouble("magnetizingLossJ"));
+                assertEquals(panel.getDouble("temperature"),restored.livePanel(id(2)).getDouble("temperature"));
                 assertEquals(panel.getDouble("retainedHeatJ"),restored.livePanel(id(2)).getDouble("retainedHeatJ"));
                 assertEquals(panel.getDouble("releasedHeatJ"),restored.livePanel(id(2)).getDouble("releasedHeatJ"));
                 for(int t=60;t<65;t++)restored.tick(t,128);
@@ -1003,6 +1007,7 @@ class EmbeddedPermanentGridTest {
             var after=g.deviceState(id(2)).getCompound("IEDSupervisor");
             assertEquals(checkpoint.getCompound("history"),after.getCompound("history"));
             assertEquals(checkpoint.getDouble("copperLossJ"),after.getDouble("copperLossJ"),0);
+            assertEquals(checkpoint.getDouble("magnetizingLossJ"),after.getDouble("magnetizingLossJ"),0);
             assertEquals(sourceCheckpoint.getDouble("DeliveredJ"),energy(g),0);
         }
     }

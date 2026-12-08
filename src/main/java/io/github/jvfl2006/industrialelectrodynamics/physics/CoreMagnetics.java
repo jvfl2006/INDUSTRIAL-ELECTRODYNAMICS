@@ -4,6 +4,8 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
  * No real steel grade or hysteresis fit is implied.
  */
 public record CoreMagnetics(double inductance,double knee,double saturatedInductance){
+ private static final double PATH_PER_CELL=.12,AREA_PER_LANE=.004;
+ private static final double IRON_DENSITY=7870,IRON_SPECIFIC_HEAT=450;
  public CoreMagnetics{
   if(!Double.isFinite(inductance)||!Double.isFinite(knee)||!Double.isFinite(saturatedInductance)||inductance<=0||knee<=0||saturatedInductance<=0||saturatedInductance>inductance)throw new IllegalArgumentException();
  }
@@ -29,7 +31,12 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
   return normalizedPath(turns,reluctanceLength,fluxAreaLanes);
  }
  private static CoreMagnetics normalizedPath(int turns,double reluctanceLength,double fluxAreaLanes){
-  double l=4*Math.PI*1e-7*1200*.004/(.12*reluctanceLength)*turns*turns;
-  return new CoreMagnetics(l,turns*.004*fluxAreaLanes*1.45,l*.035);
+  double l=4*Math.PI*1e-7*1200*AREA_PER_LANE/(PATH_PER_CELL*reluctanceLength)*turns*turns;
+  return new CoreMagnetics(l,turns*AREA_PER_LANE*fluxAreaLanes*1.45,l*.035);
+ }
+ /** Heat capacity from the same calibrated Minecraft geometry as the core equation. */
+ public static double thermalCapacity(int magneticCells){
+  if(magneticCells<1||magneticCells>5*MAX_SEGMENTS)throw new IllegalArgumentException("invalid magnetic volume");
+  return magneticCells*AREA_PER_LANE*PATH_PER_CELL*IRON_DENSITY*IRON_SPECIFIC_HEAT;
  }
 }

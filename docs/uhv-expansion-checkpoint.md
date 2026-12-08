@@ -455,6 +455,28 @@ validated new electrical envelope. All six lots remain partial.
   preflights. The new Forge smoke and restart results must be checked before
   marking these world cases passed.
 
+## Continuation — magnetic energy and Forge idle ticking (2026-12-08)
+
+- Commit `e0193da` passed the actual branched two-load assembly, the industrial
+  cascade and the restart of all three families in isolated run
+  [48146500985](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48146500985).
+  Its full run 48146501094 compiled, ran unit tests and passed the branched
+  marker before the isolated Create motor test failed. The motor had a valid
+  configured speed (-16 RPM), zero theoretical speed, no stress overload and
+  no kinetic network. Only the disposable Create fixture now forces its spawn
+  chunk to keep vanilla ticking block entities in the playerless world. It
+  releases the chunk after the real motion/stop/energy assertions and on
+  fixture failure. Full Forge validation of this change is pending.
+- The thermal panel reports average simulated temperature and heat capacity
+  from magnetic core volume and winding copper volume. The existing
+  magnetizing branch resistance now credits its electrical loss to the heat
+  ledger. Core and copper losses are exposed separately and covered by the
+  native rollback and restore test. This model represents the series loss in
+  the existing branch. Separate hysteresis and eddy-current models remain open.
+- Local JDK 17 and JUnit passed 7/7 magnetic tests after adding thermal mass
+  coverage. The full run must verify actual Create rotation, the magnetic
+  heat ledger under load, cable view reattachment and same-world restart.
+
 ### Manual check for the experimental branch geometry
 
 1. Build an experimental supervisor with two primary and two secondary

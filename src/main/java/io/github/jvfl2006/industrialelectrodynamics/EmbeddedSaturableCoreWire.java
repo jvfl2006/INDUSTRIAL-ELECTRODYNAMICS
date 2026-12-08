@@ -23,7 +23,16 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
  @Override public void addStaticResidual(IResidualAdder rhs){double k=getDeltaTime()*theta()/L();history=(core.current(flux)+(backwardEuler?0:k*lastVoltage))/(1+R*k);if(node1!=null)rhs.add(node1.getIndex(),-history);if(node2!=null)rhs.add(node2.getIndex(),history);}
  private boolean active(){return network!=null&&(node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))&&(node2==null||(!network.isLeaf(node2)&&node2.getIndex()>=0));}
  @Override public double current(){return active()?super.current()+history:0;}
- @Override public void postUpperSolve(){if(!active()||!isConverged())return;double i=current(),v=potentialDifference()-R*i,dt=getDeltaTime();double next=flux+dt*((1-theta())*lastVoltage+theta()*v);if(!Double.isFinite(next)||!Double.isFinite(i)||!Double.isFinite(v)||!Double.isFinite(dt)||dt<=0)throw new ArithmeticException("invalid virtual magnetic history");double stored=core.energy(next);if(!Double.isFinite(stored))throw new ArithmeticException("invalid virtual magnetic ledger");flux=next;lastVoltage=v;guard.sample(v);onSample(flux,stored,Math.abs(flux)>=core.knee());}
- protected void onSample(double flux,double energy,boolean saturated){}
+ @Override public void postUpperSolve(){
+  if(!active()||!isConverged())return;
+  double i=current(),v=potentialDifference()-R*i,dt=getDeltaTime();
+  double next=flux+dt*((1-theta())*lastVoltage+theta()*v);
+  if(!Double.isFinite(next)||!Double.isFinite(i)||!Double.isFinite(v)||!Double.isFinite(dt)||dt<=0)
+   throw new ArithmeticException("invalid virtual magnetic history");
+  double heat=i*(R*i*dt);
+  if(!Double.isFinite(core.energy(next))||!Double.isFinite(heat))throw new ArithmeticException("invalid virtual magnetic ledger");
+  flux=next;lastVoltage=v;guard.sample(v);onDissipated(heat);
+ }
+ protected void onDissipated(double joules){}
  @Override public void flipNodes(){super.flipNodes();flux=-flux;lastVoltage=-lastVoltage;history=-history;}
 }

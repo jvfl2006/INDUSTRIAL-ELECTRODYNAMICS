@@ -252,7 +252,8 @@ final class SupervisorScreen extends Screen {
                     metric(g,"equivalent_core_area",EngineeringDisplay.quantity(data.getDouble("fluxAreaLanes"),""),yy);
                 }
             }else if(tab==5){
-                yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
+                yy=metric(g,"core_temperature",data.contains("temperature")?EngineeringDisplay.quantity(data.getDouble("temperature"),"°C"):"—",yy);
+                yy=metric(g,"core_heat_capacity",data.contains("heatCapacity")?EngineeringDisplay.quantity(data.getDouble("heatCapacity"),"J/K"):"—",yy);
                 yy=metric(g,"retained_heat",EngineeringDisplay.quantity(data.getDouble("retainedHeatJ"),"J"),yy);
                 yy=metric(g,"released_heat",EngineeringDisplay.quantity(data.getDouble("releasedHeatJ"),"J"),yy);
                 yy=metric(g,"thermal_services",Integer.toString(data.getInt("thermalServices")),yy);
@@ -263,6 +264,7 @@ final class SupervisorScreen extends Screen {
             }else if(tab==8){
                 yy=metric(g,"stored",EngineeringDisplay.quantity(data.getDouble("energy"),"J"),yy);
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
+                yy=metric(g,"magnetizing_loss",EngineeringDisplay.quantity(data.getDouble("magnetizingLossJ"),"J"),yy);
                 metric(g,"structure_loss",EngineeringDisplay.quantity(data.getDouble("structureLossJ"),"J"),yy);
             }else{
                 yy=metric(g,"structure",st,yy);
