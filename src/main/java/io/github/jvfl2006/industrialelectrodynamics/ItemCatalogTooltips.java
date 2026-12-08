@@ -56,7 +56,7 @@ public final class ItemCatalogTooltips {
             line(out,"grid",n(k.voltage),n(k.rating));line(out,"resistance",n(k.resistance));terminals(out,k.terminals);return;
         }
         for(var k:LabKind.values())if(k.id.equals(id)){
-            if(k==LabKind.EXPERIMENTAL_RECORDER)line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));
+            if(k.recorder())line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));
             if(k.resistive()){var r=k.resistor;line(out,"resistor",n(r.minOhms()),n(r.maxOhms()),n(r.watts()));line(out,"resistor_limits",n(r.volts()),n(r.amps()),n(r.failureC()));}
             if(k.constructedBattery()){
                 var box=k.cellBattery()?k.cellEnclosure():LeadAcidDesign.Case.byId(id);

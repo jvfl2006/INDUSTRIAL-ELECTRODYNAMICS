@@ -19,8 +19,8 @@ public final class LabScreen extends Screen {
     private CompoundTag data;
     private final String kind;
     private final Map<String,EditBox> fields=new LinkedHashMap<>();
-    private boolean ac,enabled,eventsTab;
-    private int x,y,ticks;
+    private boolean ac,enabled,eventsTab,qualityTab;
+    private int x,y,ticks,sinceReply;
     private String error="";
     private Button mode,power;
     private LabScreen(BlockPos pos,CompoundTag data){
@@ -31,17 +31,18 @@ public final class LabScreen extends Screen {
         if(p.data()==null)return;
         var mc=Minecraft.getInstance();
         if(p.open())mc.setScreen(new LabScreen(p.pos(),p.data()));
-        else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos()))s.data=p.data();
+        else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos())){s.data=p.data();s.sinceReply=0;}
     }
     private static Component tr(String k){return Component.translatable("ied.ui."+k);}
     private boolean source(){return "source".equals(kind);}
     private boolean resistor(){return data.getBoolean("resistor");}
     private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
-    private boolean recorder(){return "experimental_voltage_recorder".equals(kind);}
+    private boolean quality(){return "industrial_quality_recorder".equals(kind);}
+    private boolean recorder(){return quality()||"experimental_voltage_recorder".equals(kind);}
     private boolean scope(){return "oscilloscope".equals(kind)||recorder();}
     private boolean ammeter(){return "ammeter".equals(kind);}
     @Override protected void init(){
-        x=(width-W)/2;y=(height-H)/2;fields.clear();
+        x=(width-W)/2;y=(height-H)/2;fields.clear();clearWidgets();
         if(source()){
             mode=addRenderableWidget(Button.builder(Component.literal(ac?"AC / CA":"DC / CC"),b->{ac=!ac;b.setMessage(Component.literal(ac?"AC / CA":"DC / CC"));updateFields();}).bounds(x+12,y+29,78,20).build());
             power=addRenderableWidget(Button.builder(tr(enabled?"output_on":"output_off"),b->{enabled=!enabled;b.setMessage(tr(enabled?"output_on":"output_off"));}).bounds(x+96,y+29,88,20).build());
@@ -60,8 +61,10 @@ public final class LabScreen extends Screen {
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+97,137,20).build());
         }
         if(recorder()){
-            addRenderableWidget(Button.builder(tr("waveform_tab"),b->{eventsTab=false;init();}).bounds(x+12,y+H-24,96,18).build()).active=eventsTab;
-            addRenderableWidget(Button.builder(tr("events_tab"),b->{eventsTab=true;init();}).bounds(x+113,y+H-24,96,18).build()).active=!eventsTab;
+            int size=quality()?67:96;
+            addRenderableWidget(Button.builder(tr("waveform_tab"),b->{eventsTab=qualityTab=false;init();}).bounds(x+12,y+H-24,size,18).build()).active=eventsTab||qualityTab;
+            addRenderableWidget(Button.builder(tr("events_tab"),b->{eventsTab=true;qualityTab=false;init();}).bounds(x+17+size,y+H-24,size,18).build()).active=!eventsTab;
+            if(quality())addRenderableWidget(Button.builder(tr("quality_tab"),b->{qualityTab=true;eventsTab=false;init();}).bounds(x+22+2*size,y+H-24,size,18).build()).active=!qualityTab;
         }
         addRenderableWidget(Button.builder(tr("close"),b->onClose()).bounds(x+232,y+H-24,65,18).build());
     }
@@ -100,10 +103,10 @@ public final class LabScreen extends Screen {
             LabNetwork.request(pos,true,t);error="";
         }catch(IllegalArgumentException e){error=tr("invalid").getString();}
     }
-    @Override public void tick(){super.tick();if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
+    @Override public void tick(){super.tick();sinceReply++;if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
     private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
-    private String num(String key,String suffix){return !data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
+    private String num(String key,String suffix){return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
     private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);
@@ -114,7 +117,7 @@ public final class LabScreen extends Screen {
         g.fill(x+2,y+2,x+W-2,y+3,0xff81908d);
         for(int a:new int[]{3,W-6})for(int b:new int[]{3,H-6}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffb7b2a4);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff2a3338);}
         g.fill(x,y+23,x+W,y+24,ACCENT);
-        String state=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("FAILED")||state.equals("OVERHEAT")||state.equals("GLOWING")||state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")||state.equals("OVERRANGE")||state.equals("SOLVER SUSPENDED")?0xffff9275:0xffe4c77d;
+        String state=recorder()&&sinceReply>100?"STALE":data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("FAILED")||state.equals("OVERHEAT")||state.equals("GLOWING")||state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")||state.equals("OVERRANGE")||state.equals("SOLVER SUSPENDED")?0xffff9275:0xffe4c77d;
         g.drawString(font,font.plainSubstrByWidth(title.getString(),Math.max(10,W-27-font.width(state))),x+10,y+8,TEXT,false);
         g.drawString(font,state,x+W-9-font.width(state),y+8,stateColor,false);
         if(source()){
@@ -146,10 +149,12 @@ public final class LabScreen extends Screen {
             row(g,146,"P  "+num("watts","W"),"S  "+num("va","VA"));
             row(g,160,"PF  "+num("pf",""),String.format(Locale.ROOT,"E = %.4f J",data.getDouble("energy")));
             row(g,174,String.format(Locale.ROOT,"%s %.4f", "industrial_capacitor".equals(kind)?"Vc (V)":"IL (A)",data.getDouble("stored")),"");
+        }else if(quality()&&qualityTab){
+            drawQuality(g);
         }else if(recorder()&&eventsTab){
             drawEvents(g);
         }else if(scope()){
-            if(recorder())g.drawString(font,Component.translatable("ied.ui.experimental_range"),x+12,y+30,MUTED,false);
+            if(recorder())g.drawString(font,Component.translatable(quality()?"ied.ui.quality_range":"ied.ui.experimental_range"),x+12,y+30,MUTED,false);
             else label(g,"parallel",12,30);
             drawTrace(g);
             row(g,159,"V RMS  "+num("vrms","V"),"V DC  "+num("vdc","V"));
@@ -167,7 +172,25 @@ public final class LabScreen extends Screen {
         super.render(g,mx,my,pt);
     }
     private static String fmt(double v){return String.format(Locale.ROOT,"%.2f",v);}
-    private String frequency(){double f=data.getDouble("frequency");return data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
+    private String frequency(){double f=data.getDouble("frequency");return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
+    private void drawQuality(GuiGraphics g){
+        g.fill(x+10,y+30,x+300,y+190,0xff102027);
+        g.drawString(font,tr("quality_note"),x+15,y+36,MUTED,false);
+        var history=data.getCompound("qualityHistory");var rows=history.getList("windows",10);
+        g.drawString(font,tr("quality_count").getString()+": "+history.getLong("count"),x+15,y+50,TEXT,false);
+        if(rows.isEmpty()){g.drawString(font,tr("quality_empty"),x+15,y+78,MUTED,false);return;}
+        double min=Double.POSITIVE_INFINITY,max=0;
+        for(int i=0;i<rows.size();i++){double rms=rows.getCompound(i).getDouble("rms");min=Math.min(min,rms);max=Math.max(max,rms);}
+        String span=tr("quality_span").getString()+": "+EngineeringDisplay.quantity(min,"V")+" / "+EngineeringDisplay.quantity(max,"V");
+        g.drawString(font,font.plainSubstrByWidth(span,270),x+15,y+64,TEXT,false);
+        for(int j=0;j<Math.min(6,rows.size());j++){
+            var w=rows.getCompound(rows.size()-1-j);int yy=y+79+j*17;
+            g.fill(x+14,yy-2,x+296,yy+12,j%2==0?0xff1c3035:0xff17292d);
+            g.drawString(font,"#"+w.getLong("sequence"),x+19,yy,MUTED,false);
+            g.drawString(font,EngineeringDisplay.quantity(w.getDouble("rms"),"V RMS"),x+81,yy,ACCENT,false);
+            g.drawString(font,w.contains("hz",99)?EngineeringDisplay.quantity(w.getDouble("hz"),"Hz"):"-- Hz",x+219,yy,TEXT,false);
+        }
+    }
     private void drawEvents(GuiGraphics g){
         g.fill(x+10,y+30,x+300,y+190,0xff102027);
         g.drawString(font,tr("event_log_note"),x+15,y+36,MUTED,false);
@@ -190,8 +213,8 @@ public final class LabScreen extends Screen {
         for(int i=0;i<=4;i++)g.fill(l,t+i*(h-1)/4,l+w,t+i*(h-1)/4+1,0xff23473d);
         g.fill(l,t+h/2,l+w,t+h/2+1,0xff487468);
         int[] q=data.getIntArray("trace");
-        if(data.getBoolean("numericalSuspended")||!data.getBoolean("measured")||q.length<2){
-            String key=data.getBoolean("numericalSuspended")?"ied.ui.suspended_trace":"OVERRANGE".equals(data.getString("state"))?"ied.ui.overrange_trace":"ied.ui.pending_trace";
+        if(sinceReply>100||data.getBoolean("numericalSuspended")||!data.getBoolean("measured")||q.length<2){
+            String key=sinceReply>100?"ied.ui.stale_trace":data.getBoolean("numericalSuspended")?"ied.ui.suspended_trace":"OVERRANGE".equals(data.getString("state"))?"ied.ui.overrange_trace":"ied.ui.pending_trace";
             var message=Component.translatable(key);
             g.drawCenteredString(font,message,l+w/2,t+h/2-4,MUTED);
             return;

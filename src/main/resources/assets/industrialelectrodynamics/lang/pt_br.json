@@ -1264,5 +1264,15 @@
   "ied.converter.ui.none": "Nenhuma",
   "ied.converter.ui.protection_note": "Proteção virtual de tensão, corrente, potência e calor.",
   "ied.converter.ui.reset_note": "Limpar falha mantém a saída desligada.",
-  "ied.converter.ui.loss": "Perdas acumuladas %s"
+  "ied.converter.ui.loss": "Perdas acumuladas %s",
+  "item.industrialelectrodynamics.industrial_quality_recorder": "Registrador Industrial de Qualidade",
+  "block.industrialelectrodynamics.industrial_quality_recorder": "Registrador Industrial de Qualidade",
+  "ied.catalog.industrial_quality_recorder.description": "Instrumento virtual de laboratório com forma de onda, eventos e histórico limitado de janelas RMS aceitas. Valores históricos não são leituras atuais.",
+  "ied.ui.quality_tab": "Histórico",
+  "ied.ui.quality_range": "Registrador virtual | janelas históricas",
+  "ied.ui.quality_note": "Janelas históricas, não leituras atuais",
+  "ied.ui.quality_count": "Janelas aceitas",
+  "ied.ui.quality_empty": "Nenhuma janela de medição aceita",
+  "ied.ui.quality_span": "Últimas 16 mín. / máx.",
+  "ied.ui.stale_trace": "Sem resposta recente do servidor"
 }

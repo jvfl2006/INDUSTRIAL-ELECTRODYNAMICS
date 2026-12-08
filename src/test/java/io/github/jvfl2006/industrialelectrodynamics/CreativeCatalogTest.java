@@ -20,7 +20,7 @@ class CreativeCatalogTest {
             "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_2_5", "ied_copper_70", "ied_junction", "ied_terminal", "ied_wire_terminal", "ied_wire_relay",
             "industrial_capacitor", "industrial_fuse", "industrial_reactor", "insulated_control_cable", "insulating_boots", "insulating_gloves",
             "insulating_shield", "inverter_single_phase", "inverter_three_phase", "linked_primary_coil", "linked_secondary_coil", "module_base",
-            "module_bearing", "module_busbar", "module_bushing", "experimental_voltage_recorder", "module_core_straight", "uhv_core_pack", "module_frame", "module_radiator",
+            "module_bearing", "module_busbar", "module_bushing", "industrial_quality_recorder","experimental_voltage_recorder", "module_core_straight", "uhv_core_pack", "module_frame", "module_radiator",
             "module_rotor", "module_secondary_winding", "module_stator", "module_tank_panel", "module_winding", "multimeter",
             "mv_anchor", "mv_arrester", "mv_breaker", "mv_bushing", "mv_current_transformer", "mv_disconnector",
             "mv_earth_switch", "mv_post_insulator", "mv_suspension", "mv_voltage_transformer", "oscilloscope", "overhead_aluminium",

@@ -88,8 +88,22 @@ class EmbeddedInstrumentationTest {
         for(int i=0;i<1000;i++)restored.sample(24,0,.001,true);
         assertEquals(41,restored.panel().getLong("eventCount"));
     }
+    @Test void qualityRecorderRetainsBoundedHistoricalWindowsWithoutPublishingStaleLiveData(){
+        var meter=new FixedMeterModel(LabKind.QUALITY_RECORDER,new CompoundTag());
+        for(int j=0;j<20;j++)for(int i=0;i<1000;i++)meter.sample(12+j,0,.001,true);
+        var history=meter.panel().getCompound("qualityHistory");
+        assertEquals(20,history.getLong("count"));assertEquals(16,history.getList("windows",10).size());
+        assertEquals(31,history.getList("windows",10).getCompound(15).getDouble("rms"),1e-8);
+        meter.sample(0,0,.001,false);assertEquals("PENDING",meter.panel().getString("state"));
+        assertEquals(history,meter.panel().getCompound("qualityHistory"));
+        var restored=new FixedMeterModel(LabKind.QUALITY_RECORDER,meter.checkpoint(new CompoundTag()));
+        assertFalse(restored.panel().getBoolean("measured"));assertEquals(history,restored.panel().getCompound("qualityHistory"));
+        for(int i=0;i<1000;i++)restored.sample(24,0,.001,true);
+        assertEquals(21,restored.panel().getCompound("qualityHistory").getLong("count"));
+        assertEquals(24,restored.panel().getDouble("vrms"),1e-8);
+    }
     @Test void fixedMeterSettingsAndReadingsAreNotConfusedWithCheckpoint(){
-        for(var kind:List.of(LabKind.MULTIMETER,LabKind.EXPERIMENTAL_RECORDER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
+        for(var kind:List.of(LabKind.MULTIMETER,LabKind.EXPERIMENTAL_RECORDER,LabKind.QUALITY_RECORDER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
             try(var g=new EmbeddedPermanentGrid()){
                 var cfg=new CompoundTag();cfg.putDouble("resistance",kind.defaultResistance);cfg.putDouble("value",kind.defaultValue);var root=new CompoundTag();root.put("IEDDevice",cfg);
                 g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),0,"source",source(12,0,0)),new EmbeddedPermanentGrid.Device(id(2),1,kind.name(),root)),List.of(new EmbeddedPermanentGrid.Cable(id(11),t(1,0),t(2,0),.01),new EmbeddedPermanentGrid.Cable(id(12),t(2,1),t(1,1),.01)));

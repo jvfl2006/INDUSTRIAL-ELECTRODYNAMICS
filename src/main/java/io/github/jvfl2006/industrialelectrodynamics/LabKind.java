@@ -53,6 +53,7 @@ public enum LabKind {
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
     EXPERIMENTAL_RECORDER("experimental_voltage_recorder",100_000_000,1e12),
+    QUALITY_RECORDER("industrial_quality_recorder",1000,10_000_000),
     MULTIMETER("multimeter", 0, 10_000_000),
     AMMETER("ammeter", 0, 0.001),
     OSCILLOSCOPE("oscilloscope", 0, 10_000_000),
@@ -84,6 +85,7 @@ public enum LabKind {
     }
     public boolean battery(){return this==BATTERY_TEST||constructedBattery();}
     public boolean resistive(){return resistor!=null;}
-    public boolean meter(){return this==EXPERIMENTAL_RECORDER||this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
+    public boolean recorder(){return this==EXPERIMENTAL_RECORDER||this==QUALITY_RECORDER;}
+    public boolean meter(){return recorder()||this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
 }

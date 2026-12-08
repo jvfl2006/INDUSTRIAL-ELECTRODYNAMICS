@@ -17,12 +17,14 @@ final class GameOperationsPanel {
         if("conversion_operations_console".equals(console))
             return type.startsWith("converter:")||type.startsWith("hvdc:")||EmbeddedGeneratorDevices.acOutput(type);
         if("substation_operations_console".equals(console))
-            return type.startsWith("grid:")||type.startsWith("protection:")||type.startsWith("transformer:")||type.equals("supervisor");
+            return type.startsWith("grid:")||type.startsWith("protection:")||type.startsWith("transformer:")||type.equals("supervisor")||type.equals("QUALITY_RECORDER")||type.equals("EXPERIMENTAL_RECORDER");
         return false;
     }
     static String status(CompoundTag p,boolean suspended){
         if(suspended)return "suspended";
         if(p.getBoolean("failed"))return "failed";
+        if("OVERRANGE".equals(p.getString("state")))return "fault";
+        if("PENDING".equals(p.getString("state")))return "pending";
         if(p.getBoolean("tripped")||p.getBoolean("fault")||!p.getString("fault").isEmpty()||!p.getString("faultCode").isEmpty())return "fault";
         if(p.contains("formed",1)&&!p.getBoolean("formed"))return "incomplete";
         if(p.contains("enabled",1)&&!p.getBoolean("enabled"))return "disabled";

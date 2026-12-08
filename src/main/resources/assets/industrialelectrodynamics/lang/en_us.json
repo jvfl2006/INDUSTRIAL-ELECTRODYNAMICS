@@ -1327,5 +1327,15 @@
   "ied.converter.ui.none": "None",
   "ied.converter.ui.protection_note": "Virtual voltage, current, power and heat protection.",
   "ied.converter.ui.reset_note": "Reset leaves the output disabled.",
-  "ied.converter.ui.loss": "Cumulative losses %s"
+  "ied.converter.ui.loss": "Cumulative losses %s",
+  "item.industrialelectrodynamics.industrial_quality_recorder": "Industrial Quality Recorder",
+  "block.industrialelectrodynamics.industrial_quality_recorder": "Industrial Quality Recorder",
+  "ied.catalog.industrial_quality_recorder.description": "Virtual laboratory instrument with waveform, events and a bounded history of accepted RMS measurement windows. Historical values are not live readings.",
+  "ied.ui.quality_tab": "History",
+  "ied.ui.quality_range": "Game lab recorder | historical windows",
+  "ied.ui.quality_note": "Historical windows, not live readings",
+  "ied.ui.quality_count": "Accepted windows",
+  "ied.ui.quality_empty": "No accepted measurement windows",
+  "ied.ui.quality_span": "Last 16 min / max",
+  "ied.ui.stale_trace": "No recent server response"
 }
