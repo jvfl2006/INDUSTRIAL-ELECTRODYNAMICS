@@ -21,6 +21,7 @@ final class NativeGeneratorBridge {
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
         for(var d:grid.deviceSpecs()){
+            if(grid.suspended(d.id()))continue;
             if(!EmbeddedGeneratorDevices.output(d.type())&&!d.type().equals(EmbeddedGeneratorDevices.CARBON)&&!d.type().equals(EmbeddedGeneratorDevices.RHEOSTAT))continue;
             var pos=BlockPos.of(d.position());
             if(!(NativeLoadedWorld.entity(level,pos) instanceof GeneratorElectricalEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))continue;
@@ -73,6 +74,6 @@ final class NativeGeneratorBridge {
         return active;
     }
     static void settle(EmbeddedPermanentGrid grid,List<Drive> active){
-        for(var d:active){double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);var panel=grid.livePanel(d.id());if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));}
+        for(var d:active){if(grid.suspended(d.id()))continue;double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);var panel=grid.livePanel(d.id());if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));}
     }
 }

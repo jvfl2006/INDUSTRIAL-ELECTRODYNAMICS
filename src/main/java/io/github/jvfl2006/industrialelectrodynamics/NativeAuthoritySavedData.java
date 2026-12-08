@@ -203,6 +203,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Explicit operator recovery from a numerical failure only. Reopen the last
      * published graph, never the partially advanced model or legacy graph.
      * AC armatures must be explicitly enabled again after the recovery. */
+    int resumeSuspended(){
+        if(!healthy())throw new IllegalStateException("native authority unavailable");
+        int count=data.grid().resumeSuspended();checkpointMutation();
+        if(!healthy())throw new IllegalStateException(failure);
+        return count;
+    }
     int recoverNonConvergence(){
         if(!owns()||unreadable||rejected!=null||lastGood==null||
             !failure.startsWith("native solve: native island did not converge"))
@@ -232,7 +238,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!healthy())return false;
         try{
             data.grid().tick(tick,substeps,heat);
-            if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+data.grid().unconvergedIslands());
+            if(!data.grid().activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+data.grid().unconvergedIslands());
             settle.accept(data.grid());
             // A burnt conductor is removed by the graph owner even when its
             // entity is not resident. Its late save must never recreate an edge.

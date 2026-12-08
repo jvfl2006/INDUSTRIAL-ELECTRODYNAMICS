@@ -32,6 +32,28 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void suspendedIslandFreezesWhileIndependentCircuitContinuesAndPersists(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
+                cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+            for(int t=0;t<5;t++)g.tick(t,32);
+            double stopped=energy(g),running=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            g.suspendIsland(id(1));assertEquals(1,g.suspendedIslandCount());
+            for(int t=5;t<10;t++)g.tick(t,32);
+            assertEquals(stopped,energy(g));assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>running);
+            assertTrue(g.activeIslandsConvergedLastTick());assertFalse(g.allIslandsConvergedLastTick());
+            assertTrue(g.voltage(term(2,0),term(2,1)).isEmpty());
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(1,restored.suspendedIslandCount());
+                assertEquals(stopped,energy(restored));assertTrue(restored.suspended(id(2)));
+                restored.tick(0,32);assertEquals(stopped,energy(restored));
+                assertEquals(1,restored.resumeSuspended());
+                for(int t=1;t<5;t++)restored.tick(t,32);
+                assertTrue(energy(restored)>stopped);assertTrue(restored.allIslandsConvergedLastTick());
+            }
+        }
+    }
     @Test void adjacentBusbarsUseFiniteContactAndRetainTopologyWhenDetached(){
         var n=new CompoundTag();for(String key:List.of("heat","stress","fuseHeat","loss","insulationWear"))n.putDouble(key,0);n.putDouble("limit",1800);
         var a=state("IEDGrid",n);var b=state("IEDGrid",n.copy());long pa=new BlockPos(0,64,0).asLong(),pb=new BlockPos(1,64,0).asLong();

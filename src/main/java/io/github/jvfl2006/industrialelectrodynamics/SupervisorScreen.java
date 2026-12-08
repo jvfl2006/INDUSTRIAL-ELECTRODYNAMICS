@@ -128,7 +128,7 @@ final class SupervisorScreen extends Screen {
         renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
         for(int a:new int[]{4,W-7})for(int b:new int[]{4,H-7}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffafaaa0);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff30393c);}
         draw(g,"TRANSFORMER / MODULAR TX",12,9,INK);
-        String st=tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")?GREEN:WARN);
+        String st=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:WARN);
         if(tab==0){
             int np=(int)Math.max(1,val(p,data.getInt("p"))),ns=(int)Math.max(1,val(s,data.getInt("s")));
             diagram(g,np,ns);

@@ -81,7 +81,7 @@ final class NativeTeslaRF {
         var s=worlds.computeIfAbsent(l,k->new State());s.pending.clear();
         var active=new HashSet<UUID>();
         for(var d:grid.deviceSpecs()){
-            if(!d.type().equals("tesla"))continue;
+            if(!d.type().equals("tesla")||grid.suspended(d.id()))continue;
             var n=grid.deviceState(d.id()).getCompound("IEDTesla");
             if(!n.getBoolean("formed")||!n.getBoolean("enabled"))continue;
             var master=BlockPos.of(d.position());
@@ -113,7 +113,7 @@ final class NativeTeslaRF {
         var s=worlds.get(l);if(s==null)return;
         for(var entry:s.channels.entrySet()){
             var id=entry.getKey();var c=entry.getValue();var lease=c.lease;
-            if(grid.deviceSpec(id).isEmpty()||lease==null){c.rf.observe(0,.05);continue;}
+            if(grid.deviceSpec(id).isEmpty()||grid.suspended(id)||lease==null){c.rf.observe(0,.05);continue;}
             boolean valid=validLayout(l,grid,id,lease.master(),lease.layout())&&(lease.target()==null?DischargeTargetResolver.clear(l,lease.origin(),lease.end(),null):clear(l,lease.origin(),lease.target()));
             if(valid&&lease.target()!=null){
                 var target=lease.target();

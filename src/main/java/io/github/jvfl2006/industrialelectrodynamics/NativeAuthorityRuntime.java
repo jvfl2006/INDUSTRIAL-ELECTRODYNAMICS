@@ -38,12 +38,13 @@ public final class NativeAuthorityRuntime {
     static String request(ServerLevel level,int ticks,int substeps){return compatibility.request(level,ticks,substeps);}
     static String status(ServerLevel level){
         check(level);var durable=committed.get(level);
-        if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+durable.failure();
+        if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+(durable.healthy()?"suspended islands="+durable.grid().suspendedIslandCount():durable.failure());
         return compatibility.status(level);
     }
     static String recoverNonConvergence(ServerLevel level){
         check(level);var durable=committed.get(level);
         if(durable==null)throw new IllegalStateException("No committed native authority");
+        if(durable.healthy())return "IED explicit resume: "+durable.resumeSuspended()+" island(s); next tick validates the network.";
         int disabled=durable.recoverNonConvergence();
         try{verifyCommitted(level,durable);}
         catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());throw ex;}
@@ -329,6 +330,7 @@ public final class NativeAuthorityRuntime {
     static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){
         return read(level,view,(grid,id)->{
             var panel=grid.livePanel(id);
+            panel.putBoolean("numericalSuspended",grid.suspended(id));
             if("supervisor".equals(view.nativeDeviceType())){var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());panel.put("choices",NativeSupervisorStructure.choices(choices));if(!panel.getBoolean("formed")&&choices.size()>1&&!panel.contains("selected",4))panel.putString("diagnosis","Multiple cores found; select one");}
             return panel;
         });
