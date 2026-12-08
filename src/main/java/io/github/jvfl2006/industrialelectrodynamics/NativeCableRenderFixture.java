@@ -17,7 +17,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
     private static int phase,age;
-    private static BlockPos a,b,console,cabinet,substation,conversion;
+    private static BlockPos a,b,console,cabinet,substation,conversion,quality;
     private static UUID routed;
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
@@ -44,6 +44,8 @@ public final class NativeCableRenderFixture {
                 substation=a.offset(0,0,3);conversion=a.offset(0,0,2);cabinet=a.offset(-1,0,5);
                 require(level.setBlock(substation,LabRegistry.PARTS.get("substation_operations_console").get().defaultBlockState(),3),"substation console placement");
                 require(level.setBlock(conversion,LabRegistry.PARTS.get("conversion_operations_console").get().defaultBlockState(),3),"conversion console placement");
+                quality=a.offset(1,0,4);
+                require(level.setBlock(quality,LabRegistry.DEVICES.get(LabKind.QUALITY_RECORDER).get().defaultBlockState(),3),"quality recorder placement");
                 var block=LabRegistry.CONVERTERS.get(ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE).get();
                 var state=block.defaultBlockState().setValue(CabinetAssembly.LARGE,true)
                     .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.NORTH);
@@ -74,6 +76,8 @@ public final class NativeCableRenderFixture {
                 var cv=grid.deviceAt(cabinet.asLong());
                 if(cv.isEmpty()||!grid.livePanel(cv.get()).getBoolean("extendedLab"))return;
                 require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");
+                var qr=grid.deviceAt(quality.asLong());
+                if(qr.isEmpty()||!grid.livePanel(qr.get()).contains("qualityHistory",10))return;
                 if(GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty()
                     ||GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty())return;
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed; unpowered supervisor formed");

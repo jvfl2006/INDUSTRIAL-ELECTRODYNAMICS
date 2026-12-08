@@ -29,7 +29,7 @@ public final class NativeCableClientSmoke {
     private static final String IMAGE="ied-cable-client-smoke.png";
     public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
     private static String tabImage(int tab){return "ied-monumental-tab-"+tab+".png";}
-    private static String detailImage(){return detailTarget==0?"ied-substation-operations.png":detailTarget==1?"ied-conversion-operations.png":"ied-extended-converter-tab-"+detailTab+".png";}
+    private static String detailImage(){return detailTarget==0?"ied-substation-operations.png":detailTarget==1?"ied-conversion-operations.png":detailTarget==2?"ied-extended-converter-tab-"+detailTab+".png":"ied-quality-recorder-tab-"+detailTab+".png";}
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(!ENABLED||event.phase!=TickEvent.Phase.END||phase==9)return;
@@ -90,11 +90,15 @@ public final class NativeCableClientSmoke {
                     require(screen.graphicalFixtureReady(),"extended cabinet panel payload");
                     screen.graphicalFixtureTab(0);detailTab=0;settle=0;phase=8;return;
                 }
+                if(detailTarget==3&&mc.screen instanceof LabScreen screen){
+                    require(screen.graphicalFixtureReady(),"quality recorder panel payload");
+                    screen.graphicalFixtureTab(0);detailTab=0;settle=0;phase=8;return;
+                }
                 if(mc.screen!=null)return;
                 if(++settle%20!=1)return;
                 var wanted=detailTarget==0?LabRegistry.PARTS.get("substation_operations_console").get():
                     detailTarget==1?LabRegistry.PARTS.get("conversion_operations_console").get():
-                        LabRegistry.CONVERTERS.get(ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE).get();
+                        detailTarget==2?LabRegistry.CONVERTERS.get(ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE).get():LabRegistry.DEVICES.get(LabKind.QUALITY_RECORDER).get();
                 var center=mc.player.blockPosition();
                 for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
                     if(!mc.level.getBlockState(p).is(wanted))continue;
@@ -104,7 +108,7 @@ public final class NativeCableClientSmoke {
                 return;
             }
             if(phase==8){
-                require(detailTarget==2?mc.screen instanceof AdvancedConverterScreen:mc.screen instanceof GameOperationsScreen,"additional graphical panel closed");
+                require(detailTarget==3?mc.screen instanceof LabScreen:detailTarget==2?mc.screen instanceof AdvancedConverterScreen:mc.screen instanceof GameOperationsScreen,"additional graphical panel closed");
                 if(++settle<20)return;
                 Screenshot.grab(mc.gameDirectory,detailImage(),mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED equipment screenshot: "+msg.getString()));
                 phase=10;return;
@@ -118,6 +122,13 @@ public final class NativeCableClientSmoke {
                         ((AdvancedConverterScreen)mc.screen).graphicalFixtureTab(detailTab);settle=0;phase=8;return;
                     }
                     LogUtils.getLogger().info("IED_OPERATIONS_CLIENT_PASS: both operations consoles and seven extended converter tabs rendered");
+                }
+                if(detailTarget==3){
+                    if(++detailTab<3){
+                        require(mc.screen instanceof LabScreen,"quality recorder screen lost");
+                        ((LabScreen)mc.screen).graphicalFixtureTab(detailTab);settle=0;phase=8;return;
+                    }
+                    LogUtils.getLogger().info("IED_QUALITY_CLIENT_PASS: all three recorder tabs rendered");
                     phase=9;mc.stop();return;
                 }
                 mc.setScreen(null);detailTarget++;settle=0;phase=7;return;

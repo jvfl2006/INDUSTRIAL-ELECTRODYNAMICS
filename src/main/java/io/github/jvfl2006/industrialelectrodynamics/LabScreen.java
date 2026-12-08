@@ -34,6 +34,8 @@ public final class LabScreen extends Screen {
         else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos())){s.data=p.data();s.sinceReply=0;}
     }
     private static Component tr(String k){return Component.translatable("ied.ui."+k);}
+    boolean graphicalFixtureReady(){return quality()&&data.contains("qualityHistory",10);}
+    void graphicalFixtureTab(int tab){if(!quality()||tab<0||tab>2)throw new IllegalArgumentException("quality fixture tab");eventsTab=tab==1;qualityTab=tab==2;init();}
     private boolean source(){return "source".equals(kind);}
     private boolean resistor(){return data.getBoolean("resistor");}
     private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
