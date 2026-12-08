@@ -30,6 +30,20 @@ final class GameOperationsScreen extends Screen {
         return NativePreviewPolicy.clientSmokeEnabled()&&part.equals(data.getString("part"))
             &&data.getBoolean("available")&&!data.getList("entries",10).isEmpty();
     }
+    // Exercise the real screen button without changing any server/device state.
+    void graphicalFixtureFilter(int target){
+        if(!NativePreviewPolicy.clientSmokeEnabled()||target<0||target>2||filterButton==null)
+            throw new IllegalStateException("Invalid graphical filter fixture");
+        for(int i=0;i<3&&filter!=target;i++)filterButton.onPress();
+        var observed=observedRows();int expected=0;
+        for(int i=0;i<observed.size();i++){
+            String status=observed.getCompound(i).getString("status");
+            if(target==0||target==1&&java.util.Set.of("incomplete","pending").contains(status)
+                ||target==2&&java.util.Set.of("fault","failed","suspended").contains(status))expected++;
+        }
+        if(filter!=target||visibleRows().size()!=expected||page!=0||!filterButton.getMessage().equals(filterLabel()))
+            throw new IllegalStateException("Operations filter result or pagination mismatch");
+    }
     private static net.minecraft.network.chat.MutableComponent tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
     private boolean fresh(){return sinceReply<=100;}
     private net.minecraft.nbt.ListTag observedRows(){return fresh()?data.getList("entries",10):new net.minecraft.nbt.ListTag();}
