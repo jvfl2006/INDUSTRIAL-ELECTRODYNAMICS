@@ -43,6 +43,7 @@ public final class NativeFreshAuthorityFixture {
     private static NativeCreateAcChainFixture createAcChain;
     private static NativeLongLineFixture longLine;
     private static NativeUhvDividerFixture dividerFixture;
+    private static NativeTwelvePulseFixture twelvePulseFixture;
     private static BlockPos createBase;
     private static net.minecraft.world.level.ChunkPos createTickChunk;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
@@ -866,6 +867,12 @@ public final class NativeFreshAuthorityFixture {
             if(phase==199){
                 if(!dividerFixture.step(level,owner))return;
                 dividerFixture=null;
+                twelvePulseFixture=new NativeTwelvePulseFixture(level,createBase.above(18),grid,owner.totalTicks());
+                phase=200;return;
+            }
+            if(phase==200){
+                if(!twelvePulseFixture.step(level,owner))return;
+                twelvePulseFixture=null;
                 phase=47;return;
             }
             if(phase==47){

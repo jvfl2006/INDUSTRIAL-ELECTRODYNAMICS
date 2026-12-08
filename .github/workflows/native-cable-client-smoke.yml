@@ -12,6 +12,7 @@ on:
       - 'src/main/java/**/GameOperationsScreen.java'
       - 'src/main/java/**/GameOperationsPanel.java'
       - 'src/main/java/**/AdvancedConverterScreen.java'
+      - 'src/main/java/**/PhaseScreen.java'
       - 'src/main/java/**/LabScreen.java'
       - 'src/main/java/**/QualityWindowHistory.java'
       - 'gradle/large_equipment.gradle'
@@ -109,7 +110,9 @@ jobs:
           grep -F 'IED_PHASE_OBSERVER_CLIENT_PASS:' cable-client.log
           grep -F 'IED_INDUSTRIAL_FAMILIES_CLIENT_PASS:' cable-client.log
           grep -F 'IED_UHV_DIVIDER_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_PHASE_SOURCE_CLIENT_PASS:' cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-divider.png"
+          test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-phase-source.png"
           for family in 0 1; do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-industrial-supervisor-$family.png"
           done

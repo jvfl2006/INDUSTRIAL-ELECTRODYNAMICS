@@ -300,6 +300,32 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-uhv-divider.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_UHV_DIVIDER_CLIENT_PASS: all four baked orientations and real instrument panel");
+                mc.setScreen(null);settle=0;phase=26;return;
+            }
+            if(phase==26){
+                if(mc.screen instanceof PhaseScreen screen){
+                    require(screen.graphicalFixtureRedstone(),"phase angle and redstone controls");
+                    settle=0;phase=27;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var wanted=LabRegistry.PHASE.get(PhaseKind.SOURCE).get();var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    if(!mc.level.getBlockState(p).is(wanted))continue;
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.SOUTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==27){
+                require(mc.screen instanceof PhaseScreen,"phase source screen lost");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,"ied-phase-source.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED phase source screenshot: "+msg.getString()));
+                phase=28;return;
+            }
+            if(phase==28){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-phase-source.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_PHASE_SOURCE_CLIENT_PASS: phase offset and common redstone start in the real source screen");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

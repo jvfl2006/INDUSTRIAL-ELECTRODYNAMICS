@@ -117,6 +117,13 @@ public final class NativeCableRenderFixture {
                 if(qr.isEmpty()||!grid.livePanel(qr.get()).contains("qualityHistory",10))return;
                 if(GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty()
                     ||GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty())return;
+                var phasePos=a.offset(4,0,6);
+                if(!(level.getBlockEntity(phasePos) instanceof IedDeviceBlockEntity phaseSource)
+                        ||grid.deviceAt(phasePos.asLong()).isEmpty())return;
+                var settings=grid.livePanel(grid.deviceAt(phasePos.asLong()).orElseThrow());
+                settings.putBoolean("redstoneStart",true);
+                settings.putDouble("phase",30);
+                require(NativeAuthorityRuntime.configureFamily(level,phaseSource,settings),"graphical phase source configuration");
                 for(var pos:java.util.List.of(a.offset(1,0,7),a.offset(2,0,7))){
                     var family=grid.deviceAt(pos.asLong());if(family.isEmpty())return;
                     require(!grid.livePanel(family.get()).getBoolean("formed"),"unformed industrial diagnostic scene unexpectedly formed");

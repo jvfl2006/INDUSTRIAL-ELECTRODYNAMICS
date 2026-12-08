@@ -34,6 +34,10 @@ final class PhaseScreen extends Screen{
   addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());refresh();
  }
  private Component triggerLabel(){return Component.translatable(redstoneStart?"ied.phase.redstone_start":"ied.phase.manual_start");}
+ boolean graphicalFixtureRedstone(){
+  return NativePreviewPolicy.clientSmokeEnabled()&&source()&&trigger!=null&&trigger.active
+   &&fields.containsKey("phase")&&data.getBoolean("redstoneStart")&&data.getDouble("phase")==30&&!data.getBoolean("live");
+ }
  private void refresh(){boolean ok=data.getBoolean("editable")&&(!line()||!data.getBoolean("wired"));fields.values().forEach(e->e.setEditable(ok));if(apply!=null)apply.active=ok;if(option!=null)option.active=ok;if(trigger!=null)trigger.active=ok;}
  private void send(boolean enable,boolean reset){try{var t=data.copy();for(var e:fields.entrySet())t.putDouble(e.getKey(),Double.parseDouble(e.getValue().getValue().replace(',','.')));t.putBoolean("reverse",reverse);t.putBoolean("phaseGuard",phaseGuard);if(source())t.putBoolean("redstoneStart",redstoneStart);t.putBoolean("enabled",enable);t.putBoolean("reset",reset);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){Minecraft.getInstance().player.displayClientMessage(Component.literal("IED: Invalid numeric field; use a decimal number or scientific notation."),false);}}
  private void txt(GuiGraphics g,String t,int a,int b,int c){g.drawString(font,t,x+a,y+b,c,false);}
