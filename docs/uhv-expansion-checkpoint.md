@@ -68,6 +68,40 @@ and thermal accounting are not real equipment specifications.
 - Candidate JARs are published only by successful native validation runs. A
   successful intermediate package does not constitute completion of the expansion.
 
+## Continuation — operations UX and asset acceptance (2026-12-08)
+
+- Retried baseline run 48092196780 after Maven Central returned HTTP 429; workflow
+  reported success and published candidate artifact 16184427028. This is the
+  previously validated source baseline, not the new operations filter candidate.
+- `1c89490`: extended asset gate covers every declared direction, all four
+  beacon modes, 17 distinct expansion block models, inventory parents, packaged
+  textures, bilingual strings, recipes and loot-table presence. Static preflight
+  passed on the subsequent native run. Packaged checks on the latest source
+  still require confirmation.
+- `949fdfd`, `abd42e3`: complete localized console row hover details (name,
+  position, status); corrected intermediate Java type error in the translation
+  helper. Do not interpret earlier failed runs as a solver regression.
+- `82169e4`, `089bb88`, `8ed4a0d`: both read-only operations consoles now
+  offer All / Warnings / Faults filters, localized in English and Portuguese.
+  Filtering only affects the already observed bounded snapshot; server discovery,
+  alarm output, electrical state and coverage totals are unchanged. Empty
+  filtered results are distinguished from an empty observation; pagination is
+  reset on filter changes and clamped on refresh.
+- `c340536`, `28a52f6`, `ab0bcb0`: real Forge graphical fixture cycles all
+  three modes in both console screens, asserts row counts, button labels and
+  pagination, and requires four new filter screenshots in CI.
+- Latest source validation:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48096863841
+- Latest graphical validation:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48096863805
+- Both latest workflows were in progress at checkpoint time. No new candidate
+  JAR or graphical approval is claimed for these source changes.
+
+Next: inspect both latest workflows and fix any reported regression, then
+continue the outstanding A–F gates. Prefer a complete checked-out worktree
+for cross-file implementations and full-world tests. No lot is closed by
+the operations UX and asset audit alone.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
