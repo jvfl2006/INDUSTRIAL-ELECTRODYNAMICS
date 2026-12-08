@@ -171,7 +171,8 @@ final class SupervisorScreen extends Screen {
             if(tab==4){
                 yy=metric(g,"inductance",data.contains("inductance")?EngineeringDisplay.quantity(data.getDouble("inductance"),"H"):"—",yy);
                 yy=metric(g,"knee",data.contains("knee")?EngineeringDisplay.quantity(data.getDouble("knee"),"V·s"):"—",yy);
-                metric(g,"lanes",data.contains("minimumLanes")?Integer.toString(data.getInt("minimumLanes")):"—",yy);
+                yy=metric(g,"lanes",data.contains("minimumLanes")?Integer.toString(data.getInt("minimumLanes")):"—",yy);
+                metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"—",yy);
             }else if(tab==5){
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
                 wrap(g,tr("thermal_model_note").getString(),16,yy+8,280,DIM);
@@ -189,9 +190,10 @@ final class SupervisorScreen extends Screen {
             }
         }else{
             int yy=wrap(g,"Build a closed magnetic path. Place linked winding sections along straight legs in the same direction.",12,56,292,INK);
-            yy=wrap(g,"Place the supervisor within 4 blocks of the core. Select a core when several are nearby.",12,yy+10,292,INK);
+            yy=wrap(g,"Place the supervisor within 4 blocks of the core. Select a core when several are nearby.",12,yy+6,292,INK);
+            yy=wrap(g,tr("pack_help").getString(),12,yy+6,292,INK);
             yy=wrap(g,"Connect only the exposed end pads. DOT marks winding polarity; the supervisor has no power terminals.",12,yy+10,292,INK);
-            wrap(g,"Disconnect and discharge before changing turns or selecting another core. Reference V/Hz are illustrative only.",12,yy+10,292,DIM);
+            wrap(g,"Disconnect and discharge before changing turns. Reference V/Hz are illustrative only.",12,yy+6,292,DIM);
         }
         super.render(g,mx,my,pt);
         // Persistent tab accents preserve the familiar industrial palette.

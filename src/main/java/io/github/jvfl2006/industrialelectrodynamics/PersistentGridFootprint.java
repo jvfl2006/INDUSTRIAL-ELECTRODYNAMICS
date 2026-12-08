@@ -24,7 +24,11 @@ final class PersistentGridFootprint {
         }
         boolean matches(BlockState s){
             if(!BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block))return false;
-            if(!facing.isEmpty()&&(!s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)||!s.getValue(BlockStateProperties.HORIZONTAL_FACING).getName().equals(facing)))return false;
+            if(!facing.isEmpty()){
+                Direction actual=s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?s.getValue(BlockStateProperties.HORIZONTAL_FACING):
+                    s.hasProperty(BlockStateProperties.FACING)?s.getValue(BlockStateProperties.FACING):null;
+                if(actual==null||!actual.getName().equals(facing))return false;
+            }
             if(large>=0){
                 boolean isLarge=s.hasProperty(LargeEquipmentAssembly.LARGE)&&s.getValue(LargeEquipmentAssembly.LARGE)||s.hasProperty(CabinetAssembly.LARGE)&&s.getValue(CabinetAssembly.LARGE);
                 if(isLarge!=(large==1))return false;

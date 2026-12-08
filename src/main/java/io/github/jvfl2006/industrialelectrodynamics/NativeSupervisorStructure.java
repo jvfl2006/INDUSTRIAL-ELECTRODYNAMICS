@@ -57,22 +57,23 @@ final class NativeSupervisorStructure {
   var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=state(l,master);if(masterState==null)return null;
   expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
-  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=state(l,q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.is(LabRegistry.PARTS.get("uhv_core_pack").get())?s.getValue(IndustrialPartBlock.FACING):null,-1,-1));}
+  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=state(l,q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.is(LabRegistry.PARTS.get("uhv_core_pack").get())?s.getValue(UhvCorePackBlock.FACING):null,-1,-1));}
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
-  int smallestSection=5;
+  int smallestSection=5, reinforcementCount=0;
   for(var segment:path){
    int lanes=1;
    for(var face:Direction.values()){
     var neighbor=state(l,segment.relative(face));
     if(neighbor.is(LabRegistry.PARTS.get("uhv_core_pack").get())
-       && neighbor.getValue(IndustrialPartBlock.FACING)==face.getOpposite())lanes++;
+       && neighbor.getValue(UhvCorePackBlock.FACING)==face.getOpposite()){lanes++;reinforcementCount++;}
    }
    reluctanceLength+=1.0/lanes;
    smallestSection=Math.min(smallestSection,lanes);
   }
   var layout=new CompoundTag();
   layout.putDouble("effectiveSegments",reluctanceLength);
+  layout.putInt("reinforcementCount",reinforcementCount);
   layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
   return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,new PersistentGridFootprint(expected));
  }

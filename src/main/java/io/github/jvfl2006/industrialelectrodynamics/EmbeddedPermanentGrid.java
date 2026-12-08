@@ -847,7 +847,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
         double loss=m.energy();if(!Double.isFinite(loss))throw new IllegalStateException("invalid magnetic energy");
         n.putDouble("structureLossJ",n.getDouble("structureLossJ")+loss);
-        for(var key:List.of("coils","path","root","history","effectiveSegments","minimumLanes","IEDFootprint"))n.remove(key);
+        for(var key:List.of("coils","path","root","history","effectiveSegments","minimumLanes","reinforcementCount","IEDFootprint"))n.remove(key);
         n.putBoolean("formed",false);n.putBoolean("bound",false);n.putInt("segments",0);
         if(root.contains("IEDFootprint",9))root.put("IEDFootprint",PersistentGridFootprint.read(root).masterOnly().write());
         return new Device(spec.id(),spec.position(),spec.type(),root);

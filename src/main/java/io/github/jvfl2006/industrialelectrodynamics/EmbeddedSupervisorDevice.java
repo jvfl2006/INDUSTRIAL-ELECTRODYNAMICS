@@ -73,6 +73,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    n.putDouble("inductance",core.inductance());
    n.putDouble("knee",core.knee());
    n.putInt("minimumLanes",settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
+   if(settings.contains("reinforcementCount",99))n.putInt("reinforcementCount",settings.getInt("reinforcementCount"));
   }
   double linkage=magnetizing==null?settings.getCompound("history").getDouble("flux"):magnetizing.fluxLinkage();
   n.putDouble("flux",core==null?0:linkage/coils.get(0).turns());n.putDouble("energy",energy());n.putBoolean("saturated",core!=null&&Math.abs(linkage)>=core.knee());

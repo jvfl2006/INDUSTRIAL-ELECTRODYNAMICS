@@ -1073,5 +1073,7 @@
   "ied.ui.pending_trace": "Coletando uma janela de medição válida",
   "ied.tx.thermal_model_note": "Apenas perdas acumuladas no cobre. Temperatura e refrigeração ainda não simuladas.",
   "ied.catalog.experimental_recorder_range": "Faixa no jogo: %s V eficaz | Entrada: %s Ω",
-  "ied.catalog.core_pack_game": "Módulo de reforço virtual; não é um enrolamento independente."
+  "ied.catalog.core_pack_game": "Módulo de reforço virtual; não é um enrolamento independente.",
+  "ied.tx.reinforcement_count": "Pacotes de reforço",
+  "ied.tx.pack_help": "Instale o pacote laminado em qualquer face livre do núcleo. A face marcada aponta para o bloco clicado."
 }

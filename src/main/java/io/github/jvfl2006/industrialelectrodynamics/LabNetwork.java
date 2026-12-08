@@ -83,8 +83,8 @@ public final class LabNetwork {
             if(data==null){
             if(p==null||!p.level().hasChunkAt(pos)||pos.distToCenterSqr(p.getX(),p.getY(),p.getZ())>64)return;
             var block=p.level().getBlockState(pos).getBlock();
-            if(!(block instanceof IndustrialPartBlock)&&!(block instanceof MagneticCoreBlock))return;
-            data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:"module_core_straight");
+            if(!(block instanceof IndustrialPartBlock)&&!(block instanceof MagneticCoreBlock)&&!(block instanceof UhvCorePackBlock))return;
+            data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:block instanceof UhvCorePackBlock?"uhv_core_pack":"module_core_straight");
             }
         }
         data.putBoolean("editable",editable(p,be));data.putBoolean("freeBuild",p.isCreative());data.putBoolean("creativeCommission",p.isCreative()&&p.hasPermissions(2));

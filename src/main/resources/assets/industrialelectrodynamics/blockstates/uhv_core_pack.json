@@ -15,6 +15,14 @@
     "facing=west": {
       "model": "industrialelectrodynamics:block/uhv_core_pack",
       "y": 270
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/uhv_core_pack",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/uhv_core_pack",
+      "x": 90
     }
   }
 }
