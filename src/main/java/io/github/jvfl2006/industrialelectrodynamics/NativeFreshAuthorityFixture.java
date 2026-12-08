@@ -204,6 +204,8 @@ public final class NativeFreshAuthorityFixture {
                 require(level.setBlock(servicePos,service.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.EAST),3),"game thermal service placement");
                 var services=SupervisorServiceBlock.count(level,pos);
                 require(services.isPresent()&&services.getAsInt()==1,"game thermal service discovery");
+                var serviceShape=level.getBlockState(servicePos).getShape(level,servicePos);
+                require(!serviceShape.isEmpty()&&serviceShape.toAabbs().size()>1,"thermal service model collision geometry");
                 grid.sampleSupervisorServices(id,services.getAsInt());
                 require(grid.livePanel(id).getInt("thermalServices")==1,"thermal service telemetry");
                 require(level.removeBlock(servicePos,false),"game thermal service removal");

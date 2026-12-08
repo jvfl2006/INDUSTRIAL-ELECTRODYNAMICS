@@ -8,7 +8,7 @@ import net.minecraft.world.phys.shapes.*;
 /** Architectural-only modules. Model boxes and physical outline share identical
  * authored block-local coordinates; no solver device or electrical terminals. */
 final class MonumentalDecorBlock extends IndustrialPartBlock {
-    private final VoxelShape[] outlines=new VoxelShape[4];
+    private final VoxelShape[] outlines;
     static boolean supports(String id){return switch(id){case "uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck"->true;default->false;};}
     MonumentalDecorBlock(Properties p,String id){
         super(p,id);
@@ -19,17 +19,9 @@ final class MonumentalDecorBlock extends IndustrialPartBlock {
             case "uhv_service_deck" -> new double[][]{{0,0,0,16,2,16},{0,0,0,2,3,16},{14,0,0,16,3,16},{2,0,0,14,3,1},{2,0,15,14,3,16},{2,2,2,14,2.5,2.7},{2,2,5,14,2.5,5.7},{2,2,8,14,2.5,8.7},{2,2,11,14,2.5,11.7}};
             default -> throw new IllegalArgumentException(id);
         };
-        for(int k=0;k<4;k++){
-            VoxelShape result=Shapes.empty();
-            for(double[] b:boxes){
-                double x0=b[0],x1=b[3],z0=b[2],z1=b[5];
-                for(int j=0;j<k;j++){double nx0=16-z1,nx1=16-z0;z0=x0;z1=x1;x0=nx0;x1=nx1;}
-                result=Shapes.or(result,box(x0,b[1],z0,x1,b[4],z1));
-            }
-            outlines[k]=result.optimize();
-        }
+        outlines=MonumentalShapes.horizontal(boxes);
     }
     @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
-        return outlines[switch(s.getValue(FACING)){case NORTH->0;case EAST->1;case SOUTH->2;case WEST->3;default->throw new IllegalStateException();}];
+        return outlines[MonumentalShapes.index(s.getValue(FACING))];
     }
 }
