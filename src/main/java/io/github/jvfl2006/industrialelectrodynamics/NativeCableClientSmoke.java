@@ -139,9 +139,36 @@ public final class NativeCableClientSmoke {
                         ((LabScreen)mc.screen).graphicalFixtureTab(detailTab);settle=0;phase=8;return;
                     }
                     LogUtils.getLogger().info("IED_QUALITY_CLIENT_PASS: all three recorder tabs rendered");
-                    phase=9;mc.stop();return;
+                    mc.setScreen(null);settle=0;phase=11;return;
                 }
                 mc.setScreen(null);detailTarget++;settle=0;phase=7;return;
+            }
+            if(phase==11){
+                if(mc.screen!=null)return;
+                if(++settle<30){
+                    mc.player.setYRot(0);mc.player.setXRot(0);
+                    mc.player.yRotO=0;mc.player.xRotO=0;
+                    return;
+                }
+                var center=mc.player.blockPosition();
+                int ladders=0,catwalks=0;
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,1),center.offset(5,4,7))){
+                    var state=mc.level.getBlockState(p);
+                    boolean ladder=state.is(LabRegistry.PARTS.get("uhv_access_ladder").get());
+                    boolean catwalk=state.is(LabRegistry.PARTS.get("uhv_guarded_catwalk").get());
+                    if(!ladder&&!catwalk)continue;
+                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"missing service access baked model");
+                    if(ladder)ladders++;else catwalks++;
+                }
+                if(ladders<3||catwalks<2)return;
+                Screenshot.grab(mc.gameDirectory,"ied-monumental-service-access.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED access screenshot: "+msg.getString()));
+                phase=12;return;
+            }
+            if(phase==12){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-monumental-service-access.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_SERVICE_ACCESS_CLIENT_PASS: placed ladders and guarded catwalks, baked models and screenshot");
+                phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
             NativeHangingCableEntity hanging=null,route=null;

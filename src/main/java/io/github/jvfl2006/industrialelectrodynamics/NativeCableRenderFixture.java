@@ -52,6 +52,17 @@ public final class NativeCableRenderFixture {
                 require(level.setBlock(cabinet,state,3),"unpowered extended cabinet placement");
                 block.setPlacedBy(level,cabinet,state,null,new ItemStack(block));
                 require(CabinetAssembly.complete(level,cabinet,state),"graphical cabinet footprint");
+                // Separate architectural scene behind the original test camera.
+                for(int x=0;x<=5;x++)for(int z=8;z<=10;z++)
+                    require(level.setBlock(a.offset(x,-2,z),Blocks.STONE.defaultBlockState(),3),"access floor");
+                var ladder=LabRegistry.PARTS.get("uhv_access_ladder").get();
+                var catwalk=LabRegistry.PARTS.get("uhv_guarded_catwalk").get();
+                for(int y=-1;y<=1;y++){
+                    require(level.setBlock(a.offset(1,y,9),ladder.defaultBlockState(),3),"graphical ladder");
+                    level.setBlock(a.offset(1,y,10),Blocks.STONE.defaultBlockState(),3);
+                }
+                for(int z=9;z<=10;z++)
+                    require(level.setBlock(a.offset(3,-1,z),catwalk.defaultBlockState(),3),"graphical catwalk");
                 phase=1;return;
             }
             if(phase==1){
