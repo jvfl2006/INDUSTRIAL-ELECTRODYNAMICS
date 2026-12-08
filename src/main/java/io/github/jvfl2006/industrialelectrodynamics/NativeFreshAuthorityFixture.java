@@ -39,6 +39,7 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
+    private static NativeIndustrialGameChainFixture industrialChain;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
     private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
@@ -511,8 +512,16 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false),"industrial console cleanup");
                 if(heavy)level.removeBlock(pos.offset(2,-1,1),false);
                 int top=heavy?7:3;for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++)if(x!=2||y==-1||y==top)level.removeBlock(pos.offset(x,y,0),false);
-                if(heavy){LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_FAMILIES_PASS: distinct HV and EHV game assembly requirements, formation and dismantle");phase=43;}else phase=174;
+                if(heavy){LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_FAMILIES_PASS: distinct HV and EHV game assembly requirements, formation and dismantle");phase=178;}else phase=174;
                 return;
+            }
+            if(phase==178){
+                industrialChain=new NativeIndustrialGameChainFixture(modularPos.offset(0,20,5),grid);
+                industrialChain.place(level,owner.totalTicks());phase=179;return;
+            }
+            if(phase==179){
+                if(!industrialChain.step(level,owner))return;
+                industrialChain=null;phase=43;return;
             }
             if(phase==43){
                 // New functional game parts: verify native registration and
