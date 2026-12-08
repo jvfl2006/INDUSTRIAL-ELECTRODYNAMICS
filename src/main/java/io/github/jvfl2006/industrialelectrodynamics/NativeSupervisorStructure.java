@@ -18,12 +18,21 @@ final class NativeSupervisorStructure {
  private static final class Scan {
   final ServerLevel level;
   final Map<Long,BlockState> states=new HashMap<>();
+  final Map<Long,net.minecraft.world.level.chunk.LevelChunk> chunks=new HashMap<>();
+  final List<PersistentGridFootprint> claimedStructures;
   final Map<Long,List<BlockPos>> adjacent=new HashMap<>();
   final Set<UUID> claimed;
   Scan(ServerLevel level,EmbeddedPermanentGrid grid,UUID owner){
    this.level=level;claimed=NativeWindingTopology.claimsExcept(grid,owner);
+   claimedStructures=grid.deviceSpecs().stream().filter(d->d.type().equals("supervisor")&&!d.id().equals(owner)&&d.state().getCompound("IEDSupervisor").getBoolean("formed")&&d.state().contains("IEDFootprint",9)).map(d->PersistentGridFootprint.read(d.state())).toList();
   }
-  BlockState state(BlockPos p){long key=p.asLong();if(!states.containsKey(key))states.put(key,NativeLoadedWorld.state(level,p));return states.get(key);}
+  BlockState state(BlockPos p){
+   long key=p.asLong();if(!states.containsKey(key)){
+    long ck=net.minecraft.world.level.ChunkPos.asLong(p.getX()>>4,p.getZ()>>4);
+    if(!chunks.containsKey(ck))chunks.put(ck,NativeLoadedWorld.chunk(level,p));
+    var chunk=chunks.get(ck);states.put(key,chunk==null?null:chunk.getBlockState(p));
+   }return states.get(key);
+  }
   boolean magnetic(BlockPos p){var s=state(p);return s!=null&&IndustrialPartBlock.magnetic(s);}
   List<BlockPos> neighbors(BlockPos p){
    return adjacent.computeIfAbsent(p.asLong(),key->{
@@ -78,7 +87,13 @@ final class NativeSupervisorStructure {
   var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){
    var s=scan.state(q);if(s==null)return null;
    boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
-   expected.add(cells.contains(q)||pack?PersistentGridFootprint.Cell.expected(q,s.getBlock(),pack?s.getValue(UhvCorePackBlock.FACING):null,-1,-1):PersistentGridFootprint.Cell.supervisorBoundary(q));
+   if(cells.contains(q)){expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));continue;}
+   // An adjacent reinforcement belongs only to the loop it actually faces.
+   // Other packs are observed but not claimed as structure members.
+   int mounts=0;for(var dir:Direction.values())if(cells.contains(q.relative(dir)))mounts|=1<<dir.ordinal();
+   if(pack&&(mounts&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))!=0)
+    expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));
+   else expected.add(PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts));
   }
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
@@ -98,7 +113,9 @@ final class NativeSupervisorStructure {
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
   layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
-  return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,new PersistentGridFootprint(expected));
+  var footprint=new PersistentGridFootprint(expected);
+  if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return null;
+  return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,footprint);
  }
  private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}
  static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){

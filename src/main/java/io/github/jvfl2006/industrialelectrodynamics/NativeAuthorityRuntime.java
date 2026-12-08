@@ -341,6 +341,13 @@ public final class NativeAuthorityRuntime {
                 var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());
                 panel.put("choices",NativeSupervisorStructure.choices(choices));
                 String diagnosis=NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id));
+                if(diagnosis.equals("formed")){
+                    var footprint=PersistentGridFootprint.read(grid.deviceState(id));
+                    var residency=footprint.verify(level);
+                    panel.putString("structureResidency",residency.name());
+                    if(residency==PersistentGridFootprint.Status.UNLOADED)diagnosis="formed_unloaded";
+                    else if(residency==PersistentGridFootprint.Status.BROKEN)diagnosis="structure_changed";
+                }
                 panel.putString("diagnosisKey",diagnosis.equals("no_candidate")?WindingViewFactory.assemblyClass(view.getBlockState().getBlock()).missingKey():diagnosis);
             }
             return panel;

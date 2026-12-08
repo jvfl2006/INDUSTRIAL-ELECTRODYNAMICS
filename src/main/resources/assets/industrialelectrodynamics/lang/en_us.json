@@ -1394,5 +1394,7 @@
   "ied.catalog.ehv_industrial_supervisor.description": "Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
   "ied.tx.heavy_industrial_note": "Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
   "ied.tx.diagnosis.heavy_industrial_requirements": "No eligible assembly. Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
-  "ied.tx.heavy_industrial_console_title": "HEAVY EHV / CONTROL"
+  "ied.tx.heavy_industrial_console_title": "HEAVY EHV / CONTROL",
+  "ied.tx.diagnosis.formed_unloaded": "Assembly retained; some sections are in unloaded chunks",
+  "ied.tx.diagnosis.structure_changed": "Structure changed; awaiting validation"
 }

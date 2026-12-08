@@ -244,6 +244,14 @@ public final class NativeFreshAuthorityFixture {
                 require(!footprint.matchesCell(trim.asLong(),level.getBlockState(trim)),"observation cell accepted as owned section");
                 require(level.removeBlock(trim,false),"monumental cladding removal");
                 require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE,"decorative removal broke magnetic footprint");
+                var unrelated=LabRegistry.PARTS.get("uhv_core_pack").get();
+                require(level.setBlock(trim,unrelated.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.SOUTH),3),"unmounted pack placement");
+                require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE&&!footprint.contains(trim.asLong()),"unmounted pack claimed or invalidated structure");
+                require(level.removeBlock(trim,false),"unmounted pack removal");
+                var competing=pos.west();require(level.setBlock(competing,LabRegistry.SUPERVISOR.get().defaultBlockState(),3),"competing supervisor placement");
+                var competingId=grid.deviceAt(competing.asLong()).orElseThrow();
+                require(NativeSupervisorStructure.scan(level,grid,competingId,competing).isEmpty(),"competing supervisor accepted owned loop");
+                require(level.removeBlock(competing,false),"competing supervisor cleanup");
                 require(NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos)).getBoolean("monumentalConsole"),"console variant missing");
                 var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putDouble("p",100);config.putDouble("s",200);NativePanelDispatch.apply(level,view,config);
                 require(grid.livePanel(id).getDouble("s")==200,"supervisor turns rejected");

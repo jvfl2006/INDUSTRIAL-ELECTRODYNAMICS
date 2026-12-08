@@ -927,6 +927,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(candidate==null)nextSpec=unformedSupervisor(spec);
         else{
             if(n.getBoolean("formed")||candidate.footprint().master()!=spec.position()||!NativeSupervisorStructure.fits(candidate,n))throw new IllegalArgumentException("invalid supervisor formation");
+            for(var other:devices.values())if(!other.id().equals(id)&&other.type().equals("supervisor")&&other.state().getCompound("IEDSupervisor").getBoolean("formed")&&other.state().contains("IEDFootprint",9)&&candidate.footprint().overlaps(PersistentGridFootprint.read(other.state())))throw new IllegalArgumentException("magnetic structure already owned");
             n.merge(SupervisorSettings.restore(n,candidate.layout()));n.remove(SupervisorSettings.KEY);n.put("IEDFootprint",candidate.footprint().write());root.put("IEDFootprint",candidate.footprint().write());
             nextSpec=new Device(id,spec.position(),spec.type(),root);
         }

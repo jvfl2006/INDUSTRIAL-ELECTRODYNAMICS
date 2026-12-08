@@ -1331,5 +1331,7 @@
   "ied.catalog.ehv_industrial_supervisor.description": "Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
   "ied.tx.heavy_industrial_note": "Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
   "ied.tx.diagnosis.heavy_industrial_requirements": "Sem montagem elegível. Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
-  "ied.tx.heavy_industrial_console_title": "PESADO EHV / CONTROLE"
+  "ied.tx.heavy_industrial_console_title": "PESADO EHV / CONTROLE",
+  "ied.tx.diagnosis.formed_unloaded": "Montagem preservada; há seções em chunks descarregados",
+  "ied.tx.diagnosis.structure_changed": "Estrutura alterada; aguardando validação"
 }

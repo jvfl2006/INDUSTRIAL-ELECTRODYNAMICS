@@ -18,17 +18,24 @@ final class PersistentGridFootprint {
     // Predicate marker, not a registered block. Used only for nonmagnetic
     // neighbours of a supervisor; they are not owned construction pieces.
     private static final String SUPERVISOR_BOUNDARY="ied:supervisor_clear_boundary";
+    private static final String SUPERVISOR_MOUNT_BOUNDARY="ied:supervisor_unmounted_boundary";
     record Cell(long pos,String block,String facing,int index,int large){
         Cell {
             if(block.isBlank()||index < -1||large < -1||large>1||
-                block.equals(SUPERVISOR_BOUNDARY)&&(!facing.isEmpty()||index!=-1||large!=-1))throw new IllegalArgumentException("invalid footprint cell");
+                block.equals(SUPERVISOR_BOUNDARY)&&(!facing.isEmpty()||index!=-1||large!=-1)||
+                block.equals(SUPERVISOR_MOUNT_BOUNDARY)&&(!facing.isEmpty()||index<1||index>63||large!=-1))throw new IllegalArgumentException("invalid footprint cell");
         }
         static Cell expected(BlockPos p,Block block,Direction facing,int index,int large){
             return new Cell(p.asLong(),BuiltInRegistries.BLOCK.getKey(block).toString(),facing==null?"":facing.getName(),index,large);
         }
         static Cell supervisorBoundary(BlockPos p){return new Cell(p.asLong(),SUPERVISOR_BOUNDARY,"",-1,-1);}
-        boolean boundary(){return block.equals(SUPERVISOR_BOUNDARY);}
+        static Cell supervisorMountBoundary(BlockPos p,int directions){return new Cell(p.asLong(),SUPERVISOR_MOUNT_BOUNDARY,"",directions,-1);}
+        boolean boundary(){return block.equals(SUPERVISOR_BOUNDARY)||block.equals(SUPERVISOR_MOUNT_BOUNDARY);}
         boolean matches(BlockState s){
+            if(block.equals(SUPERVISOR_MOUNT_BOUNDARY)){
+                if(IndustrialPartBlock.magnetic(s))return false;
+                return !s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
+            }
             if(boundary())return !IndustrialPartBlock.magnetic(s)&&!s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
             if(!BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block))return false;
             if(!facing.isEmpty()){
@@ -94,9 +101,17 @@ final class PersistentGridFootprint {
     }
     Status verify(Level level){
         boolean missing=false;
+        // Scoped to this synchronous call: one resident chunk lookup per
+        // chunk, while every cell is still checked before a solve.
+        var chunks=new HashMap<Long,net.minecraft.world.level.chunk.LevelChunk>();
         for(var c:cells){
             var p=BlockPos.of(c.pos());
-            var state=NativeLoadedWorld.state(level,p);
+            BlockState state;
+            if(level instanceof net.minecraft.server.level.ServerLevel server){
+                long key=net.minecraft.world.level.ChunkPos.asLong(p.getX()>>4,p.getZ()>>4);
+                if(!chunks.containsKey(key))chunks.put(key,NativeLoadedWorld.chunk(server,p));
+                var chunk=chunks.get(key);state=chunk==null?null:chunk.getBlockState(p);
+            }else state=NativeLoadedWorld.state(level,p);
             if(state==null){missing=true;continue;}
             if(!c.matches(state))return Status.BROKEN;
         }
