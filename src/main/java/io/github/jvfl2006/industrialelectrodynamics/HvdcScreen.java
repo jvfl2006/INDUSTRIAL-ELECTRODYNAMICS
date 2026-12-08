@@ -10,13 +10,14 @@ import java.util.Locale;
 /** Nine operational pages; module placement coordinates are relative to controller facing. */
 final class HvdcScreen extends Screen {
     private static final String[] TABS={"Summary","AC","DC","Valves","Cooling","Filters","Protection","Control","Ledger"};
-    private final BlockPos pos;private CompoundTag data;private int page,ticks;private EditBox ac,dc,hz;private boolean direction;
+    private final BlockPos pos;private CompoundTag data;private int page,ticks;private EditBox ac,dc,hz;private boolean direction;private int valveIndex;
     static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(mc.screen instanceof HvdcScreen s&&s.pos.equals(m.pos()))s.data=m.data();else if(m.open())mc.setScreen(new HvdcScreen(m.pos(),m.data()));}
     private HvdcScreen(BlockPos p,CompoundTag d){super(Component.literal("HVDC / VSC averaged station"));pos=p;data=d;direction=d.getBoolean("acToDc");}
     private Button button(String s,int x,int y,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(s),b->r.run()).bounds(x,y,w,20).build());}
     @Override protected void init(){int x=width/2-168,y=height/2-114;
         for(int j=0;j<TABS.length;j++){final int k=j;button(TABS[j],x+(j%5)*67,y+(j/5)*22,66,()->{page=k;rebuildWidgets();});}
         if(page==7){ac=field(x+10,y+77,data.getDouble("acTarget"));dc=field(x+122,y+77,data.getDouble("dcTarget"));hz=field(x+234,y+77,data.getDouble("hz"));button(direction?"AC -> DC":"DC -> AC",x+10,y+105,105,()->{direction=!direction;rebuildWidgets();});button("Enable / apply",x+122,y+105,105,()->send("apply"));button("Stop",x+234,y+105,92,()->send("stop"));}
+        if(page==3){button("Previous valve",x+8,y+166,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));button("Next valve",x+122,y+166,110,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));}if(page==5)button("Change compensation",x+8,y+170,150,()->{var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
         if(page==6)button("Reset fault",x+10,y+170,110,()->send("reset"));
     }
     private EditBox field(int x,int y,double v){var b=new EditBox(font,x,y,102,20,Component.literal("Setpoint"));b.setValue(Double.toString(v));addRenderableWidget(b);return b;}
@@ -29,9 +30,9 @@ final class HvdcScreen extends Screen {
         case 0->new String[]{data.getString("device"),data.getString("status")+" | "+(data.getBoolean("formed")?"FORMED":"ASSEMBLE MODULES"),"AC nominal "+v("acRating","V L-L"),"DC nominal "+v("dcRating","V pole-pole"),"Rated power "+v("watts","W"),"Transfer "+v("outputW","W")};
         case 1->new String[]{"Three wire AC interface","AC space-vector magnitude: "+v("acV","V"),"Peak sampled current: "+v("acI","A"),"Output frequency target: "+v("hz","Hz"),"No implied neutral or protective earth"};
         case 2->new String[]{"DC differential terminal voltage "+v("dcV","V"),"Sampled current "+v("dcI","A"),"Stored energy "+v("storedJ","J"),"Capacity "+v("capacityJ","J"),"Pole-to-earth potential depends on external grounding"};
-        case 3->new String[]{"Six valve arms; "+data.getInt("tiers")+" tiers per arm","Valve modules: "+data.getInt("valves"),"Rows z=2,4; columns x=2,4,6","Stack each arm y=0 .. tiers-1","Capacitors x=8, z=2,3,4; same height","x = right, z = behind controller"};
-        case 4->new String[]{"Cooling skids "+data.getInt("coolers"),"x=1 .. "+data.getInt("coolers")+", z=6, y=0","Valve temperature "+v("temperature","C"),"Thermal trip 105 C"};
-        case 5->new String[]{"AC bay x=2, filter x=3; z=0, y=0","DC bay x=6, reactor x=7; z=0, y=0","Module checks are structural in this version","Wire actual transformers, filters and reactors externally"};
+        case 3->{var modules=data.getList("valveHistory",10);var m=modules.size()>valveIndex?modules.getCompound(valveIndex):new CompoundTag();yield new String[]{"Six valve arms; "+data.getInt("tiers")+" tiers per arm","Valve "+(valveIndex+1)+"/"+data.getInt("valves")+" | arm "+(valveIndex/Math.max(1,data.getInt("tiers"))+1),String.format(Locale.ROOT,"Temperature %.2f C / damage %.2f%%",m.getDouble("temperature"),100*m.getDouble("damage")),"Rows z=2,4; columns x=2,4,6; y=0..tiers-1","Capacitors x=8, z=2,3,4; same height","Failed valves "+data.getInt("failedValves")};}
+        case 4->new String[]{"Cooling skids "+data.getInt("coolers"),"x=1 .. "+data.getInt("coolers")+", z=6, y=0","Coolant "+v("temperature","C"),"Hottest valve "+v("valveMaxT","C"),"Thermal trip 105 C coolant / 125 C valve"};
+        case 5->new String[]{"AC bay x=2, filter x=3; z=0, y=0","DC bay x=6, reactor x=7; z=0, y=0","Compensation: "+(data.getInt("compensation")==1?"CAPACITIVE":data.getInt("compensation")==-1?"INDUCTIVE":"OFF"),"Estimated nominal vars "+v("estimatedVar","var"),"Bank energy "+v("reactiveEnergy","J")+" / loss "+v("reactiveLoss","J"),"Passive shunt bank; external harmonic filters still needed"};
         case 6->new String[]{"Fault: "+data.getString("fault"),"Current rating "+v("amps","A"),"Overvoltage, polarity and temperature interlocks","Stop and discharge before reversing"};
         case 7->new String[]{"AC target V L-L       DC target V p-p      Hz"};
         default->new String[]{"Input energy "+v("inputJ","J"),"Output energy "+v("outputJ","J"),"Dissipated "+v("lossJ","J"),"Unresolved "+v("unresolvedJ","J"),"Stored "+v("storedJ","J"),"Averaged VSC equivalent, not switch-level MMC"};

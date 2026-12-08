@@ -73,6 +73,6 @@ final class NativeGeneratorBridge {
         return active;
     }
     static void settle(EmbeddedPermanentGrid grid,List<Drive> active){
-        for(var d:active){double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);GeneratorWorldEffects.commutator(d.rotor(),grid.livePanel(d.id()).getDouble("current"));}
+        for(var d:active){double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);var panel=grid.livePanel(d.id());if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));}
     }
 }
