@@ -102,6 +102,44 @@ continue the outstanding A–F gates. Prefer a complete checked-out worktree
 for cross-file implementations and full-world tests. No lot is closed by
 the operations UX and asset audit alone.
 
+## Continuation — service access and station event history (2026-12-08)
+
+- Repeated both previous pipelines after Maven HTTP 429 and Minecraft asset
+  download failures. Native run 48096863841 and graphical run 48096863805
+  completed successfully at `ab0bcb0`.
+- `7291535`, `e17fb9b`: two new craftable traversal blocks: industrial access
+  ladder (vanilla climbable tag) and guarded catwalk. Four orientations,
+  authored collision/model geometry, no electrical nodes or tick work.
+- `98ae6c7`: station event logger observes only a neighboring Minecraft alarm
+  beacon. Bounded 16-event transition history, deduplication, absent/unloaded
+  distinction, persistent block entity, read-only empty-hand / sneak interaction.
+  No native electrical device, output control or chunk tickets.
+- `503461c`: extended independent creative inventory expectations and added
+  family/order assertions. Corrected previous hardcoded inventory failures.
+- Native run 48100173754 at `503461c` succeeded. Static and packaged contracts
+  cover 20 block models, 17 expansion IDs, 271 bilingual catalog items.
+  Forge logs confirm access block orientation/collision/climb tag checks,
+  event history bounds and transitions, and persistence through actual restart.
+  No player climbing movement test or full-world performance guarantee is claimed.
+- Latest native-validated candidate: `503461c`, artifact 16184604260:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48100173754
+- `f434161`: actual client test scene for access models. Graphical job
+  48099545435 reported success; screenshots still require manual visual review.
+- `a5b1a58`: added real Create motor/shaft/IED adapter/native shaft fixture,
+  including source removal. Run 48100580850 pending; this is not a complete
+  mechanical-to-electrical generation chain test.
+- `f7df929`: expanded graphical scene with station event recorder and actual
+  client interaction; latest native run 48100859079 and graphical run
+  48100858975 were in progress at checkpoint time.
+- New access parts fulfill a subset of B/E structural/gameplay requirements;
+  station logger fulfills a subset of D/E instrumentation requirements. Do not
+  mark B, C, D or E complete. Remaining equipment families and acceptance
+  gates below remain open.
+
+Next: check latest native/graphical runs, fix failures and continue missing
+gameplay equipment families; do not substitute more interface polish for
+completion. The source of truth remains the original A–F specification.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
