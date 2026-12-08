@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "PRP",
+    " MB"
+  ],
+  "key": {
+    "C": {
+      "item": "industrialelectrodynamics:uhv_core_pack"
+    },
+    "P": {
+      "item": "industrialelectrodynamics:module_bushing"
+    },
+    "R": {
+      "item": "industrialelectrodynamics:resistor_ceramic"
+    },
+    "M": {
+      "item": "minecraft:redstone"
+    },
+    "B": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:uhv_voltage_divider"
+  }
+}

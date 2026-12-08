@@ -41,6 +41,7 @@ for id_ in fixed:
         for i in range(4):
             check_model(json.loads((a/f"models/block/synchronizer/{i}.json").read_text()),id_)
 uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","experimental_supervisor","hv_industrial_supervisor","ehv_industrial_supervisor","converter_pause_module","three_phase_observation_panel"}
+uhv_ids.add("uhv_voltage_divider")
 for id_ in uhv_ids:
     assert catalog.count('"'+id_+'"')==1,id_
     for locale in ("en_us","pt_br"):

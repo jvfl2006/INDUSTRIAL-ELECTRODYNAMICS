@@ -156,6 +156,7 @@ final class DeviceObservationMapper {
             case "grid" -> {
                 v.copy(t,"rating:rated_A","voltage:rated_V","limit:limit_A","heat:thermal_state","loss:loss_J",
                     "insulationWear:insulation_wear","peak:peak_V","motion:motion_step","conducting:b/conducting","earthQuality:earth_quality","earthResistance:earth_ohm","earthSampled:b/earth_sampled","gap:gap_m","weatherWet:b/weather_wet");
+                v.copy(t,"dividerRatio:nominal_divider_ratio");
                 v.meter(t,"main.");
                 if(t.getBoolean("primaryMeasured"))v.copy(t,"primaryV:primary.rms_V");
                 if(t.getBoolean("secondaryMeasured"))v.copy(t,"auxI:secondary.rms_A");

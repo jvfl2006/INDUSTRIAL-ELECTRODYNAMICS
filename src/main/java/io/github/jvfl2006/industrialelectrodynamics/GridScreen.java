@@ -47,6 +47,7 @@ public final class GridScreen extends Screen {
    super.render(g,mx,my,pt);
  }
 
+ boolean graphicalFixtureDivider(){return NativePreviewPolicy.clientSmokeEnabled()&&data.getString("device").equals(GridKind.UHV_DIVIDER.id)&&data.getDouble("dividerRatio")==1000;}
  private String units(double v,String u){if(!Double.isFinite(v))return "--";double a=Math.abs(v);if(a>=1e6)return String.format(Locale.ROOT,"%.3f M%s",v/1e6,u);if(a>=1000)return String.format(Locale.ROOT,"%.3f k%s",v/1000,u);if(a>0&&a<.1)return String.format(Locale.ROOT,"%.3f m%s",v*1000,u);return String.format(Locale.ROOT,"%.3f %s",v,u);}
  private String read(String k,String u,boolean m){return m?units(data.getDouble(k),u):"--";}
  private String hz(){double f=data.getDouble("frequency");return !data.getBoolean("measured")||!Double.isFinite(f)?"--":f==0?"DC":units(f,"Hz");}
@@ -58,6 +59,16 @@ public final class GridScreen extends Screen {
  private void overview(GuiGraphics g){
    String id=data.getString("device");boolean m=data.getBoolean("measured"),trip=data.getBoolean("tripped"),failed=data.getBoolean("failed"),closed=data.getBoolean("closed"),arc=data.getBoolean("arc"),armed=data.getBoolean("requested");
    boolean ct=id.endsWith("_current_transformer"),pt=id.endsWith("_voltage_transformer");
+   if(id.equals(GridKind.UHV_DIVIDER.id)){
+     boolean input=data.getBoolean("primaryMeasured"), output=data.getBoolean("aux");
+     status(g,Component.translatable(failed?"ied.divider.failed":input?"ied.divider.measuring":"ied.divider.awaiting").getString(),failed?RED:input?GREEN:AMBER);
+     metric(g,Component.translatable("ied.divider.input").getString(),read("primaryV","V",input),14,81,AMBER);
+     metric(g,Component.translatable("ied.divider.output").getString(),read("auxV","V",output),164,81,GREEN);
+     text(g,Component.translatable("ied.divider.ratio",(int)data.getDouble("dividerRatio")).getString(),14,120,TEXT);
+     text(g,Component.translatable("ied.divider.common_return").getString(),14,140,GRAY);
+     text(g,Component.translatable("ied.divider.loss",units(data.getDouble("loss"),"J")).getString(),14,167,TEXT);
+     return;
+   }
    if(ct||pt){
      status(g,m?"MEASURING":"AWAITING SAMPLE",m?GREEN:AMBER);panel(g,10,67,296,76);
      if(ct){line(g,22,88,294,88,AMBER);g.fill(x+138,y+73,x+178,y+77,GRAY);g.fill(x+138,y+100,x+178,y+104,GRAY);g.fill(x+138,y+77,x+142,y+100,GRAY);g.fill(x+174,y+77,x+178,y+100,GRAY);for(int j=0;j<5;j++){int xx=140+j*8;line(g,xx,100,xx+3,111,GREEN);}line(g,140,111,118,126,GREEN);line(g,175,111,197,126,GREEN);text(g,"P1",22,73,AMBER);text(g,"P2",278,73,AMBER);text(g,"S1",105,128,GREEN);text(g,"S2",198,128,GREEN);}

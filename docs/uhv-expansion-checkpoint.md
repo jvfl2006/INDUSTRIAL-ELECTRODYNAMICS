@@ -565,6 +565,44 @@ validated new electrical envelope. All six lots remain partial.
   then powers both secondaries and checks heat and energy over the same run.
   JDK 17 and JUnit passed 11/11 applicable magnetic and winding tests.
 
+## Continuation — long transmission and UHV laboratory instrument (2026-12-08)
+
+- `21fe7b0` passed the reinforced-winding colossal world case, isolated Lot B
+  and its three-family restart in 48151718912, plus all gates of full run
+  [48151718883](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48151718883/artifacts/16208844556)
+  and graphical run 48151718888. Separate saturation of independently wound
+  magnetic paths and the requested equipment-class range matrix remain open.
+- Lot D adds a passive UHV laboratory voltage divider with HV, OUT and shared
+  COM terminals, an authored oriented model, recipe and bilingual panel and
+  creative catalog. The virtual 1.2 MV class has a nominal 1000:1 unloaded
+  ratio. Actual output follows the attached load. Its input leg goes open on
+  overvoltage and the failed state persists in the native graph. The focused
+  local Forge tests passed for the load/energy ledger, overload restore and
+  catalog, and the resource checks passed for 277 bilingual catalog entries.
+- Full native CI now requires actual placed voltage divider and recorder
+  measurements at 1.2 MV, simulated overload isolation and graph cleanup. It
+  also requires balanced loads and recorder observations through 2, 10 and
+  50 km of configured native pi sections attached by regular cables. Those
+  electrical lengths are modeled in a compact world scene. The physical
+  cable distance and remote-residency scope are covered by different tests.
+- The graphical workflow checks the new divider's four baked orientations
+  and screenshot of its actual panel. New native and client runs require
+  inspection before these runtime checks can be counted as passed.
+
+### Manual instrument check in Minecraft
+
+1. Place the divider and inspect its three terminal labels. With the lab
+   source off, wire the source across HV and COM. Wire a recorder across
+   OUT and COM. Check the panel before energizing to identify the input and
+   output readings separately.
+2. Run the source at 24 V DC and compare the two measurements with the
+   unloaded ratio shown on the panel. A high-impedance recorder should
+   observe close to 24 mV. Replace it with a lower impedance meter to check
+   that the output changes with the load.
+3. Restore the recorder, stop the source and reopen the world. Verify the
+   three terminals and their two cable pairs retain their original graph
+   connections. The automated lab gate handles the rated and overrange cases.
+
 ### Manual check for the experimental branch geometry
 
 1. Build an experimental supervisor with two primary and two secondary

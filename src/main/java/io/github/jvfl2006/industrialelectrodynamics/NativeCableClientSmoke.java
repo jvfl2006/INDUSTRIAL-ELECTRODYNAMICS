@@ -270,6 +270,36 @@ public final class NativeCableClientSmoke {
                 mc.setScreen(null);
                 if(++industrialTarget<2){settle=0;phase=20;return;}
                 LogUtils.getLogger().info("IED_INDUSTRIAL_FAMILIES_CLIENT_PASS: both distinct baked models and real diagnostic screens");
+                settle=0;phase=23;return;
+            }
+            if(phase==23){
+                if(mc.screen instanceof GridScreen screen){
+                    require(screen.graphicalFixtureDivider(),"voltage divider panel payload");
+                    settle=0;phase=24;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var wanted=LabRegistry.GRID.get(GridKind.UHV_DIVIDER).get();var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    var state=mc.level.getBlockState(p);if(!state.is(wanted))continue;
+                    for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                        var oriented=state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,facing);
+                        require(mc.getBlockRenderer().getBlockModel(oriented)!=mc.getModelManager().getMissingModel(),"voltage divider missing baked model "+facing);
+                    }
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.SOUTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==24){
+                require(mc.screen instanceof GridScreen,"voltage divider screen lost");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,"ied-uhv-divider.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED UHV divider screenshot: "+msg.getString()));
+                phase=25;return;
+            }
+            if(phase==25){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-uhv-divider.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_UHV_DIVIDER_CLIENT_PASS: all four baked orientations and real instrument panel");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

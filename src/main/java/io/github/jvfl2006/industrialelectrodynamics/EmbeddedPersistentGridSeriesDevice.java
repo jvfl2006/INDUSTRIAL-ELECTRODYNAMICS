@@ -9,6 +9,8 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.IOuterHook;
 
 /** Detached grid components, with the same series dynamics and no terrain/entity callbacks. */
 final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDevice.Built {
+    static final double DIVIDER_RATIO=1000;
+    private static final double DIVIDER_OPEN_RESISTANCE=1e18;
     final GridKind kind; GridBranchDynamics.State state;
     double limit,physicalGap;final AirSwitchGeometry airGeometry;GroundElectrodeState electrode;int motion;boolean wet;
     final ArrayList<Series> branches=new ArrayList<>();final ArrayList<Corona> corona=new ArrayList<>();
@@ -28,7 +30,11 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
     @Override void build(EmbeddedCircuitAccess b){
         b.setTerminalCount(kind.terminals);branches.clear();corona.clear();magnetizing=null;
         var a=b.terminalNode(0);var z=kind.terminals==1?null:b.terminalNode(1);
-        if(kind.currentTransformer()||kind.voltageTransformer()){
+        if(kind==GridKind.UHV_DIVIDER){
+            var output=b.terminalNode(2);
+            var low=new InstrumentSense(kind.resistance/DIVIDER_RATIO,output,z,2);
+            b.addWire(low);b.addWire(new DividerInput(a,output,z,low));
+        }else if(kind.currentTransformer()||kind.voltageTransformer()){
             var externalS1=b.terminalNode(2);var s2=b.terminalNode(3);var s1=b.addInternalNode();var inner=b.addInternalNode();
             b.addWire(new InstrumentSense(1e-6,externalS1,s1,1));b.addWire(new InstrumentSense(GridProtection.OPEN_R,a,z,0));
             b.addWire(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
@@ -41,6 +47,32 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         }else b.addWire(new Series((kind.switching&&!kind.pilot())||kind==GridKind.GROUND?GridProtection.OPEN_R:kind.resistance,a,z));
         if(kind.exposed())for(int j=0;j<kind.terminals;j++)b.addWire(new Corona(b.terminalNode(j)));
     }
+    private final class DividerInput extends EmbeddedMonitoredResistance implements IOuterHook{
+        private final IElectricNode positive,common;
+        private final InstrumentSense output;
+        private final SignalSampler sampler=new SignalSampler(true);
+        DividerInput(IElectricNode positive,IElectricNode tap,IElectricNode common,InstrumentSense output){
+            super(dividerHighResistance(),positive,tap);
+            this.positive=positive;this.common=common;this.output=output;
+        }
+        @Override public void preSolve(){
+            double target=state.failed()?DIVIDER_OPEN_RESISTANCE:dividerHighResistance();
+            if(target!=getResistance())setResistance(target);
+        }
+        @Override public void postUpperSolve(){
+            if(getNetwork()==null||!isConverged()){sampler.reset();primaryVoltageReading=null;return;}
+            double dt=getNetwork().getDeltaTime(),volts=positive.getVoltage()-common.getVoltage();
+            double amps=getNode1()==positive?current():-current();
+            double loss=(Math.max(0,internalPower())+Math.max(0,output.internalPower()))*dt;
+            double total=state.loss()+loss;
+            if(!Double.isFinite(volts)||!Double.isFinite(amps)||!Double.isFinite(total))throw new ArithmeticException("invalid voltage divider sample");
+            var reading=sampler.add(volts,amps,dt);
+            if(reading!=null)primaryVoltageReading=reading;
+            boolean failed=state.failed()||Math.abs(volts)>kind.voltage*Math.sqrt(2);
+            state=new GridBranchDynamics.State(state.requested(),state.tripped(),failed,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),total,state.wear());
+        }
+    }
+    private double dividerHighResistance(){return kind.resistance*(1-1/DIVIDER_RATIO);}
     private final class InstrumentSense extends EmbeddedMonitoredResistance implements IOuterHook {
         final SignalSampler sampler=new SignalSampler(true);final int channel;
         InstrumentSense(double r,IElectricNode a,IElectricNode b,int channel){super(r,a,b);this.channel=channel;}
@@ -118,6 +150,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         if(kind.switching){t.putBoolean("closed",MotionProfile.contactClosed(motion,s.requested()&&!s.tripped()&&!s.failed()));t.putBoolean("arc",branches.stream().anyMatch(b->b.dynamics.arcing()));}
         if(airGeometry!=null){t.putDouble("gap",physicalGap);t.putBoolean("weatherWet",wet);}
         t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
+        if(kind==GridKind.UHV_DIVIDER)t.putDouble("dividerRatio",DIVIDER_RATIO);
         if(kind==GridKind.GROUND){t.putBoolean("earth",electrode.valid());t.putBoolean("earthSampled",electrode.sampled());t.putDouble("earthQuality",electrode.quality());t.putDouble("earthResistance",electrode.resistance());}
         t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
         if(primaryVoltageReading!=null){t.putBoolean("primaryMeasured",true);t.putDouble("primaryV",primaryVoltageReading.reading().rmsVolts());}

@@ -6,6 +6,14 @@ final class GridGeometry {
     private GridGeometry(){}
  static void initialize(IedDeviceBlock block,GridKind kind){
    IedTerminalBox[] t;
+   if(kind==GridKind.UHV_DIVIDER){
+     t=new IedTerminalBox[]{terminal("HV",2,14,3,6,16,7,0xd88750),terminal("COM",2,10,10,6,13,14,0xa5aaae),
+         terminal("OUT",10,10,3,14,13,7,0xeabb78)};
+     var shape=Shapes.or(Block.box(1,0,1,15,3,15),Block.box(2,3,2,14,8,14),Block.box(2,8,3,6,16,7),
+         Block.box(1,9,2,7,10,8),Block.box(1,12,2,7,13,8),Block.box(2,8,10,6,13,14),Block.box(10,8,3,14,13,7));
+     block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));
+     return;
+   }
    if(kind.miniConnector()){
      t=kind.junction()?new IedTerminalBox[]{
        terminal("WEST",4,3,7,6,5,9,0xd4ba77),terminal("EAST",10,3,7,12,5,9,0xd4ba77),

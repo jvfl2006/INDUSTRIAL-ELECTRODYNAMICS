@@ -953,6 +953,33 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void uhvDividerLoadsPassivelyAndRetainsOvervoltageIsolation(){
+        var spec=source(1,0);var sourceState=spec.state();sourceState.getCompound("IEDSource").putDouble("DC",1_200_000);
+        var divider=new CompoundTag();
+        for(var key:List.of("heat","stress","fuseHeat","loss","insulationWear"))divider.putDouble(key,0);
+        divider.putDouble("limit",1);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(List.of(new EmbeddedPermanentGrid.Device(spec.id(),spec.position(),spec.type(),sourceState),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"grid:UHV_DIVIDER",state("IEDGrid",divider))),
+                List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01)));
+            for(int tick=0;tick<25;tick++)grid.tick(tick,128);
+            var panel=grid.livePanel(id(2));
+            assertTrue(panel.getBoolean("primaryMeasured"),panel.toString());
+            assertEquals(1200,grid.voltage(term(2,2),term(2,1)).orElseThrow(),.02);
+            double sourceEnergy=energy(grid);
+            assertTrue(sourceEnergy>0);
+            assertEquals(sourceEnergy,panel.getDouble("loss"),sourceEnergy*.005);
+            grid.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,2_000_000,0,0,0,.25,100));
+            grid.tick(25,128);
+            assertTrue(grid.livePanel(id(2)).getBoolean("failed"));
+            try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
+                restored.tick(26,128);
+                assertTrue(restored.livePanel(id(2)).getBoolean("failed"));
+                assertFalse(restored.suspended(id(2)));
+                assertEquals(0,restored.voltage(term(2,2),term(2,1)).orElseThrow(),.01);
+            }
+        }
+    }
     @Test void supervisorNativeWindingCircuitPreservesMagneticHistory() throws ReflectiveOperationException {
         var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
         var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);

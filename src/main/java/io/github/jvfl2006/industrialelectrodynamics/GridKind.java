@@ -56,7 +56,8 @@ public enum GridKind {
  // Fictional enclosed distribution parts for the extended game laboratory.
  // Reuse the existing connector envelope; no new source or power capacity.
  LAB_EXTENDED_TERMINAL("lab_extended_terminal",0.0002,600,145000,2,false,false,IED_TERMINAL),
- LAB_EXTENDED_JUNCTION("lab_extended_junction",0.0002,600,145000,4,false,false,IED_JUNCTION);
+ LAB_EXTENDED_JUNCTION("lab_extended_junction",0.0002,600,145000,4,false,false,IED_JUNCTION),
+ UHV_DIVIDER("uhv_voltage_divider",1e9,1,1_200_000,3,false,false);
  public final GridKind family;public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air){this(id,r,i,v,n,sw,air,null);}
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air,GridKind family){this.id=id;resistance=r;rating=i;voltage=v;terminals=n;switching=sw;airSwitch=air;this.family=family==null?this:family;}

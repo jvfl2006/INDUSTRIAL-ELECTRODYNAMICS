@@ -82,6 +82,8 @@ public final class NativeCableRenderFixture {
                 var hvPos=a.offset(1,0,7);var ehvPos=a.offset(2,0,7);
                 require(level.isEmptyBlock(hvPos)&&level.setBlock(hvPos,LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get().defaultBlockState(),3),"industrial HV model scene");
                 require(level.isEmptyBlock(ehvPos)&&level.setBlock(ehvPos,LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get().defaultBlockState(),3),"industrial EHV model scene");
+                var dividerPos=a.offset(3,0,7);
+                require(level.isEmptyBlock(dividerPos)&&level.setBlock(dividerPos,LabRegistry.GRID.get(GridKind.UHV_DIVIDER).get().defaultBlockState(),3),"voltage divider model scene");
                 require(CabinetAssembly.complete(level,cabinet,state),"industrial scene disturbed existing cabinet");
                 phase=1;return;
             }

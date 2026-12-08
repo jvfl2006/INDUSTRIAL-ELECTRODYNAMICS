@@ -41,6 +41,8 @@ public final class NativeFreshAuthorityFixture {
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
     private static NativeCreateAcChainFixture createAcChain;
+    private static NativeLongLineFixture longLine;
+    private static NativeUhvDividerFixture dividerFixture;
     private static BlockPos createBase;
     private static net.minecraft.world.level.ChunkPos createTickChunk;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
@@ -852,6 +854,18 @@ public final class NativeFreshAuthorityFixture {
                 for(int i=3;i>=1;i--)require(level.removeBlock(base.east(i),false),"Create integration cleanup");
                 releaseCreateFixture(level);
                 LogUtils.getLogger().info("IED_NATIVE_CREATE_SHAFT_PASS: real Create motor, shaft, IED adapter and native shaft telemetry; source removal stopped rotation");
+                longLine=new NativeLongLineFixture(level,createBase.above(18),grid,owner.totalTicks());
+                phase=198;return;
+            }
+            if(phase==198){
+                if(!longLine.step(level,owner))return;
+                longLine=null;
+                dividerFixture=new NativeUhvDividerFixture(level,createBase.above(18),grid,owner.totalTicks());
+                phase=199;return;
+            }
+            if(phase==199){
+                if(!dividerFixture.step(level,owner))return;
+                dividerFixture=null;
                 phase=47;return;
             }
             if(phase==47){

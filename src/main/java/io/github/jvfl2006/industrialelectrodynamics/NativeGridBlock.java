@@ -25,6 +25,7 @@ public final class NativeGridBlock extends IedHorizontalDeviceBlock implements I
  void initializeTerminals(){GridGeometry.initialize(this,kind);}
  int terminalTowards(BlockState s,Direction dir){
    Direction front=s.getValue(HORIZONTAL_FACING),right=front.getClockWise();
+   if(kind==GridKind.UHV_DIVIDER)return dir==right?2:dir==right.getOpposite()?0:dir==front.getOpposite()?1:-1;
    if(dir==right)return 1;if(dir==right.getOpposite())return 0;
    if(kind.junction()){if(dir==front)return 2;if(dir==front.getOpposite())return 3;}return -1;
  }
