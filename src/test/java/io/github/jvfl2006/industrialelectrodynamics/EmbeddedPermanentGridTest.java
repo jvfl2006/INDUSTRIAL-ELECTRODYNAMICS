@@ -60,6 +60,14 @@ class EmbeddedPermanentGridTest {
             });
             g.tick(5,32);
             assertTrue(g.suspended(id(1)));assertTrue(g.suspended(id(2)));assertFalse(g.suspended(id(3)));
+            var diagnosis=g.numericalDiagnostic(id(1)).orElseThrow();
+            assertEquals(exception?"arithmetic_exception":"invalid_residual",diagnosis.reason());
+            assertEquals(5,diagnosis.gameTick());assertEquals(32,diagnosis.plannedSubsteps());
+            assertTrue(diagnosis.attemptedSubsteps()>=2);assertFalse(diagnosis.equipment().isEmpty());
+            assertEquals(diagnosis,g.numericalDiagnostic(id(2)).orElseThrow());
+            assertTrue(g.numericalDiagnostic(id(3)).isEmpty());
+            var access=new NativeAuthorityReadAccess(g);
+            assertEquals(diagnosis,access.numericalDiagnostic(new io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Location("test",0,64,0)).orElseThrow());
             assertEquals(before.getCompound("IEDSource").getDouble("DeliveredJ"),energy(g));
             assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>running);
             assertTrue(g.activeIslandsConvergedLastTick());
@@ -67,8 +75,9 @@ class EmbeddedPermanentGridTest {
             assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertTrue(restored.suspended(id(1)));
+                assertEquals("restored_or_manual_suspension",restored.numericalDiagnostic(id(1)).orElseThrow().reason());
                 restored.tick(0,32);assertEquals(energy(g),energy(restored));
-                assertEquals(1,restored.resumeSuspended());restored.tick(1,32);
+                assertEquals(1,restored.resumeSuspended());assertTrue(restored.numericalDiagnostic(id(1)).isEmpty());restored.tick(1,32);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }
         }

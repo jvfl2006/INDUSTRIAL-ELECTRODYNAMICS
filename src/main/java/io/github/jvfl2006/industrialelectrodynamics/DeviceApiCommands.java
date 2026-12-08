@@ -29,6 +29,12 @@ final class DeviceApiCommands {
             new TreeMap<>(d.numbers()).forEach((k,v)->s.append("\n").append(k).append(" = ").append(String.format(Locale.ROOT,"%.8g",v)));
             new TreeMap<>(d.flags()).forEach((k,v)->s.append("\n").append(k).append(" = ").append(v));
             new TreeMap<>(d.text()).forEach((k,v)->s.append("\n").append(k).append(" = ").append(v));
+            api(c).numericalDiagnostic(location(c)).ifPresent(n->s.append("\nNumerical suspension | ").append(n.reason())
+                .append(" | representative=").append(n.representative()).append(" | gameTick=").append(n.gameTick())
+                .append(" | attempted/planned substeps=").append(n.attemptedSubsteps()).append("/").append(n.plannedSubsteps())
+                .append(" | iterations=").append(n.iterations()).append(" | residual=").append(number(n.residual()))
+                .append("\nEquipment: ").append(n.equipment()).append(" | recovery=").append(n.recovery())
+                .append(" (diagnostic only; -1 means unavailable)"));
             return reply(c,s.toString());
         }));
     }

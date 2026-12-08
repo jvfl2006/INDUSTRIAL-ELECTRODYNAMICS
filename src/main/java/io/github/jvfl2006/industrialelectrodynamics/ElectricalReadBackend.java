@@ -29,6 +29,7 @@ final class ElectricalReadBackend {
             return new NativeAuthorityReadAccess(matches?NativeAuthorityRuntime.active(level):null);
         }
         public DeviceObservation device(Location loc){return access(matches(loc)).device(loc);}
+        public Optional<NumericalDiagnostic> numericalDiagnostic(Location loc){return access(matches(loc)).numericalDiagnostic(loc);}
         public SourceObservation source(Location loc){return access(matches(loc)).source(loc);}
         public TerminalObservation terminal(TerminalRef ref){return access(matches(ref.location())).terminal(ref);}
         public CableList cables(Location loc){return access(matches(loc)).cables(loc);}

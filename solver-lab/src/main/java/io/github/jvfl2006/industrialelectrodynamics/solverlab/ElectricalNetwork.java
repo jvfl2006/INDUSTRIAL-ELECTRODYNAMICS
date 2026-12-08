@@ -282,6 +282,8 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public boolean lastSolveValid(){
         return mna instanceof JavaMNA java ? java.lastSolveValid() : mna!=null&&mna.isConverged();
     }
+    public int lastSolveIterations(){return mna instanceof JavaMNA java?java.lastIterations():-1;}
+    public double lastSolveResidual(){return mna instanceof JavaMNA java?java.lastResidual():Double.NaN;}
 
     public void addWire(AbstractElectricWire wire) {
         if(wire.node1 != null && !hasNode(wire.node1) && !leafNodes.containsKey(wire.node1)) {

@@ -187,6 +187,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // Numerical suspension is distinct from world-integrity quarantine.
     // Device identities, not ephemeral island indices, survive graph rebuilds.
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
+    // Session-local details; the persistent suspension remains the authority.
+    private final Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostics=new HashMap<>();
+    Optional<io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostic(UUID device){
+        check();if(!suspended(device))return Optional.empty();
+        var i=byDevice.get(device);var known=numericalDiagnostics.get(device);
+        if(known!=null)return Optional.of(known);
+        return Optional.of(new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
+            device,"restored_or_manual_suspension",-1,-1,-1,-1,OptionalDouble.empty(),diagnosticEquipment(i),"explicit_resume"));
+    }
+    private List<String> diagnosticEquipment(Island i){
+        return i.specs.values().stream().limit(8)
+            .map(d->d.type()+"@"+net.minecraft.core.BlockPos.of(d.position()).toShortString()).toList();
+    }
     boolean suspended(UUID device){check();var i=byDevice.get(device);return i!=null&&i.specs.keySet().stream().anyMatch(suspendedDevices::contains);}
     int suspendedIslandCount(){check();return (int)islands.stream().filter(i->i.specs.keySet().stream().anyMatch(suspendedDevices::contains)).count();}
     boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&validIslandsLastTick+suspendedIslandCount()==islands.size();}
@@ -200,7 +213,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();int count=suspendedIslandCount();
         if(count==0)throw new IllegalStateException("No suspended islands");
         for(var i:islands)if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){i.network.warmUp(1);i.sampled=false;}
-        suspendedDevices.clear();return count;
+        suspendedDevices.clear();numericalDiagnostics.clear();return count;
     }
     String unconvergedIslands(){
         check();return islands.stream().filter(i->!i.sampled).limit(3).map(i->{
@@ -558,7 +571,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         cableIdsByDevice=Map.copyOf(adjacency);
         effectMonitors.removeIf(t->!devices.containsKey(t.device()));
         if(!worldOnly)for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
-        suspendedDevices.retainAll(devices.keySet());
+        suspendedDevices.retainAll(devices.keySet());numericalDiagnostics.keySet().retainAll(suspendedDevices);
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         installations.keySet().retainAll(cables.keySet());cableLifetimes.keySet().retainAll(cables.keySet());
         for(var id:cables.keySet())cableLifetimes.computeIfAbsent(id,k->new Object());
@@ -611,11 +624,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 i.voltageSweep.begin(watched,steps);
                 boolean sampledExtras=storm||!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 ArithmeticException numericalFailure=null;
+                int islandAttempts=0;
                 try{
                     i.network.prepare(steps);
                     if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
                     for(int sub=0;sub<steps;sub++){
-                        attemptedSubsteps++;i.network.singleTick();
+                        attemptedSubsteps++;islandAttempts++;i.network.singleTick();
                         if(!i.network.lastSolveValid())break;
                         if(!sampledExtras)continue;
                         if(storm&&i.network.isConverged())for(var e:i.branches.entrySet())if(transientI2t.containsKey(e.getKey())){
@@ -632,7 +646,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     numericalFailure=ex;
                 }
                 if(numericalFailure!=null||!i.network.lastSolveValid()){
-                    rollback.putAll(before);suspendIsland(i.specs.keySet().iterator().next());
+                    var representative=i.specs.keySet().iterator().next();
+                    double residual=numericalFailure==null?i.network.lastSolveResidual():Double.NaN;
+                    var diagnostic=new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
+                        representative,numericalFailure==null?"invalid_residual":"arithmetic_exception",gameTick,steps,islandAttempts,
+                        numericalFailure==null?i.network.lastSolveIterations():-1,
+                        Double.isFinite(residual)?OptionalDouble.of(residual):OptionalDouble.empty(),
+                        diagnosticEquipment(i),"rollback_then_explicit_resume");
+                    rollback.putAll(before);suspendIsland(representative);
+                    for(var id:i.specs.keySet())numericalDiagnostics.put(id,diagnostic);
+                    com.mojang.logging.LogUtils.getLogger().warn("IED numerical diagnostic: {}",diagnostic);
                     for(var id:i.cables.keySet())transientI2t.remove(id);
                     if(numericalFailure!=null)
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended island after numerical exception: {} devices, {} cables",i.specs.size(),i.cables.size(),numericalFailure);

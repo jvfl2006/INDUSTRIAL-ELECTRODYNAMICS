@@ -64,6 +64,20 @@ public interface DeviceReadAccess extends ElectricalReadAccess {
         public boolean truncated(){return matchingParts>parts.size();}
     }
     record GraphObservation(boolean available,int parts,int resolvedParts,int loadedParts,int externalNodes,int boundNodes) {}
+    /** Diagnostic metadata for a suspended virtual island, not live telemetry.
+     * Missing values are unavailable; session details may be absent after reload.
+     * A representative is a device identity, not a persistent island ID.
+     */
+    record NumericalDiagnostic(java.util.UUID representative,String reason,long gameTick,
+                               int plannedSubsteps,int attemptedSubsteps,int iterations,
+                               OptionalDouble residual,List<String> equipment,String recovery) {
+        public NumericalDiagnostic {
+            Objects.requireNonNull(representative);Objects.requireNonNull(reason);Objects.requireNonNull(residual);
+            Objects.requireNonNull(recovery);equipment=List.copyOf(equipment);
+            if(residual.isPresent()&&!Double.isFinite(residual.getAsDouble()))throw new IllegalArgumentException("nonfinite diagnostic residual");
+        }
+    }
+    default Optional<NumericalDiagnostic> numericalDiagnostic(Location location){return Optional.empty();}
     DeviceObservation device(Location location);
     TerminalObservation terminal(TerminalRef terminal);
     /** At most 64 physical saved transmission parts touching this block. */

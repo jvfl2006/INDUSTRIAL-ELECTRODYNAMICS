@@ -52,7 +52,11 @@ public class JavaMNA implements IMNA {
     private int scalesAge = 0;
     protected boolean converged;
     private boolean lastSolveValid;
+    private int lastIterations=-1;
+    private double lastResidual=Double.NaN;
     public boolean lastSolveValid(){return lastSolveValid;}
+    public int lastIterations(){return lastIterations;}
+    public double lastResidual(){return lastResidual;}
     protected int warmUpTicks = 0;
 
     private boolean enableRowExchange = false;
@@ -235,6 +239,7 @@ public class JavaMNA implements IMNA {
     }
 
     private void verifyConvergence(double norm, int i, int maxIterations) {
+        lastIterations=i;lastResidual=norm;
         lastSolveValid=Double.isFinite(norm)&&norm<=minimumAllowedPrecision;
         if (!lastSolveValid) {
             if(converged)
@@ -282,6 +287,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void singleTick() {
+        lastIterations=-1;lastResidual=Double.NaN;
         PERF.start();
         int maxIterations = network.maxIterations(network.hasHooks());
         int i;
@@ -389,7 +395,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void zeroState() {
-        converged = true;lastSolveValid=true;
+        converged = true;lastSolveValid=true;lastIterations=0;lastResidual=0;
         if(StateVector != null)
             StateVector.zero();
     }
