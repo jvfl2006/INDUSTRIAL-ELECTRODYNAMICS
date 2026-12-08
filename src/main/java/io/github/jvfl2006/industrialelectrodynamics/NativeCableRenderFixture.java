@@ -17,7 +17,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
     private static int phase,age;
-    private static BlockPos a,b,console;
+    private static BlockPos a,b,console,cabinet,substation,conversion;
     private static UUID routed;
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
@@ -41,6 +41,15 @@ public final class NativeCableRenderFixture {
                     var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
                     require(level.setBlock(console.offset(x,y,0),part.defaultBlockState(),3),"unpowered graphical core placement");
                 }
+                substation=a.offset(0,0,3);conversion=a.offset(0,0,2);cabinet=a.offset(-1,0,5);
+                require(level.setBlock(substation,LabRegistry.PARTS.get("substation_operations_console").get().defaultBlockState(),3),"substation console placement");
+                require(level.setBlock(conversion,LabRegistry.PARTS.get("conversion_operations_console").get().defaultBlockState(),3),"conversion console placement");
+                var block=LabRegistry.CONVERTERS.get(ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE).get();
+                var state=block.defaultBlockState().setValue(CabinetAssembly.LARGE,true)
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.NORTH);
+                require(level.setBlock(cabinet,state,3),"unpowered extended cabinet placement");
+                block.setPlacedBy(level,cabinet,state,null,new ItemStack(block));
+                require(CabinetAssembly.complete(level,cabinet,state),"graphical cabinet footprint");
                 phase=1;return;
             }
             if(phase==1){
@@ -62,6 +71,11 @@ public final class NativeCableRenderFixture {
                 if(grid.physicalCableIds().stream().anyMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()))return;
                 var id=grid.deviceAt(console.asLong());
                 if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
+                var cv=grid.deviceAt(cabinet.asLong());
+                if(cv.isEmpty()||!grid.livePanel(cv.get()).getBoolean("extendedLab"))return;
+                require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");
+                if(GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty()
+                    ||GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty())return;
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed; unpowered supervisor formed");
                 phase=3;return;
             }

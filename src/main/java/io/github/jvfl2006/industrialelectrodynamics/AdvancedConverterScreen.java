@@ -14,6 +14,11 @@ final class AdvancedConverterScreen extends Screen {
     private final BlockPos pos;private CompoundTag data;private int x,y,tab,ticks;private EditBox volts,hz;private Button sequence,apply,stop,reset;private boolean reverse,regulated;private String error="";
     private AdvancedConverterScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));pos=p;data=d;reverse=d.getBoolean("reverse");regulated=d.getBoolean("regulated");}
     static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new AdvancedConverterScreen(m.pos(),m.data()));else if(mc.screen instanceof AdvancedConverterScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.visibility();}}
+    boolean graphicalFixtureReady(){return NativePreviewPolicy.clientSmokeEnabled()&&data.getBoolean("extendedLab")&&!data.getBoolean("enabled");}
+    void graphicalFixtureTab(int selected){
+        if(!NativePreviewPolicy.clientSmokeEnabled()||selected<0||selected>=TAB_COLORS.length)throw new IllegalArgumentException("fixture tab");
+        tab=selected;visibility();
+    }
     private static Component tr(String key){return Component.translatable("ied.converter.ui."+key);}
     private Button button(String label,int dx,int dy,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(label),b->r.run()).bounds(x+dx,y+dy,w,18).build());}
     private EditBox field(String label,double value,int dx){var f=new EditBox(font,x+dx,y+152,101,18,Component.literal(label));f.setValue(Double.toString(value));f.setMaxLength(12);return addRenderableWidget(f);}

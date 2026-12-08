@@ -9,6 +9,9 @@ on:
       - 'src/main/java/**/NativeCableRenderFixture.java'
       - 'src/main/java/**/NativePreviewPolicy.java'
       - 'src/main/java/**/SupervisorScreen.java'
+      - 'src/main/java/**/GameOperationsScreen.java'
+      - 'src/main/java/**/GameOperationsPanel.java'
+      - 'src/main/java/**/AdvancedConverterScreen.java'
       - 'gradle/large_equipment.gradle'
       - 'gradle/large_equipment_geometry.json'
 jobs:
@@ -86,6 +89,10 @@ jobs:
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
           grep -F 'IED_MONUMENTAL_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_OPERATIONS_CLIENT_PASS:' cable-client.log
+          for file in ied-substation-operations.png ied-conversion-operations.png $(printf 'ied-extended-converter-tab-%s.png ' $(seq 0 6)); do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/$file"
+          done
           for tab in $(seq 0 9); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-tab-$tab.png"
             cp "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-tab-$tab.png" .

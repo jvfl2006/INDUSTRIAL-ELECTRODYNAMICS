@@ -26,6 +26,10 @@ final class GameOperationsScreen extends Screen {
             screen.data=p.data();screen.refresh();
         }
     }
+    boolean graphicalFixtureReady(String part){
+        return NativePreviewPolicy.clientSmokeEnabled()&&part.equals(data.getString("part"))
+            &&data.getBoolean("available")&&!data.getList("entries",10).isEmpty();
+    }
     private static Component tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
     private int pages(){return Math.max(1,(data.getList("entries",10).size()+ROWS-1)/ROWS);}
     private void refresh(){
