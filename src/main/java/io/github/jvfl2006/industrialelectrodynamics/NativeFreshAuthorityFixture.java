@@ -432,6 +432,55 @@ public final class NativeFreshAuthorityFixture {
                     require(grid.deviceAt(gameSources[j].asLong()).isEmpty()&&grid.deviceAt(gameLoads[j].asLong()).isEmpty(),"game workload orphan device");
                 }
                 require(grid.status().devices()==gameBaselineDevices&&grid.status().cables()==gameBaselineCables,"game workload orphan topology");
+                phase=164;return;
+            }
+            if(phase==164){
+                // A separate unpowered colossal Minecraft platform. Its outer
+                // support volume is structural; no new electrical rating.
+                var pos=modularPos.offset(0,0,5);
+                require(level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"colossal experimental console");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++){
+                    if(x==2&&y!=-1&&y!=147)continue;
+                    var q=pos.offset(x,y,0);
+                    var part=x!=2&&(y==0||y==4)?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"colossal game cell");
+                }
+                var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
+                for(int y=20;y<60;y++){
+                    for(int z=1;z<=2;z++){
+                        var q=pos.offset(1,y,z);
+                        require(level.isEmptyBlock(q)&&level.setBlock(q,pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"colossal support layer");
+                    }
+                    var q=pos.offset(0,y,2);
+                    require(level.isEmptyBlock(q)&&level.setBlock(q,pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.EAST),3),"colossal lateral support layer");
+                }
+                startTick=owner.totalTicks();phase=165;return;
+            }
+            if(phase==165){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not form");return;}
+                require(panel.getInt("segments")==300&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==80&&panel.getList("coils",10).size()==4,"colossal assembly counts");
+                var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"colossal footprint");
+                var leaf=pos.offset(0,35,2);require(fp.contains(leaf.asLong())&&level.removeBlock(leaf,false),"colossal support removal");
+                require(fp.verify(level)==PersistentGridFootprint.Status.BROKEN,"colossal missing support not observed");
+                modularId=id;startTick=owner.totalTicks();phase=166;return;
+            }
+            if(phase==166){
+                if(owner.totalTicks()<=startTick)return;
+                require(!grid.livePanel(modularId).getBoolean("formed"),"colossal stale structure survived validation");
+                startTick=owner.totalTicks();phase=167;return;
+            }
+            if(phase==167){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not reform");return;}
+                require(id.equals(modularId)&&panel.getInt("volumeCells")==419&&panel.getInt("supportCells")==79,"colossal rebuild identity or support count");
+                require(level.removeBlock(pos,false),"colossal cleanup console");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++)if(x!=2||y==-1||y==147)level.removeBlock(pos.offset(x,y,0),false);
+                for(int y=20;y<60;y++){
+                    for(int z=1;z<=2;z++)level.removeBlock(pos.offset(1,y,z),false);
+                    level.removeBlock(pos.offset(0,y,2),false);
+                }
+                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420-cell unpowered game platform, four groups, three-dimensional support layers, invalidation and identity-preserving rebuild");
                 phase=150;return;
             }
             if(phase==150){
