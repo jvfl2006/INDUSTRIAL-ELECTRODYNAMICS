@@ -55,10 +55,16 @@ and thermal accounting are not real equipment specifications.
 
 ## Current source changes
 
-- `5aacd22` makes all three quality recorder screenshots mandatory.
-- `b0f0af5` adds actual placed recorder measurements and historical-window checks
-  after restarting the same Forge world. These latest checks require their own
-  successful CI evidence before being described as validated.
+- `5aacd22`: native validation and graphical gate both passed, including all three
+  quality recorder tabs (run 48090543424). The three captures from run 48090410653
+  were visually reviewed; the graph, events and historical windows were legible.
+- `b0f0af5`: actual placed recorder measured an ordinary game circuit and retained
+  historical windows with the same identity after restarting the Forge world.
+  Full native validation and packaging passed in run 48091213877.
+- Latest verified functional candidate: `b0f0af5`, artifact 16181439010.
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48091213877
+- The latest 300-cell unpowered workload measured p95 authority 39.257 ms,
+  validation 12.041 ms and solver 18.635 ms (20 samples); runner timings vary.
 - Candidate JARs are published only by successful native validation runs. A
   successful intermediate package does not constitute completion of the expansion.
 
@@ -70,8 +76,8 @@ and thermal accounting are not real equipment specifications.
 | B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, real Create-driven chain including all requested stages, full virtual range validation |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
-| E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets, quality recorder graphical gate, comprehensive orientation/lighting/manual review |
-| F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | Latest gates, all remaining A–E requirements and final manual release acceptance |
+| E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
+| F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
 
 The extreme experimental source/recorder numerical range is not an operational
 rating for every device. Do not label this branch as a complete A–F release until
