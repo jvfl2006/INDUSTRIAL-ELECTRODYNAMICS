@@ -179,6 +179,38 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-station-event-logger.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_STATION_EVENT_CLIENT_PASS: placed recorder model and client interaction screenshot");
+                settle=0;phase=14;return;
+            }
+            if(phase==14){
+                if(mc.screen instanceof SupervisorScreen screen){
+                    require(screen.graphicalFixtureExperimental(),"experimental panel payload");
+                    supervisorTab=0;screen.graphicalFixtureTab(0);settle=0;phase=15;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    var state=mc.level.getBlockState(p);
+                    if(!state.is(LabRegistry.EXPERIMENTAL_SUPERVISOR.get()))continue;
+                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"experimental supervisor missing baked model");
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.NORTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==15){
+                require(mc.screen instanceof SupervisorScreen,"experimental supervisor screen closed");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,"ied-experimental-supervisor-tab-"+supervisorTab+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED experimental screenshot: "+msg.getString()));
+                phase=16;return;
+            }
+            if(phase==16){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-experimental-supervisor-tab-"+supervisorTab+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(++supervisorTab<10){
+                    require(mc.screen instanceof SupervisorScreen,"experimental screen lost");
+                    ((SupervisorScreen)mc.screen).graphicalFixtureTab(supervisorTab);settle=0;phase=15;return;
+                }
+                LogUtils.getLogger().info("IED_EXPERIMENTAL_SUPERVISOR_CLIENT_PASS: four winding groups and ten real panel screenshots");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

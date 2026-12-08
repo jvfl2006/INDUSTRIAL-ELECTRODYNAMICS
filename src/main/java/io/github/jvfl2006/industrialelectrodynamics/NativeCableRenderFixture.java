@@ -17,7 +17,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
     private static int phase,age;
-    private static BlockPos a,b,console,cabinet,substation,conversion,quality;
+    private static BlockPos a,b,console,cabinet,substation,conversion,quality,experimental;
     private static UUID routed;
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
@@ -65,6 +65,13 @@ public final class NativeCableRenderFixture {
                     require(level.setBlock(a.offset(3,-1,z),catwalk.defaultBlockState(),3),"graphical catwalk");
                 var logger=LabRegistry.PARTS.get("station_event_logger").get();
                 require(level.setBlock(a.offset(2,-1,9),logger.defaultBlockState(),3),"graphical station event recorder");
+                experimental=a.offset(5,0,8);
+                require(level.setBlock(experimental,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"graphical experimental console");
+                for(int z=1;z<=3;z++)for(int y=-1;y<=13;y++){
+                    if(z==2&&y!=-1&&y!=13)continue;
+                    var part=(z!=2&&(y==0||y==4))?(z==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(experimental.offset(0,y,z),part.defaultBlockState(),3),"graphical experimental unpowered loop");
+                }
                 phase=1;return;
             }
             if(phase==1){
@@ -86,6 +93,8 @@ public final class NativeCableRenderFixture {
                 if(grid.physicalCableIds().stream().anyMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()))return;
                 var id=grid.deviceAt(console.asLong());
                 if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
+                var ex=grid.deviceAt(experimental.asLong());
+                if(ex.isEmpty()||!grid.livePanel(ex.get()).getBoolean("formed")||grid.livePanel(ex.get()).getList("coils",10).size()!=4)return;
                 var cv=grid.deviceAt(cabinet.asLong());
                 if(cv.isEmpty()||!grid.livePanel(cv.get()).getBoolean("extendedLab"))return;
                 require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");

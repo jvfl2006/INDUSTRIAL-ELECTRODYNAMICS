@@ -49,7 +49,10 @@ final class SupervisorScreen extends Screen {
     }
     // Dev-only screenshot fixture; never available in production gameplay.
     boolean graphicalFixtureReady(){
-        return NativePreviewPolicy.clientSmokeEnabled()&&data.getBoolean("monumentalConsole")&&data.getBoolean("formed")&&coils().size()==2;
+        return NativePreviewPolicy.clientSmokeEnabled()&&data.getBoolean("monumentalConsole")&&data.getBoolean("formed")&&coils().size()==(data.getBoolean("experimentalConsole")?4:2);
+    }
+    boolean graphicalFixtureExperimental(){
+        return graphicalFixtureReady()&&data.getBoolean("experimentalConsole");
     }
     void graphicalFixtureTab(int index){
         if(!graphicalFixtureReady()||index<0||index>=TAB_COLORS.length)throw new IllegalStateException("invalid graphical fixture tab");

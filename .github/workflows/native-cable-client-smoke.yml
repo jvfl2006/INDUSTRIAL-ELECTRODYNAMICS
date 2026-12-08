@@ -105,6 +105,10 @@ jobs:
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-service-access.png"
           grep -F 'IED_STATION_EVENT_CLIENT_PASS:' cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-station-event-logger.png"
+          grep -F 'IED_EXPERIMENTAL_SUPERVISOR_CLIENT_PASS:' cable-client.log
+          for tab in $(seq 0 9); do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-experimental-supervisor-tab-$tab.png"
+          done
           for tab in $(seq 0 2); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-quality-recorder-tab-$tab.png"
           done
