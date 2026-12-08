@@ -341,6 +341,25 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false)&&level.removeBlock(pos.east(),false),"extended distribution cleanup");
                 require(grid.deviceSpec(one).isEmpty()&&grid.deviceSpec(two).isEmpty(),"extended distribution graph cleanup");
                 LogUtils.getLogger().info("IED_NATIVE_EXTENDED_LAB_PASS: game cabinet lifecycle and distribution terminal identities");
+                phase=46;return;
+            }
+            if(phase==46){
+                // Physical access modules must not become electrical devices.
+                var base=modularPos.offset(0,0,5);
+                for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                    for(String part:new String[]{"uhv_access_ladder","uhv_guarded_catwalk"}){
+                        var block=LabRegistry.PARTS.get(part).get();
+                        var state=block.defaultBlockState().setValue(IndustrialPartBlock.FACING,facing);
+                        require(level.isEmptyBlock(base)&&level.setBlock(base,state,3),"access placement "+part);
+                        require(level.getBlockState(base).is(net.minecraft.tags.BlockTags.CLIMBABLE)==part.equals("uhv_access_ladder"),"access climb tag "+part);
+                        require(!state.getCollisionShape(level,base).isEmpty(),"access collision "+part);
+                        require(grid.deviceAt(base.asLong()).isEmpty(),"access created electrical device");
+                        var bounds=state.getCollisionShape(level,base).bounds();
+                        require(bounds.minY==0&&bounds.maxY==1,"access full height "+part);
+                        require(level.removeBlock(base,false),"access cleanup "+part);
+                    }
+                }
+                LogUtils.getLogger().info("IED_NATIVE_SERVICE_ACCESS_PASS: ladder tag, guarded catwalk, four orientations, collisions and no electrical devices");
                 phase=47;return;
             }
             if(phase==47){

@@ -1278,5 +1278,11 @@
   "ied.ui.quality_count": "Janelas aceitas",
   "ied.ui.quality_empty": "Nenhuma janela de medição aceita",
   "ied.ui.quality_span": "Últimas 16 mín. / máx.",
-  "ied.ui.stale_trace": "Sem resposta recente do servidor"
+  "ied.ui.stale_trace": "Sem resposta recente do servidor",
+  "block.industrialelectrodynamics.uhv_access_ladder": "Escada de acesso industrial",
+  "item.industrialelectrodynamics.uhv_access_ladder": "Escada de acesso industrial",
+  "ied.catalog.uhv_access_ladder.description": "Segmento metálico escalável para estruturas monumentais do Minecraft. Sem função elétrica.",
+  "block.industrialelectrodynamics.uhv_guarded_catwalk": "Passarela industrial com guarda-corpo",
+  "item.industrialelectrodynamics.uhv_guarded_catwalk": "Passarela industrial com guarda-corpo",
+  "ied.catalog.uhv_guarded_catwalk.description": "Segmento transitável com guarda-corpos laterais; alinhe as peças para criar rotas de acesso. Sem função elétrica."
 }

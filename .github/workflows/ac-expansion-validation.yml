@@ -67,6 +67,7 @@ jobs:
           grep -F 'IED_NATIVE_MONUMENTAL_LAYOUT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SUPERVISOR_CHUNK_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_SERVICE_ACCESS_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log
       - name: Restart the same native-only world and verify the durable graph

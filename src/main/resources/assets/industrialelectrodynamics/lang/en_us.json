@@ -1341,5 +1341,11 @@
   "ied.ui.quality_count": "Accepted windows",
   "ied.ui.quality_empty": "No accepted measurement windows",
   "ied.ui.quality_span": "Last 16 min / max",
-  "ied.ui.stale_trace": "No recent server response"
+  "ied.ui.stale_trace": "No recent server response",
+  "block.industrialelectrodynamics.uhv_access_ladder": "Industrial access ladder",
+  "item.industrialelectrodynamics.uhv_access_ladder": "Industrial access ladder",
+  "ied.catalog.uhv_access_ladder.description": "Climbable metal access segment for monumental Minecraft structures. No electrical function.",
+  "block.industrialelectrodynamics.uhv_guarded_catwalk": "Guarded industrial catwalk",
+  "item.industrialelectrodynamics.uhv_guarded_catwalk": "Guarded industrial catwalk",
+  "ied.catalog.uhv_guarded_catwalk.description": "Walkable service segment with side rails; orient segments to form continuous access routes. No electrical function."
 }

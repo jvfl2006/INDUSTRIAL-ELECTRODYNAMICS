@@ -40,7 +40,7 @@ for id_ in fixed:
     else:
         for i in range(4):
             check_model(json.loads((a/f"models/block/synchronizer/{i}.json").read_text()),id_)
-uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder"}
+uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk"}
 for id_ in uhv_ids:
     assert catalog.count('"'+id_+'"')==1,id_
     for locale in ("en_us","pt_br"):
@@ -89,12 +89,25 @@ def check_expansion_resources(read, packaged=False):
                 assert isinstance(strings.get(key), str) and strings[key].strip(), (locale, key)
     print(f"Expansion orientation, model and language contracts: {len(checked_models)} models.")
 check_expansion_resources(lambda path: (a/path).read_bytes())
-print("41 AC item definitions, 24 cabinet layouts and 14 experimental expansion asset contracts checked.")
+# Compare authored access model boxes with the collision geometry and ensure
+# only the ladder participates in vanilla climbing.
+access_source=(java/"ServiceAccessBlock.java").read_text()
+for access_id in ("uhv_access_ladder","uhv_guarded_catwalk"):
+    match=re.search(r'case "'+access_id+r'" -> new double\[\]\[\]\{(.*?)\};',access_source)
+    assert match, access_id
+    boxes=[[float(v) for v in entry.split(",")] for entry in re.findall(r"\{([^{}]+)\}",match.group(1))]
+    model=json.loads((a/f"models/block/{access_id}.json").read_text())
+    assert boxes==[box["from"]+box["to"] for box in model["elements"]],access_id
+climbable="data/minecraft/tags/blocks/climbable.json"
+tag=json.loads((root/"src/main/resources"/climbable).read_text())
+assert tag.get("replace") is False and tag["values"]==[ns+":uhv_access_ladder"]
+print("41 AC item definitions, 24 cabinet layouts and 16 experimental expansion asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())
         prefix=f"assets/{ns}/"
         check_expansion_resources(lambda path: z.read(prefix+path), packaged=True)
+        assert json.loads(z.read(climbable))==tag
         for id_ in uhv_ids:
             for folder in ("recipes", "loot_tables/blocks"):
                 json.loads(z.read(f"data/{ns}/{folder}/{id_}.json"))
