@@ -151,23 +151,34 @@ public final class NativeCableClientSmoke {
                     return;
                 }
                 var center=mc.player.blockPosition();
-                int ladders=0,catwalks=0;
+                int ladders=0,catwalks=0,recorders=0;
+                net.minecraft.core.BlockPos eventPos=null;
                 for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,1),center.offset(5,4,7))){
                     var state=mc.level.getBlockState(p);
                     boolean ladder=state.is(LabRegistry.PARTS.get("uhv_access_ladder").get());
                     boolean catwalk=state.is(LabRegistry.PARTS.get("uhv_guarded_catwalk").get());
-                    if(!ladder&&!catwalk)continue;
-                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"missing service access baked model");
-                    if(ladder)ladders++;else catwalks++;
+                    boolean recorder=state.is(LabRegistry.PARTS.get("station_event_logger").get());
+                    if(!ladder&&!catwalk&&!recorder)continue;
+                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"missing service or event recorder baked model");
+                    if(ladder)ladders++;else if(catwalk)catwalks++;else{recorders++;eventPos=p.immutable();}
                 }
-                if(ladders<3||catwalks<2)return;
+                if(ladders<3||catwalks<2||recorders<1)return;
                 Screenshot.grab(mc.gameDirectory,"ied-monumental-service-access.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED access screenshot: "+msg.getString()));
-                phase=12;return;
+                var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(eventPos),net.minecraft.core.Direction.NORTH,eventPos,false);
+                require(mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit).consumesAction(),"event recorder interaction not consumed");
+                settle=0;phase=12;return;
             }
             if(phase==12){
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-monumental-service-access.png");
-                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(!Files.isRegularFile(file)||Files.size(file)<1024||++settle<12)return;
                 LogUtils.getLogger().info("IED_SERVICE_ACCESS_CLIENT_PASS: placed ladders and guarded catwalks, baked models and screenshot");
+                Screenshot.grab(mc.gameDirectory,"ied-station-event-logger.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED event recorder screenshot: "+msg.getString()));
+                phase=13;return;
+            }
+            if(phase==13){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-station-event-logger.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_STATION_EVENT_CLIENT_PASS: placed recorder model and client interaction screenshot");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

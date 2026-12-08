@@ -103,6 +103,8 @@ jobs:
           grep -F 'IED_QUALITY_CLIENT_PASS:' cable-client.log
           grep -F 'IED_SERVICE_ACCESS_CLIENT_PASS:' cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-service-access.png"
+          grep -F 'IED_STATION_EVENT_CLIENT_PASS:' cable-client.log
+          test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-station-event-logger.png"
           for tab in $(seq 0 2); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-quality-recorder-tab-$tab.png"
           done

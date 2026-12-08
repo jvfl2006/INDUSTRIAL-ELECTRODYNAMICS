@@ -63,6 +63,8 @@ public final class NativeCableRenderFixture {
                 }
                 for(int z=9;z<=10;z++)
                     require(level.setBlock(a.offset(3,-1,z),catwalk.defaultBlockState(),3),"graphical catwalk");
+                var logger=LabRegistry.PARTS.get("station_event_logger").get();
+                require(level.setBlock(a.offset(2,-1,9),logger.defaultBlockState(),3),"graphical station event recorder");
                 phase=1;return;
             }
             if(phase==1){
