@@ -332,7 +332,11 @@ public final class NativeAuthorityRuntime {
             var panel=grid.livePanel(id);
             panel.putBoolean("numericalSuspended",grid.suspended(id));
             if("supervisor".equals(view.nativeDeviceType()))panel.putBoolean("monumentalConsole",view.getBlockState().is(LabRegistry.UHV_SUPERVISOR.get()));
-            if("supervisor".equals(view.nativeDeviceType())){var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());panel.put("choices",NativeSupervisorStructure.choices(choices));if(!panel.getBoolean("formed")&&choices.size()>1&&!panel.contains("selected",4))panel.putString("diagnosis","Multiple cores found; select one");}
+            if("supervisor".equals(view.nativeDeviceType())){
+                var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());
+                panel.put("choices",NativeSupervisorStructure.choices(choices));
+                panel.putString("diagnosisKey",NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id)));
+            }
             return panel;
         });
     }

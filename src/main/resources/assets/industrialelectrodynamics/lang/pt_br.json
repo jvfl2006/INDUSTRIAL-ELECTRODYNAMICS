@@ -1126,5 +1126,12 @@
   "block.industrialelectrodynamics.uhv_thermal_service": "Módulo de Serviço Térmico Monumental",
   "ied.catalog.uhv_thermal_service.description": "Melhoria de jogo para o balanço térmico virtual do supervisor. Instale na lateral do console. Não aumenta a classe de tensão ou potência.",
   "ied.part.uhv_thermal_service": "Melhoria de jogo para o balanço térmico virtual do supervisor. Instale na lateral do console. Não aumenta a classe de tensão ou potência.",
-  "ied.tx.thermal_services": "Serviços virtuais ativos"
+  "ied.tx.thermal_services": "Serviços virtuais ativos",
+  "ied.tx.diagnosis.formed": "Estrutura verificada",
+  "ied.tx.diagnosis.solver_suspended": "Solver suspenso neste circuito",
+  "ied.tx.diagnosis.no_candidate": "Nenhuma estrutura carregada validada",
+  "ied.tx.diagnosis.choose_candidate": "Várias estruturas: selecione uma",
+  "ied.tx.diagnosis.selection_missing": "Estrutura selecionada indisponível",
+  "ied.tx.diagnosis.capacity_mismatch": "Configuração não cabe no enrolamento montado",
+  "ied.tx.diagnosis.awaiting_formation": "Candidato válido: aguardando formação"
 }

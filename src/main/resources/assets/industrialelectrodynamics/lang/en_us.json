@@ -1189,5 +1189,12 @@
   "block.industrialelectrodynamics.uhv_thermal_service": "Monumental Thermal Service Module",
   "ied.catalog.uhv_thermal_service.description": "Game upgrade for the supervisor's virtual heat ledger. Attach to a side of the console. No increase in voltage or power rating.",
   "ied.part.uhv_thermal_service": "Game upgrade for the supervisor's virtual heat ledger. Attach to a side of the console. No increase in voltage or power rating.",
-  "ied.tx.thermal_services": "Active game services"
+  "ied.tx.thermal_services": "Active game services",
+  "ied.tx.diagnosis.formed": "Verified structure",
+  "ied.tx.diagnosis.solver_suspended": "Solver suspended for this circuit",
+  "ied.tx.diagnosis.no_candidate": "No validated loaded structure found",
+  "ied.tx.diagnosis.choose_candidate": "Several structures found: select one",
+  "ied.tx.diagnosis.selection_missing": "Selected structure is unavailable",
+  "ied.tx.diagnosis.capacity_mismatch": "Current settings do not fit the assembled winding",
+  "ied.tx.diagnosis.awaiting_formation": "Valid candidate: waiting for formation"
 }

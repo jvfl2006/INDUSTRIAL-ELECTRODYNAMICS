@@ -80,6 +80,9 @@ final class SupervisorScreen extends Screen {
     }
     private EditBox edit(int a,int b,int w,String n){var e=new EditBox(font,x+a,y+b,w,18,Component.empty());e.setMaxLength(12);e.setValue(n);e.setTextColor(GREEN);return addRenderableWidget(e);}
     private ListTag coils(){return data.getList("coils",10);}
+    private String diagnosis(){
+        return data.contains("diagnosisKey",8)?tr("diagnosis."+data.getString("diagnosisKey")).getString():data.getString("diagnosis");
+    }
     private boolean editable(){return data.getBoolean("editable")&&!data.getBoolean("wired")&&data.getDouble("energy")<=1e-4;}
     private void refresh(){
         boolean ok=editable();if(apply!=null){p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
@@ -172,6 +175,7 @@ final class SupervisorScreen extends Screen {
             draw(g,tr("default_ratio").getString()+" "+fmt((double)ns/np)+" | "+EngineeringDisplay.quantity(val(v,24)*ns/np,"V"),12,169,INK);
             draw(g,"Nearby: "+data.getList("choices",10).size()+" | "+(data.contains("selected")?"Pinned":"Auto")+" | "+data.getInt("segments")+" cells",12,181,DIM);
             if(!error.isEmpty())draw(g,error,12,190,WARN);else if(data.getBoolean("wired"))draw(g,"Disconnect wires to edit turns",12,190,WARN);else if(data.getDouble("energy")>1e-4)draw(g,"Discharge before editing",12,190,WARN);
+            else if(!data.getBoolean("formed")||data.getBoolean("numericalSuspended"))draw(g,font.plainSubstrByWidth(diagnosis(),292),12,190,WARN);
         }else if(tab==1||tab==6){
             var list=coils();
             for(int j=0;j<2;j++){
@@ -195,7 +199,7 @@ final class SupervisorScreen extends Screen {
             draw(g,"Core saturation: "+(data.getBoolean("saturated")?"detected":"not indicated"),12,189,data.getBoolean("saturated")?WARN:DIM);
             draw(g,"Page "+(page+1)+"/"+Math.max(1,(list.size()+1)/2),78,204,DIM);
         }else if(tab==2){
-            int yy=wrap(g,data.getString("diagnosis"),12,56,292,data.getBoolean("formed")?GREEN:WARN);
+            int yy=wrap(g,diagnosis(),12,56,292,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:WARN);
             yy=wrap(g,"Core cells: "+data.getInt("segments")+" | Nearby cores: "+data.getList("choices",10).size(),12,yy+6,292,INK);
             yy=wrap(g,"Max turns P / S: "+capacity(false)+" / "+capacity(true),12,yy+5,292,INK);
             yy=wrap(g,"Wires attached: "+(data.getBoolean("wired")?"yes":"no")+" | Saturation: "+(data.getBoolean("saturated")?"detected":"not indicated"),12,yy+5,292,DIM);

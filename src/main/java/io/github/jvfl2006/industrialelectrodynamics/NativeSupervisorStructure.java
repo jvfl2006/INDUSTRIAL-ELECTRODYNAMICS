@@ -120,5 +120,15 @@ final class NativeSupervisorStructure {
    if(!(s.getBlock() instanceof NativeLinkedCoilBlock)||!(NativeLoadedWorld.entity(l,pos) instanceof NativeLinkedCoilEntity view)||!view.nativeDeviceToken().equals(m.getUUID("id"))||!s.getValue(CoilGeometry.AXIS_DIRECTION).getName().equals(m.getString("axis"))||s.getValue(CoilGeometry.PORT_ROTATION)!=m.getInt("spin")||s.getValue(CoilGeometry.START)!=m.getBoolean("start")||s.getValue(CoilGeometry.END)!=m.getBoolean("end"))return false;
   }return true;
  }
+ static String diagnosis(List<Candidate> choices,CompoundTag n,boolean suspended){
+  if(suspended)return "solver_suspended";
+  if(n.getBoolean("formed"))return "formed";
+  if(choices.isEmpty())return "no_candidate";
+  if(choices.size()>1&&!n.contains("selected",4))return "choose_candidate";
+  var candidate=choose(choices,n);
+  if(candidate==null)return "selection_missing";
+  if(!fits(candidate,n))return "capacity_mismatch";
+  return "awaiting_formation";
+ }
  static ListTag choices(List<Candidate> cs){var list=new ListTag();for(var c:cs){var t=new CompoundTag();t.putLong("root",c.root());t.putString("pos",BlockPos.of(c.root()).toShortString());t.putInt("distance",c.distance());list.add(t);}return list;}
 }

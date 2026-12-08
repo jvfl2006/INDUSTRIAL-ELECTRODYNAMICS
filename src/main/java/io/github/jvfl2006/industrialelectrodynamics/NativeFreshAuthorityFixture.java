@@ -212,8 +212,13 @@ public final class NativeFreshAuthorityFixture {
                 var previous=grid.deviceState(id).getCompound("IEDSupervisor");
                 var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,id,pos),previous);
                 require(candidate!=null,"supervisor repair candidate");
+                require(NativeSupervisorStructure.diagnosis(java.util.List.of(candidate),previous,false).equals("formed"),"formed diagnosis");
+                require(NativeSupervisorStructure.diagnosis(java.util.List.of(candidate),previous,true).equals("solver_suspended"),"suspended diagnosis");
                 NativeAuthorityRuntime.durable(level).updateSupervisorStructure(id,null);
                 require(!grid.livePanel(id).getBoolean("formed"),"supervisor retirement failed");
+                var pending=grid.deviceState(id).getCompound("IEDSupervisor");
+                require(NativeSupervisorStructure.diagnosis(java.util.List.of(),pending,false).equals("no_candidate"),"missing candidate diagnosis");
+                require(NativeSupervisorStructure.diagnosis(java.util.List.of(candidate),pending,false).equals("awaiting_formation"),"pending formation diagnosis");
                 require(NativeSupervisorStructure.fits(candidate,grid.deviceState(id).getCompound("IEDSupervisor")),"repair settings invalid");
                 NativeAuthorityRuntime.durable(level).updateSupervisorStructure(id,candidate);
                 require(grid.livePanel(id).getList("coils",10).getCompound(1).getInt("turns")==250,"individual setting lost on repair");
