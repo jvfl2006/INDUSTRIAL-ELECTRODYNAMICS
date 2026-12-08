@@ -483,6 +483,8 @@ validated new electrical envelope. All six lots remain partial.
   packaging, full Forge world and same-world restart steps. This establishes
   actual Create startup and stop, native cable lifecycle in the full test and
   the branched assembly's new thermal accounting on that revision.
+- Latest full candidate recorded here: [820ac01 / 48147570410](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48147570410/artifacts/16207069698).
+  It is a development JAR and leaves the outstanding A–F acceptance open.
 - Manually reviewed the ten experimental supervisor tabs, the two unformed
   industrial diagnostic screens and the service access view captured by
   [48146500873](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48146500873).
@@ -501,7 +503,22 @@ validated new electrical envelope. All six lots remain partial.
 - The colossal world fixture rotates a mounted pack in place with no neighbor
   notification and requires invalidation on the following authority tick,
   followed by reformation with the same controller identity and corrected
-  support count. This check needs the new CI before acceptance.
+  support count. Isolated run 48148873343 passed this check and restart at
+  `ed18cf3`. Its full run 48148873379 and client run 48148873473 are pending.
+
+## Continuation — actual AC chain acceptance (2026-12-08)
+
+- The full Forge test now also requires a real Create-driven single-phase AC
+  collector, separate excitation supply, step-up transformer, physical native
+  cables, step-down transformer, industrial resistor and quality recorder.
+  It requires measured frequency and voltage changes, a closed armature
+  energy ledger, delivered load energy, recorded history, shaft stop and
+  graph cleanup. The motor uses Create's ordinary speed setting. The test
+  exercises the ordinary sandbox range. Higher game ranges, star/delta
+  chains and remaining converter families are separate acceptance cases.
+- Next action is to inspect the new full Forge run and its AC chain marker.
+  Diagnose any measured frequency, gate or accounting failure using the
+  complete world report before proceeding with converter family expansion.
 
 ### Manual check for the experimental branch geometry
 

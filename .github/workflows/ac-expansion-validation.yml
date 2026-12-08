@@ -81,6 +81,7 @@ jobs:
           grep -F 'IED_NATIVE_SERVICE_ACCESS_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_SHAFT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_GAME_CHAIN_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_CREATE_AC_CHAIN_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_STATION_EVENT_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log

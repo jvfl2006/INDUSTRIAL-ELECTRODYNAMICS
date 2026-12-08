@@ -40,6 +40,7 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
+    private static NativeCreateAcChainFixture createAcChain;
     private static BlockPos createBase;
     private static net.minecraft.world.level.ChunkPos createTickChunk;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
@@ -823,6 +824,13 @@ public final class NativeFreshAuthorityFixture {
             if(phase==155){
                 if(!createChain.step(level,owner))return;
                 createChain=null;
+                io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.configureSpeed(level,createBase.east(4),128);
+                createAcChain=new NativeCreateAcChainFixture(level,createBase,grid,owner.totalTicks());
+                phase=197;return;
+            }
+            if(phase==197){
+                if(!createAcChain.step(level,owner))return;
+                createAcChain=null;
                 var base=createBase;
                 require(level.removeBlock(base.east(4),false),"Create motor removal");
                 startTick=owner.totalTicks();phase=149;return;

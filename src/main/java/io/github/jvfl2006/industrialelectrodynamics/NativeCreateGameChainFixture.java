@@ -31,11 +31,11 @@ final class NativeCreateGameChainFixture {
         priorDevices=grid.status().devices();priorCables=grid.status().cables();
     }
     private static void require(boolean ok,String msg){if(!ok)throw new IllegalStateException("Create game chain: "+msg);}
-    private static void put(ServerLevel level,BlockPos p,BlockState s){
+    static void put(ServerLevel level,BlockPos p,BlockState s){
         require(NativeLoadedWorld.loaded(level,p)&&level.isEmptyBlock(p)&&level.setBlock(p,s,3),"placement "+p);
     }
-    private static UUID id(EmbeddedPermanentGrid g,BlockPos p){return g.deviceAt(p.asLong()).orElseThrow();}
-    private static void wire(ServerLevel l,BlockPos a,int ap,BlockPos b,int bp){
+    static UUID id(EmbeddedPermanentGrid g,BlockPos p){return g.deviceAt(p.asLong()).orElseThrow();}
+    static void wire(ServerLevel l,BlockPos a,int ap,BlockPos b,int bp){
         var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
         var first=NativeCablePlacement.select(l,new CableSavedState.Endpoint(a,ap));
         var second=NativeCablePlacement.select(l,new CableSavedState.Endpoint(b,bp));

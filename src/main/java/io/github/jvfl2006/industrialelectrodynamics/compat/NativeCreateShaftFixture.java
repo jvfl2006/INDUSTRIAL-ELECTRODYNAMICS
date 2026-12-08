@@ -2,6 +2,7 @@ package io.github.jvfl2006.industrialelectrodynamics.compat;
 
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,6 +23,11 @@ public final class NativeCreateShaftFixture {
         if(!(level.getBlockEntity(pos) instanceof KineticBlockEntity motor))return "missing kinetic block entity at "+pos;
         return "pos="+pos+" generated="+motor.getGeneratedSpeed()+" theoretical="+motor.getTheoreticalSpeed()
             +" observed="+motor.getSpeed()+" overstressed="+motor.isOverStressed()+" network="+motor.network;
+    }
+    public static void configureSpeed(ServerLevel level,BlockPos pos,int rpm){
+        if(!(level.getBlockEntity(pos) instanceof CreativeMotorBlockEntity motor))throw new IllegalStateException("Missing fixture motor");
+        motor.generatedSpeed.setValue(rpm);
+        if(motor.generatedSpeed.getValue()!=rpm)throw new IllegalStateException("Fixture motor rejected speed");
     }
     public static BlockState shaft(ServerLevel level,BlockPos pos){
         var block=block("shaft");
