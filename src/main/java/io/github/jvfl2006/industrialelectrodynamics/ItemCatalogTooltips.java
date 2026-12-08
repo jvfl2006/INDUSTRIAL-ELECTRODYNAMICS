@@ -56,6 +56,7 @@ public final class ItemCatalogTooltips {
             line(out,"grid",n(k.voltage),n(k.rating));line(out,"resistance",n(k.resistance));terminals(out,k.terminals);return;
         }
         for(var k:LabKind.values())if(k.id.equals(id)){
+            if(k==LabKind.EXPERIMENTAL_RECORDER)line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));
             if(k.resistive()){var r=k.resistor;line(out,"resistor",n(r.minOhms()),n(r.maxOhms()),n(r.watts()));line(out,"resistor_limits",n(r.volts()),n(r.amps()),n(r.failureC()));}
             if(k.constructedBattery()){
                 var box=k.cellBattery()?k.cellEnclosure():LeadAcidDesign.Case.byId(id);
@@ -91,6 +92,7 @@ public final class ItemCatalogTooltips {
             case "programmable_source"->{line(out,"source");line(out,"source_r");terminals(out,2);}
             case "lead_acid_charger"->{line(out,"charger_input",n(LeadChargerControl.MIN_INPUT_V),n(LeadChargerControl.MAX_INPUT_V),n(LeadChargerControl.MAX_INPUT_A));line(out,"charger_output",n(LeadChargerControl.MAX_OUTPUT_V),n(LeadChargerControl.MAX_OUTPUT_A));terminals(out,4);}
             case "cell_charger_bench","cell_charger_industrial"->{var r=id.endsWith("bench")?CellChargerModel.Rating.BENCH:CellChargerModel.Rating.INDUSTRIAL;line(out,"charger_input",n(r.inMin),n(r.inMax),n(r.inA));line(out,"charger_output",n(r.outV),n(r.outA));line(out,"power",n(r.watts));terminals(out,4);}
+            case "uhv_core_pack"->line(out,"core_pack_game");
             case "dm300"->{line(out,"dm300");line(out,"dm300_modes");}
             case "mechanical_governor"->line(out,"speed");
             case "mechanical_test_drive"->line(out,"drive");

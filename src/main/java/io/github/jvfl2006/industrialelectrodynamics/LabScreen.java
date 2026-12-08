@@ -98,7 +98,7 @@ public final class LabScreen extends Screen {
     @Override public void tick(){super.tick();if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
     private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
-    private String num(String key,String suffix){return data.getBoolean("measured")?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
+    private String num(String key,String suffix){return !data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
     private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);
@@ -109,8 +109,8 @@ public final class LabScreen extends Screen {
         g.fill(x+2,y+2,x+W-2,y+3,0xff81908d);
         for(int a:new int[]{3,W-6})for(int b:new int[]{3,H-6}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffb7b2a4);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff2a3338);}
         g.fill(x,y+23,x+W,y+24,ACCENT);
-        g.drawString(font,title,x+10,y+8,TEXT,false);
-        String state=data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("FAILED")||state.equals("OVERHEAT")||state.equals("GLOWING")||state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")?0xffff9275:0xffe4c77d;
+        String state=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("state");int stateColor=state.equals("ON")?ACCENT:state.equals("FAILED")||state.equals("OVERHEAT")||state.equals("GLOWING")||state.equals("TRIPPED")||state.equals("LOW_SAMPLE_RATE")||state.equals("OVERRANGE")||state.equals("SOLVER SUSPENDED")?0xffff9275:0xffe4c77d;
+        g.drawString(font,font.plainSubstrByWidth(title.getString(),Math.max(10,W-27-font.width(state))),x+10,y+8,TEXT,false);
         g.drawString(font,state,x+W-9-font.width(state),y+8,stateColor,false);
         if(source()){
             label(g,ac?"vrms_label":"vdc_label",12,57);label(g,"hz",111,57);label(g,"phase",210,57);
@@ -142,7 +142,9 @@ public final class LabScreen extends Screen {
             row(g,160,"PF  "+num("pf",""),String.format(Locale.ROOT,"E = %.4f J",data.getDouble("energy")));
             row(g,174,String.format(Locale.ROOT,"%s %.4f", "industrial_capacitor".equals(kind)?"Vc (V)":"IL (A)",data.getDouble("stored")),"");
         }else if(scope()){
-            label(g,"parallel",12,30);drawTrace(g);
+            if("experimental_voltage_recorder".equals(kind))g.drawString(font,Component.translatable("ied.ui.experimental_range"),x+12,y+30,MUTED,false);
+            else label(g,"parallel",12,30);
+            drawTrace(g);
             row(g,159,"V RMS  "+num("vrms","V"),"V DC  "+num("vdc","V"));
             row(g,173,"f  "+frequency(),String.format(Locale.ROOT,"dt %.4f ms",data.getDouble("dt")*1000));
         }else{
@@ -165,7 +167,13 @@ public final class LabScreen extends Screen {
         for(int i=0;i<=8;i++)g.fill(l+i*(w-1)/8,t,l+i*(w-1)/8+1,t+h,0xff23473d);
         for(int i=0;i<=4;i++)g.fill(l,t+i*(h-1)/4,l+w,t+i*(h-1)/4+1,0xff23473d);
         g.fill(l,t+h/2,l+w,t+h/2+1,0xff487468);
-        int[] q=data.getIntArray("trace");if(q.length<2)return;
+        int[] q=data.getIntArray("trace");
+        if(data.getBoolean("numericalSuspended")||!data.getBoolean("measured")||q.length<2){
+            String key=data.getBoolean("numericalSuspended")?"ied.ui.suspended_trace":"OVERRANGE".equals(data.getString("state"))?"ied.ui.overrange_trace":"ied.ui.pending_trace";
+            var message=Component.translatable(key);
+            g.drawCenteredString(font,message,l+w/2,t+h/2-4,MUTED);
+            return;
+        }
         double peak=1e-6;for(int bits:q){float v=Float.intBitsToFloat(bits);if(Float.isFinite(v))peak=Math.max(peak,Math.abs(v));}
         int px=l,py=t+h/2;
         for(int j=0;j<q.length;j++){
@@ -173,7 +181,7 @@ public final class LabScreen extends Screen {
             int nx=l+j*(w-2)/(q.length-1),ny=t+h/2-(int)(v/peak*(h/2-4));
             if(j>0)line(g,px,py,nx,ny,ACCENT);px=nx;py=ny;
         }
-        g.drawString(font,String.format(Locale.ROOT,"±%.2f V | %.2f ms",peak,(q.length-1)*data.getDouble("dt")*1000),l+5,t+4,TEXT,false);
+        g.drawString(font,"±"+EngineeringDisplay.quantity(peak,"V")+" | "+String.format(Locale.ROOT,"%.2f ms",(q.length-1)*data.getDouble("dt")*1000),l+5,t+4,TEXT,false);
     }
     private static void line(GuiGraphics g,int x0,int y0,int x1,int y1,int color){
         int dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy;

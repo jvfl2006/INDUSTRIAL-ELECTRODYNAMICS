@@ -1129,5 +1129,12 @@
   "item.industrialelectrodynamics.hvdc_station_230kv": "HVDC Station Controller 230 kV AC / 640 kV DC",
   "ied.catalog.hvdc_station_230kv.description": "Build the required valve hall, transformers, cooling, capacitors and bays; transfer power in either selected direction.",
   "item.industrialelectrodynamics.hvdc_station_500kv": "HVDC Station Controller 500 kV AC / 1000 kV DC",
-  "ied.catalog.hvdc_station_500kv.description": "Build the required valve hall, transformers, cooling, capacitors and bays; transfer power in either selected direction."
+  "ied.catalog.hvdc_station_500kv.description": "Build the required valve hall, transformers, cooling, capacitors and bays; transfer power in either selected direction.",
+  "ied.ui.experimental_range": "Experimental game range: 100 MV RMS",
+  "ied.ui.suspended_trace": "Solver suspended: no current waveform",
+  "ied.ui.overrange_trace": "Overrange: measurement unavailable",
+  "ied.ui.pending_trace": "Collecting a valid measurement window",
+  "ied.tx.thermal_model_note": "Cumulative copper loss only. Winding temperature and cooling are not modeled yet.",
+  "ied.catalog.experimental_recorder_range": "Game range: %s V RMS | Input: %s Ω",
+  "ied.catalog.core_pack_game": "Virtual reinforcement module; not an independent winding."
 }

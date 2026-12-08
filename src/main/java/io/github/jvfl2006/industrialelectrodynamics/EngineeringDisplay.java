@@ -8,7 +8,7 @@ final class EngineeringDisplay {
     static String quantity(double value,String unit){
         if(!Double.isFinite(value))return "-- "+unit;
         boolean scalable=unit.equals("V RMS")||unit.equals("A RMS")||unit.equals("W signed")||
-            unit.equals("W")||unit.equals("VA")||unit.equals("J")||unit.equals("V")||unit.equals("A");
+            unit.equals("W")||unit.equals("VA")||unit.equals("J")||unit.equals("V")||unit.equals("A")||unit.equals("H")||unit.equals("V·s");
         String prefix="";
         if(scalable){
             double abs=Math.abs(value);

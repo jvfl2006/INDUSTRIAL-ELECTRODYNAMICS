@@ -54,13 +54,23 @@ class EmbeddedInstrumentationTest {
     }
     @Test void experimentalRecorderReportsCalibratedRangeAndSuppressesOverrangeSamples(){
         var meter = new FixedMeterModel(LabKind.EXPERIMENTAL_RECORDER,new CompoundTag());
+        // The trace ring contains 512 samples, but the RMS window is one second.
         for(int i=0;i<512;i++)meter.sample(50_000_000,0.00005,.001,true);
+        assertEquals("PENDING",meter.panel().getString("state"));
+        assertFalse(meter.panel().contains("vrms"));
+        for(int i=512;i<1000;i++)meter.sample(50_000_000,0.00005,.001,true);
+        assertTrue(meter.panel().getBoolean("measured"));
         assertEquals(50_000_000,meter.panel().getDouble("vrms"),.1);
         assertTrue(meter.panel().getIntArray("trace").length>1);
-        for(int i=0;i<512;i++)meter.sample(101_000_000,0.000101,.001,true);
+        for(int i=0;i<1000;i++)meter.sample(101_000_000,0.000101,.001,true);
         assertEquals("OVERRANGE",meter.panel().getString("state"));
         assertFalse(meter.panel().contains("vrms"));
         assertFalse(meter.panel().contains("trace"));
+        meter.sample(0,0,.001,false);
+        assertEquals("PENDING",meter.panel().getString("state"));
+        for(int i=0;i<1000;i++)meter.sample(24,.000000000024,.001,true);
+        assertEquals("ON",meter.panel().getString("state"));
+        assertEquals(24,meter.panel().getDouble("vrms"),.0001);
     }
     @Test void fixedMeterSettingsAndReadingsAreNotConfusedWithCheckpoint(){
         for(var kind:List.of(LabKind.MULTIMETER,LabKind.EXPERIMENTAL_RECORDER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){

@@ -16,7 +16,7 @@ import java.util.Locale;
  * All engineering readings are server snapshots, never simulated in the UI. */
 final class SupervisorScreen extends Screen {
     private static final int W=316,H=228,INK=0xffe2d9c4,DIM=0xffa3b3b5,COPPER=0xffbf7844,BRONZE=0xffdbb663,GREEN=0xff9cdeb1,WARN=0xffe8b16d;
-    private static final int[] TAB_COLORS={0xffbf7844,0xff9cdeb1,0xffe8b16d,0xff88b9da,0xffbc9fff,0xffe3ac69,0xff9bd5de,0xfffc9690,0xff8fd6af};
+    private static final int[] TAB_COLORS={0xffbf7844,0xff9cdeb1,0xffe8b16d,0xff88b9da,0xffbc9fff,0xffe3ac69,0xff9bd5de,0xfffc9690,0xff8fd6af,0xffb9d0d9};
     private final BlockPos pos;
     private CompoundTag data;
     private int x,y,tab=9,ticks,page;
@@ -173,7 +173,8 @@ final class SupervisorScreen extends Screen {
                 yy=metric(g,"knee",data.contains("knee")?EngineeringDisplay.quantity(data.getDouble("knee"),"V·s"):"—",yy);
                 metric(g,"lanes",data.contains("minimumLanes")?Integer.toString(data.getInt("minimumLanes")):"—",yy);
             }else if(tab==5){
-                metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
+                yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
+                wrap(g,tr("thermal_model_note").getString(),16,yy+8,280,DIM);
             }else if(tab==7){
                 yy=metric(g,"solver",tr(data.getBoolean("numericalSuspended")?"suspended":"available").getString(),yy);
                 metric(g,"core_state",tr(data.getBoolean("saturated")?"saturated":"unsaturated").getString(),yy);
@@ -196,7 +197,7 @@ final class SupervisorScreen extends Screen {
         // Persistent tab accents preserve the familiar industrial palette.
         for(int j=(tab/3)*3;j<Math.min(10,(tab/3)*3+3);j++){
             int left=x+29+(j%3)*86;
-            g.fill(left,y+45,left+84,y+47,j==tab?TAB_COLORS[j%TAB_COLORS.length]:0xff465358);
+            g.fill(left,y+45,left+84,y+47,j==tab?TAB_COLORS[j]:0xff465358);
         }
     }
 }
