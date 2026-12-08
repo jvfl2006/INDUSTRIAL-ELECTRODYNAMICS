@@ -13,7 +13,7 @@ class CellPackNativeIntegrationTest {
     static EmbeddedPermanentGrid.Device d(long n,String type,CompoundTag state){return new EmbeddedPermanentGrid.Device(id(n),new BlockPos((int)n,64,0).asLong(),type,state);}
     static EmbeddedPermanentGrid.Cable cable(long n,long a,int at,long b,int bt,double r){return new EmbeddedPermanentGrid.Cable(id(n),t(a,at),t(b,bt),r);}
     static CompoundTag resistor(){var root=new CompoundTag();var c=new CompoundTag();c.putDouble("temperature",20);c.putDouble("dissipated",0);c.putDouble("damage",0);c.putDouble("resistance",100);root.put("IEDDevice",c);return root;}
-    static CompoundTag source(){var root=new CompoundTag();var c=new CompoundTag();c.putBoolean("Enabled",true);c.putBoolean("EarthReference",false);c.putDouble("DC",24);c.putDouble("Resistance",.25);c.putDouble("TripAmps",1000);root.put("IEDSource",c);return root;}
+    static CompoundTag source(){var root=new CompoundTag();var c=new CompoundTag();c.putBoolean("Enabled",true);c.putBoolean("EarthReference",false);c.putDouble("DC",24);c.putDouble("RMS",0);c.putDouble("Hz",0);c.putDouble("Phase",0);c.putDouble("Resistance",.25);c.putDouble("TripAmps",1000);root.put("IEDSource",c);return root;}
     @Test void allCellCaseIdentitiesAndRegistrationGeometryAgree(){
         int variants=0;
         for(var kind:LabKind.values())if(kind.cellBattery()){

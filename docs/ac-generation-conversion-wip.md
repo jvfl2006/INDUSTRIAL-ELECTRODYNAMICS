@@ -36,3 +36,6 @@ Unformed controllers now contain only high-resistance sensing paths: no phantom 
 
 ## Validation gate
 The requested equipment families are present in source. This branch is a candidate, not a released build. The AC expansion workflow checks source/assets, runs standalone solver tests and Forge tests, packages only after tests pass, checks packaged resource/class contracts, then starts a disposable native-only Forge server. No merge into the battery branch or release tag is authorized by this step. In-game client visual inspection and calibration against real industrial switch-level behavior remain distinct from CI. Earlier WIP notes describe intermediate states; the latest sections supersede them.
+
+## First CI regression results
+Run 47951032567 compiled Forge successfully and executed 434 tests, 431 passed. Three failures were in inherited battery/lightning tests. The charger fixture lacked the required RMS, Hz and phase fields; added explicit zero values without relaxing source validation. Lightning insertion now rebuilds the affected island's numerical matrix, waits for a converged zero-pulse warm-up before discharging, and explicitly stamps the earth-return diagonal. Removal rebuilds the affected matrix. Added a grounded normal-warmup regression. The existing native integration assertions are unchanged. Revalidation required.

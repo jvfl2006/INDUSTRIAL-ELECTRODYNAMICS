@@ -13,6 +13,13 @@ class LightningGamePulseTest {
         }
         assertTrue(work>0);assertEquals(p.energy(),work+heat+.5*p.capacitance()*v*v,1e-5);
     }
+    @Test void groundedPulseSurvivesNormalWarmupWithoutBypass(){
+        var n=new ElectricalNetwork(true);var a=new FloatingNode();n.addNode(a);n.addWire(new ElectricWire(100,a,null));n.calculate(128);
+        var p=LightningGamePulse.NEARBY;var pulse=new EmbeddedLightningPulseWire(a,null,p);n.addWire(pulse);n.setDirty();
+        n.calculate(128);assertFalse(pulse.fault());assertTrue(pulse.deliveredJ()>0);
+        assertEquals(p.energy(),pulse.deliveredJ()+pulse.dissipatedJ()+pulse.remainingJ(),1e-4);
+        pulse.remove();n.setDirty();n.calculate(128);assertEquals(0,a.getVoltage(),1e-5);n.cleanup();
+    }
     @Test void nativePortSuppliesPassiveCircuitAndStops(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNode(a);n.addNode(b);
         n.addWire(new ElectricWire(1,b,null));n.addWire(new ElectricWire(100,a,b));

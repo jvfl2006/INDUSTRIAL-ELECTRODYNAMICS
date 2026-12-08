@@ -49,7 +49,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final List<EmbeddedLightningPulseWire> lightning=new ArrayList<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
-        void clearLightning(){for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();}
+        void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
     private final Thread owner=Thread.currentThread();
@@ -623,7 +623,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var profile=direct?io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.DIRECT:
             io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.NEARBY;
         var w=new EmbeddedLightningPulseWire(island.nodes.get(a),b==null?null:island.nodes.get(b),profile);
-        island.network.addWire(w);island.lightning.add(w);island.sampled=false;return true;
+        island.network.addWire(w);island.network.setDirty();island.lightning.add(w);island.sampled=false;return true;
     }
     boolean effectConnected(Terminal a,Terminal b){
         check();return !faulted&&byDevice.containsKey(a.device())&&byDevice.get(a.device())==byDevice.get(b.device());
