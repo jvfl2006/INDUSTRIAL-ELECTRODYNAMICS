@@ -54,6 +54,7 @@ public final class CreativeCatalog {
             family("Twelve-pulse rectifiers", "mv_rectifier_12_3k3", "mv_rectifier_12_6k6", "mv_rectifier_12_13k8", "mv_rectifier_12_34k5"),
             family("Inverters", "inverter_single_phase", "inverter_three_phase", "mv_inverter_3k3", "mv_inverter_6k6", "mv_inverter_13k8", "mv_inverter_34k5"),
             family("Frequency conversion", "frequency_converter_single", "frequency_converter_three", "mv_frequency_3k3", "mv_frequency_6k6", "mv_frequency_13k8", "mv_frequency_34k5"),
+            family("Conversion operation", "conversion_operations_console"),
             family("HVDC stations", "hvdc_station_69kv", "hvdc_station_138kv", "hvdc_station_230kv", "hvdc_station_500kv"),
             family("HVDC AC and valve hall", "hvdc_ac_bay", "hvdc_converter_transformer", "hvdc_filter_module", "hvdc_valve_module", "hvdc_link_capacitor", "hvdc_cooling_skid", "hvdc_reactor_module", "hvdc_dc_bay")
         );
@@ -82,6 +83,7 @@ public final class CreativeCatalog {
             family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium")
         );
         case INFRASTRUCTURE -> List.of(
+            family("Station operation", "substation_operations_console"),
             family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar"),
             family("Three-phase line", "three_phase_line"),
             family("Bushings", "mv_bushing", "hv145_bushing", "hv_bushing", "ehv_bushing"),

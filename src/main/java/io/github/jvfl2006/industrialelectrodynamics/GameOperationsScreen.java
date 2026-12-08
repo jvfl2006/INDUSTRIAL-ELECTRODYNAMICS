@@ -1,0 +1,66 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+
+final class GameOperationsScreen extends Screen {
+    private static final int W=316,H=228,ROWS=6;
+    private final BlockPos pos;
+    private final int accent;
+    private CompoundTag data;
+    private int x,y,page,ticks;
+    private Button prev,next;
+    private GameOperationsScreen(BlockPos pos,CompoundTag data){
+        super(Component.translatable("block.industrialelectrodynamics."+data.getString("part")));
+        this.pos=pos;this.data=data;accent=data.getString("part").startsWith("conversion")?0xff9eaaff:0xff9ab8c8;
+    }
+    static void receive(LabNetwork.Panel p){
+        var mc=Minecraft.getInstance();
+        if(p.open())mc.setScreen(new GameOperationsScreen(p.pos(),p.data()));
+        else if(mc.screen instanceof GameOperationsScreen screen&&screen.pos.equals(p.pos())&&screen.data.getString("part").equals(p.data().getString("part"))){
+            screen.data=p.data();screen.refresh();
+        }
+    }
+    private static Component tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
+    private int pages(){return Math.max(1,(data.getList("entries",10).size()+ROWS-1)/ROWS);}
+    private void refresh(){
+        page=Math.min(page,pages()-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages();}
+    }
+    @Override protected void init(){
+        x=(width-W)/2;y=(height-H)/2;clearWidgets();
+        prev=addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;refresh();}).bounds(x+12,y+199,24,19).build());
+        next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refresh();}).bounds(x+42,y+199,24,19).build());
+        addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+232,y+199,72,19).build());refresh();
+    }
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void tick(){super.tick();if(++ticks%40==0)LabNetwork.request(pos,false,new CompoundTag());}
+    private void line(GuiGraphics g,String s,int a,int b,int max,int color){
+        g.drawString(font,font.plainSubstrByWidth(s,max),x+a,y+b,color,false);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff89959b);
+        g.fill(x,y,x+W,y+H,0xff263036);g.fill(x,y+23,x+W,y+25,accent);
+        line(g,title.getString(),12,9,292,0xffeee7d5);
+        line(g,tr("note",data.getInt("radius")).getString(),12,33,292,accent);
+        var entries=data.getList("entries",10);
+        line(g,tr("summary",data.getInt("count"),entries.size()).getString(),12,48,292,0xffa5b7bb);
+        if(!data.getBoolean("available"))line(g,tr("unavailable").getString(),12,75,292,0xffffac80);
+        else if(entries.isEmpty())line(g,tr("none").getString(),12,75,292,0xffa5b7bb);
+        for(int j=0;j<ROWS;j++){
+            int index=page*ROWS+j;if(index>=entries.size())break;
+            var e=entries.getCompound(index);int yy=63+j*21;
+            g.fill(x+10,y+yy,x+306,y+yy+20,j%2==0?0xff34434a:0xff2b393f);
+            line(g,Component.translatable("block.industrialelectrodynamics."+e.getString("device")).getString(),14,yy+2,200,0xffeee7d5);
+            line(g,e.getString("pos"),14,yy+11,200,0xff9badae);
+            String status=e.getString("status");int color=switch(status){case "fault","failed","suspended"->0xffffa28c;case "incomplete","pending"->0xffe4c77d;case "active","closed"->0xffa5e3b2;default->0xffb7c2c5;};
+            line(g,tr(status).getString(),220,yy+6,82,color);
+        }
+        line(g,tr("page",page+1,pages()).getString(),78,204,140,0xffd4dedb);
+        super.render(g,mx,my,pt);
+    }
+}

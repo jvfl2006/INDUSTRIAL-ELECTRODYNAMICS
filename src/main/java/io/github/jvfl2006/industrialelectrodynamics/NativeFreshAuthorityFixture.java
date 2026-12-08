@@ -213,6 +213,12 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(servicePos,false),"game thermal service removal");
                 grid.sampleSupervisorServices(id,SupervisorServiceBlock.count(level,pos).orElseThrow());
                 require(grid.livePanel(id).getInt("thermalServices")==0,"removed service still active");
+                var operation=LabRegistry.PARTS.get("substation_operations_console").get();
+                require(level.setBlock(servicePos,operation.defaultBlockState(),3),"operations console placement");
+                var checkpoint=grid.save();var overview=GameOperationsPanel.read(level,servicePos,"substation_operations_console");
+                require(overview.getBoolean("available")&&overview.getList("entries",10).stream().anyMatch(v->((net.minecraft.nbt.CompoundTag)v).getString("device").equals("uhv_supervisor")),"station dashboard missing supervisor");
+                require(checkpoint.equals(grid.save()),"read-only dashboard mutated native grid");
+                require(level.removeBlock(servicePos,false),"operations console cleanup");
                 var previous=grid.deviceState(id).getCompound("IEDSupervisor");
                 var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,id,pos),previous);
                 require(candidate!=null,"supervisor repair candidate");
