@@ -11,6 +11,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics;
  * member section are captured before publishing a circuit. */
 final class NativeSupervisorStructure {
  record Candidate(long root,int distance,CompoundTag layout,PersistentGridFootprint footprint){}
+ record ScanResult(List<Candidate> choices,ListTag issues){}
  private NativeSupervisorStructure(){}
  private static BlockState state(ServerLevel l,BlockPos p){return NativeLoadedWorld.state(l,p);}
  /** Cache scoped strictly to a synchronous discovery call. Never retain
@@ -22,6 +23,15 @@ final class NativeSupervisorStructure {
   final List<PersistentGridFootprint> claimedStructures;
   final Map<Long,List<BlockPos>> adjacent=new HashMap<>();
   final Set<UUID> claimed;
+  final ListTag issues=new ListTag();
+  Candidate reject(BlockPos pos,String reason){
+   if(issues.size()<16){var tag=new CompoundTag();tag.putString("reason",reason);tag.putString("pos",pos.toShortString());issues.add(tag);}
+   return null;
+  }
+  Candidate requirements(BlockPos pos,SupervisorAssemblyClass family,int cells,int primary,int secondary,int packs){
+   if(issues.size()<16){var tag=new CompoundTag();tag.putString("reason","requirements");tag.putString("pos",pos.toShortString());tag.putInt("cells",cells);tag.putInt("groups",primary+secondary);tag.putInt("primary",primary);tag.putInt("secondary",secondary);tag.putInt("packs",packs);tag.putInt("needCells",family.cells);tag.putInt("needGroups",family.groups);tag.putInt("needPacks",family.packs);issues.add(tag);}
+   return null;
+  }
   Scan(ServerLevel level,EmbeddedPermanentGrid grid,UUID owner){
    this.level=level;claimed=NativeWindingTopology.claimsExcept(grid,owner);
    claimedStructures=grid.deviceSpecs().stream().filter(d->d.type().equals("supervisor")&&!d.id().equals(owner)&&d.state().getCompound("IEDSupervisor").getBoolean("formed")&&d.state().contains("IEDFootprint",9)).map(d->PersistentGridFootprint.read(d.state())).toList();
@@ -45,14 +55,14 @@ final class NativeSupervisorStructure {
  private static Candidate trace(Scan scan,EmbeddedPermanentGrid grid,BlockPos master,BlockPos seed,Set<BlockPos> seen){
   var l=scan.level;
   var cells=new HashSet<BlockPos>();var todo=new ArrayDeque<BlockPos>();cells.add(seed);seen.add(seed);todo.add(seed);
-  while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:scan.neighbors(p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>CoreMagnetics.MAX_SEGMENTS)return null;}
-  if(cells.size()<8)return null;
+  while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:scan.neighbors(p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>CoreMagnetics.MAX_SEGMENTS)return scan.reject(seed,"scan_limit");}
+  if(cells.size()<8)return scan.reject(seed,"short_loop");
   var root=cells.stream().min(Comparator.comparingLong(BlockPos::asLong)).orElseThrow();
   for(var p:cells){
-   var s=scan.state(p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return null;
-   for(var dir:Direction.values())if(scan.state(p.relative(dir))==null)return null;
-   if(scan.neighbors(p).size()!=2)return null;
-   if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(!scan.magnetic(p.relative(axis))||!scan.magnetic(p.relative(axis.getOpposite())))return null;}
+   var s=scan.state(p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return scan.reject(p,"incompatible_part");
+   for(var dir:Direction.values())if(scan.state(p.relative(dir))==null)return scan.reject(p,"unloaded");
+   if(scan.neighbors(p).size()!=2)return scan.reject(p,"open_or_branch");
+   if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(!scan.magnetic(p.relative(axis))||!scan.magnetic(p.relative(axis.getOpposite())))return scan.reject(p,"winding_axis");}
   }
   var path=new ArrayList<BlockPos>();BlockPos prev=null,cur=root;
   do{path.add(cur);var n=scan.neighbors(cur);var next=n.get(0).equals(prev)?n.get(1):n.get(0);prev=cur;cur=next;if(path.size()>cells.size())return null;}while(!cur.equals(root));
@@ -68,10 +78,11 @@ final class NativeSupervisorStructure {
    var members=new ListTag();
    for(int j=0;j<positions.size();j++){
     var pos=positions.get(j);var s=scan.state(pos);boolean start=j==0,end=j==positions.size()-1;
-    if(s.getValue(CoilGeometry.START)!=start||s.getValue(CoilGeometry.END)!=end)return null;
+    if(s.getValue(CoilGeometry.START)!=start||s.getValue(CoilGeometry.END)!=end)return scan.reject(pos,"winding_join");
     var id=grid.deviceAt(pos.asLong()).orElse(null);
-    if(id==null||!(NativeLoadedWorld.entity(l,pos) instanceof NativeLinkedCoilEntity view)||!view.nativeDeviceToken().equals(id)||scan.claimed.contains(id))return null;
-    for(var cable:grid.incidentCables(id)){if(hidden(cable.a(),id,start,end)||hidden(cable.b(),id,start,end))return null;}
+    if(id==null||!(NativeLoadedWorld.entity(l,pos) instanceof NativeLinkedCoilEntity view)||!view.nativeDeviceToken().equals(id))return scan.reject(pos,"winding_identity");
+    if(scan.claimed.contains(id))return scan.reject(pos,"claimed");
+    for(var cable:grid.incidentCables(id)){if(hidden(cable.a(),id,start,end)||hidden(cable.b(),id,start,end))return scan.reject(pos,"hidden_terminal");}
     var m=new CompoundTag();m.putUUID("id",id);m.putLong("pos",pos.asLong());m.putString("axis",axis.getName());m.putInt("spin",s.getValue(CoilGeometry.PORT_ROTATION));m.putBoolean("start",start);m.putBoolean("end",end);members.add(m);
    }
    int i=path.indexOf(first);var c=new CompoundTag();c.putLong("pos",first.asLong());c.putBoolean("secondary",coil.secondary);c.putInt("sections",positions.size());c.putInt("sign",direction(first,path.get((i+1)%path.size()))==axis?1:-1);c.put("members",members);groups.add(c);
@@ -84,6 +95,7 @@ final class NativeSupervisorStructure {
   var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=scan.state(master);if(masterState==null)return null;
   expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
+  var reinforcements=new ListTag();
   var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){
    var s=scan.state(q);if(s==null)return null;
    boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
@@ -91,8 +103,10 @@ final class NativeSupervisorStructure {
    // An adjacent reinforcement belongs only to the loop it actually faces.
    // Other packs are observed but not claimed as structure members.
    int mounts=0;for(var dir:Direction.values())if(cells.contains(q.relative(dir)))mounts|=1<<dir.ordinal();
-   if(pack&&(mounts&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))!=0)
+   if(pack&&(mounts&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))!=0){
     expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));
+    var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);reinforcements.add(cell);
+   }
    else expected.add(PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts));
   }
   // Each pack belongs to the segment its mounting face points toward.
@@ -108,23 +122,24 @@ final class NativeSupervisorStructure {
    reluctanceLength+=1.0/lanes;
    smallestSection=Math.min(smallestSection,lanes);
   }
-  if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return null;
+  if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return scan.requirements(root,family,path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount);
   var layout=new CompoundTag();
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
-  layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);
+  layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);layout.put("reinforcements",reinforcements);
   var footprint=new PersistentGridFootprint(expected);
-  if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return null;
+  if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return scan.reject(root,"claimed");
   return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,footprint);
  }
  private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}
- static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){
+ static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){return scanDetailed(l,grid,owner,master).choices();}
+ static ScanResult scanDetailed(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){
   var scan=new Scan(l,grid,owner);
   var seeds=new ArrayList<BlockPos>();for(int x=-4;x<=4;x++)for(int y=-4;y<=4;y++)for(int z=-4;z<=4;z++){if(x*x+y*y+z*z>16)continue;var q=master.offset(x,y,z);if(scan.magnetic(q))seeds.add(q);}
   seeds.sort(Comparator.<BlockPos>comparingDouble(q->q.distSqr(master)).thenComparingLong(BlockPos::asLong));
   var seen=new HashSet<BlockPos>();var found=new ArrayList<Candidate>();
   for(var seed:seeds)if(!seen.contains(seed)){var c=trace(scan,grid,master,seed,seen);if(c!=null)found.add(c);}
-  return List.copyOf(found);
+  return new ScanResult(List.copyOf(found),scan.issues.copy());
  }
  static Candidate choose(List<Candidate> choices,CompoundTag n){
   if(n.contains("selected",4)){long selected=n.getLong("selected");return choices.stream().filter(c->c.root()==selected).findFirst().orElse(null);}

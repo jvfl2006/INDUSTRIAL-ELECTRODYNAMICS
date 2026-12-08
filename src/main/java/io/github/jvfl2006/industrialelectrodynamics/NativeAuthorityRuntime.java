@@ -338,8 +338,10 @@ public final class NativeAuthorityRuntime {
                 panel.putString("assemblyFamily",family.name());
             }
             if("supervisor".equals(view.nativeDeviceType())){
-                var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());
+                var discovery=NativeSupervisorStructure.scanDetailed(level,grid,id,view.getBlockPos());
+                var choices=discovery.choices();
                 panel.put("choices",NativeSupervisorStructure.choices(choices));
+                panel.put("assemblyIssues",discovery.issues());
                 String diagnosis=NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id));
                 if(diagnosis.equals("formed")){
                     var footprint=PersistentGridFootprint.read(grid.deviceState(id));

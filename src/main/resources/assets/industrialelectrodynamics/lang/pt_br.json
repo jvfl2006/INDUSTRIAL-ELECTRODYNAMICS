@@ -1333,5 +1333,18 @@
   "ied.tx.diagnosis.heavy_industrial_requirements": "Sem montagem elegível. Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
   "ied.tx.heavy_industrial_console_title": "PESADO EHV / CONTROLE",
   "ied.tx.diagnosis.formed_unloaded": "Montagem preservada; há seções em chunks descarregados",
-  "ied.tx.diagnosis.structure_changed": "Estrutura alterada; aguardando validação"
+  "ied.tx.diagnosis.structure_changed": "Estrutura alterada; aguardando validação",
+  "ied.tx.pack_short": "Reforços: %s",
+  "ied.tx.assembly_counts": "Células %s/%s | grupos %s/%s | reforços %s/%s",
+  "ied.tx.issue.requirements": "Componentes de montagem ausentes",
+  "ied.tx.issue.scan_limit": "Limite da varredura estrutural",
+  "ied.tx.issue.short_loop": "Núcleo muito curto",
+  "ied.tx.issue.incompatible_part": "Peça incompatível",
+  "ied.tx.issue.unloaded": "Chunk descarregado",
+  "ied.tx.issue.open_or_branch": "Núcleo aberto ou ramificado",
+  "ied.tx.issue.winding_axis": "Eixo da bobina incompatível",
+  "ied.tx.issue.winding_join": "Agrupamento de bobinas incompatível",
+  "ied.tx.issue.winding_identity": "Identidade da bobina indisponível",
+  "ied.tx.issue.claimed": "Já pertence a outro supervisor",
+  "ied.tx.issue.hidden_terminal": "Cabo em terminal oculto"
 }

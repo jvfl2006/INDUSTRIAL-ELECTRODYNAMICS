@@ -158,7 +158,8 @@ final class SupervisorScreen extends Screen {
         var path=data.getList("path",10);
         if(path.isEmpty()){draw(g,msg("no_path"),24,81,WARN);return;}
         int[] lo={0,0,0},hi={0,0,0};
-        for(int i=0;i<path.size();i++)for(int a=0;a<3;a++){int q=coord(path.getCompound(i),a);lo[a]=Math.min(lo[a],q);hi[a]=Math.max(hi[a],q);}
+        var reinforcements=data.getList("reinforcements",10);
+        for(var group:java.util.List.of(path,reinforcements))for(int i=0;i<group.size();i++)for(int a=0;a<3;a++){int q=coord(group.getCompound(i),a);lo[a]=Math.min(lo[a],q);hi[a]=Math.max(hi[a],q);}
         // Project onto the two widest coordinate axes; prefer vertical Y when possible.
         Integer[] axes={0,1,2};java.util.Arrays.sort(axes,(a,b)->Integer.compare(hi[b]-lo[b],hi[a]-lo[a]));
         int u=axes[0],w=axes[1];if(u==1){int a=u;u=w;w=a;}
@@ -166,6 +167,11 @@ final class SupervisorScreen extends Screen {
         double scale=Math.min(144.0/du,58.0/dw);
         int size=Math.max(1,(int)Math.floor(scale));
         int ox=158-(int)(du*scale/2),oy=88-(int)(dw*scale/2);
+        for(int i=0;i<reinforcements.size();i++){
+            var cell=reinforcements.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
+            g.fill(x+a,y+b,x+a+size,y+b+size,0xff428990);
+            if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xff9adadd);
+        }
         for(int i=0;i<path.size();i++){
             var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
             int type=cell.getInt("type"),color=type==1?COPPER:type==2?BRONZE:0xff607078;
@@ -180,6 +186,7 @@ final class SupervisorScreen extends Screen {
         draw(g,"P "+np+" T",19,60,COPPER);draw(g,"S "+ns+" T",19,74,BRONZE);
         fit(g,msg("cells_short",path.size()),241,60,59,DIM);fit(g,msg("coils_short",coils().size()),241,74,59,DIM);
         draw(g,msg("projection"),19,111,DIM);
+        if(!reinforcements.isEmpty())fit(g,msg("pack_short",reinforcements.size()),241,88,59,0xff9adadd);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
@@ -221,6 +228,15 @@ final class SupervisorScreen extends Screen {
         }else if(tab==2){
             int yy=wrap(g,diagnosis(),12,56,292,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:WARN);
             yy=wrap(g,msg("core_choices",data.getInt("segments"),data.getList("choices",10).size()),12,yy+6,292,INK);
+            if(!data.getBoolean("formed")){
+                var issues=data.getList("assemblyIssues",10);
+                if(!issues.isEmpty()){
+                    var issue=issues.getCompound(0);for(int i=0;i<issues.size();i++)if(issues.getCompound(i).getString("reason").equals("requirements")){issue=issues.getCompound(i);break;}
+                    String reason=issue.getString("reason");
+                    fit(g,msg("issue."+reason)+" @ "+issue.getString("pos"),12,yy+5,292,WARN);yy+=16;
+                    if(reason.equals("requirements")){fit(g,msg("assembly_counts",issue.getInt("cells"),issue.getInt("needCells"),issue.getInt("groups"),issue.getInt("needGroups"),issue.getInt("packs"),issue.getInt("needPacks")),12,yy+3,292,INK);yy+=14;}
+                }
+            }
             yy=wrap(g,msg("group_capacity",capacity(false),capacity(true)),12,yy+5,292,INK);
             yy=wrap(g,msg("wired_summary",msg(data.getBoolean("wired")?"yes":"no"),msg(data.getBoolean("saturated")?"saturated":"unsaturated")),12,yy+5,292,DIM);
             wrap(g,msg("virtual_model"),12,yy+8,292,DIM);

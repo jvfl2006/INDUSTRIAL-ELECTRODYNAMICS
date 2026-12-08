@@ -236,7 +236,7 @@ public final class NativeFreshAuthorityFixture {
                 require(level.getBlockEntity(pos) instanceof NativeSupervisorEntity,"supervisor legacy view");
                 require(level.getBlockEntity(pos.offset(1,0,0)) instanceof NativeLinkedCoilEntity,"coil legacy view");
                 require(grid.meshContactCount()==4,"supervisor internal contacts missing");
-                require(grid.livePanel(id).getInt("reinforcementCount")==2,"reinforcement footprint missing");
+                require(grid.livePanel(id).getInt("reinforcementCount")==2&&grid.livePanel(id).getList("reinforcements",10).size()==2,"reinforcement footprint or diagram missing");
                 var trim=pos.offset(2,1,1);var decor=LabRegistry.PARTS.get("uhv_tank_cladding").get();
                 require(level.setBlock(trim,decor.defaultBlockState(),3),"monumental cladding placement");
                 var footprint=PersistentGridFootprint.read(grid.deviceState(id));
@@ -488,6 +488,7 @@ public final class NativeFreshAuthorityFixture {
                 require(!grid.livePanel(id).getBoolean("formed"),"industrial accepted missing reinforcement");
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
                 require(panel.getString("diagnosisKey").equals(heavy?"heavy_industrial_requirements":"industrial_requirements"),"industrial diagnosis");
+                require(panel.getList("assemblyIssues",10).stream().anyMatch(v->{var i=(net.minecraft.nbt.CompoundTag)v;return i.getString("reason").equals("requirements")&&i.getInt("packs")==0&&i.getInt("needPacks")== (heavy?2:1);}),"missing reinforcement detail");
                 var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
                 require(level.setBlock(pos.offset(2,-2,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"industrial mounted pack");
                 if(heavy)require(level.setBlock(pos.offset(2,-1,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"heavy mounted pack");

@@ -1396,5 +1396,18 @@
   "ied.tx.diagnosis.heavy_industrial_requirements": "No eligible assembly. Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
   "ied.tx.heavy_industrial_console_title": "HEAVY EHV / CONTROL",
   "ied.tx.diagnosis.formed_unloaded": "Assembly retained; some sections are in unloaded chunks",
-  "ied.tx.diagnosis.structure_changed": "Structure changed; awaiting validation"
+  "ied.tx.diagnosis.structure_changed": "Structure changed; awaiting validation",
+  "ied.tx.pack_short": "Packs: %s",
+  "ied.tx.assembly_counts": "Cells %s/%s | groups %s/%s | packs %s/%s",
+  "ied.tx.issue.requirements": "Missing assembly parts",
+  "ied.tx.issue.scan_limit": "Structure scan limit",
+  "ied.tx.issue.short_loop": "Core too short",
+  "ied.tx.issue.incompatible_part": "Incompatible part",
+  "ied.tx.issue.unloaded": "Unloaded chunk",
+  "ied.tx.issue.open_or_branch": "Open or branched core",
+  "ied.tx.issue.winding_axis": "Winding axis mismatch",
+  "ied.tx.issue.winding_join": "Winding group mismatch",
+  "ied.tx.issue.winding_identity": "Winding identity unavailable",
+  "ied.tx.issue.claimed": "Already assigned to another supervisor",
+  "ied.tx.issue.hidden_terminal": "Cable on a hidden terminal"
 }
