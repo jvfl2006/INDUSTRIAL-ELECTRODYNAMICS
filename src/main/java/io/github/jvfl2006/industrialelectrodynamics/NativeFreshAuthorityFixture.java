@@ -31,6 +31,9 @@ public final class NativeFreshAuthorityFixture {
     private static BlockPos arcSource,rfSupply;
     private static long rfStarted;
     private static boolean rfObserved;
+    private static int workloadIndex;
+    private static final long[] authorityNanos=new long[20],validationNanos=new long[20],solverNanos=new long[20];
+    private static long workloadFirstTick;
     private static boolean contactObserved,arcObserved;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
@@ -274,6 +277,24 @@ public final class NativeFreshAuthorityFixture {
                 require(panel.getInt("segments")==300,"large loop segment count");
                 require(panel.getList("path",10).size()==300,"large loop UI path");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"large loop footprint");
+                workloadFirstTick=owner.totalTicks();phase=46;return;
+            }
+            if(phase==46){
+                // Measure the actual Forge authority while a 300-cell virtual
+                // assembly remains formed and idle. No wall-clock pass limit.
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(grid.livePanel(id).getBoolean("formed"),"monumental workload lost structure");
+                if(owner.totalTicks()<workloadFirstTick+10)return;
+                var timing=owner.runtimeTiming();var solver=grid.lastWorkload();
+                require(timing!=null&&solver!=null&&timing.tick()==owner.totalTicks(),"missing native timing");
+                authorityNanos[workloadIndex]=timing.totalNanos();
+                validationNanos[workloadIndex]=timing.validationNanos();
+                solverNanos[workloadIndex]=solver.nanos();
+                if(++workloadIndex<authorityNanos.length)return;
+                java.util.Arrays.sort(authorityNanos);java.util.Arrays.sort(validationNanos);java.util.Arrays.sort(solverNanos);
+                LogUtils.getLogger().info(String.format(java.util.Locale.ROOT,
+                    "IED_NATIVE_WORKLOAD_PASS: unpowered_cells=300 samples=20 devices=%d islands=%d last_substeps=%d authority_p95_ms=%.3f validation_p95_ms=%.3f solver_p95_ms=%.3f",
+                    grid.status().devices(),grid.status().islands(),solver.attemptedSubsteps(),authorityNanos[18]/1e6,validationNanos[18]/1e6,solverNanos[18]/1e6));
                 require(level.removeBlock(pos.offset(1,0,0),false),"large loop winding removal");
                 require(!grid.livePanel(id).getBoolean("formed"),"large loop failed to retire");
                 require(level.removeBlock(pos,false),"large supervisor cleanup");

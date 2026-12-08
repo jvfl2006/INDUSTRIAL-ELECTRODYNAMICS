@@ -62,6 +62,8 @@ jobs:
           grep -F 'IED_NO_PG_RUNTIME_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_FRESH_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_OPERATIONS_CONSOLE_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_ALARM_BEACON_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_WORKLOAD_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_MONUMENTAL_LAYOUT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log

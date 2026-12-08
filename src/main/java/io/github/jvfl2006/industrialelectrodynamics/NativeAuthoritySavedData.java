@@ -76,6 +76,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     boolean healthy(){return owns()&&!unreadable&&rejected==null&&failure.isEmpty()&&data!=null&&!data.quarantined();}
     UUID generation(){return generation;}
     String failure(){return failure;}
+    record RuntimeTiming(long tick,long validationNanos,long totalNanos){}
+    private RuntimeTiming runtimeTiming;
+    void recordRuntimeTiming(long tick,long validationNanos,long totalNanos){
+        runtimeTiming=new RuntimeTiming(tick,validationNanos,totalNanos);
+    }
+    RuntimeTiming runtimeTiming(){return runtimeTiming;}
     long totalTicks(){return totalTicks;}
     long restoredTicks(){return restoredTicks;}
     CompoundTag initial(){return initial==null?null:initial.copy();}

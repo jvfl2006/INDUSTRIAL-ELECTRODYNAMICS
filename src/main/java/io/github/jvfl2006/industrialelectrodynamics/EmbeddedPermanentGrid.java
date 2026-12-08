@@ -159,10 +159,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         check();var m=meters.get(id);
         return faulted||m==null?Optional.empty():Optional.ofNullable(m.reading);
     }
-    private void sampleMeters(Island island,long tick){
-        for(var e:meters.entrySet()){
-            if(!island.branches.containsKey(e.getKey()))continue;
-            var meter=e.getValue();var w=island.branches.get(e.getKey());
+    private record MeterBinding(CableMeter meter,ElectricWire wire){}
+    private void sampleMeters(Island island,List<MeterBinding> bindings,long tick){
+        for(var e:bindings){
+            var meter=e.meter();var w=e.wire();
             if(!island.network.isConverged()){meter.reset();continue;}
             double v=w.potentialDifference(),i=w.current(),dt=island.network.getDeltaTime();
             if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(v*v)||!Double.isFinite(i*i)||!Double.isFinite(v*i)||!Double.isFinite(dt)||dt<=0){
@@ -179,6 +179,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
     private int convergedIslandsLastTick,validIslandsLastTick;
+    // Session-local counters for diagnostics; never persisted or used to
+    // change the numerical model, limits, or simulation clock.
+    record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched){}
+    private TickWorkload lastWorkload;
+    TickWorkload lastWorkload(){check();return lastWorkload;}
     // Numerical suspension is distinct from world-integrity quarantine.
     // Device identities, not ephemeral island indices, survive graph rebuilds.
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
@@ -571,6 +576,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
         var transientI2t=new HashMap<UUID,Double>();
         var rollback=new LinkedHashMap<UUID,Device>();
+        long began=System.nanoTime(),attemptedSubsteps=0;int attemptedIslands=0;
+        // Group once per synchronous tick rather than searching every
+        // meter and watched terminal for every island and microstep.
+        var watchesByIsland=new IdentityHashMap<Island,List<Terminal>>();
+        for(var t:effectMonitors){
+            var island=byDevice.get(t.device());if(island!=null)watchesByIsland.computeIfAbsent(island,k->new ArrayList<>()).add(t);
+        }
+        var metersByIsland=new IdentityHashMap<Island,List<MeterBinding>>();
+        for(var e:meters.entrySet()){
+            var cable=cables.get(e.getKey());if(cable==null)continue;
+            var island=byDevice.get(cable.a().device());if(island==null)continue;
+            var wire=island.branches.get(e.getKey());
+            if(wire!=null)metersByIsland.computeIfAbsent(island,k->new ArrayList<>()).add(new MeterBinding(e.getValue(),wire));
+        }
         try{
             for(var i:islands){
                 i.sampled=false;
@@ -583,17 +602,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
                 i.effects.expire(solvedTicks);
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
-                var watched=effectMonitors.stream().filter(t->byDevice.get(t.device())==i).toList();
+                var watched=watchesByIsland.getOrDefault(i,List.of());
+                var meterBindings=metersByIsland.getOrDefault(i,List.of());
+                attemptedIslands++;
                 boolean storm=!i.lightning.isEmpty();
                 int steps=storm?Math.max(128,multiTicks):multiTicks;
                 for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
-                boolean sampledExtras=storm||!meters.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
+                boolean sampledExtras=storm||!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 {
                     i.network.prepare(steps);
                     if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
                     for(int sub=0;sub<steps;sub++){
-                        i.network.singleTick();
+                        attemptedSubsteps++;i.network.singleTick();
                         if(!i.network.lastSolveValid())break;
                         if(!sampledExtras)continue;
                         if(storm&&i.network.isConverged())for(var e:i.branches.entrySet())if(transientI2t.containsKey(e.getKey())){
@@ -601,7 +622,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                             if(Double.isFinite(energy))transientI2t.merge(e.getKey(),energy,Double::sum);
                         }
                         for(var instrument:i.instruments.values())instrument.sample(gameTick);
-                        sampleMeters(i,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
+                        sampleMeters(i,meterBindings,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
                     }
                 }
                 if(!i.network.lastSolveValid()){
@@ -628,8 +649,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var island:islands)island.clearLightning();
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
+            lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
         }catch(RuntimeException|LinkageError ex){
-            faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;
+            lastWorkload=null;faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;
         }
     }
     // World adapter must prove loaded target/path and renew/remove transient loads.

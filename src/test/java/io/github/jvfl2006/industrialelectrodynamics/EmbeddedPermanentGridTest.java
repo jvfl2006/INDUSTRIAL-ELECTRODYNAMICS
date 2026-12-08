@@ -286,6 +286,22 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void passiveMetersAndWatchedTerminalsRemainLocalAcrossIndependentIslands(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
+                cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+            g.monitorCable(id(11));g.monitorCable(id(13));
+            g.monitorEffectTerminals(List.of(term(1,0),term(2,0),term(3,0),term(4,0)));
+            for(int t=0;t<25;t++)g.tick(t,32);
+            assertTrue(g.meterReading(id(11)).isPresent());assertTrue(g.meterReading(id(13)).isPresent());
+            assertEquals(2,g.lastWorkload().attemptedIslands());assertEquals(64,g.lastWorkload().attemptedSubsteps());
+            assertEquals(2,g.lastWorkload().meters());assertEquals(4,g.lastWorkload().watched());
+            g.suspendIsland(id(1));g.tick(25,32);
+            assertTrue(g.meterReading(id(11)).isEmpty());assertTrue(g.meterReading(id(13)).isPresent());
+            assertEquals(1,g.lastWorkload().attemptedIslands());assertEquals(32,g.lastWorkload().attemptedSubsteps());
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertNull(restored.lastWorkload());}
+        }
+    }
     @Test void reportDefinedNativeSolverWorkload(){
         // Reproducible game-only workload. Timing is diagnostic, not a
         // wall-clock assertion or a claim about an entire Minecraft server.

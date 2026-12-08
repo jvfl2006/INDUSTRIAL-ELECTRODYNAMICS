@@ -578,8 +578,10 @@ public final class NativeAuthorityRuntime {
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(!data.healthy())return;
+        long began=System.nanoTime();
         try{
             verifyCommitted(level,data);compatibility.reconcileCables(level,data);
+            long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
             var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
             NativeWorldEffects.prepare(level,data.grid());
@@ -593,6 +595,7 @@ public final class NativeAuthorityRuntime {
             })){
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
+                data.recordRuntimeTiming(data.totalTicks(),validated-began,System.nanoTime()-began);
             }
         }
         catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native tick validation failed",ex);data.fail("world validation: "+ex.getMessage());}
