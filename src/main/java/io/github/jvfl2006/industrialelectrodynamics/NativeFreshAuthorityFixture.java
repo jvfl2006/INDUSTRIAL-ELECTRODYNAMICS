@@ -341,9 +341,9 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false)&&level.removeBlock(pos.east(),false),"extended distribution cleanup");
                 require(grid.deviceSpec(one).isEmpty()&&grid.deviceSpec(two).isEmpty(),"extended distribution graph cleanup");
                 LogUtils.getLogger().info("IED_NATIVE_EXTENDED_LAB_PASS: game cabinet lifecycle and distribution terminal identities");
-                phase=46;return;
+                phase=146;return;
             }
-            if(phase==46){
+            if(phase==146){
                 // Physical access modules must not become electrical devices.
                 var base=modularPos.offset(0,0,5);
                 for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
