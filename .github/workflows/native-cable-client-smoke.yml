@@ -92,6 +92,14 @@ jobs:
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
           grep -F 'IED_MONUMENTAL_CLIENT_PASS:' cable-client.log
           grep -F 'IED_OPERATIONS_CLIENT_PASS:' cable-client.log
+          for console in 0 1; do
+            grep -F "IED_OPERATIONS_FILTER_CLIENT_PASS: console=$console " cable-client.log
+          done
+          for name in substation conversion; do
+            for filter in 1 2; do
+              test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-$name-operations-filter-$filter.png"
+            done
+          done
           grep -F 'IED_QUALITY_CLIENT_PASS:' cable-client.log
           for tab in $(seq 0 2); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-quality-recorder-tab-$tab.png"
