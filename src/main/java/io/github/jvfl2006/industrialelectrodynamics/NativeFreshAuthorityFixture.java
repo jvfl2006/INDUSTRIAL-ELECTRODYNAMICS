@@ -40,6 +40,7 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
+    private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
@@ -670,6 +671,16 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==147){
                 var base=modularPos.offset(0,0,5);
+                // The fixture has no players. Explicitly keep the ordinary Create
+                // scene in entity-ticking chunks, rather than equating resident
+                // block access with a ticking kinetic network. Test tickets only.
+                for(int x=-8;x<=4;x++)for(int z=-2;z<=5;z++)createFixtureChunks.add(new net.minecraft.world.level.ChunkPos(base.offset(x,0,z)));
+                for(var chunk:createFixtureChunks)level.getChunkSource().addRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
+                startTick=owner.totalTicks();phase=190;return;
+            }
+            if(phase==190){
+                if(owner.totalTicks()<startTick+10)return;
+                var base=modularPos.offset(0,0,5);
                 for(int i=1;i<=4;i++)require(NativeLoadedWorld.loaded(level,base.east(i))&&level.isEmptyBlock(base.east(i)),"Create integration fixture occupied");
                 var shaft=MechanicalRegistry.SHAFT.get();
                 var port=MechanicalRegistry.CREATE_PORT.get();
@@ -677,6 +688,12 @@ public final class NativeFreshAuthorityFixture {
                 require(level.setBlock(base.east(),shaft.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"native shaft placement");
                 require(level.setBlock(base.east(2),port.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"Create adapter placement");
                 require(level.setBlock(base.east(3),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.shaft(level,base.east(3)),3),"Create shaft placement");
+                // Let the adapter and passive shaft initialize before placing the source.
+                startTick=owner.totalTicks();phase=191;return;
+            }
+            if(phase==191){
+                if(owner.totalTicks()<startTick+5)return;
+                var base=modularPos.offset(0,0,5);
                 require(level.setBlock(base.east(4),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.motor(level,base.east(4)),3),"Create motor placement");
                 startTick=owner.totalTicks();phase=148;return;
             }
@@ -686,7 +703,13 @@ public final class NativeFreshAuthorityFixture {
                 require(link!=null,"native shaft did not resolve real Create port");
                 var drive=link.drive();
                 if(Math.abs(drive.rpm())<.1){
-                    require(owner.totalTicks()<startTick+140,"Create motor did not propagate rotation");return;
+                    if(owner.totalTicks()>=startTick+140){
+                        var compat=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(3),net.minecraft.core.Direction.WEST);
+                        var motor=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(4),net.minecraft.core.Direction.WEST);
+                        var portSpeed=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(2),net.minecraft.core.Direction.EAST);
+                        throw new IllegalStateException("Create motor did not propagate rotation: motor="+motor+" shaft="+compat+" port="+portSpeed+" native="+drive.rpm());
+                    }
+                    return;
                 }
                 var observed=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(3),net.minecraft.core.Direction.WEST);
                 require(observed!=null&&Math.abs(drive.rpm()-observed)<.01,"actual Create shaft speed differs from adapter");
@@ -712,6 +735,8 @@ public final class NativeFreshAuthorityFixture {
                     require(owner.totalTicks()<startTick+140,"Create port retained ghost rotation");return;
                 }
                 for(int i=3;i>=1;i--)require(level.removeBlock(base.east(i),false),"Create integration cleanup");
+                for(var chunk:createFixtureChunks)level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
+                createFixtureChunks.clear();
                 LogUtils.getLogger().info("IED_NATIVE_CREATE_SHAFT_PASS: real Create motor, shaft, IED adapter and native shaft telemetry; source removal stopped rotation");
                 phase=47;return;
             }
