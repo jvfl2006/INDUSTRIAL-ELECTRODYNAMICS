@@ -101,7 +101,7 @@ final class NativeSupervisorStructure {
     var q=parent.relative(face);if(q.equals(master)||volume.contains(q))continue;
     var s=scan.state(q);if(s==null)return scan.reject(q,"unloaded");
     if(!s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||s.getValue(UhvCorePackBlock.FACING)!=face.getOpposite())continue;
-    if(volume.size()>=512)return scan.reject(q,"scan_limit");
+    if(volume.size()>=SupervisorVolumeMetadata.MAX_CELLS)return scan.reject(q,"scan_limit");
     volume.add(q);depths.put(q,depth+1);outer.addLast(q);
    }
   }

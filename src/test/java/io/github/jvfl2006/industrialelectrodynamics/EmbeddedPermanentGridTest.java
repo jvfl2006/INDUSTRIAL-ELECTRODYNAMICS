@@ -32,6 +32,11 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void unavailableAuthorityDoesNotDereferenceAbsentGrid(){
+        var access=new NativeAuthorityReadAccess(null);
+        var loc=new io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Location("test",0,64,0);
+        assertTrue(access.numericalDiagnostic(loc).isEmpty());
+    }
     @Test void invalidMicrostepAutomaticallyRollsBackOnlyItsOwnIsland() throws ReflectiveOperationException {
         auditFailedMicrostep(false);
         auditFailedMicrostep(true);

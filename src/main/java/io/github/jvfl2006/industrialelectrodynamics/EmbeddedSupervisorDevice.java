@@ -21,6 +21,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  EmbeddedSupervisorDevice(CompoundTag state){
   super(state);settings=saved.getCompound("IEDSupervisor");
   SupervisorSettings.validate(settings);
+  SupervisorVolumeMetadata.validate(settings);
   copperLossJ=settings.contains("copperLossJ")?number(settings,"copperLossJ"):0;
   if(copperLossJ<0)throw new IllegalArgumentException("invalid copper losses");
   thermal=new SupervisorHeatLedger(settings.getCompound("thermalLedger"));
