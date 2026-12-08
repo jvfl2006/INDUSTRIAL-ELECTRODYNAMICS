@@ -274,6 +274,41 @@ public final class NativeFreshAuthorityFixture {
                     level.removeBlock(pos.offset(x,y,0),false);
                 }
                 LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 106-cell unpowered world structure formation, UI path and cleanup");
+                phase=43;return;
+            }
+            if(phase==43){
+                // New functional game parts: verify native registration and
+                // cabinet occupancy before entering the remaining smoke tests.
+                var pos=modularPos.offset(0,0,5);
+                var block=LabRegistry.CONVERTERS.get(ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE).get();
+                var state=block.defaultBlockState().setValue(CabinetAssembly.LARGE,true);
+                require(level.setBlock(pos,state,3),"extended lab cabinet placement");
+                block.setPlacedBy(level,pos,state,null,new ItemStack(block));
+                phase=44;return;
+            }
+            if(phase==44){
+                var pos=modularPos.offset(0,0,5);
+                var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                require(panel.getBoolean("extendedLab")&&!panel.getBoolean("enabled")&&panel.getInt("phases")==1,"extended game cabinet identity");
+                require(CabinetAssembly.complete(level,pos,level.getBlockState(pos)),"extended game cabinet footprint");
+                require(level.removeBlock(pos,false),"extended game cabinet cleanup");
+                require(grid.deviceSpec(id).isEmpty(),"extended game cabinet graph cleanup");
+                var terminal=LabRegistry.GRID.get(GridKind.LAB_EXTENDED_TERMINAL).get();
+                var junction=LabRegistry.GRID.get(GridKind.LAB_EXTENDED_JUNCTION).get();
+                require(level.setBlock(pos,terminal.defaultBlockState(),3),"extended terminal placement");
+                require(level.setBlock(pos.east(),junction.defaultBlockState(),3),"extended junction placement");
+                phase=45;return;
+            }
+            if(phase==45){
+                var pos=modularPos.offset(0,0,5);
+                var one=grid.deviceAt(pos.asLong()).orElseThrow();var two=grid.deviceAt(pos.east().asLong()).orElseThrow();
+                require(grid.deviceSpec(one).orElseThrow().type().equals("grid:LAB_EXTENDED_TERMINAL"),"extended terminal identity");
+                require(grid.deviceSpec(two).orElseThrow().type().equals("grid:LAB_EXTENDED_JUNCTION"),"extended junction identity");
+                require(NativeCablePlacement.select(level,new CableSavedState.Endpoint(pos,1)).device().equals(one),"extended terminal port identity");
+                require(NativeCablePlacement.select(level,new CableSavedState.Endpoint(pos.east(),3)).device().equals(two),"extended junction port identity");
+                require(level.removeBlock(pos,false)&&level.removeBlock(pos.east(),false),"extended distribution cleanup");
+                require(grid.deviceSpec(one).isEmpty()&&grid.deviceSpec(two).isEmpty(),"extended distribution graph cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_EXTENDED_LAB_PASS: game cabinet lifecycle and distribution terminal identities");
                 phase=20;return;
             }
             if(phase==20){

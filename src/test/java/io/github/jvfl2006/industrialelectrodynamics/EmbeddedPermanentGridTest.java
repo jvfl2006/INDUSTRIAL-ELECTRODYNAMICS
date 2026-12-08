@@ -192,6 +192,27 @@ class EmbeddedPermanentGridTest {
             assertTrue(energy(g)>oldEnergy);
         }
     }
+    @Test void extendedLabDistributionUsesNativeGameGraphAndSurvivesReload(){
+        var src=source(1,0);var ss=src.state();ss.getCompound("IEDSource").putDouble("DC",24);
+        var cfg=new CompoundTag();for(String k:new String[]{"heat","stress","fuseHeat","loss","insulationWear"})cfg.putDouble(k,0);cfg.putDouble("limit",600);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),ss),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),"grid:LAB_EXTENDED_TERMINAL",state("IEDGrid",cfg.copy())),
+                new EmbeddedPermanentGrid.Device(id(3),new BlockPos(0,64,2).asLong(),"grid:LAB_EXTENDED_JUNCTION",state("IEDGrid",cfg.copy())),
+                resistor(4,3)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,2,1,3,0,.25),cable(13,3,3,4,0,.25),cable(14,4,1,1,1,.25)));
+            for(int tick=0;tick<25;tick++)g.tick(tick,32);
+            assertTrue(g.allIslandsConvergedLastTick());
+            assertTrue(g.voltage(term(4,0),term(4,1)).orElseThrow()>20);
+            assertFalse(g.livePanel(id(2)).getBoolean("failed"));
+            assertFalse(g.livePanel(id(3)).getBoolean("failed"));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(4,restored.status().devices());assertEquals(4,restored.status().cables());
+                for(int tick=0;tick<5;tick++)restored.tick(tick,32);
+                assertTrue(restored.voltage(term(4,0),term(4,1)).orElseThrow()>20);
+            }
+        }
+    }
     @Test void manyIndependentGameCircuitsRetainCheckpointsAndIsolation(){
         // Ordinary 24 V virtual circuits stress scheduling and persistence,
         // not high-voltage equipment design. No wall-clock TPS claim.

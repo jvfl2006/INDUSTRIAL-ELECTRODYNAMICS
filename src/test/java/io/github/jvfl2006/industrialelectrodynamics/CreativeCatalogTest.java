@@ -42,7 +42,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"));
         ids.addAll(List.of("mv_rectifier_12_3k3","mv_rectifier_12_6k6","mv_rectifier_12_13k8","mv_rectifier_12_34k5"));
         ids.addAll(List.of("lab_extended_rectifier_single","lab_extended_inverter_single","lab_extended_frequency_single","lab_extended_rectifier_three","lab_extended_inverter_three","lab_extended_frequency_three"));
-        ids.addAll(List.of("conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck"));
+        ids.addAll(List.of("lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(10,CreativeCatalog.Section.values().length);
     }

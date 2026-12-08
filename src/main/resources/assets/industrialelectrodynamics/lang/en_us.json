@@ -1266,5 +1266,11 @@
   "block.industrialelectrodynamics.lab_extended_frequency_three": "Extended Laboratory Three-phase Frequency Converter",
   "ied.catalog.lab_extended_frequency_three.description": "Virtual extended-range cabinet using the existing small laboratory energy budget. Not a physical equipment rating.",
   "ied.catalog.spec.extended_lab": "Extended virtual range; small laboratory energy budget.",
-  "ied.catalog.extended_lab": "Extended virtual range; small laboratory energy budget."
+  "ied.catalog.extended_lab": "Extended virtual range; small laboratory energy budget.",
+  "item.industrialelectrodynamics.lab_extended_terminal": "Extended Laboratory Terminal",
+  "block.industrialelectrodynamics.lab_extended_terminal": "Extended Laboratory Terminal",
+  "ied.catalog.lab_extended_terminal.description": "Enclosed native game distribution connector for the extended laboratory. Its virtual rating is not a physical equipment specification.",
+  "item.industrialelectrodynamics.lab_extended_junction": "Extended Laboratory Junction",
+  "block.industrialelectrodynamics.lab_extended_junction": "Extended Laboratory Junction",
+  "ied.catalog.lab_extended_junction.description": "Enclosed native game distribution connector for the extended laboratory. Its virtual rating is not a physical equipment specification."
 }

@@ -80,6 +80,7 @@ public final class CreativeCatalog {
             family("Copper conductors", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
             family("Aluminium conductors", "ied_aluminium_240"),
             family("Wire connection points", "ied_wire_terminal", "ied_wire_relay", "ied_terminal", "ied_junction"),
+            family("Extended laboratory distribution", "lab_extended_terminal", "lab_extended_junction"),
             family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium")
         );
         case INFRASTRUCTURE -> List.of(

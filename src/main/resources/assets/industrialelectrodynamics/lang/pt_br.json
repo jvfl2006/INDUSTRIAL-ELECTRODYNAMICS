@@ -1203,5 +1203,11 @@
   "block.industrialelectrodynamics.lab_extended_frequency_three": "Conversor de Frequência Trifásico de Laboratório Ampliado",
   "ied.catalog.lab_extended_frequency_three.description": "Gabinete virtual de faixa ampliada, com o orçamento energético de laboratório existente. Não é uma especificação de equipamento real.",
   "ied.catalog.spec.extended_lab": "Faixa virtual ampliada; orçamento de energia de laboratório.",
-  "ied.catalog.extended_lab": "Faixa virtual ampliada; orçamento de energia de laboratório."
+  "ied.catalog.extended_lab": "Faixa virtual ampliada; orçamento de energia de laboratório.",
+  "item.industrialelectrodynamics.lab_extended_terminal": "Terminal de Laboratório Ampliado",
+  "block.industrialelectrodynamics.lab_extended_terminal": "Terminal de Laboratório Ampliado",
+  "ied.catalog.lab_extended_terminal.description": "Conector de distribuição virtual para o laboratório ampliado. Sua classe de jogo não é especificação de equipamento real.",
+  "item.industrialelectrodynamics.lab_extended_junction": "Junção de Laboratório Ampliado",
+  "block.industrialelectrodynamics.lab_extended_junction": "Junção de Laboratório Ampliado",
+  "ied.catalog.lab_extended_junction.description": "Conector de distribuição virtual para o laboratório ampliado. Sua classe de jogo não é especificação de equipamento real."
 }
