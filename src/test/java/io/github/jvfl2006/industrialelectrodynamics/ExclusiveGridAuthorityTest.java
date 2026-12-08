@@ -111,6 +111,35 @@ class ExclusiveGridAuthorityTest {
             }
         }
     }
+    @Test void numericalRecoveryPreservesTopologyAndDisablesAcUntilExplicitEnable(){
+        CompoundTag initial;
+        try(var g=new EmbeddedPermanentGrid()){
+            var r=new CompoundTag();r.putDouble("resistance",100);r.putDouble("temperature",20);r.putDouble("dissipated",0);r.putDouble("damage",0);
+            var load=new CompoundTag();load.put("IEDDevice",r);
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),0,EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag()),
+                new EmbeddedPermanentGrid.Device(id(2),1,"RESISTOR_BENCH",load)),List.of(
+                new EmbeddedPermanentGrid.Cable(id(11),new EmbeddedPermanentGrid.Terminal(id(1),0),new EmbeddedPermanentGrid.Terminal(id(2),0),.01),
+                new EmbeddedPermanentGrid.Cable(id(12),new EmbeddedPermanentGrid.Terminal(id(1),1),new EmbeddedPermanentGrid.Terminal(id(2),1),.01)));
+            initial=g.save();
+        }
+        try(var saved=new NativeAuthoritySavedData()){
+            saved.commit(initial,id(500),0);
+            saved.fail("native solve: native island did not converge");
+            try(var restored=NativeAuthoritySavedData.load(saved.save(new CompoundTag()))){
+                assertFalse(restored.healthy());assertEquals(1,restored.recoverNonConvergence());
+                assertTrue(restored.healthy());assertEquals(id(500),restored.generation());
+                assertEquals(2,restored.grid().status().devices());assertEquals(2,restored.grid().status().cables());
+                assertFalse(restored.grid().livePanel(id(1)).getBoolean("enabled"));
+                assertEquals(initial,restored.initial());
+                assertThrows(IllegalStateException.class,restored::recoverNonConvergence);
+            }
+        }
+        try(var saved=new NativeAuthoritySavedData()){
+            saved.commit(fixture(),id(500),0);saved.fail("device removed");
+            assertThrows(IllegalStateException.class,saved::recoverNonConvergence);
+            assertFalse(saved.healthy());
+        }
+    }
     @Test void invalidCandidateCannotGrantAuthority(){
         try(var data=new NativeAuthoritySavedData()){
             assertThrows(IllegalArgumentException.class,()->data.commit(new CompoundTag(),id(500),1));

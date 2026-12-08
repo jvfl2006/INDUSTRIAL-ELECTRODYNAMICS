@@ -14,6 +14,11 @@ final class EmbeddedSolverCommands {
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return Commands.literal("engine").requires(s -> s.hasPermission(2))
             .then(Commands.literal("world").then(Commands.literal("status").executes(c->{c.getSource().sendSuccess(()->Component.literal(NativeAuthorityRuntime.status(c.getSource().getLevel())),false);return 1;})))
+            .then(Commands.literal("recover").then(Commands.literal("confirm").executes(c->{
+                try{String result=NativeAuthorityRuntime.recoverNonConvergence(c.getSource().getLevel());
+                    c.getSource().sendSuccess(()->Component.literal(result),false);return 1;
+                }catch(RuntimeException ex){c.getSource().sendFailure(Component.literal("IED: "+ex.getMessage()));return 0;}
+            })))
             .then(Commands.literal("live").executes(c->{c.getSource().sendSuccess(()->Component.literal(NativeAuthorityRuntime.status(c.getSource().getLevel())),false);return 1;}))
             .executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal(

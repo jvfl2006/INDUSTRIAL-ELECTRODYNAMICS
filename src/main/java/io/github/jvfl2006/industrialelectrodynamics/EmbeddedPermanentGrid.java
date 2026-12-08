@@ -178,6 +178,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
     private int convergedIslandsLastTick;
+    String unconvergedIslands(){
+        check();return islands.stream().filter(i->!i.sampled).limit(3).map(i->{
+            var devices=i.specs.values().stream().filter(s->!NativeCableJunction.TYPE.equals(s.type())).limit(8)
+                .map(s->s.type()+"@"+net.minecraft.core.BlockPos.of(s.position()).toShortString()).toList();
+            return "devices="+i.specs.size()+", cables="+i.cables.size()+" "+devices;
+        }).collect(java.util.stream.Collectors.joining("; "));
+    }
     boolean allIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&convergedIslandsLastTick==islands.size();}
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 

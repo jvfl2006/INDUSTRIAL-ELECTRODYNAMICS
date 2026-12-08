@@ -41,6 +41,15 @@ public final class NativeAuthorityRuntime {
         if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+durable.failure();
         return compatibility.status(level);
     }
+    static String recoverNonConvergence(ServerLevel level){
+        check(level);var durable=committed.get(level);
+        if(durable==null)throw new IllegalStateException("No committed native authority");
+        int disabled=durable.recoverNonConvergence();
+        try{verifyCommitted(level,durable);}
+        catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());throw ex;}
+        if(!durable.healthy())throw new IllegalStateException(durable.failure());
+        return "IED checkpoint restored; "+disabled+" AC collectors disabled. Next tick validates the network.";
+    }
     static String cancel(ServerLevel level){return durableOwns(level)?status(level):compatibility.cancel(level);}
     public static boolean suppressed(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
@@ -292,7 +301,7 @@ public final class NativeAuthorityRuntime {
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
         var data=committed.get(level);
-        if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable");
+        if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable"+(data==null?"":": "+data.failure()));
         var pos=view.getBlockPos();
         if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));

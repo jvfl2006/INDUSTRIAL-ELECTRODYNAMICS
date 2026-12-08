@@ -200,6 +200,29 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException ex){next.close();throw ex;}
         data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;setDirty();
     }
+    /** Explicit operator recovery from a numerical failure only. Reopen the last
+     * published graph, never the partially advanced model or legacy graph.
+     * AC armatures must be explicitly enabled again after the recovery. */
+    int recoverNonConvergence(){
+        if(!owns()||unreadable||rejected!=null||lastGood==null||
+            !failure.startsWith("native solve: native island did not converge"))
+            throw new IllegalStateException("Recovery is available only for a native convergence quarantine");
+        var candidate=lastGood.copy();int disabled=0;
+        for(var element:candidate.getList("Devices",10)){
+            var d=(CompoundTag)element;
+            if(!EmbeddedGeneratorDevices.acOutput(d.getString("Type")))continue;
+            var state=d.getCompound("State");var gen=state.getCompound("IEDGenerator");
+            gen.putBoolean("enabled",false);state.put("IEDGenerator",gen);d.put("State",state);disabled++;
+        }
+        var next=EmbeddedGridSavedData.load(candidate);
+        try{
+            if(next.quarantined())throw new IllegalStateException("Recovery checkpoint invalid: "+next.error());
+            var verified=next.save(new CompoundTag());
+            publishCheckpoint(verified);
+        }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
+        if(data!=null)data.close();
+        data=next;failure="";setDirty();return disabled;
+    }
     boolean advance(long tick,int substeps,boolean heat){return advance(tick,substeps,heat,g->{});}
     boolean advance(long tick,int substeps,boolean heat,java.util.function.Consumer<EmbeddedPermanentGrid> settle){
         if(!owns())return false;
@@ -209,7 +232,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!healthy())return false;
         try{
             data.grid().tick(tick,substeps,heat);
-            if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge");
+            if(!data.grid().allIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+data.grid().unconvergedIslands());
             settle.accept(data.grid());
             // A burnt conductor is removed by the graph owner even when its
             // entity is not resident. Its late save must never recreate an edge.
@@ -221,7 +244,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
             var next=data.save(new CompoundTag());long count=Math.incrementExact(totalTicks);
             publishCheckpoint(next);totalTicks=count;setDirty();return true;
-        }catch(RuntimeException|LinkageError ex){fail("native solve: "+ex.getMessage());return false;}
+        }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
     }
     void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
