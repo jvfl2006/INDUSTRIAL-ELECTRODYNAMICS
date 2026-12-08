@@ -16,6 +16,7 @@ final class HvdcStructure {
         for(int j=0;j<r.coolers;j++)out.add(new Slot(1+j,0,6,Role.COOLER));
         out.add(new Slot(2,0,0,Role.AC_BAY));out.add(new Slot(6,0,0,Role.DC_BAY));
         out.add(new Slot(3,0,0,Role.FILTER));out.add(new Slot(7,0,0,Role.REACTOR));
+        for(int j=0;j<3;j++)out.add(new Slot(2+2*j,0,1,Role.TRANSFORMER));
         return List.copyOf(out);
     }
     static BlockPos position(BlockPos p,Direction f,Slot s){return p.relative(f.getClockWise(),s.x()).relative(f.getOpposite(),s.z()).above(s.y());}

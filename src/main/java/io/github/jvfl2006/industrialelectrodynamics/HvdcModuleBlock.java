@@ -5,7 +5,7 @@ import net.minecraft.world.level.material.PushReaction;
 final class HvdcModuleBlock extends Block {
     enum Role {
         VALVE("hvdc_valve_module"),CAPACITOR("hvdc_link_capacitor"),COOLER("hvdc_cooling_skid"),
-        AC_BAY("hvdc_ac_bay"),DC_BAY("hvdc_dc_bay"),FILTER("hvdc_filter_module"),REACTOR("hvdc_reactor_module");
+        AC_BAY("hvdc_ac_bay"),DC_BAY("hvdc_dc_bay"),FILTER("hvdc_filter_module"),REACTOR("hvdc_reactor_module"),TRANSFORMER("hvdc_converter_transformer");
         final String id;Role(String id){this.id=id;}
     }
     final Role role;

@@ -40,7 +40,7 @@ public final class CreativeCatalog {
                 family("Legacy transformer assembly", "transformer_controller", "module_winding", "module_secondary_winding"),
                 family("Rotating machine modules", "module_stator", "module_rotor", "module_bearing"),
                 family("Modular DC generator", "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector"),
-                family("HVDC valve hall", "hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module"),
+                family("HVDC valve hall", "hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"),
                 family("AC generator pickups","generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta"),
                 family("Mechanical transmissions", "mechanical_shaft", "mechanical_gearbox", "mechanical_test_drive", "mechanical_dynamometer", "create_kinetic_adapter","mechanical_governor"),
                 family("Machine supports", "module_base", "module_frame"),

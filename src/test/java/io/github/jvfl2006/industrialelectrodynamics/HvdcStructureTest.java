@@ -7,7 +7,7 @@ class HvdcStructureTest {
         for(var r:HvdcRating.values()){
             var slots=HvdcStructure.slots(r);var positions=new HashSet<String>();
             for(var s:slots)assertTrue(positions.add(s.x()+":"+s.y()+":"+s.z()));
-            assertEquals(r.valves()+r.capacitors()+r.coolers+4,slots.size());
+            assertEquals(r.valves()+r.capacitors()+r.coolers+7,slots.size());
             assertEquals(r.valves(),slots.stream().filter(s->s.role()==HvdcModuleBlock.Role.VALVE).count());
             assertEquals(r.capacitors(),slots.stream().filter(s->s.role()==HvdcModuleBlock.Role.CAPACITOR).count());
         }

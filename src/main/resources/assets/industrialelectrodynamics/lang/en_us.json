@@ -551,5 +551,6 @@
   "block.industrialelectrodynamics.mv_rectifier_12_3k3": "12-Pulse MV Rectifier 3.3 kV",
   "block.industrialelectrodynamics.mv_rectifier_12_6k6": "12-Pulse MV Rectifier 6.6 kV",
   "block.industrialelectrodynamics.mv_rectifier_12_13k8": "12-Pulse MV Rectifier 13.8 kV",
-  "block.industrialelectrodynamics.mv_rectifier_12_34k5": "12-Pulse MV Rectifier 34.5 kV"
+  "block.industrialelectrodynamics.mv_rectifier_12_34k5": "12-Pulse MV Rectifier 34.5 kV",
+  "block.industrialelectrodynamics.hvdc_converter_transformer": "HVDC Converter Isolation Transformer"
 }
