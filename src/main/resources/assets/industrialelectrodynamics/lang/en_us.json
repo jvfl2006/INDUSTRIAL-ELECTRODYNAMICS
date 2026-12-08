@@ -1409,5 +1409,7 @@
   "ied.tx.issue.winding_join": "Winding group mismatch",
   "ied.tx.issue.winding_identity": "Winding identity unavailable",
   "ied.tx.issue.claimed": "Already assigned to another supervisor",
-  "ied.tx.issue.hidden_terminal": "Cable on a hidden terminal"
+  "ied.tx.issue.hidden_terminal": "Cable on a hidden terminal",
+  "ied.tx.volume_cells": "Total structure cells",
+  "ied.tx.support_cells": "Outer structural supports"
 }

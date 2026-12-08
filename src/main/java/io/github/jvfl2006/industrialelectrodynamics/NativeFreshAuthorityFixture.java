@@ -1241,6 +1241,16 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.status().devices()==8&&grid.status().cables()==4,"unexpected persistent fixture topology "+grid.status());
                 for(var member:members)require(grid.deviceSpec(member).orElseThrow().type().startsWith("coil:"),"invalid retained winding identity");
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group supervisor for restart");
+                placeIndustrialRestart(level,modularPos.offset(0,20,5),false);
+                placeIndustrialRestart(level,modularPos.offset(7,20,5),true);
+                startTick=owner.totalTicks();phase=180;return;
+            }
+            if(phase==180){
+                var first=modularPos.offset(0,20,5);var second=modularPos.offset(7,20,5);
+                if(!formedAt(grid,first)||!formedAt(grid,second)){require(owner.totalTicks()<startTick+60,"industrial restart structures did not form");return;}
+                checkRetainedIndustrial(level,grid,first,false);checkRetainedIndustrial(level,grid,second,true);
+                require(grid.status().devices()==15&&grid.status().cables()==4,"retained industrial graph counts");
+                LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_CHECKPOINT_PASS: distinct HV/EHV game structures and volumetric support ownership");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
@@ -1248,11 +1258,37 @@ public final class NativeFreshAuthorityFixture {
             phase=9;LogUtils.getLogger().error("IED_AUTHORITY_SMOKE_FAIL",ex);level.getServer().halt(false);
         }
     }
+    private static boolean formedAt(EmbeddedPermanentGrid grid,BlockPos pos){
+        return grid.deviceAt(pos.asLong()).map(id->grid.livePanel(id).getBoolean("formed")).orElse(false);
+    }
+    private static void placeIndustrialRestart(ServerLevel level,BlockPos pos,boolean heavy){
+        var console=heavy?LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get():LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get();
+        require(level.isEmptyBlock(pos)&&level.setBlock(pos,console.defaultBlockState(),3),"retained industrial console");
+        int top=heavy?7:3;
+        for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++){
+            if(x==2&&y!=-1&&y!=top)continue;
+            var part=x!=2&&(y==0||heavy&&x==1&&y==4)?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+            var q=pos.offset(x,y,0);require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"retained industrial member");
+        }
+        var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
+        require(level.setBlock(pos.offset(2,-2,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"retained direct pack");
+        if(heavy)require(level.setBlock(pos.offset(2,-1,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"retained second direct pack");
+        require(level.setBlock(pos.offset(2,-3,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"retained outer support");
+        require(level.setBlock(pos.offset(2,-3,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"retained branching support");
+    }
+    private static void checkRetainedIndustrial(ServerLevel level,EmbeddedPermanentGrid grid,BlockPos pos,boolean heavy){
+        var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+        require(panel.getBoolean("formed")&&panel.getInt("segments")== (heavy?20:12)&&panel.getList("coils",10).size()==(heavy?3:2),"retained industrial layout");
+        require(panel.getInt("reinforcementCount")== (heavy?2:1)&&panel.getInt("supportCells")==2&&panel.getInt("volumeCells")== (heavy?24:15),"retained volume ledger");
+        var fp=PersistentGridFootprint.read(grid.deviceState(id));
+        require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE&&fp.contains(pos.offset(2,-3,1).asLong()),"retained volume ownership");
+        require(NativeWindingTopology.members(grid.deviceState(id)).size()==(heavy?3:2),"retained industrial winding identities");
+    }
     private static void restart(ServerLevel level,NativeAuthoritySavedData owner){
         require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"fresh native checkpoint not restored");
         require(owner.retiredMasters().size()==1,"remote retirement checkpoint lost");
-        var grid=owner.grid();require(grid.status().devices()==8&&grid.status().cables()==4,"fresh restart topology mismatch");
-        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=8)return;
+        var grid=owner.grid();require(grid.status().devices()==15&&grid.status().cables()==4,"fresh restart topology mismatch");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=15)return;
         for(var id:grid.physicalCableIds())if(!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
         for(var spec:grid.deviceSpecs()){
             var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
@@ -1273,7 +1309,12 @@ public final class NativeFreshAuthorityFixture {
                 require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder historical windows lost");
                 LogUtils.getLogger().info("IED_NATIVE_QUALITY_RESTART_PASS: persistent historical windows and original device identity");
             }else if(spec.type().equals("supervisor")){
-                require(level.getBlockState(pos).is(LabRegistry.EXPERIMENTAL_SUPERVISOR.get()),"experimental console block identity changed");
+                var block=level.getBlockState(pos);
+                if(block.is(LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get())||block.is(LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get())){
+                    boolean heavy=block.is(LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get());checkRetainedIndustrial(level,grid,pos,heavy);
+                    LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_RESTART_PASS: "+(heavy?"EHV":"HV")+" formed identity and outer supports retained");continue;
+                }
+                require(block.is(LabRegistry.EXPERIMENTAL_SUPERVISOR.get()),"experimental console block identity changed");
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)view);
                 require(panel.getBoolean("experimentalConsole")&&panel.getBoolean("formed")&&panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"experimental formed state lost after restart");
                 require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"experimental footprint lost after restart");

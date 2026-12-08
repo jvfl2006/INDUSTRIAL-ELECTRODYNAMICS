@@ -84,6 +84,8 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   n.putDouble("copperLossJ",copperLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
+   n.putInt("volumeCells",settings.contains("volumeCells",99)?settings.getInt("volumeCells"):segments+settings.getInt("reinforcementCount"));
+   n.putInt("supportCells",settings.getInt("supportCells"));
    n.putDouble("inductance",core.inductance());
    n.putDouble("knee",core.knee());
    n.putInt("minimumLanes",settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);

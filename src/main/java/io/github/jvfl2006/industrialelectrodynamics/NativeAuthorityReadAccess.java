@@ -11,7 +11,7 @@ final class NativeAuthorityReadAccess {
     NativeAuthorityReadAccess(EmbeddedPermanentGrid grid){this.grid=grid;}
     private Optional<UUID> id(Location l){return grid==null||grid.status().faulted()?Optional.empty():grid.deviceAt(new BlockPos(l.x(),l.y(),l.z()).asLong());}
     DeviceObservation device(Location l){return id(l).map(v->grid.observeDevice(v)).orElseGet(DeviceObservation::unavailable);}
-    Optional<NumericalDiagnostic> numericalDiagnostic(Location l){return id(l).flatMap(grid::numericalDiagnostic);}
+    Optional<NumericalDiagnostic> numericalDiagnostic(Location l){return id(l).flatMap(v->grid.numericalDiagnostic(v));}
     SourceObservation source(Location l){return id(l).map(v->grid.observeSource(v)).orElseGet(SourceObservation::unavailable);}
     TerminalObservation terminal(TerminalRef t){
         if(grid==null||grid.status().faulted())return new TerminalObservation(t,TerminalState.NO_GRAPH,OptionalDouble.empty());

@@ -72,6 +72,7 @@ jobs:
           grep -F 'IED_NATIVE_INDUSTRIAL_CHAIN_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_INDUSTRIAL_CHECKPOINT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SUPERVISOR_CHUNK_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CONVERTER_PAUSE_PASS:' ac-expansion-server.log
@@ -93,6 +94,8 @@ jobs:
           grep -F 'IED_NATIVE_QUALITY_RESTART_PASS:' ac-expansion-restart.log
           grep -F 'IED_NATIVE_STATION_EVENT_RESTART_PASS:' ac-expansion-restart.log
           grep -F 'IED_NATIVE_EXPERIMENTAL_RESTART_PASS:' ac-expansion-restart.log
+          grep -F 'IED_NATIVE_INDUSTRIAL_RESTART_PASS: HV' ac-expansion-restart.log
+          grep -F 'IED_NATIVE_INDUSTRIAL_RESTART_PASS: EHV' ac-expansion-restart.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-restart.log
       - uses: actions/upload-artifact@v4
         with:

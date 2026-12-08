@@ -92,7 +92,21 @@ final class NativeSupervisorStructure {
   var family=WindingViewFactory.assemblyClass(masterBlock.getBlock());
   groups.sort(Comparator.comparingLong(c->c.getLong("pos")));var cs=new ListTag();cs.addAll(groups);
   var display=new ListTag();for(var q:path){var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",scan.state(q).getBlock() instanceof NativeLinkedCoilBlock c?(c.secondary?2:1):0);display.add(cell);}
-  var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
+  var volume=new LinkedHashSet<BlockPos>(cells);
+  var outer=new ArrayDeque<BlockPos>(path);
+  var depths=new HashMap<BlockPos,Integer>();
+  while(!outer.isEmpty()){
+   var parent=outer.removeFirst();int depth=depths.getOrDefault(parent,0);
+   for(var face:Direction.values()){
+    var q=parent.relative(face);if(q.equals(master)||volume.contains(q))continue;
+    var s=scan.state(q);if(s==null)return scan.reject(q,"unloaded");
+    if(!s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||s.getValue(UhvCorePackBlock.FACING)!=face.getOpposite())continue;
+    if(volume.size()>=512)return scan.reject(q,"scan_limit");
+    volume.add(q);depths.put(q,depth+1);outer.addLast(q);
+   }
+  }
+  var checked=new HashSet<BlockPos>(volume);for(var q:volume)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
+  if(checked.size()>=PersistentGridFootprint.MAX_CELLS)return scan.reject(root,"scan_limit");
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=scan.state(master);if(masterState==null)return null;
   expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
   var reinforcements=new ListTag();
@@ -100,14 +114,21 @@ final class NativeSupervisorStructure {
    var s=scan.state(q);if(s==null)return null;
    boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
    if(cells.contains(q)){expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));continue;}
-   // An adjacent reinforcement belongs only to the loop it actually faces.
-   // Other packs are observed but not claimed as structure members.
-   int mounts=0;for(var dir:Direction.values())if(cells.contains(q.relative(dir)))mounts|=1<<dir.ordinal();
-   if(pack&&(mounts&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))!=0){
+   // Directional support shells can extend outwards from the primary loop.
+   // Only direct packs enter the pre-existing electrical model. Outer packs
+   // extend the game structure and are never treated as additional windings.
+   if(volume.contains(q)&&pack){
     expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));
-    var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);reinforcements.add(cell);
+    var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);cell.putInt("depth",depths.get(q));reinforcements.add(cell);
+    continue;
    }
-   else expected.add(PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts));
+   int mounts=0;boolean nextToLoop=false;
+   for(var dir:Direction.values()){
+    var neighbor=q.relative(dir);
+    if(volume.contains(neighbor))mounts|=1<<dir.ordinal();
+    if(cells.contains(neighbor))nextToLoop=true;
+   }
+   expected.add(nextToLoop?PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts):PersistentGridFootprint.Cell.supervisorShellBoundary(q,mounts));
   }
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
@@ -126,6 +147,7 @@ final class NativeSupervisorStructure {
   var layout=new CompoundTag();
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
+  layout.putInt("volumeCells",volume.size());layout.putInt("supportCells",volume.size()-cells.size()-reinforcementCount);
   layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);layout.put("reinforcements",reinforcements);
   var footprint=new PersistentGridFootprint(expected);
   if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return scan.reject(root,"claimed");

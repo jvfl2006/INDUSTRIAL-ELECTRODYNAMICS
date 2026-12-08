@@ -169,7 +169,7 @@ final class SupervisorScreen extends Screen {
         int ox=158-(int)(du*scale/2),oy=88-(int)(dw*scale/2);
         for(int i=0;i<reinforcements.size();i++){
             var cell=reinforcements.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
-            g.fill(x+a,y+b,x+a+size,y+b+size,0xff428990);
+            g.fill(x+a,y+b,x+a+size,y+b+size,cell.getInt("depth")>1?0xff526b78:0xff428990);
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xff9adadd);
         }
         for(int i=0;i<path.size();i++){
@@ -264,7 +264,8 @@ final class SupervisorScreen extends Screen {
                 yy=metric(g,"structure",st,yy);
                 yy=metric(g,"segments",Integer.toString(data.getInt("segments")),yy);
                 yy=metric(g,"windings",Integer.toString(coils().size()),yy);
-                yy=metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"--",yy);
+                yy=metric(g,"volume_cells",data.contains("volumeCells")?Integer.toString(data.getInt("volumeCells")):"--",yy);
+                yy=metric(g,"support_cells",data.contains("supportCells")?Integer.toString(data.getInt("supportCells")):"--",yy);
                 if(data.getBoolean("monumentalConsole"))wrap(g,tr(switch(data.getString("assemblyFamily")){case "INDUSTRIAL"->"industrial_note";case "HEAVY_INDUSTRIAL"->"heavy_industrial_note";default->data.getBoolean("experimentalConsole")?"experimental_note":"console_note";}).getString(),16,yy+4,280,DIM);
             }
         }else{

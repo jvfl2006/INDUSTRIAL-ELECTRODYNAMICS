@@ -1346,5 +1346,7 @@
   "ied.tx.issue.winding_join": "Agrupamento de bobinas incompatível",
   "ied.tx.issue.winding_identity": "Identidade da bobina indisponível",
   "ied.tx.issue.claimed": "Já pertence a outro supervisor",
-  "ied.tx.issue.hidden_terminal": "Cabo em terminal oculto"
+  "ied.tx.issue.hidden_terminal": "Cabo em terminal oculto",
+  "ied.tx.volume_cells": "Células da estrutura",
+  "ied.tx.support_cells": "Suportes estruturais externos"
 }
