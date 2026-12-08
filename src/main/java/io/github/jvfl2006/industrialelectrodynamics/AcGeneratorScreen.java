@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 final class AcGeneratorScreen extends Screen {
     private static final int W=330,H=226,FG=0xffdce8ed,MUTED=0xffa0b7c0,OK=0xff8edab1,BAD=0xffff9985;
+    private static final int[] TAB_COLORS={0xff8edab1,0xffcf8b50,0xff80c3e8,0xffa8a4e4,0xffff9985,0xffe3c478};
     private final BlockPos pos;private CompoundTag data;private int x,y,ticks,tab;private EditBox volts,amps;private int poles;private Button pole,apply,stop,reset;
     private String error="";
     private AcGeneratorScreen(BlockPos p,CompoundTag d){super(Component.literal("AC ARMATURE / "+d.getString("connection")));pos=p;data=d;poles=d.getInt("poles");}
@@ -25,7 +26,7 @@ final class AcGeneratorScreen extends Screen {
     }
     private void visibility(){if(volts==null)return;boolean edit=data.getBoolean("editable"),show=tab==2||tab==4;volts.setVisible(show);amps.setVisible(show);volts.setEditable(edit);amps.setEditable(edit);pole.visible=apply.visible=stop.visible=reset.visible=show;pole.active=apply.active=stop.active=reset.active=edit;}
     private void send(boolean enabled){try{var t=new CompoundTag();t.putInt("poles",enabled?poles:data.getInt("poles"));t.putDouble("voltageLimit",enabled?Double.parseDouble(volts.getValue()):data.getDouble("voltageLimit"));t.putDouble("currentLimit",enabled?Double.parseDouble(amps.getValue()):data.getDouble("currentLimit"));t.putBoolean("enabled",enabled);LabNetwork.request(pos,true,t);error="";}catch(IllegalArgumentException ex){error="Invalid settings";}}
-    private String n(String k){return data.contains(k,99)?String.format(Locale.ROOT,"%.2f",data.getDouble(k)):"--";}
+    private String n(String k){return data.contains(k,99)&&Double.isFinite(data.getDouble(k))?String.format(Locale.ROOT,"%.2f",data.getDouble(k)):"--";}
     private void line(GuiGraphics g,String s,int dy,int color){g.drawString(font,font.plainSubstrByWidth(s,W-16),x+8,y+dy,color,false);}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
@@ -50,5 +51,9 @@ final class AcGeneratorScreen extends Screen {
         case 5->{line(g,"Shaft work "+n("mechanicalJ")+" J",70,FG);line(g,"Signed electrical export "+n("electricalJ")+" J",89,FG);line(g,"Equivalent copper / damping loss "+n("lossJ")+" J",108,FG);line(g,"Reaction torque "+n("reactionTorque")+" N m",127,OK);line(g,"Unresolved energy "+n("unresolvedJ")+" J",146,MUTED);}
         }
         if(!error.isEmpty())line(g,error,194,BAD);super.render(g,mx,my,pt);
+        for(int j=0;j<TAB_COLORS.length;j++){
+            int left=x+5+j*54;
+            g.fill(left,y+42,left+53,y+44,j==tab?TAB_COLORS[j]:0xff46545c);
+        }
     }
 }

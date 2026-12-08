@@ -12,6 +12,7 @@ class StandaloneMnaTest {
         int size;
         boolean countUpdates=true;
         int iterationCalls;
+        int iterations=200;
         final List<IterationHook> hooks=new ArrayList<>();
         final JavaMNA engine=new JavaMNA(this);
         Host(int size){this.size=size;}
@@ -21,7 +22,7 @@ class StandaloneMnaTest {
         public void countUpdates(boolean value){countUpdates=value;}
         public Iterable<IterationHook> innerHooks(){return hooks;}
         public boolean hasHooks(){return !hooks.isEmpty();}
-        public int maxIterations(boolean hasHooks){return 200;}
+        public int maxIterations(boolean hasHooks){return iterations;}
         public void convergenceProblems(double norm,IMatrixAccess residual){}
         public Logger logger(){return LoggerFactory.getLogger(StandaloneMnaTest.class);}
         public boolean logsEnabled(){return false;}
@@ -60,6 +61,24 @@ class StandaloneMnaTest {
                 assertEquals(0,balance,1e-5,"KCL row "+i);
             }
         }
+    }
+    @Test void nonfiniteResidualNeverConverges(){
+        var h=new Host(2);var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        h.hooks.add(new MnaHost.IterationHook(){
+            public void startIteration(int i){}
+            public void addResidual(IResidualAdder r){r.add(1,Double.NaN);}
+        });
+        e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
+        assertFalse(e.isConverged());
+        h.hooks.clear();e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
+        assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
+    }
+    @Test void finalIterationValidatesAcceptedState(){
+        var h=new Host(2);h.iterations=1;var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
+        assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
     @Test void warmupAndInnerHooksRetainExecutionOrder(){
         var h=new Host(2);var e=h.engine;

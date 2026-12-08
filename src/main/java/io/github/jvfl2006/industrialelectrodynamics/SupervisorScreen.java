@@ -15,6 +15,7 @@ import java.util.Locale;
  * All engineering readings are server snapshots, never simulated in the UI. */
 final class SupervisorScreen extends Screen {
     private static final int W=316,H=228,INK=0xffe2d9c4,DIM=0xffa3b3b5,COPPER=0xffbf7844,BRONZE=0xffdbb663,GREEN=0xff9cdeb1,WARN=0xffe8b16d;
+    private static final int[] TAB_COLORS={0xffbf7844,0xff9cdeb1,0xffe8b16d,0xff88b9da};
     private final BlockPos pos;
     private CompoundTag data;
     private int x,y,tab,ticks,page;
@@ -86,7 +87,14 @@ final class SupervisorScreen extends Screen {
     private void plate(GuiGraphics g,int a,int b,int w,int h,int bg){g.fill(x+a-1,y+b-1,x+a+w+1,y+b+h+1,0xff6a7476);g.fill(x+a,y+b,x+a+w,y+b+h,bg);g.fill(x+a,y+b,x+a+w,y+b+1,0xff9aa4a2);}
     private int wrap(GuiGraphics g,String s,int a,int b,int w,int c){for(var line:font.split(Component.literal(s),w)){g.drawString(font,line,x+a,y+b,c,false);b+=11;}return b;}
     private String fmt(double n){return Double.isFinite(n)?String.format(Locale.ROOT,"%.3f",n):"--";}
-    private String num(CompoundTag c,String key,String unit){return c.getBoolean("measured")&&c.contains(key)?fmt(c.getDouble(key))+" "+unit:"-- "+unit;}
+    private String num(CompoundTag c,String key,String unit){
+        if(!c.getBoolean("measured")||!c.contains(key,99)||!Double.isFinite(c.getDouble(key)))return "-- "+unit;
+        double value=c.getDouble(key),abs=Math.abs(value);
+        boolean scalable=unit.equals("V RMS")||unit.equals("A RMS")||unit.equals("W signed")||unit.equals("VA");
+        String prefix="";
+        if(scalable){if(abs>=1e9){value/=1e9;prefix="G";}else if(abs>=1e6){value/=1e6;prefix="M";}else if(abs>=1e3){value/=1e3;prefix="k";}}
+        return fmt(value)+" "+prefix+unit;
+    }
     private static int coord(CompoundTag c,int axis){return c.getInt(axis==0?"x":axis==1?"y":"z");}
     private void diagram(GuiGraphics g,int np,int ns){
         plate(g,12,51,292,74,0xff10191d);
@@ -156,5 +164,10 @@ final class SupervisorScreen extends Screen {
             wrap(g,"Disconnect and discharge before changing turns or selecting another core. Reference V/Hz are illustrative only.",12,yy+10,292,DIM);
         }
         super.render(g,mx,my,pt);
+        // Persistent tab accents preserve the familiar industrial palette.
+        for(int j=0;j<TAB_COLORS.length;j++){
+            int left=x+7+j*76;
+            g.fill(left,y+45,left+74,y+47,j==tab?TAB_COLORS[j]:0xff465358);
+        }
     }
 }

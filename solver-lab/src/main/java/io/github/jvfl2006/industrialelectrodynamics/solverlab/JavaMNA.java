@@ -233,8 +233,15 @@ public class JavaMNA implements IMNA {
         CommonOps_DDRM.changeSign(ResidualVector);
     }
 
+    /** Check all entries explicitly: a reduction can otherwise hide a NaN. */
+    private double residualNorm() {
+        if (MatrixFeatures_DDRM.hasUncountable(StateVector) ||
+                MatrixFeatures_DDRM.hasUncountable(ErrorVector)) return Double.POSITIVE_INFINITY;
+        return CommonOps_DDRM.elementMaxAbs(ErrorVector);
+    }
+
     private void verifyConvergence(double norm, int i, int maxIterations) {
-        if (norm > minimumAllowedPrecision) {
+        if (!Double.isFinite(norm) || norm > minimumAllowedPrecision) {
             if(converged)
                 network.convergenceProblems(norm, residualAccess);
             converged = false;
@@ -281,7 +288,7 @@ public class JavaMNA implements IMNA {
         PERF.start();
         int maxIterations = network.maxIterations(network.hasHooks());
         int i;
-        double norm = 0;
+        double norm = Double.POSITIVE_INFINITY;
         for (i = 0; i < maxIterations; ++i) {
             if(i == 0)
                 iterHooks(i, maxIterations);
@@ -290,10 +297,11 @@ public class JavaMNA implements IMNA {
 
             workMatrix.mult(StateVector, ErrorVector);
             CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
-            var nextNorm = CommonOps_DDRM.elementMaxAbs(ErrorVector);
+            var nextNorm = residualNorm();
             var dNorm = Math.abs(nextNorm - norm);
             norm = nextNorm;
-            if (norm < absoluteStoppingCriterion || dNorm < relativeStoppingCriterion)
+            if (!Double.isFinite(norm)) break;
+            if (norm < absoluteStoppingCriterion || (i > 0 && dNorm < relativeStoppingCriterion))
                 break;
 
             if(SCALING) {
@@ -336,10 +344,10 @@ public class JavaMNA implements IMNA {
 
             StateDelta.setTo(StateVector);
             workMatrix.solve(ResidualVector, StateVector);
+            if (SCALING && !MatrixFeatures_DDRM.hasUncountable(StateVector))
+                CommonOps_DDRM.multRows(columnScales, StateVector);
             var valid = !MatrixFeatures_DDRM.hasUncountable(StateVector);
             if (valid) {
-                if(SCALING)
-                    CommonOps_DDRM.multRows(columnScales, StateVector);
                 CommonOps_DDRM.subtract(StateVector, StateDelta, StateDelta);
                 // Perform solution fitting
                 double alpha = 0;
@@ -349,7 +357,7 @@ public class JavaMNA implements IMNA {
                     computeResidual();
                     workMatrix.mult(StateVector, ErrorVector);
                     CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
-                    double testNorm = CommonOps_DDRM.elementMaxAbs(ErrorVector);
+                    double testNorm = residualNorm();
                     if(testNorm < norm)
                         break;
                     double deltaAlpha = (1 - alpha) * 0.5;
@@ -357,9 +365,20 @@ public class JavaMNA implements IMNA {
                     CommonOps_DDRM.add(StateVector, -deltaAlpha, StateDelta, StateVector);
                 }
             } else {
-                StateVector.zero();
-                StateDelta.zero();
+                // Do not publish an invented zero solution after a failed factorization.
+                StateVector.setTo(StateDelta);
+                norm = Double.POSITIVE_INFINITY;
+                break;
             }
+        }
+        // The final permitted iteration may have accepted a different state than
+        // the last residual used by the loop. Check that state before committing.
+        if (i == maxIterations && Double.isFinite(norm)) {
+            iterHooks(i, maxIterations);
+            computeResidual();
+            Jacobian.mult(StateVector, ErrorVector);
+            CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
+            norm = residualNorm();
         }
         verifyConvergence(norm, i, maxIterations);
         PERF.end();
