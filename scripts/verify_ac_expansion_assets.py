@@ -51,12 +51,53 @@ for id_ in uhv_ids:
         assert (a/path).is_file(),path
     for folder in ("recipes","loot_tables/blocks"):
         assert (root/f"src/main/resources/data/{ns}/{folder}/{id_}.json").is_file(),(folder,id_)
-assert len(json.loads((a/"blockstates/uhv_core_pack.json").read_text())["variants"])==6
+# Check every direction and alarm state, not only the default model.
+horizontal = {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270)}
+directions = dict(horizontal, up=(270, 0), down=(90, 0))
+def check_expansion_resources(read, packaged=False):
+    checked_models = set()
+    for id_ in sorted(uhv_ids):
+        state_path = f"blockstates/{id_}.json"
+        variants = json.loads(read(state_path))["variants"]
+        faces = directions if id_ == "uhv_core_pack" else horizontal
+        modes = range(4) if id_ == "station_alarm_beacon" else (None,)
+        expected = {f"facing={face}" + (f",mode={mode}" if mode is not None else "")
+                    for face in faces for mode in modes}
+        assert set(variants) == expected, (id_, set(variants) ^ expected)
+        for face, (x, y) in faces.items():
+            for mode in modes:
+                key = f"facing={face}" + (f",mode={mode}" if mode is not None else "")
+                variant = variants[key]
+                model_id = id_ + (f"_{mode}" if mode else "")
+                assert variant["model"] == f"{ns}:block/{model_id}", (id_, key, variant)
+                assert (variant.get("x", 0), variant.get("y", 0)) == (x, y), (id_, key, variant)
+                if model_id in checked_models:
+                    continue
+                checked_models.add(model_id)
+                model = json.loads(read(f"models/block/{model_id}.json"))
+                check_model(model, model_id)
+                if packaged:
+                    for texture in model.get("textures", {}).values():
+                        if texture.startswith(ns + ":"):
+                            read("textures/" + texture.split(":", 1)[1] + ".png")
+        item = json.loads(read(f"models/item/{id_}.json"))
+        assert item.get("parent") == f"{ns}:block/{id_}", (id_, item)
+    for locale in ("en_us", "pt_br"):
+        strings = json.loads(read(f"lang/{locale}.json"))
+        for id_ in uhv_ids:
+            for key in (f"block.{ns}.{id_}", f"item.{ns}.{id_}", f"ied.catalog.{id_}.description"):
+                assert isinstance(strings.get(key), str) and strings[key].strip(), (locale, key)
+    print(f"Expansion orientation, model and language contracts: {len(checked_models)} models.")
+check_expansion_resources(lambda path: (a/path).read_bytes())
 print("41 AC item definitions, 24 cabinet layouts and 14 experimental expansion asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())
         prefix=f"assets/{ns}/"
+        check_expansion_resources(lambda path: z.read(prefix+path), packaged=True)
+        for id_ in uhv_ids:
+            for folder in ("recipes", "loot_tables/blocks"):
+                json.loads(z.read(f"data/{ns}/{folder}/{id_}.json"))
         for id_ in all_ids|uhv_ids:
             for path in (f"blockstates/{id_}.json",f"models/item/{id_}.json"):
                 assert prefix+path in names,path
