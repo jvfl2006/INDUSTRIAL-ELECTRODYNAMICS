@@ -88,12 +88,8 @@ final class SupervisorScreen extends Screen {
     private int wrap(GuiGraphics g,String s,int a,int b,int w,int c){for(var line:font.split(Component.literal(s),w)){g.drawString(font,line,x+a,y+b,c,false);b+=11;}return b;}
     private String fmt(double n){return Double.isFinite(n)?String.format(Locale.ROOT,"%.3f",n):"--";}
     private String num(CompoundTag c,String key,String unit){
-        if(!c.getBoolean("measured")||!c.contains(key,99)||!Double.isFinite(c.getDouble(key)))return "-- "+unit;
-        double value=c.getDouble(key),abs=Math.abs(value);
-        boolean scalable=unit.equals("V RMS")||unit.equals("A RMS")||unit.equals("W signed")||unit.equals("VA");
-        String prefix="";
-        if(scalable){if(abs>=1e9){value/=1e9;prefix="G";}else if(abs>=1e6){value/=1e6;prefix="M";}else if(abs>=1e3){value/=1e3;prefix="k";}}
-        return fmt(value)+" "+prefix+unit;
+        if(data.getBoolean("numericalSuspended")||!c.getBoolean("measured")||!c.contains(key,99))return "-- "+unit;
+        return EngineeringDisplay.quantity(c.getDouble(key),unit);
     }
     private static int coord(CompoundTag c,int axis){return c.getInt(axis==0?"x":axis==1?"y":"z");}
     private void diagram(GuiGraphics g,int np,int ns){

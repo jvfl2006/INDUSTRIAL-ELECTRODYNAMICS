@@ -32,6 +32,40 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void invalidMicrostepAutomaticallyRollsBackOnlyItsOwnIsland() throws ReflectiveOperationException {
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
+                cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+            for(int t=0;t<5;t++)g.tick(t,32);
+            var before=g.deviceState(id(1));double running=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            // Test-only injection; no fault injection command or production API.
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var island=((Map<?,?>)index.get(g)).get(id(1));
+            var field=island.getClass().getDeclaredField("network");field.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)field.get(island);
+            int stamp=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=stamp+2)residual.add(0,Double.NaN);
+                }
+            });
+            g.tick(5,32);
+            assertTrue(g.suspended(id(1)));assertTrue(g.suspended(id(2)));assertFalse(g.suspended(id(3)));
+            assertEquals(before.getCompound("IEDSource").getDouble("DeliveredJ"),energy(g));
+            assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>running);
+            assertTrue(g.activeIslandsConvergedLastTick());
+            assertTrue(g.voltage(term(2,0),term(2,1)).isEmpty());
+            assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertTrue(restored.suspended(id(1)));
+                restored.tick(0,32);assertEquals(energy(g),energy(restored));
+                assertEquals(1,restored.resumeSuspended());restored.tick(1,32);
+                assertTrue(restored.allIslandsConvergedLastTick());
+            }
+        }
+    }
     @Test void suspendedIslandFreezesWhileIndependentCircuitContinuesAndPersists(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(

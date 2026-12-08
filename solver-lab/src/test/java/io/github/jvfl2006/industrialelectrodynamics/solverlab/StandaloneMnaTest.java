@@ -62,6 +62,17 @@ class StandaloneMnaTest {
             }
         }
     }
+    @Test void finiteStateAcrossEightOrdersOfMagnitude(){
+        var h=new Host(2);var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        // Dimensionless linear algebra fixture: this is not an equipment rating.
+        for(double scale:new double[]{1,1e3,1e6,1e8,-1e8,0}){
+            e.zeroRHS();e.rhsAdd(0,scale);e.rhsAdd(1,1e-4);e.singleTick();
+            assertTrue(e.lastSolveValid(),"scale "+scale);assertTrue(e.isConverged());
+            assertEquals(scale,e.stateVector().get(0,0),Math.max(1e-10,Math.abs(scale)*1e-12));
+            assertEquals(1e-4,e.stateVector().get(1,0),1e-12);
+        }
+    }
     @Test void nonfiniteResidualNeverConverges(){
         var h=new Host(2);var e=h.engine;
         e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();

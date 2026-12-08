@@ -12,6 +12,7 @@ import java.util.Locale;
 /** Engineering cutaway and live metering. Design reference inputs are client-only. */
 public final class TransformerScreen extends Screen {
     private static final int W=316,H=228,INK=0xffe2d9c4,DIM=0xffa3b3b5,COPPER=0xffbf7844,BRONZE=0xffdbb663,GREEN=0xff9cdeb1;
+    private static final int[] TAB_COLORS={0xffbf7844,0xff9cdeb1,0xffe8b16d,0xff88b9da};
     private CompoundTag data;private final BlockPos pos;private int x,y,tab,ticks;private boolean flux=true;
     private EditBox p,s,v,f;private Button apply;private String error="";
     private TransformerScreen(BlockPos pos,CompoundTag d){super(tr("title"));this.pos=pos;data=d;}
@@ -71,11 +72,11 @@ public final class TransformerScreen extends Screen {
         draw(g,""+np+" T",126,74,COPPER);draw(g,""+ns+" T",168,96,BRONZE);
     }
     private String fmt(double n){return Double.isFinite(n)?String.format(Locale.ROOT,"%.3f",n):"--";}
-    private String num(String side,String key,String unit){return data.getBoolean(side+"measured")?fmt(data.getDouble(side+key))+" "+unit:"-- "+unit;}
+    private String num(String side,String key,String unit){return !data.getBoolean("numericalSuspended")&&data.getBoolean(side+"measured")&&data.contains(side+key,99)?EngineeringDisplay.quantity(data.getDouble(side+key),unit):"-- "+unit;}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
         for(int a:new int[]{4,W-7})for(int b:new int[]{4,H-7}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffafaaa0);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff30393c);}
-        text(g,"title",12,9,INK);String st=tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")?GREEN:0xffe8b16d);
+        text(g,"title",12,9,INK);String st=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:0xffe8b16d);
         if(tab==0){
             int np=(int)Math.max(1,val(p,data.getInt("p"))),ns=(int)Math.max(1,val(s,data.getInt("s")));
             if(data.getBoolean("modular")){np*=Math.max(1,data.getInt("pc"));ns*=Math.max(1,data.getInt("sc"));}
@@ -104,5 +105,6 @@ public final class TransformerScreen extends Screen {
             wrap(g,"help1",12,56,292,INK);wrap(g,"help2",12,100,292,INK);wrap(g,"help3",12,144,292,INK);
         }
         super.render(g,mx,my,pt);
+        for(int j=0;j<TAB_COLORS.length;j++){int left=x+7+j*76;g.fill(left,y+45,left+74,y+47,j==tab?TAB_COLORS[j]:0xff465358);}
     }
 }

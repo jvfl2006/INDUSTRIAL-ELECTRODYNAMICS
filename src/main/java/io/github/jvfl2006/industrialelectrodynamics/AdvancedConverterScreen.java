@@ -10,6 +10,7 @@ import java.util.Locale;
 /** Dedicated industrial operator view. Setpoints and measured values are separate. */
 final class AdvancedConverterScreen extends Screen {
     private static final int W=356,H=236,FG=0xffdce8ed,MUTED=0xff9badb7,OK=0xff8edab1,BAD=0xffff9985;
+    private static final int[] TAB_COLORS={0xff9cdeb1,0xff80c3e8,0xffe3c478,0xff9eaaff,0xffb6a8ed,0xffff9985,0xffe5a35f};
     private final BlockPos pos;private CompoundTag data;private int x,y,tab,ticks;private EditBox volts,hz;private Button sequence,apply,stop,reset;private boolean reverse,regulated;private String error="";
     private AdvancedConverterScreen(BlockPos p,CompoundTag d){super(Component.literal(d.getString("device").replace('_',' ')));pos=p;data=d;reverse=d.getBoolean("reverse");regulated=d.getBoolean("regulated");}
     static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new AdvancedConverterScreen(m.pos(),m.data()));else if(mc.screen instanceof AdvancedConverterScreen s&&s.pos.equals(m.pos()))s.data=m.data();}
@@ -25,13 +26,13 @@ final class AdvancedConverterScreen extends Screen {
     }
     private void visibility(){if(volts==null)return;boolean edit=data.getBoolean("editable"),control=tab==4,ac=!data.getString("mode").equals("RECTIFY");volts.setVisible(control);hz.setVisible(control&&ac);volts.setEditable(edit);hz.setEditable(edit);sequence.visible=control&&(!ac||data.getInt("phases")==3);apply.visible=stop.visible=control;reset.visible=tab==5;sequence.active=apply.active=stop.active=reset.active=edit;}
     private void send(boolean enabled){try{var t=new CompoundTag();boolean rect=data.getString("mode").equals("RECTIFY");t.putDouble("volts",rect?data.getDouble("volts"):Double.parseDouble(volts.getValue()));t.putDouble("dcTarget",rect?Double.parseDouble(volts.getValue()):data.getDouble("dcTarget"));t.putBoolean("regulated",rect&&(enabled?regulated:data.getBoolean("regulated")));t.putDouble("hz",Double.parseDouble(hz.getValue()));t.putBoolean("reverse",reverse);t.putBoolean("enabled",enabled);LabNetwork.request(pos,true,t);error="";}catch(IllegalArgumentException ex){error="Invalid setpoint";}}
-    private String n(String key){return data.contains(key,99)?String.format(Locale.ROOT,"%.2f",data.getDouble(key)):"--";}
+    private String n(String key){return data.contains(key,99)&&Double.isFinite(data.getDouble(key))?String.format(Locale.ROOT,"%.2f",data.getDouble(key)):"--";}
     private void line(GuiGraphics g,String s,int dy,int color){g.drawString(font,font.plainSubstrByWidth(s,W-16),x+8,y+dy,color,false);}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);line(g,title.getString(),7,FG);
-        line(g,data.getString("faultCode").isEmpty()?data.getString("status"):data.getString("faultCode"),50,data.getString("faultCode").isEmpty()?OK:BAD);
+        line(g,data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("faultCode").isEmpty()?data.getString("status"):data.getString("faultCode"),50,data.getString("faultCode").isEmpty()&&!data.getBoolean("numericalSuspended")?OK:BAD);
         switch(tab){
             case 0->{line(g,"Rated AC line "+n("acRating")+" V / DC "+n("dcRating")+" V",72,FG);line(g,n("watts")+" W / "+n("amps")+" A",90,FG);line(g,"Input "+n("inputW")+" W / output "+n("outputW")+" W",110,OK);line(g,"Temperature "+n("temperature")+" C",130,FG);}
             case 1->{line(g,"Measured "+n("inV")+" V RMS / "+n("inA")+" A RMS",72,FG);line(g,"Input frequency "+n("inputHz")+" Hz",90,FG);line(g,"Total accepted/drawn "+n("inputW")+" W",110,OK);line(g,"Input ledger "+n("inputJ")+" J",128,FG);if(data.getInt("pulses")==12){line(g,"Secondary 2: "+n("secondV")+" V / "+n("secondHz")+" Hz",146,FG);line(g,"Relative phase "+n("phaseShift")+" deg (target +/-30)",164,MUTED);line(g,"Two isolated secondaries, each rated "+n("secondaryRating")+" V L-L",182,MUTED);}}
@@ -42,5 +43,6 @@ final class AdvancedConverterScreen extends Screen {
             case 6->{line(g,"Temperature "+n("temperature")+" C / trip 120 C",72,FG);line(g,"Cumulative losses "+n("lossJ")+" J",91,FG);line(g,"Input "+n("inputJ")+" J",110,FG);line(g,"Output "+n("outputJ")+" J",128,FG);}
         }
         if(!error.isEmpty())line(g,error,204,BAD);super.render(g,mx,my,pt);
+        for(int j=0;j<TAB_COLORS.length;j++){int left=x+5+j*49;g.fill(left,y+44,left+48,y+46,j==tab?TAB_COLORS[j]:0xff465358);}
     }
 }
