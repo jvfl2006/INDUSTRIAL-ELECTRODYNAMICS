@@ -23,7 +23,11 @@ class NativeEquipmentConstructionTest {
             var b=EmbeddedCircuitAccess.isolated(kind.terminals());if(kind==ProtectionKind.SYNC)new EmbeddedSynchronizer(new CompoundTag()).build(b);else new EmbeddedProtectionModel(kind).buildCircuit(b);
             attachDetach(b);
         }
-        for(var r:HvdcRating.values()){var b=EmbeddedCircuitAccess.isolated(5);new EmbeddedHvdcConverter(r,new CompoundTag()).build(b);attachDetach(b);}
+        for(var r:HvdcRating.values()){
+            var b=EmbeddedCircuitAccess.isolated(5);new EmbeddedHvdcConverter(r,new CompoundTag()).build(b);attachDetach(b);
+            var state=new EmbeddedHvdcConverter(r,new CompoundTag()).snapshot();state.getCompound("IEDHvdc").putBoolean("formed",true);
+            var formed=EmbeddedCircuitAccess.isolated(5);new EmbeddedHvdcConverter(r,state).build(formed);attachDetach(formed);
+        }
         for(var type:List.of(EmbeddedGeneratorDevices.AC_SINGLE,EmbeddedGeneratorDevices.AC_STAR,EmbeddedGeneratorDevices.AC_DELTA)){var b=EmbeddedCircuitAccess.isolated(EmbeddedGeneratorDevices.terminals(type));new EmbeddedAcGenerator(type,new CompoundTag()).build(b);attachDetach(b);}
         for(var kind:GridKind.values()){
             var cfg=new CompoundTag();cfg.putDouble("heat",20);cfg.putDouble("fuseHeat",0);cfg.putDouble("loss",0);cfg.putDouble("insulationWear",0);cfg.putDouble("limit",kind.rating);

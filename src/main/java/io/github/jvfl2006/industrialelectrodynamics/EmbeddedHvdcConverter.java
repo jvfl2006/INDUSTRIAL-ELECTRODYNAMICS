@@ -10,7 +10,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     final HvdcRating rating;
     private boolean formed,enabled,acToDc=true,measured;private int compensation;private final ValveHealth valves;private final ReactiveCompanion.State[] reactiveHistory=new ReactiveCompanion.State[6];private EmbeddedTrapezoidalReactiveWire[] reactive;private double reactiveLoss,reactiveVar,reactiveEnergy;
     private final ReactiveCompanion.State[] interfaceHistory=new ReactiveCompanion.State[7];
-    private double interfaceLoss,interfaceEnergy,externalAcV,externalAcI,externalDcV,externalDcI;
+    private double interfaceLoss,interfaceEnergy,structureLoss,externalAcV,externalAcI,externalDcV,externalDcI;
     private IElectricNode[] externalAc;private IElectricNode externalDcP;
     private EmbeddedTrapezoidalReactiveWire[] interfaceWires;
     private String fault="",status="UNFORMED";
@@ -28,6 +28,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             compensation=n.getInt("compensation");if(compensation< -1||compensation>1)throw new IllegalArgumentException("Compensation");
             reactiveLoss=n.contains("reactiveLoss",99)?number(n,"reactiveLoss"):0;
             interfaceLoss=n.contains("interfaceLoss",99)?number(n,"interfaceLoss"):0;
+            structureLoss=n.contains("structureLoss",99)?number(n,"structureLoss"):0;
             if(n.contains("interfaceHistory",9)){var list=n.getList("interfaceHistory",10);if(list.size()!=7)throw new IllegalArgumentException("Interface branch count");for(int j=0;j<7;j++){var m=list.getCompound(j);interfaceHistory[j]=new ReactiveCompanion.State(number(m,"voltage"),number(m,"current"));}}
             if(n.contains("valveHistory",9)){var list=n.getList("valveHistory",10);if(list.size()!=valves.count())throw new IllegalArgumentException("Valve count");for(int j=0;j<list.size();j++){var m=list.getCompound(j);valves.restore(j,number(m,"temperature"),number(m,"damage"));}}
             if(n.contains("reactiveHistory",9)){var list=n.getList("reactiveHistory",10);if(list.size()!=6)throw new IllegalArgumentException("Reactive bank count");for(int j=0;j<6;j++){var m=list.getCompound(j);reactiveHistory[j]=new ReactiveCompanion.State(number(m,"voltage"),number(m,"current"));}}
@@ -39,7 +40,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     @Override void configurePanel(CompoundTag n){
         if(n.contains("replaceValve",3)){
             int j=n.getInt("replaceValve");
-            if(!formed||enabled||stored>1||j<0||j>=valves.count()||valves.temperature(j)>60||valves.damage(j)<=0)throw new IllegalArgumentException("Stop, discharge and cool a worn valve first");
+            if(!formed||enabled||stored>1||passiveEnergy()>1||j<0||j>=valves.count()||valves.temperature(j)>60||valves.damage(j)<=0)throw new IllegalArgumentException("Stop, discharge and cool a worn valve first");
             valves.restore(j,25,0);return;
         }
         if(n.getBoolean("reset")){if(valves.failed()>0)throw new IllegalArgumentException("Failed valve modules require replacement");if(temp>60||valves.maxTemperature()>70)throw new IllegalArgumentException("Cool station first");enabled=false;fault="";return;}
@@ -53,7 +54,9 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     }
     @Override int requiredSubsteps(){return enabled?(int)Math.ceil(hz*1.00001):1;}
     @Override void build(EmbeddedCircuitAccess b){
-        b.setTerminalCount(5);ac=new IElectricNode[3];externalAc=new IElectricNode[3];neutral=b.addInternalNode();
+        b.setTerminalCount(5);
+        if(!formed){for(int j=1;j<3;j++)b.connect(1e9f,b.terminalNode(0),b.terminalNode(j));b.connect(1e9f,b.terminalNode(3),b.terminalNode(4));return;}
+        ac=new IElectricNode[3];externalAc=new IElectricNode[3];neutral=b.addInternalNode();
         externalDcP=b.terminalNode(3);dcP=b.addInternalNode();dcN=b.terminalNode(4);
         var primaryN=b.addInternalNode();interfaceWires=new EmbeddedTrapezoidalReactiveWire[7];
         // Three individually occupied 1:1 isolating converter transformers, with
@@ -78,6 +81,18 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             };
             b.addWire(reactive[j]);
         }
+    }
+    double passiveEnergy(){
+        double e=0;for(int j=0;j<7;j++)e+=ReactiveCompanion.energy(ReactiveCompanion.Kind.INDUCTOR,interfaceInductance(j),interfaceHistory[j]);
+        for(int j=0;j<6;j++)e+=ReactiveCompanion.energy(j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR,reactiveValue(j),reactiveHistory[j]);
+        return e;
+    }
+    /** Retire physical passive branches when the station is dismantled. */
+    static void retireInterfaces(HvdcRating r,CompoundTag root){
+        var old=new EmbeddedHvdcConverter(r,root);double e=old.passiveEnergy();
+        if(!Double.isFinite(e))throw new IllegalArgumentException("Invalid passive energy");
+        var n=root.getCompound("IEDHvdc");n.putDouble("structureLoss",old.structureLoss+e);n.remove("reactiveHistory");n.remove("interfaceHistory");
+        root.put("IEDHvdc",n);
     }
     private double interfaceInductance(int j){
         if(j==6)return .005*rating.dc/rating.amps;
@@ -108,7 +123,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             if(run&&acToDc&&acInputEnvelope>rating.ac*.05)acR=Math.max(res(acInputEnvelope,desired),acInputEnvelope/(Math.sqrt(3)*rating.amps));
             if(run&&!acToDc&&dcInputEnvelope>rating.dc*.05)dcR=Math.max(res(dcInputEnvelope,desired),dcInputEnvelope/rating.amps);
             for(var l:acLoads)l.setResistance(acR);setResistance(dcR);
-            for(int j=0;j<6;j++){boolean selected=run&&(j<3?compensation==1:compensation==-1);reactive[j].configureBranch(reactiveValue(j),selected?bankResistance():OPEN);}
+            for(int j=0;j<6;j++){boolean selected=run&&(j<3?compensation==1:compensation==-1);reactive[j].configureBranch(reactiveValue(j),selected?bankResistance():Math.max(bankResistance(),100*rating.ac*rating.ac/(rating.watts*.1)));}
             double acPeak=acTarget*Math.sqrt(2.0/3),dcPeak=dcTarget;
             double acLimit=run&&!acToDc?IndustrialConversion.outputLimit(budget,EFF,dt,acPeak,3,rating.amps,rating.watts):0;
             double dcLimit=run&&acToDc?Math.min(rating.amps,IndustrialConversion.outputLimit(budget,EFF,dt,dcPeak,1,rating.amps,rating.watts)):0;
@@ -153,8 +168,8 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     @Override CompoundTag snapshot(){var n=saved.getCompound("IEDHvdc");n.putInt("schema",1);n.putBoolean("formed",formed);n.putBoolean("enabled",enabled);n.putBoolean("acToDc",acToDc);n.putString("fault",fault);n.putDouble("acTarget",acTarget);n.putDouble("dcTarget",dcTarget);n.putDouble("hz",hz);n.putDouble("angle",angle);n.putDouble("storedJ",stored);n.putDouble("lossJ",loss);n.putDouble("inputJ",inputJ);n.putDouble("outputJ",outputJ);n.putDouble("unresolvedJ",unresolved);n.putDouble("temperature",temp);n.putInt("compensation",compensation);n.putDouble("reactiveLoss",reactiveLoss);
         var list=new net.minecraft.nbt.ListTag();for(int j=0;j<valves.count();j++){var m=new CompoundTag();m.putDouble("temperature",valves.temperature(j));m.putDouble("damage",valves.damage(j));list.add(m);}n.put("valveHistory",list);
         var history=new net.minecraft.nbt.ListTag();for(var s:reactiveHistory){var m=new CompoundTag();m.putDouble("voltage",s.voltage());m.putDouble("current",s.current());history.add(m);}n.put("reactiveHistory",history);
-        var interfaceList=new net.minecraft.nbt.ListTag();for(var s:interfaceHistory){var m=new CompoundTag();m.putDouble("voltage",s.voltage());m.putDouble("current",s.current());interfaceList.add(m);}n.put("interfaceHistory",interfaceList);n.putDouble("interfaceLoss",interfaceLoss);
+        var interfaceList=new net.minecraft.nbt.ListTag();for(var s:interfaceHistory){var m=new CompoundTag();m.putDouble("voltage",s.voltage());m.putDouble("current",s.current());interfaceList.add(m);}n.put("interfaceHistory",interfaceList);n.putDouble("interfaceLoss",interfaceLoss);n.putDouble("structureLoss",structureLoss);
         saved.put("IEDHvdc",n);return saved.copy();}
-    @Override CompoundTag apiPanel(){var n=saved.getCompound("IEDHvdc").copy();n.remove("IEDFootprint");n.remove("reactiveHistory");n.remove("interfaceHistory");n.putDouble("interfaceLoss",interfaceLoss);n.putDouble("interfaceEnergy",interfaceEnergy);n.putBoolean("formed",formed);n.putBoolean("enabled",enabled);n.putBoolean("acToDc",acToDc);n.putString("fault",fault);n.putDouble("acTarget",acTarget);n.putDouble("dcTarget",dcTarget);n.putDouble("hz",hz);n.putDouble("storedJ",stored);n.putDouble("lossJ",loss);n.putDouble("inputJ",inputJ);n.putDouble("outputJ",outputJ);n.putDouble("unresolvedJ",unresolved);n.putDouble("temperature",temp);n.putInt("compensation",compensation);n.putDouble("reactiveLoss",reactiveLoss);n.putDouble("reactiveEnergy",reactiveEnergy);n.putDouble("estimatedVar",reactiveVar);n.putDouble("valveMaxT",valves.maxTemperature());n.putDouble("valveMaxDamage",valves.maxDamage());n.putInt("failedValves",valves.failed());
+    @Override CompoundTag apiPanel(){var n=saved.getCompound("IEDHvdc").copy();n.remove("IEDFootprint");n.remove("reactiveHistory");n.remove("interfaceHistory");n.putDouble("interfaceLoss",interfaceLoss);n.putDouble("structureLoss",structureLoss);n.putDouble("interfaceEnergy",interfaceEnergy);n.putBoolean("formed",formed);n.putBoolean("enabled",enabled);n.putBoolean("acToDc",acToDc);n.putString("fault",fault);n.putDouble("acTarget",acTarget);n.putDouble("dcTarget",dcTarget);n.putDouble("hz",hz);n.putDouble("storedJ",stored);n.putDouble("lossJ",loss);n.putDouble("inputJ",inputJ);n.putDouble("outputJ",outputJ);n.putDouble("unresolvedJ",unresolved);n.putDouble("temperature",temp);n.putInt("compensation",compensation);n.putDouble("reactiveLoss",reactiveLoss);n.putDouble("reactiveEnergy",reactiveEnergy);n.putDouble("estimatedVar",reactiveVar);n.putDouble("valveMaxT",valves.maxTemperature());n.putDouble("valveMaxDamage",valves.maxDamage());n.putInt("failedValves",valves.failed());
         var list=new net.minecraft.nbt.ListTag();for(int j=0;j<valves.count();j++){var m=new CompoundTag();m.putDouble("temperature",valves.temperature(j));m.putDouble("damage",valves.damage(j));list.add(m);}n.put("valveHistory",list);n.putString("kind","hvdc");n.putString("status",status);n.putString("device",rating.id);n.putDouble("acRating",rating.ac);n.putDouble("dcRating",rating.dc);n.putDouble("watts",rating.watts);n.putDouble("amps",rating.amps);n.putDouble("capacityJ",rating.capacity());n.putInt("valves",rating.valves());n.putInt("capacitors",rating.capacitors());n.putInt("coolers",rating.coolers);n.putInt("tiers",rating.tiers);n.putBoolean("measured",measured);if(measured){n.putDouble("acV",externalAcV);n.putDouble("dcV",externalDcV);n.putDouble("acI",externalAcI);n.putDouble("dcI",externalDcI);n.putDouble("valveAcV",acV);n.putDouble("valveDcV",dcV);n.putDouble("inputW",inputW);n.putDouble("outputW",outputW);}return n;}
 }

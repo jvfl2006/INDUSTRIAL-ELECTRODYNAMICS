@@ -271,6 +271,870 @@
     "facing=west,cell=17": {
       "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
       "y": 270
+    },
+    "facing=north,cell=18": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=18": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=18": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=18": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=19": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=19": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=19": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=19": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=20": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=20": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=20": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=20": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=21": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=21": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=21": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=21": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=22": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=22": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=22": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=22": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=23": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=23": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=23": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=23": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=24": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=24": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=24": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=24": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=25": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=25": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=25": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=25": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=26": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=26": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=26": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=26": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=27": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=27": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=27": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=27": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=28": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=28": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=28": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=28": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=29": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=29": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=29": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=29": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=30": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=30": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=30": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=30": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=31": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=31": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=31": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=31": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=32": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=32": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=32": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=32": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=33": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=33": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=33": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=33": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=34": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=34": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=34": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=34": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=35": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=35": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=35": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=35": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=36": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=36": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=36": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=36": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=37": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=37": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=37": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=37": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=38": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=38": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=38": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=38": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=39": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=39": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=39": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=39": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=40": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=40": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=40": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=40": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=41": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=41": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=41": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=41": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=42": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=42": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=42": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=42": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=43": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=43": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=43": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=43": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=44": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=44": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=44": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=44": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=45": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=45": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=45": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=45": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=46": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=46": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=46": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=46": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=47": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=47": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=47": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=47": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=48": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=48": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=48": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=48": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=49": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=49": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=49": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=49": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=50": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=50": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=50": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=50": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=51": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=51": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=51": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=51": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=52": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=52": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=52": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=52": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=53": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=53": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=53": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=53": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=54": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=54": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=54": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=54": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=55": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=55": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=55": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=55": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=56": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=56": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=56": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=56": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=57": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=57": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=57": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=57": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=58": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=58": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=58": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=58": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=59": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=59": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=59": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=59": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=60": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=60": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=60": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=60": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=61": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=61": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=61": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=61": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=62": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=62": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=62": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=62": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=63": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=63": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=63": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=63": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=64": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=64": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=64": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=64": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=65": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=65": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=65": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=65": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=66": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=66": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=66": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=66": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=67": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=67": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=67": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=67": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=68": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=68": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=68": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=68": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=69": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=69": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=69": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=69": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=70": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=70": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=70": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=70": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
+    },
+    "facing=north,cell=71": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 0
+    },
+    "facing=east,cell=71": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 90
+    },
+    "facing=south,cell=71": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 180
+    },
+    "facing=west,cell=71": {
+      "model": "industrialelectrodynamics:block/industrial/residual_current_breaker_4p_1",
+      "y": 270
     }
   }
 }

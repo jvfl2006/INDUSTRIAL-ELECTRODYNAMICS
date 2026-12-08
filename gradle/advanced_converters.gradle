@@ -98,7 +98,8 @@ tasks.register('generateAdvancedConverters'){
                     inventory<<[(0..2).collect{j->(b[0][j]+16*[x,y,z][j])*factor},(0..2).collect{j->(b[1][j]+16*[x,y,z][j])*factor},b[2]]
                 }}
             }
-            // Property is shared with old cabinets; unused state indexes never appear in a valid footprint.
+            // Invalid section indices are not placeable; still supply a baked state to avoid missing-model spam.
+            for(int i=cells;i<=71;i++)['north','east','south','west'].eachWithIndex{f,r->parts["cell=${i},facing=${f}"]=[model:ns+':block/advanced/'+id+'/0',y:r*90]}
             save("assets/${ns}/blockstates/${id}.json",[variants:master])
             save("assets/${ns}/blockstates/${id}_industrial_section.json",[variants:parts])
             def fallback=[:];(1..3).each{i->['north','east','south','west'].eachWithIndex{f,r->fallback["cell=${i},facing=${f}"]=[model:ns+':block/advanced/'+id+'/0',y:r*90]}}

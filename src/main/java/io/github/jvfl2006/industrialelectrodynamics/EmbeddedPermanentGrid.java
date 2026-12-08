@@ -833,7 +833,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(layout!=null&&!hvdcCanClaim(id,layout))throw new IllegalArgumentException("Module already owned");
         n.putBoolean("formed",layout!=null);n.putBoolean("enabled",false);
         if(layout==null){n.remove("IEDFootprint");n.putString("fault","STRUCTURE LOST");}else n.put("IEDFootprint",fp.write());
-        root.put("IEDHvdc",n);root.put("IEDFootprint",fp.write());
+        root.put("IEDHvdc",n);if(layout==null)EmbeddedHvdcConverter.retireInterfaces(HvdcRating.valueOf(spec.type().substring(5)),root);
+        root.put("IEDFootprint",fp.write());
         var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint footprint){
