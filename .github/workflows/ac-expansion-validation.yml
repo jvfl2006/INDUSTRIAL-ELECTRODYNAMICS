@@ -56,6 +56,7 @@ jobs:
         env:
           IED_NORMAL_WORLD_FIXTURE: '1'
           IED_REQUIRE_NO_PG: '1'
+          IED_REQUIRE_CREATE: '1'
         run: |
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee ac-expansion-server.log
@@ -68,6 +69,7 @@ jobs:
           grep -F 'IED_NATIVE_SUPERVISOR_CHUNK_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SERVICE_ACCESS_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_CREATE_SHAFT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_STATION_EVENT_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log

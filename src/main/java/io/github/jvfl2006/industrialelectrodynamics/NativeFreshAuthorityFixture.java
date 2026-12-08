@@ -360,6 +360,50 @@ public final class NativeFreshAuthorityFixture {
                     }
                 }
                 LogUtils.getLogger().info("IED_NATIVE_SERVICE_ACCESS_PASS: ladder tag, guarded catwalk, four orientations, collisions and no electrical devices");
+                if(!net.minecraftforge.fml.ModList.get().isLoaded("create")){
+                    require(!"1".equals(System.getenv("IED_REQUIRE_CREATE")),"Create required by integration fixture");
+                    phase=47;return;
+                }
+                phase=147;return;
+            }
+            if(phase==147){
+                var base=modularPos.offset(0,0,5);
+                for(int i=1;i<=4;i++)require(NativeLoadedWorld.loaded(level,base.east(i))&&level.isEmptyBlock(base.east(i)),"Create integration fixture occupied");
+                var shaft=MechanicalRegistry.SHAFT.get();
+                var port=MechanicalRegistry.CREATE_PORT.get();
+                var property=net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+                require(level.setBlock(base.east(),shaft.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"native shaft placement");
+                require(level.setBlock(base.east(2),port.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"Create adapter placement");
+                require(level.setBlock(base.east(3),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.shaft(level,base.east(3)),3),"Create shaft placement");
+                require(level.setBlock(base.east(4),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.motor(level,base.east(4)),3),"Create motor placement");
+                startTick=owner.totalTicks();phase=148;return;
+            }
+            if(phase==148){
+                var base=modularPos.offset(0,0,5);
+                var link=io.github.jvfl2006.industrialelectrodynamics.mechanics.NativeMechanicalTransmission.resolve(level,base,net.minecraft.core.Direction.EAST);
+                require(link!=null,"native shaft did not resolve real Create port");
+                var drive=link.drive();
+                if(Math.abs(drive.rpm())<.1){
+                    require(owner.totalTicks()<startTick+140,"Create motor did not propagate rotation");return;
+                }
+                var observed=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(3),net.minecraft.core.Direction.WEST);
+                require(observed!=null&&Math.abs(drive.rpm()-observed)<.01,"actual Create shaft speed differs from adapter");
+                require(Double.isFinite(drive.torqueLimitNm())&&drive.torqueLimitNm()>=0,"invalid game mechanical budget");
+                link.draw(0,drive.rpm());
+                var nativeShaft=(io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity)level.getBlockEntity(base.east());
+                require(nativeShaft!=null&&Math.abs(nativeShaft.speed()-drive.rpm())<.01,"native shaft telemetry missing");
+                require(level.removeBlock(base.east(4),false),"Create motor removal");
+                startTick=owner.totalTicks();phase=149;return;
+            }
+            if(phase==149){
+                var base=modularPos.offset(0,0,5);
+                var link=io.github.jvfl2006.industrialelectrodynamics.mechanics.NativeMechanicalTransmission.resolve(level,base,net.minecraft.core.Direction.EAST);
+                require(link!=null,"native shaft link lost before source removal check");
+                if(Math.abs(link.drive().rpm())>.01){
+                    require(owner.totalTicks()<startTick+140,"Create port retained ghost rotation");return;
+                }
+                for(int i=3;i>=1;i--)require(level.removeBlock(base.east(i),false),"Create integration cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_CREATE_SHAFT_PASS: real Create motor, shaft, IED adapter and native shaft telemetry; source removal stopped rotation");
                 phase=47;return;
             }
             if(phase==47){
