@@ -20,7 +20,7 @@ final class EmbeddedPersistentSourceCoupling extends ProvidedVoltageSourceCoupli
     @Override public void preSolve() {
         var step = model.begin(getNetwork() == null ? 0 : getNetwork().getDeltaTime());
         pending = step;
-        if (getResistance() != step.resistance()) setResistance(step.resistance());
+        if (getPreciseResistance() != step.resistance()) setResistance(step.resistance());
         setVoltage(step.voltage());
     }
     @Override public void postUpperSolve() {

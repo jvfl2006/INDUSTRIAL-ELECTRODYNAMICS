@@ -71,6 +71,30 @@ class AcExpansionNativeTest {
         cooled.configurePanel(acSettings(60000,true));assertTrue(cooled.apiPanel().getBoolean("enabled"));
         assertTrue(cooled.apiPanel().getCompound("thermalTripSample").isEmpty());
     }
+    @Test void virtualThermalTripRecordsTheAcceptedStepRatherThanClamping(){
+        // Game-state fixture near its existing trip threshold, no rating change.
+        var root=new CompoundTag();var state=new CompoundTag();
+        state.putDouble("temperature",159.999999);root.put("IEDGenerator",state);
+        var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,root);
+        m.bind(n,new IElectricNode[]{a,b});n.addWire(new ElectricWire(2,a,b));
+        try{
+            for(int tick=0;tick<20&&m.apiPanel().getString("fault").isEmpty();tick++){
+                m.mechanicalSample(1800,1,2,.5);n.calculate(128);
+            }
+            var panel=m.apiPanel();assertEquals("OVERHEAT",panel.getString("fault"));
+            assertFalse(panel.getBoolean("enabled"));
+            var trace=panel.getCompound("thermalTripSample");
+            assertEquals("solved_game_step",trace.getString("origin"));
+            assertTrue(trace.getDouble("temperatureBefore")<160);
+            assertTrue(trace.getDouble("temperatureAfter")>=160);
+            assertTrue(trace.getDouble("lossDeltaJ")>0);
+            assertTrue(trace.getDouble("stepSeconds")>0);
+            var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());
+            assertEquals(trace,restored.apiPanel().getCompound("thermalTripSample"));
+            assertFalse(restored.apiPanel().getBoolean("enabled"));
+        }finally{m.unbind();n.cleanup();}
+    }
     @Test void twoHighImpedanceMetersDoNotTripBelowVoltageLimit(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());

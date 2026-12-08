@@ -26,7 +26,7 @@ public class ProvidedVoltageSourceCoupling extends VoltageSourceCoupling impleme
         if(voltageProvider != null)
             setVoltage(voltageProvider.get().doubleValue());
         if(resistanceProvider != null)
-            setResistance(resistanceProvider.get().floatValue());
+            setResistance(resistanceProvider.get().doubleValue());
     }
 
     public void setVoltageProvider(Supplier<? extends Number> provider) {

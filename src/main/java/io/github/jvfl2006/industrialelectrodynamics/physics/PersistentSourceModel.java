@@ -13,7 +13,7 @@ public final class PersistentSourceModel {
                 throw new IllegalArgumentException("Invalid source state");
         }
     }
-    public record Step(double dt, double voltage, float resistance, boolean energized) {}
+    public record Step(double dt, double voltage, double resistance, boolean energized) {}
     private SourceSettings settings = SourceSettings.DEFAULT;
     private boolean tripped;
     private double angle, deliveredJ, internalLossJ, actualStep;
@@ -49,7 +49,7 @@ public final class PersistentSourceModel {
         actualStep = Double.isFinite(dt) && dt > 0 ? dt : 0;
         boolean on = settings.enabled() && !tripped && settings.adequateStep(dt);
         state = tripped ? "TRIPPED" : !settings.enabled() ? "OFF" : on ? "ON" : "LOW_SAMPLE_RATE";
-        float r = on ? (float)settings.resistance() : 1.0e6f;
+        double r = on ? settings.resistance() : 1.0e6;
         var step = new Step(actualStep, on ? settings.emf(angle) : 0, r, on);
         if (actualStep > 0) angle = Math.IEEEremainder(angle + 2 * Math.PI * settings.hz() * actualStep, 2 * Math.PI);
         if (!on) resetMeasurements();

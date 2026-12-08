@@ -26,7 +26,7 @@ public class VoltageSourceCoupling extends CouplingNode implements IStaticResidu
     @Nullable
     protected final IElectricNode negative;
     private double voltage;
-    private float resistance;
+    private double resistance;
 
     public VoltageSourceCoupling(IElectricNode positive, @Nullable IElectricNode negative, float resistance) {
         this.positive = positive;
@@ -37,7 +37,7 @@ public class VoltageSourceCoupling extends CouplingNode implements IStaticResidu
     public VoltageSourceCoupling(IElectricNode positive, @Nullable IElectricNode negative, Number resistance) {
         this.positive = positive;
         this.negative = negative;
-        this.resistance = resistance.floatValue();
+        this.resistance = resistance.doubleValue();
     }
 
     public VoltageSourceCoupling(IElectricNode positive, @Nullable IElectricNode negative, float resistance, float voltage) {
@@ -54,7 +54,12 @@ public class VoltageSourceCoupling extends CouplingNode implements IStaticResidu
         this.voltage = voltage;
     }
 
+    /** Historical float entry point, retained for the rotor adapter. */
     public void setResistance(float resistance) {
+        setResistance((double)resistance);
+    }
+
+    public void setResistance(double resistance) {
         if(network != null)
             network.alterConductanceMatrix(this.index, this.index, -(resistance - this.resistance));
         this.resistance = resistance;
@@ -86,9 +91,12 @@ public class VoltageSourceCoupling extends CouplingNode implements IStaticResidu
         return voltage;
     }
 
+    /** Legacy float view; native models must use the precise value. */
     public float getResistance() {
-        return resistance;
+        return (float)resistance;
     }
+
+    public double getPreciseResistance(){return resistance;}
 
     public IElectricNode getPositive() {
         return positive;

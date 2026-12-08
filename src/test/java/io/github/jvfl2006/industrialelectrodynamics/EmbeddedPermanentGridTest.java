@@ -948,7 +948,7 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
-    @Test void supervisorNativeWindingCircuitPreservesMagneticHistory(){
+    @Test void supervisorNativeWindingCircuitPreservesMagneticHistory() throws ReflectiveOperationException {
         var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
         var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);
         var src=source(1,0);var sourceState=src.state();var cfg=sourceState.getCompound("IEDSource");cfg.putDouble("DC",0);cfg.putDouble("RMS",24);cfg.putDouble("Hz",60);
@@ -975,6 +975,26 @@ class EmbeddedPermanentGridTest {
                 for(int t=60;t<65;t++)restored.tick(t,128);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }
+            // A test-only numerical failure after a valid microstep must
+            // restore the magnetic history and loss ledgers, not just voltage.
+            var checkpoint=g.deviceState(id(2)).getCompound("IEDSupervisor");
+            var sourceCheckpoint=g.deviceState(id(1)).getCompound("IEDSource");
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var island=((Map<?,?>)index.get(g)).get(id(2));
+            var field=island.getClass().getDeclaredField("network");field.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)field.get(island);
+            int stamp=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=stamp+2)throw new ArithmeticException("test-only magnetic history rollback");
+                }
+            });
+            g.tick(60,128);assertTrue(g.suspended(id(2)));
+            var after=g.deviceState(id(2)).getCompound("IEDSupervisor");
+            assertEquals(checkpoint.getCompound("history"),after.getCompound("history"));
+            assertEquals(checkpoint.getDouble("copperLossJ"),after.getDouble("copperLossJ"),0);
+            assertEquals(sourceCheckpoint.getDouble("DeliveredJ"),energy(g),0);
         }
     }
     @Test void teslaNativeGridRetainsReservoirAndControlsAcrossSave(){
