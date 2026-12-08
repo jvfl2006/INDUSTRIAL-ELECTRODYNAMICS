@@ -75,9 +75,15 @@ final class GameOperationsScreen extends Screen {
         line(g,tr("page",page+1,pages()).getString(),78,204,140,0xffd4dedb);
         super.render(g,mx,my,pt);
         int row=(my-y-63)/21,index=page*ROWS+row;
-        if(mx>=x+10&&mx<=x+306&&my>=y+63&&row>=0&&row<ROWS&&index<entries.size()){
+        if(mx>=x+10&&mx<=x+306&&my>=y+63&&my<y+63+ROWS*21&&(my-y-63)%21<20&&row>=0&&row<ROWS&&index<entries.size()){
             var e=entries.getCompound(index);
-            g.renderTooltip(font,Component.translatable("block.industrialelectrodynamics."+e.getString("device")),mx,my);
+            // Keep complete localized readings accessible even when the table clips them.
+            // No historical row is shown after the server reply becomes stale.
+            g.renderComponentTooltip(font,java.util.List.of(
+                Component.translatable("block.industrialelectrodynamics."+e.getString("device")),
+                Component.literal(e.getString("pos")).withStyle(net.minecraft.ChatFormatting.GRAY),
+                tr(e.getString("status")).withStyle(net.minecraft.ChatFormatting.AQUA)
+            ),mx,my);
         }
     }
 }
