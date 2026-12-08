@@ -181,13 +181,49 @@ complete remaining distinct equipment families and acceptance gates.
 The experimental supervisor is structural gameplay progression, not a
 validated new electrical envelope. All six lots remain partial.
 
+## Continuation — actual gameplay chain and phase observation (2026-12-08)
+
+- Run 48116125459 failed the ordinary in-game Create chain because the observed
+  commutator output polarity was negative at the converter input. Commit
+  `e8994bf` corrects the disposable fixture wiring, asserts positive input
+  before conversion, and requires meaningful delivered energy rather than
+  floating-point noise. No production solver or mechanical sampling change.
+- Native run 48120943135 at `e8994bf` passed the actual Create-driven chain,
+  converter energy ledger, compact transformer, distribution, load, recorder,
+  graph cleanup, and subsequent same-world restart. This closes the tested
+  ordinary gameplay chain requirement, not every converter family or range.
+  Approved candidate artifact 16195961684:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48120943135
+- Repeated graphical run 48115077536 after Forge early-window startup timeout.
+  The retry passed the ten experimental supervisor panel screenshot gate.
+  Manual visual review of these new captures remains open.
+- `6453920`: retain an unpowered experimental four-group supervisor across
+  the actual server restart. Run 48121116470 reached assembly formation but
+  failed the topology expectation: linked winding sections are separate native
+  devices. `1d39372` corrects the expected fixture topology to include all four
+  coil devices and requires membership and identity preservation. Do not claim
+  individual experimental restart acceptance before the new CI succeeds.
+- `761d138`: dedicated read-only three-phase observation panel, craftable,
+  bilingual, with own model and matching collision geometry. It reads an
+  adjacent supported loaded game's phase device and shows only finite observed
+  RMS samples; missing/suspended observations are explicit. No new electrical
+  graph component, persistent measurement cache or control operation. Unit and
+  native world tests were added with catalog and resource checks.
+- Latest native validation at checkpoint: 48121933798 (`1d39372`), pending.
+  Intermediate run 48121772666 (`761d138`) was still executing. Use the latest
+  run to assess both persistence and the new phase observer.
+- Original specification consulted; no lot is fully closed. The ordinary
+  Create gameplay chain and experimental graphical test have passed, while
+  distinct remaining machine families, broader numeric acceptance, structural
+  lifecycle verification and release gates remain open.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Isolation, rollback, finite-value validation, persistent recovery, defined workloads | Complete requested numerical/energy audit and broader full-world performance testing |
 | B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
-| C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, real Create-driven chain including all requested stages, full virtual range validation |
+| C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
