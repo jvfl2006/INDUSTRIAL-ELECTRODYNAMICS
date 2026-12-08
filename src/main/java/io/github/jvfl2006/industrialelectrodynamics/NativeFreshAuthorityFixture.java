@@ -1039,11 +1039,28 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.cableSpec(remoteCableId).isPresent()&&grid.cableSpec(remoteReturnId).isPresent()&&grid.cableSpec(remoteSplitId).isPresent()&&grid.deviceSpec(remoteJunction).isPresent(),"chunk unload destroyed cable edges or junction");
                 require(!owner.retiredCable(remoteCableId)&&!owner.retiredCable(remoteReturnId),"chunk unload retired cables");
                 require(grid.observeSource(remoteSourceId).snapshot().orElseThrow().deliveredJoules()>remoteEnergy,"detached cable circuit stopped delivering energy");
+                // Complete the ordinary asynchronous entity save after genuine
+                // eviction before testing persisted reattachment. Never respawn
+                // cable views here or change the graph to satisfy the fixture.
+                level.save(null,true,false);
+                startTick=owner.totalTicks();phase=181;return;
+            }
+            if(phase==181){
+                if(owner.totalTicks()<startTick+10)return;
+                require(!NativeLoadedWorld.loaded(level,cableSource)&&level.getEntity(remoteCableId)==null&&level.getEntity(remoteReturnId)==null&&level.getEntity(remoteSplitId)==null,"remote cable eviction did not remain complete");
                 level.getChunkSource().addRegionTicket(FIXTURE_TICKET,cableChunk,2,cableChunk);
                 level.getChunk(cableSource);
-                phase=26;return;
+                startTick=owner.totalTicks();phase=26;return;
             }
             if(phase==26){
+                if(owner.totalTicks()-startTick==200||owner.totalTicks()-startTick==600){
+                    StringBuilder report=new StringBuilder("remote entity reload: chunkLoaded=").append(NativeLoadedWorld.loaded(level,cableSource));
+                    for(var id:java.util.List.of(remoteCableId,remoteReturnId,remoteSplitId)){
+                        var e=level.getEntity(id);
+                        report.append(" ").append(id).append("=").append(e==null?"absent":e instanceof NativeHangingCableEntity view?(view.attached()?"attached":"unattached"):e.getType().toString());
+                    }
+                    LogUtils.getLogger().warn(report.toString());
+                }
                 if(!(level.getEntity(remoteCableId) instanceof NativeHangingCableEntity first)||!first.attached()||!(level.getEntity(remoteReturnId) instanceof NativeHangingCableEntity second)||!second.attached())return;
                 if(!(level.getEntity(remoteSplitId) instanceof NativeHangingCableEntity split)||!split.attached())return;
                 require(grid.status().cables()==3,"reload duplicated cable branches");

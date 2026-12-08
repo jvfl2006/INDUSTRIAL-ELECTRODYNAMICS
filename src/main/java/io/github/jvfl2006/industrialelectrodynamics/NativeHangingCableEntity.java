@@ -239,7 +239,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         if(!tag.contains(KEY,10))return;
         var n=tag.getCompound(KEY);
         try{apply(NativeCableViewState.read(n));rejected=null;}
-        catch(RuntimeException ex){rejected=n.copy();state=null;}
+        catch(RuntimeException ex){rejected=n.copy();state=null;if(!level().isClientSide)com.mojang.logging.LogUtils.getLogger().error("Rejected saved native cable view "+getUUID(),ex);}
     }
     private CableEntityFrame frame(){
         var tag=new CompoundTag();addAdditionalSaveData(tag);var v=state==null?null:state.visual();
