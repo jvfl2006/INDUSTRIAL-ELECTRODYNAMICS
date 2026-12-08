@@ -42,6 +42,9 @@ public final class NativeFreshAuthorityFixture {
     private static NativeCreateGameChainFixture createChain;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
+    private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
+    private static int colossalBaselineDevices,colossalBaselineCables;
+    private static double colossalInitialCopper;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
     private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
@@ -60,6 +63,12 @@ public final class NativeFreshAuthorityFixture {
         else if(gameServerStart!=0)gameServerLast=System.nanoTime()-gameServerStart;
     }
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
+    private static void wireColossalFixture(ServerLevel level,BlockPos a,BlockPos b,int index){
+        var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+        var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,index));
+        var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(b,index));
+        require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"colossal sandbox native cable");
+    }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9)return;
         try{
@@ -443,7 +452,7 @@ public final class NativeFreshAuthorityFixture {
                 phase=164;return;
             }
             if(phase==164){
-                // A separate unpowered colossal Minecraft platform. Its outer
+                // A separate colossal Minecraft platform. Its outer
                 // support volume is structural; no new electrical rating.
                 var pos=modularPos.offset(0,0,5);
                 require(level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"colossal experimental console");
@@ -469,6 +478,58 @@ public final class NativeFreshAuthorityFixture {
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not form");return;}
                 require(panel.getInt("segments")==300&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==80&&panel.getList("coils",10).size()==4,"colossal assembly counts");
                 var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"colossal footprint");
+                colossalBaselineDevices=grid.status().devices();colossalBaselineCables=grid.status().cables();
+                colossalInitialCopper=panel.getDouble("copperLossJ");
+                colossalSource=pos.offset(-2,0,2);colossalLoadA=pos.offset(6,0,2);colossalLoadB=pos.offset(6,4,2);
+                require(level.isEmptyBlock(colossalSource)&&level.setBlock(colossalSource,LabRegistry.SOURCE.get().defaultBlockState(),3),"colossal game source");
+                for(var load:java.util.List.of(colossalLoadA,colossalLoadB))
+                    require(level.isEmptyBlock(load)&&level.setBlock(load,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"colossal game load");
+                startTick=owner.totalTicks();phase=192;return;
+            }
+            if(phase==192){
+                var pos=modularPos.offset(0,0,5);
+                if(java.util.List.of(colossalSource,colossalLoadA,colossalLoadB).stream().anyMatch(p->grid.deviceAt(p.asLong()).isEmpty())){
+                    require(owner.totalTicks()<startTick+60,"colossal sandbox devices unavailable");return;
+                }
+                // Reuse the ordinary in-game test source and resistive load
+                // settings of the existing industrial cascade fixture.
+                for(int j=0;j<2;j++){
+                    wireColossalFixture(level,colossalSource,pos.east(),j);
+                    wireColossalFixture(level,pos.east(3),colossalLoadA,j);
+                    wireColossalFixture(level,pos.offset(3,4,0),colossalLoadB,j);
+                }
+                for(var load:java.util.List.of(colossalLoadA,colossalLoadB))
+                    require(NativeAuthorityRuntime.configureResistor(level,(IedDeviceBlockEntity)level.getBlockEntity(load),100),"colossal sandbox load settings");
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(colossalSource)).configure(new SourceSettings(true,0,24,60,0,.25,100));
+                startTick=owner.totalTicks();phase=193;return;
+            }
+            if(phase==193){
+                if(owner.totalTicks()<startTick+60)return;
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                var source=grid.deviceAt(colossalSource.asLong()).orElseThrow();
+                var loadA=grid.deviceAt(colossalLoadA.asLong()).orElseThrow();
+                var loadB=grid.deviceAt(colossalLoadB.asLong()).orElseThrow();
+                double first=grid.deviceState(loadA).getCompound("IEDDevice").getDouble("dissipated");
+                double second=grid.deviceState(loadB).getCompound("IEDDevice").getDouble("dissipated");
+                var panel=grid.livePanel(id);
+                if(first<=.001||second<=.001){
+                    require(owner.totalTicks()<startTick+160,"colossal game secondaries did not both deliver energy: "+first+" / "+second);return;
+                }
+                double delivered=grid.observeSource(source).snapshot().orElseThrow().deliveredJoules();
+                double copper=panel.getDouble("copperLossJ")-colossalInitialCopper;
+                require(panel.getBoolean("formed")&&!grid.suspended(source),"colossal game circuit lost authority");
+                require(Double.isFinite(first)&&Double.isFinite(second)&&Double.isFinite(delivered)&&Double.isFinite(copper)&&delivered>0&&copper>=0,"invalid colossal game energy ledger");
+                require(first+second+copper<=delivered+Math.max(.02,Math.abs(delivered)*.03),"colossal sandbox energy budget exceeded");
+                ((NativeProgrammableSourceEntity)level.getBlockEntity(colossalSource)).setEnabled(false);
+                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_POWERED_PASS: ordinary game input, two independently connected secondary loads, measured energy and bounded accounting");
+                startTick=owner.totalTicks();phase=194;return;
+            }
+            if(phase==194){
+                if(owner.totalTicks()<startTick+20)return;
+                for(var p:java.util.List.of(colossalLoadB,colossalLoadA,colossalSource))require(level.removeBlock(p,false),"colossal sandbox cleanup");
+                require(grid.status().devices()==colossalBaselineDevices&&grid.status().cables()==colossalBaselineCables,"colossal sandbox orphan topology");
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                var fp=PersistentGridFootprint.read(grid.deviceState(id));
                 var leaf=pos.offset(0,35,2);require(fp.contains(leaf.asLong())&&level.removeBlock(leaf,false),"colossal support removal");
                 require(fp.verify(level)==PersistentGridFootprint.Status.BROKEN,"colossal missing support not observed");
                 modularId=id;startTick=owner.totalTicks();phase=166;return;
@@ -488,7 +549,7 @@ public final class NativeFreshAuthorityFixture {
                     for(int z=1;z<=2;z++)level.removeBlock(pos.offset(1,y,z),false);
                     level.removeBlock(pos.offset(0,y,2),false);
                 }
-                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420-cell unpowered game platform, four groups, three-dimensional support layers, invalidation and identity-preserving rebuild");
+                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420-cell game platform, four groups, three-dimensional support layers, powered test, invalidation and identity-preserving rebuild");
                 phase=150;return;
             }
             if(phase==150){
