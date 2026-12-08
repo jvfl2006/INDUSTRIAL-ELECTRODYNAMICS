@@ -35,6 +35,9 @@ public final class NativeCableClientSmoke {
         if(!ENABLED||event.phase!=TickEvent.Phase.END||phase==9)return;
         var mc=Minecraft.getInstance();
         try{
+            // Only this isolated test client suppresses vanilla notification overlays.
+            mc.getToasts().clear();
+            if(ticks==0)mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             require(++ticks<6000,"client fixture timeout phase "+phase);
             if(phase==0){
                 if(mc.getOverlay()!=null||mc.screen==null){settle=0;return;}

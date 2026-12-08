@@ -23,30 +23,34 @@ virtual gameplay abstractions, not real equipment specifications.
 - Direct large-section model variants replace multipart resource dispatch, preserving
   the existing blockstate property domains and world identities.
 
-Last verified converter candidate:
-https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48080020681
+Last verified candidate (includes 300-cell lifecycle, native restart, inverter
+energy regression and defined workload):
+https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48082384176
+
+Actual Forge client evidence for direct model variants and the ten supervisor tabs:
+https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48078643999
+The client started successfully after the model-baking change. Vanilla notification
+toasts partially obscure the captured interfaces; the expanded graphical fixture
+suppresses those overlays only in the disposable test client.
 
 ## Current development (validation pending)
 
-- Native extended-laboratory terminal and junction; ordinary low-voltage game graph
-  and checkpoint regression; actual cabinet placement and teardown fixture.
-- Expanded unpowered structure fixture to 300 cells.
-- Mandatory native server milestones and restart of the same disposable world
-  before publishing the test-candidate JAR.
-- Graphical test infrastructure: previous client runs failed during model baking
-  with Java heap exhaustion. Direct variants passed package checks; actual graphical
-  success is not yet established.
+- Expanded graphical gate for both operations consoles and all seven extended
+  converter tabs, including screenshot review; this newer client run is pending.
+- Defined solver workload: 64 independent ordinary game circuits, 128 devices,
+  128 cables, 128 substeps, 10 warm-up ticks and 20 timing samples. The automated
+  regression passed; its timing is not a whole-server 20 TPS claim.
 
 ## Acceptance gates
 
 | Lot | Evidence | Remaining |
 | --- | --- | --- |
-| A | Nonfinite rejection, island isolation, save/reload, 64-circuit regression | Full numerical and energy audit; defined performance workload |
-| B | Modular game structures, independent settings, heat ledger, 106-cell fixture | 300-cell regression, complete distinct colossal equipment families, graphical review |
-| C | Existing conversion and generation, six extended laboratory variants | End-to-end gameplay operation and remaining conversion families |
-| D | Existing grid infrastructure, operations console, new distribution parts | Remaining infrastructure variants and virtual operating envelope validation |
+| A | Nonfinite rejection, island isolation, save/reload, 64-circuit regression and defined timing workload | Full numerical and energy audit; real-world gameplay TPS measurement |
+| B | Modular game structures, independent settings, heat ledger, 300-cell fixture, actual client supervisor tabs | Complete distinct colossal equipment families, unobscured graphical review |
+| C | Existing conversion and generation, six extended laboratory variants, ordinary inverter transfer/stop/reload test | Complete integrated electromechanical chain and remaining conversion families |
+| D | Existing grid infrastructure, operations console, new distribution parts and placement regression | Remaining infrastructure variants and virtual operating envelope validation |
 | E | Bilingual catalog, dedicated models and server-derived panels | Actual graphical evidence and visual review |
-| F | Native CI and packaged-resource preflight | Integrated test results, restart, graphical review and release acceptance |
+| F | Native CI, packaged-resource preflight, integrated restart | Latest graphical review, complete acceptance gates and release acceptance |
 
 Do not treat a successful intermediate build as completion of the entire
 expansion. In particular, the experimental recorder/source range does not
