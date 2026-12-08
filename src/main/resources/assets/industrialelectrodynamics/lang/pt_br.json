@@ -1293,5 +1293,11 @@
   "ied.station_log.empty": "Ainda não há observações",
   "ied.station_log.header": "Eventos da estação: %s/%s retidos (ticks do mundo)",
   "ied.station_log.event": "Tick %s: %s",
-  "ied.station_log.latest": "Última observação: %s"
+  "ied.station_log.latest": "Última observação: %s",
+  "block.industrialelectrodynamics.experimental_supervisor": "Supervisor experimental multienrolamento",
+  "item.industrialelectrodynamics.experimental_supervisor": "Supervisor experimental multienrolamento",
+  "ied.catalog.experimental_supervisor.description": "Controlador de estrutura do jogo: exige 32 células magnéticas ou mais, dois grupos primários e dois secundários. Utiliza a simulação nativa, sem classe elétrica própria.",
+  "ied.tx.experimental_console_title": "EXPERIMENTAL / CONTROLE",
+  "ied.tx.experimental_note": "Regra de montagem do jogo: 32+ células e pelo menos dois grupos independentes de cada tipo.",
+  "ied.tx.diagnosis.experimental_requirements": "Sem montagem elegível: exige 32+ células, dois grupos primários e dois secundários"
 }

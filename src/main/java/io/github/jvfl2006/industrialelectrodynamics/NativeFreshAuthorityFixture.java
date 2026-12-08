@@ -306,6 +306,42 @@ public final class NativeFreshAuthorityFixture {
                     level.removeBlock(pos.offset(x,y,0),false);
                 }
                 LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 300-cell unpowered world structure formation, UI path and cleanup");
+                phase=150;return;
+            }
+            if(phase==150){
+                var pos=modularPos.offset(0,0,5);
+                require(level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"experimental console placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++){
+                    if(x==2&&y==0)continue;
+                    var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(pos.offset(x,y,0),part.defaultBlockState(),3),"short experimental loop");
+                }
+                startTick=owner.totalTicks();phase=151;return;
+            }
+            if(phase==151){
+                if(owner.totalTicks()<startTick+10)return;
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(!grid.livePanel(id).getBoolean("formed"),"experimental console admitted ordinary loop");
+                var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
+                require(panel.getBoolean("experimentalConsole")&&panel.getString("diagnosisKey").equals("experimental_requirements"),"experimental diagnosis");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(pos.offset(x,y,0),false);
+                for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
+                    if(x==2&&y!=-1&&y!=13)continue;
+                    var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.isEmptyBlock(pos.offset(x,y,0))&&level.setBlock(pos.offset(x,y,0),part.defaultBlockState(),3),"experimental multi-winding loop");
+                }
+                startTick=owner.totalTicks();phase=152;return;
+            }
+            if(phase==152){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+40,"experimental structure did not form");return;}
+                require(panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"experimental group/cell count");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"experimental footprint");
+                require(level.removeBlock(pos.offset(1,4,0),false),"experimental winding removal");
+                require(!grid.livePanel(id).getBoolean("formed"),"experimental structure retained active topology");
+                require(level.removeBlock(pos,false),"experimental console cleanup");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++)if(x!=2||y==-1||y==13)level.removeBlock(pos.offset(x,y,0),false);
+                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS: short-loop rejection, 32-cell four-group unpowered assembly, footprint and dismantle");
                 phase=43;return;
             }
             if(phase==43){

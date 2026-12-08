@@ -331,11 +331,16 @@ public final class NativeAuthorityRuntime {
         return read(level,view,(grid,id)->{
             var panel=grid.livePanel(id);
             panel.putBoolean("numericalSuspended",grid.suspended(id));
-            if("supervisor".equals(view.nativeDeviceType()))panel.putBoolean("monumentalConsole",view.getBlockState().is(LabRegistry.UHV_SUPERVISOR.get()));
+            if("supervisor".equals(view.nativeDeviceType())){
+                var family=WindingViewFactory.assemblyClass(view.getBlockState().getBlock());
+                panel.putBoolean("monumentalConsole",family!=SupervisorAssemblyClass.STANDARD);
+                panel.putBoolean("experimentalConsole",family==SupervisorAssemblyClass.EXPERIMENTAL);
+            }
             if("supervisor".equals(view.nativeDeviceType())){
                 var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());
                 panel.put("choices",NativeSupervisorStructure.choices(choices));
-                panel.putString("diagnosisKey",NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id)));
+                String diagnosis=NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id));
+                panel.putString("diagnosisKey",panel.getBoolean("experimentalConsole")&&diagnosis.equals("no_candidate")?"experimental_requirements":diagnosis);
             }
             return panel;
         });
