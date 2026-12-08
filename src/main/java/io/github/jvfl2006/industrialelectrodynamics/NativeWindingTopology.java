@@ -32,8 +32,13 @@ final class NativeWindingTopology {
    }
   }return List.copyOf(result);
  }
+ static Set<UUID> claimsExcept(EmbeddedPermanentGrid grid,UUID owner){
+  var claimed=new HashSet<UUID>();
+  for(var d:grid.deviceSpecs())if(d.type().equals("supervisor")&&!d.id().equals(owner))claimed.addAll(members(d.state()));
+  return Set.copyOf(claimed);
+ }
  static boolean claimedByAnother(EmbeddedPermanentGrid grid,UUID owner,UUID member){
-  for(var d:grid.deviceSpecs())if(d.type().equals("supervisor")&&!d.id().equals(owner)&&members(d.state()).contains(member))return true;return false;
+  return claimsExcept(grid,owner).contains(member);
  }
  static int turns(EmbeddedPermanentGrid grid,UUID member){
   for(var d:grid.deviceSpecs()){

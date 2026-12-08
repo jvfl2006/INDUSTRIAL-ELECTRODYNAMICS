@@ -461,7 +461,10 @@ public final class NativeAuthorityRuntime {
                 var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
                     data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
-                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE ){
+                }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE
+                         &&Math.floorMod(level.getGameTime()+d.position(),10)==0){
+                    // Only formation discovery is staggered. Loaded formed structures
+                    // still receive their integrity checks before every solver tick.
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();}
                 }
