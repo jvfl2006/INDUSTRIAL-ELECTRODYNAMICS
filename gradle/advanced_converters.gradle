@@ -22,7 +22,7 @@ tasks.register('generateAdvancedConverters'){
         data.each{k->
             String id=k.id;int cells=k.w*k.h*k.d;def inventory=[];def parts=[:];def master=[:]
             String mode=k.mode;boolean mv=k.volts>1000
-            String shell=mode=='RECTIFY'?'green':mode=='INVERT'?'blue':'polymer_gray'
+            String shell=k.lab?'monumental_console':mode=='RECTIFY'?'green':mode=='INVERT'?'blue':'polymer_gray'
             for(int i=0;i<cells;i++){
                 int x=i%k.w,z=i.intdiv(k.w)%k.d,y=i.intdiv(k.w*k.d)
                 def cubes=[];def add={List a,List b,String m->cubes<<[a,b,m]}
@@ -44,6 +44,7 @@ tasks.register('generateAdvancedConverters'){
                             }
                         }
                         add([2,6.3,.6],[14,8.5,2],'steel');add([3,6.7,.2],[11,8.1,.6],'display')
+                        if(k.lab){add([1,7,.1],[2,8.5,.6],'amber');add([14,7,.1],[15,8.5,.6],'amber')}
                     }else if(x==0&&y>0){
                         // Low-voltage control bay, scope bezel, emergency stop.
                         add([2,4,.7],[14,13.5,2],'steel');add([3,8,.3],[13,12.7,.7],'scope')

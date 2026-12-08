@@ -12,7 +12,7 @@ final class AdvancedConverterScreen extends Screen {
     private static final int W=356,H=236,FG=0xffdce8ed,MUTED=0xff9badb7,OK=0xff8edab1,BAD=0xffff9985;
     private static final int[] TAB_COLORS={0xff9cdeb1,0xff80c3e8,0xffe3c478,0xff9eaaff,0xffb6a8ed,0xffff9985,0xffe5a35f};
     private final BlockPos pos;private CompoundTag data;private int x,y,tab,ticks;private EditBox volts,hz;private Button sequence,apply,stop,reset;private boolean reverse,regulated;private String error="";
-    private AdvancedConverterScreen(BlockPos p,CompoundTag d){super(Component.literal(d.getString("device").replace('_',' ')));pos=p;data=d;reverse=d.getBoolean("reverse");regulated=d.getBoolean("regulated");}
+    private AdvancedConverterScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));pos=p;data=d;reverse=d.getBoolean("reverse");regulated=d.getBoolean("regulated");}
     static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new AdvancedConverterScreen(m.pos(),m.data()));else if(mc.screen instanceof AdvancedConverterScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.visibility();}}
     private static Component tr(String key){return Component.translatable("ied.converter.ui."+key);}
     private Button button(String label,int dx,int dy,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(label),b->r.run()).bounds(x+dx,y+dy,w,18).build());}
@@ -38,7 +38,7 @@ final class AdvancedConverterScreen extends Screen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
-        renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);line(g,title.getString(),7,FG);
+        renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);line(g,font.plainSubstrByWidth(title.getString(),W-20),7,FG);
         line(g,data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("faultCode").isEmpty()?data.getString("status"):data.getString("faultCode"),50,data.getString("faultCode").isEmpty()&&!data.getBoolean("numericalSuspended")?OK:BAD);
         switch(tab){
             case 0->{line(g,"Rated AC line "+q("acRating","V")+" / DC "+q("dcRating","V"),72,FG);line(g,q("watts","W")+" / "+q("amps","A"),90,FG);line(g,"Input "+measured("inputW","W")+" / output "+measured("outputW","W"),110,OK);line(g,"Temperature "+n("temperature")+" C",130,FG);}

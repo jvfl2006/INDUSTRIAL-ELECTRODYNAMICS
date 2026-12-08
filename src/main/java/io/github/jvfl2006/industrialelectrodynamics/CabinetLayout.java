@@ -27,7 +27,13 @@ enum CabinetLayout {
     MV_RECTIFIER_12_13K8("mv_rectifier_12_13k8",6,3,2),
     MV_RECTIFIER_12_34K5("mv_rectifier_12_34k5",6,4,3),
     FREQUENCY_SINGLE_BT("frequency_converter_single",1,2,1),
-    FREQUENCY_THREE_BT("frequency_converter_three",2,2,1);
+    FREQUENCY_THREE_BT("frequency_converter_three",2,2,1),
+    LAB_EXTENDED_RECTIFIER_SINGLE("lab_extended_rectifier_single",3,3,2),
+    LAB_EXTENDED_INVERTER_SINGLE("lab_extended_inverter_single",3,3,2),
+    LAB_EXTENDED_FREQUENCY_SINGLE("lab_extended_frequency_single",3,3,2),
+    LAB_EXTENDED_RECTIFIER_THREE("lab_extended_rectifier_three",4,3,2),
+    LAB_EXTENDED_INVERTER_THREE("lab_extended_inverter_three",4,3,2),
+    LAB_EXTENDED_FREQUENCY_THREE("lab_extended_frequency_three",4,3,2);
     final String id;final int width,height,depth;
     CabinetLayout(String id,int width,int height,int depth){this.id=id;this.width=width;this.height=height;this.depth=depth;}
     int cells(){return width*height*depth;}

@@ -6,13 +6,13 @@ a=root/f"src/main/resources/assets/{ns}"
 java=root/f"src/main/java/io/github/jvfl2006/{ns}"
 layouts=json.loads((root/"gradle/advanced_converter_layouts.json").read_text())
 ids={x["id"] for x in layouts}
-assert len(layouts)==18 and len(ids)==18
+assert len(layouts)==24 and len(ids)==24
 assert sum(x.get("pulses")==12 for x in layouts)==4
 fixed={"generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta","mechanical_governor","sync_check_breaker_mv"}
 fixed|={f"hvdc_station_{v}kv" for v in (69,138,230,500)}
 fixed|={"hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"}
 all_ids=ids|fixed
-assert len(all_ids)==35
+assert len(all_ids)==41
 catalog=(java/"CreativeCatalog.java").read_text()
 for id_ in all_ids:
     assert catalog.count('"'+id_+'"')==1,id_
@@ -52,7 +52,7 @@ for id_ in uhv_ids:
     for folder in ("recipes","loot_tables/blocks"):
         assert (root/f"src/main/resources/data/{ns}/{folder}/{id_}.json").is_file(),(folder,id_)
 assert len(json.loads((a/"blockstates/uhv_core_pack.json").read_text())["variants"])==6
-print("35 AC item definitions, 18 cabinet layouts and 10 experimental expansion asset contracts checked.")
+print("41 AC item definitions, 24 cabinet layouts and 10 experimental expansion asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())

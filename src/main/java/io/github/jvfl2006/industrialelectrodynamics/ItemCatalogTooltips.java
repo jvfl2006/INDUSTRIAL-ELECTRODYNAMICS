@@ -75,6 +75,7 @@ public final class ItemCatalogTooltips {
         for(var k:ConverterKind.values())if(k.id.equals(id)){
             if(k.advanced()){
                 line(out,"converter",n(k.acRating),n(k.dcRating));line(out,"converter_current",n(k.amps),n(k.watts));
+                if(k.extendedLab())line(out,"extended_lab");
                 if(k.twelvePulse())line(out,"secondary",n(k.secondaryRating()));
                 if(k.mode!=ConverterKind.Mode.RECTIFY)line(out,"frequency");
             }else line(out,k.inverter?"legacy_inverter":"legacy_rectifier",n(k.amps));

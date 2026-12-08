@@ -107,6 +107,24 @@ class AcExpansionNativeTest {
             var restored=new EmbeddedAdvancedConverter(kind,m.snapshot());assertFalse(restored.apiPanel().getBoolean("enabled"));
         }
     }
+    @Test void extendedLabVariantsHaveIndependentGameEnvelopeAndValidNativeBindings(){
+        int count=0;
+        for(var kind:ConverterKind.values()){
+            if(!kind.extendedLab())continue;count++;
+            assertTrue(kind.advanced());assertTrue(kind.acRating>1000);
+            // This progression does not raise the existing small laboratory
+            // energy budget. It is a game range, not real equipment sizing.
+            assertEquals(kind.phases==1?ConverterKind.FREQUENCY_SINGLE_BT.watts:ConverterKind.FREQUENCY_THREE_BT.watts,kind.watts);
+            var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+            var circuit=EmbeddedCircuitAccess.isolated(kind.terminals());m.build(circuit);
+            assertTrue(m.apiPanel().getBoolean("extendedLab"));
+            if(kind.mode==ConverterKind.Mode.RECTIFY)assertEquals(kind.phases==1?2:6,m.apiPanel().getInt("pulses"));
+            var restored=new EmbeddedAdvancedConverter(kind,m.snapshot());
+            assertFalse(restored.apiPanel().getBoolean("enabled"));
+            assertEquals(kind.id,restored.apiPanel().getString("device"));
+        }
+        assertEquals(6,count);
+    }
     @Test void rectifierModesCannotChangeWhileRunning(){
         var m=new EmbeddedAdvancedConverter(ConverterKind.MV_RECTIFIER_3K3,new CompoundTag());var t=new CompoundTag();t.putDouble("volts",400);t.putDouble("hz",60);t.putDouble("dcTarget",1000);t.putBoolean("enabled",true);m.configurePanel(t);
         t.putBoolean("regulated",true);assertThrows(IllegalArgumentException.class,()->m.configurePanel(t));

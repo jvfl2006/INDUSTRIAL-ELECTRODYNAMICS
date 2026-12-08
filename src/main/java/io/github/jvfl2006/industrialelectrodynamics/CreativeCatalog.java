@@ -50,10 +50,10 @@ public final class CreativeCatalog {
             family("Compatibility", "transformer_controller", "module_winding", "module_secondary_winding")
         );
         case CONVERSION -> List.of(
-            family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase", "mv_rectifier_3k3", "mv_rectifier_6k6", "mv_rectifier_13k8", "mv_rectifier_34k5"),
+            family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase", "mv_rectifier_3k3", "mv_rectifier_6k6", "mv_rectifier_13k8", "mv_rectifier_34k5", "lab_extended_rectifier_single", "lab_extended_rectifier_three"),
             family("Twelve-pulse rectifiers", "mv_rectifier_12_3k3", "mv_rectifier_12_6k6", "mv_rectifier_12_13k8", "mv_rectifier_12_34k5"),
-            family("Inverters", "inverter_single_phase", "inverter_three_phase", "mv_inverter_3k3", "mv_inverter_6k6", "mv_inverter_13k8", "mv_inverter_34k5"),
-            family("Frequency conversion", "frequency_converter_single", "frequency_converter_three", "mv_frequency_3k3", "mv_frequency_6k6", "mv_frequency_13k8", "mv_frequency_34k5"),
+            family("Inverters", "inverter_single_phase", "inverter_three_phase", "mv_inverter_3k3", "mv_inverter_6k6", "mv_inverter_13k8", "mv_inverter_34k5", "lab_extended_inverter_single", "lab_extended_inverter_three"),
+            family("Frequency conversion", "frequency_converter_single", "frequency_converter_three", "mv_frequency_3k3", "mv_frequency_6k6", "mv_frequency_13k8", "mv_frequency_34k5", "lab_extended_frequency_single", "lab_extended_frequency_three"),
             family("Conversion operation", "conversion_operations_console"),
             family("HVDC stations", "hvdc_station_69kv", "hvdc_station_138kv", "hvdc_station_230kv", "hvdc_station_500kv"),
             family("HVDC AC and valve hall", "hvdc_ac_bay", "hvdc_converter_transformer", "hvdc_filter_module", "hvdc_valve_module", "hvdc_link_capacitor", "hvdc_cooling_skid", "hvdc_reactor_module", "hvdc_dc_bay")
