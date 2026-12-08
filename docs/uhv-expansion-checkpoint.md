@@ -358,12 +358,55 @@ validated new electrical envelope. All six lots remain partial.
   equipment ratings, protection thresholds or physical construction guidance
   are implied.
 
+## Continuation — Lot B volumetric gameplay structures and independent acceptance (2026-12-08)
+
+- The ordinary two-stage industrial game chain passed in native runs
+  48133733081, 48134217449, 48135343072, 48135793970 and 48136043755.
+  Those full runs did not pass all downstream regression gates.
+- `ab91159`: bounded directional support shells extending beyond the existing
+  closed-loop spine, separate direct/outer support counts and diagram, and
+  retained HV/EHV game assembly restart fixtures. The outer shell changes
+  structural ownership and presentation, not the magnetic solver coefficients.
+  Existing direct reinforcement behavior and conventional saves are preserved.
+  Formation is capped at 512 structure cells and 2048 footprint observations;
+  no arbitrary branched magnetic circuit or new electrical envelope is claimed.
+- `ceda246`: isolate new graphical fixtures from the existing cabinet footprint;
+  improve reload diagnostics. Graphical run 48135793868 passed, including the
+  two actual industrial diagnostic panels and baked models. Screenshots:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48135793868/artifacts/16201278339
+  Manual review of the new images is still open.
+- `089b5ec`: real 420-cell unpowered experimental platform with four winding
+  groups, layered support volume, removal, validation and identity-preserving
+  rebuild. The actual world marker passed in run 48136043755. That run later
+  failed its Create motor propagation check, unrelated to the passed marker.
+- `5a086a7`: validates bounded volume diagram counts, cell identities, and
+  support depths; preserves legacy tags. Also tests missing-authority diagnostic
+  access after a null-grid fix. Forge unit regressions passed in 48136269356.
+- `de9b0cc`: separate development-only native Lot B gameplay/restart gate
+  (48136557327); the isolated world lifecycle passed and the three-family
+  restart is still executing at this checkpoint. The normal full suite is
+  unchanged in scope.
+- Remote cable reloading repeatedly failed after the industrial chain passed.
+  Run 48135793970 proved that the three original cable entities were present
+  but unattached. An explicit save flush did not fix it. Commit `aeeb96b`
+  queues disk-loaded cable UUIDs and binds the original existing entity on
+  authority validation, rather than relying on entity ticking. It restores
+  the natural unload/reload fixture; never spawns replacement views or creates
+  graph edges. Latest full run 48136938629 and isolated run 48136938783 are
+  pending. Root-cause correction is not certified until the full test passes.
+- Remaining original Lot B acceptance: independent magnetic equipment models
+  and general branched magnetic topology are not implemented by the outer
+  support shell; full requested virtual operating-range validation, latest
+  native/isolated CI and manual graphical acceptance remain outstanding.
+  No electrical ratings, protection limits or real equipment sizing were
+  changed.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Industrial HV/EHV gameplay families, directional reinforcement ownership, 300-cell formation, chunk lifecycle, experimental restart, native CI 48133475113 passed; new chain and diagnostics CI pending | General volumetric cores, differentiated simulation, complete virtual-range and family-specific restart acceptance; graphical/manual review |
+| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, isolated restart pending | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest native/isolated CI and manual visual review |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
