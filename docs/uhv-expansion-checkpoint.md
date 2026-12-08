@@ -292,12 +292,15 @@ validated new electrical envelope. All six lots remain partial.
   adapter and checkpoints. Existing float views remain at the legacy rotor
   interface for compatibility. Added a magnetic history/loss rollback test
   and actual in-model game thermal-trip/reload test.
-  Run 48128535989 passed standalone and Forge unit regressions; world/restart
-  validation still pending at this checkpoint.
+  Full native run 48128535989 passed, including world and restart, with
+  candidate artifact 16197977804. The 32-circuit game fixture reported p95
+  authority 25.544 ms and server event span 34.893 ms (20 samples).
 - `49fc88e` removes residual coefficient narrowing in native construction,
   rejects explicitly corrupt saved magnetic history instead of silently
   replacing it with zero, and routes invalid solved reactive history through
-  the island rollback path. Native run 48128981896 pending.
+  the island rollback path. Native run 48128981896 passed standalone and
+  Forge unit regressions; packaging and world/restart remain pending at this
+  checkpoint.
 - Precision-boundary decision: native matrix values, stored histories, source
   settings and main coupling coefficients use double. Legacy commutator
   rotor interfaces retain float for existing mechanical compatibility;
