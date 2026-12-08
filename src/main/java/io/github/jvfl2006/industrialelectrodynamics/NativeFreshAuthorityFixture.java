@@ -28,7 +28,7 @@ public final class NativeFreshAuthorityFixture {
     private static long startTick;
     private static net.minecraftforge.common.util.FakePlayer effectActor;
     private static UUID contactPig,clampCable;
-    private static BlockPos arcSource,rfSupply;
+    private static BlockPos arcSource,rfSupply,qualityPos;
     private static long rfStarted;
     private static boolean rfObserved;
     private static int workloadIndex;
@@ -860,6 +860,28 @@ public final class NativeFreshAuthorityFixture {
                 LogUtils.getLogger().info("IED_NATIVE_D_ARC_PASS: actual loaded terminals, voltage-driven channel energy and extinction on shutdown");
                 require(grid.status().devices()==2&&grid.status().cables()==2,"fresh checkpoint graph incomplete");
                 require(grid.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>0,"fresh checkpoint has no delivered energy");
+                qualityPos=a.offset(0,0,3);
+                require(level.isEmptyBlock(qualityPos)&&level.setBlock(qualityPos,LabRegistry.DEVICES.get(LabKind.QUALITY_RECORDER).get().defaultBlockState(),3),"quality recorder placement");
+                phase=51;return;
+            }
+            if(phase==51){
+                if(grid.deviceAt(qualityPos.asLong()).isEmpty())return;
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                for(int i=0;i<2;i++){
+                    var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(qualityPos,i));
+                    require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"quality recorder cable");
+                }
+                startTick=owner.totalTicks();phase=52;return;
+            }
+            if(phase==52){
+                if(owner.totalTicks()<startTick+40)return;
+                var id=grid.deviceAt(qualityPos.asLong()).orElseThrow();
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(qualityPos);
+                var panel=NativePanelDispatch.read(level,view);
+                require(panel.getBoolean("measured")&&Math.abs(panel.getDouble("vrms")-24)<1,"quality recorder native measurement: "+panel);
+                require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder did not retain accepted measurement windows");
+                require(grid.status().devices()==3&&grid.status().cables()==4,"quality checkpoint topology mismatch");
+                LogUtils.getLogger().info("IED_NATIVE_QUALITY_PASS: placed recorder, native panel and measured history");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
@@ -870,8 +892,8 @@ public final class NativeFreshAuthorityFixture {
     private static void restart(ServerLevel level,NativeAuthoritySavedData owner){
         require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"fresh native checkpoint not restored");
         require(owner.retiredMasters().size()==1,"remote retirement checkpoint lost");
-        var grid=owner.grid();require(grid.status().devices()==2&&grid.status().cables()==2,"fresh restart topology mismatch");
-        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=2)return;
+        var grid=owner.grid();require(grid.status().devices()==3&&grid.status().cables()==4,"fresh restart topology mismatch");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=3)return;
         for(var id:grid.physicalCableIds())if(!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
         for(var spec:grid.deviceSpecs()){
             var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
@@ -880,6 +902,10 @@ public final class NativeFreshAuthorityFixture {
                 require(view instanceof NativeProgrammableSourceEntity,"fresh source restored using legacy class");
                 var state=grid.observeSource(spec.id()).snapshot().orElseThrow();
                 require(state.enabled()&&state.dcVolts()==24&&state.deliveredJoules()>0,"fresh restored source state lost");
+            }else if(spec.type().equals("QUALITY_RECORDER")){
+                var panel=grid.livePanel(spec.id());
+                require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder historical windows lost");
+                LogUtils.getLogger().info("IED_NATIVE_QUALITY_RESTART_PASS: persistent historical windows and original device identity");
             }else require(grid.deviceState(spec.id()).getCompound("IEDDevice").getDouble("resistance")==20,"fresh restored resistor configuration lost");
         }
         LogUtils.getLogger().info("IED_NATIVE_FRESH_RESTART_PASS: original source ID, native class, settings, cable leases, retired master and continued solving; generation="+owner.generation());
