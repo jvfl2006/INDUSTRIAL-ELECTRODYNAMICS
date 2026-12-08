@@ -38,6 +38,7 @@ public final class NativeFreshAuthorityFixture {
     private static UUID remoteSupervisorId;
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
+    private static NativeCreateGameChainFixture createChain;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9)return;
@@ -456,6 +457,13 @@ public final class NativeFreshAuthorityFixture {
                 link.draw(0,drive.rpm());
                 var nativeShaft=(io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity)level.getBlockEntity(base.east());
                 require(nativeShaft!=null&&Math.abs(nativeShaft.speed()-drive.rpm())<.01,"native shaft telemetry missing");
+                createChain=new NativeCreateGameChainFixture(base,grid);
+                createChain.place(level,owner.totalTicks());phase=155;return;
+            }
+            if(phase==155){
+                if(!createChain.step(level,owner))return;
+                createChain=null;
+                var base=modularPos.offset(0,0,5);
                 require(level.removeBlock(base.east(4),false),"Create motor removal");
                 startTick=owner.totalTicks();phase=149;return;
             }
