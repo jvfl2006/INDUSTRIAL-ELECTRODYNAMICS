@@ -1382,5 +1382,17 @@
   "ied.phase_observer.missing": "%s: no current observation",
   "ied.phase_observer.stale": "Observation expired",
   "ied.phase_observer.no_sample": "No current sample",
-  "ied.phase_observer.read_only": "Read-only observation"
+  "ied.phase_observer.read_only": "Read-only observation",
+  "item.industrialelectrodynamics.hv_industrial_supervisor": "Industrial HV Supervisor",
+  "block.industrialelectrodynamics.hv_industrial_supervisor": "Industrial HV Supervisor",
+  "ied.catalog.hv_industrial_supervisor.description": "Game assembly: 12+ cells, 2+ groups (both types) and 1+ mounted packs. No separate electrical rating.",
+  "ied.tx.industrial_note": "Game assembly: 12+ cells, 2+ groups (both types) and 1+ mounted packs. No separate electrical rating.",
+  "ied.tx.diagnosis.industrial_requirements": "No eligible assembly. Game assembly: 12+ cells, 2+ groups (both types) and 1+ mounted packs. No separate electrical rating.",
+  "ied.tx.industrial_console_title": "INDUSTRIAL HV / CONTROL",
+  "item.industrialelectrodynamics.ehv_industrial_supervisor": "Heavy EHV Supervisor",
+  "block.industrialelectrodynamics.ehv_industrial_supervisor": "Heavy EHV Supervisor",
+  "ied.catalog.ehv_industrial_supervisor.description": "Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
+  "ied.tx.heavy_industrial_note": "Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
+  "ied.tx.diagnosis.heavy_industrial_requirements": "No eligible assembly. Game assembly: 20+ cells, 3+ groups (both types) and 2+ mounted packs. No separate electrical rating.",
+  "ied.tx.heavy_industrial_console_title": "HEAVY EHV / CONTROL"
 }

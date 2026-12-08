@@ -28,7 +28,7 @@ class CreativeCatalogTest {
             "residual_current_breaker_4p", "surge_protection_device", "tesla_base", "tesla_controller", "tesla_primary", "tesla_secondary",
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",
-            "transformer_compact", "transformer_controller", "transformer_supervisor", "uhv_supervisor", "experimental_supervisor", "voltage_protection_relay",
+            "transformer_compact", "transformer_controller", "transformer_supervisor", "hv_industrial_supervisor", "ehv_industrial_supervisor", "uhv_supervisor", "experimental_supervisor", "voltage_protection_relay",
             "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module", "battery_core_test", "lead_acid_charger", "lead_battery_compact", "lead_battery_commercial", "lead_battery_industrial", "lead_battery_stationary", "lead_battery_high_capacity", "lead_battery_central", "lead_positive_plate_stock", "lead_negative_plate_stock", "lead_separator_stock", "lead_electrolyte_stock", "lead_partition_stock", "lead_busbar_stock"
         ));
         for(String chemistry:List.of("li_ion","nmc","lfp","lto","nicd","nimh","sodium_ion")){
@@ -74,6 +74,10 @@ class CreativeCatalogTest {
         assertEquals(List.of("resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),components.subList(0,5));
         var wiring=CreativeCatalog.items(CreativeCatalog.Section.WIRING);
         assertEquals(List.of("ied_copper_2_5","ied_copper_16_bare","ied_copper_16_insulated","ied_copper_70"),wiring.subList(0,4));
+        var tx=CreativeCatalog.items(CreativeCatalog.Section.TRANSFORMERS);
+        assertEquals(tx.indexOf("hv_industrial_supervisor")+1,tx.indexOf("ehv_industrial_supervisor"));
+        assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("hv_industrial_supervisor"));
+        assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("ehv_industrial_supervisor"));
         assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("uhv_supervisor"));
         assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("experimental_supervisor"));
         assertEquals(CreativeCatalog.Section.GENERATION,CreativeCatalog.section("generator_ac_pickup_star"));

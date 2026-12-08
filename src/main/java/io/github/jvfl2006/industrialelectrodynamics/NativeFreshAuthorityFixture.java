@@ -458,7 +458,45 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false),"experimental console cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++)if(x!=2||y==-1||y==13)level.removeBlock(pos.offset(x,y,0),false);
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS: short-loop rejection, 32-cell four-group unpowered assembly, footprint and dismantle");
-                phase=43;return;
+                phase=170;return;
+            }
+            if(phase==170||phase==174){
+                boolean heavy=phase==174;var pos=modularPos.offset(0,0,5);
+                var block=heavy?LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get():LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get();
+                require(level.setBlock(pos,block.defaultBlockState(),3),"industrial supervisor placement");
+                int top=heavy?7:3;
+                for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++){
+                    if(x==2&&y!=-1&&y!=top)continue;
+                    var part=(x!=2&&(y==0||heavy&&x==1&&y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(pos.offset(x,y,0),part.defaultBlockState(),3),"industrial game loop");
+                }
+                startTick=owner.totalTicks();phase++;return;
+            }
+            if(phase==171||phase==175){
+                if(owner.totalTicks()<startTick+10)return;
+                boolean heavy=phase==175;var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(!grid.livePanel(id).getBoolean("formed"),"industrial accepted missing reinforcement");
+                var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
+                require(panel.getString("diagnosisKey").equals(heavy?"heavy_industrial_requirements":"industrial_requirements"),"industrial diagnosis");
+                var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
+                require(level.setBlock(pos.offset(2,-2,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"industrial mounted pack");
+                if(heavy)require(level.setBlock(pos.offset(2,-1,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"heavy mounted pack");
+                startTick=owner.totalTicks();phase++;return;
+            }
+            if(phase==172||phase==176){
+                boolean heavy=phase==176;var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                if(!grid.livePanel(id).getBoolean("formed")){require(owner.totalTicks()<startTick+40,"industrial assembly did not form");return;}
+                var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
+                require(panel.getString("assemblyFamily").equals(heavy?"HEAVY_INDUSTRIAL":"INDUSTRIAL"),"industrial family panel");
+                require(panel.getInt("segments")== (heavy?20:12)&&panel.getList("coils",10).size()==(heavy?3:2),"industrial game layout");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"industrial footprint");
+                require(level.removeBlock(pos.offset(2,-2,0),false),"industrial pack removal");
+                require(!grid.livePanel(id).getBoolean("formed"),"industrial assembly survived missing required pack");
+                require(level.removeBlock(pos,false),"industrial console cleanup");
+                if(heavy)level.removeBlock(pos.offset(2,-1,1),false);
+                int top=heavy?7:3;for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++)if(x!=2||y==-1||y==top)level.removeBlock(pos.offset(x,y,0),false);
+                if(heavy){LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_FAMILIES_PASS: distinct HV and EHV game assembly requirements, formation and dismantle");phase=43;}else phase=174;
+                return;
             }
             if(phase==43){
                 // New functional game parts: verify native registration and

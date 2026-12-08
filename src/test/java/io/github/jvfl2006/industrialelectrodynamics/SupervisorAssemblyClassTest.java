@@ -10,6 +10,12 @@ class SupervisorAssemblyClassTest {
         assertTrue(e.accepts(32,2,2));
         assertTrue(e.accepts(300,2,2));
     }
+    @Test void industrialProgressionRequiresDifferentGameModules(){
+        var hv=SupervisorAssemblyClass.INDUSTRIAL;var ehv=SupervisorAssemblyClass.HEAVY_INDUSTRIAL;
+        assertFalse(hv.accepts(11,1,1,1));assertFalse(hv.accepts(12,1,1,0));assertTrue(hv.accepts(12,1,1,1));
+        assertFalse(ehv.accepts(19,2,1,2));assertFalse(ehv.accepts(20,1,1,2));assertFalse(ehv.accepts(20,2,1,1));
+        assertTrue(ehv.accepts(20,2,1,2));assertTrue(ehv.accepts(20,1,2,2));
+    }
     @Test void priorFamiliesKeepExistingAdmission(){
         for(var family:new SupervisorAssemblyClass[]{SupervisorAssemblyClass.STANDARD,SupervisorAssemblyClass.MONUMENTAL}){
             assertTrue(family.accepts(8,1,1));

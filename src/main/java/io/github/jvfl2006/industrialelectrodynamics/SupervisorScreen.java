@@ -31,7 +31,7 @@ final class SupervisorScreen extends Screen {
     private String error="";
     private String pDraft,sDraft,vDraft="24",fDraft="60";
     private SupervisorScreen(BlockPos p,CompoundTag d){
-        super(Component.translatable(d.getBoolean("experimentalConsole")?"ied.tx.experimental_console_title":d.getBoolean("monumentalConsole")?"ied.tx.uhv_console_title":"ied.tx.modular_console_title"));pos=p;data=d;
+        super(Component.translatable(switch(d.getString("assemblyFamily")){case "INDUSTRIAL"->"ied.tx.industrial_console_title";case "HEAVY_INDUSTRIAL"->"ied.tx.heavy_industrial_console_title";default->d.getBoolean("experimentalConsole")?"ied.tx.experimental_console_title":d.getBoolean("monumentalConsole")?"ied.tx.uhv_console_title":"ied.tx.modular_console_title";}));pos=p;data=d;
         pDraft=Integer.toString(d.getInt("p"));sDraft=Integer.toString(d.getInt("s"));
     }
     static void receive(LabNetwork.Panel m){
@@ -245,7 +245,7 @@ final class SupervisorScreen extends Screen {
                 yy=metric(g,"segments",Integer.toString(data.getInt("segments")),yy);
                 yy=metric(g,"windings",Integer.toString(coils().size()),yy);
                 yy=metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"--",yy);
-                if(data.getBoolean("monumentalConsole"))wrap(g,tr(data.getBoolean("experimentalConsole")?"experimental_note":"console_note").getString(),16,yy+4,280,DIM);
+                if(data.getBoolean("monumentalConsole"))wrap(g,tr(switch(data.getString("assemblyFamily")){case "INDUSTRIAL"->"industrial_note";case "HEAVY_INDUSTRIAL"->"heavy_industrial_note";default->data.getBoolean("experimentalConsole")?"experimental_note":"console_note";}).getString(),16,yy+4,280,DIM);
             }
         }else{
             int yy=wrap(g,msg("game_help_1"),12,56,292,INK);

@@ -335,12 +335,13 @@ public final class NativeAuthorityRuntime {
                 var family=WindingViewFactory.assemblyClass(view.getBlockState().getBlock());
                 panel.putBoolean("monumentalConsole",family!=SupervisorAssemblyClass.STANDARD);
                 panel.putBoolean("experimentalConsole",family==SupervisorAssemblyClass.EXPERIMENTAL);
+                panel.putString("assemblyFamily",family.name());
             }
             if("supervisor".equals(view.nativeDeviceType())){
                 var choices=NativeSupervisorStructure.scan(level,grid,id,view.getBlockPos());
                 panel.put("choices",NativeSupervisorStructure.choices(choices));
                 String diagnosis=NativeSupervisorStructure.diagnosis(choices,grid.deviceState(id).getCompound("IEDSupervisor"),grid.suspended(id));
-                panel.putString("diagnosisKey",panel.getBoolean("experimentalConsole")&&diagnosis.equals("no_candidate")?"experimental_requirements":diagnosis);
+                panel.putString("diagnosisKey",diagnosis.equals("no_candidate")?WindingViewFactory.assemblyClass(view.getBlockState().getBlock()).missingKey():diagnosis);
             }
             return panel;
         });

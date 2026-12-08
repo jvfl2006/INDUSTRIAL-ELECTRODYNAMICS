@@ -1319,5 +1319,17 @@
   "ied.phase_observer.missing": "%s: sem observação atual",
   "ied.phase_observer.stale": "Observação expirada",
   "ied.phase_observer.no_sample": "Sem amostra atual",
-  "ied.phase_observer.read_only": "Observação somente leitura"
+  "ied.phase_observer.read_only": "Observação somente leitura",
+  "item.industrialelectrodynamics.hv_industrial_supervisor": "Supervisor industrial HV",
+  "block.industrialelectrodynamics.hv_industrial_supervisor": "Supervisor industrial HV",
+  "ied.catalog.hv_industrial_supervisor.description": "Montagem do jogo: 12+ células, 2+ grupos (ambos os tipos) e 1+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.industrial_note": "Montagem do jogo: 12+ células, 2+ grupos (ambos os tipos) e 1+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.diagnosis.industrial_requirements": "Sem montagem elegível. Montagem do jogo: 12+ células, 2+ grupos (ambos os tipos) e 1+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.industrial_console_title": "INDUSTRIAL HV / CONTROLE",
+  "item.industrialelectrodynamics.ehv_industrial_supervisor": "Supervisor industrial pesado EHV",
+  "block.industrialelectrodynamics.ehv_industrial_supervisor": "Supervisor industrial pesado EHV",
+  "ied.catalog.ehv_industrial_supervisor.description": "Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.heavy_industrial_note": "Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.diagnosis.heavy_industrial_requirements": "Sem montagem elegível. Montagem do jogo: 20+ células, 3+ grupos (ambos os tipos) e 2+ reforços montados. Sem classe elétrica independente.",
+  "ied.tx.heavy_industrial_console_title": "PESADO EHV / CONTROLE"
 }

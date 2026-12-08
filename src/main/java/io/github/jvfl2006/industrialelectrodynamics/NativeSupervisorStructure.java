@@ -69,7 +69,7 @@ final class NativeSupervisorStructure {
   }
   var masterBlock=scan.state(master);if(masterBlock==null)return null;
   int secondaryGroups=(int)groups.stream().filter(c->c.getBoolean("secondary")).count();
-  if(!WindingViewFactory.assemblyClass(masterBlock.getBlock()).accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups))return null;
+  var family=WindingViewFactory.assemblyClass(masterBlock.getBlock());
   groups.sort(Comparator.comparingLong(c->c.getLong("pos")));var cs=new ListTag();cs.addAll(groups);
   var display=new ListTag();for(var q:path){var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",scan.state(q).getBlock() instanceof NativeLinkedCoilBlock c?(c.secondary?2:1):0);display.add(cell);}
   var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
@@ -93,6 +93,7 @@ final class NativeSupervisorStructure {
    reluctanceLength+=1.0/lanes;
    smallestSection=Math.min(smallestSection,lanes);
   }
+  if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return null;
   var layout=new CompoundTag();
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
