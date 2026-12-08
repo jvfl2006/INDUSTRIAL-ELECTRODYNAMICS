@@ -140,6 +140,47 @@ Next: check latest native/graphical runs, fix failures and continue missing
 gameplay equipment families; do not substitute more interface polish for
 completion. The source of truth remains the original A–F specification.
 
+## Continuation — experimental assembly and converter automation (2026-12-08)
+
+- Previous runs 48100859079 (native), 48100858975 (graphical) and
+  48100580850 (actual Create shaft) all completed successfully. Previous fully
+  validated candidate was `f7df929`, artifact 16186785780.
+- `8ee6ffc`: experimental multi-winding supervisor with distinct Minecraft
+  assembly admission (32+ cells and two groups of each winding type), its
+  own model/collision, localization, recipe and catalog entry. Uses the same
+  native supervisor simulation, not a new physical rating or electrical
+  capacity. Existing supervisor admission is unchanged.
+- Native runs 48114888244 and 48115077351 approved the new unpowered
+  experimental world structure, including short-loop rejection, four-group
+  formation, footprint verification and dismantle. Restart of the ordinary
+  fixture passed; the new experimental assembly itself was dismantled before
+  restart, so its individual restart acceptance remains open.
+- `131ca91`: actual graphical fixture for the experimental supervisor
+  requires a four-group panel payload, baked model and ten screenshots.
+  Graphical run 48115077536 was still running at this checkpoint.
+- `84bc32d`: craftable converter pause module; local Minecraft redstone
+  requests STOP on the adjacent advanced converter using the existing native
+  control path. No automatic start/reset, no electrical graph device, no
+  claim of real equipment protection. Native validation 48115425983 passed,
+  including real placed redstone stop and no restart when the signal is
+  removed. The catalog now has 273 bilingual items and the expansion asset
+  gate covers 22 models / 19 IDs.
+- Latest approved candidate at checkpoint: `84bc32d`, artifact 16192873221:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48115425983
+  The defined 300-cell idle workload reported authority p95 18.960 ms
+  (20 samples); not a full-world performance claim.
+- `474b9d2`: adds an ordinary Minecraft game-chain fixture using actual
+  Create rotation, placed native generator, converter, compact transformer,
+  distribution, load and recorder. No synthetic mechanical sample injection.
+  The new gate requires observed delivery, energy ledger, history and
+  topology cleanup. Run 48116125459 is pending; no integrated chain approval
+  is claimed until the real-world-in-game test passes.
+
+Next: inspect 48116125459 and 48115077536, diagnose failures if present, and
+complete remaining distinct equipment families and acceptance gates.
+The experimental supervisor is structural gameplay progression, not a
+validated new electrical envelope. All six lots remain partial.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
