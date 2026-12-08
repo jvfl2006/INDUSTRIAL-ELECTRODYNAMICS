@@ -34,6 +34,9 @@ public final class NativeFreshAuthorityFixture {
     private static int workloadIndex;
     private static final long[] authorityNanos=new long[20],validationNanos=new long[20],solverNanos=new long[20];
     private static long workloadFirstTick;
+    private static BlockPos remoteSupervisor;
+    private static UUID remoteSupervisorId;
+    private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
@@ -338,6 +341,62 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false)&&level.removeBlock(pos.east(),false),"extended distribution cleanup");
                 require(grid.deviceSpec(one).isEmpty()&&grid.deviceSpec(two).isEmpty(),"extended distribution graph cleanup");
                 LogUtils.getLogger().info("IED_NATIVE_EXTENDED_LAB_PASS: game cabinet lifecycle and distribution terminal identities");
+                phase=47;return;
+            }
+            if(phase==47){
+                // Separate from the spawn region; the loop straddles two
+                // genuinely unloadable chunks. All components are unpowered.
+                remoteSupervisor=new BlockPos(((a.getX()>>4)+32)*16+13,a.getY(),((a.getZ()>>4)+32)*16+8);
+                supervisorChunk=new net.minecraft.world.level.ChunkPos(remoteSupervisor);
+                supervisorFarChunk=new net.minecraft.world.level.ChunkPos(remoteSupervisor.offset(3,0,0));
+                require(!supervisorChunk.equals(supervisorFarChunk),"remote supervisor did not straddle a chunk border");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,supervisorChunk,0,supervisorChunk);
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,supervisorFarChunk,0,supervisorFarChunk);
+                level.getChunk(remoteSupervisor);level.getChunk(remoteSupervisor.offset(3,0,0));
+                require(level.isEmptyBlock(remoteSupervisor),"remote supervisor position unavailable");
+                require(level.setBlock(remoteSupervisor,LabRegistry.UHV_SUPERVISOR.get().defaultBlockState(),3),"remote supervisor placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++){
+                    if(x==2&&y==0)continue;
+                    var q=remoteSupervisor.offset(x,y,0);
+                    require(level.isEmptyBlock(q),"remote loop cell occupied");
+                    var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(q,part.defaultBlockState(),3),"remote loop placement");
+                }
+                startTick=owner.totalTicks();phase=48;return;
+            }
+            if(phase==48){
+                var found=grid.deviceAt(remoteSupervisor.asLong());
+                if(found.isEmpty()||!grid.livePanel(found.get()).getBoolean("formed")){
+                    require(owner.totalTicks()<startTick+40,"remote loop failed to form");return;
+                }
+                remoteSupervisorId=found.get();
+                require(PersistentGridFootprint.read(grid.deviceState(remoteSupervisorId)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"remote formed footprint");
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,supervisorFarChunk,0,supervisorFarChunk);
+                phase=49;return;
+            }
+            if(phase==49){
+                var far=remoteSupervisor.offset(3,0,0);
+                if(NativeLoadedWorld.loaded(level,far))return;
+                require(NativeLoadedWorld.loaded(level,remoteSupervisor),"near supervisor chunk unloaded");
+                require(grid.deviceAt(remoteSupervisor.asLong()).orElseThrow().equals(remoteSupervisorId),"remote supervisor identity changed");
+                require(grid.livePanel(remoteSupervisorId).getBoolean("formed"),"chunk unload disassembled remote supervisor");
+                require(PersistentGridFootprint.read(grid.deviceState(remoteSupervisorId)).verify(level)==PersistentGridFootprint.Status.UNLOADED,"remote footprint not marked unloaded");
+                require(!NativeLoadedWorld.loaded(level,far),"remote structure observation loaded distant chunk");
+                level.getChunkSource().addRegionTicket(FIXTURE_TICKET,supervisorFarChunk,0,supervisorFarChunk);
+                level.getChunk(far);phase=50;return;
+            }
+            if(phase==50){
+                var far=remoteSupervisor.offset(3,0,0);
+                require(grid.deviceAt(remoteSupervisor.asLong()).orElseThrow().equals(remoteSupervisorId),"reloaded supervisor identity changed");
+                require(grid.livePanel(remoteSupervisorId).getBoolean("formed"),"reloaded remote supervisor disassembled");
+                require(PersistentGridFootprint.read(grid.deviceState(remoteSupervisorId)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"remote supervisor footprint not restored");
+                require(level.removeBlock(far,false),"remote winding removal");
+                require(!grid.livePanel(remoteSupervisorId).getBoolean("formed"),"remote winding left formed structure");
+                require(level.removeBlock(remoteSupervisor,false),"remote supervisor cleanup");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(remoteSupervisor.offset(x,y,0),false);
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,supervisorChunk,0,supervisorChunk);
+                level.getChunkSource().removeRegionTicket(FIXTURE_TICKET,supervisorFarChunk,0,supervisorFarChunk);
+                LogUtils.getLogger().info("IED_NATIVE_SUPERVISOR_CHUNK_PASS: real remote chunk unload, preserved identity, reattachment and unpowered teardown");
                 phase=20;return;
             }
             if(phase==20){
