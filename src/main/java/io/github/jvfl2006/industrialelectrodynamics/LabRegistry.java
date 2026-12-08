@@ -168,7 +168,7 @@ public final class LabRegistry {
     private static RegistryObject<CreativeModeTab> creativeTab(CreativeCatalog.Section section, CreativeCatalog.Section previous) {
         return TABS.register(section.id, () -> {
             var builder=CreativeModeTab.builder()
-                .title(Component.translatable("itemGroup.industrialelectrodynamics."+section.id))
+                .title(Component.translatable("itemGroup.industrialelectrodynamics."+section.id).withStyle(style->style.withColor(section.color)))
                 .icon(()->new ItemStack(creativeItem(section.icon).get()))
                 .displayItems((params,out)->{
                     CreativeCatalog.validate(ITEMS.getEntries().stream().map(i->i.getId().getPath()).toList());
@@ -179,9 +179,14 @@ public final class LabRegistry {
         });
     }
     public static final RegistryObject<CreativeModeTab> LAB_TAB=creativeTab(CreativeCatalog.Section.LABORATORY,null);
-    public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.LABORATORY);
+    public static final RegistryObject<CreativeModeTab> GENERATION_TAB=creativeTab(CreativeCatalog.Section.GENERATION,CreativeCatalog.Section.LABORATORY);
+    public static final RegistryObject<CreativeModeTab> TRANSFORMERS_TAB=creativeTab(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.Section.GENERATION);
+    public static final RegistryObject<CreativeModeTab> CONVERSION_TAB=creativeTab(CreativeCatalog.Section.CONVERSION,CreativeCatalog.Section.TRANSFORMERS);
+    public static final RegistryObject<CreativeModeTab> STORAGE_TAB=creativeTab(CreativeCatalog.Section.STORAGE,CreativeCatalog.Section.CONVERSION);
+    public static final RegistryObject<CreativeModeTab> COMPONENTS_TAB=creativeTab(CreativeCatalog.Section.COMPONENTS,CreativeCatalog.Section.STORAGE);
+    public static final RegistryObject<CreativeModeTab> WIRING_TAB=creativeTab(CreativeCatalog.Section.WIRING,CreativeCatalog.Section.COMPONENTS);
+    public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.WIRING);
     public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.INFRASTRUCTURE);
-    public static final RegistryObject<CreativeModeTab> COMPONENTS_TAB=creativeTab(CreativeCatalog.Section.COMPONENTS,CreativeCatalog.Section.PROTECTION);
-    public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.COMPONENTS);
+    public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
     private LabRegistry() {}
 }

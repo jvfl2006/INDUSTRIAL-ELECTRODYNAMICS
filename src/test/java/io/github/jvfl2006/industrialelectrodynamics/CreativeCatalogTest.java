@@ -42,7 +42,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"));
         ids.addAll(List.of("mv_rectifier_12_3k3","mv_rectifier_12_6k6","mv_rectifier_12_13k8","mv_rectifier_12_34k5"));
         assertEquals(ids,CreativeCatalog.validate(ids));
-        assertEquals(5,CreativeCatalog.Section.values().length);
+        assertEquals(10,CreativeCatalog.Section.values().length);
     }
     @Test void retiredItemsAreNotNewEquipment(){
         assertTrue(CreativeCatalog.retired("module_winding"));
@@ -53,11 +53,19 @@ class CreativeCatalogTest {
     @Test void familyOrderAndNoOrphans() {
         var infrastructure=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);
         assertEquals(List.of("mv_bushing","hv145_bushing","hv_bushing","ehv_bushing"),infrastructure.subList(infrastructure.indexOf("mv_bushing"),infrastructure.indexOf("mv_bushing")+4));
-        assertEquals(infrastructure.indexOf("hv_breaker")+2,infrastructure.indexOf("ehv_breaker"));
+        var protection=CreativeCatalog.items(CreativeCatalog.Section.PROTECTION);
+        assertEquals(protection.indexOf("hv_breaker")+2,protection.indexOf("ehv_breaker"));
         assertEquals(infrastructure.indexOf("hv_disconnector")+2,infrastructure.indexOf("ehv_disconnector"));
         var components=CreativeCatalog.items(CreativeCatalog.Section.COMPONENTS);
         assertEquals(List.of("resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),components.subList(0,5));
-        assertEquals(List.of("ied_copper_2_5","ied_copper_16_bare","ied_copper_16_insulated","ied_copper_70"),components.subList(components.indexOf("ied_copper_2_5"),components.indexOf("ied_copper_2_5")+4));
+        var wiring=CreativeCatalog.items(CreativeCatalog.Section.WIRING);
+        assertEquals(List.of("ied_copper_2_5","ied_copper_16_bare","ied_copper_16_insulated","ied_copper_70"),wiring.subList(0,4));
+        assertEquals(CreativeCatalog.Section.GENERATION,CreativeCatalog.section("generator_ac_pickup_star"));
+        assertEquals(CreativeCatalog.Section.CONVERSION,CreativeCatalog.section("hvdc_valve_module"));
+        assertEquals(CreativeCatalog.Section.STORAGE,CreativeCatalog.section("cell_battery_lfp_central"));
+        assertEquals(CreativeCatalog.Section.LABORATORY,CreativeCatalog.section("hv_current_transformer"));
+        assertEquals(CreativeCatalog.Section.PROTECTION,CreativeCatalog.section("sync_check_breaker_mv"));
+        for(var s:CreativeCatalog.Section.values())for(String id:CreativeCatalog.items(s))assertSame(s,CreativeCatalog.section(id));
         var ids=new ArrayList<String>();for(var s:CreativeCatalog.Section.values())ids.addAll(CreativeCatalog.items(s));
         ids.add("unassigned_future_item");assertThrows(IllegalStateException.class,()->CreativeCatalog.validate(ids));
         ids.remove("unassigned_future_item");ids.remove("hv_breaker");assertThrows(IllegalStateException.class,()->CreativeCatalog.validate(ids));
