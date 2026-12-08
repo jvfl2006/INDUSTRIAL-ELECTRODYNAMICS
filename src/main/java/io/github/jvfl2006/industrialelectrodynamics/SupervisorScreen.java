@@ -209,7 +209,9 @@ final class SupervisorScreen extends Screen {
                 metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"—",yy);
             }else if(tab==5){
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
-                wrap(g,tr("thermal_model_note").getString(),16,yy+8,280,DIM);
+                yy=metric(g,"retained_heat",EngineeringDisplay.quantity(data.getDouble("retainedHeatJ"),"J"),yy);
+                yy=metric(g,"released_heat",EngineeringDisplay.quantity(data.getDouble("releasedHeatJ"),"J"),yy);
+                wrap(g,tr("thermal_model_note").getString(),16,yy+4,280,DIM);
             }else if(tab==7){
                 yy=metric(g,"solver",tr(data.getBoolean("numericalSuspended")?"suspended":"available").getString(),yy);
                 metric(g,"core_state",tr(data.getBoolean("saturated")?"saturated":"unsaturated").getString(),yy);

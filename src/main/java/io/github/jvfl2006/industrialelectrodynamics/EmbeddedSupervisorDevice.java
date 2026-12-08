@@ -13,6 +13,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
  private double copperLossJ;
+ private final SupervisorHeatLedger thermal;
  final List<Coil> coils;final int segments;private final CoreMagnetics core;
  private final CompoundTag settings;private EmbeddedSaturableCoreWire magnetizing;
  private final List<EmbeddedTrapezoidalReactiveWire> ports=new ArrayList<>();
@@ -22,6 +23,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   SupervisorSettings.validate(settings);
   copperLossJ=settings.contains("copperLossJ")?number(settings,"copperLossJ"):0;
   if(copperLossJ<0)throw new IllegalArgumentException("invalid copper losses");
+  thermal=new SupervisorHeatLedger(settings.getCompound("thermalLedger"));
   int p=settings.getInt("p"),s=settings.getInt("s");if(p<10||p>WindingGeometry.MAX_TURNS||s<10||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("invalid supervisor turns");
   segments=settings.getInt("segments");var parsed=new ArrayList<Coil>();var tags=settings.getList("coils",10);
   if(tags.size()>MAX_COILS)throw new IllegalArgumentException("too many windings");
@@ -50,7 +52,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    var c=coils.get(j);var a=b.terminalNode(2*j);var z=b.terminalNode(2*j+1);var inner=j==0?commonA:b.addInternalNode();
    final double copperResistance=1.72e-8*.4*c.turns()/6e-6;
    final int slot=j;var sampler=new SignalSampler();var branch=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,leakage(c),copperResistance,new ReactiveCompanion.State(history.getDouble("v"+j),history.getDouble("i"+j)),a,inner,true){
-    @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){copperLossJ+=i*i*copperResistance*dt;var sample=sampler.add(a.getVoltage()-z.getVoltage(),getNode1()==a?i:-i,dt);if(sample!=null)readings[slot]=sample;}
+    @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){double heat=i*i*copperResistance*dt;thermal.accept(heat);copperLossJ+=heat;var sample=sampler.add(a.getVoltage()-z.getVoltage(),getNode1()==a?i:-i,dt);if(sample!=null)readings[slot]=sample;}
     @Override protected void onInvalid(){sampler.reset();readings[slot]=null;}
    };ports.add(branch);b.addWire(branch);
    if(j!=0)b.couple((float)((double)c.turns()/ref.turns()*c.sign()*ref.sign()),.001f,commonA,commonB,inner,z);
@@ -60,8 +62,9 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   if(core==null)return 0;var history=settings.getCompound("history");double e=magnetizing==null?core.energy(history.getDouble("flux")):magnetizing.energy();
   for(int j=0;j<coils.size();j++){double i=ports.size()>j?ports.get(j).history().current():history.getDouble("i"+j);e+=.5*leakage(coils.get(j))*i*i;}return e;
  }
+ @Override void endTick(long tick){thermal.advance();}
  @Override CompoundTag snapshot(){
-  var n=settings.copy();n.putDouble("copperLossJ",copperLossJ);var h=n.getCompound("history");
+  var n=settings.copy();n.putDouble("copperLossJ",copperLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
   if(magnetizing!=null){h.putDouble("flux",magnetizing.fluxLinkage());h.putDouble("voltage",magnetizing.previousVoltage());}
   for(int j=0;j<ports.size();j++){var state=ports.get(j).history();h.putDouble("v"+j,state.voltage());h.putDouble("i"+j,state.current());}
   n.put("history",h);saved.put("IEDSupervisor",n);return saved.copy();
@@ -70,6 +73,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  @Override CompoundTag livePanel(boolean wired){
   var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());
   n.putDouble("copperLossJ",copperLossJ);
+  n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());
   if(core!=null){
    n.putDouble("inductance",core.inductance());
    n.putDouble("knee",core.knee());
