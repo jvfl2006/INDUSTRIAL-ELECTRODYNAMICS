@@ -5,6 +5,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameOperationsPanelTest {
+    @Test void alarmIndicatesMissingPartialWarningAndFaultSnapshots(){
+        var panel=new CompoundTag();assertEquals(0,StationAlarmBeacon.mode(panel));
+        panel.putBoolean("available",true);assertEquals(0,StationAlarmBeacon.mode(panel));
+        var rows=new net.minecraft.nbt.ListTag();var row=new CompoundTag();row.putString("status","registered");rows.add(row);
+        panel.put("entries",rows);panel.putInt("count",1);assertEquals(1,StationAlarmBeacon.mode(panel));
+        panel.putInt("count",2);assertEquals(2,StationAlarmBeacon.mode(panel));
+        panel.putInt("count",1);row.putString("status","incomplete");assertEquals(2,StationAlarmBeacon.mode(panel));
+        row.putString("status","suspended");assertEquals(3,StationAlarmBeacon.mode(panel));
+        panel.putBoolean("available",false);assertEquals(0,StationAlarmBeacon.mode(panel));
+    }
     @Test void modeFiltersAndStatePrecedenceAreDeterministic(){
         assertTrue(GameOperationsPanel.accepts("conversion_operations_console","converter:MV_RECTIFIER_3K3"));
         assertTrue(GameOperationsPanel.accepts("conversion_operations_console","generator:ac_single"));

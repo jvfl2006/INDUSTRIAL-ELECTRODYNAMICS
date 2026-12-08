@@ -1272,5 +1272,13 @@
   "ied.catalog.lab_extended_terminal.description": "Enclosed native game distribution connector for the extended laboratory. Its virtual rating is not a physical equipment specification.",
   "item.industrialelectrodynamics.lab_extended_junction": "Extended Laboratory Junction",
   "block.industrialelectrodynamics.lab_extended_junction": "Extended Laboratory Junction",
-  "ied.catalog.lab_extended_junction.description": "Enclosed native game distribution connector for the extended laboratory. Its virtual rating is not a physical equipment specification."
+  "ied.catalog.lab_extended_junction.description": "Enclosed native game distribution connector for the extended laboratory. Its virtual rating is not a physical equipment specification.",
+  "item.industrialelectrodynamics.station_alarm_beacon": "Station Alarm Beacon",
+  "block.industrialelectrodynamics.station_alarm_beacon": "Station Alarm Beacon",
+  "ied.catalog.station_alarm_beacon.description": "Game redstone status indicator attached to a nearby operations console. Monitors up to 24 loaded entries. Does not command electrical equipment.",
+  "ied.part.station_alarm_beacon": "Game redstone status indicator attached to a nearby operations console. Monitors up to 24 loaded entries. Does not command electrical equipment.",
+  "ied.ops.beacon.0": "Offline / no equipment (0)",
+  "ied.ops.beacon.1": "Normal observed entries (1)",
+  "ied.ops.beacon.2": "Incomplete observation (7)",
+  "ied.ops.beacon.3": "Fault / suspended (15)"
 }

@@ -1209,5 +1209,13 @@
   "ied.catalog.lab_extended_terminal.description": "Conector de distribuição virtual para o laboratório ampliado. Sua classe de jogo não é especificação de equipamento real.",
   "item.industrialelectrodynamics.lab_extended_junction": "Junção de Laboratório Ampliado",
   "block.industrialelectrodynamics.lab_extended_junction": "Junção de Laboratório Ampliado",
-  "ied.catalog.lab_extended_junction.description": "Conector de distribuição virtual para o laboratório ampliado. Sua classe de jogo não é especificação de equipamento real."
+  "ied.catalog.lab_extended_junction.description": "Conector de distribuição virtual para o laboratório ampliado. Sua classe de jogo não é especificação de equipamento real.",
+  "item.industrialelectrodynamics.station_alarm_beacon": "Sinalizador de Alarme da Estação",
+  "block.industrialelectrodynamics.station_alarm_beacon": "Sinalizador de Alarme da Estação",
+  "ied.catalog.station_alarm_beacon.description": "Sinalizador de estado por redstone junto ao console de operação. Monitora até 24 entradas carregadas. Não comanda equipamentos elétricos.",
+  "ied.part.station_alarm_beacon": "Sinalizador de estado por redstone junto ao console de operação. Monitora até 24 entradas carregadas. Não comanda equipamentos elétricos.",
+  "ied.ops.beacon.0": "Offline / sem equipamentos (0)",
+  "ied.ops.beacon.1": "Entradas observadas normais (1)",
+  "ied.ops.beacon.2": "Observação incompleta (7)",
+  "ied.ops.beacon.3": "Falha / suspenso (15)"
 }

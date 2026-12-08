@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,mode=0": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon",
+      "y": 0
+    },
+    "facing=east,mode=0": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon",
+      "y": 90
+    },
+    "facing=south,mode=0": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon",
+      "y": 180
+    },
+    "facing=west,mode=0": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon",
+      "y": 270
+    },
+    "facing=north,mode=1": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_1",
+      "y": 0
+    },
+    "facing=east,mode=1": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_1",
+      "y": 90
+    },
+    "facing=south,mode=1": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_1",
+      "y": 180
+    },
+    "facing=west,mode=1": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_1",
+      "y": 270
+    },
+    "facing=north,mode=2": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_2",
+      "y": 0
+    },
+    "facing=east,mode=2": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_2",
+      "y": 90
+    },
+    "facing=south,mode=2": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_2",
+      "y": 180
+    },
+    "facing=west,mode=2": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_2",
+      "y": 270
+    },
+    "facing=north,mode=3": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_3",
+      "y": 0
+    },
+    "facing=east,mode=3": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_3",
+      "y": 90
+    },
+    "facing=south,mode=3": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_3",
+      "y": 180
+    },
+    "facing=west,mode=3": {
+      "model": "industrialelectrodynamics:block/station_alarm_beacon_3",
+      "y": 270
+    }
+  }
+}

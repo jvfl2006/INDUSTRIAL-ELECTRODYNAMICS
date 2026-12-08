@@ -42,15 +42,24 @@ final class GameOperationsPanel {
         var order=Comparator.comparingDouble(Entry::distance).thenComparingLong(e->e.pos().asLong());
         var nearest=new PriorityQueue<Entry>(order.reversed());
         int count=0;
-        for(var binding:authority.deviceViews().residentViews()){
-            var view=binding.identity();var pos=view.getBlockPos();
-            if(!accepts(console,view.nativeDeviceType())||pos.distSqr(origin)>RADIUS*RADIUS||view.isRemoved())continue;
-            if(NativeLoadedWorld.entity(level,pos)!=view||!grid.deviceAt(pos.asLong()).equals(Optional.of(binding.device())))continue;
-            count++;
-            var entry=new Entry(binding.device(),pos,BuiltInRegistries.BLOCK.getKey(view.getBlockState().getBlock()).getPath(),pos.distSqr(origin));
-            if(nearest.size()<LIMIT)nearest.add(entry);
-            else if(order.compare(entry,nearest.peek())<0){nearest.poll();nearest.add(entry);}
-        }
+        // Visit only resident chunks intersecting the game's local display radius.
+        // Do not allocate or walk the full dimension's resident-device list.
+        var views=authority.deviceViews();
+        for(int cx=(origin.getX()-RADIUS)>>4;cx<=(origin.getX()+RADIUS)>>4;cx++)
+            for(int cz=(origin.getZ()-RADIUS)>>4;cz<=(origin.getZ()+RADIUS)>>4;cz++){
+                var chunk=level.getChunkSource().getChunkNow(cx,cz);if(chunk==null)continue;
+                for(var entity:chunk.getBlockEntities().values()){
+                    if(!(entity instanceof IedDeviceBlockEntity view)||view.isRemoved())continue;
+                    var pos=view.getBlockPos();
+                    if(pos.distSqr(origin)>RADIUS*RADIUS||!accepts(console,view.nativeDeviceType()))continue;
+                    var id=grid.deviceAt(pos.asLong()).orElse(null);
+                    if(id==null||!views.matches(pos.asLong(),id,view))continue;
+                    count++;
+                    var entry=new Entry(id,pos,BuiltInRegistries.BLOCK.getKey(view.getBlockState().getBlock()).getPath(),pos.distSqr(origin));
+                    if(nearest.size()<LIMIT)nearest.add(entry);
+                    else if(order.compare(entry,nearest.peek())<0){nearest.poll();nearest.add(entry);}
+                }
+            }
         var sorted=new ArrayList<>(nearest);sorted.sort(order);var list=new ListTag();
         for(var e:sorted){
             var p=grid.livePanel(e.id());var row=new CompoundTag();

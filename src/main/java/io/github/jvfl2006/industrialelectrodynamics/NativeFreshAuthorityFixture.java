@@ -218,7 +218,14 @@ public final class NativeFreshAuthorityFixture {
                 var checkpoint=grid.save();var overview=GameOperationsPanel.read(level,servicePos,"substation_operations_console");
                 require(overview.getBoolean("available")&&overview.getList("entries",10).stream().anyMatch(v->((net.minecraft.nbt.CompoundTag)v).getString("device").equals("uhv_supervisor")),"station dashboard missing supervisor");
                 require(checkpoint.equals(grid.save()),"read-only dashboard mutated native grid");
+                var beaconPos=servicePos.west();var beacon=(StationAlarmBeacon)LabRegistry.PARTS.get("station_alarm_beacon").get();
+                require(level.setBlock(beaconPos,beacon.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.EAST),3),"station alarm placement");
+                require(beacon.sample(level,beaconPos,level.getBlockState(beaconPos))>0,"station alarm did not see loaded equipment");
+                require(checkpoint.equals(grid.save()),"station alarm mutated the electrical graph");
                 require(level.removeBlock(servicePos,false),"operations console cleanup");
+                require(beacon.sample(level,beaconPos,level.getBlockState(beaconPos))==0,"detached station alarm did not clear");
+                require(level.removeBlock(beaconPos,false),"station alarm cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_ALARM_BEACON_PASS: attached read-only redstone alarm and offline detection");
                 LogUtils.getLogger().info("IED_NATIVE_OPERATIONS_CONSOLE_PASS: loaded equipment read-only dashboard and unchanged graph");
                 var previous=grid.deviceState(id).getCompound("IEDSupervisor");
                 var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,id,pos),previous);
