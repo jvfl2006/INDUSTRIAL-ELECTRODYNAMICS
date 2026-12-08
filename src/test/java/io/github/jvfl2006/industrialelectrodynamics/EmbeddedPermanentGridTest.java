@@ -213,6 +213,42 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void extendedLabInverterTransfersOrdinaryGameEnergyAndStopsAcrossReload(){
+        // Exercise the actual native graph, control and persistence paths with
+        // a benign low-voltage game circuit, not an equipment sizing test.
+        var src=source(1,0);var ss=src.state();ss.getCompound("IEDSource").putDouble("DC",24);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),ss),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),
+                    "converter:LAB_EXTENDED_INVERTER_SINGLE",new CompoundTag()),resistor(3,2)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                    cable(13,2,2,3,0,.25),cable(14,2,3,3,1,.25)));
+            var cfg=new CompoundTag();cfg.putDouble("volts",12);cfg.putDouble("hz",50);cfg.putBoolean("enabled",true);
+            g.configureFamily(id(2),cfg);
+            for(int t=0;t<60;t++){g.tick(t,128);assertTrue(g.allIslandsConvergedLastTick(),"tick "+t);}
+            var panel=g.livePanel(id(2));
+            assertTrue(panel.getBoolean("enabled"),panel.toString());
+            assertTrue(panel.getDouble("inputJ")>0,panel.toString());
+            assertTrue(panel.getDouble("outputJ")>0,panel.toString());
+            assertTrue(panel.getDouble("outputJ")<=panel.getDouble("inputJ")+1e-6);
+            assertTrue(panel.getDouble("storedJ")>=0);
+            assertTrue(panel.getDouble("lossJ")>=0);
+            assertEquals(panel.getDouble("inputJ"),panel.getDouble("outputJ")+panel.getDouble("storedJ")+panel.getDouble("lossJ"),1e-5);
+            var saved=g.save();
+            try(var restored=EmbeddedPermanentGrid.restore(saved)){
+                var after=restored.livePanel(id(2));
+                for(String key:List.of("inputJ","outputJ","storedJ","lossJ"))near(panel.getDouble(key),after.getDouble(key));
+                var stop=new CompoundTag();stop.putBoolean("stop",true);restored.configureFamily(id(2),stop);
+                assertFalse(restored.livePanel(id(2)).getBoolean("enabled"));
+                for(int t=60;t<65;t++)restored.tick(t,128);
+                var stopped=restored.livePanel(id(2));
+                assertTrue(restored.allIslandsConvergedLastTick());
+                assertFalse(stopped.getBoolean("enabled"));
+                assertTrue(stopped.getDouble("storedJ")<=after.getDouble("storedJ"));
+                assertTrue(stopped.getDouble("outputJ")<=after.getDouble("outputJ")+1e-5);
+            }
+        }
+    }
     @Test void manyIndependentGameCircuitsRetainCheckpointsAndIsolation(){
         // Ordinary 24 V virtual circuits stress scheduling and persistence,
         // not high-voltage equipment design. No wall-clock TPS claim.
