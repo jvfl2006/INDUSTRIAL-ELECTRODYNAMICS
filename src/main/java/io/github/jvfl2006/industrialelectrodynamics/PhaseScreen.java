@@ -23,8 +23,10 @@ final class PhaseScreen extends Screen{
   addRenderableWidget(Button.builder(Component.literal(diagnosticsPage?"Settings":"Diagnostics"),b->{diagnosticsPage=!diagnosticsPage;init();}).bounds(x+225,y+3,94,18).build());
   if(diagnosticsPage){addRenderableWidget(Button.builder(Component.literal(phasorPage?"Waveform":"Phasors"),b->{phasorPage=!phasorPage;init();}).bounds(x+11,y+229,90,19).build());addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   if(!line()&&!data.getBoolean("tripped"))option=addRenderableWidget(Button.builder(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")),b->{if(source())reverse=!reverse;else phaseGuard=!phaseGuard;b.setMessage(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")));}).bounds(x+166,y+143,153,17).build());
-  String[] keys=line()?new String[]{"length","rp","lp","cp"}:source()?new String[]{"volts","hz","resistance","trip"}:new String[]{"trip"};
-  for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%2)*156,y+175+(i/2)*29,146,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
+  String[] keys=line()?new String[]{"length","rp","lp","cp"}:source()?new String[]{"volts","hz","phase","resistance","trip"}:new String[]{"trip"};
+  int columns=source()?3:2, spacing=312/columns;
+  for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%columns)*spacing,y+175+(i/columns)*29,spacing-10,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
+  if(fields.containsKey("phase"))fields.get("phase").setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("ied.phase.initial_phase_hint")));
   apply=addRenderableWidget(Button.builder(Component.literal(line()?"Apply line": "Apply / toggle"),b->send(!data.getBoolean("enabled"),false)).bounds(x+11,y+229,122,19).build());
   if(!line())addRenderableWidget(Button.builder(Component.literal("Reset trip"),b->send(false,true)).bounds(x+140,y+229,92,19).build());
   addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());refresh();
@@ -41,7 +43,8 @@ final class PhaseScreen extends Screen{
    txt(g,data.getBoolean("lineMeasured")?String.format(Locale.ROOT,"AB %.2f V | BC %.2f V | CA %.2f V",data.getDouble("vab"),data.getDouble("vbc"),data.getDouble("vca")):"Line RMS: awaiting samples",11,132,0xffb5dfc4);
    txt(g,line()?(data.getBoolean("wired")?"Disconnect to configure pi section":"R-L series / C shunts to neutral"):data.getBoolean("tripped")?"TRIPPED: "+(data.getString("tripCause").isEmpty()?"UNKNOWN":data.getString("tripCause")):data.getBoolean("live")?"LIVE":data.getBoolean("enabled")?"REQUESTED / PENDING":"OFF",11,144,data.getBoolean("tripped")?0xffff8470:0xffc1d7c8);
    if(data.getBoolean("tripped")&&!data.getString("tripCause").isEmpty()&&!data.getString("tripCause").contains("INVALID"))txt(g,String.format(Locale.ROOT,"Trip %.3g / %.3g%s",data.getDouble("tripValue"),data.getDouble("tripLimit"),data.getString("tripCause").equals("PHASE LOSS")?" windows":" A peak"),11,154,0xffff8470);
-   int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%2)*156,164+(j/2)*29,0xffc0b8a6);j++;}
+   int columns=source()?3:2,spacing=312/columns;
+   int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "phase"->Component.translatable("ied.phase.initial_phase").getString();case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%columns)*spacing,164+(j/columns)*29,0xffc0b8a6);j++;}
    super.render(g,mx,my,pt);
  }
  private void renderBoard(GuiGraphics g){

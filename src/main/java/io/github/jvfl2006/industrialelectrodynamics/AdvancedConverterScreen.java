@@ -51,7 +51,20 @@ final class AdvancedConverterScreen extends Screen {
         if(!fresh())line(g,msg("stale_detail"),91,MUTED);
         else switch(tab){
             case 0->{line(g,msg("rated",q("acRating","V"),q("dcRating","V")),72,FG);line(g,q("watts","W")+" / "+q("amps","A"),90,FG);line(g,msg("io",measured("inputW","W"),measured("outputW","W")),110,OK);line(g,msg("temperature",n("temperature")),130,FG);if(data.getBoolean("extendedLab"))line(g,msg("virtual_range"),150,MUTED);}
-            case 1->{line(g,msg("measured",measured("inV","V RMS"),measured("inA","A RMS")),72,FG);line(g,msg("input_freq",measured("inputHz","Hz")),90,FG);line(g,msg("accepted",measured("inputW","W")),110,OK);line(g,msg("input_ledger",q("inputJ","J")),128,FG);if(data.getInt("pulses")==12){line(g,msg("second",measured("secondV","V"),measured("secondHz","Hz")),146,FG);line(g,msg("phase",data.getBoolean("numericalSuspended")?"--":n("phaseShift")),164,MUTED);line(g,msg("secondary_rating",q("secondaryRating","V L-L")),182,MUTED);}}
+            case 1->{
+                line(g,msg("measured",measured("inV","V RMS"),measured("inA","A RMS")),72,FG);
+                line(g,msg("input_freq",measured("inputHz","Hz")),90,FG);
+                line(g,msg("accepted",measured("inputW","W")),110,OK);
+                line(g,msg("input_ledger",q("inputJ","J")),128,FG);
+                if(data.getInt("pulses")==12){
+                    line(g,msg("second",measured("secondV","V"),measured("secondHz","Hz")),146,FG);
+                    boolean observed=!data.getBoolean("numericalSuspended")&&data.contains("phaseShiftError",99);
+                    line(g,msg("phase",observed?n("phaseShift"):"--"),164,MUTED);
+                    if(observed)line(g,msg("phase_alignment",n("phaseShiftError"),n("secondaryFrequencyDifference"),
+                        msg(data.getBoolean("sameSequence")?"same_sequence":"different_sequence")),180,MUTED);
+                    line(g,msg("secondary_rating",q("secondaryRating","V L-L")),196,MUTED);
+                }
+            }
             case 2->{line(g,msg("bus",data.getBoolean("numericalSuspended")?"-- V":q("bus","V")),72,FG);line(g,msg("link_energy",q("storedJ","J"),q("capacityJ","J")),91,OK);line(g,msg("unresolved",q("unresolvedJ","J")),110,FG);line(g,msg("link_note"),128,MUTED);if(data.getInt("pulses")==12)line(g,msg("bridge_note"),146,MUTED);}
             case 3->{line(g,msg("measured",measured("outV","V RMS"),measured("outA","A RMS")),72,FG);line(g,msg("output_freq",measured("outputHz","Hz")),91,FG);line(g,msg("signed_output",measured("outputW","W")),110,OK);line(g,msg("output_ledger",q("outputJ","J")),128,FG);}
             case 4->{boolean rect=data.getString("mode").equals("RECTIFY");line(g,msg(rect?"rect_note":"ac_note"),72,MUTED);line(g,msg("maximum",q(rect?"dcRating":"acRating","V")),91,FG);line(g,msg(rect?"dc_fields":"ac_fields"),140,MUTED);}

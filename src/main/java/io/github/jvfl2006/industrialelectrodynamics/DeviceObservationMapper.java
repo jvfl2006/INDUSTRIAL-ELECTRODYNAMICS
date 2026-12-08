@@ -91,7 +91,7 @@ final class DeviceObservationMapper {
             }
             case "phase" -> {
                 v.copy(t,"volts:nominal_V","hz:nominal_Hz","resistance:source_ohm","trip:trip_A","length:line_m",
-                    "rp:line_ohm_per_m","lp:line_H_per_m","cp:line_F_per_m","tripCause:s/trip_cause","phaseGuard:b/phase_guard");
+                    "rp:line_ohm_per_m","lp:line_H_per_m","cp:line_F_per_m","tripCause:s/trip_cause","phaseGuard:b/phase_guard","phase:initial_phase_deg");
                 var phases=t.getList("phases",Tag.TAG_COMPOUND);
                 for(int i=0;i<Math.min(3,phases.size());i++)v.meter(phases.getCompound(i),"phase_"+(i+1)+".");
                 if(t.getBoolean("lineMeasured"))v.copy(t,"vab:line_AB_V","vbc:line_BC_V","vca:line_CA_V","neutral:neutral_A",
@@ -122,6 +122,8 @@ final class DeviceObservationMapper {
             case "hvdc" -> v.copy(t,"formed:b/formed","enabled:b/enabled","acToDc:b/ac_to_dc","storedJ:stored_J","lossJ:loss_J","inputJ:input_J","outputJ:output_J","temperature:temperature_C","fault:s/fault","status:s/status","compensation:compensation_mode","estimatedVar:estimated_var","reactiveEnergy:reactive_J","reactiveLoss:reactive_loss_J","interfaceLoss:interface_copper_loss_J","interfaceEnergy:interface_stored_J","valveMaxT:max_valve_C","valveMaxDamage:max_valve_damage","failedValves:failed_valves");
             case "advanced_converter" -> {
                 v.copy(t,"mode:s/mode","faultCode:s/fault","status:s/state","enabled:b/enabled","live:b/live","acRating:ac_rating_V","dcRating:dc_rating_V","watts:rating_W","amps:rating_A","hz:target_Hz","volts:target_V","inV:input_rms_V","inA:input_rms_A","inputW:input_W","outV:output_rms_V","outA:output_rms_A","outputW:output_W","inputHz:input_Hz","outputHz:output_Hz","storedJ:stored_J","capacityJ:capacity_J","temperature:temperature_C","lossJ:loss_J","inputJ:input_J","outputJ:output_J","unresolvedJ:unresolved_J");
+                v.copy(t,"phaseShift:relative_phase_deg","phaseShiftError:interleaving_error_deg",
+                    "secondaryFrequencyDifference:secondary_frequency_difference_Hz","sameSequence:b/same_phase_sequence");
             }
             case "generator_ac" -> {
                 if(t.contains("thermalTripSample",Tag.TAG_COMPOUND))v.copy(t.getCompound("thermalTripSample"),"origin:s/thermal_trip_origin","temperatureBefore:thermal_trip_before_C","temperatureAfter:thermal_trip_after_C","lossDeltaJ:thermal_trip_step_loss_J","lossTotalJ:thermal_trip_total_loss_J","stepSeconds:thermal_trip_step_s");

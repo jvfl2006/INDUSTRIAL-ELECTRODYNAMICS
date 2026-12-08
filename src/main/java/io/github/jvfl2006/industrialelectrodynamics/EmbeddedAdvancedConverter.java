@@ -16,7 +16,8 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     private String fault="",status="OFF";
     private double volts,hz=60,angle,stored,loss,inputJ,outputJ,unresolved,temperature=25,lastBus,busEnvelope,lastOutputW;
     private double inV,inA,outV,outA,inputW,outputW,inputHz=Double.NaN,outputHz=Double.NaN,load;
-    private boolean measured;private final ThreePhaseSync.Tracker firstTracker=new ThreePhaseSync.Tracker(),secondTracker=new ThreePhaseSync.Tracker();private boolean phaseShiftMeasured;private double phaseShift,secondHz,secondV;
+    private boolean measured;private final ThreePhaseSync.Tracker firstTracker=new ThreePhaseSync.Tracker(),secondTracker=new ThreePhaseSync.Tracker();
+    private boolean phaseShiftMeasured,sameSequence;private double phaseShift,phaseShiftError,secondaryFrequencyDifference,secondHz,secondV;
     private IElectricNode[] input,output;
     private List<EmbeddedPowerDiodeWire> diodes=List.of();
     private EmbeddedInverterPortWire[] ports;
@@ -166,7 +167,16 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 if(kind.twelvePulse()){
                     if(peakLine(input,3,3)>kind.secondaryRating()*Math.sqrt(2)*1.1)trip("SECONDARY 2 OVERVOLTAGE");
                     var s1=firstTracker.sample(vector(0),dt);var s2=secondTracker.sample(vector(3),dt);
-                    phaseShiftMeasured=s1.valid()&&s2.valid();if(phaseShiftMeasured){phaseShift=Math.toDegrees(ThreePhaseSync.delta(s2.angle(),s1.angle()));secondHz=Math.abs(s2.hz());secondV=s2.volts();}
+                    phaseShiftMeasured=s1.valid()&&s2.valid();
+                    if(phaseShiftMeasured){
+                        phaseShift=Math.toDegrees(ThreePhaseSync.delta(s2.angle(),s1.angle()));
+                        // Each bridge repeats every 60 electrical degrees. An
+                        // offset in the middle interleaves their ripple peaks.
+                        phaseShiftError=Math.abs(Math.IEEEremainder(phaseShift-30,60));
+                        secondHz=Math.abs(s2.hz());secondV=s2.volts();
+                        secondaryFrequencyDifference=Math.abs(Math.abs(s1.hz())-secondHz);
+                        sameSequence=Math.signum(s1.hz())==Math.signum(s2.hz());
+                    }
                 }
             }
             if(Math.abs(bus)>kind.dcRating*1.05)trip("DC OVERVOLTAGE");
@@ -187,7 +197,11 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     }
     @Override CompoundTag apiPanel(){
         var t=new CompoundTag();t.putString("kind","advanced_converter");t.putString("device",kind.id);t.putString("mode",kind.mode.name());t.putString("status",status);t.putString("faultCode",fault);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("regulated",regulated);t.putDouble("dcTarget",dcTarget);t.putBoolean("live",live);t.putBoolean("measured",measured);t.putInt("phases",kind.phases);t.putInt("pulses",kind.twelvePulse()?12:kind.mode==ConverterKind.Mode.RECTIFY?(kind.phases==1?2:6):0);t.putBoolean("extendedLab",kind.extendedLab());t.putDouble("secondaryRating",kind.secondaryRating());
-        if(phaseShiftMeasured){t.putDouble("phaseShift",phaseShift);t.putDouble("secondHz",secondHz);t.putDouble("secondV",secondV);}
+        if(phaseShiftMeasured){
+            t.putDouble("phaseShift",phaseShift);t.putDouble("secondHz",secondHz);t.putDouble("secondV",secondV);
+            t.putDouble("phaseShiftError",phaseShiftError);t.putDouble("secondaryFrequencyDifference",secondaryFrequencyDifference);
+            t.putBoolean("sameSequence",sameSequence);
+        }
         t.putDouble("acRating",kind.acRating);t.putDouble("dcRating",kind.dcRating);t.putDouble("watts",kind.watts);t.putDouble("amps",kind.amps);t.putDouble("hz",hz);t.putDouble("volts",volts);t.putDouble("storedJ",stored);t.putDouble("capacityJ",capacity());t.putDouble("temperature",temperature);t.putDouble("lossJ",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolvedJ",unresolved);t.putDouble("bus",lastBus);
         if(measured){t.putDouble("inV",inV);t.putDouble("inA",inA);t.putDouble("outV",outV);t.putDouble("outA",outA);t.putDouble("inputW",inputW);t.putDouble("outputW",outputW);if(Double.isFinite(inputHz))t.putDouble("inputHz",inputHz);if(Double.isFinite(outputHz))t.putDouble("outputHz",outputHz);}
         return t;

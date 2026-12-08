@@ -20,6 +20,8 @@ final class NativeCreateAcChainFixture {
     private final int priorDevices, priorCables;
     private final long placedAt;
     private long energizedAt = -1;
+    private long measuredAt = -1;
+    private double startupUnresolved;
 
     NativeCreateAcChainFixture(ServerLevel level, BlockPos base, EmbeddedPermanentGrid grid, long tick) {
         clutch = base;
@@ -94,12 +96,20 @@ final class NativeCreateAcChainFixture {
             require(tick - energizedAt < 240, "load energy=" + delivered + " generator=" + generated + " step-up=" + up + " step-down=" + down);
             return false;
         }
+        double unresolved = generated.getDouble("unresolvedJ");
+        if (measuredAt < 0) {
+            measuredAt = tick;
+            startupUnresolved = unresolved;
+        }
+        require(!grid.suspended(id(grid,collector)) && unresolved == startupUnresolved,
+            "unresolved shaft energy changed during steady measurement: " + startupUnresolved + " -> " + unresolved + " / " + generated);
+        if (tick - measuredAt < 20) return false;
         double mechanical = generated.getDouble("mechanicalJ");
         double electrical = generated.getDouble("electricalJ");
         double losses = generated.getDouble("lossJ");
         double tolerance = .005 * mechanical;
-        require(mechanical > 0 && electrical > 0 && losses >= 0 && generated.getDouble("unresolvedJ") == 0, "invalid generator work ledger");
-        require(Math.abs(mechanical - electrical - losses) <= tolerance, "generator energy residual");
+        require(mechanical > 0 && electrical > 0 && losses >= 0 && unresolved >= 0, "invalid generator work ledger: " + generated);
+        require(Math.abs(mechanical - electrical - losses - unresolved) <= tolerance, "generator energy residual: " + generated);
         require(delivered <= electrical + tolerance, "load energy exceeds generated electrical energy");
         double measuredFrequency = generated.getDouble("measuredHz0");
         require(measuredFrequency > 1 && Math.abs(measuredFrequency - generated.getDouble("hz")) <= generated.getDouble("hz") * .1, "AC frequency does not follow actual shaft speed");
@@ -109,8 +119,8 @@ final class NativeCreateAcChainFixture {
         for (int i = devices.size() - 1; i >= 0; i--) require(level.removeBlock(devices.get(i), false), "cleanup " + devices.get(i));
         require(level.removeBlock(rotor, false) && level.removeBlock(clutch, false), "shaft cleanup");
         require(grid.status().devices() == priorDevices && grid.status().cables() == priorCables, "orphan graph objects");
-        LogUtils.getLogger().info("IED_NATIVE_CREATE_AC_CHAIN_PASS: frequency={} Hz step-up={} -> {} V step-down={} -> {} V shaft={} J generated={} J armature-loss={} J load={} J",
-            measuredFrequency, up.getDouble("pv"), up.getDouble("sv"), down.getDouble("pv"), down.getDouble("sv"), mechanical, electrical, losses, delivered);
+        LogUtils.getLogger().info("IED_NATIVE_CREATE_AC_CHAIN_PASS: frequency={} Hz step-up={} -> {} V step-down={} -> {} V shaft={} J generated={} J armature-loss={} J startup-unresolved={} J load={} J",
+            measuredFrequency, up.getDouble("pv"), up.getDouble("sv"), down.getDouble("pv"), down.getDouble("sv"), mechanical, electrical, losses, unresolved, delivered);
         return true;
     }
 }

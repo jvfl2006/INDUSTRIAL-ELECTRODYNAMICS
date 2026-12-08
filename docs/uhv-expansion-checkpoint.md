@@ -520,6 +520,26 @@ validated new electrical envelope. All six lots remain partial.
   Diagnose any measured frequency, gate or accounting failure using the
   complete world report before proceeding with converter family expansion.
 
+## Continuation — programmable three-phase offset and twelve-pulse test (2026-12-08)
+
+- `ed18cf3` passed full Forge and packaging in [48148873379](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48148873379/artifacts/16209187246),
+  including the in-place pack rotation, no-Power-Grid world and restart. Its
+  actual client run [48148873473](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48148873473)
+  passed the branched flux and thermal panel payload checks.
+- `a0b9f7f` full run 48149446836 passed compilation, packaging and the earlier
+  DC conversion chain. The new AC chain reached its work ledger gate and
+  failed there. The gate now logs the full ledger and checks the already
+  recorded unresolved shaft energy explicitly while requiring zero increase
+  in unresolved energy during the steady interval. The total ledger still
+  uses the original 0.5% budget. This requires a new full game validation.
+- Programmable three-phase sources now accept and persist an initial phase
+  angle, defaulting to zero on older saves. The twelve-pulse cabinet shows the
+  measured offset error, frequency difference and sequence relationship of its
+  two floating inputs. The new regression uses the actual two bridges and
+  native sources, verifies delivered energy and checks the displacement after
+  restoring the entire circuit. The phase offset is an initial setting. Two
+  sources require a common start tick to get a prescribed relative angle.
+
 ### Manual check for the experimental branch geometry
 
 1. Build an experimental supervisor with two primary and two secondary

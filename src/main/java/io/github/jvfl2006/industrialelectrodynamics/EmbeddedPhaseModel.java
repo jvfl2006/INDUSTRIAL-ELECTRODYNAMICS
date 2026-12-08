@@ -18,8 +18,8 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.IOuterHook;
 final class EmbeddedPhaseModel{
  private final PhaseKind kind;
  private CompoundTag pending=new CompoundTag();private boolean pendingRestore;private long clock;private EmbeddedTrapezoidalReactiveWire[] outputCaps;
- private record Config(double volts,double hz,double resistance,double trip,LineParameters line,boolean reverse,boolean phaseGuard){}
- private static final Config DEFAULT=new Config(24,60,.05,100,LineParameters.DEFAULT,false,false);
+ private record Config(double volts,double hz,double phase,double resistance,double trip,LineParameters line,boolean reverse,boolean phaseGuard){}
+ private static final Config DEFAULT=new Config(24,60,0,.05,100,LineParameters.DEFAULT,false,false);
  private volatile Config config;
  private volatile boolean requested,tripped,cabinetReady;
  private volatile String tripCause;
@@ -52,11 +52,15 @@ final class EmbeddedPhaseModel{
    if(kind()==PhaseKind.LINE){
       
       var line=new LineParameters(t.getDouble("length"),t.getDouble("rp"),t.getDouble("lp"),t.getDouble("cp"));
-      config=new Config(c.volts,c.hz,c.resistance,c.trip,line,c.reverse,c.phaseGuard);rebuildPending=true;pending=new CompoundTag();pendingRestore=true;
+      config=new Config(c.volts,c.hz,c.phase,c.resistance,c.trip,line,c.reverse,c.phaseGuard);rebuildPending=true;pending=new CompoundTag();pendingRestore=true;
    }else{
-      if(kind()==PhaseKind.SOURCE)new SourceSettings(false,0,v,hz,0,r,trip);
+      double phase=t.contains("phase")?t.getDouble("phase"):c.phase;
+      if(kind()==PhaseKind.SOURCE){
+         if(t.contains("phase")&&!t.contains("phase",99))throw new IllegalArgumentException("Invalid initial phase");
+         new SourceSettings(false,0,v,hz,phase,r,trip);
+      }
       else if(!Double.isFinite(trip)||trip<1||trip>10000)throw new IllegalArgumentException("Breaker trip setting must be 1-10000 A");
-      if(kind()==PhaseKind.SOURCE)config=new Config(v,hz,r,trip,c.line,t.getBoolean("reverse"),false);else config=new Config(c.volts,c.hz,c.resistance,trip,c.line,false,t.getBoolean("phaseGuard"));
+      if(kind()==PhaseKind.SOURCE)config=new Config(v,hz,phase,r,trip,c.line,t.getBoolean("reverse"),false);else config=new Config(c.volts,c.hz,c.phase,c.resistance,trip,c.line,false,t.getBoolean("phaseGuard"));
       if(t.getBoolean("reset")){tripped=false;tripCause="";tripValue=tripLimit=0;requested=false;missingWindows=0;if(stresses!=null)java.util.Arrays.fill(stresses,0);}else requested=t.getBoolean("enabled")&&!tripped;
    }
  }
@@ -111,7 +115,7 @@ final class EmbeddedPhaseModel{
    Config last;double angle,dt;boolean on,wasOn;
    SourcePhase(int phase,IElectricNode p,IElectricNode n){super(p,n,.05f);this.phase=phase;}
    @Override public void preSolve(){
-      var c=cfg();if(last!=c){last=c;angle=LineParameters.phaseOffset(phase)*(c.reverse?-1:1);sampler.reset();if(readings!=null)readings[phase]=null;if(phase==0){diagnostics.reset();diagnostic=null;}}
+      var c=cfg();if(last!=c){last=c;angle=Math.toRadians(c.phase)+LineParameters.phaseOffset(phase)*(c.reverse?-1:1);sampler.reset();if(readings!=null)readings[phase]=null;if(phase==0){diagnostics.reset();diagnostic=null;}}
       dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=cabinetReady&&requested&&!tripped&&Double.isFinite(dt)&&dt>0&&c.hz*dt<=.050000001;
       if(on!=wasOn){sampler.reset();if(readings!=null)readings[phase]=null;if(phase==0){diagnostics.reset();diagnostic=null;}wasOn=on;}
       double r=on?c.resistance:1e6;if(getPreciseResistance()!=r)setResistance(r);
@@ -176,10 +180,10 @@ final class EmbeddedPhaseModel{
    }
  }
  void readState(CompoundTag t){
-   var n=t.getCompound("IEDPhase");try{config=new Config(n.getDouble("volts"),n.getDouble("hz"),n.getDouble("resistance"),n.getDouble("trip"),new LineParameters(n.getDouble("length"),n.getDouble("rp"),n.getDouble("lp"),n.getDouble("cp")),n.getBoolean("reverse"),n.getBoolean("phaseGuard"));new SourceSettings(false,0,config.volts,config.hz,0,config.resistance,config.trip);}catch(IllegalArgumentException ex){config=null;}
+   var n=t.getCompound("IEDPhase");try{config=new Config(n.getDouble("volts"),n.getDouble("hz"),n.getDouble("phase"),n.getDouble("resistance"),n.getDouble("trip"),new LineParameters(n.getDouble("length"),n.getDouble("rp"),n.getDouble("lp"),n.getDouble("cp")),n.getBoolean("reverse"),n.getBoolean("phaseGuard"));new SourceSettings(false,0,config.volts,config.hz,config.phase,config.resistance,config.trip);}catch(IllegalArgumentException ex){config=null;}
    requested=config!=null&&n.getBoolean("enabled");tripped=n.getBoolean("tripped");tripCause=n.getString("tripCause");tripValue=n.getDouble("tripValue");tripLimit=n.getDouble("tripLimit");cabinetReady=n.getBoolean("cabinetReady");pending=n.getCompound("dynamics").copy();pendingRestore=true;rebuildPending=true;
  }
  void writeState(CompoundTag t){var n=settings();n.putBoolean("cabinetReady",cabinetReady);n.put("dynamics",dynamics());t.put("IEDPhase",n); }
- private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);n.putString("tripCause",tripCause==null?"":tripCause);n.putDouble("tripValue",tripValue);n.putDouble("tripLimit",tripLimit);return n;}
+ private CompoundTag settings(){var c=cfg();var n=new CompoundTag();n.putDouble("volts",c.volts);n.putDouble("hz",c.hz);if(kind()==PhaseKind.SOURCE)n.putDouble("phase",c.phase);n.putDouble("resistance",c.resistance);n.putDouble("trip",c.trip);n.putDouble("length",c.line.length());n.putDouble("rp",c.line.resistancePerM());n.putDouble("lp",c.line.inductancePerM());n.putDouble("cp",c.line.capacitancePerM());n.putBoolean("reverse",c.reverse);n.putBoolean("phaseGuard",c.phaseGuard);n.putBoolean("enabled",requested);n.putBoolean("tripped",tripped);n.putString("tripCause",tripCause==null?"":tripCause);n.putDouble("tripValue",tripValue);n.putDouble("tripLimit",tripLimit);return n;}
  public CompoundTag panelData(boolean wired){var n=settings();n.putString("kind","phase");n.putString("device",kind().id);n.putBoolean("board",kind().board());n.putBoolean("wired",wired);n.putBoolean("live",kind()==PhaseKind.SOURCE?sourceLive&&requested&&!tripped:motion==MotionProfile.STEPS&&requested&&!tripped);n.putInt("motion",motion);var list=new net.minecraft.nbt.ListTag();for(int j=0;j<3;j++){var t=new CompoundTag();var s=readings==null?null:readings[j];if(s!=null){PanelData.putReading(t,s.reading());t.putDouble("frequency",s.frequency());}list.add(t);}n.put("phases",list);var d=diagnostic;if(d!=null){n.putBoolean("lineMeasured",true);n.putDouble("vab",d.ab());n.putDouble("vbc",d.bc());n.putDouble("vca",d.ca());n.putDouble("neutral",d.neutral());n.putDouble("totalW",d.watts());n.putDouble("totalVA",d.va());n.putDouble("totalPF",d.pf());n.putDouble("unbalance",d.unbalance());n.putString("sequence",d.sequence());n.putBoolean("phaseLoss",d.phaseLoss());var ph=d.phasors();if(ph!=null){n.putBoolean("phasors",true);n.putDouble("phasorHz",ph.hz());n.putDouble("phasorA",ph.a());n.putDouble("phasorB",ph.b());n.putDouble("phasorC",ph.c());n.putDouble("angleB",ph.angleB());n.putDouble("angleC",ph.angleC());}double[][] traces={d.traceA(),d.traceB(),d.traceC()};for(int j=0;j<3;j++){int[] q=new int[traces[j].length];for(int k=0;k<q.length;k++)q[k]=Float.floatToIntBits((float)traces[j][k]);n.putIntArray("trace"+j,q);}}return n;}
 }
