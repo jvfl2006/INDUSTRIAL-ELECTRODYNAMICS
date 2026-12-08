@@ -587,7 +587,7 @@
   "ied.catalog.hvdc_modules": "Valves: %s | capacitor racks: %s | coolers: %s",
   "ied.catalog.hvdc_other": "Also requires 3 transformers and 4 interface/filter/reactor bays.",
   "ied.catalog.protection": "Poles: %s | reference current: %s A",
-  "ied.catalog.source": "DC ±1 MV | AC 0–1 MV RMS | AC up to 120 Hz",
+  "ied.catalog.source": "Laboratory DC ±100 MV | AC 0–100 MV RMS | AC up to 120 Hz",
   "ied.catalog.source_r": "Series resistance 0.001–1000 Ω; peak trip 0.01–10,000 A",
   "ied.catalog.dm300": "Ranges: 2000 V DC / 1500 V AC / 2000 A clamp",
   "ied.catalog.dm300_modes": "V, A, Hz, W, VA, var, PF, Wh, Ω, C, L and THD modes",

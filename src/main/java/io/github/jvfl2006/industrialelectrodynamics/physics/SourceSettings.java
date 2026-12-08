@@ -3,10 +3,11 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 /** Nominal Thevenin source. Limit is a peak-current trip threshold, not a current regulator. */
 public record SourceSettings(boolean enabled, double dc, double rms, double hz, double phaseDegrees,
                              double resistance, double tripAmps) {
+    public static final double LAB_VOLTAGE_LIMIT = 100_000_000;
     public static final SourceSettings DEFAULT = new SourceSettings(false, 24, 0, 0, 0, 0.01, 100);
     public SourceSettings {
-        if(!Double.isFinite(dc)||Math.abs(dc)>1000000)throw new IllegalArgumentException("DC voltage must be -1000000 to 1000000 V");
-        if(!Double.isFinite(rms)||rms<0||rms>1000000)throw new IllegalArgumentException("AC voltage must be 0-1000000 V RMS");
+        if(!Double.isFinite(dc)||Math.abs(dc)>LAB_VOLTAGE_LIMIT)throw new IllegalArgumentException("DC voltage must be -100 to 100 MV");
+        if(!Double.isFinite(rms)||rms<0||rms>LAB_VOLTAGE_LIMIT)throw new IllegalArgumentException("AC voltage must be 0-100 MV RMS");
         if(!Double.isFinite(hz)||hz<0||hz>120||(rms>0&&hz<=0))throw new IllegalArgumentException("AC frequency must be >0 and <=120 Hz");
         if(!Double.isFinite(phaseDegrees)||Math.abs(phaseDegrees)>180)throw new IllegalArgumentException("Phase must be -180 to 180 degrees");
         if(!Double.isFinite(resistance)||resistance<.001||resistance>1000)throw new IllegalArgumentException("Series resistance must be 0.001-1000 ohm");

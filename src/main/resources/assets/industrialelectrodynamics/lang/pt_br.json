@@ -492,7 +492,7 @@
   "ied.catalog.hvdc_modules": "Válvulas: %s | racks de capacitores: %s | unidades de refrigeração: %s",
   "ied.catalog.hvdc_other": "Exige também 3 transformadores e 4 baias/módulos de interface, filtro e reator.",
   "ied.catalog.protection": "Polos: %s | corrente de referência: %s A",
-  "ied.catalog.source": "CC ±1 MV | CA 0–1 MV eficaz | CA até 120 Hz",
+  "ied.catalog.source": "Laboratório CC ±100 MV | CA 0–100 MV eficaz | CA até 120 Hz",
   "ied.catalog.source_r": "Resistência série 0,001–1000 Ω; disparo de pico 0,01–10.000 A",
   "ied.catalog.dm300": "Faixas: 2000 V CC / 1500 V CA / 2000 A alicate",
   "ied.catalog.dm300_modes": "Modos V, A, Hz, W, VA, var, FP, Wh, Ω, C, L e THD",

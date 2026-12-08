@@ -21,6 +21,36 @@ class StandaloneNetworkTest {
         src.remove();net.calculate(1);
         assertEquals(0,load.potentialDifference(),1e-6);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(doubles = {
+        24, 220, 380, 1_000, 13_800, 34_500, 46_000, 100_000, 138_000,
+        500_000, 1_000_000, 1_200_000, 3_680_000, 5_000_000, 10_000_000,
+        13_800_000, 15_000_000, 50_000_000, 100_000_000
+    })
+    void loadedSourceVoltageAndEnergy(double emf) {
+        var net = new ElectricalNetwork(true);
+        var a = new FloatingNode();
+        var b = new FloatingNode();
+        net.addNodes(a, b);
+        var source = new VoltageSourceCoupling(a, b, 16f);
+        source.setVoltage(emf);
+        var load = new ElectricWire(1024, a, b);
+        net.addNode(source);
+        net.addWire(load);
+
+        for (int tick = 0; tick < 10; tick++) net.calculate(4);
+        assertTrue(net.isConverged());
+        double expectedCurrent = emf / 1040;
+        double volts = load.potentialDifference();
+        double amps = load.current();
+        assertEquals(expectedCurrent, amps, expectedCurrent * .001);
+        assertEquals(expectedCurrent * 1024, volts, expectedCurrent * 1024 * .001);
+        double delivered = -emf * source.getCurrent() * .05;
+        double absorbed = (volts * amps + 16 * amps * amps) * .05;
+        assertTrue(delivered > 0);
+        assertEquals(delivered, absorbed, delivered * .005);
+    }
+
     @Test void transformerAndMultistepLifecycle(){
         var n=new ElectricalNetwork(true);
         var p=new FloatingNode();var q=new FloatingNode();

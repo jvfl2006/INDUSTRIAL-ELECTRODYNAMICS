@@ -12,6 +12,15 @@ class SourceSettingsTest {
         assertEquals(-24 * Math.sqrt(2), s.emf(-Math.PI / 2), 1e-12);
         assertFalse(s.withEnabled(false).enabled());
     }
+    @Test void laboratoryEnvelope() {
+        var ac = new SourceSettings(true, 0, 100_000_000, 60, 0, 1, 100);
+        assertEquals(Math.sqrt(2) * 100_000_000, ac.emf(Math.PI / 2), 1e-6);
+        assertThrows(IllegalArgumentException.class,
+            () -> new SourceSettings(true, 0, 100_000_001, 60, 0, 1, 100));
+        assertThrows(IllegalArgumentException.class,
+            () -> new SourceSettings(true, -100_000_001, 0, 0, 0, 1, 100));
+    }
+
     @Test void dcAndBounds() {
         assertTrue(SourceSettings.DEFAULT.adequateStep(0.05));
         assertEquals(24, SourceSettings.DEFAULT.emf(3), 1e-12);

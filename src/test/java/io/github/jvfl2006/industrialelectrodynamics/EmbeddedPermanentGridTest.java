@@ -690,6 +690,47 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->damaged.command(true,false,1000));
         assertThrows(IllegalArgumentException.class,()->damaged.command(false,true,1000));
     }
+    @Test void fortySixKvCollectorDrivingTenToEightHundredTurnsPreservesIndependentIsland(){
+        var supervisor = new CompoundTag();
+        supervisor.putBoolean("formed", true);
+        supervisor.putInt("p", 10);
+        supervisor.putInt("s", 800);
+        supervisor.putInt("segments", 12);
+        var coils = new ListTag();
+        for (int slot = 0; slot < 2; slot++) {
+            var coil = new CompoundTag();
+            coil.putInt("sign", 1);
+            coil.putBoolean("secondary", slot == 1);
+            coil.putInt("sections", slot + 1);
+            coil.putLong("pos", new BlockPos(slot, 64, 5).asLong());
+            coils.add(coil);
+        }
+        supervisor.put("coils", coils);
+        var collector = new CompoundTag();
+        collector.putDouble("voltageLimit", 50_000);
+        try (var grid = new EmbeddedPermanentGrid()) {
+            grid.importAll(List.of(source(1, 20), resistor(2, 21),
+                new EmbeddedPermanentGrid.Device(id(3), 30, EmbeddedGeneratorDevices.AC_SINGLE, state("IEDGenerator", collector)),
+                new EmbeddedPermanentGrid.Device(id(4), 40, "supervisor", state("IEDSupervisor", supervisor))),
+                List.of(cable(11, 1, 0, 2, 0, .25), cable(12, 1, 1, 2, 1, .25),
+                    cable(13, 3, 0, 4, 0, .01), cable(14, 3, 1, 4, 1, .01)));
+            double previous = 0;
+            for (int tick = 0; tick < 20; tick++) {
+                grid.generatorDrive(id(3), 1800, 1000, 244, .5);
+                grid.tick(tick, 128);
+                assertFalse(grid.suspended(id(1)));
+                if (tick > 1) assertTrue(energy(grid) > previous);
+                previous = energy(grid);
+                assertTrue(Double.isFinite(grid.deviceState(id(3)).getCompound("IEDGenerator").getDouble("temperature")));
+            }
+            try (var restored = EmbeddedPermanentGrid.restore(grid.save())) {
+                near(previous, energy(restored));
+                restored.tick(0, 128);
+                assertTrue(energy(restored) > previous);
+            }
+        }
+    }
+
     @Test void supervisorNativeWindingCircuitPreservesMagneticHistory(){
         var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
         var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);
