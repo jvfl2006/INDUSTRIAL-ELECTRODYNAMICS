@@ -219,6 +219,7 @@ public final class NativeFreshAuthorityFixture {
                 require(overview.getBoolean("available")&&overview.getList("entries",10).stream().anyMatch(v->((net.minecraft.nbt.CompoundTag)v).getString("device").equals("uhv_supervisor")),"station dashboard missing supervisor");
                 require(checkpoint.equals(grid.save()),"read-only dashboard mutated native grid");
                 require(level.removeBlock(servicePos,false),"operations console cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_OPERATIONS_CONSOLE_PASS: loaded equipment read-only dashboard and unchanged graph");
                 var previous=grid.deviceState(id).getCompound("IEDSupervisor");
                 var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,id,pos),previous);
                 require(candidate!=null,"supervisor repair candidate");
@@ -245,10 +246,10 @@ public final class NativeFreshAuthorityFixture {
                 // Unpowered world-geometry regression: a large architectural
                 // loop in the same resident chunk. No electrical rating test.
                 var pos=modularPos.offset(0,0,5);
-                require(pos.getY()+50<level.getMaxBuildHeight(),"large structure exceeds fixture world");
+                require(pos.getY()+147<level.getMaxBuildHeight(),"large structure exceeds fixture world");
                 require(level.setBlock(pos,LabRegistry.UHV_SUPERVISOR.get().defaultBlockState(),3),"large supervisor placement");
-                for(int x=1;x<=3;x++)for(int y=-1;y<=50;y++){
-                    if(x==2&&y!=-1&&y!=50)continue;
+                for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++){
+                    if(x==2&&y!=-1&&y!=147)continue;
                     var q=pos.offset(x,y,0);
                     require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q),"large fixture position unavailable");
                     var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
@@ -263,17 +264,17 @@ public final class NativeFreshAuthorityFixture {
                 if(!panel.getBoolean("formed")){
                     require(owner.totalTicks()<startTick+30,"large unpowered loop did not form");return;
                 }
-                require(panel.getInt("segments")==106,"large loop segment count");
-                require(panel.getList("path",10).size()==106,"large loop UI path");
+                require(panel.getInt("segments")==300,"large loop segment count");
+                require(panel.getList("path",10).size()==300,"large loop UI path");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"large loop footprint");
                 require(level.removeBlock(pos.offset(1,0,0),false),"large loop winding removal");
                 require(!grid.livePanel(id).getBoolean("formed"),"large loop failed to retire");
                 require(level.removeBlock(pos,false),"large supervisor cleanup");
-                for(int x=1;x<=3;x++)for(int y=-1;y<=50;y++){
-                    if(x==2&&y!=-1&&y!=50)continue;
+                for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++){
+                    if(x==2&&y!=-1&&y!=147)continue;
                     level.removeBlock(pos.offset(x,y,0),false);
                 }
-                LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 106-cell unpowered world structure formation, UI path and cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 300-cell unpowered world structure formation, UI path and cleanup");
                 phase=43;return;
             }
             if(phase==43){
