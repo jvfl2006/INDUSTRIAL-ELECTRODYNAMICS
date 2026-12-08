@@ -2,56 +2,77 @@
 
 Branch: `wip-ac-generation-conversion`.
 
-Scope: Minecraft gameplay. Device classes, geometry and thermal accounting are
-virtual gameplay abstractions, not real equipment specifications.
+Scope: Minecraft gameplay only. Virtual device classes, geometry, simulated energy
+and thermal accounting are not real equipment specifications.
 
-## Verified baseline
+## Verified baseline and new implementation
 
-- Native solver rejects nonfinite results. An invalid island is suspended and
-  rolled back without stopping independent islands.
-- Persistent suspension and explicit recovery, including a 64-circuit regression.
-- Modular supervisor supports reinforced structures, individually configurable
-  windings, and preference retention for unchanged winding identities.
-- Unpowered 106-cell monumental structure lifecycle tested in the Forge server.
-- Monumental console, architectural kit, experimental recorder and bounded event log.
-- Virtual heat ledger and attachable thermal service upgrades; decorative facades
-  have no functional cooling effect. No physical temperature prediction.
-- Advanced converter stop command independent of draft setpoints.
-- Two read-only operations consoles for nearby resident game equipment.
-- Six extended virtual laboratory converters; native binding and control tests.
-  They reuse existing laboratory game energy budgets, not scaled physical ratings.
-- Direct large-section model variants replace multipart resource dispatch, preserving
-  the existing blockstate property domains and world identities.
+- Native solver rejects nonfinite results; invalid islands are suspended and rolled
+  back without stopping independent islands. Suspension/recovery survives saves.
+- Modular supervisor retains winding preferences and independent settings. Reinforced
+  structures, virtual heat ledger, functional attached thermal services and a dedicated
+  monumental console are implemented. Architectural facades remain decorative.
+- Six extended laboratory converter variants reuse bounded game energy budgets.
+  Stop commands are independent of draft setpoints. Ordinary inverter transfer,
+  loss accounting, stop and reload regressions pass.
+- Native distribution terminals and junctions, two read-only operations consoles
+  and an adjacent station alarm beacon are functional. The beacon outputs Minecraft
+  redstone status, distinguishes absent/partial observations and does not control
+  the underlying electrical simulation.
+- Operations discovery is bounded to loaded chunks; stale readings are visibly
+  invalidated. Meter observations are grouped by island once per game tick.
+- Quality recorder has bounded historical measurement windows, events and waveform
+  display; historical readings are not presented as current live observations.
+- Direct blockstate variants replaced expensive multipart model dispatch without
+  changing existing world identities. Dedicated Forge graphical smoke passed.
+- Converter screens and catalog are bilingual; clipped UI labels have tooltips.
 
-Last verified candidate (includes 300-cell lifecycle, native restart, inverter
-energy regression and defined workload):
-https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48082384176
+## Validation evidence
 
-Actual Forge client evidence for direct model variants and the ten supervisor tabs:
-https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48078643999
-The client started successfully after the model-baking change. Vanilla notification
-toasts partially obscure the captured interfaces; the expanded graphical fixture
-suppresses those overlays only in the disposable test client.
+- Full native validation, candidate packaging and same-world restart passed at
+  `02e0493`: https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48090410987
+- Ordinary simulated generator/converter/supervisor/distribution/load/recorder
+  chain passed its integrated graph regression, including recorded energy,
+  historical measurement persistence and stop after restore. Mechanical input in
+  this test is sampled by the fixture, not an actual Create shaft assembly.
+- Actual Forge world formed and dismantled a 300-cell unpowered monumental
+  supervisor. A separate remote supervisor survived chunk unload/reload with its
+  original device identity and was dismantled after reattachment.
+- Forge ran with Create 6.0.8 loaded and Power Grid absent. This verifies startup
+  and tested native behavior, not every possible Create integration.
+- Measured native authority workload (run 48090410987): 300 unpowered cells,
+  12 devices, 10 islands, 20 measured ticks; p95 authority 25.607 ms, validation
+  7.634 ms, solver 10.039 ms. Earlier run 48088706329 measured 31.381 ms authority.
+  These are CI-runner measurements of a defined subsystem, not proof of full-world
+  20 TPS under arbitrary load.
+- The 64 independent circuit regression and solver workload passed.
+- Actual client graphical run 48083560318 produced 20 distinct screenshots:
+  ten supervisor tabs, seven extended converter tabs, two operations panels and
+  cable rendering. Screenshots were visually reviewed. Subsequent UI fixes passed
+  graphical run 48088285091.
+- Two intermediate test failures (alarm classifier class initialization, missing
+  quality-recorder native panel dispatch) were corrected and revalidated.
 
-## Current development (validation pending)
+## Current source changes
 
-- Expanded graphical gate for both operations consoles and all seven extended
-  converter tabs, including screenshot review; this newer client run is pending.
-- Defined solver workload: 64 independent ordinary game circuits, 128 devices,
-  128 cables, 128 substeps, 10 warm-up ticks and 20 timing samples. The automated
-  regression passed; its timing is not a whole-server 20 TPS claim.
+- `5aacd22` makes all three quality recorder screenshots mandatory.
+- `b0f0af5` adds actual placed recorder measurements and historical-window checks
+  after restarting the same Forge world. These latest checks require their own
+  successful CI evidence before being described as validated.
+- Candidate JARs are published only by successful native validation runs. A
+  successful intermediate package does not constitute completion of the expansion.
 
 ## Acceptance gates
 
-| Lot | Evidence | Remaining |
+| Lot | Evidence | Still outstanding |
 | --- | --- | --- |
-| A | Nonfinite rejection, island isolation, save/reload, 64-circuit regression and defined timing workload | Full numerical and energy audit; real-world gameplay TPS measurement |
-| B | Modular game structures, independent settings, heat ledger, 300-cell fixture, actual client supervisor tabs | Complete distinct colossal equipment families, unobscured graphical review |
-| C | Existing conversion and generation, six extended laboratory variants, ordinary inverter transfer/stop/reload test | Complete integrated electromechanical chain and remaining conversion families |
-| D | Existing grid infrastructure, operations console, new distribution parts and placement regression | Remaining infrastructure variants and virtual operating envelope validation |
-| E | Bilingual catalog, dedicated models and server-derived panels | Actual graphical evidence and visual review |
-| F | Native CI, packaged-resource preflight, integrated restart | Latest graphical review, complete acceptance gates and release acceptance |
+| A | Isolation, rollback, finite-value validation, persistent recovery, defined workloads | Complete requested numerical/energy audit and broader full-world performance testing |
+| B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
+| C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, real Create-driven chain including all requested stages, full virtual range validation |
+| D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
+| E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets, quality recorder graphical gate, comprehensive orientation/lighting/manual review |
+| F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | Latest gates, all remaining A–E requirements and final manual release acceptance |
 
-Do not treat a successful intermediate build as completion of the entire
-expansion. In particular, the experimental recorder/source range does not
-establish that all connected equipment can operate across that range.
+The extreme experimental source/recorder numerical range is not an operational
+rating for every device. Do not label this branch as a complete A–F release until
+the outstanding gates have actually been met.
