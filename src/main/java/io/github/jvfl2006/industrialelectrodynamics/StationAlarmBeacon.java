@@ -2,7 +2,6 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -36,21 +35,10 @@ final class StationAlarmBeacon extends IndustrialPartBlock {
         var face=c.getClickedFace();
         return defaultBlockState().setValue(FACING,face.getAxis().isHorizontal()?face.getOpposite():c.getHorizontalDirection().getOpposite());
     }
-    static int mode(CompoundTag p){
-        var rows=p.getList("entries",10);
-        if(!p.getBoolean("available")||rows.isEmpty())return 0;
-        int result=p.getInt("count")>rows.size()||p.getInt("missingChunks")>0?2:1;
-        for(int i=0;i<rows.size();i++){
-            String s=rows.getCompound(i).getString("status");
-            if(s.equals("suspended")||s.equals("fault")||s.equals("failed"))return 3;
-            if(s.equals("incomplete")||s.equals("pending"))result=2;
-        }
-        return result;
-    }
     int sample(ServerLevel l,BlockPos p,BlockState s){
         var target=p.relative(s.getValue(FACING));var state=NativeLoadedWorld.state(l,target);
         return state!=null&&state.getBlock() instanceof GameOperationsConsole console?
-            mode(GameOperationsPanel.read(l,target,console.part)):0;
+            GameOperationsPanel.alarmMode(GameOperationsPanel.read(l,target,console.part)):0;
     }
     @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moved){
         super.onPlace(s,l,p,old,moved);

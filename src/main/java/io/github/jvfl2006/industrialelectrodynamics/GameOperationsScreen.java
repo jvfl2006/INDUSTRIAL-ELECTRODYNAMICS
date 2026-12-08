@@ -65,12 +65,19 @@ final class GameOperationsScreen extends Screen {
             int index=page*ROWS+j;if(index>=entries.size())break;
             var e=entries.getCompound(index);int yy=63+j*21;
             g.fill(x+10,y+yy,x+306,y+yy+20,j%2==0?0xff34434a:0xff2b393f);
-            line(g,Component.translatable("block.industrialelectrodynamics."+e.getString("device")).getString(),14,yy+2,200,0xffeee7d5);
+            var name=Component.translatable("block.industrialelectrodynamics."+e.getString("device"));
+            String full=name.getString();String shown=font.width(full)>200?font.plainSubstrByWidth(full,200-font.width("…"))+"…":full;
+            line(g,shown,14,yy+2,200,0xffeee7d5);
             line(g,e.getString("pos"),14,yy+11,200,0xff9badae);
             String status=e.getString("status");int color=switch(status){case "fault","failed","suspended"->0xffffa28c;case "incomplete","pending"->0xffe4c77d;case "active","closed"->0xffa5e3b2;default->0xffb7c2c5;};
             line(g,tr(status).getString(),220,yy+6,82,color);
         }
         line(g,tr("page",page+1,pages()).getString(),78,204,140,0xffd4dedb);
         super.render(g,mx,my,pt);
+        int row=(my-y-63)/21,index=page*ROWS+row;
+        if(mx>=x+10&&mx<=x+306&&my>=y+63&&row>=0&&row<ROWS&&index<entries.size()){
+            var e=entries.getCompound(index);
+            g.renderTooltip(font,Component.translatable("block.industrialelectrodynamics."+e.getString("device")),mx,my);
+        }
     }
 }

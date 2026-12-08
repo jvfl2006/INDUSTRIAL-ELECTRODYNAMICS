@@ -31,6 +31,17 @@ final class GameOperationsPanel {
         if(p.contains("enabled",1))return "pending";
         return "registered";
     }
+    static int alarmMode(CompoundTag p){
+        var rows=p.getList("entries",10);
+        if(!p.getBoolean("available")||rows.isEmpty())return 0;
+        int result=p.getInt("count")>rows.size()||p.getInt("missingChunks")>0?2:1;
+        for(int i=0;i<rows.size();i++){
+            String s=rows.getCompound(i).getString("status");
+            if(s.equals("suspended")||s.equals("fault")||s.equals("failed"))return 3;
+            if(s.equals("incomplete")||s.equals("pending"))result=2;
+        }
+        return result;
+    }
     private record Entry(UUID id,BlockPos pos,String device,double distance){}
     static CompoundTag read(ServerLevel level,BlockPos origin,String console){
         var out=new CompoundTag();out.putString("kind","operations_console");out.putString("part",console);

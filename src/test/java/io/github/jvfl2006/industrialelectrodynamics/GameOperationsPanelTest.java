@@ -6,15 +6,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GameOperationsPanelTest {
     @Test void alarmIndicatesMissingPartialWarningAndFaultSnapshots(){
-        var panel=new CompoundTag();assertEquals(0,StationAlarmBeacon.mode(panel));
-        panel.putBoolean("available",true);assertEquals(0,StationAlarmBeacon.mode(panel));
+        var panel=new CompoundTag();assertEquals(0,GameOperationsPanel.alarmMode(panel));
+        panel.putBoolean("available",true);assertEquals(0,GameOperationsPanel.alarmMode(panel));
         var rows=new net.minecraft.nbt.ListTag();var row=new CompoundTag();row.putString("status","registered");rows.add(row);
-        panel.put("entries",rows);panel.putInt("count",1);assertEquals(1,StationAlarmBeacon.mode(panel));
-        panel.putInt("missingChunks",1);assertEquals(2,StationAlarmBeacon.mode(panel));panel.putInt("missingChunks",0);
-        panel.putInt("count",2);assertEquals(2,StationAlarmBeacon.mode(panel));
-        panel.putInt("count",1);row.putString("status","incomplete");assertEquals(2,StationAlarmBeacon.mode(panel));
-        row.putString("status","suspended");assertEquals(3,StationAlarmBeacon.mode(panel));
-        panel.putBoolean("available",false);assertEquals(0,StationAlarmBeacon.mode(panel));
+        panel.put("entries",rows);panel.putInt("count",1);assertEquals(1,GameOperationsPanel.alarmMode(panel));
+        panel.putInt("missingChunks",1);assertEquals(2,GameOperationsPanel.alarmMode(panel));panel.putInt("missingChunks",0);
+        panel.putInt("count",2);assertEquals(2,GameOperationsPanel.alarmMode(panel));
+        panel.putInt("count",1);row.putString("status","incomplete");assertEquals(2,GameOperationsPanel.alarmMode(panel));
+        row.putString("status","suspended");assertEquals(3,GameOperationsPanel.alarmMode(panel));
+        panel.putBoolean("available",false);assertEquals(0,GameOperationsPanel.alarmMode(panel));
     }
     @Test void modeFiltersAndStatePrecedenceAreDeterministic(){
         assertFalse(GameOperationsPanel.accepts("conversion_operations_console",null));
