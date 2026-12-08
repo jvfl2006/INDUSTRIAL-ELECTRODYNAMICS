@@ -46,6 +46,7 @@ public final class CreativeCatalog {
             family("Compact transformer", "transformer_compact"),
             family("Modular transformer", "transformer_supervisor", "module_core_straight", "linked_primary_coil", "linked_secondary_coil", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
             family("UHV magnetic expansion", "uhv_supervisor", "uhv_core_pack"),
+            family("Monumental architectural modules", "uhv_tank_cladding", "uhv_gantry_column", "uhv_cooling_facade", "uhv_service_deck"),
             family("Compatibility", "transformer_controller", "module_winding", "module_secondary_winding")
         );
         case CONVERSION -> List.of(

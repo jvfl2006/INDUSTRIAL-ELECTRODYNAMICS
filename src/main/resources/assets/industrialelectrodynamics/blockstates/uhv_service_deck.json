@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/uhv_service_deck",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/uhv_service_deck",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/uhv_service_deck",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/uhv_service_deck",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "monumental_cooling": "industrialelectrodynamics:block/atelier/monumental_cooling",
+    "steel": "industrialelectrodynamics:block/atelier/steel",
+    "iron": "industrialelectrodynamics:block/atelier/iron",
+    "edge": "industrialelectrodynamics:block/atelier/edge",
+    "particle": "industrialelectrodynamics:block/atelier/monumental_cooling"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        1,
+        13
+      ],
+      "to": [
+        15,
+        15,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        2,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        14,
+        2
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        2,
+        2
+      ],
+      "to": [
+        2,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        3.4,
+        2,
+        2
+      ],
+      "to": [
+        4.4,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        5.8,
+        2,
+        2
+      ],
+      "to": [
+        6.8,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        8.2,
+        2,
+        2
+      ],
+      "to": [
+        9.2,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        10.6,
+        2,
+        2
+      ],
+      "to": [
+        11.6,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        13,
+        2,
+        2
+      ],
+      "to": [
+        14,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#monumental_cooling"
+        },
+        "south": {
+          "texture": "#monumental_cooling"
+        },
+        "east": {
+          "texture": "#monumental_cooling"
+        },
+        "west": {
+          "texture": "#monumental_cooling"
+        },
+        "up": {
+          "texture": "#monumental_cooling"
+        },
+        "down": {
+          "texture": "#monumental_cooling"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        2,
+        0
+      ],
+      "to": [
+        16,
+        4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        16,
+        14,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        4,
+        0
+      ],
+      "to": [
+        2,
+        12,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#edge"
+        },
+        "south": {
+          "texture": "#edge"
+        },
+        "east": {
+          "texture": "#edge"
+        },
+        "west": {
+          "texture": "#edge"
+        },
+        "up": {
+          "texture": "#edge"
+        },
+        "down": {
+          "texture": "#edge"
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        4,
+        0
+      ],
+      "to": [
+        16,
+        12,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#edge"
+        },
+        "south": {
+          "texture": "#edge"
+        },
+        "east": {
+          "texture": "#edge"
+        },
+        "west": {
+          "texture": "#edge"
+        },
+        "up": {
+          "texture": "#edge"
+        },
+        "down": {
+          "texture": "#edge"
+        }
+      }
+    }
+  ]
+}

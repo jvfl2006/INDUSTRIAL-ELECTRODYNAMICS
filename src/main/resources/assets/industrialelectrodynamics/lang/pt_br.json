@@ -1086,5 +1086,22 @@
   "ied.tx.winding_default": "Padrão do grupo",
   "ied.tx.winding_invalid": "Espiras inválidas para este enrolamento.",
   "ied.tx.winding_edit_note": "Desconecte antes. Aplicar no grupo redefine ajustes.",
-  "ied.tx.default_ratio": "Relação padrão / ideal"
+  "ied.tx.default_ratio": "Relação padrão / ideal",
+  "item.industrialelectrodynamics.uhv_tank_cladding": "Revestimento de Tanque Monumental",
+  "block.industrialelectrodynamics.uhv_tank_cladding": "Revestimento de Tanque Monumental",
+  "ied.part.uhv_tank_cladding": "Parede decorativa reforçada para grandes transformadores modulares. Sem efeito elétrico ou térmico.",
+  "ied.catalog.uhv_tank_cladding.description": "Parede decorativa reforçada para grandes transformadores modulares. Sem efeito elétrico ou térmico.",
+  "item.industrialelectrodynamics.uhv_gantry_column": "Coluna de Pórtico Monumental",
+  "block.industrialelectrodynamics.uhv_gantry_column": "Coluna de Pórtico Monumental",
+  "ied.part.uhv_gantry_column": "Coluna decorativa de aço, repetível, com flanges para galpões industriais. Sem carga elétrica simulada.",
+  "ied.catalog.uhv_gantry_column.description": "Coluna decorativa de aço, repetível, com flanges para galpões industriais. Sem carga elétrica simulada.",
+  "item.industrialelectrodynamics.uhv_cooling_facade": "Painel de Refrigeração Monumental",
+  "block.industrialelectrodynamics.uhv_cooling_facade": "Painel de Refrigeração Monumental",
+  "ied.part.uhv_cooling_facade": "Banco decorativo de aletas profundas e coletores. Não altera a temperatura simulada do transformador.",
+  "ied.catalog.uhv_cooling_facade.description": "Banco decorativo de aletas profundas e coletores. Não altera a temperatura simulada do transformador.",
+  "item.industrialelectrodynamics.uhv_service_deck": "Passarela de Serviço Monumental",
+  "block.industrialelectrodynamics.uhv_service_deck": "Passarela de Serviço Monumental",
+  "ied.part.uhv_service_deck": "Plataforma decorativa transitável com piso gradeado e bordas estruturais. Sem conexão elétrica ou bônus de simulação.",
+  "ied.catalog.uhv_service_deck.description": "Plataforma decorativa transitável com piso gradeado e bordas estruturais. Sem conexão elétrica ou bônus de simulação.",
+  "ied.part.decorative": "MÓDULO ARQUITETÔNICO / DECORATIVO"
 }

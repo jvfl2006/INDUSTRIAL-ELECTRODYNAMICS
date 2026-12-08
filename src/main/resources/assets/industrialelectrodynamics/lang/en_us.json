@@ -1149,5 +1149,22 @@
   "ied.tx.winding_default": "Group default",
   "ied.tx.winding_invalid": "Invalid turns for this winding.",
   "ied.tx.winding_edit_note": "Individual edits: disconnect first. Group Apply resets overrides.",
-  "ied.tx.default_ratio": "Group ratio / ideal"
+  "ied.tx.default_ratio": "Group ratio / ideal",
+  "item.industrialelectrodynamics.uhv_tank_cladding": "Monumental Tank Cladding",
+  "block.industrialelectrodynamics.uhv_tank_cladding": "Monumental Tank Cladding",
+  "ied.part.uhv_tank_cladding": "Decorative ribbed wall for large modular transformer installations. No electrical or cooling effect.",
+  "ied.catalog.uhv_tank_cladding.description": "Decorative ribbed wall for large modular transformer installations. No electrical or cooling effect.",
+  "item.industrialelectrodynamics.uhv_gantry_column": "Monumental Gantry Column",
+  "block.industrialelectrodynamics.uhv_gantry_column": "Monumental Gantry Column",
+  "ied.part.uhv_gantry_column": "Decorative repeatable steel column with bolted flanges for industrial halls. Carries no simulated electrical load.",
+  "ied.catalog.uhv_gantry_column.description": "Decorative repeatable steel column with bolted flanges for industrial halls. Carries no simulated electrical load.",
+  "item.industrialelectrodynamics.uhv_cooling_facade": "Monumental Cooling Facade",
+  "block.industrialelectrodynamics.uhv_cooling_facade": "Monumental Cooling Facade",
+  "ied.part.uhv_cooling_facade": "Decorative bank of deep radiator fins and manifolds. It does not change the simulated transformer temperature.",
+  "ied.catalog.uhv_cooling_facade.description": "Decorative bank of deep radiator fins and manifolds. It does not change the simulated transformer temperature.",
+  "item.industrialelectrodynamics.uhv_service_deck": "Monumental Service Deck",
+  "block.industrialelectrodynamics.uhv_service_deck": "Monumental Service Deck",
+  "ied.part.uhv_service_deck": "Walkable decorative platform with structural grating and edge rails. No electrical connection or simulation bonus.",
+  "ied.catalog.uhv_service_deck.description": "Walkable decorative platform with structural grating and edge rails. No electrical connection or simulation bonus.",
+  "ied.part.decorative": "ARCHITECTURAL MODULE / DECORATIVE"
 }
