@@ -271,11 +271,56 @@ validated new electrical envelope. All six lots remain partial.
   precision-boundary/magnetic review and original-world manual reproduction
   remain open before declaring the original entire Lot A specification closed.
 
+## Continuation — Lot A precision boundaries and virtual thermal evidence (2026-12-08)
+
+- Numerical diagnostics commit `518e252` passed full native run 48126799834,
+  including packaging, a real Forge world without Power Grid and restart.
+- `b0b0a6e` migrates the native transformer coupling coefficient storage and
+  construction interface to double, removes narrowing in both transformer
+  and supervisor paths, and uses a double tick duration for the native graph.
+  The standalone historical clock remains available for reference comparisons.
+  Unit tests cover substep duration and coefficient representation.
+  Full native run 48128020908 passed.
+- `f8d015cb` adds persistent, read-only game thermal-trip evidence and guards
+  nonfinite aggregate armature ledgers. A previously hot saved state preserves
+  the recorded temperature and identifies its origin, without fabricating an
+  unavailable prior sample. New solved thermal events record the game step
+  duration, loss increment and temperatures before/after the event. No change
+  to equipment limits, trip thresholds or thermal calibration.
+  Full native run 48128225966 passed.
+- `9a65da2` preserves double resistance through native source model, matrix
+  adapter and checkpoints. Existing float views remain at the legacy rotor
+  interface for compatibility. Added a magnetic history/loss rollback test
+  and actual in-model game thermal-trip/reload test.
+  Run 48128535989 passed standalone and Forge unit regressions; world/restart
+  validation still pending at this checkpoint.
+- `49fc88e` removes residual coefficient narrowing in native construction,
+  rejects explicitly corrupt saved magnetic history instead of silently
+  replacing it with zero, and routes invalid solved reactive history through
+  the island rollback path. Native run 48128981896 pending.
+- Precision-boundary decision: native matrix values, stored histories, source
+  settings and main coupling coefficients use double. Legacy commutator
+  rotor interfaces retain float for existing mechanical compatibility;
+  client waveform samples are compressed for presentation, not solver input;
+  Minecraft's entity damage/rendering interfaces also use float.
+  No claim of exhaustive precision changes in the optional comparative
+  backend. No equipment ratings or protection envelopes were increased.
+- Original incident: prior automated game graph reproductions and saved-hot
+  state regression are present, including meter connection, overload lockout,
+  explicit recovery, magnetic history persistence and independent-island
+  progress. The actual player's original world and incident logs were not
+  available for this session. The historic cause of its 1,900 C reading
+  cannot be established from the recorded temperature alone. Keep this
+  manual reproduction and root-cause acceptance explicit, not inferred
+  from a successful CI test. General automatic error-controlled retries
+  are not introduced; existing bounded per-device substep scheduling and
+  explicit island recovery are retained.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
-| A | Checked factorization, stable/renewed sparse scaling, transactional numeric rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart passed | Latest diagnostic CI, complete original precision-boundary review and manual reported-world reproduction |
+| A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Final native CI and manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
 | B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
