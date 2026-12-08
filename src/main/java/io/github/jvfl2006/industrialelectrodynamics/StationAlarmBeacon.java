@@ -39,7 +39,7 @@ final class StationAlarmBeacon extends IndustrialPartBlock {
     static int mode(CompoundTag p){
         var rows=p.getList("entries",10);
         if(!p.getBoolean("available")||rows.isEmpty())return 0;
-        int result=p.getInt("count")>rows.size()?2:1;
+        int result=p.getInt("count")>rows.size()||p.getInt("missingChunks")>0?2:1;
         for(int i=0;i<rows.size();i++){
             String s=rows.getCompound(i).getString("status");
             if(s.equals("suspended")||s.equals("fault")||s.equals("failed"))return 3;

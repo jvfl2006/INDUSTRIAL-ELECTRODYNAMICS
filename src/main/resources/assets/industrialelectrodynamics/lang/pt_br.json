@@ -1217,5 +1217,7 @@
   "ied.ops.beacon.0": "Offline / sem equipamentos (0)",
   "ied.ops.beacon.1": "Entradas observadas normais (1)",
   "ied.ops.beacon.2": "Observação incompleta (7)",
-  "ied.ops.beacon.3": "Falha / suspenso (15)"
+  "ied.ops.beacon.3": "Falha / suspenso (15)",
+  "ied.ops.coverage": "%s próximos | %s exibidos | %s chunks ausentes",
+  "ied.ops.stale": "Sem resposta recente; estado indisponível"
 }

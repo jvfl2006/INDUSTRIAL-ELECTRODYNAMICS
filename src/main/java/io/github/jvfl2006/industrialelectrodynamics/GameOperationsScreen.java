@@ -13,7 +13,7 @@ final class GameOperationsScreen extends Screen {
     private final BlockPos pos;
     private final int accent;
     private CompoundTag data;
-    private int x,y,page,ticks;
+    private int x,y,page,ticks,sinceReply;
     private Button prev,next;
     private GameOperationsScreen(BlockPos pos,CompoundTag data){
         super(Component.translatable("block.industrialelectrodynamics."+data.getString("part")));
@@ -23,7 +23,7 @@ final class GameOperationsScreen extends Screen {
         var mc=Minecraft.getInstance();
         if(p.open())mc.setScreen(new GameOperationsScreen(p.pos(),p.data()));
         else if(mc.screen instanceof GameOperationsScreen screen&&screen.pos.equals(p.pos())&&screen.data.getString("part").equals(p.data().getString("part"))){
-            screen.data=p.data();screen.refresh();
+            screen.data=p.data();screen.sinceReply=0;screen.refresh();
         }
     }
     boolean graphicalFixtureReady(String part){
@@ -31,7 +31,8 @@ final class GameOperationsScreen extends Screen {
             &&data.getBoolean("available")&&!data.getList("entries",10).isEmpty();
     }
     private static Component tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
-    private int pages(){return Math.max(1,(data.getList("entries",10).size()+ROWS-1)/ROWS);}
+    private boolean fresh(){return sinceReply<=100;}
+    private int pages(){return Math.max(1,((fresh()?data.getList("entries",10).size():0)+ROWS-1)/ROWS);}
     private void refresh(){
         page=Math.min(page,pages()-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages();}
     }
@@ -42,7 +43,11 @@ final class GameOperationsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+232,y+199,72,19).build());refresh();
     }
     @Override public boolean isPauseScreen(){return false;}
-    @Override public void tick(){super.tick();if(++ticks%40==0)LabNetwork.request(pos,false,new CompoundTag());}
+    @Override public void tick(){
+        super.tick();sinceReply++;
+        if(sinceReply==101)refresh();
+        if(++ticks%40==0)LabNetwork.request(pos,false,new CompoundTag());
+    }
     private void line(GuiGraphics g,String s,int a,int b,int max,int color){
         g.drawString(font,font.plainSubstrByWidth(s,max),x+a,y+b,color,false);
     }
@@ -51,9 +56,10 @@ final class GameOperationsScreen extends Screen {
         g.fill(x,y,x+W,y+H,0xff263036);g.fill(x,y+23,x+W,y+25,accent);
         line(g,title.getString(),12,9,292,0xffeee7d5);
         line(g,tr("note",data.getInt("radius")).getString(),12,33,292,accent);
-        var entries=data.getList("entries",10);
-        line(g,tr("summary",data.getInt("count"),entries.size()).getString(),12,48,292,0xffa5b7bb);
-        if(!data.getBoolean("available"))line(g,tr("unavailable").getString(),12,75,292,0xffffac80);
+        var entries=fresh()?data.getList("entries",10):new net.minecraft.nbt.ListTag();
+        if(fresh()&&data.getBoolean("available"))line(g,tr("coverage",data.getInt("count"),entries.size(),data.getInt("missingChunks")).getString(),12,48,292,data.getInt("missingChunks")>0?0xffe4c77d:0xffa5b7bb);
+        if(!fresh())line(g,tr("stale").getString(),12,75,292,0xffffac80);
+        else if(!data.getBoolean("available"))line(g,tr("unavailable").getString(),12,75,292,0xffffac80);
         else if(entries.isEmpty())line(g,tr("none").getString(),12,75,292,0xffa5b7bb);
         for(int j=0;j<ROWS;j++){
             int index=page*ROWS+j;if(index>=entries.size())break;

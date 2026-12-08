@@ -13,6 +13,7 @@ final class GameOperationsPanel {
     static final int RADIUS=24, LIMIT=24;
     private GameOperationsPanel(){}
     static boolean accepts(String console,String type){
+        if(type==null)return false;
         if("conversion_operations_console".equals(console))
             return type.startsWith("converter:")||type.startsWith("hvdc:")||EmbeddedGeneratorDevices.acOutput(type);
         if("substation_operations_console".equals(console))
@@ -41,13 +42,15 @@ final class GameOperationsPanel {
         var grid=authority.grid();
         var order=Comparator.comparingDouble(Entry::distance).thenComparingLong(e->e.pos().asLong());
         var nearest=new PriorityQueue<Entry>(order.reversed());
-        int count=0;
+        int count=0,checkedChunks=0,missingChunks=0;
         // Visit only resident chunks intersecting the game's local display radius.
         // Do not allocate or walk the full dimension's resident-device list.
         var views=authority.deviceViews();
         for(int cx=(origin.getX()-RADIUS)>>4;cx<=(origin.getX()+RADIUS)>>4;cx++)
             for(int cz=(origin.getZ()-RADIUS)>>4;cz<=(origin.getZ()+RADIUS)>>4;cz++){
-                var chunk=level.getChunkSource().getChunkNow(cx,cz);if(chunk==null)continue;
+                var chunk=level.getChunkSource().getChunkNow(cx,cz);
+                if(chunk==null){missingChunks++;continue;}
+                checkedChunks++;
                 for(var entity:chunk.getBlockEntities().values()){
                     if(!(entity instanceof IedDeviceBlockEntity view)||view.isRemoved())continue;
                     var pos=view.getBlockPos();
@@ -66,6 +69,7 @@ final class GameOperationsPanel {
             row.putString("device",e.device());row.putString("pos",e.pos().toShortString());
             row.putString("status",status(p,grid.suspended(e.id())));list.add(row);
         }
-        out.putInt("count",count);out.put("entries",list);return out;
+        out.putInt("count",count);out.putInt("loadedChunks",checkedChunks);out.putInt("missingChunks",missingChunks);
+        out.putLong("observedTick",authority.totalTicks());out.put("entries",list);return out;
     }
 }

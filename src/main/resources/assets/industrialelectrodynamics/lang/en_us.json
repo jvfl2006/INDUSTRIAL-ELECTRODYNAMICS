@@ -1280,5 +1280,7 @@
   "ied.ops.beacon.0": "Offline / no equipment (0)",
   "ied.ops.beacon.1": "Normal observed entries (1)",
   "ied.ops.beacon.2": "Incomplete observation (7)",
-  "ied.ops.beacon.3": "Fault / suspended (15)"
+  "ied.ops.beacon.3": "Fault / suspended (15)",
+  "ied.ops.coverage": "%s nearby | %s shown | %s missing chunks",
+  "ied.ops.stale": "No recent response; live status unavailable"
 }

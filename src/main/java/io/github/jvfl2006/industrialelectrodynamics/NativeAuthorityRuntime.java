@@ -461,16 +461,25 @@ public final class NativeAuthorityRuntime {
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
             if(d.type().equals(NativeCableJunction.TYPE)){NativeCableJunction.point(d);continue;}
+            // Reuse the supervisor footprint observation in this synchronous
+            // validation pass. Structural mutation invalidates the observation.
+            PersistentGridFootprint observedFootprint=null;
+            PersistentGridFootprint.Status observedStatus=null;
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("supervisor")){
-                var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
+                var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);
+                observedFootprint=fp;observedStatus=status;var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
                     data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
+                    observedFootprint=null;observedStatus=null;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE
                          &&Math.floorMod(level.getGameTime()+d.position(),10)==0){
                     // Only formation discovery is staggered. Loaded formed structures
                     // still receive their integrity checks before every solver tick.
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
-                    if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();}
+                    if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){
+                        data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();
+                        observedFootprint=null;observedStatus=null;
+                    }
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().startsWith("hvdc:")){
@@ -510,8 +519,9 @@ public final class NativeAuthorityRuntime {
                 var s=NativeLoadedWorld.state(level,net.minecraft.core.BlockPos.of(d.position()));
                 if(s!=null&&(!s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)||!s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING).getName().equals(d.state().getCompound("IEDConductor").getString("axis"))))throw new IllegalStateException("conductor orientation changed without topology transaction");
             }
-            var fp=PersistentGridFootprint.read(d.state());
-            if(fp.master()!=d.position()||fp.verify(level)==PersistentGridFootprint.Status.BROKEN)
+            var fp=observedFootprint==null?PersistentGridFootprint.read(d.state()):observedFootprint;
+            var footprintStatus=observedStatus==null?fp.verify(level):observedStatus;
+            if(fp.master()!=d.position()||footprintStatus==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
             var pos=net.minecraft.core.BlockPos.of(d.position());
             if(NativeLoadedWorld.loaded(level,pos)){
