@@ -15,6 +15,45 @@ class AcExpansionNativeTest {
         assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ"),1e-4);
         var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());assertFalse(restored.apiPanel().getBoolean("active"));m.unbind();n.cleanup();
     }
+    private static EmbeddedAcGenerator trippedAc(String type,String fault,double temperature,double limit){
+        var root=new CompoundTag();var state=new CompoundTag();
+        state.putString("fault",fault);state.putBoolean("enabled",false);
+        state.putDouble("temperature",temperature);state.putDouble("voltageLimit",limit);
+        root.put("IEDGenerator",state);
+        var m=new EmbeddedAcGenerator(type,root);m.mechanicalSample(1800,100,244,.5);return m;
+    }
+    private static CompoundTag acSettings(double limit,boolean enable){
+        var t=new CompoundTag();t.putInt("poles",4);t.putDouble("voltageLimit",limit);
+        t.putDouble("currentLimit",800);t.putBoolean("enabled",enable);return t;
+    }
+    @Test void liveApplyRearmsOnlyOvervoltageWithUpdatedLimits(){
+        for(String type:new String[]{EmbeddedGeneratorDevices.AC_SINGLE,EmbeddedGeneratorDevices.AC_STAR,EmbeddedGeneratorDevices.AC_DELTA}){
+            var m=trippedAc(type,"OVERVOLTAGE",25,36000);
+            m.configurePanel(acSettings(50000,true));
+            var p=m.apiPanel();assertEquals(50000,p.getDouble("voltageLimit"));
+            assertEquals("",p.getString("fault"));assertTrue(p.getBoolean("enabled"));
+            assertTrue(p.getBoolean("active"));assertEquals(1800,p.getDouble("rpm"));
+            var saved=m.snapshot().getCompound("IEDGenerator");
+            assertEquals(50000,saved.getDouble("voltageLimit"));assertEquals("",saved.getString("fault"));
+        }
+        var alreadyApplied=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",25,50000);
+        alreadyApplied.configurePanel(acSettings(50000,true));assertTrue(alreadyApplied.apiPanel().getBoolean("active"));
+    }
+    @Test void liveApplyDoesNotClearOtherFaultsOrBypassShaftInterlock(){
+        for(String fault:new String[]{"OVERCURRENT","OVERHEAT","TIME STEP / FREQUENCY","SHAFT ENERGY DEFICIT","INVALID SOLVER SAMPLE"}){
+            var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,fault,25,36000);
+            m.configurePanel(acSettings(50000,true));
+            assertEquals(fault,m.apiPanel().getString("fault"));assertFalse(m.apiPanel().getBoolean("enabled"));
+        }
+        var hot=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",160,36000);
+        hot.configurePanel(acSettings(50000,true));assertFalse(hot.apiPanel().getBoolean("enabled"));
+        var disabled=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",25,36000);
+        disabled.configurePanel(acSettings(50000,false));assertEquals("OVERVOLTAGE",disabled.apiPanel().getString("fault"));
+        var change=acSettings(50000,true);change.putInt("poles",6);
+        assertThrows(IllegalArgumentException.class,()->disabled.configurePanel(change));
+        var reset=new CompoundTag();reset.putBoolean("reset",true);
+        assertThrows(IllegalArgumentException.class,()->disabled.configurePanel(reset));
+    }
     @Test void unformedHvdcCannotEnableAndKeepsValveHistory(){
         var m=new EmbeddedHvdcConverter(HvdcRating.HV69,new CompoundTag());var t=new CompoundTag();t.putBoolean("enabled",true);t.putBoolean("acToDc",true);t.putDouble("acTarget",69000);t.putDouble("dcTarget",200000);t.putDouble("hz",60);
         assertThrows(IllegalArgumentException.class,()->m.configurePanel(t));assertFalse(m.apiPanel().getBoolean("formed"));

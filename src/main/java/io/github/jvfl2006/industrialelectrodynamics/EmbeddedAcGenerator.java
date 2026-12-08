@@ -34,7 +34,14 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         int next=n.getInt("poles");double v=number(n,"voltageLimit"),i=number(n,"currentLimit");
         if(!AlternatorPhysics.validPoles(next)||v<1||v>550000||i<1||i>4000)throw new IllegalArgumentException("Invalid output configuration");
         if(next!=poles&&Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before changing pole count");
-        poles=next;voltageLimit=v;currentLimit=i;enabled=n.getBoolean("enabled")&&fault.isEmpty();
+        poles=next;voltageLimit=v;currentLimit=i;
+        boolean requestEnable=n.getBoolean("enabled");
+        // Explicit Apply / enable acknowledges an overvoltage trip and retries with
+        // the current limits, even if a previous Apply already saved them.
+        // The solver checks terminal peaks again on every energized substep.
+        // No automatic restart, and no bypass of thermal or other latched faults.
+        if(requestEnable&&"OVERVOLTAGE".equals(fault)&&temperature<160)fault="";
+        enabled=requestEnable&&fault.isEmpty();
     }
     @Override void build(EmbeddedCircuitAccess b){
         b.setTerminalCount(EmbeddedGeneratorDevices.terminals(type));wires=new EmbeddedInverterPortWire[phases];
