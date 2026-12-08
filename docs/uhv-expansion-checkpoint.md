@@ -383,9 +383,11 @@ validated new electrical envelope. All six lots remain partial.
   support depths; preserves legacy tags. Also tests missing-authority diagnostic
   access after a null-grid fix. Forge unit regressions passed in 48136269356.
 - `de9b0cc`: separate development-only native Lot B gameplay/restart gate
-  (48136557327); the isolated world lifecycle passed and the three-family
-  restart is still executing at this checkpoint. The normal full suite is
-  unchanged in scope.
+  (48136557327); the isolated world lifecycle and actual same-world restart
+  both passed. The retained HV, EHV and experimental assemblies and all nine
+  coil identities were verified. Reports artifact 16203590107:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48136557327
+  The normal full suite is unchanged in scope.
 - Remote cable reloading repeatedly failed after the industrial chain passed.
   Run 48135793970 proved that the three original cable entities were present
   but unattached. An explicit save flush did not fix it. Commit `aeeb96b`
@@ -406,7 +408,7 @@ validated new electrical envelope. All six lots remain partial.
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, isolated restart pending | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest native/isolated CI and manual visual review |
+| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, isolated three-family restart passed | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest full CI, post-fix isolated CI and manual visual review |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
