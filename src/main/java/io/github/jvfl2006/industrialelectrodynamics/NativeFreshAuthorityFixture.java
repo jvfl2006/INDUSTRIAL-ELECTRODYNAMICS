@@ -1083,7 +1083,10 @@ public final class NativeFreshAuthorityFixture {
                 var panel=grid.livePanel(id);
                 require(panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"persistent experimental assembly shape");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"persistent experimental footprint");
-                require(grid.status().devices()==4&&grid.status().cables()==4,"unexpected persistent fixture topology");
+                var members=NativeWindingTopology.members(grid.deviceState(id));
+                require(members.size()==4,"expected four independently registered winding sections");
+                require(grid.status().devices()==8&&grid.status().cables()==4,"unexpected persistent fixture topology "+grid.status());
+                for(var member:members)require(grid.deviceSpec(member).orElseThrow().type().startsWith("coil:"),"invalid retained winding identity");
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group supervisor for restart");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
@@ -1095,8 +1098,8 @@ public final class NativeFreshAuthorityFixture {
     private static void restart(ServerLevel level,NativeAuthoritySavedData owner){
         require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"fresh native checkpoint not restored");
         require(owner.retiredMasters().size()==1,"remote retirement checkpoint lost");
-        var grid=owner.grid();require(grid.status().devices()==4&&grid.status().cables()==4,"fresh restart topology mismatch");
-        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=4)return;
+        var grid=owner.grid();require(grid.status().devices()==8&&grid.status().cables()==4,"fresh restart topology mismatch");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=8)return;
         for(var id:grid.physicalCableIds())if(!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
         for(var spec:grid.deviceSpecs()){
             var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
@@ -1121,7 +1124,15 @@ public final class NativeFreshAuthorityFixture {
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)view);
                 require(panel.getBoolean("experimentalConsole")&&panel.getBoolean("formed")&&panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"experimental formed state lost after restart");
                 require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"experimental footprint lost after restart");
+                var members=NativeWindingTopology.members(grid.deviceState(spec.id()));
+                require(members.size()==4,"retained winding membership lost");
+                for(var member:members){
+                    var coil=grid.deviceSpec(member).orElseThrow();
+                    require(coil.type().startsWith("coil:")&&grid.deviceAt(coil.position()).orElseThrow().equals(member),"restored coil graph identity");
+                }
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_RESTART_PASS: original device identity and four-group formed unpowered structure retained");
+            }else if(spec.type().startsWith("coil:")){
+                require(view instanceof NativeLinkedCoilEntity,"restored winding view type changed");
             }else require(grid.deviceState(spec.id()).getCompound("IEDDevice").getDouble("resistance")==20,"fresh restored resistor configuration lost");
         }
         LogUtils.getLogger().info("IED_NATIVE_FRESH_RESTART_PASS: original source ID, native class, settings, cable leases, retired master and continued solving; generation="+owner.generation());
