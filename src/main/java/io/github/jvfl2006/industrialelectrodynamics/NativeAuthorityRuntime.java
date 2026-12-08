@@ -15,6 +15,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,NativeAuthoritySavedData> committed=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
+    private static final Map<ServerLevel,Set<UUID>> pendingCableAttachments=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<net.minecraft.core.BlockPos>> pendingPlacements=new IdentityHashMap<>();
     private static volatile AuthorityCompatibility compatibility=AuthorityCompatibility.NONE;
     static void installCompatibility(AuthorityCompatibility adapter){
@@ -69,9 +70,31 @@ public final class NativeAuthorityRuntime {
         if(data==null||!data.owns())return false;
         advanceCommitted(level,data);return true;
     }
+    // Disk-loaded entities may be present in resident chunks without receiving
+    // their own entity ticks. Queue only UUIDs; wait until the authoritative
+    // server lookup can see the entity. No chunk loads or provisional edges.
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void nativeCableLoaded(net.minecraftforge.event.entity.EntityJoinLevelEvent event){
+        if(event.loadedFromDisk()&&event.getLevel() instanceof ServerLevel level&&event.getEntity() instanceof NativeHangingCableEntity cable){
+            check(level);
+            pendingCableAttachments.computeIfAbsent(level,k->new LinkedHashSet<>()).add(cable.getUUID());
+        }
+    }
+    private static void drainCableAttachments(ServerLevel level,NativeAuthoritySavedData data){
+        var pending=pendingCableAttachments.get(level);
+        if(pending==null||pending.isEmpty()||!data.healthy())return;
+        // A discard can synchronously fire a leave event. Iterate a snapshot,
+        // not the live set, and remove the request before binding.
+        for(var id:List.copyOf(pending)){
+            var entity=level.getEntity(id);if(entity==null)continue;
+            pending.remove(id);
+            if(entity instanceof NativeHangingCableEntity cable&&cable.awaitingAttachment())bindNativeCable(level,cable);
+            if(!data.healthy())return;
+        }
+    }
     @SubscribeEvent public static void nativeCableLeft(net.minecraftforge.event.entity.EntityLeaveLevelEvent event){
         if(event.getLevel() instanceof ServerLevel level&&event.getEntity() instanceof NativeHangingCableEntity cable){
-            check(level);cable.leftLevel();
+            check(level);var pending=pendingCableAttachments.get(level);if(pending!=null)pending.remove(cable.getUUID());cable.leftLevel();
         }
     }
     static void bindNativeCable(ServerLevel level,NativeHangingCableEntity entity){
@@ -472,6 +495,8 @@ public final class NativeAuthorityRuntime {
         reconcileRetiredMasters(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
         drainPlacements(level,data);
+        drainCableAttachments(level,data);
+        if(!data.healthy())throw new IllegalStateException(data.failure());
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         for(var d:grid.deviceSpecs()){
@@ -643,6 +668,6 @@ public final class NativeAuthorityRuntime {
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);}
     }
 }
