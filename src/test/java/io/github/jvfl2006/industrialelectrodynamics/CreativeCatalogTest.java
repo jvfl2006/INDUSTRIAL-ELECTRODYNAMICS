@@ -42,9 +42,19 @@ class CreativeCatalogTest {
         ids.addAll(List.of("hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"));
         ids.addAll(List.of("mv_rectifier_12_3k3","mv_rectifier_12_6k6","mv_rectifier_12_13k8","mv_rectifier_12_34k5"));
         ids.addAll(List.of("lab_extended_rectifier_single","lab_extended_inverter_single","lab_extended_frequency_single","lab_extended_rectifier_three","lab_extended_inverter_three","lab_extended_frequency_three"));
-        ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck"));
+        ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(10,CreativeCatalog.Section.values().length);
+    }
+    @Test void monumentalAccessAndStationEventFamilies(){
+        assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("uhv_access_ladder"));
+        assertEquals(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.section("uhv_guarded_catwalk"));
+        assertEquals(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.section("station_event_logger"));
+        var service=CreativeCatalog.items(CreativeCatalog.Section.TRANSFORMERS);
+        assertEquals(service.indexOf("uhv_access_ladder")+1,service.indexOf("uhv_guarded_catwalk"));
+        var station=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);
+        assertEquals(station.indexOf("station_alarm_beacon")+1,station.indexOf("station_event_logger"));
+        for(String id:List.of("uhv_access_ladder","uhv_guarded_catwalk","station_event_logger"))assertFalse(CreativeCatalog.retired(id));
     }
     @Test void retiredItemsAreNotNewEquipment(){
         assertTrue(CreativeCatalog.retired("module_winding"));
