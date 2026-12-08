@@ -319,12 +319,51 @@ validated new electrical envelope. All six lots remain partial.
   are not introduced; existing bounded per-device substep scheduling and
   explicit island recovery are retained.
 
+## Continuation — Lot B industrial assembly families and diagnostics (2026-12-08)
+
+- Lot A final native run 48128981896 completed successfully, including packaging,
+  actual world and restart. Original incident/manual root-cause acceptance is
+  still open.
+- `eb9f96b`: distinct craftable industrial HV and EHV Minecraft supervisors
+  with separate construction admission rules, authored models, collision,
+  bilingual catalog, recipes and panel identification. Existing conventional,
+  monumental and experimental controllers are retained. The new families share
+  the existing native simulation: their construction progression is not an
+  independently validated electrical rating.
+- `4ac40ef`: mounted reinforcement ownership is directional. Unrelated packs
+  do not invalidate or belong to a structure; competing claims are rejected.
+  Resident chunks are cached within each synchronous discovery/verification
+  pass, without force-loading or keeping stale cross-tick caches. Loaded
+  structure checks remain per validation tick.
+- `790d9ae`: corrected two test-fixture assumptions (queued placement and
+  next-tick structural invalidation), added actual-client checks for the two
+  industrial diagnostic panels. Full native run 48133475113 passed, including
+  distinct industrial family formation/dismantle, chunk lifecycle and restart
+  of the retained experimental four-group structure. Candidate artifact
+  16201262401:
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48133475113
+- `d2c70fe`: actual placed ordinary sandbox two-stage chain with the new
+  families, native cables, source, load and recorder; tests measured delivery,
+  bounded energy accounting and cleanup. CI 48133733081 pending final outcome.
+- `dd7ff60`: bounded assembly issue reports with observed/required game
+  construction counts, translated failure reasons, mounted pack coordinates
+  and schematic overlay. Native 48134217449 and graphical 48134217415 pending
+  final outcome. Earlier graphical run 48132589405 succeeded, but did not
+  exercise the new industrial diagnostic screens.
+- Remaining acceptance: general volumetric/branched cores beyond the existing
+  loop with directional reinforcement, independently differentiated magnetic
+  equipment simulation, complete requested virtual-range validation, separate
+  new-family restart coverage and manual visual review. The ordinary game
+  fixture is not an acceptance test for every voltage range. No real-world
+  equipment ratings, protection thresholds or physical construction guidance
+  are implied.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
-| A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Final native CI and manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
+| A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
+| B | Industrial HV/EHV gameplay families, directional reinforcement ownership, 300-cell formation, chunk lifecycle, experimental restart, native CI 48133475113 passed; new chain and diagnostics CI pending | General volumetric cores, differentiated simulation, complete virtual-range and family-specific restart acceptance; graphical/manual review |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
