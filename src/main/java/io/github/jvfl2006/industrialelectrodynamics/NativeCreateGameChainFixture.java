@@ -69,7 +69,9 @@ final class NativeCreateGameChainFixture {
             if(devices.stream().anyMatch(p->g.deviceAt(p.asLong()).isEmpty())){
                 require(now-started<40,"native device registration timeout");return false;
             }
-            for(int i=0;i<2;i++){wire(l,source,i,winding,i);wire(l,pickup,i,converter,i);wire(l,converter,i+2,transformer,i);}
+            // This fixed gameplay scene drives the commutator in the negative direction.
+            // Connect its observed positive terminal to the inverter positive input.
+            for(int i=0;i<2;i++){wire(l,source,i,winding,i);wire(l,pickup,1-i,converter,i);wire(l,converter,i+2,transformer,i);}
             wire(l,transformer,2,terminal,0);wire(l,terminal,1,load,0);
             wire(l,load,1,transformer,3);wire(l,load,0,meter,0);wire(l,load,1,meter,1);
             ((NativeProgrammableSourceEntity)l.getBlockEntity(source)).configure(new SourceSettings(true,15,0,0,0,.1,1000));
@@ -82,6 +84,8 @@ final class NativeCreateGameChainFixture {
             if(Math.abs(generator.getDouble("rpm"))<.1||Math.abs(generator.getDouble("field"))<.1||Math.abs(generator.getDouble("emf"))<1){
                 require(now-started<200,"actual rotor/excitation did not produce ordinary game output: "+generator);return false;
             }
+            double bus=g.livePanel(id(g,converter)).getDouble("bus");
+            require(Double.isFinite(bus)&&bus>1,"unexpected DC input polarity in ordinary game fixture: "+bus);
             var view=(IedDeviceBlockEntity)l.getBlockEntity(converter);
             var cfg=NativePanelDispatch.read(l,view);cfg.putDouble("volts",12);cfg.putDouble("hz",50);cfg.putBoolean("enabled",true);
             NativePanelDispatch.apply(l,view,cfg);
@@ -91,10 +95,10 @@ final class NativeCreateGameChainFixture {
             var cv=g.livePanel(id(g,converter));var qr=g.livePanel(id(g,meter));
             var generated=g.livePanel(id(g,pickup));
             var resistor=g.deviceState(id(g,load)).getCompound("IEDDevice");
-            boolean delivered=cv.getDouble("inputJ")>0&&cv.getDouble("outputJ")>0&&qr.getBoolean("measured")
-                &&qr.getDouble("vrms")>0&&resistor.getDouble("dissipated")>0&&Math.abs(generated.getDouble("reactionTorque"))>0;
+            boolean delivered=cv.getBoolean("live")&&cv.getDouble("inputJ")>.01&&cv.getDouble("outputJ")>.001&&qr.getBoolean("measured")
+                &&qr.getDouble("vrms")>.01&&resistor.getDouble("dissipated")>.001&&Math.abs(generated.getDouble("reactionTorque"))>1e-5;
             if(!delivered){
-                require(now-started<240,"actual Create game chain did not deliver measured energy: "+cv+" / "+qr+" / "+generated);return false;
+                require(now-started<240,"actual Create game chain did not deliver measured energy: "+cv+" / recorder RMS="+qr.getDouble("vrms")+" J="+qr.getDouble("joules")+" / "+generated);return false;
             }
             require(cv.getBoolean("enabled")&&!cv.getBoolean("fault"),"converter fault");
             require(cv.getDouble("outputJ")<=cv.getDouble("inputJ")+1e-5,"converter energy ledger");
