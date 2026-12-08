@@ -847,6 +847,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
         double loss=m.energy();if(!Double.isFinite(loss))throw new IllegalStateException("invalid magnetic energy");
         n.putDouble("structureLossJ",n.getDouble("structureLossJ")+loss);
+        SupervisorSettings.remember(n);
         for(var key:List.of("coils","path","root","history","effectiveSegments","minimumLanes","reinforcementCount","IEDFootprint"))n.remove(key);
         n.putBoolean("formed",false);n.putBoolean("bound",false);n.putInt("segments",0);
         if(root.contains("IEDFootprint",9))root.put("IEDFootprint",PersistentGridFootprint.read(root).masterOnly().write());
@@ -869,7 +870,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(candidate==null)nextSpec=unformedSupervisor(spec);
         else{
             if(n.getBoolean("formed")||candidate.footprint().master()!=spec.position()||!NativeSupervisorStructure.fits(candidate,n))throw new IllegalArgumentException("invalid supervisor formation");
-            n.merge(candidate.layout().copy());n.put("IEDFootprint",candidate.footprint().write());root.put("IEDFootprint",candidate.footprint().write());
+            n.merge(SupervisorSettings.restore(n,candidate.layout()));n.remove(SupervisorSettings.KEY);n.put("IEDFootprint",candidate.footprint().write());root.put("IEDFootprint",candidate.footprint().write());
             nextSpec=new Device(id,spec.position(),spec.type(),root);
         }
         var next=new LinkedHashMap<>(devices);next.put(id,nextSpec);replace(next,new LinkedHashMap<>(cables),id);
@@ -933,7 +934,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(supervisorWired(id)||((EmbeddedSupervisorDevice)m).energy()>1e-4)throw new IllegalArgumentException("Disconnect and discharge before changing windings");
             var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
             if(config.getBoolean("select")){
-                root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");
+                root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");n.remove(SupervisorSettings.KEY);
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
             }else if(config.contains("windingIndex")){
                 if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||!config.contains("windingTurns",3))
@@ -949,7 +950,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }else{
                 double p=config.getDouble("p"),s=config.getDouble("s");
                 if(!Double.isFinite(p)||!Double.isFinite(s)||p!=(int)p||s!=(int)s||p<10||s<10||p>WindingGeometry.MAX_TURNS||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("Invalid supervisor turns");
-                n.putInt("p",(int)p);n.putInt("s",(int)s);
+                n.putInt("p",(int)p);n.putInt("s",(int)s);n.remove(SupervisorSettings.KEY);
                 for(var tag:n.getList("coils",10))((CompoundTag)tag).remove("turnsOverride");
                 n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }

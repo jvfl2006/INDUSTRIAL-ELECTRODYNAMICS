@@ -19,6 +19,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[MAX_COILS];
  EmbeddedSupervisorDevice(CompoundTag state){
   super(state);settings=saved.getCompound("IEDSupervisor");
+  SupervisorSettings.validate(settings);
   copperLossJ=settings.contains("copperLossJ")?number(settings,"copperLossJ"):0;
   if(copperLossJ<0)throw new IllegalArgumentException("invalid copper losses");
   int p=settings.getInt("p"),s=settings.getInt("s");if(p<10||p>WindingGeometry.MAX_TURNS||s<10||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("invalid supervisor turns");

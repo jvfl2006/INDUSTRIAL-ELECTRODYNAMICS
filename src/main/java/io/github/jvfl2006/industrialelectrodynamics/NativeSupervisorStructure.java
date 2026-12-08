@@ -110,7 +110,10 @@ final class NativeSupervisorStructure {
   if(n.contains("selected",4)){long selected=n.getLong("selected");return choices.stream().filter(c->c.root()==selected).findFirst().orElse(null);}
   return choices.size()==1?choices.get(0):null;
  }
- static boolean fits(Candidate c,CompoundTag n){for(var tag:c.layout().getList("coils",10)){var coil=(CompoundTag)tag;if(n.getInt(coil.getBoolean("secondary")?"s":"p")>WindingGeometry.capacity(coil.getInt("sections")))return false;}return true;}
+ static boolean fits(Candidate c,CompoundTag n){
+  var layout=SupervisorSettings.restore(n,c.layout());
+  for(var tag:layout.getList("coils",10)){var coil=(CompoundTag)tag;if(NativeWindingTopology.configuredTurns(n,coil)>WindingGeometry.capacity(coil.getInt("sections")))return false;}return true;
+ }
  static boolean matchesLoaded(ServerLevel l,CompoundTag n){
   for(var tag:n.getList("coils",10))for(var value:((CompoundTag)tag).getList("members",10)){
    var m=(CompoundTag)value;var pos=BlockPos.of(m.getLong("pos"));var s=state(l,pos);if(s==null)continue;
