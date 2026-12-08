@@ -306,6 +306,36 @@ class EmbeddedPermanentGridTest {
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertNull(restored.lastWorkload());}
         }
     }
+    @Test void ordinaryGameEnergyLedgerBalancesAcrossStepSizesAndReload(){
+        // Game-only audit: equal fixed series branches allow their losses
+        // to be independently cross-checked against the source loss ledger.
+        for(boolean ac:new boolean[]{false,true})for(int steps:new int[]{128,256}){
+            var src=source(1,0);var settings=src.state();var n=settings.getCompound("IEDSource");
+            n.putDouble("DC",ac?0:24);n.putDouble("RMS",ac?24:0);n.putDouble("Hz",ac?60:0);
+            try(var g=new EmbeddedPermanentGrid()){
+                g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),settings),resistor(2,10)),
+                    List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+                for(int tick=0;tick<10;tick++){g.tick(tick,steps);assertTrue(g.allIslandsConvergedLastTick());}
+                var before=g.deviceState(id(1)).getCompound("IEDSource");
+                double loadBefore=g.deviceState(id(2)).getCompound("IEDDevice").getDouble("dissipated");
+                for(int tick=10;tick<30;tick++){g.tick(tick,steps);assertTrue(g.allIslandsConvergedLastTick());}
+                var after=g.deviceState(id(1)).getCompound("IEDSource");
+                double loadAfter=g.deviceState(id(2)).getCompound("IEDDevice").getDouble("dissipated");
+                double delivered=after.getDouble("DeliveredJ")-before.getDouble("DeliveredJ");
+                double internal=after.getDouble("InternalLossJ")-before.getDouble("InternalLossJ");
+                double load=loadAfter-loadBefore;
+                assertTrue(delivered>0&&internal>0&&load>0);
+                assertEquals(delivered,load+2*internal,Math.max(1e-6,delivered*1e-3),"AC="+ac+" substeps="+steps);
+                try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                    assertEquals(after.getDouble("DeliveredJ"),energy(restored));
+                    assertEquals(loadAfter,restored.deviceState(id(2)).getCompound("IEDDevice").getDouble("dissipated"));
+                    for(int tick=0;tick<10;tick++){restored.tick(tick,steps);assertTrue(restored.allIslandsConvergedLastTick());}
+                    assertTrue(energy(restored)>after.getDouble("DeliveredJ"));
+                }
+            }
+        }
+    }
+
     @Test void reportDefinedNativeSolverWorkload(){
         // Reproducible game-only workload. Timing is diagnostic, not a
         // wall-clock assertion or a claim about an entire Minecraft server.

@@ -39,6 +39,23 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
+    // Bounded ordinary Minecraft circuits in the disposable CI world only.
+    private static final int GAME_WORKLOAD_COUNT=32;
+    private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
+    private static final BlockPos[] gameLoads=new BlockPos[GAME_WORKLOAD_COUNT];
+    private static final UUID[] gameSourceIds=new UUID[GAME_WORKLOAD_COUNT];
+    private static final UUID[] gameLoadIds=new UUID[GAME_WORKLOAD_COUNT];
+    private static final double[] gameInitialEnergy=new double[GAME_WORKLOAD_COUNT];
+    private static final long[] gameServerNanos=new long[20],gameAuthorityNanos=new long[20];
+    private static int gameWorkloadIndex,gameBaselineDevices,gameBaselineCables;
+    private static boolean measureGameWorkload;
+    private static long gameServerStart,gameServerLast;
+
+    @SubscribeEvent public static void measureServerTick(TickEvent.ServerTickEvent ev){
+        if(!measureGameWorkload)return;
+        if(ev.phase==TickEvent.Phase.START)gameServerStart=System.nanoTime();
+        else if(gameServerStart!=0)gameServerLast=System.nanoTime()-gameServerStart;
+    }
     private static void require(boolean pass,String reason){if(!pass)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9)return;
@@ -333,6 +350,78 @@ public final class NativeFreshAuthorityFixture {
                     level.removeBlock(pos.offset(x,y,0),false);
                 }
                 LogUtils.getLogger().info("IED_NATIVE_MONUMENTAL_LAYOUT_PASS: 300-cell unpowered world structure formation, UI path and cleanup");
+                phase=160;return;
+            }
+            if(phase==160){
+                // Actual registered sources, loads and physical native cables.
+                // Keep all fixtures in the loaded spawn area and away from
+                // existing structures. No synthetic mechanical/electrical samples.
+                gameBaselineDevices=grid.status().devices();gameBaselineCables=grid.status().cables();
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    gameSources[j]=a.offset((j%4)*4,30+(j/16)*4,((j/4)%4)*4);
+                    gameLoads[j]=gameSources[j].offset(2,0,0);
+                    require(NativeLoadedWorld.loaded(level,gameSources[j])&&NativeLoadedWorld.loaded(level,gameLoads[j]),"game workload chunk unavailable");
+                    require(level.isEmptyBlock(gameSources[j])&&level.isEmptyBlock(gameLoads[j]),"game workload occupied");
+                }
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    require(level.setBlock(gameSources[j],LabRegistry.SOURCE.get().defaultBlockState(),3),"game workload source placement");
+                    require(level.setBlock(gameLoads[j],LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"game workload load placement");
+                }
+                startTick=owner.totalTicks();phase=161;return;
+            }
+            if(phase==161){
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    if(grid.deviceAt(gameSources[j].asLong()).isEmpty()||grid.deviceAt(gameLoads[j].asLong()).isEmpty()){
+                        require(owner.totalTicks()<startTick+40,"game workload devices did not register");return;
+                    }
+                }
+                var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    gameSourceIds[j]=grid.deviceAt(gameSources[j].asLong()).orElseThrow();
+                    gameLoadIds[j]=grid.deviceAt(gameLoads[j].asLong()).orElseThrow();
+                    ((NativeProgrammableSourceEntity)level.getBlockEntity(gameSources[j])).configure(new SourceSettings(true,24,0,0,0,.25,100));
+                    ((NativeLabDeviceEntity)level.getBlockEntity(gameLoads[j])).configure(0,100);
+                    for(int i=0;i<2;i++){
+                        var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(gameSources[j],i));
+                        var to=NativeCablePlacement.select(level,new CableSavedState.Endpoint(gameLoads[j],i));
+                        var view=NativeCablePlacement.prepare(level,from,to,material,0x413c31);
+                        require(NativeAuthorityRuntime.installNativeCable(level,view),"game workload cable installation");
+                    }
+                }
+                require(grid.status().devices()==gameBaselineDevices+2*GAME_WORKLOAD_COUNT,"game workload device count");
+                require(grid.status().cables()==gameBaselineCables+2*GAME_WORKLOAD_COUNT,"game workload cable count");
+                measureGameWorkload=true;startTick=owner.totalTicks();phase=162;return;
+            }
+            if(phase==162){
+                if(owner.totalTicks()<startTick+12)return;
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    require(!grid.suspended(gameSourceIds[j]),"ordinary game circuit suspended");
+                    gameInitialEnergy[j]=grid.observeSource(gameSourceIds[j]).snapshot().orElseThrow().deliveredJoules();
+                    require(gameInitialEnergy[j]>0,"ordinary game circuit not delivering");
+                }
+                phase=163;return;
+            }
+            if(phase==163){
+                var timing=owner.runtimeTiming();
+                require(timing!=null&&timing.tick()==owner.totalTicks()&&gameServerLast>0,"game workload timing absent");
+                gameServerNanos[gameWorkloadIndex]=gameServerLast;
+                gameAuthorityNanos[gameWorkloadIndex]=timing.totalNanos();
+                if(++gameWorkloadIndex<gameServerNanos.length)return;
+                measureGameWorkload=false;
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    require(!grid.suspended(gameSourceIds[j]),"game workload lost island");
+                    require(grid.observeSource(gameSourceIds[j]).snapshot().orElseThrow().deliveredJoules()>gameInitialEnergy[j],"game workload stalled");
+                    require(grid.voltage(new EmbeddedPermanentGrid.Terminal(gameLoadIds[j],0),new EmbeddedPermanentGrid.Terminal(gameLoadIds[j],1)).orElseThrow()>20,"game workload load voltage");
+                }
+                java.util.Arrays.sort(gameServerNanos);java.util.Arrays.sort(gameAuthorityNanos);
+                LogUtils.getLogger().info(String.format(java.util.Locale.ROOT,
+                    "IED_NATIVE_LOT_A_GAME_WORKLOAD_PASS: active_circuits=%d samples=20 server_event_span_p95_ms=%.3f authority_p95_ms=%.3f",
+                    GAME_WORKLOAD_COUNT,gameServerNanos[18]/1e6,gameAuthorityNanos[18]/1e6));
+                for(int j=0;j<GAME_WORKLOAD_COUNT;j++){
+                    require(level.removeBlock(gameLoads[j],false)&&level.removeBlock(gameSources[j],false),"game workload cleanup");
+                    require(grid.deviceAt(gameSources[j].asLong()).isEmpty()&&grid.deviceAt(gameLoads[j].asLong()).isEmpty(),"game workload orphan device");
+                }
+                require(grid.status().devices()==gameBaselineDevices&&grid.status().cables()==gameBaselineCables,"game workload orphan topology");
                 phase=150;return;
             }
             if(phase==150){
