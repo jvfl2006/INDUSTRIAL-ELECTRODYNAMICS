@@ -35,7 +35,17 @@ final class AcGeneratorScreen extends Screen {
         switch(tab){
         case 0->{line(g,n("rpm")+" RPM / "+n("hz")+" Hz (calculated)",68,FG);for(int j=0;j<data.getInt("phases");j++)line(g,"Winding "+(char)('A'+j)+": "+n("v"+j)+" V rms / "+n("i"+j)+" A / "+n("w"+j)+" W",88+j*15,OK);line(g,"Torque "+n("reactionTorque")+" N m / "+n("temperature")+" C",143,FG);}
         case 1->{line(g,"Effective excitation field "+n("field"),70,FG);line(g,"Winding equivalent R "+n("resistance")+" ohm",89,FG);line(g,"Uses original field coils; no output tap on excitation.",110,MUTED);}
-        case 2,4->{line(g,"Frequency "+n("hz")+" Hz / "+data.getInt("poles")+" poles",70,FG);line(g,"Temperature "+n("temperature")+" C / trip 160 C",88,FG);line(g,"Stop shaft to change poles. Apply retries overvoltage.",105,MUTED);line(g,"Applied: "+n("voltageLimit")+" V / "+n("currentLimit")+" A RMS",119,MUTED);line(g,"V RMS limit             A RMS limit",134,MUTED);}
+        case 2,4->{var trip=data.getCompound("tripSample");
+            line(g,"Temperature "+n("temperature")+" C / trip 160 C",63,FG);
+            if(tab==4&&trip.contains("peakV",99)){
+                line(g,String.format(Locale.ROOT,"%s: %.1f Vpk / %.1f Apk",trip.getString("reason"),trip.getDouble("peakV"),trip.getDouble("peakA")),78,BAD);
+                line(g,String.format(Locale.ROOT,"At trip: %.1f RPM / limit %.1f V RMS",trip.getDouble("rpm"),trip.getDouble("limitV")),92,MUTED);
+                line(g,String.format(Locale.ROOT,"EMF %.1f Vpk / T %.1f C",trip.getDouble("emf"),trip.getDouble("temperature")),105,MUTED);
+            }else{
+                line(g,"Open circuit estimate: "+n("openCircuitRms")+" V RMS",78,FG);
+                line(g,"Stop shaft to change poles. Apply retries overvoltage.",105,MUTED);
+            }
+            line(g,"Applied: "+n("voltageLimit")+" V / "+n("currentLimit")+" A RMS",119,MUTED);line(g,"V RMS limit             A RMS limit",134,MUTED);}
         case 3->{line(g,"Sequence "+data.getString("sequence")+" / shaft angle "+n("angle")+" deg",70,FG);line(g,"Calculated "+n("hz")+" Hz / measured "+n("measuredHz0")+" Hz",90,FG);line(g,"Use external sync-check breaker before closing.",110,MUTED);}
         case 5->{line(g,"Shaft work "+n("mechanicalJ")+" J",70,FG);line(g,"Signed electrical export "+n("electricalJ")+" J",89,FG);line(g,"Equivalent copper / damping loss "+n("lossJ")+" J",108,FG);line(g,"Reaction torque "+n("reactionTorque")+" N m",127,OK);line(g,"Unresolved energy "+n("unresolvedJ")+" J",146,MUTED);}
         }

@@ -54,6 +54,36 @@ class AcExpansionNativeTest {
         var reset=new CompoundTag();reset.putBoolean("reset",true);
         assertThrows(IllegalArgumentException.class,()->disabled.configurePanel(reset));
     }
+    @Test void hotOvervoltageCannotRearmAfterCoolingWithoutReset(){
+        var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",1900,50000);
+        assertEquals("OVERHEAT",m.apiPanel().getString("fault"));
+        var saved=m.snapshot();saved.getCompound("IEDGenerator").putDouble("temperature",25);
+        var cooled=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,saved);
+        cooled.configurePanel(acSettings(60000,true));
+        assertFalse(cooled.apiPanel().getBoolean("enabled"));assertEquals("OVERHEAT",cooled.apiPanel().getString("fault"));
+        var reset=new CompoundTag();reset.putBoolean("reset",true);cooled.configurePanel(reset);
+        cooled.configurePanel(acSettings(60000,true));assertTrue(cooled.apiPanel().getBoolean("enabled"));
+    }
+    @Test void twoHighImpedanceMetersDoNotTripBelowVoltageLimit(){
+        var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
+        m.bind(n,new IElectricNode[]{a,b});m.configurePanel(acSettings(50000,true));
+        try{
+            for(int j=0;j<12;j++){
+                if(j==3||j==6)n.addWire(new ElectricWire(10_000_000,a,b));
+                m.mechanicalSample(1800,1000,244,.5);n.calculate(128);
+                assertEquals("",m.apiPanel().getString("fault"));
+                assertTrue(m.apiPanel().getDouble("temperature")<26);
+            }
+            m.configurePanel(acSettings(36000,true));
+            m.mechanicalSample(1800,1000,244,.5);n.calculate(128);
+            var p=m.apiPanel();assertEquals("OVERVOLTAGE",p.getString("fault"));
+            var sample=p.getCompound("tripSample");assertTrue(sample.getDouble("peakV")>36000*Math.sqrt(2));
+            assertEquals(36000,sample.getDouble("limitV"));
+            var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());
+            assertEquals(sample,restored.apiPanel().getCompound("tripSample"));
+        }finally{m.unbind();n.cleanup();}
+    }
     @Test void unformedHvdcCannotEnableAndKeepsValveHistory(){
         var m=new EmbeddedHvdcConverter(HvdcRating.HV69,new CompoundTag());var t=new CompoundTag();t.putBoolean("enabled",true);t.putBoolean("acToDc",true);t.putDouble("acTarget",69000);t.putDouble("dcTarget",200000);t.putDouble("hz",60);
         assertThrows(IllegalArgumentException.class,()->m.configurePanel(t));assertFalse(m.apiPanel().getBoolean("formed"));
