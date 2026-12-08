@@ -73,6 +73,53 @@ class StandaloneMnaTest {
             assertEquals(1e-4,e.stateVector().get(1,0),1e-12);
         }
     }
+    @Test void checkedFactorizationRejectsSingularAndNonfiniteCandidates(){
+        for(int size:new int[]{2,12}){
+            var a=new DynamicallyTypedMatrix(size,size,DynamicallyTypedMatrix.Solver.LU);
+            var b=new org.ejml.data.DMatrixRMaj(size,1);
+            var x=new org.ejml.data.DMatrixRMaj(size,1);
+            for(int i=0;i<size-1;i++)a.set(i,i,1);
+            a.optimize();b.set(size-1,0,1);
+            assertFalse(a.trySolve(b,x),"singular size "+size);
+            a.set(size-1,size-1,1);a.markRefactorize();
+            assertTrue(a.trySolve(b,x));assertEquals(1,x.get(size-1,0),1e-12);
+            b.set(0,0,Double.NaN);
+            assertFalse(a.trySolve(b,x));
+        }
+    }
+    @Test void mixedScaleLinearFixturesPreserveIndependentCoordinates(){
+        // Dimensionless matrix fixture; not a physical equipment specification.
+        for(int size:new int[]{2,12}){
+            var h=new Host(size);var e=h.engine;
+            e.allocate(size);e.jacobianPrepareForWrite();
+            double[] expected=new double[size], diagonal=new double[size];
+            for(int i=0;i<size;i++){
+                diagonal[i]=i%2==0?1e-4:1e4;
+                expected[i]=i%2==0?1e6:1e-2;
+                e.jacobianAdd(i,i,diagonal[i]);
+            }
+            e.finishJacobianWrite();e.zeroRHS();
+            for(int i=0;i<size;i++)e.rhsAdd(i,expected[i]*diagonal[i]);
+            e.singleTick();assertTrue(e.lastSolveValid());
+            for(int i=0;i<size;i++)
+                assertEquals(expected[i],e.stateVector().get(i,0),Math.abs(expected[i])*1e-8,"row "+i);
+        }
+    }
+    @Test void failedLinearSolveRetainsLastCandidateAndCanRecover(){
+        var h=new Host(12);var e=h.engine;
+        e.allocate(h.size);e.jacobianPrepareForWrite();
+        for(int i=0;i<h.size;i++)e.jacobianAdd(i,i,1);
+        e.finishJacobianWrite();e.zeroRHS();e.rhsAdd(0,3);e.singleTick();
+        assertTrue(e.lastSolveValid());assertEquals(3,e.stateVector().get(0,0),1e-10);
+        e.jacobianPrepareForWrite();
+        for(int i=0;i<h.size-1;i++)e.jacobianAdd(i,i,1);
+        e.finishJacobianWrite();e.zeroRHS();e.rhsAdd(h.size-1,1);e.singleTick();
+        assertFalse(e.lastSolveValid());assertEquals(3,e.stateVector().get(0,0),1e-10);
+        e.jacobianPrepareForWrite();
+        for(int i=0;i<h.size;i++)e.jacobianAdd(i,i,1);
+        e.finishJacobianWrite();e.zeroRHS();e.rhsAdd(0,4);e.singleTick();
+        assertTrue(e.lastSolveValid());assertEquals(4,e.stateVector().get(0,0),1e-10);
+    }
     @Test void nonfiniteResidualNeverConverges(){
         var h=new Host(2);var e=h.engine;
         e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();

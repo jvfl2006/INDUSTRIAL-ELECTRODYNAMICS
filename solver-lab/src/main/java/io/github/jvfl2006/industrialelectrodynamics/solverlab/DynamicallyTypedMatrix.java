@@ -22,6 +22,7 @@ import org.ejml.data.DMatrix;
 import org.ejml.data.DMatrixRMaj;
 import org.ejml.data.DMatrixSparseCSC;
 import org.ejml.dense.row.CommonOps_DDRM;
+import org.ejml.dense.row.MatrixFeatures_DDRM;
 import org.ejml.dense.row.decomposition.lu.LUDecompositionAlt_DDRM;
 import org.ejml.dense.row.factory.LinearSolverFactory_DDRM;
 import org.ejml.interfaces.linsol.LinearSolver;
@@ -228,14 +229,25 @@ public class DynamicallyTypedMatrix {
         refactorize = false;
     }
 
-    public void solve(DMatrixRMaj b, DMatrixRMaj x) {
+    /**
+     * Checked solve for transactional game simulation. An unsuccessful
+     * factorization is not a zero-valued solution. Callers must reject the
+     * candidate (and restore their previous state) when this returns false.
+     */
+    public boolean trySolve(DMatrixRMaj b, DMatrixRMaj x) {
+        if(MatrixFeatures_DDRM.hasUncountable(b))
+            return false;
         if(solver == null || refactorize)
             refactorize();
-        if(!solverValid) {
-            x.zero();
-            return;
-        }
+        if(!solverValid)
+            return false;
         solver.solve(b, x);
+        return !MatrixFeatures_DDRM.hasUncountable(x);
+    }
+
+    public void solve(DMatrixRMaj b, DMatrixRMaj x) {
+        if(!trySolve(b, x))
+            x.zero();
     }
 
     @SuppressWarnings("unchecked")

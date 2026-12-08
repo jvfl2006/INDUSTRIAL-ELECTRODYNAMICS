@@ -250,9 +250,13 @@ class EmbeddedPermanentGridTest {
         }
     }
     @Test void manyIndependentGameCircuitsRetainCheckpointsAndIsolation(){
+        auditIndependentGameCircuits(64);
+        auditIndependentGameCircuits(256);
+    }
+
+    private void auditIndependentGameCircuits(int count){
         // Ordinary 24 V virtual circuits stress scheduling and persistence,
         // not high-voltage equipment design. No wall-clock TPS claim.
-        final int count=64;
         var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
         var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
         for(int j=0;j<count;j++){
@@ -268,10 +272,10 @@ class EmbeddedPermanentGridTest {
             double[] energy=new double[count];
             for(int j=0;j<count;j++)energy[j]=g.deviceState(id(2L*j+1)).getCompound("IEDSource").getDouble("DeliveredJ");
             for(int j=0;j<count;j+=8)g.suspendIsland(id(2L*j+1));
-            assertEquals(8,g.suspendedIslandCount());
+            assertEquals(count/8,g.suspendedIslandCount());
             for(int t=12;t<20;t++){g.tick(t,8);assertTrue(g.activeIslandsConvergedLastTick());}
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
-                assertEquals(count,restored.status().islands());assertEquals(8,restored.suspendedIslandCount());
+                assertEquals(count,restored.status().islands());assertEquals(count/8,restored.suspendedIslandCount());
                 restored.tick(0,8);assertTrue(restored.activeIslandsConvergedLastTick());
                 for(int j=0;j<count;j++){
                     long a=2L*j+1,b=a+1;
@@ -279,7 +283,7 @@ class EmbeddedPermanentGridTest {
                     if(j%8==0){assertEquals(energy[j],now);assertTrue(restored.voltage(term(b,0),term(b,1)).isEmpty());}
                     else{assertTrue(now>energy[j]);}
                 }
-                assertEquals(8,restored.resumeSuspended());
+                assertEquals(count/8,restored.resumeSuspended());
                 for(int t=1;t<5;t++)restored.tick(t,8);
                 assertTrue(restored.allIslandsConvergedLastTick());
                 for(int j=0;j<count;j++)assertTrue(restored.deviceState(id(2L*j+1)).getCompound("IEDSource").getDouble("DeliveredJ")>energy[j]);

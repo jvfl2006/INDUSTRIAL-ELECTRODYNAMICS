@@ -166,16 +166,17 @@ public class JavaMNA implements IMNA {
                 columnScales[i] = rowScales[i] = 1;
                 continue;
             }
-            double max = 0;
-            for(int j = 0; j < n; ++j)  {
+            // Accumulate the row norm without squaring large or tiny entries.
+            double norm = 0;
+            for(int j = 0; j < n; ++j) {
                 var v = Math.abs(workMatrix.unsafe_get(i, j));
-                max += v * v;
+                if(v != 0) norm = Math.hypot(norm, v);
             }
-            if(max == 0) {
+            if(norm == 0) {
                 columnScales[i] = rowScales[i] = 1;
                 continue;
             }
-            columnScales[i] = rowScales[i] = Math.sqrt(Math.min(1.0 / Math.sqrt(max), 2000));
+            columnScales[i] = rowScales[i] = Math.sqrt(Math.min(1.0 / norm, 2000));
         }
         scalesAge = 0;
     }
@@ -346,10 +347,10 @@ public class JavaMNA implements IMNA {
             }
 
             StateDelta.setTo(StateVector);
-            workMatrix.solve(ResidualVector, StateVector);
-            if (SCALING && !MatrixFeatures_DDRM.hasUncountable(StateVector))
+            boolean solved = workMatrix.trySolve(ResidualVector, StateVector);
+            if (SCALING && solved)
                 CommonOps_DDRM.multRows(columnScales, StateVector);
-            var valid = !MatrixFeatures_DDRM.hasUncountable(StateVector);
+            var valid = solved && !MatrixFeatures_DDRM.hasUncountable(StateVector);
             if (valid) {
                 CommonOps_DDRM.subtract(StateVector, StateDelta, StateDelta);
                 // Perform solution fitting
