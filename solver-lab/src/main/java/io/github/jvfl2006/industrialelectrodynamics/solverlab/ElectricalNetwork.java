@@ -37,6 +37,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     private static final PerformanceCounter PERF = new PerformanceCounter("NetSolve");
 
     private final boolean addGMin;
+    private final boolean exactGameClock;
     protected final Set<AbstractElectricWire> wires = new ReferenceOpenHashSet<>();
     protected final Set<ICouplingNode> couplings = new ReferenceOpenHashSet<>();
     protected final List<INode> nodes = new ReferenceArrayList<>();
@@ -76,9 +77,16 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     @Override public boolean logsEnabled(){return loggingEnabled;}
 
     public ElectricalNetwork(boolean addGMin) {
+        this(addGMin,false);
+    }
+
+    /** Native game authority uses a double tick duration. The legacy constructor
+     * retains the historical clock for comparative solver fixtures. */
+    public ElectricalNetwork(boolean addGMin,boolean exactGameClock) {
         dirty = true;
         sourceCount = 0;
         this.addGMin = addGMin;
+        this.exactGameClock = exactGameClock;
         this.mna = new JavaMNA(this);
     }
 
@@ -86,6 +94,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         dirty = true;
         sourceCount = 0;
         this.addGMin = addGMin;
+        this.exactGameClock = false;
         this.mna = mna != null ? mna.apply(this) : null;
     }
 
@@ -122,7 +131,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     }
 
     public double getDeltaTime() {
-        return 0.05f / currentMultiTick;
+        return exactGameClock ? 0.05 / currentMultiTick : 0.05f / currentMultiTick;
     }
 
     public int getMultiTick() {

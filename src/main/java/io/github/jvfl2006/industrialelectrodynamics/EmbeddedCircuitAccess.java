@@ -39,8 +39,8 @@ final class EmbeddedCircuitAccess implements CircuitConstruction<IElectricNode,A
     @Override public IElectricNode addInternalNode(){var n=new FloatingNode();addComponent(n);return n;}
     @Override public void addWire(AbstractElectricWire w){building();wires.add(Objects.requireNonNull(w));}
     @Override public void addComponent(INode n){building();internal.add(Objects.requireNonNull(n));}
-    @Override public void connect(float resistance,IElectricNode a,IElectricNode b){addWire(new ElectricWire(resistance,a,b));}
-    @Override public void couple(float ratio,float resistance,IElectricNode p1,IElectricNode p2,IElectricNode s1,IElectricNode s2){
+    @Override public void connect(double resistance,IElectricNode a,IElectricNode b){addWire(new ElectricWire(resistance,a,b));}
+    @Override public void couple(double ratio,double resistance,IElectricNode p1,IElectricNode p2,IElectricNode s1,IElectricNode s2){
         addComponent(TransformerCoupling.create(ratio,resistance,p1,p2,s1,s2));
     }
     List<IElectricNode> terminals(){return terminals;}

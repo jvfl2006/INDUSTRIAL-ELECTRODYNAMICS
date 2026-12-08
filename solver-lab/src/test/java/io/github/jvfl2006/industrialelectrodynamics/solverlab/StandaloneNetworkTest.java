@@ -51,6 +51,26 @@ class StandaloneNetworkTest {
         assertEquals(delivered, absorbed, delivered * .005);
     }
 
+    @Test void nativeGameClockPreservesTickDurationAcrossSubsteps(){
+        var n=new ElectricalNetwork(true,true);
+        var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        n.addNode(new VoltageSourceCoupling(a,b,.25f,24));n.addWire(new ElectricWire(10,a,b));
+        try{
+            for(int steps:new int[]{1,3,7,128,256}){
+                n.calculate(steps);assertTrue(n.lastSolveValid());
+                assertEquals(.05,n.getDeltaTime()*steps,1e-17);
+            }
+        }finally{n.cleanup();}
+    }
+    @Test void transformerCoefficientsDoNotNarrowToFloat(){
+        // Small dimensionless coefficient regression; not equipment design.
+        var p=new FloatingNode();var q=new FloatingNode();var s=new FloatingNode();var z=new FloatingNode();
+        double ratio=1.0000000001,resistance=.1250000001;
+        var tr=TransformerCoupling.create(ratio,resistance,p,q,s,z);
+        assertEquals(ratio,tr.getRatio(),0);assertEquals(resistance,tr.getResistance(),0);
+        tr.setRatio(1.0000000002);tr.setResistance(.1250000002);
+        assertEquals(1.0000000002,tr.getRatio(),0);assertEquals(.1250000002,tr.getResistance(),0);
+    }
     @Test void transformerAndMultistepLifecycle(){
         var n=new ElectricalNetwork(true);
         var p=new FloatingNode();var q=new FloatingNode();

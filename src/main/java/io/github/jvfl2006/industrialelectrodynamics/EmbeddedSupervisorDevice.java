@@ -55,7 +55,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
     @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){double heat=i*i*copperResistance*dt;thermal.accept(heat);copperLossJ+=heat;var sample=sampler.add(a.getVoltage()-z.getVoltage(),getNode1()==a?i:-i,dt);if(sample!=null)readings[slot]=sample;}
     @Override protected void onInvalid(){sampler.reset();readings[slot]=null;}
    };ports.add(branch);b.addWire(branch);
-   if(j!=0)b.couple((float)((double)c.turns()/ref.turns()*c.sign()*ref.sign()),.001f,commonA,commonB,inner,z);
+   if(j!=0)b.couple((double)c.turns()/ref.turns()*c.sign()*ref.sign(),.001,commonA,commonB,inner,z);
   }
  }
  double energy(){

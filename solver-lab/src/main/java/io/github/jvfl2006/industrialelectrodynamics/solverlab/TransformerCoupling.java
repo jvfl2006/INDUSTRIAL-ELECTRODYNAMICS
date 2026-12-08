@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for IED: package relocation only.
+// Modified for IED: native game simulation retains double-valued matrix coefficients.
 package io.github.jvfl2006.industrialelectrodynamics.solverlab;
 
 
@@ -23,11 +23,11 @@ import java.util.List;
 import static io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork.G_MIN;
 
 public abstract class TransformerCoupling extends CouplingNode {
-    protected float ratio;
-    protected float resistance;
+    protected double ratio;
+    protected double resistance;
     protected final Collection<IElectricNode> coupledNodes;
 
-    protected TransformerCoupling(float ratio, float resistance, Collection<IElectricNode> coupledNodes) {
+    protected TransformerCoupling(double ratio, double resistance, Collection<IElectricNode> coupledNodes) {
         if(resistance == 0 && ElectricalNetwork.LOGGER != null)
             ElectricalNetwork.LOGGER.warn("Zero-resistance transformer couplings can cause unstable behaviour.");
         this.ratio = ratio;
@@ -46,40 +46,42 @@ public abstract class TransformerCoupling extends CouplingNode {
         return coupledNodes;
     }
 
-    public abstract void setRatio(float ratio);
+    public double getRatio(){return ratio;}
 
-    public void setResistance(float resistance) {
+    public abstract void setRatio(double ratio);
+
+    public void setResistance(double resistance) {
         if(network != null) {
             network.alterConductanceMatrix(this.index, this.index, resistance - this.resistance);
         }
         this.resistance = resistance;
     }
 
-    public float getResistance() {
+    public double getResistance() {
         return resistance;
     }
 
-    public static TransformerCoupling create(float ratio, IElectricNode primary, IElectricNode secondary) {
+    public static TransformerCoupling create(double ratio, IElectricNode primary, IElectricNode secondary) {
         return new Tr1P1S(ratio, 0, primary, secondary);
     }
 
-    public static TransformerCoupling create(float ratio, float resistance, IElectricNode primary, IElectricNode secondary) {
+    public static TransformerCoupling create(double ratio, double resistance, IElectricNode primary, IElectricNode secondary) {
         return new Tr1P1S(ratio, resistance, primary, secondary);
     }
 
-    public static TransformerCoupling create(float ratio, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
+    public static TransformerCoupling create(double ratio, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
         return new Tr1P2S(ratio, 0, primary, secondary1, secondary2);
     }
 
-    public static TransformerCoupling create(float ratio, float resistance, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
+    public static TransformerCoupling create(double ratio, double resistance, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
         return new Tr1P2S(ratio, resistance, primary, secondary1, secondary2);
     }
 
-    public static TransformerCoupling create(float ratio, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
+    public static TransformerCoupling create(double ratio, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
         return new Tr2P2S(ratio, 0, primary1, primary2, secondary1, secondary2);
     }
 
-    public static TransformerCoupling create(float ratio, float resistance, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
+    public static TransformerCoupling create(double ratio, double resistance, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
         return new Tr2P2S(ratio, resistance, primary1, primary2, secondary1, secondary2);
     }
 
@@ -87,7 +89,7 @@ public abstract class TransformerCoupling extends CouplingNode {
         private final IElectricNode primary;
         private final IElectricNode secondary;
 
-        protected Tr1P1S(float ratio, float resistance, IElectricNode primary, IElectricNode secondary) {
+        protected Tr1P1S(double ratio, double resistance, IElectricNode primary, IElectricNode secondary) {
             super(ratio, resistance, List.of(primary, secondary));
             this.primary = primary;
             this.secondary = secondary;
@@ -103,9 +105,9 @@ public abstract class TransformerCoupling extends CouplingNode {
         }
 
         @Override
-        public void setRatio(float ratio) {
+        public void setRatio(double ratio) {
             if(network != null) {
-                float change = ratio - this.ratio;
+                double change = ratio - this.ratio;
                 network.alterConductanceMatrix(this.index, primary.getIndex(), change);
                 network.alterConductanceMatrix(primary.getIndex(), this.index, -change);
             }
@@ -118,7 +120,7 @@ public abstract class TransformerCoupling extends CouplingNode {
         private final IElectricNode secondary1;
         private final IElectricNode secondary2;
 
-        protected Tr1P2S(float ratio, float resistance, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
+        protected Tr1P2S(double ratio, double resistance, IElectricNode primary, IElectricNode secondary1, IElectricNode secondary2) {
             super(ratio, resistance, List.of(primary, secondary1, secondary2));
             this.primary = primary;
             this.secondary1 = secondary1;
@@ -142,9 +144,9 @@ public abstract class TransformerCoupling extends CouplingNode {
         }
 
         @Override
-        public void setRatio(float ratio) {
+        public void setRatio(double ratio) {
             if(network != null) {
-                float change = ratio - this.ratio;
+                double change = ratio - this.ratio;
                 network.alterConductanceMatrix(this.index, primary.getIndex(), change);
                 network.alterConductanceMatrix(primary.getIndex(), this.index, -change);
             }
@@ -158,7 +160,7 @@ public abstract class TransformerCoupling extends CouplingNode {
         private final IElectricNode secondary1;
         private final IElectricNode secondary2;
 
-        protected Tr2P2S(float ratio, float resistance, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
+        protected Tr2P2S(double ratio, double resistance, IElectricNode primary1, IElectricNode primary2, IElectricNode secondary1, IElectricNode secondary2) {
             super(ratio, resistance, List.of(primary1, primary2, secondary1, secondary2));
             this.primary1 = primary1;
             this.primary2 = primary2;
@@ -192,9 +194,9 @@ public abstract class TransformerCoupling extends CouplingNode {
         }
 
         @Override
-        public void setRatio(float ratio) {
+        public void setRatio(double ratio) {
             if(network != null) {
-                float change = ratio - this.ratio;
+                double change = ratio - this.ratio;
                 network.alterConductanceMatrix(this.index, primary1.getIndex(),  change);
                 network.alterConductanceMatrix(this.index, primary2.getIndex(), -change);
                 network.alterConductanceMatrix(primary1.getIndex(), this.index,  change);

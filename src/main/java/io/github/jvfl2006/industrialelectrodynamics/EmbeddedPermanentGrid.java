@@ -37,7 +37,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     record Status(int devices,int cables,int islands,int residentViews,long solvedTicks,boolean faulted){}
     private static final class Island {
-        final ElectricalNetwork network=new ElectricalNetwork(true);
+        final ElectricalNetwork network=new ElectricalNetwork(true,true);
         final EmbeddedTransientEffects effects=new EmbeddedTransientEffects(network);
         final NativeVoltageSweep voltageSweep=new NativeVoltageSweep();
         final Map<UUID,EmbeddedDM300Session> instruments=new LinkedHashMap<>();

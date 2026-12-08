@@ -33,7 +33,7 @@ final class EmbeddedTransformerCircuitModel{
             @Override protected void onSolved(double v,double i,double dt,State s){magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),s);}
         };b.addWire(magPort);magEnergy=ReactiveCompanion.energy(Kind.INDUCTOR,d.magnetizing(),magPort.history());pending=new CompoundTag();pendingRestore=false;
         // Power Grid's passive MNA transformer coupling transfers load current to the primary.
-        b.couple((float)d.ratio(),.001f,pi,p2,si,s2);
+        b.couple(d.ratio(),.001,pi,p2,si,s2);
     }
     private final class Port extends EmbeddedTrapezoidalReactiveWire {
         private final IElectricNode pos,neg;private final boolean primary;
