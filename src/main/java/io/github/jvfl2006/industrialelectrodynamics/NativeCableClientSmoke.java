@@ -29,7 +29,10 @@ public final class NativeCableClientSmoke {
     private static final String IMAGE="ied-cable-client-smoke.png";
     public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
     private static String tabImage(int tab){return "ied-monumental-tab-"+tab+".png";}
-    private static String detailImage(){return detailTarget==0?"ied-substation-operations.png":detailTarget==1?"ied-conversion-operations.png":detailTarget==2?"ied-extended-converter-tab-"+detailTab+".png":"ied-quality-recorder-tab-"+detailTab+".png";}
+    private static String detailImage(){
+        if(detailTarget<2)return (detailTarget==0?"ied-substation-operations":"ied-conversion-operations")+(detailTab==0?"":"-filter-"+detailTab)+".png";
+        return detailTarget==2?"ied-extended-converter-tab-"+detailTab+".png":"ied-quality-recorder-tab-"+detailTab+".png";
+    }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(!ENABLED||event.phase!=TickEvent.Phase.END||phase==9)return;
@@ -84,7 +87,7 @@ public final class NativeCableClientSmoke {
             if(phase==7){
                 if(detailTarget<2&&mc.screen instanceof GameOperationsScreen screen){
                     require(screen.graphicalFixtureReady(detailTarget==0?"substation_operations_console":"conversion_operations_console"),"operations panel payload");
-                    settle=0;phase=8;return;
+                    detailTab=0;screen.graphicalFixtureFilter(0);settle=0;phase=8;return;
                 }
                 if(detailTarget==2&&mc.screen instanceof AdvancedConverterScreen screen){
                     require(screen.graphicalFixtureReady(),"extended cabinet panel payload");
@@ -116,6 +119,13 @@ public final class NativeCableClientSmoke {
             if(phase==10){
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve(detailImage());
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(detailTarget<2){
+                    if(++detailTab<3){
+                        require(mc.screen instanceof GameOperationsScreen,"operations screen lost");
+                        ((GameOperationsScreen)mc.screen).graphicalFixtureFilter(detailTab);settle=0;phase=8;return;
+                    }
+                    LogUtils.getLogger().info("IED_OPERATIONS_FILTER_CLIENT_PASS: console="+detailTarget+" three filter modes and pagination");
+                }
                 if(detailTarget==2){
                     if(++detailTab<7){
                         require(mc.screen instanceof AdvancedConverterScreen,"converter screen lost");
