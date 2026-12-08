@@ -1316,5 +1316,8 @@
   "ied.phase_observer.unloaded": "Chunk vizinho indisponível",
   "ied.phase_observer.unavailable": "Observação nativa indisponível",
   "ied.phase_observer.row": "%s: %s V RMS | %s A RMS",
-  "ied.phase_observer.missing": "%s: sem observação atual"
+  "ied.phase_observer.missing": "%s: sem observação atual",
+  "ied.phase_observer.stale": "Observação expirada",
+  "ied.phase_observer.no_sample": "Sem amostra atual",
+  "ied.phase_observer.read_only": "Observação somente leitura"
 }

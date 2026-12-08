@@ -1379,5 +1379,8 @@
   "ied.phase_observer.unloaded": "Neighbor chunk unavailable",
   "ied.phase_observer.unavailable": "Native observation unavailable",
   "ied.phase_observer.row": "%s: %s V RMS | %s A RMS",
-  "ied.phase_observer.missing": "%s: no current observation"
+  "ied.phase_observer.missing": "%s: no current observation",
+  "ied.phase_observer.stale": "Observation expired",
+  "ied.phase_observer.no_sample": "No current sample",
+  "ied.phase_observer.read_only": "Read-only observation"
 }

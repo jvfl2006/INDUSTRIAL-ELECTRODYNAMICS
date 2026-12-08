@@ -72,6 +72,11 @@ public final class NativeCableRenderFixture {
                     var part=(z!=2&&(y==0||y==4))?(z==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
                     require(level.setBlock(experimental.offset(0,y,z),part.defaultBlockState(),3),"graphical experimental unpowered loop");
                 }
+                // Separate read-only phase instrument scene, ordinary game source.
+                var phasePos=a.offset(4,0,6);var observerPos=phasePos.south();
+                require(level.setBlock(phasePos,LabRegistry.PHASE.get(PhaseKind.SOURCE).get().defaultBlockState(),3),"graphical phase device");
+                var observer=LabRegistry.PARTS.get("three_phase_observation_panel").get();
+                require(level.setBlock(observerPos,observer.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.NORTH),3),"graphical phase observer");
                 phase=1;return;
             }
             if(phase==1){

@@ -42,16 +42,7 @@ final class ThreePhaseObservationBlock extends IndustrialPartBlock {
     }
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
         if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
-        if(l instanceof ServerLevel server){
-            var observed=observe(server,p,s);var rows=observed.getList("phases",10);
-            player.displayClientMessage(Component.translatable("ied.phase_observer."+observed.getString("status")),false);
-            for(int i=0;i<rows.size();i++){
-                var row=rows.getCompound(i);String phase=String.valueOf((char)('A'+i));
-                if(row.getBoolean("measured"))player.displayClientMessage(Component.translatable("ied.phase_observer.row",phase,
-                    String.format(Locale.ROOT,"%.3g",row.getDouble("vrms")),String.format(Locale.ROOT,"%.3g",row.getDouble("irms"))),false);
-                else player.displayClientMessage(Component.translatable("ied.phase_observer.missing",phase),false);
-            }
-        }
+        if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,p);
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
 }

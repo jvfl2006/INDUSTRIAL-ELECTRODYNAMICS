@@ -211,6 +211,34 @@ public final class NativeCableClientSmoke {
                     ((SupervisorScreen)mc.screen).graphicalFixtureTab(supervisorTab);settle=0;phase=15;return;
                 }
                 LogUtils.getLogger().info("IED_EXPERIMENTAL_SUPERVISOR_CLIENT_PASS: four winding groups and ten real panel screenshots");
+                mc.setScreen(null);settle=0;phase=17;return;
+            }
+            if(phase==17){
+                if(mc.screen instanceof ThreePhaseObservationScreen screen){
+                    require(screen.graphicalFixtureReady(),"phase observer payload");
+                    settle=0;phase=18;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    var state=mc.level.getBlockState(p);
+                    if(!state.is(LabRegistry.PARTS.get("three_phase_observation_panel").get()))continue;
+                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"phase observer missing baked model");
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.SOUTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==18){
+                require(mc.screen instanceof ThreePhaseObservationScreen,"phase observer screen lost");
+                if(++settle<25)return;
+                Screenshot.grab(mc.gameDirectory,"ied-three-phase-observer.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED phase observer screenshot: "+msg.getString()));
+                phase=19;return;
+            }
+            if(phase==19){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-three-phase-observer.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_PHASE_OBSERVER_CLIENT_PASS: real model and read-only three-row panel");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
