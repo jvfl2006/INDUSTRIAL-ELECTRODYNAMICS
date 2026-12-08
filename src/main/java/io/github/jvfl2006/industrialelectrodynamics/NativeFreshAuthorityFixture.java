@@ -103,6 +103,32 @@ public final class NativeFreshAuthorityFixture {
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(modularPos.offset(x,y,0),false);
                 require(grid.deviceAt(modularPos.asLong()).isEmpty(),"modular removal left device");
                 LogUtils.getLogger().info("IED_NATIVE_MODULAR_PASS: core formed, invalidated and removed without replacing identity");
+                phase=157;return;
+            }
+            if(phase==157){
+                var pos=phasePos.south();var block=(ThreePhaseObservationBlock)LabRegistry.PARTS.get("three_phase_observation_panel").get();
+                var state=block.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.NORTH);
+                require(level.isEmptyBlock(pos)&&level.setBlock(pos,state,3),"three-phase observer placement");
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(phasePos);
+                var config=NativePanelDispatch.read(level,view);config.putBoolean("enabled",true);
+                NativePanelDispatch.apply(level,view,config);
+                startTick=owner.totalTicks();phase=158;return;
+            }
+            if(phase==158){
+                var pos=phasePos.south();var block=(ThreePhaseObservationBlock)level.getBlockState(pos).getBlock();
+                var state=level.getBlockState(pos);var observed=block.observe(level,pos,state);
+                if(!observed.getString("status").equals("measured")){
+                    require(owner.totalTicks()<startTick+80,"three-phase observer missing measurement "+observed);return;
+                }
+                var id=grid.deviceAt(phasePos.asLong()).orElseThrow();
+                var before=grid.livePanel(id);
+                require(observed.equals(ThreePhaseObservationPanel.project(before,false)),"observer did not match native snapshot");
+                require(observed.getList("phases",10).size()==3&&grid.deviceAt(pos.asLong()).isEmpty(),"observer topology");
+                require(block.observe(level,pos,state.setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.SOUTH)).getString("status").equals("unsupported"),"observer missing target");
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(phasePos);
+                var config=NativePanelDispatch.read(level,view);config.putBoolean("enabled",false);NativePanelDispatch.apply(level,view,config);
+                require(level.removeBlock(pos,false),"observer cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_PHASE_OBSERVER_PASS: actual native three-phase snapshot and no graph mutation");
                 phase=13;return;
             }
             if(phase==13){

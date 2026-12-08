@@ -1368,5 +1368,16 @@
   "ied.catalog.converter_pause_module.description": "Minecraft automation module. Face it toward an advanced converter master; a redstone signal requests stop. Removing the signal never starts the converter.",
   "ied.pause.no_target": "No compatible loaded converter",
   "ied.pause.requesting": "Pause requested by redstone",
-  "ied.pause.idle": "Idle; manual converter controls unchanged"
+  "ied.pause.idle": "Idle; manual converter controls unchanged",
+  "block.industrialelectrodynamics.three_phase_observation_panel": "Three-phase observation panel",
+  "item.industrialelectrodynamics.three_phase_observation_panel": "Three-phase observation panel",
+  "ied.catalog.three_phase_observation_panel.description": "Read-only display of the adjacent Minecraft three-phase device's observed RMS readings. Empty-hand use; unavailable samples are not reported as zero. No electrical terminals.",
+  "ied.phase_observer.measured": "Three-phase snapshot",
+  "ied.phase_observer.pending": "Incomplete phase snapshot",
+  "ied.phase_observer.suspended": "Target numerically suspended",
+  "ied.phase_observer.unsupported": "No compatible phase device",
+  "ied.phase_observer.unloaded": "Neighbor chunk unavailable",
+  "ied.phase_observer.unavailable": "Native observation unavailable",
+  "ied.phase_observer.row": "%s: %s V RMS | %s A RMS",
+  "ied.phase_observer.missing": "%s: no current observation"
 }

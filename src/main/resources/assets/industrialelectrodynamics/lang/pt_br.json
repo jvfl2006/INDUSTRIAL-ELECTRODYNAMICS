@@ -1305,5 +1305,16 @@
   "ied.catalog.converter_pause_module.description": "Módulo de automação do Minecraft. Oriente-o para o bloco mestre do conversor avançado; redstone solicita parada. Remover o sinal nunca liga o conversor.",
   "ied.pause.no_target": "Nenhum conversor compatível carregado",
   "ied.pause.requesting": "Pausa solicitada por redstone",
-  "ied.pause.idle": "Em espera; comandos manuais do conversor inalterados"
+  "ied.pause.idle": "Em espera; comandos manuais do conversor inalterados",
+  "block.industrialelectrodynamics.three_phase_observation_panel": "Painel de observação trifásica",
+  "item.industrialelectrodynamics.three_phase_observation_panel": "Painel de observação trifásica",
+  "ied.catalog.three_phase_observation_panel.description": "Mostra as leituras RMS observadas do dispositivo trifásico adjacente no Minecraft. Use com a mão vazia; leituras indisponíveis não aparecem como zero. Sem terminais elétricos.",
+  "ied.phase_observer.measured": "Observação trifásica",
+  "ied.phase_observer.pending": "Observação trifásica incompleta",
+  "ied.phase_observer.suspended": "Dispositivo numericamente suspenso",
+  "ied.phase_observer.unsupported": "Sem dispositivo trifásico compatível",
+  "ied.phase_observer.unloaded": "Chunk vizinho indisponível",
+  "ied.phase_observer.unavailable": "Observação nativa indisponível",
+  "ied.phase_observer.row": "%s: %s V RMS | %s A RMS",
+  "ied.phase_observer.missing": "%s: sem observação atual"
 }
