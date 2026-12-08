@@ -1036,6 +1036,29 @@ public final class NativeFreshAuthorityFixture {
                 require(recorder.latest().state()==StationEventLoggerEntity.ABSENT&&recorder.events().size()==16,"event logger detached observation");
                 require(grid.deviceAt(logPos.asLong()).isEmpty()&&grid.status().devices()==3,"event logger entered electrical graph");
                 LogUtils.getLogger().info("IED_NATIVE_STATION_EVENT_PASS: observed beacon transitions, deduplication, bounded persistent history and detached state");
+                // Rebuild the already validated unpowered experimental game assembly
+                // and deliberately keep it present across the real server restart.
+                var pos=modularPos.offset(0,0,5);
+                require(level.isEmptyBlock(pos)&&level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"persistent experimental console placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
+                    if(x==2&&y!=-1&&y!=13)continue;
+                    var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    var q=pos.offset(x,y,0);
+                    require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"persistent experimental assembly placement");
+                }
+                startTick=owner.totalTicks();phase=156;return;
+            }
+            if(phase==156){
+                var pos=modularPos.offset(0,0,5);
+                var id=grid.deviceAt(pos.asLong()).orElse(null);
+                if(id==null||!grid.livePanel(id).getBoolean("formed")){
+                    require(owner.totalTicks()<startTick+40,"persistent experimental assembly did not form");return;
+                }
+                var panel=grid.livePanel(id);
+                require(panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"persistent experimental assembly shape");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"persistent experimental footprint");
+                require(grid.status().devices()==4&&grid.status().cables()==4,"unexpected persistent fixture topology");
+                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group supervisor for restart");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
@@ -1046,8 +1069,8 @@ public final class NativeFreshAuthorityFixture {
     private static void restart(ServerLevel level,NativeAuthoritySavedData owner){
         require(owner.restoredTicks()>0&&owner.initial().getList("Devices",10).isEmpty(),"fresh native checkpoint not restored");
         require(owner.retiredMasters().size()==1,"remote retirement checkpoint lost");
-        var grid=owner.grid();require(grid.status().devices()==3&&grid.status().cables()==4,"fresh restart topology mismatch");
-        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=3)return;
+        var grid=owner.grid();require(grid.status().devices()==4&&grid.status().cables()==4,"fresh restart topology mismatch");
+        if(owner.totalTicks()<owner.restoredTicks()+5||grid.status().residentViews()!=4)return;
         for(var id:grid.physicalCableIds())if(!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached())return;
         for(var spec:grid.deviceSpecs()){
             var pos=BlockPos.of(spec.position());var view=NativeLoadedWorld.entity(level,pos);
@@ -1067,6 +1090,12 @@ public final class NativeFreshAuthorityFixture {
                 var panel=grid.livePanel(spec.id());
                 require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder historical windows lost");
                 LogUtils.getLogger().info("IED_NATIVE_QUALITY_RESTART_PASS: persistent historical windows and original device identity");
+            }else if(spec.type().equals("supervisor")){
+                require(level.getBlockState(pos).is(LabRegistry.EXPERIMENTAL_SUPERVISOR.get()),"experimental console block identity changed");
+                var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)view);
+                require(panel.getBoolean("experimentalConsole")&&panel.getBoolean("formed")&&panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"experimental formed state lost after restart");
+                require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"experimental footprint lost after restart");
+                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_RESTART_PASS: original device identity and four-group formed unpowered structure retained");
             }else require(grid.deviceState(spec.id()).getCompound("IEDDevice").getDouble("resistance")==20,"fresh restored resistor configuration lost");
         }
         LogUtils.getLogger().info("IED_NATIVE_FRESH_RESTART_PASS: original source ID, native class, settings, cable leases, retired master and continued solving; generation="+owner.generation());
