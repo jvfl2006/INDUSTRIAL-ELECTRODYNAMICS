@@ -17,7 +17,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
     private static int phase,age;
-    private static BlockPos a,b;
+    private static BlockPos a,b,console;
     private static UUID routed;
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
@@ -34,6 +34,13 @@ public final class NativeCableRenderFixture {
                 for(int x=-2;x<=6;x++)for(int z=-2;z<=7;z++)level.setBlock(a.offset(x,-2,z),Blocks.STONE.defaultBlockState(),3);
                 require(level.setBlock(a,LabRegistry.SOURCE.get().defaultBlockState(),3),"source placement");
                 require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"load placement");
+                console=a.offset(2,0,3);
+                require(level.setBlock(console,LabRegistry.UHV_SUPERVISOR.get().defaultBlockState(),3),"monumental console placement");
+                for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++){
+                    if(x==2&&y==0)continue;
+                    var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    require(level.setBlock(console.offset(x,y,0),part.defaultBlockState(),3),"unpowered graphical core placement");
+                }
                 phase=1;return;
             }
             if(phase==1){
@@ -53,7 +60,9 @@ public final class NativeCableRenderFixture {
             }
             if(phase==2){
                 if(grid.physicalCableIds().stream().anyMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()))return;
-                LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed");
+                var id=grid.deviceAt(console.asLong());
+                if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
+                LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed; unpowered supervisor formed");
                 phase=3;return;
             }
             if(phase==3){

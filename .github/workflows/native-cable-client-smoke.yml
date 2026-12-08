@@ -2,12 +2,13 @@ name: Forge native cable graphical smoke
 on:
   workflow_dispatch:
   push:
-    branches: [build-130-consolidation]
+    branches: [build-130-consolidation, wip-ac-generation-conversion]
     paths:
       - '.github/workflows/native-cable-client-smoke.yml'
       - 'src/main/java/**/NativeCableClientSmoke.java'
       - 'src/main/java/**/NativeCableRenderFixture.java'
       - 'src/main/java/**/NativePreviewPolicy.java'
+      - 'src/main/java/**/SupervisorScreen.java'
 jobs:
   actual-client:
     runs-on: ubuntu-latest
@@ -82,6 +83,11 @@ jobs:
           (cd "$RUNNER_TEMP/ied-client" && JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx5g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1) || { grep -n -m 8 -A 18 -E 'IllegalAccessError|Exception in thread|IED_CABLE_CLIENT_FAIL|OutOfMemoryError|Caused by:|What went wrong:' cable-client.log || true; tail -n 100 cable-client.log; tail -n 40 cable-server.log; exit 1; }
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
+          grep -F 'IED_MONUMENTAL_CLIENT_PASS:' cable-client.log
+          for tab in $(seq 0 9); do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-tab-$tab.png"
+            cp "$RUNNER_TEMP/ied-client/run/screenshots/ied-monumental-tab-$tab.png" .
+          done
           ! grep -E 'IED_CABLE_CLIENT_(SERVER_)?FAIL' cable-server.log cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-cable-client-smoke.png"
           cp "$RUNNER_TEMP/ied-client/run/screenshots/ied-cable-client-smoke.png" .
@@ -93,5 +99,6 @@ jobs:
             cable-server.log
             cable-client.log
             ied-cable-client-smoke.png
+            ied-monumental-tab-*.png
             ${{ runner.temp }}/ied-client/run/crash-reports/*.txt
             ${{ runner.temp }}/ied-client/ied-client-smoke-at.cfg

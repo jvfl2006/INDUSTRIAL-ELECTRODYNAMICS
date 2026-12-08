@@ -24,10 +24,11 @@ import com.mojang.logging.LogUtils;
 public final class NativeCableClientSmoke {
     private static final boolean ENABLED=NativePreviewPolicy.clientSmokeEnabled();
     private static final Map<UUID,Integer> DRAWN=new HashMap<>();
-    private static int phase,ticks,settle;
+    private static int phase,ticks,settle,supervisorTab;
     private static UUID routed;
     private static final String IMAGE="ied-cable-client-smoke.png";
     public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
+    private static String tabImage(int tab){return "ied-monumental-tab-"+tab+".png";}
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(!ENABLED||event.phase!=TickEvent.Phase.END||phase==9)return;
@@ -44,7 +45,39 @@ public final class NativeCableClientSmoke {
                 phase=1;settle=0;return;
             }
             if(mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)throw new IllegalStateException("loopback client disconnected: "+mc.screen.getTitle().getString());
-            if(mc.level==null||mc.player==null||mc.gameMode==null||mc.screen!=null)return;
+            if(mc.level==null||mc.player==null||mc.gameMode==null)return;
+            if(phase==4){
+                if(mc.screen instanceof SupervisorScreen screen){
+                    require(screen.graphicalFixtureReady(),"unexpected monumental panel payload");
+                    screen.graphicalFixtureTab(0);supervisorTab=0;settle=0;phase=5;return;
+                }
+                if(mc.screen!=null)return;
+                if(++settle%20!=1)return;
+                var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    if(!mc.level.getBlockState(p).is(LabRegistry.UHV_SUPERVISOR.get()))continue;
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.SOUTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==5){
+                require(mc.screen instanceof SupervisorScreen,"supervisor screen closed unexpectedly");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,tabImage(supervisorTab),mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED supervisor screenshot: "+msg.getString()));
+                phase=6;return;
+            }
+            if(phase==6){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve(tabImage(supervisorTab));
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(++supervisorTab<10){
+                    require(mc.screen instanceof SupervisorScreen,"supervisor screen lost");
+                    ((SupervisorScreen)mc.screen).graphicalFixtureTab(supervisorTab);settle=0;phase=5;return;
+                }
+                LogUtils.getLogger().info("IED_MONUMENTAL_CLIENT_PASS: real server panel rendered in all ten tabs with screenshot evidence");
+                phase=9;mc.stop();return;
+            }
+            if(mc.screen!=null)return;
             NativeHangingCableEntity hanging=null,route=null;
             for(var entity:mc.level.entitiesForRendering())if(entity instanceof NativeHangingCableEntity cable&&cable.visual()!=null){
                 if(cable.visual().routed())route=cable;else hanging=cable;
@@ -70,7 +103,7 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve(IMAGE);
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_PASS: actual chunk mesh render for both cable forms, server interaction, red frame and screenshot");
-                phase=9;mc.stop();
+                phase=4;settle=0;
             }
         }catch(Exception|LinkageError ex){
             phase=9;LogUtils.getLogger().error("IED_CABLE_CLIENT_FAIL",ex);mc.stop();

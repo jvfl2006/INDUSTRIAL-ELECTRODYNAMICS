@@ -47,6 +47,14 @@ final class SupervisorScreen extends Screen {
             sc.refresh();
         }
     }
+    // Dev-only screenshot fixture; never available in production gameplay.
+    boolean graphicalFixtureReady(){
+        return NativePreviewPolicy.clientSmokeEnabled()&&data.getBoolean("monumentalConsole")&&data.getBoolean("formed")&&coils().size()==2;
+    }
+    void graphicalFixtureTab(int index){
+        if(!graphicalFixtureReady()||index<0||index>=TAB_COLORS.length)throw new IllegalStateException("invalid graphical fixture tab");
+        saveDraft();tab=index;init();
+    }
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     private static Component tr(String k){return Component.translatable("ied.tx."+k);}
