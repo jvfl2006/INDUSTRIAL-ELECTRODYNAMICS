@@ -2,6 +2,16 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class WindingGeometryTest{
+ @Test void reinforcedSectionsIncreaseCopperLengthAccordingToInstalledTurns(){
+  double ordinary=WindingGeometry.supervisorCopperLength(101,2,new int[0]);
+  double firstReinforced=WindingGeometry.supervisorCopperLength(101,2,new int[]{4,1});
+  double secondReinforced=WindingGeometry.supervisorCopperLength(101,2,new int[]{1,4});
+  assertEquals(.4*101,ordinary,1e-12);
+  assertEquals(.4*(2*51+50),firstReinforced,1e-12);
+  assertEquals(.4*(51+2*50),secondReinforced,1e-12);
+  assertTrue(WindingGeometry.supervisorResistance(firstReinforced)>WindingGeometry.supervisorResistance(ordinary));
+  assertThrows(IllegalArgumentException.class,()->WindingGeometry.supervisorCopperLength(101,2,new int[]{1}));
+ }
  @Test void sectionTurnsPreserveTotal(){int sum=0;for(int i=0;i<3;i++)sum+=WindingGeometry.sectionTurns(701,3,i);assertEquals(701,sum);}
  @Test void monumentalWindingsDistributeExactlyAcrossPhysicalSections(){
   assertEquals(40_000,WindingGeometry.capacity(100));

@@ -145,6 +145,7 @@ final class NativeSupervisorStructure {
   double reluctanceLength=0;
   int smallestSection=5, reinforcementCount=0;
   var lanesByCell=new int[path.size()];
+  var windingLanes=new HashMap<Long,Integer>();
   for(int i=0;i<path.size();i++){
    var segment=path.get(i);
    int lanes=1;
@@ -155,9 +156,18 @@ final class NativeSupervisorStructure {
    }
    reluctanceLength+=1.0/lanes;
    lanesByCell[i]=lanes;
+   if(scan.state(segment).getBlock() instanceof NativeLinkedCoilBlock)windingLanes.put(segment.asLong(),lanes);
    smallestSection=Math.min(smallestSection,lanes);
   }
   if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return scan.requirements(root,family,path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount);
+  if(family!=SupervisorAssemblyClass.STANDARD){
+   for(var group:groups){
+    var members=group.getList("members",Tag.TAG_COMPOUND);
+    var crossSections=new int[members.size()];
+    for(int i=0;i<members.size();i++)crossSections[i]=windingLanes.get(members.getCompound(i).getLong("pos"));
+    group.putIntArray("windingLanes",crossSections);
+   }
+  }
   var layout=new CompoundTag();
   if(branched){
    var geometry=reduceCore(scan,path,groups,lanesByCell);

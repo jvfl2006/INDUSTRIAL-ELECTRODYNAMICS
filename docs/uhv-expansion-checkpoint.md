@@ -540,6 +540,31 @@ validated new electrical envelope. All six lots remain partial.
   restoring the entire circuit. The phase offset is an initial setting. Two
   sources require a common start tick to get a prescribed relative angle.
 
+## Continuation — winding geometry and measured AC acceptance (2026-12-08)
+
+- Commit `ead5e90` passed standalone solver and Forge regressions, including
+  the loaded twelve-pulse test and save/restore, actual Create AC and DC chains,
+  packaging, the full native world and same-world restart. Verified candidate:
+  [48150658188 artifact 16211096818](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48150658188/artifacts/16211096818).
+  In the actual AC fixture, the pickup measured 4.264 Hz, step-up measured
+  31.300 to 61.107 V RMS and step-down measured 61.104 to 30.170 V RMS.
+  Recorded 75.899 J shaft work, 63.289 J electrical output, 12.610 J armature
+  loss, 0.000022 J startup-unresolved, and 46.469 J at the industrial load.
+  No unresolved increase was observed in the steady interval. This evidence
+  applies to the ordinary single-phase game fixture.
+- Manually inspected the branched experimental diagram, magnetics/thermal/energy
+  tabs and both industrial diagnostic screens in client artifact 16209843407.
+  Shortened the two clipped parameter labels. New final-client visual review
+  is still required for changes after that artifact.
+- Reinforcement installed directly around a winding now increases its simulated
+  copper length, resistance and heat capacity according to the local core
+  cross-section and the actual distribution of turns. Earlier saves continue
+  to use their original winding length until the structure reforms. The
+  conventional supervisor retains its original wiring geometry. The new
+  colossal world check compares the resistance before and after adding a pack,
+  then powers both secondaries and checks heat and energy over the same run.
+  JDK 17 and JUnit passed 11/11 applicable magnetic and winding tests.
+
 ### Manual check for the experimental branch geometry
 
 1. Build an experimental supervisor with two primary and two secondary

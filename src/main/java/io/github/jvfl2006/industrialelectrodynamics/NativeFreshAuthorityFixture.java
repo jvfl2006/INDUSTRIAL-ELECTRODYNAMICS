@@ -47,7 +47,7 @@ public final class NativeFreshAuthorityFixture {
     private static NativeIndustrialGameChainFixture industrialChain;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
-    private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance;
+    private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance,colossalUnreinforcedResistance;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
     private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
@@ -489,8 +489,11 @@ public final class NativeFreshAuthorityFixture {
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not form");return;}
                 require(panel.getInt("segments")==300&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==80&&panel.getList("coils",10).size()==4,"colossal assembly counts");
                 colossalSinglePathInductance=panel.getDouble("inductance");
+                colossalUnreinforcedResistance=panel.getList("coils",10).getCompound(3).getDouble("copperResistance");
                 var bridge=pos.offset(2,80,0);
                 require(level.isEmptyBlock(bridge)&&level.setBlock(bridge,LabRegistry.PARTS.get("module_core_straight").get().defaultBlockState(),3),"colossal second magnetic return path");
+                var pack=LabRegistry.PARTS.get("uhv_core_pack").get();var windingPack=pos.offset(3,4,-1);
+                require(level.isEmptyBlock(windingPack)&&level.setBlock(windingPack,pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.SOUTH),3),"colossal winding cross-section pack");
                 modularId=id;startTick=owner.totalTicks();phase=195;return;
             }
             if(phase==195){
@@ -501,8 +504,11 @@ public final class NativeFreshAuthorityFixture {
             if(phase==196){
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"branched colossal game assembly did not form");return;}
-                require(id.equals(modularId)&&panel.getInt("segments")==301&&panel.getInt("volumeCells")==421&&panel.getInt("magneticCycles")==2,"branched colossal assembly counts or identity");
+                require(id.equals(modularId)&&panel.getInt("segments")==301&&panel.getInt("volumeCells")==422&&panel.getInt("magneticCycles")==2,"branched colossal assembly counts or identity");
                 require(panel.getDouble("inductance")>colossalSinglePathInductance&&panel.getDouble("branchedReluctance")<300,"parallel magnetic return did not change the solver geometry");
+                var reinforced=panel.getList("coils",10).getCompound(3);
+                require(reinforced.getLong("windingPos")==pos.offset(3,4,0).asLong()&&colossalUnreinforcedResistance>0
+                    &&Math.abs(reinforced.getDouble("copperResistance")/colossalUnreinforcedResistance-Math.sqrt(2))<1e-10,"winding reinforcement did not change the native copper resistance");
                 var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"branched colossal footprint");
                 colossalBaselineDevices=grid.status().devices();colossalBaselineCables=grid.status().cables();
                 colossalInitialCopper=panel.getDouble("copperLossJ");
@@ -573,15 +579,16 @@ public final class NativeFreshAuthorityFixture {
             if(phase==167){
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not reform");return;}
-                require(id.equals(modularId)&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==79&&panel.getInt("magneticCycles")==2,"colossal rebuild identity or support count");
+                require(id.equals(modularId)&&panel.getInt("volumeCells")==421&&panel.getInt("supportCells")==79&&panel.getInt("magneticCycles")==2,"colossal rebuild identity or support count");
                 require(level.removeBlock(pos,false),"colossal cleanup console");
                 require(level.removeBlock(pos.offset(2,80,0),false),"colossal return path cleanup");
+                require(level.removeBlock(pos.offset(3,4,-1),false),"colossal winding reinforcement cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++)if(x!=2||y==-1||y==147)level.removeBlock(pos.offset(x,y,0),false);
                 for(int y=20;y<60;y++){
                     for(int z=1;z<=2;z++)level.removeBlock(pos.offset(1,y,z),false);
                     level.removeBlock(pos.offset(0,y,2),false);
                 }
-                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420/421-cell game platform, four groups, three-dimensional support layers, powered test, invalidation and identity-preserving rebuild");
+                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420/422-cell game platform, four groups, winding resistance, powered test, invalidation and rebuild");
                 phase=150;return;
             }
             if(phase==150){

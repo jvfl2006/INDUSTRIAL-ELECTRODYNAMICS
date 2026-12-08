@@ -9,7 +9,7 @@ import net.minecraft.nbt.ListTag;
  * and physical coil aliases are deliberately separate from this model. */
 final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
  static final int MAX_COILS=16;
- record Coil(int turns,int sign,boolean secondary,int sections,long position){
+ record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength){
   Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
  private double copperLossJ,magnetizingLossJ;
@@ -31,7 +31,16 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   segments=settings.getInt("segments");var parsed=new ArrayList<Coil>();var tags=settings.getList("coils",10);
   if(tags.size()>MAX_COILS)throw new IllegalArgumentException("too many windings");
   var positions=new HashSet<Long>();int sections=0;
-  for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(NativeWindingTopology.configuredTurns(settings,n),n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
+  for(int i=0;i<tags.size();i++){
+   var n=tags.getCompound(i);
+   int turns=NativeWindingTopology.configuredTurns(settings,n),windingSections=n.getInt("sections");
+   var lanes=n.getIntArray("windingLanes");
+   if(n.contains("windingLanes")&&lanes.length!=windingSections)throw new IllegalArgumentException("invalid winding geometry payload");
+   double length=WindingGeometry.supervisorCopperLength(turns,windingSections,lanes);
+   var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length);
+   if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");
+   sections+=c.sections();parsed.add(c);
+  }
   coils=List.copyOf(parsed);
   if(settings.contains("history")&&!settings.contains("history",10))throw new IllegalArgumentException("invalid virtual winding history");
   var h=settings.getCompound("history");
@@ -46,7 +55,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
       settings.contains("effectiveSegments")?settings.getDouble("effectiveSegments"):segments,
       settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
   heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"))
-      +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.turns())).sum();
+      +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.copperLength())).sum();
  }
  private static void validateHistory(CompoundTag h,String key){
   if(h.contains(key)&&(!h.contains(key,99)||!Double.isFinite(h.getDouble(key))))
@@ -71,7 +80,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   magnetizing.restore(history.getDouble("flux"),history.getDouble("voltage"));b.addWire(magnetizing);
   for(int j=0;j<coils.size();j++){
    var c=coils.get(j);var a=b.terminalNode(2*j);var z=b.terminalNode(2*j+1);var inner=j==0?commonA:b.addInternalNode();
-   final double copperResistance=WindingGeometry.supervisorResistance(c.turns());
+   final double copperResistance=WindingGeometry.supervisorResistance(c.copperLength());
    final int slot=j;var sampler=new SignalSampler();var branch=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,leakage(c),copperResistance,new ReactiveCompanion.State(history.getDouble("v"+j),history.getDouble("i"+j)),a,inner,true){
     @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State state){
      double heat=i*(copperResistance*i*dt);
@@ -119,6 +128,6 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   }
   double linkage=magnetizing==null?settings.getCompound("history").getDouble("flux"):magnetizing.fluxLinkage();
   n.putDouble("flux",core==null?0:linkage/coils.get(0).turns());n.putDouble("energy",energy());n.putBoolean("saturated",core!=null&&Math.abs(linkage)>=core.knee());
-  var list=new ListTag();for(int j=0;j<coils.size();j++){var c=coils.get(j);var t=new CompoundTag();t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());t.putBoolean("customTurns",settings.getList("coils",10).getCompound(j).contains("turnsOverride",99));if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}list.add(t);}n.put("coils",list);return n;
+  var list=new ListTag();for(int j=0;j<coils.size();j++){var c=coils.get(j);var t=new CompoundTag();t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));t.putDouble("copperResistance",WindingGeometry.supervisorResistance(c.copperLength()));t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());t.putBoolean("customTurns",settings.getList("coils",10).getCompound(j).contains("turnsOverride",99));if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}list.add(t);}n.put("coils",list);return n;
  }
 }

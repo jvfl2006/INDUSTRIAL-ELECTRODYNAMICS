@@ -222,7 +222,7 @@ final class SupervisorScreen extends Screen {
                     draw(g,c.getString("pos"),a+7,77,DIM);
                     fit(g,msg("sections_short",c.getInt("sections")),a+7,90,128,INK);
                     fit(g,msg("capacity")+"  "+c.getInt("capacity")+" T",a+7,103,128,INK);
-                    draw(g,tr(c.getBoolean("customTurns")?"winding_custom":"winding_default").getString(),a+7,118,DIM);
+                    fit(g,msg(c.getBoolean("customTurns")?"winding_custom":"winding_default")+" | "+EngineeringDisplay.quantity(c.getDouble("copperResistance"),"Ω"),a+7,118,128,DIM);
                     continue;
                 }
                 draw(g,num(c,"vrms","V RMS"),a+7,76,GREEN);draw(g,num(c,"irms","A RMS"),a+7,90,GREEN);

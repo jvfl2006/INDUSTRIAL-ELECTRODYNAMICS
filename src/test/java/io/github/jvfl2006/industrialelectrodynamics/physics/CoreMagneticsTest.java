@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class CoreMagneticsTest{
  @Test void thermalMassScalesWithInstalledCoreAndWindingMaterial(){
   assertEquals(2*CoreMagnetics.thermalCapacity(20),CoreMagnetics.thermalCapacity(40),1e-9);
-  assertEquals(3*WindingGeometry.supervisorThermalCapacity(100),WindingGeometry.supervisorThermalCapacity(300),1e-9);
+  double base=WindingGeometry.supervisorCopperLength(100,1,new int[0]);
+  double larger=WindingGeometry.supervisorCopperLength(300,1,new int[0]);
+  assertEquals(3*WindingGeometry.supervisorThermalCapacity(base),WindingGeometry.supervisorThermalCapacity(larger),1e-9);
   assertThrows(IllegalArgumentException.class,()->CoreMagnetics.thermalCapacity(0));
  }
  @Test void kneeContinuousAndPassive(){var c=new CoreMagnetics(2,1,.2);assertEquals(.5,c.current(1),1e-10);assertEquals(-.5,c.current(-1),1e-10);assertEquals(1,c.current(1.1),1e-10);assertEquals(.25,c.energy(1),1e-10);assertEquals(c.energy(-1.1),c.energy(1.1),1e-10);assertTrue(c.energy(1.2)>c.energy(1.1));}

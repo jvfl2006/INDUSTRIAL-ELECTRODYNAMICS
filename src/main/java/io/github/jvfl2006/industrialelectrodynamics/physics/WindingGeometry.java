@@ -10,9 +10,23 @@ public final class WindingGeometry {
  }
  public static int bands(int turns){return Math.min(24,Math.max(3,3+(int)Math.round(21*Math.min(400,Math.max(0,turns))/400.0)));}
  public static double radius(int turns){return 4.9+2.1*Math.sqrt(Math.min(400,Math.max(0,turns))/400.0);}
- public static double supervisorResistance(int turns){return 1.72e-8*SUPERVISOR_TURN_LENGTH*turns/SUPERVISOR_CONDUCTOR_AREA;}
- public static double supervisorThermalCapacity(int turns){
+ public static double supervisorCopperLength(int turns,int sections,int[] lanes){
+   if(sections<1||sections>CoreMagnetics.MAX_SEGMENTS||turns<1||turns>capacity(sections))throw new IllegalArgumentException("invalid winding length dimensions");
+   if(lanes.length==0)return turns*SUPERVISOR_TURN_LENGTH;
+   if(lanes.length!=sections)throw new IllegalArgumentException("invalid winding cross-section count");
+   double length=0;
+   for(int i=0;i<sections;i++){
+     int laneCount=lanes[i];
+     if(laneCount<1||laneCount>5)throw new IllegalArgumentException("invalid winding cross-section");
+     // Similar virtual cross-sections have perimeter proportional to the
+     // square root of their area. Count turns on each assembled section.
+     length+=sectionTurns(turns,sections,i)*SUPERVISOR_TURN_LENGTH*Math.sqrt(laneCount);
+   }
+   return length;
+ }
+ public static double supervisorResistance(double length){return 1.72e-8*length/SUPERVISOR_CONDUCTOR_AREA;}
+ public static double supervisorThermalCapacity(double length){
    var copper=CableProfile.Material.COPPER;
-   return turns*SUPERVISOR_TURN_LENGTH*SUPERVISOR_CONDUCTOR_AREA*copper.density*copper.specificHeat;
+   return length*SUPERVISOR_CONDUCTOR_AREA*copper.density*copper.specificHeat;
  }
 }
