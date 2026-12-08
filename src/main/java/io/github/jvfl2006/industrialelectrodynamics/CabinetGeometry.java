@@ -34,11 +34,11 @@ final class CabinetGeometry {
             var t=new IedTerminalBox[kind.terminals()];var shape=Block.box(0,0,3,16,16,16);
             for(int j=0;j<t.length;j++){
                 boolean input=j<kind.inputCount();int index=input?j:j-kind.inputCount(),count=input?kind.inputCount():kind.outputCount();
-                int x=count==4?2+4*index:count==3?3+5*index:5+6*index,y=input?11:4;
+                double x=count==6?1.5+2.6*index:count==4?2+4*index:count==3?3+5*index:5+6*index,y=input?11:4,half=count==6?1.15:1.5;
                 boolean dc=input?kind.mode==ConverterKind.Mode.INVERT:kind.mode==ConverterKind.Mode.RECTIFY;
-                String label=(input?"IN ":"OUT ")+(dc?index==0?"DC +":"DC -":index==3?"N":count==2?"AC "+(index+1):"AC "+(char)('A'+index));
-                t[j]=new IedTerminalBox(Component.literal(label),x-1.5,y-2,0,x+1.5,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[index]);
-                shape=Shapes.or(shape,Block.box(x-1.5,y-2,0,x+1.5,y+2,3));
+                String label=(input?"IN ":"OUT ")+(dc?index==0?"DC +":"DC -":count==6?"SEC "+(1+index/3)+" "+(char)('A'+index%3):index==3?"N":count==2?"AC "+(index+1):"AC "+(char)('A'+index));
+                t[j]=new IedTerminalBox(Component.literal(label),x-half,y-2,0,x+half,y+2,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[count==6?index%3:index]);
+                shape=Shapes.or(shape,Block.box(x-half,y-2,0,x+half,y+2,3));
             }
             block.setTerminalCollection(IedHorizontalDeviceBlock.horizontalNorthTerminals(block,t,shape));return;
         }

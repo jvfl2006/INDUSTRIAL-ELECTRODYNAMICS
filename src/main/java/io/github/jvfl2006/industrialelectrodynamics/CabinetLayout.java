@@ -22,6 +22,10 @@ enum CabinetLayout {
     MV_RECTIFIER_34K5("mv_rectifier_34k5",6,4,3),
     MV_INVERTER_34K5("mv_inverter_34k5",6,4,3),
     MV_FREQUENCY_34K5("mv_frequency_34k5",6,4,3),
+    MV_RECTIFIER_12_3K3("mv_rectifier_12_3k3",4,3,2),
+    MV_RECTIFIER_12_6K6("mv_rectifier_12_6k6",5,3,2),
+    MV_RECTIFIER_12_13K8("mv_rectifier_12_13k8",6,3,2),
+    MV_RECTIFIER_12_34K5("mv_rectifier_12_34k5",6,4,3),
     FREQUENCY_SINGLE_BT("frequency_converter_single",1,2,1),
     FREQUENCY_THREE_BT("frequency_converter_three",2,2,1);
     final String id;final int width,height,depth;

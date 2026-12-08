@@ -452,5 +452,9 @@
   "block.industrialelectrodynamics.hvdc_station_69kv": "Controlador de estação HVDC 69 kV",
   "block.industrialelectrodynamics.hvdc_station_138kv": "Controlador de estação HVDC 138 kV",
   "block.industrialelectrodynamics.hvdc_station_230kv": "Controlador de estação HVDC 230 kV",
-  "block.industrialelectrodynamics.hvdc_station_500kv": "Controlador de estação HVDC 500 kV"
+  "block.industrialelectrodynamics.hvdc_station_500kv": "Controlador de estação HVDC 500 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_3k3": "Retificador MT de 12 pulsos 3.3 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_6k6": "Retificador MT de 12 pulsos 6.6 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_13k8": "Retificador MT de 12 pulsos 13.8 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_34k5": "Retificador MT de 12 pulsos 34.5 kV"
 }

@@ -152,5 +152,53 @@
     "input": 3,
     "output": 4,
     "volts": 1000
+  },
+  {
+    "id": "mv_rectifier_12_3k3",
+    "w": 4,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 6,
+    "output": 2,
+    "volts": 3300,
+    "pulses": 12
+  },
+  {
+    "id": "mv_rectifier_12_6k6",
+    "w": 5,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 6,
+    "output": 2,
+    "volts": 6600,
+    "pulses": 12
+  },
+  {
+    "id": "mv_rectifier_12_13k8",
+    "w": 6,
+    "h": 3,
+    "d": 2,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 6,
+    "output": 2,
+    "volts": 13800,
+    "pulses": 12
+  },
+  {
+    "id": "mv_rectifier_12_34k5",
+    "w": 6,
+    "h": 4,
+    "d": 3,
+    "mode": "RECTIFY",
+    "phases": 3,
+    "input": 6,
+    "output": 2,
+    "volts": 34500,
+    "pulses": 12
   }
 ]

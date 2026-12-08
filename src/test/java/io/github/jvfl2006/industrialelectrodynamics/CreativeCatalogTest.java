@@ -40,6 +40,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("mv_rectifier_3k3","mv_inverter_3k3","mv_frequency_3k3","mv_rectifier_6k6","mv_inverter_6k6","mv_frequency_6k6","mv_rectifier_13k8","mv_inverter_13k8","mv_frequency_13k8","mv_rectifier_34k5","mv_inverter_34k5","mv_frequency_34k5","frequency_converter_single","frequency_converter_three"));
         ids.addAll(List.of("mechanical_governor","sync_check_breaker_mv"));
         ids.addAll(List.of("hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module"));
+        ids.addAll(List.of("mv_rectifier_12_3k3","mv_rectifier_12_6k6","mv_rectifier_12_13k8","mv_rectifier_12_34k5"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(5,CreativeCatalog.Section.values().length);
     }

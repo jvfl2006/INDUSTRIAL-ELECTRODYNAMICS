@@ -18,6 +18,10 @@ enum ConverterKind {
     MV_RECTIFIER_34K5("mv_rectifier_34k5",Mode.RECTIFY,3,34500,60000,30000000,1000),
     MV_INVERTER_34K5("mv_inverter_34k5",Mode.INVERT,3,34500,60000,30000000,1000),
     MV_FREQUENCY_34K5("mv_frequency_34k5",Mode.FREQUENCY,3,34500,60000,30000000,1000),
+    MV_RECTIFIER_12_3K3("mv_rectifier_12_3k3",Mode.RECTIFY,3,3300,6000,500000,120),
+    MV_RECTIFIER_12_6K6("mv_rectifier_12_6k6",Mode.RECTIFY,3,6600,12000,2000000,250),
+    MV_RECTIFIER_12_13K8("mv_rectifier_12_13k8",Mode.RECTIFY,3,13800,25000,10000000,650),
+    MV_RECTIFIER_12_34K5("mv_rectifier_12_34k5",Mode.RECTIFY,3,34500,60000,30000000,1000),
     FREQUENCY_SINGLE_BT("frequency_converter_single",Mode.FREQUENCY,1,1000,1600,50000,100),
     FREQUENCY_THREE_BT("frequency_converter_three",Mode.FREQUENCY,3,1000,1800,200000,160);
     enum Mode { LEGACY, RECTIFY, INVERT, FREQUENCY }
@@ -29,7 +33,9 @@ enum ConverterKind {
         inverter=mode!=Mode.RECTIFY;ac=inverter?phases+1:phases==1?2:3;width=1;
     }
     boolean advanced(){return mode!=Mode.LEGACY;}
-    int inputCount(){return mode==Mode.INVERT?2:phases==1?2:3;}
+    boolean twelvePulse(){return name().startsWith("MV_RECTIFIER_12_");}
+    double secondaryRating(){return twelvePulse()?acRating/2:acRating;}
+    int inputCount(){return twelvePulse()?6:mode==Mode.INVERT?2:phases==1?2:3;}
     int outputCount(){return mode==Mode.RECTIFY?2:phases+1;}
     int terminals(){return advanced()?inputCount()+outputCount():ac+2;}
     int cells(){return width*2;}

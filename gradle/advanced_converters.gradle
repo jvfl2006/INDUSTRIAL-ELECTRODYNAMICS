@@ -36,9 +36,10 @@ tasks.register('generateAdvancedConverters'){
                         for(boolean input in [true,false]){
                             int count=input?k.input:k.output,yy=input?11:4
                             for(int j=0;j<count;j++){
-                                int xx=count==4?2+4*j:count==3?3+5*j:5+6*j
-                                add([xx-1.5,yy-2,1.1],[xx+1.5,yy+2,2],'ceramic')
-                                add([xx-.9,yy-1.2,0],[xx+.9,yy+1.2,1.1],['red','amber','blue','silver'][j])
+                                double xx=count==6?1.5+2.6*j:count==4?2+4*j:count==3?3+5*j:5+6*j
+                                double half=count==6?1.15:1.5
+                                add([xx-half,yy-2,1.1],[xx+half,yy+2,2],'ceramic')
+                                add([xx-.9,yy-1.2,0],[xx+.9,yy+1.2,1.1],['red','amber','blue','silver'][count==6?j%3:j])
                                 add([xx-.4,yy-.45,0],[xx+.4,yy+.45,.35],'brass')
                             }
                         }
@@ -55,6 +56,7 @@ tasks.register('generateAdvancedConverters'){
                             for(int q=0;q<4;q++){double yy=4.5+q*1.9;add([xx-.35,yy,.2],[xx+2.35,yy+.7,.5],'silver')}
                         }
                         add([2.4,3.2,.35],[13.6,3.8,1],'copper');add([2.4,12.8,.35],[13.6,13.4,1],'copper')
+                        if(k.pulses==12){add([1.5,9,.15],[2.2,12,.5],x<k.w/2?'blue':'bronze');add([13.4,9,.15],[14.1,12,.5],x<k.w/2?'blue':'bronze')}
                     }else if(mode=='FREQUENCY'&&x==Math.floor(k.w/2)){
                         // DC link capacitor drawers and laminated rails.
                         add([2,3,1],[14,13.8,2],'black')

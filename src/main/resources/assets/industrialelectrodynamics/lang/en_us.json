@@ -547,5 +547,9 @@
   "block.industrialelectrodynamics.hvdc_station_69kv": "69 kV HVDC Station Controller",
   "block.industrialelectrodynamics.hvdc_station_138kv": "138 kV HVDC Station Controller",
   "block.industrialelectrodynamics.hvdc_station_230kv": "230 kV HVDC Station Controller",
-  "block.industrialelectrodynamics.hvdc_station_500kv": "500 kV HVDC Station Controller"
+  "block.industrialelectrodynamics.hvdc_station_500kv": "500 kV HVDC Station Controller",
+  "block.industrialelectrodynamics.mv_rectifier_12_3k3": "12-Pulse MV Rectifier 3.3 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_6k6": "12-Pulse MV Rectifier 6.6 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_13k8": "12-Pulse MV Rectifier 13.8 kV",
+  "block.industrialelectrodynamics.mv_rectifier_12_34k5": "12-Pulse MV Rectifier 34.5 kV"
 }

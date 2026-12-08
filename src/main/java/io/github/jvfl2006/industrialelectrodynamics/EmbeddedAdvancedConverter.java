@@ -16,7 +16,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     private String fault="",status="OFF";
     private double volts,hz=60,angle,stored,loss,inputJ,outputJ,unresolved,temperature=25,lastBus,busEnvelope,lastOutputW;
     private double inV,inA,outV,outA,inputW,outputW,inputHz=Double.NaN,outputHz=Double.NaN,load;
-    private boolean measured;
+    private boolean measured;private final ThreePhaseSync.Tracker firstTracker=new ThreePhaseSync.Tracker(),secondTracker=new ThreePhaseSync.Tracker();private boolean phaseShiftMeasured;private double phaseShift,secondHz,secondV;
     private IElectricNode[] input,output;
     private List<EmbeddedPowerDiodeWire> diodes=List.of();
     private EmbeddedInverterPortWire[] ports;
@@ -56,7 +56,13 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             // Aggregate series semiconductor stacks. Ratings are gameplay
             // equivalent values rather than actual device switching ratings.
             var diode=new PowerDiode(Math.max(.8,kind.dcRating/1800),resistance(),1e-8);
-            diodes=EmbeddedRectifierCircuit.bridge(diode,busP,busN,input);for(var d:diodes)b.addWire(d);
+            if(kind.twelvePulse()){
+                var midpoint=b.addInternalNode();var both=new ArrayList<EmbeddedPowerDiodeWire>();
+                both.addAll(EmbeddedRectifierCircuit.bridge(diode,busP,midpoint,input[0],input[1],input[2]));
+                both.addAll(EmbeddedRectifierCircuit.bridge(diode,midpoint,busN,input[3],input[4],input[5]));
+                diodes=List.copyOf(both);
+            }else diodes=EmbeddedRectifierCircuit.bridge(diode,busP,busN,input);
+            for(var d:diodes)b.addWire(d);
         }else{busP=input[0];busN=input[1];}
         if(kind.mode==ConverterKind.Mode.RECTIFY){
             dcRegulator=new EmbeddedInverterPortWire(output[0],output[1]);b.addWire(dcRegulator);
@@ -71,7 +77,8 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     private double inputLineV(){return input[0].getVoltage()-input[1].getVoltage();}
     private double outputLineV(){return output[0].getVoltage()-output[1].getVoltage();}
     private double rectifierLoss(double dt){double sum=0;for(var d:diodes)sum+=Math.max(0,d.internalPower())*dt;return sum;}
-    private double peakLine(IElectricNode[] nodes,int count){double m=0;for(int j=0;j<count;j++)for(int k=j+1;k<count;k++)m=Math.max(m,Math.abs(nodes[j].getVoltage()-nodes[k].getVoltage()));return m;}
+    private double peakLine(IElectricNode[] nodes,int first,int count){double m=0;for(int j=first;j<first+count;j++)for(int k=j+1;k<first+count;k++)m=Math.max(m,Math.abs(nodes[j].getVoltage()-nodes[k].getVoltage()));return m;}
+    private ThreePhaseSync.Vector vector(int start){return ThreePhaseSync.vector(input[start].getVoltage(),input[start+1].getVoltage(),input[start+2].getVoltage());}
     private void heat(double joules,double dt){
         loss+=joules;double thermal=Math.max(8000,kind.watts*.06),cooling=thermal/180;
         temperature=25+(temperature-25)*Math.exp(-dt/180)+joules/thermal;
@@ -110,7 +117,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             if(!Double.isFinite(dt)||dt<=0)return;
             if(!isConverged()){
                 if(!passive){double next=ConverterEnergy.afterUnresolvedExport(budget,reserved,EFF);unresolved+=budget-next;stored=next;}
-                measured=false;live=false;inMeter.reset();outMeter.reset();windowSeconds=windowInJ=windowOutJ=0;status="SOLVER RECOVERY";return;
+                measured=false;live=false;phaseShiftMeasured=false;firstTracker.reset();secondTracker.reset();inMeter.reset();outMeter.reset();windowSeconds=windowInJ=windowOutJ=0;status="SOLVER RECOVERY";return;
             }
             double bus=busP.getVoltage()-busN.getVoltage(),i=getNode1()==positive?current():-current();
             double vi=inputLineV(),vo=outputLineV();
@@ -140,9 +147,17 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 // Actual AC terminal current: sum all connected bridge wires
                 // with the terminal's passive sign convention.
                 inputCurrent=0;double actual=0;for(var node:input){double phaseI=0;for(var d:diodes){if(d.getNode1()==node)phaseI+=d.current();else if(d.getNode2()==node)phaseI-=d.current();}
-                    actual+=(node.getVoltage()-input[0].getVoltage())*phaseI*dt;if(node==input[0])inputCurrent=phaseI;}
+                    // Each secondary is electrically floating; do not subtract a reference on the other bridge.
+                    int index=java.util.Arrays.asList(input).indexOf(node),reference=kind.twelvePulse()?index/3*3:0;
+                    actual+=(node.getVoltage()-input[reference].getVoltage())*phaseI*dt;if(index==0)inputCurrent=phaseI;
+                    if(Math.abs(phaseI)>kind.amps*Math.sqrt(2)*1.5)trip("AC INPUT OVERCURRENT");}
                 consumed=actual;
-                if(peakLine(input,input.length)>kind.acRating*Math.sqrt(2)*1.1)trip("AC INPUT OVERVOLTAGE");
+                if(peakLine(input,0,kind.twelvePulse()?3:input.length)>kind.secondaryRating()*Math.sqrt(2)*1.1)trip("AC INPUT OVERVOLTAGE");
+                if(kind.twelvePulse()){
+                    if(peakLine(input,3,3)>kind.secondaryRating()*Math.sqrt(2)*1.1)trip("SECONDARY 2 OVERVOLTAGE");
+                    var s1=firstTracker.sample(vector(0),dt);var s2=secondTracker.sample(vector(3),dt);
+                    phaseShiftMeasured=s1.valid()&&s2.valid();if(phaseShiftMeasured){phaseShift=Math.toDegrees(ThreePhaseSync.delta(s2.angle(),s1.angle()));secondHz=Math.abs(s2.hz());secondV=s2.volts();}
+                }
             }
             if(Math.abs(bus)>kind.dcRating*1.05)trip("DC OVERVOLTAGE");
             if(Math.abs(i)>kind.amps*Math.sqrt(2)*1.5)trip("OVERCURRENT");
@@ -161,7 +176,8 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
         saved.put("IEDConverter",t);return saved.copy();
     }
     @Override CompoundTag apiPanel(){
-        var t=new CompoundTag();t.putString("kind","advanced_converter");t.putString("device",kind.id);t.putString("mode",kind.mode.name());t.putString("status",status);t.putString("faultCode",fault);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("regulated",regulated);t.putDouble("dcTarget",dcTarget);t.putBoolean("live",live);t.putBoolean("measured",measured);t.putInt("phases",kind.phases);
+        var t=new CompoundTag();t.putString("kind","advanced_converter");t.putString("device",kind.id);t.putString("mode",kind.mode.name());t.putString("status",status);t.putString("faultCode",fault);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("regulated",regulated);t.putDouble("dcTarget",dcTarget);t.putBoolean("live",live);t.putBoolean("measured",measured);t.putInt("phases",kind.phases);t.putInt("pulses",kind.twelvePulse()?12:kind.mode==ConverterKind.Mode.RECTIFY?6:0);t.putDouble("secondaryRating",kind.secondaryRating());
+        if(phaseShiftMeasured){t.putDouble("phaseShift",phaseShift);t.putDouble("secondHz",secondHz);t.putDouble("secondV",secondV);}
         t.putDouble("acRating",kind.acRating);t.putDouble("dcRating",kind.dcRating);t.putDouble("watts",kind.watts);t.putDouble("amps",kind.amps);t.putDouble("hz",hz);t.putDouble("volts",volts);t.putDouble("storedJ",stored);t.putDouble("capacityJ",capacity());t.putDouble("temperature",temperature);t.putDouble("lossJ",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolvedJ",unresolved);t.putDouble("bus",lastBus);
         if(measured){t.putDouble("inV",inV);t.putDouble("inA",inA);t.putDouble("outV",outV);t.putDouble("outA",outA);t.putDouble("inputW",inputW);t.putDouble("outputW",outputW);if(Double.isFinite(inputHz))t.putDouble("inputHz",inputHz);if(Double.isFinite(outputHz))t.putDouble("outputHz",outputHz);}
         return t;
