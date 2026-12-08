@@ -62,9 +62,11 @@ final class PersistentGridFootprint {
     }
     long master(){return cells.get(0).pos();}
     PersistentGridFootprint masterOnly(){return new PersistentGridFootprint(List.of(cells.get(0)));}
-    boolean overlaps(PersistentGridFootprint other){return cells.stream().anyMatch(c->other.contains(c.pos()));}
-    boolean contains(long pos){return byPosition.containsKey(pos);}
-    boolean matchesCell(long pos,BlockState state){var cell=byPosition.get(pos);return cell!=null&&cell.matches(state);}
+    // Boundary predicates are verification observations, not owned blocks.
+    // An adjacent independent device may occupy a nonmagnetic observation cell.
+    boolean overlaps(PersistentGridFootprint other){return cells.stream().anyMatch(c->!c.boundary()&&other.contains(c.pos()));}
+    boolean contains(long pos){var cell=byPosition.get(pos);return cell!=null&&!cell.boundary();}
+    boolean matchesCell(long pos,BlockState state){var cell=byPosition.get(pos);return cell!=null&&!cell.boundary()&&cell.matches(state);}
     static PersistentGridFootprint of(IedDeviceBlockEntity e){
         var dynamic=e.nativeDynamicFootprint();if(dynamic!=null)return dynamic;
         var s=e.getBlockState();var p=e.getBlockPos();

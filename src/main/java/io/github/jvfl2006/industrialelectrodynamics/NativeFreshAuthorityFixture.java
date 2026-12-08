@@ -190,6 +190,8 @@ public final class NativeFreshAuthorityFixture {
                 require(level.setBlock(trim,decor.defaultBlockState(),3),"monumental cladding placement");
                 var footprint=PersistentGridFootprint.read(grid.deviceState(id));
                 require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE,"decorative neighbor broke magnetic footprint");
+                require(!footprint.contains(trim.asLong()),"supervisor claimed an observation cell");
+                require(!footprint.matchesCell(trim.asLong(),level.getBlockState(trim)),"observation cell accepted as owned section");
                 require(level.removeBlock(trim,false),"monumental cladding removal");
                 require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE,"decorative removal broke magnetic footprint");
                 require(NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos)).getBoolean("monumentalConsole"),"console variant missing");
