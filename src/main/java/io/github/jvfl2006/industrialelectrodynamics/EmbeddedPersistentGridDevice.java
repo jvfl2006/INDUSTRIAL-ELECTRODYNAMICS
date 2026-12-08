@@ -153,7 +153,7 @@ abstract class EmbeddedPersistentGridDevice {
                 b.addWire(new Port());
             }
             CompoundTag apiPanel(){return meter.panel();}
-            CompoundTag snapshot(){return saved.copy();}
+            CompoundTag snapshot(){return meter.checkpoint(saved);}
         };
         throw new IllegalArgumentException("unsupported detached device "+type);
     }

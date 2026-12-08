@@ -19,7 +19,7 @@ public final class LabScreen extends Screen {
     private CompoundTag data;
     private final String kind;
     private final Map<String,EditBox> fields=new LinkedHashMap<>();
-    private boolean ac,enabled;
+    private boolean ac,enabled,eventsTab;
     private int x,y,ticks;
     private String error="";
     private Button mode,power;
@@ -37,7 +37,8 @@ public final class LabScreen extends Screen {
     private boolean source(){return "source".equals(kind);}
     private boolean resistor(){return data.getBoolean("resistor");}
     private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
-    private boolean scope(){return "oscilloscope".equals(kind)||"experimental_voltage_recorder".equals(kind);}
+    private boolean recorder(){return "experimental_voltage_recorder".equals(kind);}
+    private boolean scope(){return "oscilloscope".equals(kind)||recorder();}
     private boolean ammeter(){return "ammeter".equals(kind);}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;fields.clear();
@@ -57,6 +58,10 @@ public final class LabScreen extends Screen {
             field("value",12,65,137);field("resistance",160,65,137);
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+97,140,20).build()).active=data.getBoolean("editable");
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+97,137,20).build());
+        }
+        if(recorder()){
+            addRenderableWidget(Button.builder(tr("waveform_tab"),b->{eventsTab=false;init();}).bounds(x+12,y+H-24,96,18).build()).active=eventsTab;
+            addRenderableWidget(Button.builder(tr("events_tab"),b->{eventsTab=true;init();}).bounds(x+113,y+H-24,96,18).build()).active=!eventsTab;
         }
         addRenderableWidget(Button.builder(tr("close"),b->onClose()).bounds(x+232,y+H-24,65,18).build());
     }
@@ -141,8 +146,10 @@ public final class LabScreen extends Screen {
             row(g,146,"P  "+num("watts","W"),"S  "+num("va","VA"));
             row(g,160,"PF  "+num("pf",""),String.format(Locale.ROOT,"E = %.4f J",data.getDouble("energy")));
             row(g,174,String.format(Locale.ROOT,"%s %.4f", "industrial_capacitor".equals(kind)?"Vc (V)":"IL (A)",data.getDouble("stored")),"");
+        }else if(recorder()&&eventsTab){
+            drawEvents(g);
         }else if(scope()){
-            if("experimental_voltage_recorder".equals(kind))g.drawString(font,Component.translatable("ied.ui.experimental_range"),x+12,y+30,MUTED,false);
+            if(recorder())g.drawString(font,Component.translatable("ied.ui.experimental_range"),x+12,y+30,MUTED,false);
             else label(g,"parallel",12,30);
             drawTrace(g);
             row(g,159,"V RMS  "+num("vrms","V"),"V DC  "+num("vdc","V"));
@@ -161,6 +168,21 @@ public final class LabScreen extends Screen {
     }
     private static String fmt(double v){return String.format(Locale.ROOT,"%.2f",v);}
     private String frequency(){double f=data.getDouble("frequency");return data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
+    private void drawEvents(GuiGraphics g){
+        g.fill(x+10,y+30,x+300,y+190,0xff102027);
+        g.drawString(font,tr("event_log_note"),x+15,y+36,MUTED,false);
+        g.drawString(font,tr("event_count").getString()+": "+data.getLong("eventCount"),x+15,y+50,TEXT,false);
+        var events=data.getList("events",10);
+        if(events.isEmpty())g.drawString(font,tr("events_empty"),x+15,y+78,MUTED,false);
+        for(int j=0;j<Math.min(7,events.size());j++){
+            var event=events.getCompound(events.size()-1-j);String state=event.getString("state");
+            int yy=y+65+j*17;
+            g.fill(x+14,yy-2,x+296,yy+12,j%2==0?0xff1c3035:0xff17292d);
+            g.drawString(font,"#"+event.getLong("sequence"),x+19,yy,TEXT,false);
+            String key=switch(state){case "ON"->"event_valid";case "OVERRANGE"->"event_overrange";default->"event_gap";};
+            g.drawString(font,tr(key),x+104,yy,state.equals("ON")?ACCENT:0xffe4c77d,false);
+        }
+    }
     private void drawTrace(GuiGraphics g){
         int l=x+12,t=y+45,w=286,h=104;
         g.fill(l,t,l+w,t+h,0xff071b18);

@@ -1103,5 +1103,13 @@
   "block.industrialelectrodynamics.uhv_service_deck": "Passarela de Serviço Monumental",
   "ied.part.uhv_service_deck": "Plataforma decorativa transitável com piso gradeado e bordas estruturais. Sem conexão elétrica ou bônus de simulação.",
   "ied.catalog.uhv_service_deck.description": "Plataforma decorativa transitável com piso gradeado e bordas estruturais. Sem conexão elétrica ou bônus de simulação.",
-  "ied.part.decorative": "MÓDULO ARQUITETÔNICO / DECORATIVO"
+  "ied.part.decorative": "MÓDULO ARQUITETÔNICO / DECORATIVO",
+  "ied.ui.waveform_tab": "Forma de onda",
+  "ied.ui.events_tab": "Eventos",
+  "ied.ui.event_log_note": "Registrador virtual | mais recentes",
+  "ied.ui.event_count": "Transições registradas",
+  "ied.ui.events_empty": "Nenhuma transição registrada",
+  "ied.ui.event_valid": "Medição válida",
+  "ied.ui.event_overrange": "Fora de escala",
+  "ied.ui.event_gap": "Medição interrompida"
 }

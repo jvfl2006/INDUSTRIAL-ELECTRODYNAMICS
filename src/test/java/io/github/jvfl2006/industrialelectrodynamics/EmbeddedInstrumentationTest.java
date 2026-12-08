@@ -72,6 +72,22 @@ class EmbeddedInstrumentationTest {
         assertEquals("ON",meter.panel().getString("state"));
         assertEquals(24,meter.panel().getDouble("vrms"),.0001);
     }
+    @Test void recorderEventsAreBoundedAndPersistentWithoutRestoringLiveReadings(){
+        var meter=new FixedMeterModel(LabKind.EXPERIMENTAL_RECORDER,new CompoundTag());
+        for(int j=0;j<20;j++){
+            for(int i=0;i<1000;i++)meter.sample(24,0,.001,true);
+            meter.sample(0,0,.001,false);
+        }
+        var panel=meter.panel();assertEquals(40,panel.getLong("eventCount"));assertEquals(16,panel.getList("events",10).size());
+        var root=meter.checkpoint(new CompoundTag());
+        var restored=new FixedMeterModel(LabKind.EXPERIMENTAL_RECORDER,root);
+        assertEquals(40,restored.panel().getLong("eventCount"));
+        assertEquals(panel.getList("events",10),restored.panel().getList("events",10));
+        assertFalse(restored.panel().contains("vrms"));
+        assertEquals("PENDING",restored.panel().getString("state"));
+        for(int i=0;i<1000;i++)restored.sample(24,0,.001,true);
+        assertEquals(41,restored.panel().getLong("eventCount"));
+    }
     @Test void fixedMeterSettingsAndReadingsAreNotConfusedWithCheckpoint(){
         for(var kind:List.of(LabKind.MULTIMETER,LabKind.EXPERIMENTAL_RECORDER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
             try(var g=new EmbeddedPermanentGrid()){

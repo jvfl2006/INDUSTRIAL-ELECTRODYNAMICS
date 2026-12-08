@@ -1166,5 +1166,13 @@
   "block.industrialelectrodynamics.uhv_service_deck": "Monumental Service Deck",
   "ied.part.uhv_service_deck": "Walkable decorative platform with structural grating and edge rails. No electrical connection or simulation bonus.",
   "ied.catalog.uhv_service_deck.description": "Walkable decorative platform with structural grating and edge rails. No electrical connection or simulation bonus.",
-  "ied.part.decorative": "ARCHITECTURAL MODULE / DECORATIVE"
+  "ied.part.decorative": "ARCHITECTURAL MODULE / DECORATIVE",
+  "ied.ui.waveform_tab": "Waveform",
+  "ied.ui.events_tab": "Events",
+  "ied.ui.event_log_note": "Virtual recorder | newest first",
+  "ied.ui.event_count": "Recorded transitions",
+  "ied.ui.events_empty": "No transitions recorded",
+  "ied.ui.event_valid": "Valid measurement",
+  "ied.ui.event_overrange": "Out of range",
+  "ied.ui.event_gap": "Measurement interrupted"
 }
