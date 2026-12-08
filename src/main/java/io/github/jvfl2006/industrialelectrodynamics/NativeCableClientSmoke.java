@@ -24,7 +24,7 @@ import com.mojang.logging.LogUtils;
 public final class NativeCableClientSmoke {
     private static final boolean ENABLED=NativePreviewPolicy.clientSmokeEnabled();
     private static final Map<UUID,Integer> DRAWN=new HashMap<>();
-    private static int phase,ticks,settle,supervisorTab,detailTarget,detailTab;
+    private static int phase,ticks,settle,supervisorTab,detailTarget,detailTab,industrialTarget;
     private static UUID routed;
     private static final String IMAGE="ied-cable-client-smoke.png";
     public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
@@ -239,6 +239,37 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-three-phase-observer.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_PHASE_OBSERVER_CLIENT_PASS: real model and read-only three-row panel");
+                mc.setScreen(null);industrialTarget=0;settle=0;phase=20;return;
+            }
+            if(phase==20){
+                String family=industrialTarget==0?"INDUSTRIAL":"HEAVY_INDUSTRIAL";
+                if(mc.screen instanceof SupervisorScreen screen){
+                    require(screen.graphicalFixtureIndustrial(family),"industrial diagnostic payload");
+                    screen.graphicalFixtureTab(2);settle=0;phase=21;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var wanted=industrialTarget==0?LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get():LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get();
+                var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    var state=mc.level.getBlockState(p);if(!state.is(wanted))continue;
+                    require(mc.getBlockRenderer().getBlockModel(state)!=mc.getModelManager().getMissingModel(),"industrial console missing baked model");
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.SOUTH,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==21){
+                require(mc.screen instanceof SupervisorScreen,"industrial console screen lost");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,"ied-industrial-supervisor-"+industrialTarget+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED industrial screenshot: "+msg.getString()));
+                phase=22;return;
+            }
+            if(phase==22){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-industrial-supervisor-"+industrialTarget+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                mc.setScreen(null);
+                if(++industrialTarget<2){settle=0;phase=20;return;}
+                LogUtils.getLogger().info("IED_INDUSTRIAL_FAMILIES_CLIENT_PASS: both distinct baked models and real diagnostic screens");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

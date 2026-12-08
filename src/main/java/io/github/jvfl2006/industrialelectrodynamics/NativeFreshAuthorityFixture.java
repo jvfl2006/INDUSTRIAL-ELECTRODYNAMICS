@@ -249,6 +249,7 @@ public final class NativeFreshAuthorityFixture {
                 require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE&&!footprint.contains(trim.asLong()),"unmounted pack claimed or invalidated structure");
                 require(level.removeBlock(trim,false),"unmounted pack removal");
                 var competing=pos.west();require(level.setBlock(competing,LabRegistry.SUPERVISOR.get().defaultBlockState(),3),"competing supervisor placement");
+                LabRegistry.SUPERVISOR.get().setPlacedBy(level,competing,level.getBlockState(competing),null,new ItemStack(LabRegistry.SUPERVISOR.get()));
                 var competingId=grid.deviceAt(competing.asLong()).orElseThrow();
                 require(NativeSupervisorStructure.scan(level,grid,competingId,competing).isEmpty(),"competing supervisor accepted owned loop");
                 require(level.removeBlock(competing,false),"competing supervisor cleanup");
@@ -498,8 +499,15 @@ public final class NativeFreshAuthorityFixture {
                 require(panel.getString("assemblyFamily").equals(heavy?"HEAVY_INDUSTRIAL":"INDUSTRIAL"),"industrial family panel");
                 require(panel.getInt("segments")== (heavy?20:12)&&panel.getList("coils",10).size()==(heavy?3:2),"industrial game layout");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"industrial footprint");
+                var footprint=PersistentGridFootprint.read(grid.deviceState(id));
                 require(level.removeBlock(pos.offset(2,-2,0),false),"industrial pack removal");
-                require(!grid.livePanel(id).getBoolean("formed"),"industrial assembly survived missing required pack");
+                require(footprint.verify(level)==PersistentGridFootprint.Status.BROKEN,"missing pack not detected by footprint");
+                startTick=owner.totalTicks();phase++;return;
+            }
+            if(phase==173||phase==177){
+                if(owner.totalTicks()<=startTick)return;
+                boolean heavy=phase==177;var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(!grid.livePanel(id).getBoolean("formed"),"industrial assembly survived validation tick after missing required pack");
                 require(level.removeBlock(pos,false),"industrial console cleanup");
                 if(heavy)level.removeBlock(pos.offset(2,-1,1),false);
                 int top=heavy?7:3;for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++)if(x!=2||y==-1||y==top)level.removeBlock(pos.offset(x,y,0),false);

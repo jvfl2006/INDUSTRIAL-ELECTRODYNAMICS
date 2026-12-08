@@ -54,8 +54,12 @@ final class SupervisorScreen extends Screen {
     boolean graphicalFixtureExperimental(){
         return graphicalFixtureReady()&&data.getBoolean("experimentalConsole");
     }
+    boolean graphicalFixtureIndustrial(String family){
+        return NativePreviewPolicy.clientSmokeEnabled()&&data.getString("assemblyFamily").equals(family)&&!data.getBoolean("formed")
+            &&data.getString("diagnosisKey").equals(family.equals("INDUSTRIAL")?"industrial_requirements":"heavy_industrial_requirements");
+    }
     void graphicalFixtureTab(int index){
-        if(!graphicalFixtureReady()||index<0||index>=TAB_COLORS.length)throw new IllegalStateException("invalid graphical fixture tab");
+        if(!(graphicalFixtureReady()||graphicalFixtureIndustrial("INDUSTRIAL")||graphicalFixtureIndustrial("HEAVY_INDUSTRIAL"))||index<0||index>=TAB_COLORS.length)throw new IllegalStateException("invalid graphical fixture tab");
         saveDraft();tab=index;init();
     }
     @Override public boolean isPauseScreen(){return false;}

@@ -77,6 +77,10 @@ public final class NativeCableRenderFixture {
                 require(level.setBlock(phasePos,LabRegistry.PHASE.get(PhaseKind.SOURCE).get().defaultBlockState(),3),"graphical phase device");
                 var observer=LabRegistry.PARTS.get("three_phase_observation_panel").get();
                 require(level.setBlock(observerPos,observer.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.NORTH),3),"graphical phase observer");
+                // Additional new consoles in reach of the fixed fixture camera.
+                // They deliberately remain unformed to exercise diagnostic UI.
+                require(level.setBlock(a.offset(1,0,6),LabRegistry.HV_INDUSTRIAL_SUPERVISOR.get().defaultBlockState(),3),"industrial HV model scene");
+                require(level.setBlock(a.offset(2,0,6),LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get().defaultBlockState(),3),"industrial EHV model scene");
                 phase=1;return;
             }
             if(phase==1){
@@ -107,6 +111,10 @@ public final class NativeCableRenderFixture {
                 if(qr.isEmpty()||!grid.livePanel(qr.get()).contains("qualityHistory",10))return;
                 if(GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty()
                     ||GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty())return;
+                for(var pos:java.util.List.of(a.offset(1,0,6),a.offset(2,0,6))){
+                    var family=grid.deviceAt(pos.asLong());if(family.isEmpty())return;
+                    require(!grid.livePanel(family.get()).getBoolean("formed"),"unformed industrial diagnostic scene unexpectedly formed");
+                }
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed; unpowered supervisor formed");
                 phase=3;return;
             }
