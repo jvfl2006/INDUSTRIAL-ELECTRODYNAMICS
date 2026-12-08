@@ -9,6 +9,8 @@ on:
       - 'src/main/java/**/NativeCableRenderFixture.java'
       - 'src/main/java/**/NativePreviewPolicy.java'
       - 'src/main/java/**/SupervisorScreen.java'
+      - 'gradle/large_equipment.gradle'
+      - 'gradle/large_equipment_geometry.json'
 jobs:
   actual-client:
     runs-on: ubuntu-latest
@@ -100,5 +102,6 @@ jobs:
             cable-client.log
             ied-cable-client-smoke.png
             ied-monumental-tab-*.png
+            ${{ runner.temp }}/ied-client/run/screenshots/*.png
             ${{ runner.temp }}/ied-client/run/crash-reports/*.txt
             ${{ runner.temp }}/ied-client/ied-client-smoke-at.cfg

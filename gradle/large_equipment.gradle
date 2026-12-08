@@ -13,8 +13,13 @@ tasks.register('generateLargeEquipment') {
         def data=new JsonSlurper().parse(file('gradle/large_equipment_geometry.json'))
         def save={String path,obj->def f=new File(root,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')}
         def directions=['north','east','south','west']
+        // Every occupied section selects exactly one model. Multipart had
+        // caused the client to bake a whole selector list for each blockstate,
+        // producing excessive allocations for large assemblies.
+        save("assets/${ns}/models/block/large_equipment/unused_section.json",
+            [parent:'minecraft:block/block',textures:[particle:ns+':block/atelier/steel'],elements:[]])
         data.each { k ->
-            def multipart=[]
+            def sectionVariants=[:]
             def finish=k.visual?project.substationFinishes(root,ns,k):null
             int cells=k.w*k.h*k.d
             // Preserve the established terminal positions. Open shells have an empty interior
@@ -71,11 +76,23 @@ tasks.register('generateLargeEquipment') {
                 def model='large_equipment/'+k.id+'/'+i+suffix
                 if(k.battery)assert elements.every{e->(0..2).every{j->e.from[j]>=0&&e.to[j]<=16&&e.to[j]>e.from[j]}}
                 save("assets/${ns}/models/block/${model}.json",[parent:'minecraft:block/block',textures:textures,elements:elements])
-                if(i>0)directions.eachWithIndex{f,r->def condition=[cell:"${i}",facing:f];if(k.battery){condition.sealed=sealed.toString();condition.reversed=reversed.toString()};multipart<<[when:condition,apply:[model:ns+':block/'+model,y:r*90]]}
+                if(i>0)directions.eachWithIndex{f,r->
+                    def key="cell=${i},facing=${f}"+(k.battery?",sealed=${sealed},reversed=${reversed}":"")
+                    sectionVariants[key]=[model:ns+':block/'+model,y:r*90]
+                }
             }
             }
-            if(k.battery)assert multipart.size()==(cells-1)*16
-            save("assets/${ns}/blockstates/${k.id}_large_section.json",[multipart:multipart])
+            assert sectionVariants.size()==(cells-1)*(k.battery?16:4)
+            // Preserve the original integer property domains and all world
+            // save IDs. Unused indices previously matched no multipart entry.
+            // A partial variant selector maps these to one shared empty model.
+            if(cells>1){
+                int maxCell=cells<=16?15:cells<=64?63:cells<=112?111:323
+                assert !k.battery||cells<=64
+                for(int i=cells;i<=maxCell;i++)
+                    sectionVariants["cell=${i}"]=[model:ns+':block/large_equipment/unused_section']
+                save("assets/${ns}/blockstates/${k.id}_large_section.json",[variants:sectionVariants])
+            }
             if(k.generatedMaster){
                 def states=[:]
                 directions.eachWithIndex{f,r->
