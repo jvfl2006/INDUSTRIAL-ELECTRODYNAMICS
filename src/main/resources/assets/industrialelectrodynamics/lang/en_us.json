@@ -1347,5 +1347,14 @@
   "ied.catalog.uhv_access_ladder.description": "Climbable metal access segment for monumental Minecraft structures. No electrical function.",
   "block.industrialelectrodynamics.uhv_guarded_catwalk": "Guarded industrial catwalk",
   "item.industrialelectrodynamics.uhv_guarded_catwalk": "Guarded industrial catwalk",
-  "ied.catalog.uhv_guarded_catwalk.description": "Walkable service segment with side rails; orient segments to form continuous access routes. No electrical function."
+  "ied.catalog.uhv_guarded_catwalk.description": "Walkable service segment with side rails; orient segments to form continuous access routes. No electrical function.",
+  "block.industrialelectrodynamics.station_event_logger": "Station event logger",
+  "item.industrialelectrodynamics.station_event_logger": "Station event logger",
+  "ied.catalog.station_event_logger.description": "Records the last 16 observed changes of an adjacent game alarm beacon. Use empty hand for latest; sneak-use for history. No electrical terminals.",
+  "ied.station_log.unloaded": "Neighbor chunk unavailable",
+  "ied.station_log.absent": "No adjacent alarm beacon",
+  "ied.station_log.empty": "No observations yet",
+  "ied.station_log.header": "Station events: %s/%s retained (world ticks)",
+  "ied.station_log.event": "Tick %s: %s",
+  "ied.station_log.latest": "Last observation: %s"
 }

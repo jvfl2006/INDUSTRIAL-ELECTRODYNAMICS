@@ -1284,5 +1284,14 @@
   "ied.catalog.uhv_access_ladder.description": "Segmento metálico escalável para estruturas monumentais do Minecraft. Sem função elétrica.",
   "block.industrialelectrodynamics.uhv_guarded_catwalk": "Passarela industrial com guarda-corpo",
   "item.industrialelectrodynamics.uhv_guarded_catwalk": "Passarela industrial com guarda-corpo",
-  "ied.catalog.uhv_guarded_catwalk.description": "Segmento transitável com guarda-corpos laterais; alinhe as peças para criar rotas de acesso. Sem função elétrica."
+  "ied.catalog.uhv_guarded_catwalk.description": "Segmento transitável com guarda-corpos laterais; alinhe as peças para criar rotas de acesso. Sem função elétrica.",
+  "block.industrialelectrodynamics.station_event_logger": "Registrador de eventos da estação",
+  "item.industrialelectrodynamics.station_event_logger": "Registrador de eventos da estação",
+  "ied.catalog.station_event_logger.description": "Registra as últimas 16 mudanças observadas no alarme adjacente do jogo. Use a mão vazia para o último estado; agache para o histórico. Sem terminais elétricos.",
+  "ied.station_log.unloaded": "Chunk vizinho indisponível",
+  "ied.station_log.absent": "Sem alarme adjacente",
+  "ied.station_log.empty": "Ainda não há observações",
+  "ied.station_log.header": "Eventos da estação: %s/%s retidos (ticks do mundo)",
+  "ied.station_log.event": "Tick %s: %s",
+  "ied.station_log.latest": "Última observação: %s"
 }

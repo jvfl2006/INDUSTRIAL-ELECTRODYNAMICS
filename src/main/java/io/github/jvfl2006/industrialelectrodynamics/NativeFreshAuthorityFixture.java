@@ -901,6 +901,25 @@ public final class NativeFreshAuthorityFixture {
                 require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder did not retain accepted measurement windows");
                 require(grid.status().devices()==3&&grid.status().cables()==4,"quality checkpoint topology mismatch");
                 LogUtils.getLogger().info("IED_NATIVE_QUALITY_PASS: placed recorder, native panel and measured history");
+                var logPos=a.offset(0,0,-2);var alarmPos=a.offset(0,0,-1);
+                var logger=(StationEventLoggerBlock)LabRegistry.PARTS.get("station_event_logger").get();
+                var beacon=LabRegistry.PARTS.get("station_alarm_beacon").get();
+                var loggerState=logger.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.SOUTH);
+                require(level.isEmptyBlock(logPos)&&level.isEmptyBlock(alarmPos),"event recorder fixture occupied");
+                require(level.setBlock(logPos,loggerState,3),"station event logger placement");
+                require(level.setBlock(alarmPos,beacon.defaultBlockState(),3),"event logger beacon placement");
+                var recorder=(StationEventLoggerEntity)level.getBlockEntity(logPos);
+                require(recorder!=null,"event logger block entity missing");
+                for(int i=0;i<20;i++){
+                    level.setBlock(alarmPos,beacon.defaultBlockState().setValue(StationAlarmBeacon.MODE,i%4),3);
+                    logger.sample(level,logPos,loggerState);logger.sample(level,logPos,loggerState);
+                }
+                require(recorder.events().size()==StationEventLoggerEntity.CAPACITY&&recorder.latest().state()==3,"event history bounds or deduplication");
+                require(level.removeBlock(alarmPos,false),"event logger beacon cleanup");
+                logger.sample(level,logPos,loggerState);
+                require(recorder.latest().state()==StationEventLoggerEntity.ABSENT&&recorder.events().size()==16,"event logger detached observation");
+                require(grid.deviceAt(logPos.asLong()).isEmpty()&&grid.status().devices()==3,"event logger entered electrical graph");
+                LogUtils.getLogger().info("IED_NATIVE_STATION_EVENT_PASS: observed beacon transitions, deduplication, bounded persistent history and detached state");
                 LogUtils.getLogger().info("IED_NATIVE_FRESH_PASS: native source registration, empty authority, direct placement, verified multiblock lifecycle, real native solve, connected destruction and replacement");
                 phase=9;level.getDataStorage().save();level.getServer().halt(false);
             }
@@ -921,6 +940,13 @@ public final class NativeFreshAuthorityFixture {
                 require(view instanceof NativeProgrammableSourceEntity,"fresh source restored using legacy class");
                 var state=grid.observeSource(spec.id()).snapshot().orElseThrow();
                 require(state.enabled()&&state.dcVolts()==24&&state.deliveredJoules()>0,"fresh restored source state lost");
+                var eventPos=pos.offset(0,0,-2);
+                var eventView=NativeLoadedWorld.entity(level,eventPos);
+                require(eventView instanceof StationEventLoggerEntity,"station event logger missing after restart");
+                var eventRecorder=(StationEventLoggerEntity)eventView;
+                require(eventRecorder.events().size()==16&&eventRecorder.latest().state()==StationEventLoggerEntity.ABSENT,"station event history lost after restart");
+                require(eventRecorder.events().get(14).state()==3,"station event history order changed");
+                LogUtils.getLogger().info("IED_NATIVE_STATION_EVENT_RESTART_PASS: bounded beacon event history retained in placed block entity");
             }else if(spec.type().equals("QUALITY_RECORDER")){
                 var panel=grid.livePanel(spec.id());
                 require(panel.getCompound("qualityHistory").getList("windows",10).size()>0,"quality recorder historical windows lost");

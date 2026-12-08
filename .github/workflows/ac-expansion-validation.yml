@@ -69,6 +69,7 @@ jobs:
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SERVICE_ACCESS_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_STATION_EVENT_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log
       - name: Restart the same native-only world and verify the durable graph
         env:
@@ -80,6 +81,7 @@ jobs:
           grep -F 'IED_NO_PG_RUNTIME_PASS:' ac-expansion-restart.log
           grep -F 'IED_NATIVE_FRESH_RESTART_PASS:' ac-expansion-restart.log
           grep -F 'IED_NATIVE_QUALITY_RESTART_PASS:' ac-expansion-restart.log
+          grep -F 'IED_NATIVE_STATION_EVENT_RESTART_PASS:' ac-expansion-restart.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-restart.log
       - uses: actions/upload-artifact@v4
         with:

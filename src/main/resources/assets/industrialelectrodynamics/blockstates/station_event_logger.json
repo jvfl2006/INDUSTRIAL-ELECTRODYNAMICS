@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/station_event_logger",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/station_event_logger",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/station_event_logger",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/station_event_logger",
+      "y": 270
+    }
+  }
+}

@@ -40,7 +40,7 @@ for id_ in fixed:
     else:
         for i in range(4):
             check_model(json.loads((a/f"models/block/synchronizer/{i}.json").read_text()),id_)
-uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk"}
+uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger"}
 for id_ in uhv_ids:
     assert catalog.count('"'+id_+'"')==1,id_
     for locale in ("en_us","pt_br"):
@@ -87,6 +87,8 @@ def check_expansion_resources(read, packaged=False):
         for id_ in uhv_ids:
             for key in (f"block.{ns}.{id_}", f"item.{ns}.{id_}", f"ied.catalog.{id_}.description"):
                 assert isinstance(strings.get(key), str) and strings[key].strip(), (locale, key)
+        for label in ("unloaded","absent","empty","header","event","latest"):
+            assert strings.get("ied.station_log."+label),(locale,label)
     print(f"Expansion orientation, model and language contracts: {len(checked_models)} models.")
 check_expansion_resources(lambda path: (a/path).read_bytes())
 # Compare authored access model boxes with the collision geometry and ensure
@@ -101,7 +103,7 @@ for access_id in ("uhv_access_ladder","uhv_guarded_catwalk"):
 climbable="data/minecraft/tags/blocks/climbable.json"
 tag=json.loads((root/"src/main/resources"/climbable).read_text())
 assert tag.get("replace") is False and tag["values"]==[ns+":uhv_access_ladder"]
-print("41 AC item definitions, 24 cabinet layouts and 16 experimental expansion asset contracts checked.")
+print("41 AC item definitions, 24 cabinet layouts and 17 experimental expansion asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())

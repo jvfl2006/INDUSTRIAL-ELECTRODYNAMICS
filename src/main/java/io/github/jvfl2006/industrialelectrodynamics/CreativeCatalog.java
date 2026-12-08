@@ -85,7 +85,7 @@ public final class CreativeCatalog {
             family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium")
         );
         case INFRASTRUCTURE -> List.of(
-            family("Station operation", "substation_operations_console", "station_alarm_beacon"),
+            family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
             family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar"),
             family("Three-phase line", "three_phase_line"),
             family("Bushings", "mv_bushing", "hv145_bushing", "hv_bushing", "ehv_bushing"),
