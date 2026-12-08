@@ -179,7 +179,7 @@ final class SupervisorScreen extends Screen {
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,type==0?0xff8a999d:0xffefbd80);
             if(type!=0&&size>=7){int bands=Math.max(2,Math.min(size-1,(type==1?np:ns)/35));for(int k=1;k<bands;k++){int yy=b+k*size/bands;g.fill(x+a,y+yy,x+a+size,y+yy+1,0xff543a2a);}}
         }
-        if(flux&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
+        if(flux&&!data.contains("magneticCycles")&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
             int i=(ticks/3)%path.size();var c=path.getCompound(i);int a=ox+(int)((coord(c,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(c,w))*scale);
             g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
         }
@@ -246,7 +246,11 @@ final class SupervisorScreen extends Screen {
                 yy=metric(g,"inductance",data.contains("inductance")?EngineeringDisplay.quantity(data.getDouble("inductance"),"H"):"—",yy);
                 yy=metric(g,"knee",data.contains("knee")?EngineeringDisplay.quantity(data.getDouble("knee"),"V·s"):"—",yy);
                 yy=metric(g,"lanes",data.contains("minimumLanes")?Integer.toString(data.getInt("minimumLanes")):"—",yy);
-                metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"—",yy);
+                yy=metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"—",yy);
+                if(data.contains("magneticCycles")){
+                    yy=metric(g,"magnetic_cycles",Integer.toString(data.getInt("magneticCycles")),yy);
+                    metric(g,"equivalent_core_area",EngineeringDisplay.quantity(data.getDouble("fluxAreaLanes"),""),yy);
+                }
             }else if(tab==5){
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);
                 yy=metric(g,"retained_heat",EngineeringDisplay.quantity(data.getDouble("retainedHeatJ"),"J"),yy);

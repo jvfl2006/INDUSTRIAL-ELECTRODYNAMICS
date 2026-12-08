@@ -429,6 +429,45 @@ validated new electrical envelope. All six lots remain partial.
   review, and successful latest full and isolated CI. Do not mark Lot B closed
   on the basis of the prior isolated success alone.
 
+## Continuation — shared-flux magnetic return paths (2026-12-08)
+
+- Isolated run [48138795386](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48138795386)
+  passed the powered 420-cell structure with two secondary loads and restart of
+  three retained families. Full run 48138795252 reached the same powered gate,
+  then failed because the Create motor, shaft and port all reported zero RPM.
+  Run 48138875208 initially failed on Maven HTTP 429 and reached the Forge smoke
+  gate on retry. Cable reattachment still needs a passing full world test.
+- The industrial, heavy industrial, monumental and experimental supervisors
+  can now reduce closed cores with parallel passive return paths to a shared
+  flux. `CoreReluctanceNetwork` calculates equivalent reluctance and winding
+  polarity from the actual connected blocks and rejects a winding that can be
+  bypassed by another return path. The oldest closed-loop layouts retain
+  their prior equations and save format. The new model applies a shared
+  saturation curve to the equivalent path. Separate flux and saturation per
+  branch remain open, as do full operating-range and per-family acceptance.
+- The full and isolated world fixtures require the colossal assembly to
+  invalidate and reform after adding a magnetic cross-member, deliver energy
+  to both loads in its new topology, and retain an experimental branched
+  assembly across restart. The Create fixture now checks the actual motor by
+  itself in the spawn chunk before connecting the shaft and IED adapter.
+- Local JDK 17 and JUnit passed 6/6 magnetic tests. Static resources, all 25
+  expansion models and the bilingual catalog of 276 items passed their
+  preflights. The new Forge smoke and restart results must be checked before
+  marking these world cases passed.
+
+### Manual check for the experimental branch geometry
+
+1. Build an experimental supervisor with two primary and two secondary
+   winding groups on a closed core. Place all winding groups below the height
+   of an empty cross-member position between the core legs.
+2. Record inductance, remove power, and add a cross-member above the four
+   groups to create a second return path. Verify the same controller reforms,
+   the magnetics tab shows two independent loops, and inductance increases.
+3. Connect separate secondary loads and verify both receive energy. Save and
+   reopen the world. Check that the structure, winding settings and terminal
+   mappings are retained. Disconnect power and remove the cross-member to
+   verify the original closed-loop geometry is recognized again.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |

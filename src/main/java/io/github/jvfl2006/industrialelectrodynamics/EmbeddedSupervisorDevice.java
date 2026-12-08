@@ -5,7 +5,7 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 /** Native 16-winding circuit, not a set of independently powered transformers.
- * Port order and dot signs follow the validated magnetic loop. World discovery
+ * Port order and dot signs follow the validated magnetic structure. World discovery
  * and physical coil aliases are deliberately separate from this model. */
 final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
  static final int MAX_COILS=16;
@@ -37,7 +37,10 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   for(int j=0;j<coils.size();j++){validateHistory(h,"v"+j);validateHistory(h,"i"+j);}
   if(!coils.isEmpty()&&(segments<8||segments>CoreMagnetics.MAX_SEGMENTS||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
   if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
-  core=coils.isEmpty()?null:CoreMagnetics.forCore(coils.get(0).turns(),segments,
+  if(coils.isEmpty())core=null;
+  else if(settings.contains("magneticCycles"))core=CoreMagnetics.forEquivalentPath(coils.get(0).turns(),
+      settings.getDouble("branchedReluctance"),settings.getDouble("fluxAreaLanes"));
+  else core=CoreMagnetics.forCore(coils.get(0).turns(),segments,
       settings.contains("effectiveSegments")?settings.getDouble("effectiveSegments"):segments,
       settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
  }
@@ -91,6 +94,11 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    n.putDouble("knee",core.knee());
    n.putInt("minimumLanes",settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
    if(settings.contains("reinforcementCount",99))n.putInt("reinforcementCount",settings.getInt("reinforcementCount"));
+   if(settings.contains("magneticCycles")){
+    n.putInt("magneticCycles",settings.getInt("magneticCycles"));
+    n.putDouble("branchedReluctance",settings.getDouble("branchedReluctance"));
+    n.putDouble("fluxAreaLanes",settings.getDouble("fluxAreaLanes"));
+   }
   }
   double linkage=magnetizing==null?settings.getCompound("history").getDouble("flux"):magnetizing.fluxLinkage();
   n.putDouble("flux",core==null?0:linkage/coils.get(0).turns());n.putDouble("energy",energy());n.putBoolean("saturated",core!=null&&Math.abs(linkage)>=core.knee());

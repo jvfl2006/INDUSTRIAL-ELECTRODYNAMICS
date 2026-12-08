@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics.compat;
 
 import com.simibubi.create.content.kinetics.base.IRotate;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +17,11 @@ public final class NativeCreateShaftFixture {
     private NativeCreateShaftFixture(){}
     private static Block block(String path){
         return BuiltInRegistries.BLOCK.get(new ResourceLocation("create",path));
+    }
+    public static String diagnostics(ServerLevel level,BlockPos pos){
+        if(!(level.getBlockEntity(pos) instanceof KineticBlockEntity motor))return "missing kinetic block entity at "+pos;
+        return "pos="+pos+" generated="+motor.getGeneratedSpeed()+" theoretical="+motor.getTheoreticalSpeed()
+            +" observed="+motor.getSpeed()+" overstressed="+motor.isOverStressed()+" network="+motor.network;
     }
     public static BlockState shaft(ServerLevel level,BlockPos pos){
         var block=block("shaft");

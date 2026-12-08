@@ -4,8 +4,7 @@ import java.util.HashSet;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
-/** Save contract for the bounded Minecraft construction diagram only.
- * These counts do not specify electrical ratings or new solver coefficients. */
+/** Save contract for the bounded construction diagram and its magnetic shape. */
 final class SupervisorVolumeMetadata {
     static final int MAX_CELLS=512;
     private record Offset(int x,int y,int z){}
@@ -16,6 +15,8 @@ final class SupervisorVolumeMetadata {
     }
     private static Offset offset(CompoundTag n){return new Offset(integer(n,"x"),integer(n,"y"),integer(n,"z"));}
     static void validate(CompoundTag n){
+        boolean branched=n.contains("magneticCycles")||n.contains("branchedReluctance")||n.contains("fluxAreaLanes");
+        if(branched)validateMagneticShape(n);
         // Legacy saves have only the original path/direct reinforcement fields.
         if(!n.contains("volumeCells")&&!n.contains("supportCells"))return;
         int total=integer(n,"volumeCells"),support=integer(n,"supportCells"),direct=integer(n,"reinforcementCount"),path=integer(n,"segments");
@@ -36,5 +37,14 @@ final class SupervisorVolumeMetadata {
             if(depth==1)directCount++;
         }
         if(directCount!=direct)throw new IllegalArgumentException("invalid game support depth counts");
+    }
+    private static void validateMagneticShape(CompoundTag n){
+        int cells=integer(n,"segments"),cycles=integer(n,"magneticCycles");
+        if(!n.getBoolean("formed")||!n.contains("volumeCells",Tag.TAG_INT)||cycles<2||cycles>2*cells+1
+            ||!n.contains("branchedReluctance",Tag.TAG_DOUBLE)||!n.contains("fluxAreaLanes",Tag.TAG_DOUBLE))
+            throw new IllegalArgumentException("invalid branched core metadata");
+        double length=n.getDouble("branchedReluctance"),area=n.getDouble("fluxAreaLanes");
+        if(!Double.isFinite(length)||length<.2||length>cells||!Double.isFinite(area)||area<1||area>5)
+            throw new IllegalArgumentException("invalid branched core geometry");
     }
 }

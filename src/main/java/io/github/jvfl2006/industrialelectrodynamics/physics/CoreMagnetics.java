@@ -21,7 +21,15 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
   if(turns<=0||segments<1||segments>MAX_SEGMENTS||minimumLanes<1||minimumLanes>5
      ||!Double.isFinite(effectiveSegments)||effectiveSegments<segments/5.0-1e-9
      ||effectiveSegments>segments/(double)minimumLanes+1e-9)throw new IllegalArgumentException("invalid core geometry");
-  double l=4*Math.PI*1e-7*1200*.004/(.12*effectiveSegments)*turns*turns;
-  return new CoreMagnetics(l,turns*.004*minimumLanes*1.45,l*.035);
+  return normalizedPath(turns,effectiveSegments,minimumLanes);
+ }
+ public static CoreMagnetics forEquivalentPath(int turns,double reluctanceLength,double fluxAreaLanes){
+  if(turns<=0||!Double.isFinite(reluctanceLength)||reluctanceLength<.2||reluctanceLength>MAX_SEGMENTS
+     ||!Double.isFinite(fluxAreaLanes)||fluxAreaLanes<1||fluxAreaLanes>5)throw new IllegalArgumentException("invalid equivalent core geometry");
+  return normalizedPath(turns,reluctanceLength,fluxAreaLanes);
+ }
+ private static CoreMagnetics normalizedPath(int turns,double reluctanceLength,double fluxAreaLanes){
+  double l=4*Math.PI*1e-7*1200*.004/(.12*reluctanceLength)*turns*turns;
+  return new CoreMagnetics(l,turns*.004*fluxAreaLanes*1.45,l*.035);
  }
 }

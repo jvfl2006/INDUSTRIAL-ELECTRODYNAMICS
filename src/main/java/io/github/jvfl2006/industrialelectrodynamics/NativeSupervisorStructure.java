@@ -6,9 +6,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
 import io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics;
-/** Bounded, non-loading scan of the same arbitrary planar or 3D closed loop
- * as the legacy supervisor. UUIDs, axis, terminal orientation and every
- * member section are captured before publishing a circuit. */
+import io.github.jvfl2006.industrialelectrodynamics.physics.CoreReluctanceNetwork;
+/** Bounded, non-loading discovery of closed cores. Every winding member
+ * and its terminal orientation are captured before publishing a circuit. */
 final class NativeSupervisorStructure {
  record Candidate(long root,int distance,CompoundTag layout,PersistentGridFootprint footprint){}
  record ScanResult(List<Candidate> choices,ListTag issues){}
@@ -58,15 +58,27 @@ final class NativeSupervisorStructure {
   while(!todo.isEmpty()){var p=todo.removeFirst();for(var q:scan.neighbors(p))if(cells.add(q)){seen.add(q);todo.add(q);}if(cells.size()>CoreMagnetics.MAX_SEGMENTS)return scan.reject(seed,"scan_limit");}
   if(cells.size()<8)return scan.reject(seed,"short_loop");
   var root=cells.stream().min(Comparator.comparingLong(BlockPos::asLong)).orElseThrow();
+  var masterBlock=scan.state(master);if(masterBlock==null)return null;
+  var family=WindingViewFactory.assemblyClass(masterBlock.getBlock());
+  boolean branched=false;
+  int degreeSum=0;
   for(var p:cells){
    var s=scan.state(p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return scan.reject(p,"incompatible_part");
    for(var dir:Direction.values())if(scan.state(p.relative(dir))==null)return scan.reject(p,"unloaded");
-   if(scan.neighbors(p).size()!=2)return scan.reject(p,"open_or_branch");
-   if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(!scan.magnetic(p.relative(axis))||!scan.magnetic(p.relative(axis.getOpposite())))return scan.reject(p,"winding_axis");}
+   int degree=scan.neighbors(p).size();
+   if(degree<2||degree>2&&family==SupervisorAssemblyClass.STANDARD)return scan.reject(p,"open_or_branch");
+   branched|=degree>2;
+   degreeSum+=degree;
+   if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(degree!=2||!scan.magnetic(p.relative(axis))||!scan.magnetic(p.relative(axis.getOpposite())))return scan.reject(p,"winding_axis");}
   }
-  var path=new ArrayList<BlockPos>();BlockPos prev=null,cur=root;
-  do{path.add(cur);var n=scan.neighbors(cur);var next=n.get(0).equals(prev)?n.get(1):n.get(0);prev=cur;cur=next;if(path.size()>cells.size())return null;}while(!cur.equals(root));
-  if(path.size()!=cells.size())return null;
+  var path=new ArrayList<BlockPos>();
+  if(branched){
+   path.addAll(cells);path.sort(Comparator.comparingLong(BlockPos::asLong));
+  }else{
+   BlockPos prev=null,cur=root;
+   do{path.add(cur);var n=scan.neighbors(cur);var next=n.get(0).equals(prev)?n.get(1):n.get(0);prev=cur;cur=next;if(path.size()>cells.size())return null;}while(!cur.equals(root));
+   if(path.size()!=cells.size())return null;
+  }
   var grouped=new HashSet<BlockPos>();var groups=new ArrayList<CompoundTag>();
   for(var q:path){
    var st=scan.state(q);if(!(st.getBlock() instanceof NativeLinkedCoilBlock coil)||grouped.contains(q))continue;
@@ -85,12 +97,12 @@ final class NativeSupervisorStructure {
     for(var cable:grid.incidentCables(id)){if(hidden(cable.a(),id,start,end)||hidden(cable.b(),id,start,end))return scan.reject(pos,"hidden_terminal");}
     var m=new CompoundTag();m.putUUID("id",id);m.putLong("pos",pos.asLong());m.putString("axis",axis.getName());m.putInt("spin",s.getValue(CoilGeometry.PORT_ROTATION));m.putBoolean("start",start);m.putBoolean("end",end);members.add(m);
    }
-   int i=path.indexOf(first);var c=new CompoundTag();c.putLong("pos",first.asLong());c.putBoolean("secondary",coil.secondary);c.putInt("sections",positions.size());c.putInt("sign",direction(first,path.get((i+1)%path.size()))==axis?1:-1);c.put("members",members);groups.add(c);
+   var c=new CompoundTag();c.putLong("pos",first.asLong());c.putBoolean("secondary",coil.secondary);c.putInt("sections",positions.size());
+   if(!branched){int i=path.indexOf(first);c.putInt("sign",direction(first,path.get((i+1)%path.size()))==axis?1:-1);}
+   c.put("members",members);groups.add(c);
   }
-  var masterBlock=scan.state(master);if(masterBlock==null)return null;
   int secondaryGroups=(int)groups.stream().filter(c->c.getBoolean("secondary")).count();
-  var family=WindingViewFactory.assemblyClass(masterBlock.getBlock());
-  groups.sort(Comparator.comparingLong(c->c.getLong("pos")));var cs=new ListTag();cs.addAll(groups);
+  groups.sort(Comparator.comparingLong(c->c.getLong("pos")));
   var display=new ListTag();for(var q:path){var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",scan.state(q).getBlock() instanceof NativeLinkedCoilBlock c?(c.secondary?2:1):0);display.add(cell);}
   var volume=new LinkedHashSet<BlockPos>(cells);
   var outer=new ArrayDeque<BlockPos>(path);
@@ -114,9 +126,8 @@ final class NativeSupervisorStructure {
    var s=scan.state(q);if(s==null)return null;
    boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
    if(cells.contains(q)){expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));continue;}
-   // Directional support shells can extend outwards from the primary loop.
-   // Only direct packs enter the pre-existing electrical model. Outer packs
-   // extend the game structure and are never treated as additional windings.
+   // The first layer changes the cross-section of the magnetic cell it faces.
+   // Outer support layers remain structural.
    if(volume.contains(q)&&pack){
     expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));
     var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);cell.putInt("depth",depths.get(q));reinforcements.add(cell);
@@ -133,7 +144,9 @@ final class NativeSupervisorStructure {
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
   int smallestSection=5, reinforcementCount=0;
-  for(var segment:path){
+  var lanesByCell=new int[path.size()];
+  for(int i=0;i<path.size();i++){
+   var segment=path.get(i);
    int lanes=1;
    for(var face:Direction.values()){
     var neighbor=scan.state(segment.relative(face));
@@ -141,10 +154,21 @@ final class NativeSupervisorStructure {
        && neighbor.getValue(UhvCorePackBlock.FACING)==face.getOpposite()){lanes++;reinforcementCount++;}
    }
    reluctanceLength+=1.0/lanes;
+   lanesByCell[i]=lanes;
    smallestSection=Math.min(smallestSection,lanes);
   }
   if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return scan.requirements(root,family,path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount);
   var layout=new CompoundTag();
+  if(branched){
+   var geometry=reduceCore(scan,path,groups,lanesByCell);
+   if(geometry.isEmpty())return scan.reject(root,"split_winding_flux");
+   var core=geometry.get();
+   for(int i=0;i<groups.size();i++)groups.get(i).putInt("sign",core.windingSigns().get(i));
+   layout.putInt("magneticCycles",degreeSum/2-path.size()+1);
+   layout.putDouble("branchedReluctance",core.reluctanceLength());
+   layout.putDouble("fluxAreaLanes",core.fluxAreaLanes());
+  }
+  var cs=new ListTag();cs.addAll(groups);
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
   layout.putInt("volumeCells",volume.size());layout.putInt("supportCells",volume.size()-cells.size()-reinforcementCount);
@@ -152,6 +176,25 @@ final class NativeSupervisorStructure {
   var footprint=new PersistentGridFootprint(expected);
   if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return scan.reject(root,"claimed");
   return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,footprint);
+ }
+ private static Optional<CoreReluctanceNetwork.Geometry> reduceCore(Scan scan,List<BlockPos> path,List<CompoundTag> groups,int[] lanes){
+  var index=new HashMap<BlockPos,Integer>();
+  for(int i=0;i<path.size();i++)index.put(path.get(i),i);
+  var edges=new ArrayList<CoreReluctanceNetwork.Edge>();
+  var edgeIndex=new HashMap<CoreReluctanceNetwork.Edge,Integer>();
+  for(int i=0;i<path.size();i++)for(var neighbor:scan.neighbors(path.get(i))){
+   int j=index.get(neighbor);
+   if(i<j){var edge=new CoreReluctanceNetwork.Edge(i,j);edgeIndex.put(edge,edges.size());edges.add(edge);}
+  }
+  var windings=new ArrayList<CoreReluctanceNetwork.Winding>();
+  for(var group:groups){
+   var cell=BlockPos.of(group.getLong("pos"));
+   var axis=scan.state(cell).getValue(CoilGeometry.AXIS_DIRECTION);
+   int from=index.get(cell),to=index.get(cell.relative(axis));
+   int edge=edgeIndex.get(new CoreReluctanceNetwork.Edge(Math.min(from,to),Math.max(from,to)));
+   windings.add(new CoreReluctanceNetwork.Winding(edge,from<to?1:-1));
+  }
+  return CoreReluctanceNetwork.reduce(lanes,edges,windings);
  }
  private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}
  static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){return scanDetailed(l,grid,owner,master).choices();}

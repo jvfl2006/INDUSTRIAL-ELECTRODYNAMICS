@@ -69,6 +69,7 @@ jobs:
           grep -F 'IED_NATIVE_LOT_A_GAME_WORKLOAD_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_MONUMENTAL_LAYOUT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_COLOSSAL_VOLUME_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_BRANCHED_CORE_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_INDUSTRIAL_FAMILIES_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_INDUSTRIAL_CHAIN_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS:' ac-expansion-server.log

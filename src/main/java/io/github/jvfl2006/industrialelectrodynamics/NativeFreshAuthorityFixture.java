@@ -40,11 +40,12 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos supervisorChunk,supervisorFarChunk;
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
+    private static BlockPos createBase;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
-    private static double colossalInitialCopper;
+    private static double colossalInitialCopper,colossalSinglePathInductance;
     // Bounded ordinary Minecraft circuits in the disposable CI world only.
     private static final int GAME_WORKLOAD_COUNT=32;
     private static final BlockPos[] gameSources=new BlockPos[GAME_WORKLOAD_COUNT];
@@ -477,7 +478,22 @@ public final class NativeFreshAuthorityFixture {
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not form");return;}
                 require(panel.getInt("segments")==300&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==80&&panel.getList("coils",10).size()==4,"colossal assembly counts");
-                var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"colossal footprint");
+                colossalSinglePathInductance=panel.getDouble("inductance");
+                var bridge=pos.offset(2,80,0);
+                require(level.isEmptyBlock(bridge)&&level.setBlock(bridge,LabRegistry.PARTS.get("module_core_straight").get().defaultBlockState(),3),"colossal second magnetic return path");
+                modularId=id;startTick=owner.totalTicks();phase=195;return;
+            }
+            if(phase==195){
+                if(owner.totalTicks()<=startTick)return;
+                require(!grid.livePanel(modularId).getBoolean("formed"),"old magnetic footprint survived topology change");
+                startTick=owner.totalTicks();phase=196;return;
+            }
+            if(phase==196){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"branched colossal game assembly did not form");return;}
+                require(id.equals(modularId)&&panel.getInt("segments")==301&&panel.getInt("volumeCells")==421&&panel.getInt("magneticCycles")==2,"branched colossal assembly counts or identity");
+                require(panel.getDouble("inductance")>colossalSinglePathInductance&&panel.getDouble("branchedReluctance")<300,"parallel magnetic return did not change the solver geometry");
+                var fp=PersistentGridFootprint.read(grid.deviceState(id));require(fp.verify(level)==PersistentGridFootprint.Status.COMPLETE,"branched colossal footprint");
                 colossalBaselineDevices=grid.status().devices();colossalBaselineCables=grid.status().cables();
                 colossalInitialCopper=panel.getDouble("copperLossJ");
                 colossalSource=pos.offset(-2,0,2);colossalLoadA=pos.offset(6,0,2);colossalLoadB=pos.offset(6,4,2);
@@ -522,6 +538,7 @@ public final class NativeFreshAuthorityFixture {
                 require(first+second+copper<=delivered+Math.max(.02,Math.abs(delivered)*.03),"colossal sandbox energy budget exceeded");
                 ((NativeProgrammableSourceEntity)level.getBlockEntity(colossalSource)).setEnabled(false);
                 LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_POWERED_PASS: ordinary game input, two independently connected secondary loads, measured energy and bounded accounting");
+                LogUtils.getLogger().info("IED_NATIVE_BRANCHED_CORE_PASS: parallel return changed inductance and supplied two secondary loads within the measured energy budget");
                 startTick=owner.totalTicks();phase=194;return;
             }
             if(phase==194){
@@ -542,14 +559,15 @@ public final class NativeFreshAuthorityFixture {
             if(phase==167){
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not reform");return;}
-                require(id.equals(modularId)&&panel.getInt("volumeCells")==419&&panel.getInt("supportCells")==79,"colossal rebuild identity or support count");
+                require(id.equals(modularId)&&panel.getInt("volumeCells")==420&&panel.getInt("supportCells")==79&&panel.getInt("magneticCycles")==2,"colossal rebuild identity or support count");
                 require(level.removeBlock(pos,false),"colossal cleanup console");
+                require(level.removeBlock(pos.offset(2,80,0),false),"colossal return path cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++)if(x!=2||y==-1||y==147)level.removeBlock(pos.offset(x,y,0),false);
                 for(int y=20;y<60;y++){
                     for(int z=1;z<=2;z++)level.removeBlock(pos.offset(1,y,z),false);
                     level.removeBlock(pos.offset(0,y,2),false);
                 }
-                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420-cell game platform, four groups, three-dimensional support layers, powered test, invalidation and identity-preserving rebuild");
+                LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_VOLUME_PASS: 420/421-cell game platform, four groups, three-dimensional support layers, powered test, invalidation and identity-preserving rebuild");
                 phase=150;return;
             }
             if(phase==150){
@@ -731,42 +749,44 @@ public final class NativeFreshAuthorityFixture {
                 phase=147;return;
             }
             if(phase==147){
-                var base=modularPos.offset(0,0,5);
-                // The fixture has no players. Explicitly keep the ordinary Create
-                // scene in entity-ticking chunks, rather than equating resident
-                // block access with a ticking kinetic network. Test tickets only.
-                for(int x=-8;x<=4;x++)for(int z=-2;z<=5;z++)createFixtureChunks.add(new net.minecraft.world.level.ChunkPos(base.offset(x,0,z)));
+                // Keep the motor inside the spawn chunk in this playerless test.
+                // The electrical end extends west into a separately ticketed chunk.
+                createBase=a.above(12);
+                for(int x=-8;x<=4;x++)for(int z=-2;z<=5;z++)createFixtureChunks.add(new net.minecraft.world.level.ChunkPos(createBase.offset(x,0,z)));
                 for(var chunk:createFixtureChunks)level.getChunkSource().addRegionTicket(FIXTURE_TICKET,chunk,2,chunk);
                 startTick=owner.totalTicks();phase=190;return;
             }
             if(phase==190){
                 if(owner.totalTicks()<startTick+10)return;
-                var base=modularPos.offset(0,0,5);
-                for(int i=1;i<=4;i++)require(NativeLoadedWorld.loaded(level,base.east(i))&&level.isEmptyBlock(base.east(i)),"Create integration fixture occupied");
-                var shaft=MechanicalRegistry.SHAFT.get();
-                var port=MechanicalRegistry.CREATE_PORT.get();
-                var property=net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
-                require(level.setBlock(base.east(),shaft.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"native shaft placement");
-                require(level.setBlock(base.east(2),port.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"Create adapter placement");
-                require(level.setBlock(base.east(3),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.shaft(level,base.east(3)),3),"Create shaft placement");
-                // Let the adapter and passive shaft initialize before placing the source.
+                for(int i=1;i<=4;i++)require(NativeLoadedWorld.loaded(level,createBase.east(i))&&level.isEmptyBlock(createBase.east(i)),"Create integration fixture occupied");
+                var motor=createBase.east(4);
+                require(level.setBlock(motor,io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.motor(level,motor),3),"Create motor placement");
                 startTick=owner.totalTicks();phase=191;return;
             }
             if(phase==191){
-                if(owner.totalTicks()<startTick+5)return;
-                var base=modularPos.offset(0,0,5);
-                require(level.setBlock(base.east(4),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.motor(level,base.east(4)),3),"Create motor placement");
+                var motor=createBase.east(4);
+                var speed=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,motor,net.minecraft.core.Direction.WEST);
+                if(speed==null||Math.abs(speed)<.1){
+                    require(owner.totalTicks()<startTick+100,"isolated Create motor did not rotate: "+io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.diagnostics(level,motor));
+                    return;
+                }
+                var shaft=MechanicalRegistry.SHAFT.get();
+                var port=MechanicalRegistry.CREATE_PORT.get();
+                var property=net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+                require(level.setBlock(createBase.east(),shaft.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"native shaft placement");
+                require(level.setBlock(createBase.east(2),port.defaultBlockState().setValue(property,net.minecraft.core.Direction.EAST),3),"Create adapter placement");
+                require(level.setBlock(createBase.east(3),io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.shaft(level,createBase.east(3)),3),"Create shaft placement");
                 startTick=owner.totalTicks();phase=148;return;
             }
             if(phase==148){
-                var base=modularPos.offset(0,0,5);
+                var base=createBase;
                 var link=io.github.jvfl2006.industrialelectrodynamics.mechanics.NativeMechanicalTransmission.resolve(level,base,net.minecraft.core.Direction.EAST);
                 require(link!=null,"native shaft did not resolve real Create port");
                 var drive=link.drive();
                 if(Math.abs(drive.rpm())<.1){
                     if(owner.totalTicks()>=startTick+140){
                         var compat=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(3),net.minecraft.core.Direction.WEST);
-                        var motor=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(4),net.minecraft.core.Direction.WEST);
+                        var motor=io.github.jvfl2006.industrialelectrodynamics.compat.NativeCreateShaftFixture.diagnostics(level,base.east(4));
                         var portSpeed=io.github.jvfl2006.industrialelectrodynamics.compat.CreateMechanicalCompat.speedAt(level,base.east(2),net.minecraft.core.Direction.EAST);
                         throw new IllegalStateException("Create motor did not propagate rotation: motor="+motor+" shaft="+compat+" port="+portSpeed+" native="+drive.rpm());
                     }
@@ -784,12 +804,12 @@ public final class NativeFreshAuthorityFixture {
             if(phase==155){
                 if(!createChain.step(level,owner))return;
                 createChain=null;
-                var base=modularPos.offset(0,0,5);
+                var base=createBase;
                 require(level.removeBlock(base.east(4),false),"Create motor removal");
                 startTick=owner.totalTicks();phase=149;return;
             }
             if(phase==149){
-                var base=modularPos.offset(0,0,5);
+                var base=createBase;
                 var link=io.github.jvfl2006.industrialelectrodynamics.mechanics.NativeMechanicalTransmission.resolve(level,base,net.minecraft.core.Direction.EAST);
                 require(link!=null,"native shaft link lost before source removal check");
                 if(Math.abs(link.drive().rpm())>.01){
@@ -1379,13 +1399,13 @@ public final class NativeFreshAuthorityFixture {
                     require(owner.totalTicks()<startTick+40,"persistent experimental assembly did not form");return;
                 }
                 var panel=grid.livePanel(id);
-                require(panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"persistent experimental assembly shape");
+                require(panel.getInt("segments")==33&&panel.getInt("magneticCycles")==2&&panel.getList("coils",10).size()==4,"persistent experimental branched assembly shape");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"persistent experimental footprint");
                 var members=NativeWindingTopology.members(grid.deviceState(id));
                 require(members.size()==4,"expected four independently registered winding sections");
                 require(grid.status().devices()==(lotBOnly()?5:8)&&grid.status().cables()==(lotBOnly()?0:4),"unexpected persistent fixture topology "+grid.status());
                 for(var member:members)require(grid.deviceSpec(member).orElseThrow().type().startsWith("coil:"),"invalid retained winding identity");
-                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group supervisor for restart");
+                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_CHECKPOINT_PASS: retained formed unpowered four-group branched supervisor for restart");
                 placeIndustrialRestart(level,modularPos.offset(0,20,5),false);
                 placeIndustrialRestart(level,modularPos.offset(7,20,5),true);
                 startTick=owner.totalTicks();phase=180;return;
@@ -1407,7 +1427,7 @@ public final class NativeFreshAuthorityFixture {
     private static void placeExperimentalRestart(ServerLevel level,BlockPos pos){
         require(level.isEmptyBlock(pos)&&level.setBlock(pos,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"persistent experimental console placement");
         for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
-            if(x==2&&y!=-1&&y!=13)continue;
+            if(x==2&&y!=-1&&y!=11&&y!=13)continue;
             var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
             var q=pos.offset(x,y,0);
             require(NativeLoadedWorld.loaded(level,q)&&level.isEmptyBlock(q)&&level.setBlock(q,part.defaultBlockState(),3),"persistent experimental assembly placement");
@@ -1431,7 +1451,7 @@ public final class NativeFreshAuthorityFixture {
                 }else{
                     require(family==SupervisorAssemblyClass.EXPERIMENTAL,"Lot B unexpected family");
                     var panel=grid.livePanel(spec.id());
-                    require(panel.getBoolean("formed")&&panel.getInt("segments")==32&&NativeWindingTopology.members(grid.deviceState(spec.id())).size()==4,"Lot B experimental restore");
+                    require(panel.getBoolean("formed")&&panel.getInt("segments")==33&&panel.getInt("magneticCycles")==2&&NativeWindingTopology.members(grid.deviceState(spec.id())).size()==4,"Lot B experimental branched restore");
                     require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"Lot B experimental footprint");
                     LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_RESTART_PASS: formed identity and four groups");
                 }
@@ -1499,7 +1519,7 @@ public final class NativeFreshAuthorityFixture {
                 }
                 require(block.is(LabRegistry.EXPERIMENTAL_SUPERVISOR.get()),"experimental console block identity changed");
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)view);
-                require(panel.getBoolean("experimentalConsole")&&panel.getBoolean("formed")&&panel.getInt("segments")==32&&panel.getList("coils",10).size()==4,"experimental formed state lost after restart");
+                require(panel.getBoolean("experimentalConsole")&&panel.getBoolean("formed")&&panel.getInt("segments")==33&&panel.getInt("magneticCycles")==2&&panel.getList("coils",10).size()==4,"experimental branched state lost after restart");
                 require(PersistentGridFootprint.read(grid.deviceState(spec.id())).verify(level)==PersistentGridFootprint.Status.COMPLETE,"experimental footprint lost after restart");
                 var members=NativeWindingTopology.members(grid.deviceState(spec.id()));
                 require(members.size()==4,"retained winding membership lost");

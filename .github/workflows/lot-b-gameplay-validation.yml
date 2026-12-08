@@ -9,6 +9,8 @@ on:
       - 'src/main/java/**/NativeSupervisorStructure.java'
       - 'src/main/java/**/SupervisorVolumeMetadata.java'
       - 'src/main/java/**/EmbeddedSupervisorDevice.java'
+      - 'src/main/java/**/CoreMagnetics.java'
+      - 'src/main/java/**/CoreReluctanceNetwork.java'
 permissions:
   contents: read
 jobs:
@@ -51,7 +53,7 @@ jobs:
         run: |
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee lot-b-server.log
-          for marker in NO_PG_RUNTIME NATIVE_MONUMENTAL_LAYOUT NATIVE_COLOSSAL_VOLUME NATIVE_EXPERIMENTAL_SUPERVISOR NATIVE_INDUSTRIAL_FAMILIES NATIVE_INDUSTRIAL_CHAIN NATIVE_INDUSTRIAL_CHECKPOINT NATIVE_LOT_B_WORLD; do
+          for marker in NO_PG_RUNTIME NATIVE_MONUMENTAL_LAYOUT NATIVE_COLOSSAL_VOLUME NATIVE_BRANCHED_CORE NATIVE_EXPERIMENTAL_SUPERVISOR NATIVE_INDUSTRIAL_FAMILIES NATIVE_INDUSTRIAL_CHAIN NATIVE_INDUSTRIAL_CHECKPOINT NATIVE_LOT_B_WORLD; do
             grep -F "IED_${marker}_PASS:" lot-b-server.log
           done
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' lot-b-server.log
