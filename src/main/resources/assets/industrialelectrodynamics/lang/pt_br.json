@@ -1299,5 +1299,11 @@
   "ied.catalog.experimental_supervisor.description": "Controlador de estrutura do jogo: exige 32 células magnéticas ou mais, dois grupos primários e dois secundários. Utiliza a simulação nativa, sem classe elétrica própria.",
   "ied.tx.experimental_console_title": "EXPERIMENTAL / CONTROLE",
   "ied.tx.experimental_note": "Regra de montagem do jogo: 32+ células e pelo menos dois grupos independentes de cada tipo.",
-  "ied.tx.diagnosis.experimental_requirements": "Sem montagem elegível: exige 32+ células, dois grupos primários e dois secundários"
+  "ied.tx.diagnosis.experimental_requirements": "Sem montagem elegível: exige 32+ células, dois grupos primários e dois secundários",
+  "block.industrialelectrodynamics.converter_pause_module": "Módulo de pausa de conversor",
+  "item.industrialelectrodynamics.converter_pause_module": "Módulo de pausa de conversor",
+  "ied.catalog.converter_pause_module.description": "Módulo de automação do Minecraft. Oriente-o para o bloco mestre do conversor avançado; redstone solicita parada. Remover o sinal nunca liga o conversor.",
+  "ied.pause.no_target": "Nenhum conversor compatível carregado",
+  "ied.pause.requesting": "Pausa solicitada por redstone",
+  "ied.pause.idle": "Em espera; comandos manuais do conversor inalterados"
 }

@@ -40,7 +40,7 @@ for id_ in fixed:
     else:
         for i in range(4):
             check_model(json.loads((a/f"models/block/synchronizer/{i}.json").read_text()),id_)
-uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","experimental_supervisor"}
+uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_thermal_service","conversion_operations_console","substation_operations_console","lab_extended_terminal","lab_extended_junction","station_alarm_beacon","industrial_quality_recorder","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","experimental_supervisor","converter_pause_module"}
 for id_ in uhv_ids:
     assert catalog.count('"'+id_+'"')==1,id_
     for locale in ("en_us","pt_br"):
@@ -103,7 +103,7 @@ for access_id in ("uhv_access_ladder","uhv_guarded_catwalk"):
 climbable="data/minecraft/tags/blocks/climbable.json"
 tag=json.loads((root/"src/main/resources"/climbable).read_text())
 assert tag.get("replace") is False and tag["values"]==[ns+":uhv_access_ladder"]
-print("41 AC item definitions, 24 cabinet layouts and 18 experimental expansion asset contracts checked.")
+print("41 AC item definitions, 24 cabinet layouts and 19 experimental expansion asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())

@@ -359,6 +359,34 @@ public final class NativeFreshAuthorityFixture {
                 var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 require(panel.getBoolean("extendedLab")&&!panel.getBoolean("enabled")&&panel.getInt("phases")==1,"extended game cabinet identity");
                 require(CabinetAssembly.complete(level,pos,level.getBlockState(pos)),"extended game cabinet footprint");
+                var facing=level.getBlockState(pos).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                var pausePos=pos.relative(facing);var signalPos=pausePos.relative(facing);
+                require(level.isEmptyBlock(pausePos)&&level.isEmptyBlock(signalPos),"pause fixture occupied");
+                var pause=LabRegistry.PARTS.get("converter_pause_module").get();
+                require(level.setBlock(pausePos,pause.defaultBlockState().setValue(IndustrialPartBlock.FACING,facing.getOpposite()),3),"pause module placement");
+                var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);
+                var command=NativePanelDispatch.read(level,view);command.putBoolean("enabled",true);
+                NativePanelDispatch.apply(level,view,command);
+                require(grid.livePanel(id).getBoolean("enabled"),"pause target not enabled");
+                require(grid.deviceAt(pausePos.asLong()).isEmpty(),"pause module created electrical device");
+                require(level.setBlock(signalPos,net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(),3),"pause redstone signal");
+                startTick=owner.totalTicks();phase=153;return;
+            }
+            if(phase==153){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                if(grid.livePanel(id).getBoolean("enabled")){require(owner.totalTicks()<startTick+20,"redstone pause did not stop converter");return;}
+                var facing=level.getBlockState(pos).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                var pausePos=pos.relative(facing);var signalPos=pausePos.relative(facing);
+                require(level.removeBlock(signalPos,false),"remove pause signal");
+                startTick=owner.totalTicks();phase=154;return;
+            }
+            if(phase==154){
+                if(owner.totalTicks()<startTick+15)return;
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                require(!grid.livePanel(id).getBoolean("enabled"),"pause module automatically restarted converter");
+                var facing=level.getBlockState(pos).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                require(level.removeBlock(pos.relative(facing),false),"pause cleanup");
+                LogUtils.getLogger().info("IED_NATIVE_CONVERTER_PAUSE_PASS: redstone stopped loaded game converter, release did not restart, no added electrical device");
                 require(level.removeBlock(pos,false),"extended game cabinet cleanup");
                 require(grid.deviceSpec(id).isEmpty(),"extended game cabinet graph cleanup");
                 var terminal=LabRegistry.GRID.get(GridKind.LAB_EXTENDED_TERMINAL).get();

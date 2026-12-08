@@ -1362,5 +1362,11 @@
   "ied.catalog.experimental_supervisor.description": "Game structure controller: requires at least 32 magnetic cells, two primary groups and two secondary groups. Uses the native simulation, without a separate electrical rating.",
   "ied.tx.experimental_console_title": "EXPERIMENTAL / CONTROL",
   "ied.tx.experimental_note": "Game assembly rule: 32+ cells and at least two independent groups of each winding type.",
-  "ied.tx.diagnosis.experimental_requirements": "No eligible assembly: 32+ cells and two primary plus two secondary groups required"
+  "ied.tx.diagnosis.experimental_requirements": "No eligible assembly: 32+ cells and two primary plus two secondary groups required",
+  "block.industrialelectrodynamics.converter_pause_module": "Converter pause module",
+  "item.industrialelectrodynamics.converter_pause_module": "Converter pause module",
+  "ied.catalog.converter_pause_module.description": "Minecraft automation module. Face it toward an advanced converter master; a redstone signal requests stop. Removing the signal never starts the converter.",
+  "ied.pause.no_target": "No compatible loaded converter",
+  "ied.pause.requesting": "Pause requested by redstone",
+  "ied.pause.idle": "Idle; manual converter controls unchanged"
 }

@@ -69,6 +69,7 @@ jobs:
           grep -F 'IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SUPERVISOR_CHUNK_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_EXTENDED_LAB_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_CONVERTER_PAUSE_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_SERVICE_ACCESS_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_SHAFT_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
