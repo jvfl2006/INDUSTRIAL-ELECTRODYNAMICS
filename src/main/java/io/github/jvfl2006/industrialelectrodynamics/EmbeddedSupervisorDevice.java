@@ -30,11 +30,19 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   var positions=new HashSet<Long>();int sections=0;
   for(int i=0;i<tags.size();i++){var n=tags.getCompound(i);boolean secondary=n.getBoolean("secondary");var c=new Coil(NativeWindingTopology.configuredTurns(settings,n),n.getInt("sign"),secondary,n.getInt("sections"),n.getLong("pos"));if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");sections+=c.sections();parsed.add(c);}
   coils=List.copyOf(parsed);
+  if(settings.contains("history")&&!settings.contains("history",10))throw new IllegalArgumentException("invalid virtual winding history");
+  var h=settings.getCompound("history");
+  for(String key:List.of("flux","voltage"))validateHistory(h,key);
+  for(int j=0;j<coils.size();j++){validateHistory(h,"v"+j);validateHistory(h,"i"+j);}
   if(!coils.isEmpty()&&(segments<8||segments>CoreMagnetics.MAX_SEGMENTS||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
   if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
   core=coils.isEmpty()?null:CoreMagnetics.forCore(coils.get(0).turns(),segments,
       settings.contains("effectiveSegments")?settings.getDouble("effectiveSegments"):segments,
       settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
+ }
+ private static void validateHistory(CompoundTag h,String key){
+  if(h.contains(key)&&(!h.contains(key,99)||!Double.isFinite(h.getDouble(key))))
+   throw new IllegalArgumentException("invalid virtual winding history "+key);
  }
  private double leakage(Coil c){return Math.max(1e-6,core.inductance()*.005*Math.pow((double)c.turns()/coils.get(0).turns(),2));}
  @Override void build(EmbeddedCircuitAccess b){

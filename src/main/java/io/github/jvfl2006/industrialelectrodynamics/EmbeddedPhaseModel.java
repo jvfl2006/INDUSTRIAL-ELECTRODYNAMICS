@@ -62,7 +62,7 @@ final class EmbeddedPhaseModel{
  }
     void buildCircuit(io.github.jvfl2006.industrialelectrodynamics.api.CircuitConstruction<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode,io.github.jvfl2006.industrialelectrodynamics.solverlab.AbstractElectricWire,io.github.jvfl2006.industrialelectrodynamics.solverlab.INode> b){
    if(!pendingRestore)pending=dynamics();var k=kind();b.setTerminalCount(k.count);
-   if(k.board()){for(int j=0;j<3;j++)b.connect((float)WindingConnections.LINK_R,b.terminalNode(j+(k==PhaseKind.DELTA?3:4)),b.terminalNode(WindingConnections.destination(k==PhaseKind.DELTA,j)));return;}
+   if(k.board()){for(int j=0;j<3;j++)b.connect(WindingConnections.LINK_R,b.terminalNode(j+(k==PhaseKind.DELTA?3:4)),b.terminalNode(WindingConnections.destination(k==PhaseKind.DELTA,j)));return;}
    readings=new SignalSampler.Snapshot[3];arc=new double[3];stresses=new double[3];
    inputPhases=new IElectricNode[]{b.terminalNode(0),b.terminalNode(1),b.terminalNode(2)};diagnostics=new ThreePhaseDiagnostics();diagnostic=null;inputNeutral=b.terminalNode(3);missingWindows=0;sourceBranches=null;lineBranches=null;breakerBranches=null;inputCaps=null;neutralBranch=null;
    if(k==PhaseKind.SOURCE){sourceBranches=new SourcePhase[3];for(int j=0;j<3;j++){sourceBranches[j]=new SourcePhase(j,b.terminalNode(j),b.terminalNode(3));b.addComponent(sourceBranches[j]);}restoreDynamics();return;}
@@ -114,7 +114,7 @@ final class EmbeddedPhaseModel{
       var c=cfg();if(last!=c){last=c;angle=LineParameters.phaseOffset(phase)*(c.reverse?-1:1);sampler.reset();if(readings!=null)readings[phase]=null;if(phase==0){diagnostics.reset();diagnostic=null;}}
       dt=getNetwork()==null?0:getNetwork().getDeltaTime();on=cabinetReady&&requested&&!tripped&&Double.isFinite(dt)&&dt>0&&c.hz*dt<=.050000001;
       if(on!=wasOn){sampler.reset();if(readings!=null)readings[phase]=null;if(phase==0){diagnostics.reset();diagnostic=null;}wasOn=on;}
-      float r=on?(float)c.resistance:1e6f;if(getResistance()!=r)setResistance(r);
+      double r=on?c.resistance:1e6;if(getPreciseResistance()!=r)setResistance(r);
       setVoltage(on?Math.sqrt(2)*c.volts*Math.sin(angle):0);
       if(Double.isFinite(dt)&&dt>0)angle=Math.IEEEremainder(angle+2*Math.PI*c.hz*dt,2*Math.PI);if(phase==0)sourceLive=on;
    }

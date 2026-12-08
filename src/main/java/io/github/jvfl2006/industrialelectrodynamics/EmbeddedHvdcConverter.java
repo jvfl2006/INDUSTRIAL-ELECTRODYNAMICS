@@ -65,7 +65,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             externalAc[j]=b.terminalNode(j);ac[j]=b.addInternalNode();var primary=b.addInternalNode();
             interfaceBranch(b,j,externalAc[j],primary);
             interfaceBranch(b,j+3,primary,primaryN);
-            b.couple(1f,(float)Math.max(.001,rating.ac/rating.amps*.0005),primary,primaryN,ac[j],neutral);
+            b.couple(1,Math.max(.001,rating.ac/rating.amps*.0005),primary,primaryN,ac[j],neutral);
         }
         interfaceBranch(b,6,externalDcP,dcP);
         acPorts=new EmbeddedInverterPortWire[3];acLoads=new EmbeddedMonitoredResistance[3];

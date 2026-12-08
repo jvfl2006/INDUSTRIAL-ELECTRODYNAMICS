@@ -966,6 +966,10 @@ class EmbeddedPermanentGridTest {
             assertEquals(panel.getDouble("copperLossJ"),panel.getDouble("trackedHeatJ"),1e-8);
             assertEquals(panel.getDouble("trackedHeatJ"),panel.getDouble("retainedHeatJ")+panel.getDouble("releasedHeatJ"),1e-8);
             var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
+            var corrupt=g.deviceState(id(2));corrupt.getCompound("IEDSupervisor").getCompound("history").putDouble("i0",Double.NaN);
+            assertThrows(IllegalArgumentException.class,()->new EmbeddedSupervisorDevice(corrupt));
+            var invalidTransformerHistory=new CompoundTag();invalidTransformerHistory.putDouble("mI",Double.NaN);
+            assertThrows(IllegalArgumentException.class,()->new EmbeddedTransformerCircuitModel().read(invalidTransformerHistory));
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
                 assertEquals(panel.getDouble("energy"),restored.livePanel(id(2)).getDouble("energy"),1e-8);

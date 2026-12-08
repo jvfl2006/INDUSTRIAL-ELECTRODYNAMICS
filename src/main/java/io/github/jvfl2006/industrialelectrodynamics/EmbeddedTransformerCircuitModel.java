@@ -13,8 +13,19 @@ final class EmbeddedTransformerCircuitModel{
     private boolean damp;
     private EmbeddedTrapezoidalReactiveWire primaryPort,secondaryPort,magPort;
     private CompoundTag pending=new CompoundTag();private boolean pendingRestore;
-    private State history(String name){return ReactiveCompanion.initialState(new State(pending.getDouble(name+"V"),pending.getDouble(name+"I")));}
-    void read(CompoundTag tag){pending=tag.copy();pendingRestore=true;}
+    private static double historyValue(CompoundTag tag,String key){
+        if(!tag.contains(key))return 0;
+        if(!tag.contains(key,99)||!Double.isFinite(tag.getDouble(key)))
+            throw new IllegalArgumentException("invalid virtual transformer history "+key);
+        return tag.getDouble(key);
+    }
+    private State history(String name){return new State(historyValue(pending,name+"V"),historyValue(pending,name+"I"));}
+    void read(CompoundTag tag){
+        for(String name:new String[]{"p","s","m"}){
+            historyValue(tag,name+"V");historyValue(tag,name+"I");
+        }
+        pending=tag.copy();pendingRestore=true;
+    }
     void clear(){pending=new CompoundTag();pendingRestore=true;}
     CompoundTag state(){
         var t=pending.copy();

@@ -33,7 +33,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             b.addWire(new InstrumentSense(1e-6,externalS1,s1,1));b.addWire(new InstrumentSense(GridProtection.OPEN_R,a,z,0));
             b.addWire(new Series(kind.currentTransformer()?kind.resistance:.2,a,inner));
             var n=saved.getCompound("IEDGrid");magnetizing=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,kind.currentTransformer()?.01:20,.02,new ReactiveCompanion.State(n.getDouble("magV"),n.getDouble("magI")),inner,z);b.addWire(magnetizing);
-            b.couple(kind.currentTransformer()?100f:.01f,.005f,inner,z,s1,s2);b.addWire(new InstrumentSense(kind.currentTransformer()?1:10000000,s1,s2,2));
+            b.couple(kind.currentTransformer()?100:.01,.005,inner,z,s1,s2);b.addWire(new InstrumentSense(kind.currentTransformer()?1:10000000,s1,s2,2));
         }else if(kind.arrester()){
             b.addWire(new Arrester(a,z));
         }else if(kind.junction()){

@@ -73,7 +73,7 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         if(!active()||!isConverged()){onInvalid();return;}
         double v=potentialDifference(),i=current(),dt=getDeltaTime();
         State next=ReactiveCompanion.advance(v,i,resistance);
-        if(!Double.isFinite(v)||!next.finite()||!Double.isFinite(dt)||dt<=0){onInvalid();return;}
+        if(!Double.isFinite(v)||!next.finite()||!Double.isFinite(dt)||dt<=0){onInvalid();throw new ArithmeticException("invalid virtual reactive history");}
         // Do not recompute the Norton source after committing the state: current()
         // remains the just-solved current until the next RHS is assembled.
         previous=next;
