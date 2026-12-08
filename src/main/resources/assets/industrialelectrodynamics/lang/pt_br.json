@@ -88,6 +88,7 @@
   "ied.tx.help": "Ajuda",
   "ied.tx.apply": "Aplicar espiras",
   "ied.tx.flux": "Mostrar fluxo",
+  "ied.tx.relative_flux": "Fluxo relativo (modelo linear)",
   "ied.tx.formed": "MONTADO",
   "ied.tx.unformed": "INCOMPLETO",
   "ied.tx.primary": "Primário",

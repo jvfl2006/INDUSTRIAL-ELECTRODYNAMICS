@@ -559,8 +559,9 @@ public final class NativeFreshAuthorityFixture {
                 require(grid.status().devices()==colossalBaselineDevices&&grid.status().cables()==colossalBaselineCables,"colossal sandbox orphan topology");
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
                 var fp=PersistentGridFootprint.read(grid.deviceState(id));
-                var leaf=pos.offset(0,35,2);require(fp.contains(leaf.asLong())&&level.removeBlock(leaf,false),"colossal support removal");
-                require(fp.verify(level)==PersistentGridFootprint.Status.BROKEN,"colossal missing support not observed");
+                var leaf=pos.offset(0,35,2);
+                require(fp.contains(leaf.asLong())&&level.setBlock(leaf,level.getBlockState(leaf).setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.WEST),18),"colossal support rotation without neighbor notification");
+                require(fp.verify(level)==PersistentGridFootprint.Status.BROKEN,"colossal misaligned support not observed");
                 modularId=id;startTick=owner.totalTicks();phase=166;return;
             }
             if(phase==166){

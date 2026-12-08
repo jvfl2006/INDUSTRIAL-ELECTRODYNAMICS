@@ -49,6 +49,14 @@ public final class NativeLinkedCoilBlock extends IedDeviceBlock implements IedEn
    return s;
  }
  static int returnIndex(BlockState s){return 1;}
+ @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+   super.onPlace(s,l,p,old,moving);
+   if(!old.is(this))NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+ }
+ @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+   if(!next.is(this))NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+   super.onRemove(s,l,p,next,moving);
+ }
  @Override public BlockState rotate(BlockState s,Rotation r){
    Direction axis=s.getValue(AXIS_DIRECTION),side=PortGeometry.side(axis,s.getValue(PORT_ROTATION));
    Direction next=r.rotate(axis);return s.setValue(AXIS_DIRECTION,next).setValue(PORT_ROTATION,PortGeometry.spinFor(next,r.rotate(side)));

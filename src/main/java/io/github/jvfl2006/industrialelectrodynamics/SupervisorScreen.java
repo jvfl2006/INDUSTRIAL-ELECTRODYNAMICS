@@ -52,7 +52,9 @@ final class SupervisorScreen extends Screen {
         return NativePreviewPolicy.clientSmokeEnabled()&&data.getBoolean("monumentalConsole")&&data.getBoolean("formed")&&coils().size()==(data.getBoolean("experimentalConsole")?4:2);
     }
     boolean graphicalFixtureExperimental(){
-        return graphicalFixtureReady()&&data.getBoolean("experimentalConsole");
+        return graphicalFixtureReady()&&data.getBoolean("experimentalConsole")&&data.getInt("magneticCycles")==2
+            &&data.getDouble("heatCapacity")>0&&data.getList("path",10).stream()
+                .map(cell->(CompoundTag)cell).anyMatch(cell->cell.getFloat("fluxShare")>0&&cell.getFloat("fluxShare")<.99f);
     }
     boolean graphicalFixtureIndustrial(String family){
         return NativePreviewPolicy.clientSmokeEnabled()&&data.getString("assemblyFamily").equals(family)&&!data.getBoolean("formed")
@@ -60,6 +62,7 @@ final class SupervisorScreen extends Screen {
     }
     void graphicalFixtureTab(int index){
         if(!(graphicalFixtureReady()||graphicalFixtureIndustrial("INDUSTRIAL")||graphicalFixtureIndustrial("HEAVY_INDUSTRIAL"))||index<0||index>=TAB_COLORS.length)throw new IllegalStateException("invalid graphical fixture tab");
+        if(index==0&&graphicalFixtureExperimental())flux=true;
         saveDraft();tab=index;init();
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -172,20 +175,25 @@ final class SupervisorScreen extends Screen {
             g.fill(x+a,y+b,x+a+size,y+b+size,cell.getInt("depth")>1?0xff526b78:0xff428990);
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xff9adadd);
         }
+        boolean branched=data.contains("magneticCycles");
         for(int i=0;i<path.size();i++){
             var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
             int type=cell.getInt("type"),color=type==1?COPPER:type==2?BRONZE:0xff607078;
+            if(branched&&flux&&cell.contains("fluxShare")){
+                int blue=(int)(255*cell.getFloat("fluxShare"));
+                color=0xff200000|((0x30+blue/3)<<8)|blue;
+            }
             g.fill(x+a,y+b,x+a+size,y+b+size,color);
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,type==0?0xff8a999d:0xffefbd80);
             if(type!=0&&size>=7){int bands=Math.max(2,Math.min(size-1,(type==1?np:ns)/35));for(int k=1;k<bands;k++){int yy=b+k*size/bands;g.fill(x+a,y+yy,x+a+size,y+yy+1,0xff543a2a);}}
         }
-        if(flux&&!data.contains("magneticCycles")&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
+        if(flux&&!branched&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
             int i=(ticks/3)%path.size();var c=path.getCompound(i);int a=ox+(int)((coord(c,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(c,w))*scale);
             g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
         }
         draw(g,"P "+np+" T",19,60,COPPER);draw(g,"S "+ns+" T",19,74,BRONZE);
         fit(g,msg("cells_short",path.size()),241,60,59,DIM);fit(g,msg("coils_short",coils().size()),241,74,59,DIM);
-        draw(g,msg("projection"),19,111,DIM);
+        draw(g,msg(flux&&branched?"relative_flux":"projection"),19,111,DIM);
         if(!reinforcements.isEmpty())fit(g,msg("pack_short",reinforcements.size()),241,88,59,0xff9adadd);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
@@ -237,7 +245,8 @@ final class SupervisorScreen extends Screen {
                     if(reason.equals("requirements")){fit(g,msg("assembly_counts",issue.getInt("cells"),issue.getInt("needCells"),issue.getInt("groups"),issue.getInt("needGroups"),issue.getInt("packs"),issue.getInt("needPacks")),12,yy+3,292,INK);yy+=14;}
                 }
             }
-            yy=wrap(g,msg("group_capacity",capacity(false),capacity(true)),12,yy+5,292,INK);
+            boolean formed=data.getBoolean("formed");
+            yy=wrap(g,msg("group_capacity",formed?Integer.toString(capacity(false)):"—",formed?Integer.toString(capacity(true)):"—"),12,yy+5,292,INK);
             yy=wrap(g,msg("wired_summary",msg(data.getBoolean("wired")?"yes":"no"),msg(data.getBoolean("saturated")?"saturated":"unsaturated")),12,yy+5,292,DIM);
             wrap(g,msg("virtual_model"),12,yy+8,292,DIM);
         }else if(tab>=4){

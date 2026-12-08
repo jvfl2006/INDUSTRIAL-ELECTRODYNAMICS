@@ -28,6 +28,14 @@ final class UhvCorePackBlock extends DirectionalBlock {
     }
     @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
     @Override public BlockState mirror(BlockState s,Mirror m){return s.setValue(FACING,m.mirror(s.getValue(FACING)));}
+    @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+        super.onPlace(s,l,p,old,moving);
+        if(s!=old)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+    }
+    @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+        if(s!=next)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+        super.onRemove(s,l,p,next,moving);
+    }
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
         if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
         if(!l.isClientSide&&player instanceof ServerPlayer sp)LabNetwork.open(sp,p);

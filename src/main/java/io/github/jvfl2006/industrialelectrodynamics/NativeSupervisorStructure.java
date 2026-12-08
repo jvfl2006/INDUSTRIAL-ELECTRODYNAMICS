@@ -164,6 +164,7 @@ final class NativeSupervisorStructure {
    if(geometry.isEmpty())return scan.reject(root,"split_winding_flux");
    var core=geometry.get();
    for(int i=0;i<groups.size();i++)groups.get(i).putInt("sign",core.windingSigns().get(i));
+   for(int i=0;i<path.size();i++)display.getCompound(i).putFloat("fluxShare",core.fluxShares().get(i).floatValue());
    layout.putInt("magneticCycles",degreeSum/2-path.size()+1);
    layout.putDouble("branchedReluctance",core.reluctanceLength());
    layout.putDouble("fluxAreaLanes",core.fluxAreaLanes());

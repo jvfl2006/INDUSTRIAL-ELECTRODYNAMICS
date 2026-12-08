@@ -12,7 +12,7 @@ import java.util.Optional;
 public final class CoreReluctanceNetwork {
     public record Edge(int from, int to) {}
     public record Winding(int edge, int direction) {}
-    public record Geometry(double reluctanceLength, double fluxAreaLanes, List<Integer> windingSigns) {}
+    public record Geometry(double reluctanceLength, double fluxAreaLanes, List<Integer> windingSigns, List<Double> fluxShares) {}
 
     private CoreReluctanceNetwork() {}
 
@@ -75,7 +75,8 @@ public final class CoreReluctanceNetwork {
         }
         // The equivalent path includes the winding edge removed by the solve.
         double reluctanceLength = potential[source] + 1.0 / conductance[reference];
-        return Optional.of(new Geometry(reluctanceLength, Math.max(1, area), List.copyOf(signs)));
+        var shares = Arrays.stream(outgoing).map(flow -> Math.max(0, Math.min(1, flow))).boxed().toList();
+        return Optional.of(new Geometry(reluctanceLength, Math.max(1, area), List.copyOf(signs), shares));
     }
 
     private static boolean reach(int start, int reference, int omitted, List<Edge> edges,

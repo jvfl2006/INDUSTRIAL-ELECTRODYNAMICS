@@ -68,7 +68,7 @@ public final class NativeCableRenderFixture {
                 experimental=a.offset(5,0,8);
                 require(level.setBlock(experimental,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"graphical experimental console");
                 for(int z=1;z<=3;z++)for(int y=-1;y<=13;y++){
-                    if(z==2&&y!=-1&&y!=13)continue;
+                    if(z==2&&y!=-1&&y!=11&&y!=13)continue;
                     var part=(z!=2&&(y==0||y==4))?(z==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
                     require(level.setBlock(experimental.offset(0,y,z),part.defaultBlockState(),3),"graphical experimental unpowered loop");
                 }
@@ -105,7 +105,9 @@ public final class NativeCableRenderFixture {
                 var id=grid.deviceAt(console.asLong());
                 if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
                 var ex=grid.deviceAt(experimental.asLong());
-                if(ex.isEmpty()||!grid.livePanel(ex.get()).getBoolean("formed")||grid.livePanel(ex.get()).getList("coils",10).size()!=4)return;
+                if(ex.isEmpty())return;
+                var experimentalPanel=grid.livePanel(ex.get());
+                if(!experimentalPanel.getBoolean("formed")||experimentalPanel.getInt("magneticCycles")!=2||experimentalPanel.getList("coils",10).size()!=4)return;
                 var cv=grid.deviceAt(cabinet.asLong());
                 if(cv.isEmpty()||!grid.livePanel(cv.get()).getBoolean("extendedLab"))return;
                 require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");

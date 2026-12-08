@@ -29,6 +29,11 @@ final class SupervisorVolumeMetadata {
         for(var entry:spine){
             var cell=(CompoundTag)entry;
             if(!positions.add(offset(cell)))throw new IllegalArgumentException("duplicate game volume cell");
+            if(cell.contains("fluxShare")){
+                float share=cell.getFloat("fluxShare");
+                if(!branched||!cell.contains("fluxShare",Tag.TAG_FLOAT)||!Float.isFinite(share)||share<0||share>1)
+                    throw new IllegalArgumentException("invalid magnetic diagram share");
+            }
         }
         int directCount=0;
         for(var entry:packs){

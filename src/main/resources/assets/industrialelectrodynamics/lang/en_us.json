@@ -88,6 +88,7 @@
   "ied.tx.help": "Help",
   "ied.tx.apply": "Apply turns",
   "ied.tx.flux": "Flux overlay",
+  "ied.tx.relative_flux": "Relative flux (linear model)",
   "ied.tx.formed": "FORMED",
   "ied.tx.unformed": "INCOMPLETE",
   "ied.tx.primary": "Primary N",

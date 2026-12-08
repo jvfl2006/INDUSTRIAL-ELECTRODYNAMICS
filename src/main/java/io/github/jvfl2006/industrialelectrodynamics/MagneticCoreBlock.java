@@ -23,6 +23,14 @@ public final class MagneticCoreBlock extends Block {
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(NORTH,SOUTH,EAST,WEST,UP,DOWN);}
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){var s=defaultBlockState();for(Direction d:Direction.values())s=s.setValue(property(d),IndustrialPartBlock.magnetic(c.getLevel().getBlockState(c.getClickedPos().relative(d))));return s;}
     @Override public BlockState updateShape(BlockState s,Direction d,BlockState other,LevelAccessor l,BlockPos p,BlockPos q){return s.setValue(property(d),IndustrialPartBlock.magnetic(other));}
+    @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+        super.onPlace(s,l,p,old,moving);
+        if(!old.is(this))NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+    }
+    @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+        if(!next.is(this))NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+        super.onRemove(s,l,p,next,moving);
+    }
     @Override public VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){
         VoxelShape v=box(4,4,4,12,12,12);
         for(Direction d:Direction.values())if(s.getValue(property(d)))v=Shapes.or(v,switch(d){

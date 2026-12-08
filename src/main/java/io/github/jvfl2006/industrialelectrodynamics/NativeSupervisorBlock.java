@@ -15,6 +15,14 @@ public final class NativeSupervisorBlock extends IedHorizontalDeviceBlock implem
  void initializeTerminals(){WindingViewFactory.supervisorGeometry(this);}
  @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
  @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.SUPERVISOR_ENTITY.get();}
+ @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+   super.onPlace(s,l,p,old,moving);
+   if(s!=old)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+ }
+ @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+   if(s!=next)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+   super.onRemove(s,l,p,next,moving);
+ }
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
    if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
    if(!l.isClientSide&&player instanceof ServerPlayer sp)LabNetwork.open(sp,p);

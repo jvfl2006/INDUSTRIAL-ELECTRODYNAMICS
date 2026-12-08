@@ -70,6 +70,7 @@ final class PersistentGridFootprint {
             if(byPosition.put(cell.pos(),cell)!=null)throw new IllegalArgumentException("duplicate footprint cell");
         }
     }
+    List<Cell> cells(){return cells;}
     long master(){return cells.get(0).pos();}
     PersistentGridFootprint masterOnly(){return new PersistentGridFootprint(List.of(cells.get(0)));}
     // Boundary predicates are verification observations, not owned blocks.

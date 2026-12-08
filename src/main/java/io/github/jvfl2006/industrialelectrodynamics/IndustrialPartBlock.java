@@ -22,6 +22,14 @@ public class IndustrialPartBlock extends HorizontalDirectionalBlock {
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
     @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
     @Override public BlockState mirror(BlockState s,Mirror m){return rotate(s,m.getRotation(s.getValue(FACING)));}
+    @Override public void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){
+        super.onPlace(s,l,p,old,moving);
+        if(!old.is(this)&&winding(s)!=0)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+    }
+    @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+        if(!next.is(this)&&winding(s)!=0)NativeAuthorityRuntime.supervisorFootprintChanged(l,p);
+        super.onRemove(s,l,p,next,moving);
+    }
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
         if(!player.getItemInHand(h).isEmpty())return InteractionResult.PASS;
         if(!l.isClientSide&&player instanceof ServerPlayer sp)LabNetwork.open(sp,p);

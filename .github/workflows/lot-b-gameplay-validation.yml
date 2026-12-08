@@ -7,6 +7,8 @@ on:
       - '.github/workflows/lot-b-gameplay-validation.yml'
       - 'src/main/java/**/NativeFreshAuthorityFixture.java'
       - 'src/main/java/**/NativeSupervisorStructure.java'
+      - 'src/main/java/**/NativeSupervisorValidation.java'
+      - 'src/main/java/**/NativeAuthorityRuntime.java'
       - 'src/main/java/**/SupervisorVolumeMetadata.java'
       - 'src/main/java/**/EmbeddedSupervisorDevice.java'
       - 'src/main/java/**/CoreMagnetics.java'

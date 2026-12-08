@@ -477,6 +477,32 @@ validated new electrical envelope. All six lots remain partial.
   coverage. The full run must verify actual Create rotation, the magnetic
   heat ledger under load, cable view reattachment and same-world restart.
 
+## Continuation — structural invalidation by chunk (2026-12-08)
+
+- The previous `820ac01` run 48147570410 passed the solver, Forge unit tests,
+  packaging, full Forge world and same-world restart steps. This establishes
+  actual Create startup and stop, native cable lifecycle in the full test and
+  the branched assembly's new thermal accounting on that revision.
+- Manually reviewed the ten experimental supervisor tabs, the two unformed
+  industrial diagnostic screens and the service access view captured by
+  [48146500873](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48146500873).
+  Unformed industrial screens displayed the global turn input limit as group
+  capacity. The diagnostic now leaves that measurement unavailable until the
+  assembly forms. The new client scene includes a branched core, displays its
+  relative linear flux and checks that the panel received branch and thermal
+  data. Its new screenshots still require review.
+- Formed volume footprints are decoded once per structural specification.
+  Normal core, winding, pack and controller callbacks invalidate the affected
+  chunk in the authority's cache. A changed chunk, newly loaded chunk or
+  staggered 20-tick audit verifies its cells before the solve. Missing chunks
+  detach the observation and do not acquire tickets. Loaded coil identity is
+  still checked each tick. Unformed and pre-volume layouts use the original
+  full verification path.
+- The colossal world fixture rotates a mounted pack in place with no neighbor
+  notification and requires invalidation on the following authority tick,
+  followed by reformation with the same controller identity and corrected
+  support count. This check needs the new CI before acceptance.
+
 ### Manual check for the experimental branch geometry
 
 1. Build an experimental supervisor with two primary and two secondary

@@ -25,6 +25,9 @@ class CoreReluctanceNetworkTest {
         assertEquals(2.25, result.reluctanceLength(), 1e-10);
         assertEquals(2, result.fluxAreaLanes(), 1e-10);
         assertEquals(List.of(1, -1, -1), result.windingSigns());
+        assertEquals(1, result.fluxShares().get(0), 1e-10);
+        assertEquals(.5, result.fluxShares().get(4), 1e-10);
+        assertEquals(.5, result.fluxShares().get(5), 1e-10);
         var branched = CoreMagnetics.forEquivalentPath(100, result.reluctanceLength(), result.fluxAreaLanes());
         var single = CoreMagnetics.forCore(100, 6);
         assertTrue(branched.inductance() > single.inductance());

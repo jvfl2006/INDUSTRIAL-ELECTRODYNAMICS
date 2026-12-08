@@ -17,6 +17,7 @@ public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<UUID>> pendingCableAttachments=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<net.minecraft.core.BlockPos>> pendingPlacements=new IdentityHashMap<>();
+    private static final Map<ServerLevel,NativeSupervisorValidation> supervisorValidation=new IdentityHashMap<>();
     private static volatile AuthorityCompatibility compatibility=AuthorityCompatibility.NONE;
     static void installCompatibility(AuthorityCompatibility adapter){
         Objects.requireNonNull(adapter);
@@ -36,6 +37,12 @@ public final class NativeAuthorityRuntime {
     static void legacyTopologyChanged(ServerLevel level){compatibility.topologyChanged(level);}
     static String legacyTopologyStatus(ServerLevel level){return compatibility.topologyStatus(level);}
     static void observeLegacyTopology(ServerLevel level){compatibility.observeTopology(level);}
+    static void supervisorFootprintChanged(Level level,net.minecraft.core.BlockPos pos){
+        if(level instanceof ServerLevel server&&server.getServer().isSameThread()){
+            var validation=supervisorValidation.get(server);
+            if(validation!=null)validation.changed(pos);
+        }
+    }
     static String request(ServerLevel level,int ticks,int substeps){return compatibility.request(level,ticks,substeps);}
     static String status(ServerLevel level){
         check(level);var durable=committed.get(level);
@@ -499,6 +506,8 @@ public final class NativeAuthorityRuntime {
         if(!data.healthy())throw new IllegalStateException(data.failure());
         var grid=data.grid();if(grid==null)return;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
+        var validation=supervisorValidation.computeIfAbsent(level,key->new NativeSupervisorValidation());
+        validation.prune(grid);
         for(var d:grid.deviceSpecs()){
             if(d.type().equals(NativeCableJunction.TYPE)){NativeCableJunction.point(d);continue;}
             // Reuse the supervisor footprint observation in this synchronous
@@ -506,15 +515,14 @@ public final class NativeAuthorityRuntime {
             PersistentGridFootprint observedFootprint=null;
             PersistentGridFootprint.Status observedStatus=null;
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("supervisor")){
-                var fp=PersistentGridFootprint.read(d.state());var status=fp.verify(level);
-                observedFootprint=fp;observedStatus=status;var n=grid.deviceState(d.id()).getCompound("IEDSupervisor");var pos=net.minecraft.core.BlockPos.of(d.position());
+                var observed=validation.observe(level,d);
+                var fp=observed.footprint();var status=observed.status();
+                observedFootprint=fp;observedStatus=status;var n=observed.structure();var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
                     data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
                     observedFootprint=null;observedStatus=null;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE
                          &&Math.floorMod(level.getGameTime()+d.position(),10)==0){
-                    // Only formation discovery is staggered. Loaded formed structures
-                    // still receive their integrity checks before every solver tick.
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){
                         data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();
@@ -668,6 +676,6 @@ public final class NativeAuthorityRuntime {
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
     }
 }
