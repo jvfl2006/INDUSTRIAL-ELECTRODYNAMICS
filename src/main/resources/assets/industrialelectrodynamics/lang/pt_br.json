@@ -1,4 +1,7 @@
 {
+  "ied.catalog.experimental_voltage_recorder.description": "Ligue em paralelo entre dois nós virtuais para registrar a forma de onda e a tensão eficaz. Entrada de 1 TΩ. Faixa experimental até 100 MV eficazes.",
+  "block.industrialelectrodynamics.experimental_voltage_recorder": "Registrador de formas de onda de laboratório de 100 MV",
+  "item.industrialelectrodynamics.experimental_voltage_recorder": "Registrador de formas de onda de laboratório de 100 MV",
   "ied.tx.capacity": "Capacidade",
   "ied.tx.segments": "Segmentos do núcleo",
   "ied.tx.structure_loss": "Perda na desmontagem",

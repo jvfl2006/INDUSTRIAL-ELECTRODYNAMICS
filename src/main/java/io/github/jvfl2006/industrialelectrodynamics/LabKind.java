@@ -52,6 +52,7 @@ public enum LabKind {
     CELL_SODIUM_ION_CENTRAL("cell_battery_sodium_ion_central",0,0.01),
     CAPACITOR("industrial_capacitor", 0.0001, 0.05),
     REACTOR("industrial_reactor", 0.1, 0.05),
+    EXPERIMENTAL_RECORDER("experimental_voltage_recorder",100_000_000,1e12),
     MULTIMETER("multimeter", 0, 10_000_000),
     AMMETER("ammeter", 0, 0.001),
     OSCILLOSCOPE("oscilloscope", 0, 10_000_000),
@@ -83,6 +84,6 @@ public enum LabKind {
     }
     public boolean battery(){return this==BATTERY_TEST||constructedBattery();}
     public boolean resistive(){return resistor!=null;}
-    public boolean meter(){return this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
+    public boolean meter(){return this==EXPERIMENTAL_RECORDER||this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}
     public boolean passive() { return this==CAPACITOR || this==REACTOR; }
 }

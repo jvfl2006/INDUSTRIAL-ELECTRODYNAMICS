@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/experimental_voltage_recorder"
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/experimental_voltage_recorder",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/experimental_voltage_recorder",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/experimental_voltage_recorder",
+      "y": 270
+    }
+  }
+}

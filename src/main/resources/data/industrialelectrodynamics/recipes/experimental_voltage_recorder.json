@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    "IMI",
+    "IRI"
+  ],
+  "key": {
+    "B": {
+      "item": "industrialelectrodynamics:ehv_bushing"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "industrialelectrodynamics:oscilloscope"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:experimental_voltage_recorder"
+  }
+}

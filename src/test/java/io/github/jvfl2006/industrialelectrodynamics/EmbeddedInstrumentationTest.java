@@ -52,8 +52,18 @@ class EmbeddedInstrumentationTest {
             assertThrows(IllegalArgumentException.class,()->spec(DM300Mode.NCV,false));
         }
     }
+    @Test void experimentalRecorderReportsCalibratedRangeAndSuppressesOverrangeSamples(){
+        var meter = new FixedMeterModel(LabKind.EXPERIMENTAL_RECORDER,new CompoundTag());
+        for(int i=0;i<512;i++)meter.sample(50_000_000,0.00005,.001,true);
+        assertEquals(50_000_000,meter.panel().getDouble("vrms"),.1);
+        assertTrue(meter.panel().getIntArray("trace").length>1);
+        for(int i=0;i<512;i++)meter.sample(101_000_000,0.000101,.001,true);
+        assertEquals("OVERRANGE",meter.panel().getString("state"));
+        assertFalse(meter.panel().contains("vrms"));
+        assertFalse(meter.panel().contains("trace"));
+    }
     @Test void fixedMeterSettingsAndReadingsAreNotConfusedWithCheckpoint(){
-        for(var kind:List.of(LabKind.MULTIMETER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
+        for(var kind:List.of(LabKind.MULTIMETER,LabKind.EXPERIMENTAL_RECORDER,LabKind.AMMETER,LabKind.OSCILLOSCOPE)){
             try(var g=new EmbeddedPermanentGrid()){
                 var cfg=new CompoundTag();cfg.putDouble("resistance",kind.defaultResistance);cfg.putDouble("value",kind.defaultValue);var root=new CompoundTag();root.put("IEDDevice",cfg);
                 g.importAll(List.of(new EmbeddedPermanentGrid.Device(id(1),0,"source",source(12,0,0)),new EmbeddedPermanentGrid.Device(id(2),1,kind.name(),root)),List.of(new EmbeddedPermanentGrid.Cable(id(11),t(1,0),t(2,0),.01),new EmbeddedPermanentGrid.Cable(id(12),t(2,1),t(1,1),.01)));

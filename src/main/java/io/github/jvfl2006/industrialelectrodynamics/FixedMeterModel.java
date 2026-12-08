@@ -19,8 +19,12 @@ final class FixedMeterModel {
     }
     CompoundTag panel(){
         var t=new CompoundTag();t.putString("kind",kind.id);t.putDouble("value",value);t.putDouble("resistance",resistance);t.putDouble("stored",0);
-        t.putString("state",reading==null?"PENDING":"ON");DeviceObservationMapper.signal(t,reading);
-        if(kind==LabKind.OSCILLOSCOPE&&reading!=null){double[] trace=reading.trace();int[] q=new int[trace.length];for(int j=0;j<q.length;j++)q[j]=Float.floatToIntBits((float)trace[j]);t.putIntArray("trace",q);}
+        t.putString("state",reading==null?"PENDING":"ON");
+        if(kind==LabKind.EXPERIMENTAL_RECORDER&&reading!=null&&reading.reading().rmsVolts()>value){
+            t.putString("state","OVERRANGE");t.putBoolean("measured",false);return t;
+        }
+        DeviceObservationMapper.signal(t,reading);
+        if((kind==LabKind.OSCILLOSCOPE||kind==LabKind.EXPERIMENTAL_RECORDER)&&reading!=null){double[] trace=reading.trace();int[] q=new int[trace.length];for(int j=0;j<q.length;j++)q[j]=Float.floatToIntBits((float)trace[j]);t.putIntArray("trace",q);}
         return t;
     }
 }

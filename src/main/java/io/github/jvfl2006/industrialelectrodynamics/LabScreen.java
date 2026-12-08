@@ -37,7 +37,7 @@ public final class LabScreen extends Screen {
     private boolean source(){return "source".equals(kind);}
     private boolean resistor(){return data.getBoolean("resistor");}
     private boolean passive(){return "industrial_capacitor".equals(kind)||"industrial_reactor".equals(kind);}
-    private boolean scope(){return "oscilloscope".equals(kind);}
+    private boolean scope(){return "oscilloscope".equals(kind)||"experimental_voltage_recorder".equals(kind);}
     private boolean ammeter(){return "ammeter".equals(kind);}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;fields.clear();
@@ -98,7 +98,7 @@ public final class LabScreen extends Screen {
     @Override public void tick(){super.tick();if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
     private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
-    private String num(String key,String suffix){return data.getBoolean("measured")?String.format(Locale.ROOT,"%.3f %s",data.getDouble(key),suffix):"--";}
+    private String num(String key,String suffix){return data.getBoolean("measured")?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
     private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);

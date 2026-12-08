@@ -1,4 +1,7 @@
 {
+  "ied.catalog.experimental_voltage_recorder.description": "Connect across two virtual nodes to record the waveform and RMS voltage. Input burden 1 TΩ. Experimental range up to 100 MV RMS.",
+  "block.industrialelectrodynamics.experimental_voltage_recorder": "100 MV Laboratory Waveform Recorder",
+  "item.industrialelectrodynamics.experimental_voltage_recorder": "100 MV Laboratory Waveform Recorder",
   "ied.tx.capacity": "Capacity",
   "ied.tx.segments": "Core segments",
   "ied.tx.structure_loss": "Disassembly loss",

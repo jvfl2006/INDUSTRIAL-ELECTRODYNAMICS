@@ -1004,7 +1004,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
         if(type.equals("supervisor"))return m.livePanel(supervisorWired(id));
         if(EmbeddedGeneratorDevices.supports(type)||supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
-        if(type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
+        if(type.equals("EXPERIMENTAL_RECORDER")||type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }
     CompoundTag deviceState(UUID id){
