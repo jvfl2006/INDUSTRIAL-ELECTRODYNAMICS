@@ -95,15 +95,7 @@ abstract class EmbeddedPersistentGridDevice {
             var kind=GridKind.valueOf(type.substring(5));
             return new EmbeddedPersistentGridSeriesDevice(kind,state);
         }
-        if(type.startsWith("phase:"))return new Built(state){
-            final EmbeddedPhaseModel model=new EmbeddedPhaseModel(PhaseKind.valueOf(type.substring(6)));{model.readState(saved);model.cabinetReady(true);}
-            CompoundTag apiPanel(){var t=model.panelData(false);t.remove("wired");return t;}
-            CompoundTag livePanel(boolean wired){return model.panelData(wired);}
-            void configurePanel(CompoundTag t){model.configure(t);}
-            void build(EmbeddedCircuitAccess b){model.buildCircuit(b);}
-            void endTick(long tick){model.endTick(tick);}
-            CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
-        };
+        if(type.startsWith("phase:"))return new Phase(PhaseKind.valueOf(type.substring(6)),state);
         if(type.startsWith("transformer:"))return new Built(state){
             final EmbeddedTransformerCircuitModel model=new EmbeddedTransformerCircuitModel();
             final boolean modular=type.equals("transformer:modular");
@@ -169,6 +161,16 @@ abstract class EmbeddedPersistentGridDevice {
     static double number(CompoundTag t,String k){
         if(!t.contains(k,99)||!Double.isFinite(t.getDouble(k)))throw new IllegalArgumentException("invalid "+k);
         return t.getDouble(k);
+    }
+    static final class Phase extends Built {
+        final EmbeddedPhaseModel model;
+        Phase(PhaseKind kind,CompoundTag state){super(state);model=new EmbeddedPhaseModel(kind);model.readState(saved);model.cabinetReady(true);}
+        CompoundTag apiPanel(){var t=model.panelData(false);t.remove("wired");return t;}
+        CompoundTag livePanel(boolean wired){return model.panelData(wired);}
+        void configurePanel(CompoundTag t){model.configure(t);}
+        void build(EmbeddedCircuitAccess b){model.buildCircuit(b);}
+        void endTick(long tick){model.endTick(tick);}
+        CompoundTag snapshot(){model.writeState(saved);return saved.copy();}
     }
     static final class Source extends EmbeddedPersistentGridDevice {
         final PersistentSourceModel model=new PersistentSourceModel();

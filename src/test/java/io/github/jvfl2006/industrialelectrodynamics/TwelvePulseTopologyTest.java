@@ -30,7 +30,10 @@ class TwelvePulseTopologyTest {
          grid.configureFamily(id(1),first);grid.configureFamily(id(2),displaced);
          var invalid=source(181);
          assertThrows(IllegalArgumentException.class,()->grid.configureFamily(id(2),invalid));
-         for(int tick=0;tick<30;tick++)grid.tick(tick,128);
+         grid.tick(0,128);
+         assertFalse(grid.livePanel(id(1)).getBoolean("live"));assertFalse(grid.livePanel(id(2)).getBoolean("live"));
+         grid.samplePhaseRedstone(id(1),true);grid.samplePhaseRedstone(id(2),true);
+         for(int tick=1;tick<30;tick++)grid.tick(tick,128);
          var panel=grid.livePanel(id(3));
          assertFalse(grid.suspended(id(3)),panel.toString());
          assertFalse(panel.getBoolean("fault"),panel.toString());
@@ -45,7 +48,10 @@ class TwelvePulseTopologyTest {
          try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
              assertEquals(30,restored.livePanel(id(2)).getDouble("phase"));
              assertFalse(restored.livePanel(id(3)).contains("phaseShift"));
-             for(int tick=30;tick<55;tick++)restored.tick(tick,128);
+             restored.tick(30,128);
+             assertFalse(restored.livePanel(id(2)).getBoolean("live"));
+             restored.samplePhaseRedstone(id(1),true);restored.samplePhaseRedstone(id(2),true);
+             for(int tick=31;tick<56;tick++)restored.tick(tick,128);
              assertEquals(30,Math.abs(restored.livePanel(id(3)).getDouble("phaseShift")),2);
              assertTrue(restored.livePanel(id(3)).getDouble("outputJ")>output);
          }
@@ -55,7 +61,7 @@ class TwelvePulseTopologyTest {
  private static CompoundTag source(double phase){
      var config=new CompoundTag();
      config.putDouble("volts",120);config.putDouble("hz",60);config.putDouble("phase",phase);
-     config.putDouble("resistance",.05);config.putDouble("trip",100);config.putBoolean("enabled",true);
+     config.putDouble("resistance",.05);config.putDouble("trip",100);config.putBoolean("enabled",true);config.putBoolean("redstoneStart",true);
      return config;
  }
 

@@ -881,6 +881,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void sampleSupervisorServices(UUID id,int units){
         editable();if(model(id) instanceof EmbeddedSupervisorDevice supervisor)supervisor.sampleServices(units);
     }
+    boolean phaseRedstoneStart(UUID id){return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
+    void samplePhaseRedstone(UUID id,boolean powered){
+        editable();if(model(id) instanceof EmbeddedPersistentGridDevice.Phase phase)phase.model.sampleRedstone(powered);
+    }
     void sampleCellAmbient(UUID id,double celsius){
         editable();if(model(id) instanceof EmbeddedCellPackDevice cell)cell.setAmbient(celsius);
     }

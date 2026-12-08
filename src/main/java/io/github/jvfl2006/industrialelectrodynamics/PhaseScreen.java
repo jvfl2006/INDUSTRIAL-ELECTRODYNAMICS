@@ -9,20 +9,22 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 final class PhaseScreen extends Screen{
- private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private Button apply,option;private boolean diagnosticsPage,phasorPage,reverse,phaseGuard;private final Map<String,EditBox> fields=new LinkedHashMap<>();
+ private final BlockPos pos;private CompoundTag data;private int x,y,ticks;private Button apply,option,trigger;private boolean diagnosticsPage,phasorPage,reverse,phaseGuard,redstoneStart;private final Map<String,EditBox> fields=new LinkedHashMap<>();
  private static final int W=330,H=256;
- private PhaseScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));pos=p;data=d;reverse=d.getBoolean("reverse");phaseGuard=d.getBoolean("phaseGuard");}
+ private PhaseScreen(BlockPos p,CompoundTag d){super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));pos=p;data=d;reverse=d.getBoolean("reverse");phaseGuard=d.getBoolean("phaseGuard");redstoneStart=d.getBoolean("redstoneStart");}
  static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(m.open())mc.setScreen(new PhaseScreen(m.pos(),m.data()));else if(mc.screen instanceof PhaseScreen s&&s.pos.equals(m.pos())){s.data=m.data();s.refresh();}}
  private boolean line(){return data.getString("device").equals("three_phase_line");}
  private boolean source(){return data.getString("device").equals("three_phase_test_source");}
  @Override public boolean isPauseScreen(){return false;}
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
  @Override protected void init(){
-  x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();apply=null;option=null;
+  x=(width-W)/2;y=(height-H)/2;clearWidgets();fields.clear();apply=null;option=null;trigger=null;
   if(data.getBoolean("board")){addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
   addRenderableWidget(Button.builder(Component.literal(diagnosticsPage?"Settings":"Diagnostics"),b->{diagnosticsPage=!diagnosticsPage;init();}).bounds(x+225,y+3,94,18).build());
   if(diagnosticsPage){addRenderableWidget(Button.builder(Component.literal(phasorPage?"Waveform":"Phasors"),b->{phasorPage=!phasorPage;init();}).bounds(x+11,y+229,90,19).build());addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());return;}
-  if(!line()&&!data.getBoolean("tripped"))option=addRenderableWidget(Button.builder(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")),b->{if(source())reverse=!reverse;else phaseGuard=!phaseGuard;b.setMessage(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")));}).bounds(x+166,y+143,153,17).build());
+  if(!line()&&!data.getBoolean("tripped"))option=addRenderableWidget(Button.builder(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")),b->{if(source())reverse=!reverse;else phaseGuard=!phaseGuard;b.setMessage(Component.literal(source()?(reverse?"ACB":"ABC"):(phaseGuard?"Phase loss: ON":"Phase loss: OFF")));}).bounds(x+166,y+143,source()?44:153,17).build());
+  if(source())trigger=addRenderableWidget(Button.builder(triggerLabel(),b->{redstoneStart=!redstoneStart;b.setMessage(triggerLabel());}).bounds(x+215,y+143,104,17)
+      .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("ied.phase.redstone_help"))).build());
   String[] keys=line()?new String[]{"length","rp","lp","cp"}:source()?new String[]{"volts","hz","phase","resistance","trip"}:new String[]{"trip"};
   int columns=source()?3:2, spacing=312/columns;
   for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%columns)*spacing,y+175+(i/columns)*29,spacing-10,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
@@ -31,8 +33,9 @@ final class PhaseScreen extends Screen{
   if(!line())addRenderableWidget(Button.builder(Component.literal("Reset trip"),b->send(false,true)).bounds(x+140,y+229,92,19).build());
   addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+239,y+229,80,19).build());refresh();
  }
- private void refresh(){boolean ok=data.getBoolean("editable")&&(!line()||!data.getBoolean("wired"));fields.values().forEach(e->e.setEditable(ok));if(apply!=null)apply.active=ok;if(option!=null)option.active=ok;}
- private void send(boolean enable,boolean reset){try{var t=data.copy();for(var e:fields.entrySet())t.putDouble(e.getKey(),Double.parseDouble(e.getValue().getValue().replace(',','.')));t.putBoolean("reverse",reverse);t.putBoolean("phaseGuard",phaseGuard);t.putBoolean("enabled",enable);t.putBoolean("reset",reset);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){Minecraft.getInstance().player.displayClientMessage(Component.literal("IED: Invalid numeric field; use a decimal number or scientific notation."),false);}}
+ private Component triggerLabel(){return Component.translatable(redstoneStart?"ied.phase.redstone_start":"ied.phase.manual_start");}
+ private void refresh(){boolean ok=data.getBoolean("editable")&&(!line()||!data.getBoolean("wired"));fields.values().forEach(e->e.setEditable(ok));if(apply!=null)apply.active=ok;if(option!=null)option.active=ok;if(trigger!=null)trigger.active=ok;}
+ private void send(boolean enable,boolean reset){try{var t=data.copy();for(var e:fields.entrySet())t.putDouble(e.getKey(),Double.parseDouble(e.getValue().getValue().replace(',','.')));t.putBoolean("reverse",reverse);t.putBoolean("phaseGuard",phaseGuard);if(source())t.putBoolean("redstoneStart",redstoneStart);t.putBoolean("enabled",enable);t.putBoolean("reset",reset);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){Minecraft.getInstance().player.displayClientMessage(Component.literal("IED: Invalid numeric field; use a decimal number or scientific notation."),false);}}
  private void txt(GuiGraphics g,String t,int a,int b,int c){g.drawString(font,t,x+a,y+b,c,false);}
  @Override public void render(GuiGraphics g,int mx,int my,float pt){
    renderBackground(g);g.fill(x-1,y-1,x+W+1,y+H+1,0xff829198);g.fill(x,y,x+W,y+H,0xff29363a);g.fill(x+2,y+2,x+W-2,y+24,0xff41515a);txt(g,title.getString(),10,8,0xffecede0);

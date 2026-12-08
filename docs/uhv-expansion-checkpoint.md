@@ -579,15 +579,36 @@ validated new electrical envelope. All six lots remain partial.
   overvoltage and the failed state persists in the native graph. The focused
   local Forge tests passed for the load/energy ledger, overload restore and
   catalog, and the resource checks passed for 277 bilingual catalog entries.
-- Full native CI now requires actual placed voltage divider and recorder
-  measurements at 1.2 MV, simulated overload isolation and graph cleanup. It
-  also requires balanced loads and recorder observations through 2, 10 and
-  50 km of configured native pi sections attached by regular cables. Those
-  electrical lengths are modeled in a compact world scene. The physical
-  cable distance and remote-residency scope are covered by different tests.
-- The graphical workflow checks the new divider's four baked orientations
-  and screenshot of its actual panel. New native and client runs require
-  inspection before these runtime checks can be counted as passed.
+- Full native run [48153403552](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48153403552)
+  passed its unit tests and packaging. Its compact world scene passed the
+  2, 10 and 50 km nominal pi runs at 23.928, 23.686 and 22.308 V, respectively.
+  These are electrical lengths modeled in a compact scene. A different
+  smoke test covers cable residency beyond loaded chunks.
+- The same world run reported 0 V at both ends of the compact divider
+  installation driven from a 1.2 MV setpoint. That installation failed
+  acceptance. The compact, exposed source terminals are a plausible arc
+  path at that voltage in the game, and the failed run lacked the source
+  trip diagnostics to establish it. The next world gate checks the physical terminals at 24 kV with a
+  floating source. The strict 1.2 MV, 2 MV isolation and restart tests on
+  the component remain in the automated suite. Verify a suitably isolated
+  rated world installation separately, including the source trip state and
+  the arc geometry, before certifying it.
+- The graphical workflow checks the divider's four baked orientations and
+  captures its instrument panel.
+
+## Continuation — common start for phase-displaced sources (2026-12-08)
+
+- Three-phase lab sources can be armed for a shared redstone signal.
+  On activation they restart at each configured angle, so sources adjusted
+  at different times can supply the existing twelve-pulse rectifier with a
+  fixed displacement. Existing source saves open in manual mode. The
+  configured mode persists, and local redstone is resampled on world load.
+  Sampling never requires loading a missing chunk.
+- The loaded two-bridge unit test checks both sources wait for a signal,
+  a 30° displacement, sequence, energy balance and synchronized restart.
+  The long-line fixture installs a physical redstone block per source only
+  after checking that each one is armed and inactive. Check full and isolated
+  native workflows before certifying the new gameplay gate.
 
 ### Manual instrument check in Minecraft
 
@@ -595,10 +616,10 @@ validated new electrical envelope. All six lots remain partial.
    source off, wire the source across HV and COM. Wire a recorder across
    OUT and COM. Check the panel before energizing to identify the input and
    output readings separately.
-2. Run the source at 24 V DC and compare the two measurements with the
-   unloaded ratio shown on the panel. A high-impedance recorder should
-   observe close to 24 mV. Replace it with a lower impedance meter to check
-   that the output changes with the load.
+2. Run the source floating at 24 kV DC in the game and compare the two
+   measurements with the unloaded ratio shown on the panel. A high-impedance
+   recorder should observe close to 24 V. Replace it with a lower impedance
+   meter to check that the output changes with the load.
 3. Restore the recorder, stop the source and reopen the world. Verify the
    three terminals and their two cable pairs retain their original graph
    connections. The automated lab gate handles the rated and overrange cases.
@@ -621,9 +642,9 @@ validated new electrical envelope. All six lots remain partial.
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Industrial HV/EHV gameplay families, directional support shell ownership, 300/420-cell formation/rebuild, ordinary two-stage chain, chunk lifecycle, graphical panels, post-fix isolated three-family restart passed | General branched magnetic topology, differentiated magnetic model, complete virtual-range acceptance, latest full CI, new powered colossal gate and manual visual review |
-| C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
-| D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
+| B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Independently wound nonlinear paths, differentiated per-family loss models and full class-range acceptance |
+| C | Six lab converter variants, loaded twelve-pulse rectifier and ordinary Create AC chain through two transformer stages with an energy audit | Remaining families, three-phase collector and high-range end-to-end gameplay acceptance |
+| D | Distribution parts, operations console, redstone alarm, quality recorder, loaded 2/10/50 km pi sections and divider component rated tests | Full mechanical and electrical station families and loaded world installation at the rated divider limit |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
 

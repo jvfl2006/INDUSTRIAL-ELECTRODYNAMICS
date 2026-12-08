@@ -572,15 +572,23 @@ public final class NativeAuthorityRuntime {
             if(fp.master()!=d.position()||footprintStatus==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
             var pos=net.minecraft.core.BlockPos.of(d.position());
-            if(NativeLoadedWorld.loaded(level,pos)){
+            boolean loaded=NativeLoadedWorld.loaded(level,pos);
+            if(loaded){
                 if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
                     throw new IllegalStateException("native device identity changed at "+pos);
                 resident.put(d.position(),new NativeDeviceViewOwner.View<>(d.id(),view));
             }
+            if(d.type().equals("phase:SOURCE")&&grid.phaseRedstoneStart(d.id()))
+                grid.samplePhaseRedstone(d.id(),loaded&&residentRedstone(level,pos));
         }
         // Publish residency only after validating the entire loaded footprint.
         // Missing chunks detach views; they do not remove devices or cables.
         data.deviceViews().reconcile(resident);
+    }
+    private static boolean residentRedstone(ServerLevel level,net.minecraft.core.BlockPos pos){
+        // Weak-power checks can sample the neighbors of the adjacent blocks.
+        for(int x:new int[]{-2,2})for(int z:new int[]{-2,2})if(!NativeLoadedWorld.loaded(level,pos.offset(x,0,z)))return false;
+        return level.hasNeighborSignal(pos);
     }
     static Optional<CompoundTag> projectedState(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);

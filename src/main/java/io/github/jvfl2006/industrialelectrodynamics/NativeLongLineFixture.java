@@ -11,6 +11,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 
 /** Real Forge placement and cabling of game pi sections. Electrical lengths
  * belong to the configurable line models; the blocks occupy a compact scene. */
@@ -23,6 +24,7 @@ final class NativeLongLineFixture {
     private final int originalDevices, originalCables;
     private int wired;
     private long started;
+    private boolean energized;
 
     NativeLongLineFixture(ServerLevel level, BlockPos base, EmbeddedPermanentGrid grid, long tick) {
         placedAt = tick;
@@ -66,6 +68,7 @@ final class NativeLongLineFixture {
     private static CompoundTag source(boolean enabled) {
         var settings = new CompoundTag();
         settings.putBoolean("enabled", enabled);
+        settings.putBoolean("redstoneStart", true);
         settings.putDouble("volts", 24);
         settings.putDouble("hz", 60);
         settings.putDouble("resistance", .05);
@@ -112,6 +115,15 @@ final class NativeLongLineFixture {
             }
             return false;
         }
+        if (!energized) {
+            for (var chain : chains) {
+                require(!grid.livePanel(id(grid, chain.source())).getBoolean("live"), "armed source ran before the redstone signal");
+                put(level, chain.source().above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            }
+            energized = true;
+            started = tick;
+            return false;
+        }
         if (tick - started < 80) return false;
         double previousVoltage = Double.POSITIVE_INFINITY;
         var report = new ArrayList<String>();
@@ -134,7 +146,10 @@ final class NativeLongLineFixture {
             require(observed.getCompound("qualityHistory").getList("windows", 10).size() > 0, "long line history absent");
             report.add(String.format(java.util.Locale.ROOT, "%d m %.3f V %.3f J", chain.metres(), voltage, joules));
         }
-        for (var chain : chains) configure(level, chain.source(), source(false));
+        for (var chain : chains) {
+            require(level.removeBlock(chain.source().above(),false),"redstone cleanup");
+            configure(level, chain.source(), source(false));
+        }
         for (int index = placements.size() - 1; index >= 0; index--) require(level.removeBlock(placements.get(index), false), "cleanup " + placements.get(index));
         require(grid.status().devices() == originalDevices && grid.status().cables() == originalCables, "orphan graph objects");
         LogUtils.getLogger().info("IED_NATIVE_LONG_PI_LINE_PASS: {}", String.join(" / ", report));
