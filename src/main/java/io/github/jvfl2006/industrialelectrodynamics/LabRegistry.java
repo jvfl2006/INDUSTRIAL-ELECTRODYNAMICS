@@ -100,12 +100,14 @@ public final class LabRegistry {
     public static final RegistryObject<IedDeviceBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->WindingViewFactory.coil(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));
     public static final RegistryObject<IedDeviceBlock> LINKED_SECONDARY=BLOCKS.register("linked_secondary_coil",()->WindingViewFactory.coil(BlockBehaviour.Properties.of().strength(3).noOcclusion(),true));
     public static final RegistryObject<IedDeviceBlock> SUPERVISOR=BLOCKS.register("transformer_supervisor",()->WindingViewFactory.supervisor(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<IedDeviceBlock> UHV_SUPERVISOR=BLOCKS.register("uhv_supervisor",()->new NativeSupervisorBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> COIL_ENTITY=ENTITIES.register("linked_coil",()->BlockEntityType.Builder.of(WindingViewFactory::coilEntity,LINKED_PRIMARY.get(),LINKED_SECONDARY.get()).build(null));
-    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SUPERVISOR_ENTITY=ENTITIES.register("transformer_supervisor",()->BlockEntityType.Builder.of(WindingViewFactory::supervisorEntity,SUPERVISOR.get()).build(null));
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SUPERVISOR_ENTITY=ENTITIES.register("transformer_supervisor",()->BlockEntityType.Builder.of(WindingViewFactory::supervisorEntity,SUPERVISOR.get(),UHV_SUPERVISOR.get()).build(null));
     static {
       GRID_ITEMS.put("linked_primary_coil",ITEMS.register("linked_primary_coil",()->new BlockItem(LINKED_PRIMARY.get(),new Item.Properties())));
       GRID_ITEMS.put("linked_secondary_coil",ITEMS.register("linked_secondary_coil",()->new BlockItem(LINKED_SECONDARY.get(),new Item.Properties())));
       GRID_ITEMS.put("transformer_supervisor",ITEMS.register("transformer_supervisor",()->new BlockItem(SUPERVISOR.get(),new Item.Properties())));
+      GRID_ITEMS.put("uhv_supervisor",ITEMS.register("uhv_supervisor",()->new BlockItem(UHV_SUPERVISOR.get(),new Item.Properties())));
     }
     public static boolean isIndustrialWire(ItemStack s){
       for(var profile:io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.values()){var item=GRID_ITEMS.get(profile.id);if(item.isPresent()&&s.is(item.get()))return true;}

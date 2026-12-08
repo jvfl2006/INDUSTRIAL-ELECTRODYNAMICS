@@ -36,7 +36,7 @@ public final class IndustrialElectrodynamics {
             TransformerGeometry.initialize(LabRegistry.TRANSFORMER.get());
             TransformerGeometry.initialize(LabRegistry.CONTROLLER.get());
             LabRegistry.GRID.forEach((k,b)->GridGeometry.initialize(b.get(),k));
-            CoilGeometry.initialize(LabRegistry.LINKED_PRIMARY.get());CoilGeometry.initialize(LabRegistry.LINKED_SECONDARY.get());WindingViewFactory.supervisorGeometry(LabRegistry.SUPERVISOR.get());LabRegistry.PHASE.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.CONVERTERS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.PROTECTIONS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));
+            CoilGeometry.initialize(LabRegistry.LINKED_PRIMARY.get());CoilGeometry.initialize(LabRegistry.LINKED_SECONDARY.get());WindingViewFactory.supervisorGeometry(LabRegistry.SUPERVISOR.get());WindingViewFactory.supervisorGeometry(LabRegistry.UHV_SUPERVISOR.get());LabRegistry.PHASE.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.CONVERTERS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));LabRegistry.PROTECTIONS.forEach((k,b)->CabinetGeometry.initialize(b.get(),k));
             TransformerConductorGeometry.initialize((IedDeviceBlock)LabRegistry.PARTS.get("module_bushing").get(),true);
             TransformerConductorGeometry.initialize((IedDeviceBlock)LabRegistry.PARTS.get("module_busbar").get(),false);
             GeneratorRegistry.initGeometry();

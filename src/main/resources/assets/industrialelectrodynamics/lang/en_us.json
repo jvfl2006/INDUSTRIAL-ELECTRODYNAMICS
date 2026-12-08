@@ -1138,5 +1138,11 @@
   "ied.catalog.experimental_recorder_range": "Game range: %s V RMS | Input: %s Ω",
   "ied.catalog.core_pack_game": "Virtual reinforcement module; not an independent winding.",
   "ied.tx.reinforcement_count": "Reinforcement packs",
-  "ied.tx.pack_help": "Place a laminated pack against any free core face. Its marked face points toward the clicked block."
+  "ied.tx.pack_help": "Place a laminated pack against any free core face. Its marked face points toward the clicked block.",
+  "item.industrialelectrodynamics.uhv_supervisor": "Monumental Transformer Console",
+  "block.industrialelectrodynamics.uhv_supervisor": "Monumental Transformer Console",
+  "ied.catalog.uhv_supervisor.description": "Industrial operator console for the native modular magnetic structure. Shares the standard supervisor simulation; no independent power output.",
+  "ied.tx.uhv_console_title": "MONUMENTAL / CONTROL",
+  "ied.tx.modular_console_title": "TRANSFORMER / MODULAR",
+  "ied.tx.console_note": "This console is a larger operator station. Capacity depends on the assembled virtual structure, not the console."
 }

@@ -168,12 +168,15 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==18){
                 var pos=modularPos.offset(0,0,5);
-                require(level.setBlock(pos,LabRegistry.SUPERVISOR.get().defaultBlockState(),3),"native supervisor placement");
+                require(level.setBlock(pos,LabRegistry.UHV_SUPERVISOR.get().defaultBlockState(),3),"native monumental supervisor placement");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++){
                     if(x==2&&y==0)continue;
                     var part=y==0?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
                     require(level.setBlock(pos.offset(x,y,0),part.defaultBlockState(),3),"native linked loop placement");
                 }
+                var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
+                require(level.setBlock(pos.offset(2,-2,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"vertical core reinforcement");
+                require(level.setBlock(pos.offset(2,-1,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"horizontal core reinforcement");
                 phase=19;return;
             }
             if(phase==19){
@@ -182,12 +185,15 @@ public final class NativeFreshAuthorityFixture {
                 require(level.getBlockEntity(pos) instanceof NativeSupervisorEntity,"supervisor legacy view");
                 require(level.getBlockEntity(pos.offset(1,0,0)) instanceof NativeLinkedCoilEntity,"coil legacy view");
                 require(grid.meshContactCount()==4,"supervisor internal contacts missing");
+                require(grid.livePanel(id).getInt("reinforcementCount")==2,"reinforcement footprint missing");
+                require(NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos)).getBoolean("monumentalConsole"),"console variant missing");
                 var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putDouble("p",100);config.putDouble("s",200);NativePanelDispatch.apply(level,view,config);
                 require(grid.livePanel(id).getDouble("s")==200,"supervisor turns rejected");
                 var terminal=NativeCablePlacement.select(level,new CableSavedState.Endpoint(pos.offset(1,0,0),0));require(!terminal.device().equals(id),"coil must own physical terminal identity");
                 require(level.removeBlock(pos.offset(1,0,0),false),"coil removal");
                 require(!grid.livePanel(id).getBoolean("formed")&&grid.meshContactCount()==0,"removed coil left active magnetic branches");
                 require(level.removeBlock(pos,false),"supervisor removal");
+                level.removeBlock(pos.offset(2,-2,0),false);level.removeBlock(pos.offset(2,-1,1),false);
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(pos.offset(x,y,0),false);
                 LogUtils.getLogger().info("IED_NATIVE_SUPERVISOR_PASS: registered supervisor, linked loop, controls, physical coil terminal and atomic invalidation");
                 phase=20;return;

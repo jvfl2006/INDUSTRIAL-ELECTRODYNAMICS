@@ -40,12 +40,24 @@ for id_ in fixed:
     else:
         for i in range(4):
             check_model(json.loads((a/f"models/block/synchronizer/{i}.json").read_text()),id_)
-print("35 new item definitions, 18 cabinet layouts and fixed model bounds checked.")
+uhv_ids={"uhv_core_pack","experimental_voltage_recorder","uhv_supervisor"}
+for id_ in uhv_ids:
+    assert catalog.count('"'+id_+'"')==1,id_
+    for locale in ("en_us","pt_br"):
+        strings=json.loads((a/f"lang/{locale}.json").read_text())
+        assert strings.get(f"ied.catalog.{id_}.description"),(id_,locale)
+    check_model(json.loads((a/f"models/block/{id_}.json").read_text()),id_)
+    for path in (f"blockstates/{id_}.json",f"models/item/{id_}.json"):
+        assert (a/path).is_file(),path
+    for folder in ("recipes","loot_tables/blocks"):
+        assert (root/f"src/main/resources/data/{ns}/{folder}/{id_}.json").is_file(),(folder,id_)
+assert len(json.loads((a/"blockstates/uhv_core_pack.json").read_text())["variants"])==6
+print("35 AC item definitions, 18 cabinet layouts and 3 experimental UHV asset contracts checked.")
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as z:
         names=set(z.namelist())
         prefix=f"assets/{ns}/"
-        for id_ in all_ids:
+        for id_ in all_ids|uhv_ids:
             for path in (f"blockstates/{id_}.json",f"models/item/{id_}.json"):
                 assert prefix+path in names,path
         for layout in layouts:

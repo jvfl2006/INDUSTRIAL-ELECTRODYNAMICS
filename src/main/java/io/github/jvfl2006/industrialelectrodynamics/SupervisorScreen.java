@@ -26,7 +26,7 @@ final class SupervisorScreen extends Screen {
     private String error="";
     private String pDraft,sDraft,vDraft="24",fDraft="60";
     private SupervisorScreen(BlockPos p,CompoundTag d){
-        super(Component.literal("TRANSFORMER / MODULAR TX"));pos=p;data=d;
+        super(Component.translatable(d.getBoolean("monumentalConsole")?"ied.tx.uhv_console_title":"ied.tx.modular_console_title"));pos=p;data=d;
         pDraft=Integer.toString(d.getInt("p"));sDraft=Integer.toString(d.getInt("s"));
     }
     static void receive(LabNetwork.Panel m){
@@ -110,7 +110,7 @@ final class SupervisorScreen extends Screen {
         int u=axes[0],w=axes[1];if(u==1){int a=u;u=w;w=a;}
         int du=hi[u]-lo[u]+1,dw=hi[w]-lo[w]+1;
         double scale=Math.min(144.0/du,58.0/dw);
-        int size=Math.max(2,(int)Math.floor(scale));
+        int size=Math.max(1,(int)Math.floor(scale));
         int ox=158-(int)(du*scale/2),oy=88-(int)(dw*scale/2);
         for(int i=0;i<path.size();i++){
             var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
@@ -119,7 +119,7 @@ final class SupervisorScreen extends Screen {
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,type==0?0xff8a999d:0xffefbd80);
             if(type!=0&&size>=7){int bands=Math.max(2,Math.min(size-1,(type==1?np:ns)/35));for(int k=1;k<bands;k++){int yy=b+k*size/bands;g.fill(x+a,y+yy,x+a+size,y+yy+1,0xff543a2a);}}
         }
-        if(flux&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
+        if(flux&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
             int i=(ticks/3)%path.size();var c=path.getCompound(i);int a=ox+(int)((coord(c,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(c,w))*scale);
             g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
         }
@@ -130,8 +130,10 @@ final class SupervisorScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
         for(int a:new int[]{4,W-7})for(int b:new int[]{4,H-7}){g.fill(x+a,y+b,x+a+3,y+b+3,0xffafaaa0);g.fill(x+a+1,y+b+1,x+a+2,y+b+2,0xff30393c);}
-        draw(g,"TRANSFORMER / MODULAR TX",12,9,INK);
-        String st=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":tr(data.getBoolean("formed")?"formed":"unformed").getString();draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:WARN);
+        String stTitle=title.getString();
+        String st=data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":tr(data.getBoolean("formed")?"formed":"unformed").getString();
+        draw(g,font.plainSubstrByWidth(stTitle,Math.max(30,W-32-font.width(st))),12,9,INK);
+        draw(g,st,W-12-font.width(st),9,data.getBoolean("formed")&&!data.getBoolean("numericalSuspended")?GREEN:WARN);
         if(tab==0){
             int np=(int)Math.max(1,val(p,data.getInt("p"))),ns=(int)Math.max(1,val(s,data.getInt("s")));
             diagram(g,np,ns);
@@ -186,7 +188,9 @@ final class SupervisorScreen extends Screen {
             }else{
                 yy=metric(g,"structure",st,yy);
                 yy=metric(g,"segments",Integer.toString(data.getInt("segments")),yy);
-                metric(g,"windings",Integer.toString(coils().size()),yy);
+                yy=metric(g,"windings",Integer.toString(coils().size()),yy);
+                yy=metric(g,"reinforcement_count",data.contains("reinforcementCount")?Integer.toString(data.getInt("reinforcementCount")):"--",yy);
+                if(data.getBoolean("monumentalConsole"))wrap(g,tr("console_note").getString(),16,yy+4,280,DIM);
             }
         }else{
             int yy=wrap(g,"Build a closed magnetic path. Place linked winding sections along straight legs in the same direction.",12,56,292,INK);

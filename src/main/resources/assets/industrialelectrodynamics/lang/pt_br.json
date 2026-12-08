@@ -1075,5 +1075,11 @@
   "ied.catalog.experimental_recorder_range": "Faixa no jogo: %s V eficaz | Entrada: %s Ω",
   "ied.catalog.core_pack_game": "Módulo de reforço virtual; não é um enrolamento independente.",
   "ied.tx.reinforcement_count": "Pacotes de reforço",
-  "ied.tx.pack_help": "Instale o pacote laminado em qualquer face livre do núcleo. A face marcada aponta para o bloco clicado."
+  "ied.tx.pack_help": "Instale o pacote laminado em qualquer face livre do núcleo. A face marcada aponta para o bloco clicado.",
+  "item.industrialelectrodynamics.uhv_supervisor": "Console de Transformador Monumental",
+  "block.industrialelectrodynamics.uhv_supervisor": "Console de Transformador Monumental",
+  "ied.catalog.uhv_supervisor.description": "Console industrial para a estrutura magnética modular nativa. Compartilha a simulação do supervisor convencional; sem saída elétrica própria.",
+  "ied.tx.uhv_console_title": "MONUMENTAL / CONTROLE",
+  "ied.tx.modular_console_title": "TRANSFORMADOR / MODULAR",
+  "ied.tx.console_note": "Esta é uma estação de operação maior. A capacidade depende da estrutura virtual montada, não do console."
 }

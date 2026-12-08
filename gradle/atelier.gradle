@@ -21,7 +21,7 @@ tasks.register('generateAtelier') {
         def decoded=new InflaterInputStream(new ByteArrayInputStream(Base64.decoder.decode(file('gradle/atelier_geometry.b64').text.trim()))).getText('UTF-8')
         def models=new JsonSlurper().parseText(decoded)
         assert models.size()==13 : "Unexpected Ateliê geometry"
-        def palette=[steel:[78,89,92],iron:[43,52,58],edge:[136,147,145],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],bronze:[132,72,39],brass:[179,145,75],ceramic:[212,202,172],black:[23,29,30],red:[158,51,42],blue:[54,98,144],amber:[215,161,57],led:[35,65,46],laminated:[111,121,123],plate:[174,166,139],warning:[191,149,56],scope:[16,30,23],display:[17,30,25],gauge:[221,214,183],oil:[60,79,83],vent:[42,49,52],silver:[162,173,175],insulation:[83,60,40],porcelain_brown:[112,65,42],glass_green:[96,157,138],polymer_dark:[79,86,88],polymer_gray:[132,141,145],tank_blue:[62,91,120],ground_green:[58,103,72],relay_case:[113,121,112],battery_open_case:[76,94,105],battery_closed_case:[34,42,48]]
+        def palette=[steel:[78,89,92],iron:[43,52,58],edge:[136,147,145],green:[66,93,78],panel:[34,44,47],copper:[181,101,51],bronze:[132,72,39],brass:[179,145,75],ceramic:[212,202,172],black:[23,29,30],red:[158,51,42],blue:[54,98,144],amber:[215,161,57],led:[35,65,46],laminated:[111,121,123],plate:[174,166,139],warning:[191,149,56],scope:[16,30,23],display:[17,30,25],gauge:[221,214,183],oil:[60,79,83],vent:[42,49,52],silver:[162,173,175],insulation:[83,60,40],porcelain_brown:[112,65,42],glass_green:[96,157,138],polymer_dark:[79,86,88],polymer_gray:[132,141,145],tank_blue:[62,91,120],ground_green:[58,103,72],relay_case:[113,121,112],battery_open_case:[76,94,105],battery_closed_case:[34,42,48],monumental_console:[61,54,77],monumental_panel:[38,45,53]]
         def saveJson={String path,Object obj->
             def f=new File(output,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')
         }
@@ -36,6 +36,16 @@ tasks.register('generateAtelier') {
                 if(mat in ['laminated','copper','bronze','vent']){int pitch=mat=='laminated'?4:8;if(y%pitch==0)d-=30;if(y%pitch==1)d+=15}
                 if(mat=='warning'&&((x+y)%12)<5){im.setRGB(x,y,0x202520);continue}
                 if(mat=='scope'&&(x%6==4||y%6==4))d+=12
+                if(mat=='monumental_console'){
+                    if(x<2||x>29||y<2||y>29)d-=15
+                    if((y==4||y==27)&&x>=4&&x<=27){im.setRGB(x,y,0x9d81c4);continue}
+                    if((x==3||x==28)&&(y==3||y==28)){im.setRGB(x,y,0xadb0ba);continue}
+                }
+                if(mat=='monumental_panel'){
+                    if(x==0||y==0)d+=18
+                    if(x==31||y==31)d-=18
+                    if((y==8||y==16||y==24)&&x>4&&x<27)d-=12
+                }
                 im.setRGB(x,y,rgb(c,d))
             }
             if(mat=='gauge'){
