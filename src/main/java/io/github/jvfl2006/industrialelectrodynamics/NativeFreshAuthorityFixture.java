@@ -186,6 +186,12 @@ public final class NativeFreshAuthorityFixture {
                 require(level.getBlockEntity(pos.offset(1,0,0)) instanceof NativeLinkedCoilEntity,"coil legacy view");
                 require(grid.meshContactCount()==4,"supervisor internal contacts missing");
                 require(grid.livePanel(id).getInt("reinforcementCount")==2,"reinforcement footprint missing");
+                var trim=pos.offset(2,1,1);var decor=LabRegistry.PARTS.get("uhv_tank_cladding").get();
+                require(level.setBlock(trim,decor.defaultBlockState(),3),"monumental cladding placement");
+                var footprint=PersistentGridFootprint.read(grid.deviceState(id));
+                require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE,"decorative neighbor broke magnetic footprint");
+                require(level.removeBlock(trim,false),"monumental cladding removal");
+                require(footprint.verify(level)==PersistentGridFootprint.Status.COMPLETE,"decorative removal broke magnetic footprint");
                 require(NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos)).getBoolean("monumentalConsole"),"console variant missing");
                 var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putDouble("p",100);config.putDouble("s",200);NativePanelDispatch.apply(level,view,config);
                 require(grid.livePanel(id).getDouble("s")==200,"supervisor turns rejected");

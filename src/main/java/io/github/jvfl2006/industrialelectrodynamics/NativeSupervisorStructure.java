@@ -73,7 +73,11 @@ final class NativeSupervisorStructure {
   var checked=new HashSet<BlockPos>(cells);for(var q:cells)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=scan.state(master);if(masterState==null)return null;
   expected.add(PersistentGridFootprint.Cell.expected(master,masterState.getBlock(),masterState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING),-1,-1));
-  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){var s=scan.state(q);if(s==null)return null;expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.is(LabRegistry.PARTS.get("uhv_core_pack").get())?s.getValue(UhvCorePackBlock.FACING):null,-1,-1));}
+  var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){
+   var s=scan.state(q);if(s==null)return null;
+   boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
+   expected.add(cells.contains(q)||pack?PersistentGridFootprint.Cell.expected(q,s.getBlock(),pack?s.getValue(UhvCorePackBlock.FACING):null,-1,-1):PersistentGridFootprint.Cell.supervisorBoundary(q));
+  }
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
   int smallestSection=5, reinforcementCount=0;

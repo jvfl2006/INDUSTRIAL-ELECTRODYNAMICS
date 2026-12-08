@@ -15,14 +15,21 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /** A verified master/section footprint; never requests a chunk or retains a block entity. */
 final class PersistentGridFootprint {
     enum Status { COMPLETE, UNLOADED, BROKEN }
+    // Predicate marker, not a registered block. Used only for nonmagnetic
+    // neighbours of a supervisor; they are not owned construction pieces.
+    private static final String SUPERVISOR_BOUNDARY="ied:supervisor_clear_boundary";
     record Cell(long pos,String block,String facing,int index,int large){
         Cell {
-            if(block.isBlank()||index < -1||large < -1||large>1)throw new IllegalArgumentException("invalid footprint cell");
+            if(block.isBlank()||index < -1||large < -1||large>1||
+                block.equals(SUPERVISOR_BOUNDARY)&&(!facing.isEmpty()||index!=-1||large!=-1))throw new IllegalArgumentException("invalid footprint cell");
         }
         static Cell expected(BlockPos p,Block block,Direction facing,int index,int large){
             return new Cell(p.asLong(),BuiltInRegistries.BLOCK.getKey(block).toString(),facing==null?"":facing.getName(),index,large);
         }
+        static Cell supervisorBoundary(BlockPos p){return new Cell(p.asLong(),SUPERVISOR_BOUNDARY,"",-1,-1);}
+        boolean boundary(){return block.equals(SUPERVISOR_BOUNDARY);}
         boolean matches(BlockState s){
+            if(boundary())return !IndustrialPartBlock.magnetic(s)&&!s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
             if(!BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block))return false;
             if(!facing.isEmpty()){
                 Direction actual=s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?s.getValue(BlockStateProperties.HORIZONTAL_FACING):
@@ -46,7 +53,7 @@ final class PersistentGridFootprint {
     private final List<Cell> cells;
     private final Map<Long,Cell> byPosition;
     PersistentGridFootprint(List<Cell> cells){
-        if(cells.isEmpty()||cells.size()>2048)throw new IllegalArgumentException("invalid footprint");
+        if(cells.isEmpty()||cells.size()>2048||cells.get(0).boundary())throw new IllegalArgumentException("invalid footprint");
         this.cells=List.copyOf(cells);
         byPosition=new HashMap<>();
         for(Cell cell:this.cells){
