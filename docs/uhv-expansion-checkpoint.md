@@ -224,11 +224,58 @@ validated new electrical envelope. All six lots remain partial.
   distinct remaining machine families, broader numeric acceptance, structural
   lifecycle verification and release gates remain open.
 
+## Continuation — Lot A numerical audit and measured gameplay workload (2026-12-08)
+
+- `52546a7`: checked matrix factorization rejects failed/nonfinite candidates;
+  game solver restores the previous candidate on failure. Stable row norms
+  avoid intermediate square overflow. Dense/sparse singular and mixed-scale
+  fixtures pass. Independent native graph regression now covers 64 and 256
+  ordinary virtual circuits with suspension, checkpoint and explicit recovery.
+  Full native CI 48124945416 succeeded.
+- `bd779d2`: ordinary AC/DC ledger audit uses 128 and 256 microsteps, checks
+  source/load/series loss accounting and persistence. Real Forge fixture
+  places, powers, observes and dismantles 32 ordinary game circuits (64 devices
+  and 64 physical cables) while measuring 20 server event spans and authority
+  samples. Full native CI 48125413119 succeeded, including restart.
+- `b5cbecb`: sparse row norms visit only stored coefficients; matrix scaling
+  refreshes after its configured reuse interval and full Jacobian rebuild.
+  Arithmetic exceptions in island evaluation are transactionally isolated;
+  structural/linkage failures still quarantine the authority. Both nonfinite
+  residual and arithmetic-exception rollback tests verify independent circuit
+  progress, checkpoint persistence and explicit recovery. Full native run
+  48125785113 succeeded, including restart and candidate artifact 16197885772.
+  https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48125785113
+- Forge workload observations for the same 32-circuit fixture (20 samples):
+  run 48125413119 p95 authority 11.713 ms / server event span 17.293 ms;
+  run 48125785113 p95 authority 15.728 ms / server event span 20.712 ms.
+  The latest 300-cell idle fixture measured authority p95 13.230 ms.
+  These are defined CI runner observations, not arbitrary-world performance
+  guarantees or real electrical equipment ratings.
+- `518e252`: adds bounded, session-local numerical suspension diagnostics
+  through the read-only native API and existing device command: reason, game
+  tick, representative device identity, planned/attempted substeps, iterations,
+  finite residual when available, bounded equipment locations and recovery
+  strategy. Suspension persists; historical diagnostic details are explicitly
+  unavailable after reload rather than fabricated. CI 48126799834 is pending.
+- The earlier 19-point standalone voltage/energy sweep, virtual collector /
+  supervisor reported-case graph regression, sequential meter regression,
+  overheated collector trip/rearm tests, reactive companion timestep tests and
+  structural quarantine/recovery path remain in the suite. This does not
+  establish manual reproduction of the original player world or the root cause
+  of its reported heating event.
+- The solver core uses double state and matrix values, while legacy coupling
+  coefficients and the network timestep calculation retain some float
+  arithmetic. No arbitrary tolerance relaxation or protection-limit removal.
+  Per-island required-substep selection is existing adaptive scheduling;
+  general error-controlled retry/refinement is not claimed. Further complete
+  precision-boundary/magnetic review and original-world manual reproduction
+  remain open before declaring the original entire Lot A specification closed.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
-| A | Isolation, rollback, finite-value validation, persistent recovery, defined workloads | Complete requested numerical/energy audit and broader full-world performance testing |
+| A | Checked factorization, stable/renewed sparse scaling, transactional numeric rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart passed | Latest diagnostic CI, complete original precision-boundary review and manual reported-world reproduction |
 | B | Reinforced modular structure, functional virtual services, 300-cell formation, actual chunk lifecycle | Distinct remaining colossal equipment families and energized gameplay validation across requested ranges |
 | C | Six lab converter variants, ordinary integrated game-graph chain | Complete remaining families, broader gameplay-chain coverage and full virtual range validation (ordinary Create-driven chain passed) |
 | D | Distribution parts, read-only operations consoles, redstone alarm and quality recorder | Remaining infrastructure families and requested operating-envelope acceptance |
