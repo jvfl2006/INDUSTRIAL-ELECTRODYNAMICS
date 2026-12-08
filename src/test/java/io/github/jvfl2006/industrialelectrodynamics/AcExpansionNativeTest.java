@@ -91,6 +91,22 @@ class AcExpansionNativeTest {
         var saved=m.snapshot();var list=saved.getCompound("IEDHvdc").getList("valveHistory",10);assertEquals(12,list.size());list.getCompound(0).putDouble("damage",1);
         var restored=new EmbeddedHvdcConverter(HvdcRating.HV69,saved);assertEquals(1,restored.apiPanel().getInt("failedValves"));var reset=new CompoundTag();reset.putBoolean("reset",true);assertThrows(IllegalArgumentException.class,()->restored.configurePanel(reset));
     }
+    @Test void advancedConverterStopDoesNotRequireOrChangeSetpoints(){
+        for(var kind:ConverterKind.values()){
+            if(!kind.advanced())continue;
+            var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+            var config=new CompoundTag();config.putBoolean("enabled",true);config.putDouble("volts",Math.min(400,kind.acRating));
+            config.putDouble("hz",50);config.putDouble("dcTarget",500);m.configurePanel(config);
+            var before=m.apiPanel();assertTrue(before.getBoolean("enabled"));
+            var stop=new CompoundTag();stop.putBoolean("stop",true);stop.putDouble("volts",Double.NaN);
+            m.configurePanel(stop);
+            var after=m.apiPanel();assertFalse(after.getBoolean("enabled"));assertFalse(after.getBoolean("live"));
+            assertFalse(after.getBoolean("measured"));assertEquals("OFF",after.getString("status"));
+            for(var key:new String[]{"volts","hz","dcTarget","storedJ","lossJ","inputJ","outputJ"})
+                assertEquals(before.getDouble(key),after.getDouble(key),key);
+            var restored=new EmbeddedAdvancedConverter(kind,m.snapshot());assertFalse(restored.apiPanel().getBoolean("enabled"));
+        }
+    }
     @Test void rectifierModesCannotChangeWhileRunning(){
         var m=new EmbeddedAdvancedConverter(ConverterKind.MV_RECTIFIER_3K3,new CompoundTag());var t=new CompoundTag();t.putDouble("volts",400);t.putDouble("hz",60);t.putDouble("dcTarget",1000);t.putBoolean("enabled",true);m.configurePanel(t);
         t.putBoolean("regulated",true);assertThrows(IllegalArgumentException.class,()->m.configurePanel(t));

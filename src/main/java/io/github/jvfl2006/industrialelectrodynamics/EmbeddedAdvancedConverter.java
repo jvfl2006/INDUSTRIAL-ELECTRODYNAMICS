@@ -35,15 +35,25 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     double capacity(){return IndustrialConversion.capacity(kind.watts);}
     private double resistance(){return Math.max(.002,kind.acRating*.005/kind.amps);}
     private void trip(String reason){if(fault.isEmpty())fault=reason;enabled=false;live=false;status="FAULT";}
+    private void invalidateMeasurements(){
+        measured=false;live=false;phaseShiftMeasured=false;firstTracker.reset();secondTracker.reset();
+        inMeter.reset();outMeter.reset();windowSeconds=windowInJ=windowOutJ=0;load=0;
+    }
     @Override void configurePanel(CompoundTag t){
-        if(t.getBoolean("reset")){if(temperature>65)throw new IllegalArgumentException("Cool converter first");fault="";enabled=false;return;}
+        if(t.getBoolean("stop")){
+            enabled=false;status=fault.isEmpty()?"OFF":"FAULT";invalidateMeasurements();return;
+        }
+        if(t.getBoolean("reset")){if(temperature>65)throw new IllegalArgumentException("Cool converter first");fault="";enabled=false;status="OFF";invalidateMeasurements();return;}
         double v=number(t,"volts"),f=number(t,"hz");
         if(v<1||v>kind.acRating||f<1||f>400)throw new IllegalArgumentException("Outside converter rating");
         boolean next=kind.mode==ConverterKind.Mode.RECTIFY&&t.getBoolean("regulated");
         if(next!=regulated&&(enabled||stored>1))throw new IllegalArgumentException("Disable and discharge before changing rectifier mode");
         double dc=t.contains("dcTarget",99)?number(t,"dcTarget"):dcTarget;
         if(dc<1||dc>kind.dcRating)throw new IllegalArgumentException("DC setpoint");
-        regulated=next;dcTarget=dc;volts=v;hz=f;reverse=t.getBoolean("reverse");enabled=t.getBoolean("enabled")&&fault.isEmpty();
+        boolean requested=t.getBoolean("enabled")&&fault.isEmpty(),rev=t.getBoolean("reverse");
+        if(next!=regulated||dcTarget!=dc||volts!=v||hz!=f||reverse!=rev||enabled!=requested)invalidateMeasurements();
+        regulated=next;dcTarget=dc;volts=v;hz=f;reverse=rev;enabled=requested;
+        if(!enabled)status=fault.isEmpty()?"OFF":"FAULT";
     }
     @Override int requiredSubsteps(){return kind.mode!=ConverterKind.Mode.RECTIFY&&enabled?(int)Math.ceil(hz*1.00001):1;}
     @Override void build(EmbeddedCircuitAccess b){
@@ -117,7 +127,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             if(!Double.isFinite(dt)||dt<=0)return;
             if(!isConverged()){
                 if(!passive){double next=ConverterEnergy.afterUnresolvedExport(budget,reserved,EFF);unresolved+=budget-next;stored=next;}
-                measured=false;live=false;phaseShiftMeasured=false;firstTracker.reset();secondTracker.reset();inMeter.reset();outMeter.reset();windowSeconds=windowInJ=windowOutJ=0;status="SOLVER RECOVERY";return;
+                invalidateMeasurements();status="SOLVER RECOVERY";return;
             }
             double bus=busP.getVoltage()-busN.getVoltage(),i=getNode1()==positive?current():-current();
             double vi=inputLineV(),vo=outputLineV();

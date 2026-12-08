@@ -1174,5 +1174,13 @@
   "ied.ui.events_empty": "No transitions recorded",
   "ied.ui.event_valid": "Valid measurement",
   "ied.ui.event_overrange": "Out of range",
-  "ied.ui.event_gap": "Measurement interrupted"
+  "ied.ui.event_gap": "Measurement interrupted",
+  "ied.converter.ui.main": "MAIN",
+  "ied.converter.ui.input": "IN",
+  "ied.converter.ui.link": "DC LINK",
+  "ied.converter.ui.output": "OUT",
+  "ied.converter.ui.control": "CTRL",
+  "ied.converter.ui.trip": "TRIP",
+  "ied.converter.ui.heat": "HEAT",
+  "ied.converter.ui.stop": "Disable"
 }

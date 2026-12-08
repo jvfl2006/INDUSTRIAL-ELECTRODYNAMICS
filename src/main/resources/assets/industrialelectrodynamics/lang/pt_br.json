@@ -1111,5 +1111,13 @@
   "ied.ui.events_empty": "Nenhuma transição registrada",
   "ied.ui.event_valid": "Medição válida",
   "ied.ui.event_overrange": "Fora de escala",
-  "ied.ui.event_gap": "Medição interrompida"
+  "ied.ui.event_gap": "Medição interrompida",
+  "ied.converter.ui.main": "GERAL",
+  "ied.converter.ui.input": "ENTR.",
+  "ied.converter.ui.link": "LINK CC",
+  "ied.converter.ui.output": "SAÍDA",
+  "ied.converter.ui.control": "CTRL",
+  "ied.converter.ui.trip": "FALHA",
+  "ied.converter.ui.heat": "CALOR",
+  "ied.converter.ui.stop": "Desligar"
 }
