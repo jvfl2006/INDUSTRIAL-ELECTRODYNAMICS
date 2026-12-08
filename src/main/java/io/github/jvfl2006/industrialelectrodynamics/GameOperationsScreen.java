@@ -30,7 +30,7 @@ final class GameOperationsScreen extends Screen {
         return NativePreviewPolicy.clientSmokeEnabled()&&part.equals(data.getString("part"))
             &&data.getBoolean("available")&&!data.getList("entries",10).isEmpty();
     }
-    private static Component tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
+    private static net.minecraft.network.chat.MutableComponent tr(String k,Object... args){return Component.translatable("ied.ops."+k,args);}
     private boolean fresh(){return sinceReply<=100;}
     private net.minecraft.nbt.ListTag observedRows(){return fresh()?data.getList("entries",10):new net.minecraft.nbt.ListTag();}
     private net.minecraft.nbt.ListTag visibleRows(){
