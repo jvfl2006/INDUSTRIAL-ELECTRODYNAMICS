@@ -887,16 +887,44 @@ existing solver regressions in subsequent builds.
 - The extension uses the existing bounded assembly scan and a durable
   orientation-sensitive footprint. The game controller diagram includes the
   expanded cells. Assets, recipe and bilingual creative catalog are included.
-- This is an implementation candidate, not a validated high-voltage class
-  rating. Placed-block formation, removal, persistence, graphical review and
-  full game voltage/loading tests remain to be run.
+- Placed winding expansion and contraction have since passed in-game tests.
+  This is a Minecraft gameplay model, not a physical equipment rating.
+
+## Continuation — Lot B integrated geometry and coupled game modes (2026-12-09)
+
+- `e260a40`: active magnetic-volume block with counted outer layers and
+  legacy passive-pack compatibility; occupied-piece budget expanded to
+  2,048. Native full run 48353171539 and isolated run 48353171244 passed.
+- `ae68add`: bounded shared magnetic game modes with separate approximate
+  saturation histories; installed cross-path load energy, mode history and
+  structural invalidation verified by isolated run 48354002324 and full
+  run 48354002333. This is not a general nonlinear field solver.
+  Native-validated candidate artifact 16311095013.
+- `96496c2`: class-dependent virtual differential winding protection,
+  durable latched trip, disconnected reset and bilingual protection panel.
+  Isolated native run 48354579988 and graphical run 48354580076 passed.
+  Initial full run hit Maven HTTP 429.
+- `64f7843`: real 1,021-cell installed assembly verified in isolated
+  run 48355168007; graphical run 48355168226 passed. The new graph-range
+  regression caught a floating-island fault after a protection trip.
+- `722df91`: corrected tripped winding topology and numerical reference
+  without removing the virtual protection. Full Java regression passed;
+  native combined and restart runs 48355862933 / 48355862777 pending at
+  checkpoint.
+- `66147eb`: installed high-range game source, expanded winding,
+  secondary load and measured-energy regression. Full run 48356214976
+  and isolated run 48356214406 pending at checkpoint.
+- The 2,048 occupied-cell cap is implemented; the tested placed size is
+  1,021, not a certification at the cap. Shared modal saturation is an
+  approximation; real material/field behavior is outside scope. No full
+  class-range or per-family loss validation is claimed.
 
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | **Closed — owner acceptance confirmed 2026-12-09.** No remaining Lot A release gate; no arbitrary-world TPS guarantee. |
-| B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Overlapping mutually coupled paths, independent-group final CI and UI review, differentiated per-family loss models and full class-range acceptance |
+| B | Volumetric windings and active magnetic layers, 2,048-cell budget (1,021-cell placed fixture passed), bounded coupled game modes and cross-path load transfer, differentiated winding protection, three-family native restart | Latest combined build and installed high-range fixture, full class-range/geometry/loss matrix, retained expanded/shared assemblies and final manual acceptance |
 | C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors; all advanced inverter families on ordinary game circuits | Higher-voltage Create cascade and full operating-range matrix across converter families |
 | D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
@@ -904,9 +932,9 @@ existing solver regressions in subsequent builds.
 
 ### Next verification cases
 
-- B: verify a model with distinct winding flux paths against its measured
-  energy balance and validate each transformer family under its intended
-  game loading and voltage ranges.
+- B: inspect installed high-range and combined CI results; complete the
+  full class-range and per-family loss matrix, retained expanded/shared
+  assemblies and manual gameplay acceptance.
 - C: run a loaded Create-driven cascade near the reported 46 kV input,
   including the frequency and shaft-work measurements.
 - D: extend station protection and repeat the installed divider and switch
