@@ -2,7 +2,14 @@ package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class WindingGeometry {
  public static final int CAPACITY_PER_SECTION=400,MAX_WINDING_CELLS=CoreMagnetics.MAX_VOLUME_CELLS,MAX_TURNS=MAX_WINDING_CELLS*CAPACITY_PER_SECTION;
  private static final double SUPERVISOR_TURN_LENGTH=.4,SUPERVISOR_CONDUCTOR_AREA=6e-6;
+ // Approximate mean turn around a 0.5 m square core, allowing 62.5 mm
+ // radial clearance from the core surface to the mean conductor path.
+ public static final double METRIC_MEAN_TURN_LENGTH=2.5;
  private WindingGeometry(){}
+ public static double volumeCopperLength(int turns,int sections,int[] lanes,int[] cells,boolean metric){
+   double length=volumeCopperLength(turns,sections,lanes,cells);
+   return metric?length*(METRIC_MEAN_TURN_LENGTH/SUPERVISOR_TURN_LENGTH):length;
+ }
  public static int capacity(int sections){return Math.min(CoreMagnetics.MAX_SEGMENTS,Math.max(0,sections))*CAPACITY_PER_SECTION;}
  /** Minecraft capacity from occupied winding blocks, not core reinforcement. */
  public static int volumeCapacity(int sections,int[] cells){
