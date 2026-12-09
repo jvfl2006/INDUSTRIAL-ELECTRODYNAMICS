@@ -941,13 +941,39 @@ Differentiated loss models, full operating-range acceptance and general nonlinea
 shared-path modeling are deferred engineering work, not manual tests that can
 implement missing behavior. Keep existing B regressions during C development.
 
+## Continuation — Lot C integrated game conversion (2026-12-09)
+
+- `d4b7c49`: actual Create shaft through two installed volumetric supervisors,
+  with active outer magnetic cells, expanded windings and measured load.
+  Full native run 48358888026 passed, including packaging and restart.
+  The ordinary-voltage scene measured 31.826 -> 62.237 -> 30.732 V RMS
+  at about 4.266 Hz, 116.228 J shaft work, 86.301 J generated,
+  29.925 J armature loss and 45.613 J delivered to the load.
+- `e808a56`: restored HVDC faults now prevent restart, stopped status is
+  immediate, passive stored energy is restored, numerical ledgers guarded,
+  and advanced converters check output overvoltage and reversed DC input.
+  Regulated rectifiers request their own solver substeps. Full native run
+  48359235762 passed, artifact 16312855087.
+- `31ef64d`: high-range synthetic native game collector -> volumetric
+  supervisor -> rectifier -> inverter -> load regression; inverter family
+  high-range delivery and latched overvoltage cases. Java regression and
+  packaging passed in run 48359766803; same-world restart was in progress
+  when checked. The test shaft sample does not represent a placed Create
+  generator operating at 46 kV.
+- `ffcf61a`: native graph paired HVDC station transfer test for the four
+  existing game classes, including both converter ledgers and STOP after
+  restore. Full run 48360507519 was still validating.
+- Do not close C or treat graph-only tests as physical placement acceptance.
+  The full high-range Create scene, remaining converter-family range
+  coverage and actual HVDC station lifecycle remain separate gates.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | **Closed — owner acceptance confirmed 2026-12-09.** No remaining Lot A release gate; no arbitrary-world TPS guarantee. |
 | B | Volumetric windings and active magnetic layers, 2,048-cell budget (1,021-cell placed fixture passed), bounded coupled game modes and cross-path load transfer, differentiated winding protection, three-family native restart, installed 46 kV game fixture and full native CI passed | **Partially closed by owner; proceed to C.** Manual gameplay checklist retained below; full class-range/geometry/loss matrix and more detailed loss models deferred, not certified complete. |
-| C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors; all advanced inverter families on ordinary game circuits | Higher-voltage Create cascade and full operating-range matrix across converter families |
+| C | Actual Create volumetric transformer cascade at ordinary game voltage; native converter protection and HVDC interlock fixes; high-range synthetic collector and inverter graph tests added | High-range physical Create cascade, rectifier/frequency family operating-range acceptance, paired HVDC graph and placed-station acceptance, final combined validation and manual review |
 | D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining B–E requirements and final manual release acceptance |
