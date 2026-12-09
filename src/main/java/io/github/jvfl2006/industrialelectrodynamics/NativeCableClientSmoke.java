@@ -330,6 +330,49 @@ public final class NativeCableClientSmoke {
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_PHASE_SOURCE_CLIENT_PASS: phase offset and common redstone start in the real source screen");
                 mc.setScreen(null);
+                int checked=0;
+                var missing=new java.util.ArrayList<String>();
+                for(var section:CreativeCatalog.Section.values())for(String id:CreativeCatalog.items(section)){
+                    var key=new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,id);
+                    var item=net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(key);
+                    require(item!=null&&item!=Items.AIR,"catalog registry "+id);
+                    var stack=new net.minecraft.world.item.ItemStack(item);
+                    if(mc.getItemRenderer().getModel(stack,mc.level,mc.player,0)==mc.getModelManager().getMissingModel())missing.add(id);
+                    checked++;
+                }
+                LogUtils.getLogger().info("IED_CATALOG_MODEL_CLIENT_AUDIT: "+checked+" items; missing="+missing);
+                settle=0;phase=33;return;
+            }
+            if(phase==33){
+                if(mc.screen instanceof HvdcScreen screen){
+                    require(screen.graphicalFixtureReady(),"HVDC panel payload");
+                    screen.graphicalFixtureFreshness();detailTab=0;screen.graphicalFixtureTab(0);settle=0;phase=34;return;
+                }
+                if(mc.screen!=null||++settle%20!=1)return;
+                var wanted=LabRegistry.HVDC.get(HvdcRating.HV69).get();var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-5,-3,-5),center.offset(5,3,5))){
+                    if(!mc.level.getBlockState(p).is(wanted))continue;
+                    for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                        var oriented=mc.level.getBlockState(p).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,facing);
+                        require(mc.getBlockRenderer().getBlockModel(oriented)!=mc.getModelManager().getMissingModel(),"HVDC controller model "+facing);
+                    }
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p),net.minecraft.core.Direction.WEST,p.immutable(),false);
+                    mc.gameMode.useItemOn(mc.player,InteractionHand.OFF_HAND,hit);break;
+                }
+                return;
+            }
+            if(phase==34){
+                require(mc.screen instanceof HvdcScreen,"HVDC screen lost");
+                if(++settle<20)return;
+                Screenshot.grab(mc.gameDirectory,"ied-hvdc-tab-"+detailTab+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED HVDC screenshot: "+msg.getString()));
+                phase=35;return;
+            }
+            if(phase==35){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-hvdc-tab-"+detailTab+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(++detailTab<9){((HvdcScreen)mc.screen).graphicalFixtureTab(detailTab);settle=0;phase=34;return;}
+                LogUtils.getLogger().info("IED_HVDC_CLIENT_PASS: actual controller, nine panels, stale-data controls and four facing models");
+                mc.setScreen(null);
                 mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
                         net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
                 settle=0;phase=29;return;
