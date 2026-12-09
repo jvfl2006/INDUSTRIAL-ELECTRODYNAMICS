@@ -90,6 +90,7 @@ jobs:
           grep -F 'IED_NATIVE_CREATE_GAME_CHAIN_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_AC_CHAIN_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_VOLUME_CHAIN_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_HVDC_PAIR_LIFECYCLE_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_THREE_PHASE_PASS: STAR ' ac-expansion-server.log
           grep -F 'IED_NATIVE_CREATE_THREE_PHASE_PASS: DELTA ' ac-expansion-server.log
           grep -F 'IED_NATIVE_LONG_PI_LINE_PASS:' ac-expansion-server.log
