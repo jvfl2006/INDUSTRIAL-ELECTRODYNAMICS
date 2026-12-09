@@ -28,7 +28,7 @@ public final class CreativeCatalog {
     private static Family family(String label,String... ids){return new Family(label,List.of(ids));}
     public static List<Family> families(Section section){return switch(section){
         case LABORATORY -> List.of(
-            family("Test sources", "programmable_source", "three_phase_test_source"),
+            family("Test sources", "programmable_source", "wide_span_programmable_source", "three_phase_test_source"),
             family("Measurement", "dm300", "multimeter", "experimental_voltage_recorder", "uhv_voltage_divider", "industrial_quality_recorder", "three_phase_observation_panel", "ammeter", "oscilloscope"),
             family("Current transformers", "mv_current_transformer", "hv_current_transformer", "hv245_current_transformer", "ehv_current_transformer"),
             family("Voltage transformers", "mv_voltage_transformer", "hv_voltage_transformer", "hv245_voltage_transformer", "ehv_voltage_transformer"),

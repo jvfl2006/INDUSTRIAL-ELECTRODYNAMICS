@@ -1,19 +1,35 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,industrial_large=false": {
       "model": "industrialelectrodynamics:block/uhv_voltage_divider",
       "y": 0
     },
-    "facing=east": {
+    "facing=north,industrial_large=true": {
+      "model": "industrialelectrodynamics:block/large_equipment/uhv_voltage_divider/0",
+      "y": 0
+    },
+    "facing=east,industrial_large=false": {
       "model": "industrialelectrodynamics:block/uhv_voltage_divider",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,industrial_large=true": {
+      "model": "industrialelectrodynamics:block/large_equipment/uhv_voltage_divider/0",
+      "y": 90
+    },
+    "facing=south,industrial_large=false": {
       "model": "industrialelectrodynamics:block/uhv_voltage_divider",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,industrial_large=true": {
+      "model": "industrialelectrodynamics:block/large_equipment/uhv_voltage_divider/0",
+      "y": 180
+    },
+    "facing=west,industrial_large=false": {
       "model": "industrialelectrodynamics:block/uhv_voltage_divider",
+      "y": 270
+    },
+    "facing=west,industrial_large=true": {
+      "model": "industrialelectrodynamics:block/large_equipment/uhv_voltage_divider/0",
       "y": 270
     }
   }

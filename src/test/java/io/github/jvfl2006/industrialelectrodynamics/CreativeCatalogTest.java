@@ -24,7 +24,7 @@ class CreativeCatalogTest {
             "module_rotor", "module_secondary_winding", "module_stator", "module_tank_panel", "module_winding", "multimeter",
             "mv_anchor", "mv_arrester", "mv_breaker", "mv_bushing", "mv_current_transformer", "mv_disconnector",
             "mv_earth_switch", "mv_post_insulator", "mv_suspension", "mv_voltage_transformer", "oscilloscope", "overhead_aluminium",
-            "phase_monitor_relay", "programmable_source", "protection_link", "rectifier_single_phase", "rectifier_three_phase", "residual_current_breaker_2p",
+            "phase_monitor_relay", "programmable_source", "wide_span_programmable_source", "protection_link", "rectifier_single_phase", "rectifier_three_phase", "residual_current_breaker_2p",
             "residual_current_breaker_4p", "surge_protection_device", "tesla_base", "tesla_controller", "tesla_primary", "tesla_secondary",
             "tesla_top", "thermal_magnetic_breaker", "thermal_overload_relay", "three_phase_breaker", "three_phase_delta_board", "three_phase_line",
             "three_phase_star_board", "three_phase_test_source", "tower_brace", "tower_column", "tower_crossarm", "tower_foundation",

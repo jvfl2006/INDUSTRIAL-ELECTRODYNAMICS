@@ -32,6 +32,7 @@ public final class IndustrialElectrodynamics {
         event.enqueueWork(() -> {
             LOGGER.info("IED: initializing terminal geometry after registry setup");
             SourceBlockGeometry.initialize(LabRegistry.SOURCE.get());LeadChargerGeometry.initialize(LabRegistry.LEAD_CHARGER.get());LabRegistry.CELL_CHARGERS.values().forEach(b->LeadChargerGeometry.initialize(b.get()));TeslaGeometry.initialize(LabRegistry.TESLA.get());LabRegistry.HVDC.values().forEach(r->r.get().initializeTerminals());
+            SourceBlockGeometry.initialize(LabRegistry.WIDE_SOURCE.get());
             LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
             TransformerGeometry.initialize(LabRegistry.TRANSFORMER.get());
             TransformerGeometry.initialize(LabRegistry.CONTROLLER.get());

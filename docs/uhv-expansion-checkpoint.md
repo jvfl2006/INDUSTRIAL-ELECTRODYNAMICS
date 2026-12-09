@@ -709,6 +709,20 @@ validated new electrical envelope. All six lots remain partial.
   upper-voltage collector, transformer and line chain remains a separate
   acceptance test.
 
+## Continuation — full-span laboratory fixtures for the divider
+
+- Newly placed dividers use an 80-cell envelope with a separated high-side
+  terminal and a low-side instrument bay. Existing compact dividers retain
+  their placed state and electrical model. A separate 90-cell creative source
+  uses the existing source settings, resistance and current-trip model
+  with physically separate output terminals. Neither controller changes the
+  game's arc thresholds or injects extra energy.
+- The world validation retains the compact 24 kV case and adds a dry,
+  physical 1.2 MV divider circuit with the separated terminals. It checks
+  the measured ratio and losses, raises the source to 2 MV, then checks
+  that the divider opens while the source remains untripped. The numerical
+  divider test independently covers the durable overrange state.
+
 ### Manual instrument check in Minecraft
 
 1. Place the divider and inspect its three terminal labels. With the lab

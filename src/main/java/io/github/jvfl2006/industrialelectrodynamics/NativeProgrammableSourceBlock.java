@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Same registry identity and geometry, but no legacy electrical interface. */
-final class NativeProgrammableSourceBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
+class NativeProgrammableSourceBlock extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity> {
     NativeProgrammableSourceBlock(Properties properties){super(properties);}
     @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
     @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.SOURCE_ENTITY.get();}

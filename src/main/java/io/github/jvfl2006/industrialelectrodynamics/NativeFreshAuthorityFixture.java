@@ -889,10 +889,15 @@ public final class NativeFreshAuthorityFixture {
             if(phase==198){
                 if(!longLine.step(level,owner))return;
                 longLine=null;
-                dividerFixture=new NativeUhvDividerFixture(level,createBase.above(18),grid,owner.totalTicks());
+                dividerFixture=new NativeUhvDividerFixture(level,createBase.above(18),grid,owner.totalTicks(),false);
                 phase=199;return;
             }
             if(phase==199){
+                if(!dividerFixture.step(level,owner))return;
+                dividerFixture=new NativeUhvDividerFixture(level,createBase.above(18),grid,owner.totalTicks(),true);
+                phase=204;return;
+            }
+            if(phase==204){
                 if(!dividerFixture.step(level,owner))return;
                 dividerFixture=null;
                 twelvePulseFixture=new NativeTwelvePulseFixture(level,createBase.above(18),grid,owner.totalTicks());

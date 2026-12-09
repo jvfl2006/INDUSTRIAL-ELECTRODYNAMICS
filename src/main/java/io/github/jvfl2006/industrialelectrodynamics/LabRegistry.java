@@ -21,8 +21,12 @@ public final class LabRegistry {
     public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
             () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));
+    static final RegistryObject<NativeWideSourceBlock> WIDE_SOURCE=BLOCKS.register("wide_span_programmable_source",
+            ()->new NativeWideSourceBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    static final RegistryObject<Item> WIDE_SOURCE_ITEM=ITEMS.register("wide_span_programmable_source",
+            ()->new BlockItem(WIDE_SOURCE.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> SOURCE_ENTITY = ENTITIES.register("programmable_source",
-            () -> BlockEntityType.Builder.of(SourceViewFactory::entity, SOURCE.get()).build(null));
+            () -> BlockEntityType.Builder.of(SourceViewFactory::entity, SOURCE.get(), WIDE_SOURCE.get()).build(null));
     public static final RegistryObject<IedDeviceBlock> LEAD_CHARGER=BLOCKS.register("lead_acid_charger",()->LeadChargerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
     public static final RegistryObject<Item> LEAD_CHARGER_ITEM=ITEMS.register("lead_acid_charger",()->new BlockItem(LEAD_CHARGER.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> LEAD_CHARGER_ENTITY=ENTITIES.register("lead_acid_charger",()->BlockEntityType.Builder.of(LeadChargerViewFactory::entity,LEAD_CHARGER.get()).build(null));

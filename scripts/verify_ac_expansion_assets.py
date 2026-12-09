@@ -60,6 +60,21 @@ def check_expansion_resources(read, packaged=False):
     for id_ in sorted(uhv_ids):
         state_path = f"blockstates/{id_}.json"
         variants = json.loads(read(state_path))["variants"]
+        if id_ == "uhv_voltage_divider":
+            assert set(variants) == {f"facing={face},industrial_large={large}"
+                                     for face in horizontal for large in ("false", "true")}
+            for face, (_, y) in horizontal.items():
+                assert variants[f"facing={face},industrial_large=false"] == {
+                    "model": f"{ns}:block/{id_}", "y": y}
+                assert variants[f"facing={face},industrial_large=true"] == {
+                    "model": f"{ns}:block/large_equipment/{id_}/0", "y": y}
+            item = json.loads(read(f"models/item/{id_}.json"))
+            assert item["parent"] == f"{ns}:block/large_equipment/{id_}/inventory"
+            if packaged:
+                check_model(json.loads(read(f"models/block/large_equipment/{id_}/0.json")), id_)
+                check_model(json.loads(read(f"models/block/large_equipment/{id_}/inventory.json")), id_)
+            checked_models.add(id_)
+            continue
         faces = directions if id_ == "uhv_core_pack" else horizontal
         modes = range(4) if id_ == "station_alarm_beacon" else (None,)
         expected = {f"facing={face}" + (f",mode={mode}" if mode is not None else "")
@@ -110,6 +125,13 @@ if len(sys.argv)>1:
         names=set(z.namelist())
         prefix=f"assets/{ns}/"
         check_expansion_resources(lambda path: z.read(prefix+path), packaged=True)
+        source="wide_span_programmable_source"
+        source_variants=json.loads(z.read(f"{prefix}blockstates/{source}.json"))["variants"]
+        for face, (_, y) in horizontal.items():
+            assert source_variants[f"facing={face},industrial_large=true"] == {
+                "model":f"{ns}:block/large_equipment/{source}/0","y":y}
+        check_model(json.loads(z.read(f"{prefix}models/block/large_equipment/{source}/inventory.json")),source)
+        assert json.loads(z.read(f"data/{ns}/loot_tables/blocks/{source}.json"))["pools"]
         assert json.loads(z.read(climbable))==tag
         for id_ in uhv_ids:
             for folder in ("recipes", "loot_tables/blocks"):
