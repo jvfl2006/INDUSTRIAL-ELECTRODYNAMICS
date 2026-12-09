@@ -227,4 +227,5 @@ final class CellPackScreen extends Screen {
         if(!error.isEmpty()||!data.getString("fault").isEmpty())text(g,error.isEmpty()?data.getString("fault"):error,8,201,BAD);
         super.render(g,mx,my,partial);
     }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");switchTab(Tab.values()[selected]);}
 }

@@ -58,4 +58,5 @@ final class AcGeneratorScreen extends Screen {
             g.fill(left,y+42,left+53,y+44,j==tab?TAB_COLORS[j]:0xff46545c);
         }
     }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");tab=selected;visibility();}
 }

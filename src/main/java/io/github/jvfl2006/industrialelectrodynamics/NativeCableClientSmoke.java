@@ -464,20 +464,24 @@ public final class NativeCableClientSmoke {
                 LogUtils.getLogger().info("IED_WIDE_LAB_CLIENT_PASS: physical source and divider, terminal models and inventory models");
                 mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
                     net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
-                detailTab=0;settle=0;phase=38;return;
+                detailTab=0;interfacePage=0;settle=0;phase=38;return;
             }
             if(phase==38){
                 var entry=LotEInterfaceFixture.ENTRIES[detailTab];
                 if(mc.screen==null)return;
                 require(mc.screen.getClass().getSimpleName().equals(entry.screen()),"panel "+entry.id()+" got "+mc.screen.getClass().getSimpleName());
                 if(++settle<16)return;
-                Screenshot.grab(mc.gameDirectory,"ied-interface-"+entry.id()+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED interface capture: "+msg.getString()));
+                Screenshot.grab(mc.gameDirectory,interfaceFilename(entry.id()),mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED interface capture: "+msg.getString()));
                 phase=39;return;
             }
             if(phase==39){
                 var entry=LotEInterfaceFixture.ENTRIES[detailTab];
-                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-interface-"+entry.id()+".png");
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve(interfaceFilename(entry.id()));
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(++interfacePage<pages(mc.screen)){
+                    selectInterfacePage(mc.screen,interfacePage);settle=0;phase=38;return;
+                }
+                interfacePage=0;
                 mc.setScreen(null);
                 mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
                     net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
@@ -485,7 +489,21 @@ public final class NativeCableClientSmoke {
                 LogUtils.getLogger().info("IED_INTERFACE_CLIENT_PASS: "+detailTab+" real equipment panels");settle=0;phase=40;return;
             }
             if(phase==40){
-                if(++settle<20)return;phase=9;mc.stop();return;
+                if(!mc.player.getInventory().getItem(0).is(LabRegistry.DM300.get()))return;
+                mc.setScreen(new DM300Screen(0));interfacePage=0;settle=0;phase=41;return;
+            }
+            if(phase==41){
+                if(++settle<16)return;
+                Screenshot.grab(mc.gameDirectory,"ied-dm300-panel-"+interfacePage+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED DM300 capture: "+msg.getString()));
+                phase=42;return;
+            }
+            if(phase==42){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-dm300-panel-"+interfacePage+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                if(++interfacePage<4){((DM300Screen)mc.screen).graphicalFixtureTab(interfacePage);settle=0;phase=41;return;}
+                if(interfacePage==4){mc.setScreen(new DM300HelpScreen(mc.screen));settle=0;phase=41;return;}
+                LogUtils.getLogger().info("IED_DM300_CLIENT_PASS: real inventory instrument and five interface captures");
+                phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
             NativeHangingCableEntity hanging=null,route=null;
@@ -519,4 +537,22 @@ public final class NativeCableClientSmoke {
             phase=9;LogUtils.getLogger().error("IED_CABLE_CLIENT_FAIL",ex);mc.stop();
         }
     }
+
+    private static int interfacePage;
+    private static int pages(net.minecraft.client.gui.screens.Screen screen){
+        if(screen instanceof LeadAcidScreen)return 5;
+        if(screen instanceof CellPackScreen)return 7;
+        if(screen instanceof TransformerScreen)return 4;
+        if(screen instanceof TeslaScreen)return 2;
+        if(screen instanceof AcGeneratorScreen)return 6;
+        return 1;
+    }
+    private static void selectInterfacePage(net.minecraft.client.gui.screens.Screen screen,int page){
+        if(screen instanceof LeadAcidScreen s)s.graphicalFixtureTab(page);
+        else if(screen instanceof CellPackScreen s)s.graphicalFixtureTab(page);
+        else if(screen instanceof TransformerScreen s)s.graphicalFixtureTab(page);
+        else if(screen instanceof TeslaScreen s)s.graphicalFixtureTab(page);
+        else if(screen instanceof AcGeneratorScreen s)s.graphicalFixtureTab(page);
+    }
+    private static String interfaceFilename(String id){return "ied-interface-"+id+(interfacePage==0?"":"-tab-"+interfacePage)+".png";}
 }

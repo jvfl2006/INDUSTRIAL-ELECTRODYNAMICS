@@ -178,4 +178,5 @@ final class LeadAcidScreen extends Screen {
   if(!layoutMode)g.drawString(font,inspectMode?tr("pack_note"):diagnosticsMode?tr("no_protection"):tr("initial"),x+8,y+220,MUTED,false);
   super.render(g,mx,my,partial);
  }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");inspectMode=selected==1;layoutMode=selected==2;materialsMode=selected==3;diagnosticsMode=selected==4;showTab();}
 }

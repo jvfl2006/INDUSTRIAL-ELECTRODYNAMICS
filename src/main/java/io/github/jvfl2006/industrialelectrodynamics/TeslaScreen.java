@@ -66,4 +66,5 @@ final class TeslaScreen extends Screen {
   t(g,"Primary",col(0),H-65,muted);t(g,"Secondary",col(1),H-65,muted);t(g,"Trim",col(2),H-65,muted);t(g,"Power %",col(3),H-65,muted);
   super.render(g,mx,my,partial);
  }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");diagnostics=selected==1;rebuildWidgets();}
 }

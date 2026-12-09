@@ -101,4 +101,5 @@ final class DM300Screen extends Screen {
         }
         super.render(g,mx,my,pt);
     }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");tab(selected);}
 }

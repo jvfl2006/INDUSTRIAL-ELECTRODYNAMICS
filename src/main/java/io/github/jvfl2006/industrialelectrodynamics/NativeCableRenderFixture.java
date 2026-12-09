@@ -243,6 +243,8 @@ public final class NativeCableRenderFixture {
                 level.players().get(0).setShiftKeyDown(false);
                 level.removeBlock(interfacePos,false);
                 if(++interfaceIndex==LotEInterfaceFixture.ENTRIES.length){
+                    level.players().get(0).getInventory().setItem(0,new ItemStack(LabRegistry.DM300.get()));
+                    level.players().get(0).containerMenu.broadcastChanges();
                     LogUtils.getLogger().info("IED_INTERFACE_SERVER_PASS: "+interfaceIndex+" real equipment panels");phase=9;return;
                 }
                 placeInterface(level);interfaceDelay=0;phase=10;return;

@@ -107,4 +107,5 @@ public final class TransformerScreen extends Screen {
         super.render(g,mx,my,pt);
         for(int j=0;j<TAB_COLORS.length;j++){int left=x+7+j*76;g.fill(left,y+45,left+74,y+47,j==tab?TAB_COLORS[j]:0xff465358);}
     }
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");tab=selected;init();}
 }
