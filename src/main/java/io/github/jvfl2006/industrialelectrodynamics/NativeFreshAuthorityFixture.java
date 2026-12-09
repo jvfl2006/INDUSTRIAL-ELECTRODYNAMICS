@@ -50,6 +50,7 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraft.world.level.ChunkPos createTickChunk;
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
+    private static NativeIndependentCoreFixture independentCore;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
     private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance,colossalUnreinforcedResistance;
@@ -645,7 +646,12 @@ public final class NativeFreshAuthorityFixture {
                 require(level.removeBlock(pos,false),"experimental console cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++)if(x!=2||y==-1||y==13)level.removeBlock(pos.offset(x,y,0),false);
                 LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS: short-loop rejection, 32-cell four-group unpowered assembly, footprint and dismantle");
-                phase=170;return;
+                independentCore=new NativeIndependentCoreFixture(level,pos,grid,owner.totalTicks());
+                phase=210;return;
+            }
+            if(phase==210){
+                if(!independentCore.step(level,owner))return;
+                independentCore=null;phase=170;return;
             }
             if(phase==170||phase==174){
                 boolean heavy=phase==174;var pos=modularPos.offset(0,0,5);
