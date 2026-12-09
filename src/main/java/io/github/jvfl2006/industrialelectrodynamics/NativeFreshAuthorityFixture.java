@@ -45,6 +45,7 @@ public final class NativeFreshAuthorityFixture {
     private static NativeLongLineFixture longLine;
     private static NativeUhvDividerFixture dividerFixture;
     private static NativeTwelvePulseFixture twelvePulseFixture;
+    private static NativeHvdcPairFixture hvdcPairFixture;
     private static NativeUhvDisconnectorFixture disconnectorFixture;
     private static BlockPos createBase;
     private static net.minecraft.world.level.ChunkPos createTickChunk;
@@ -905,6 +906,12 @@ public final class NativeFreshAuthorityFixture {
             if(phase==203){
                 if(!createThreePhase.step(level,owner))return;
                 createThreePhase=null;
+                hvdcPairFixture=new NativeHvdcPairFixture(level,createBase.above(18),grid,owner.totalTicks());
+                phase=214;return;
+            }
+            if(phase==214){
+                if(!hvdcPairFixture.step(level,owner))return;
+                hvdcPairFixture=null;
                 var base=createBase;
                 require(level.removeBlock(base.east(4),false),"Create motor removal");
                 startTick=owner.totalTicks();phase=149;return;
