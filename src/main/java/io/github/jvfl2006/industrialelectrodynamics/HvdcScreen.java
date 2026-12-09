@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /** Nine bilingual operational pages; positions are relative to controller facing. */
 final class HvdcScreen extends Screen {
-    private static final int W=356,H=244,FG=0xffe4eaf1,MUTED=0xff9badb7,OK=0xff8edab1,BAD=0xffff9985;
+    private static final int W=356,H=232,FG=0xffe4eaf1,MUTED=0xff9badb7,OK=0xff8edab1,BAD=0xffff9985;
     private static final String[] TABS={"summary","ac","dc","valves","cooling","filters","protection","control","ledger"};
     private static final int[] TAB_COLORS={0xff9cdeb1,0xff80c3e8,0xffe3c478,0xffb6a8ed,0xff9bd5de,0xff9eaaff,0xffff9985,0xffc3a5ff,0xff8fd6af};
     private final BlockPos pos;
@@ -53,8 +53,8 @@ final class HvdcScreen extends Screen {
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;edits.clear();ac=dc=hz=null;directionButton=null;
         for(int j=0;j<TABS.length;j++){final int k=j;button(tr(TABS[j]),5+(j%5)*69,26+(j/5)*21,68,()->select(k));}
-        stop=button(tr("stop"),8,218,86,()->send("stop"));
-        button(Component.translatable("ied.ui.close"),277,218,71,()->onClose());
+        stop=button(tr("stop"),8,206,86,()->send("stop"));
+        button(Component.translatable("ied.ui.close"),277,206,71,()->onClose());
         if(page==7){
             ac=field("target_ac",8,acDraft,v->acDraft=v);
             dc=field("target_dc",125,dcDraft,v->dcDraft=v);
@@ -65,12 +65,12 @@ final class HvdcScreen extends Screen {
             edit("apply",125,132,105,()->send("apply"));
         }
         if(page==3){
-            button(tr("previous"),8,190,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));
-            button(tr("next"),125,190,110,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));
-            edit("replace",242,190,105,()->{if(!editable()||data.getInt("valves")<=0)return;var n=new CompoundTag();n.putInt("replaceValve",valveIndex);LabNetwork.request(pos,true,n);});
+            button(tr("previous"),8,180,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));
+            button(tr("next"),125,180,110,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));
+            edit("replace",242,180,105,()->{if(!editable()||data.getInt("valves")<=0)return;var n=new CompoundTag();n.putInt("replaceValve",valveIndex);LabNetwork.request(pos,true,n);});
         }
-        if(page==5)edit("compensation",8,190,145,()->{if(!editable())return;var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
-        if(page==6)edit("reset",8,190,145,()->send("reset"));
+        if(page==5)edit("compensation",8,180,145,()->{if(!editable())return;var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
+        if(page==6)edit("reset",8,180,145,()->send("reset"));
         refresh();
     }
     private void select(int k){page=k;error="";rebuildWidgets();}
@@ -129,7 +129,7 @@ final class HvdcScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);
         line(g,title.getString(),8,7,FG);
-        line(g,status()+" | "+(data.getBoolean("formed")?t("formed"):t("unformed")),8,72,fresh()&&data.getString("fault").isEmpty()&&!data.getBoolean("numericalSuspended")?OK:BAD);
+        line(g,status()+" | "+(data.getBoolean("formed")?t("formed"):t("unformed")),8,72,!fresh()||!data.getString("fault").isEmpty()||data.getBoolean("numericalSuspended")?BAD:data.getBoolean("formed")?OK:0xffe3c478);
         if(fresh())switch(page){
             case 0->rows(g,t("ac_nom",v("acRating","V")),t("dc_nom",v("dcRating","V")),t("power",v("watts","W")),t("transfer",sample("outputW","W")),t("stored",v("storedJ","J")));
             case 1->rows(g,t("ac_interface"),t("ac_vector",sample("acV","V")),t("ac_current",sample("acI","A")),t("freq",v("hz","Hz")),t("valve_ac",sample("valveAcV","V")),t("transformers"),t("no_neutral"));
@@ -146,7 +146,7 @@ final class HvdcScreen extends Screen {
             case 7->{line(g,t("target_ac"),8,93,MUTED);line(g,t("target_dc"),125,93,MUTED);line(g,t("target_hz"),242,93,MUTED);line(g,t("reverse_note"),8,160,MUTED);}
             case 8->rows(g,t("input",v("inputJ","J")),t("output",v("outputJ","J")),t("loss",v("lossJ","J")),t("unresolved",v("unresolvedJ","J")),t("stored",v("storedJ","J")),t("interface",v("interfaceEnergy","J"),v("interfaceLoss","J")),t("ledger_note"));
         }
-        if(!error.isEmpty())line(g,error,8,204,BAD);
+        if(!error.isEmpty())line(g,error,8,194,BAD);
         super.render(g,mx,my,pt);
         for(int j=0;j<TABS.length;j++){int xx=x+5+(j%5)*69,yy=y+26+(j/5)*21;g.fill(xx,yy+18,xx+68,yy+20,j==page?TAB_COLORS[j]:0xff465358);}
     }

@@ -2,6 +2,7 @@
 Structural coverage is not a substitute for graphical client screenshots.
 """
 import json
+import math
 import pathlib
 import re
 import sys
@@ -67,6 +68,46 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
                 break
             seen.add(path)
             parent = models[path].get("parent", "")
+    # Inspect inherited material aliases and every element in the packaged
+    # model, including internal faces invisible from the inventory camera.
+    def inherited(owner, seen):
+        if owner in seen or owner not in models:
+            return {}, []
+        model = models[owner]
+        parent = model.get("parent", "")
+        path = local(parent, "models", ".json") if isinstance(parent, str) else None
+        textures, elements = inherited(path, seen | {owner}) if path else ({}, [])
+        return {**textures, **model.get("textures", {})}, model.get("elements", elements)
+    element_count = 0
+    for owner, model in sorted(models.items()):
+        textures, elements = inherited(owner, set())
+        seen_elements = set()
+        for index, element in enumerate(model.get("elements", [])):
+            element_count += 1
+            a, b = element.get("from", []), element.get("to", [])
+            if len(a) != 3 or len(b) != 3 or any(not isinstance(v, (float, int)) or not math.isfinite(v) or v < -16 or v > 32 for v in a+b) or any(x > y for x, y in zip(a,b)):
+                issues.append((owner, "invalid element bounds", str(index)))
+            key = json.dumps(element, sort_keys=True)
+            if key in seen_elements:
+                issues.append((owner, "exact duplicate element", str(index)))
+            seen_elements.add(key)
+        for index, element in enumerate(elements):
+            for side, face in element.get("faces", {}).items():
+                ref = face.get("texture", "")
+                aliases = set()
+                while ref.startswith("#"):
+                    key = ref[1:]
+                    if key in aliases or key not in textures:
+                        issues.append((owner, "unresolved face alias", f"{index}:{side}:{ref}"))
+                        break
+                    aliases.add(key)
+                    ref = textures[key]
+                else:
+                    check_ref(owner, ref, "textures", ".png")
+                uv = face.get("uv", [])
+                if any(not isinstance(v, (float, int)) or not math.isfinite(v) for v in uv):
+                    issues.append((owner, "nonfinite UV", f"{index}:{side}"))
+    print(f"LOT E geometry: {element_count} authored elements checked; planar rotor faces are supported.")
     print(f"LOT E inventory: {len(items)} catalog entries, {len(models)} model files, {len(states)} blockstate files.")
     for issue in sorted(set(issues)):
         print("LOT E REVIEW:", *issue, sep=" | ")

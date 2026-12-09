@@ -119,8 +119,8 @@ jobs:
           grep -F 'IED_INDUSTRIAL_FAMILIES_CLIENT_PASS:' cable-client.log
           grep -F 'IED_UHV_DIVIDER_CLIENT_PASS:' cable-client.log
           grep -F 'IED_PHASE_SOURCE_CLIENT_PASS:' cable-client.log
-          grep -F 'IED_CATALOG_MODEL_CLIENT_AUDIT:' cable-client.log
-          grep -F 'IED_BLOCKSTATE_MODEL_CLIENT_AUDIT:' cable-client.log
+          grep -E 'IED_CATALOG_MODEL_CLIENT_AUDIT: [0-9]+ items; missing=\[\]' cable-client.log
+          grep -E 'IED_BLOCKSTATE_MODEL_CLIENT_AUDIT: [0-9]+ MODEL states; missing=\{\}' cable-client.log
           grep -F 'IED_HVDC_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CATALOG_GALLERY_PASS:' cable-client.log
           sheets=$(sed -nE 's/.*IED_CATALOG_GALLERY_PASS: ([0-9]+) real.*/\1/p' cable-client.log | tail -1)
