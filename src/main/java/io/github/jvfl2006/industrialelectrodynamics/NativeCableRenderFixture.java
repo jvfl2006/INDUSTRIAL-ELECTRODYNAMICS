@@ -25,7 +25,29 @@ public final class NativeCableRenderFixture {
         var id=new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,entry.id());
         var block=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id);
         require(block!=null&&block!=Blocks.AIR&&level.isEmptyBlock(interfacePos),"interface fixture "+id);
-        require(level.setBlock(interfacePos,block.defaultBlockState(),3),"place interface fixture "+id);
+        var state=block.defaultBlockState();
+        if(block instanceof NativeConverterBlock converter){
+            var layout=CabinetLayout.of(converter.kind);
+            if(layout!=null)state=state.setValue(CabinetAssembly.LARGE,true);
+            require(level.setBlock(interfacePos,state,3),"place converter fixture "+id);
+            block.setPlacedBy(level,interfacePos,state,null,new ItemStack(block));
+            require(converter.complete(level,interfacePos,state),"converter fixture footprint "+id);
+            return;
+        }
+        if(state.hasProperty(LargeEquipmentAssembly.LARGE)){
+            for(var layout:LargeEquipmentLayout.values())if(layout.id.equals(entry.id())){
+                NativeUhvDividerFixture.placeAssembly(level,interfacePos,block,layout);return;
+            }
+        }
+        if(state.hasProperty(CabinetAssembly.LARGE)){
+            for(var layout:CabinetLayout.values())if(layout.id.equals(entry.id())){
+                state=state.setValue(CabinetAssembly.LARGE,true);
+                require(level.setBlock(interfacePos,state,3),"place cabinet fixture "+id);
+                block.setPlacedBy(level,interfacePos,state,null,new ItemStack(block));
+                require(CabinetAssembly.complete(level,interfacePos,state),"cabinet fixture footprint "+id);return;
+            }
+        }
+        require(level.setBlock(interfacePos,state,3),"place interface fixture "+id);
     }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
