@@ -272,6 +272,64 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void everyAdvancedInverterFamilyDeliversOrdinaryGameEnergyAndRetainsStop(){
+        // Same benign virtual bench supply for every registered inverter family.
+        // This exercises native wiring and control, not equipment rating acceptance.
+        for(var kind:ConverterKind.values()){
+            if(kind.mode!=ConverterKind.Mode.INVERT)continue;
+            var src=source(1,0);var ss=src.state();
+            ss.getCompound("IEDSource").putDouble("DC",24);
+            var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+            devices.add(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),ss));
+            devices.add(new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),"converter:"+kind.name(),new CompoundTag()));
+            var cables=new ArrayList<EmbeddedPermanentGrid.Cable>();
+            cables.add(cable(11,1,0,2,0,.25));cables.add(cable(12,1,1,2,1,.25));
+            for(int phase=0;phase<kind.phases;phase++){
+                long load=3+phase;
+                devices.add(resistor(load,2+phase));
+                cables.add(cable(13+2L*phase,2,kind.inputCount()+phase,load,0,.25));
+                cables.add(cable(14+2L*phase,load,1,2,kind.terminals()-1,.25));
+            }
+            try(var g=new EmbeddedPermanentGrid()){
+                g.importAll(devices,cables);
+                var cfg=new CompoundTag();cfg.putDouble("volts",12);cfg.putDouble("hz",50);cfg.putBoolean("enabled",true);
+                g.configureFamily(id(2),cfg);
+                for(int tick=0;tick<60;tick++){
+                    g.tick(tick,128);
+                    assertTrue(g.allIslandsConvergedLastTick(),kind.id+" tick "+tick);
+                }
+                var panel=g.livePanel(id(2));
+                assertTrue(panel.getBoolean("enabled"),kind.id+" "+panel);
+                assertEquals("",panel.getString("faultCode"),kind.id);
+                assertTrue(panel.getDouble("inputJ")>0,kind.id);
+                assertTrue(panel.getDouble("outputJ")>0,kind.id);
+                assertTrue(panel.getDouble("storedJ")>=0,kind.id);
+                assertTrue(panel.getDouble("lossJ")>=0,kind.id);
+                double input=panel.getDouble("inputJ");
+                assertEquals(input,panel.getDouble("outputJ")+panel.getDouble("storedJ")+panel.getDouble("lossJ"),
+                    Math.max(1e-5,input*1e-7),kind.id);
+                double loadJ=0;
+                for(int phase=0;phase<kind.phases;phase++){
+                    double delivered=g.deviceState(id(3+phase)).getCompound("IEDDevice").getDouble("dissipated");
+                    assertTrue(Double.isFinite(delivered)&&delivered>0,kind.id+" phase "+phase);
+                    loadJ+=delivered;
+                }
+                assertTrue(loadJ<=panel.getDouble("outputJ")+1e-5,kind.id);
+                try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                    var before=restored.livePanel(id(2));
+                    for(String key:List.of("inputJ","outputJ","storedJ","lossJ"))near(panel.getDouble(key),before.getDouble(key));
+                    var stop=new CompoundTag();stop.putBoolean("stop",true);restored.configureFamily(id(2),stop);
+                    for(int tick=60;tick<65;tick++)restored.tick(tick,128);
+                    var after=restored.livePanel(id(2));
+                    assertTrue(restored.allIslandsConvergedLastTick(),kind.id);
+                    assertFalse(after.getBoolean("enabled"),kind.id);
+                    assertFalse(after.getBoolean("live"),kind.id);
+                    assertEquals("OFF",after.getString("status"),kind.id);
+                    assertTrue(after.getDouble("outputJ")<=before.getDouble("outputJ")+1e-5,kind.id);
+                }
+            }
+        }
+    }
     @Test void manyIndependentGameCircuitsRetainCheckpointsAndIsolation(){
         auditIndependentGameCircuits(64);
         auditIndependentGameCircuits(256);
