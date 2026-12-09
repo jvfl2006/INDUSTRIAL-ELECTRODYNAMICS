@@ -837,14 +837,44 @@ validated new electrical envelope. All six lots remain partial.
   This session did not have a complete local checkout with network access
   to dependencies. The previous verified candidate remains `09c41f5`.
 
+## Continuation — independent game cores and observation integrity (2026-12-08)
+
+- The four source revisions `185aaad`, `199ce99`, `a67407e` and
+  `86dc642` subsequently passed their complete native workflows. The
+  combined documentation checkpoint `27d4bfe` also passed
+  [48205749771](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205749771).
+  Its [candidate JAR](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205749771/artifacts/16239131003)
+  is a newer native-validated build; this is not a complete release.
+- `e2e5eb1` recognizes bridge-separated closed groups in experimental
+  Minecraft structures, with separate virtual histories and winding labels.
+  Overlapping paths requiring a shared coupled model remain unsupported.
+  The existing shared-flux case is retained. The isolated world and restart
+  workflow [48206495772](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48206495772)
+  passed; full native and graphical validation were still running when
+  checked.
+- `b35a7b6` adds the mandatory placed-block independent-core lifecycle
+  fixture and requires its marker in the isolated Lot B and full workflows.
+  [48206687656](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48206687656)
+  had reached the same-world restart step when checked, with no reported
+  failures. Do not claim full approval until the run completes.
+- `68d3d27` makes the supervisor hide outdated server observations and
+  disables server edits after a reply timeout. The operations console now
+  prioritizes fault indications over pending status and reports incomplete
+  coverage when no rows are visible but chunks are absent. Bilingual stale
+  state text and alarm regression tests accompany these changes. New CI
+  evidence is pending.
+- No new equipment ratings, source limits or protection thresholds were
+  changed in this continuation. The full class-range, cross-path coupling,
+  remaining infrastructure families and manual release gates remain open.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
-| B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Independently wound nonlinear paths, differentiated per-family loss models and full class-range acceptance |
-| C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors with measured energy | Higher-voltage Create cascade and full operating-range matrix across converter families |
-| D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
+| B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Overlapping mutually coupled paths, independent-group final CI and UI review, differentiated per-family loss models and full class-range acceptance |
+| C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors; all advanced inverter families on ordinary game circuits | Higher-voltage Create cascade and full operating-range matrix across converter families |
+| D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
 
