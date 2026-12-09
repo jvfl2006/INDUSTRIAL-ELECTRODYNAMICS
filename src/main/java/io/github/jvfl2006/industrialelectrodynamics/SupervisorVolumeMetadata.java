@@ -6,7 +6,7 @@ import net.minecraft.nbt.Tag;
 
 /** Save contract for the bounded construction diagram and its magnetic shape. */
 final class SupervisorVolumeMetadata {
-    static final int MAX_CELLS=512;
+    static final int MAX_CELLS=io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics.MAX_VOLUME_CELLS;
     private record Offset(int x,int y,int z){}
     private SupervisorVolumeMetadata(){}
     private static int integer(CompoundTag n,String key){
@@ -35,13 +35,14 @@ final class SupervisorVolumeMetadata {
                     throw new IllegalArgumentException("invalid magnetic diagram share");
             }
         }
-        int directCount=0;
+        int directCount=0,activeOuter=0;
         for(var entry:packs){
             var cell=(CompoundTag)entry;int depth=integer(cell,"depth");
             if(depth<1||depth>MAX_CELLS||!positions.add(offset(cell)))throw new IllegalArgumentException("invalid game support cell");
             if(depth==1)directCount++;
+            if(cell.getBoolean("activeOuter")){if(depth==1)throw new IllegalArgumentException("invalid active layer depth");activeOuter++;}
         }
-        if(directCount!=direct)throw new IllegalArgumentException("invalid game support depth counts");
+        if(directCount+activeOuter!=direct||activeOuter!=n.getInt("activeOuterCells"))throw new IllegalArgumentException("invalid game support depth counts");
         var extensions=n.getList("windingExtensions",Tag.TAG_COMPOUND);
         var expected=new java.util.HashMap<Long,Integer>();
         for(var entry:n.getList("coils",Tag.TAG_COMPOUND)){
@@ -67,7 +68,7 @@ final class SupervisorVolumeMetadata {
             ||!n.contains("branchedReluctance",Tag.TAG_DOUBLE)||!n.contains("fluxAreaLanes",Tag.TAG_DOUBLE))
             throw new IllegalArgumentException("invalid branched core metadata");
         double length=n.getDouble("branchedReluctance"),area=n.getDouble("fluxAreaLanes");
-        if(!Double.isFinite(length)||length<.2||length>cells||!Double.isFinite(area)||area<1||area>5)
+        if(!Double.isFinite(length)||length<1.0/io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics.MAX_LANES||length>cells||!Double.isFinite(area)||area<1||area>io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics.MAX_LANES)
             throw new IllegalArgumentException("invalid branched core geometry");
     }
 }

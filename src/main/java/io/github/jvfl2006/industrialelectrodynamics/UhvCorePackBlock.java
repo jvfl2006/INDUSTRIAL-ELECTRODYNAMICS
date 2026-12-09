@@ -19,6 +19,9 @@ import net.minecraft.world.phys.BlockHitResult;
 /** Virtual reinforcement component. Same registry ID and facing tag as the
  * original horizontal pack; vertical placement is now also supported. */
 final class UhvCorePackBlock extends DirectionalBlock {
+    static boolean magneticPack(BlockState state){
+        return state.is(LabRegistry.PARTS.get("uhv_core_pack").get())||state.is(LabRegistry.PARTS.get("uhv_magnetic_volume").get());
+    }
     UhvCorePackBlock(Properties properties){
         super(properties);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH));
     }

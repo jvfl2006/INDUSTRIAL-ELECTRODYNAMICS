@@ -173,7 +173,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    n.putDouble("heatCapacity",heatCapacity);
    n.putDouble("temperature",temperature());
    n.putInt("volumeCells",settings.contains("volumeCells",99)?settings.getInt("volumeCells"):segments+settings.getInt("reinforcementCount"));
-   n.putInt("supportCells",settings.getInt("supportCells"));
+   n.putInt("supportCells",settings.getInt("supportCells"));n.putInt("activeOuterCells",settings.getInt("activeOuterCells"));
    if(cores.size()==1){n.putDouble("inductance",core.inductance());n.putDouble("knee",core.knee());}
    n.putInt("minimumLanes",settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
    if(settings.contains("reinforcementCount",99))n.putInt("reinforcementCount",settings.getInt("reinforcementCount"));

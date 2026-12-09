@@ -108,12 +108,24 @@ final class NativeSupervisorStructure {
   var volume=new LinkedHashSet<BlockPos>(cells);
   var outer=new ArrayDeque<BlockPos>(path);
   var depths=new HashMap<BlockPos,Integer>();
+  var magneticOwner=new HashMap<BlockPos,BlockPos>();
+  var magneticCounts=new HashMap<BlockPos,Integer>();
+  for(var q:path){magneticOwner.put(q,q);magneticCounts.put(q,1);}
+  int activeOuter=0;
   while(!outer.isEmpty()){
    var parent=outer.removeFirst();int depth=depths.getOrDefault(parent,0);
    for(var face:Direction.values()){
     var q=parent.relative(face);if(q.equals(master)||volume.contains(q))continue;
     var s=scan.state(q);if(s==null)return scan.reject(q,"unloaded");
-    if(!s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||s.getValue(UhvCorePackBlock.FACING)!=face.getOpposite())continue;
+    if(!UhvCorePackBlock.magneticPack(s)||s.getValue(UhvCorePackBlock.FACING)!=face.getOpposite())continue;
+    boolean active=depth==0||s.is(LabRegistry.PARTS.get("uhv_magnetic_volume").get());
+    var owner=magneticOwner.get(parent);
+    if(active&&owner!=null){
+     int count=magneticCounts.merge(owner,1,Integer::sum);
+     if(count>CoreMagnetics.MAX_LANES)return scan.reject(q,"scan_limit");
+     magneticOwner.put(q,owner);
+     if(depth>0)activeOuter++;
+    }
     if(volume.size()>=SupervisorVolumeMetadata.MAX_CELLS)return scan.reject(q,"scan_limit");
     volume.add(q);depths.put(q,depth+1);outer.addLast(q);
    }
@@ -155,16 +167,16 @@ final class NativeSupervisorStructure {
   var reinforcements=new ListTag();
   var sorted=new ArrayList<>(checked);sorted.sort(Comparator.comparingLong(BlockPos::asLong));for(var q:sorted){
    var s=scan.state(q);if(s==null)return null;
-   boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
+   boolean pack=UhvCorePackBlock.magneticPack(s);
    if(cells.contains(q)){expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));continue;}
    if(extensionAxes.containsKey(q)){
     expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));continue;
    }
-   // The first layer changes the cross-section of the magnetic cell it faces.
-   // Outer support layers remain structural.
+   // Original outer packs stay structural. Explicit magnetic-volume pieces
+   // attached to an active parent contribute to the same virtual section.
    if(volume.contains(q)&&pack){
     expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));
-    var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);cell.putInt("depth",depths.get(q));reinforcements.add(cell);
+    var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);cell.putInt("depth",depths.get(q));if(depths.get(q)>1&&magneticOwner.containsKey(q))cell.putBoolean("activeOuter",true);reinforcements.add(cell);
     continue;
    }
    int mounts=0,extensionMounts=0;boolean nextToLoop=false;
@@ -178,17 +190,13 @@ final class NativeSupervisorStructure {
   }
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
-  int smallestSection=5, reinforcementCount=0;
+  int smallestSection=CoreMagnetics.MAX_LANES, reinforcementCount=0;
   var lanesByCell=new int[path.size()];
   var windingLanes=new HashMap<Long,Integer>();
   for(int i=0;i<path.size();i++){
    var segment=path.get(i);
-   int lanes=1;
-   for(var face:Direction.values()){
-    var neighbor=scan.state(segment.relative(face));
-    if(neighbor.is(LabRegistry.PARTS.get("uhv_core_pack").get())
-       && neighbor.getValue(UhvCorePackBlock.FACING)==face.getOpposite()){lanes++;reinforcementCount++;}
-   }
+   int lanes=magneticCounts.get(segment);
+   reinforcementCount+=lanes-1;
    reluctanceLength+=1.0/lanes;
    lanesByCell[i]=lanes;
    if(scan.state(segment).getBlock() instanceof NativeLinkedCoilBlock)windingLanes.put(segment.asLong(),lanes);
@@ -234,7 +242,7 @@ final class NativeSupervisorStructure {
   }
   var cs=new ListTag();cs.addAll(groups);
   layout.putDouble("effectiveSegments",reluctanceLength);
-  layout.putInt("reinforcementCount",reinforcementCount);
+  layout.putInt("reinforcementCount",reinforcementCount);if(activeOuter>0)layout.putInt("activeOuterCells",activeOuter);
   layout.putInt("volumeCells",volume.size());layout.putInt("supportCells",volume.size()-cells.size()-reinforcementCount-extensions.size());if(!extensions.isEmpty())layout.put("windingExtensions",extensions);
   layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);layout.put("reinforcements",reinforcements);
   var footprint=new PersistentGridFootprint(expected);

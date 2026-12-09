@@ -15,19 +15,19 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
  }
  public double incremental(double flux){return Math.abs(flux)<knee?inductance:saturatedInductance;}
  public double energy(double flux){double x=Math.abs(flux);if(x<=knee)return x*x/(2*inductance);double d=x-knee;return knee*knee/(2*inductance)+knee/inductance*d+d*d/(2*saturatedInductance);}
- public static final int MAX_SEGMENTS=384;
+ public static final int MAX_SEGMENTS=384,MAX_LANES=64,MAX_VOLUME_CELLS=2048;
  public static CoreMagnetics forCore(int turns,int segments){
   return forCore(turns,segments,segments,1);
  }
  public static CoreMagnetics forCore(int turns,int segments,double effectiveSegments,int minimumLanes){
-  if(turns<=0||segments<1||segments>MAX_SEGMENTS||minimumLanes<1||minimumLanes>5
-     ||!Double.isFinite(effectiveSegments)||effectiveSegments<segments/5.0-1e-9
+  if(turns<=0||segments<1||segments>MAX_SEGMENTS||minimumLanes<1||minimumLanes>MAX_LANES
+     ||!Double.isFinite(effectiveSegments)||effectiveSegments<segments/(double)MAX_LANES-1e-9
      ||effectiveSegments>segments/(double)minimumLanes+1e-9)throw new IllegalArgumentException("invalid core geometry");
   return normalizedPath(turns,effectiveSegments,minimumLanes);
  }
  public static CoreMagnetics forEquivalentPath(int turns,double reluctanceLength,double fluxAreaLanes){
-  if(turns<=0||!Double.isFinite(reluctanceLength)||reluctanceLength<.2||reluctanceLength>MAX_SEGMENTS
-     ||!Double.isFinite(fluxAreaLanes)||fluxAreaLanes<1||fluxAreaLanes>5)throw new IllegalArgumentException("invalid equivalent core geometry");
+  if(turns<=0||!Double.isFinite(reluctanceLength)||reluctanceLength<1.0/MAX_LANES||reluctanceLength>MAX_SEGMENTS
+     ||!Double.isFinite(fluxAreaLanes)||fluxAreaLanes<1||fluxAreaLanes>MAX_LANES)throw new IllegalArgumentException("invalid equivalent core geometry");
   return normalizedPath(turns,reluctanceLength,fluxAreaLanes);
  }
  private static CoreMagnetics normalizedPath(int turns,double reluctanceLength,double fluxAreaLanes){
@@ -36,7 +36,7 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
  }
  /** Heat capacity from the same calibrated Minecraft geometry as the core equation. */
  public static double thermalCapacity(int magneticCells){
-  if(magneticCells<1||magneticCells>5*MAX_SEGMENTS)throw new IllegalArgumentException("invalid magnetic volume");
+  if(magneticCells<1||magneticCells>MAX_VOLUME_CELLS)throw new IllegalArgumentException("invalid magnetic volume");
   return magneticCells*AREA_PER_LANE*PATH_PER_CELL*IRON_DENSITY*IRON_SPECIFIC_HEAT;
  }
 }

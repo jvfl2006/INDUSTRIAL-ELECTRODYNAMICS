@@ -21,7 +21,7 @@ final class PersistentGridFootprint {
     private static final String SUPERVISOR_MOUNT_BOUNDARY="ied:supervisor_unmounted_boundary";
     private static final String SUPERVISOR_SHELL_BOUNDARY="ied:supervisor_shell_boundary";
     private static final String SUPERVISOR_EXTENSION_BOUNDARY="ied:supervisor_extension_boundary";
-    static final int MAX_CELLS=2048;
+    static final int MAX_CELLS=8192;
     record Cell(long pos,String block,String facing,int index,int large){
         Cell {
             if(block.isBlank()||index < -1||large < -1||large>1||
@@ -41,13 +41,13 @@ final class PersistentGridFootprint {
             if(block.equals(SUPERVISOR_EXTENSION_BOUNDARY)){
                 if(large==1&&IndustrialPartBlock.magnetic(s))return false;
                 if(s.is(LabRegistry.PARTS.get("uhv_winding_extension").get()))return ((index>>6)&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
-                return !s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
+                return !UhvCorePackBlock.magneticPack(s)||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
             }
             if(block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY)){
                 if(block.equals(SUPERVISOR_MOUNT_BOUNDARY)&&IndustrialPartBlock.magnetic(s))return false;
-                return !s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
+                return !UhvCorePackBlock.magneticPack(s)||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
             }
-            if(boundary())return !IndustrialPartBlock.magnetic(s)&&!s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
+            if(boundary())return !IndustrialPartBlock.magnetic(s)&&!UhvCorePackBlock.magneticPack(s);
             if(!BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(block))return false;
             if(!facing.isEmpty()){
                 Direction actual=s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)?s.getValue(BlockStateProperties.HORIZONTAL_FACING):

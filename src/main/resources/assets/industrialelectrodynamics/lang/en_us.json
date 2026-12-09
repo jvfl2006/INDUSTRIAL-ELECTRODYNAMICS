@@ -1453,5 +1453,8 @@
   "ied.tx.stale": "No recent server reply. Readings unavailable; edits disabled.",
   "block.industrialelectrodynamics.uhv_winding_extension": "Volumetric winding extension",
   "ied.catalog.uhv_winding_extension.description": "Mount on the side of a linked winding or another extension in the same cross-section. Adds game winding capacity; no additional terminals.",
-  "item.industrialelectrodynamics.uhv_winding_extension": "Volumetric winding extension"
+  "item.industrialelectrodynamics.uhv_winding_extension": "Volumetric winding extension",
+  "block.industrialelectrodynamics.uhv_magnetic_volume": "Active magnetic volume",
+  "item.industrialelectrodynamics.uhv_magnetic_volume": "Active magnetic volume",
+  "ied.catalog.uhv_magnetic_volume.description": "Game core expansion. Attach to a core or active magnetic pack; mounted outer layers contribute to the virtual magnetic section. Existing outer support packs remain structural."
 }

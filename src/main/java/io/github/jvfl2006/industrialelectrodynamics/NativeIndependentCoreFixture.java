@@ -20,7 +20,8 @@ final class NativeIndependentCoreFixture {
     private long started;
     private int phase;
     private UUID supervisor;
-    private double firstEnergy;
+    private double firstEnergy,baseHeat;
+    private final List<BlockPos> activeCore=new ArrayList<>();
     private final List<BlockPos> extensions=new ArrayList<>();
 
     NativeIndependentCoreFixture(ServerLevel level,BlockPos base,EmbeddedPermanentGrid grid,long tick){
@@ -105,6 +106,22 @@ final class NativeIndependentCoreFixture {
             require(firstSecondary(grid).getInt("capacity")==1200,"contracted capacity");
             require(PersistentGridFootprint.read(grid.deviceState(supervisor)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"volume footprint");
             LogUtils.getLogger().info("IED_NATIVE_VOLUMETRIC_WINDING_PASS: mounted layers increase capacity, accept expanded turns and contract on removal");
+            baseHeat=panel.getDouble("heatCapacity");
+            var anchor=master.offset(1,3,0);
+            for(int i=1;i<=6;i++){
+                var pos=anchor.north(i);put(level,pos,LabRegistry.PARTS.get("uhv_magnetic_volume").get().defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.SOUTH));
+                activeCore.add(pos);
+            }
+            started=tick;phase=12;return false;
+        }
+        if(phase==12){
+            var panel=grid.livePanel(supervisor);
+            if(!panel.getBoolean("formed")||panel.getInt("activeOuterCells")!=5){
+                require(tick-started<80,"active core formation timeout");return false;
+            }
+            require(panel.getInt("reinforcementCount")==6&&panel.getDouble("heatCapacity")>baseHeat,"active outer layers not counted");
+            require(PersistentGridFootprint.read(grid.deviceState(supervisor)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"active core footprint");
+            LogUtils.getLogger().info("IED_NATIVE_ACTIVE_CORE_VOLUME_PASS: six attached magnetic cells including five active outer layers");
             var groups=panel.getList("coils",10);
             for(int j=0;j<2;j++){
                 int primary=-1,secondary=-1;
@@ -141,6 +158,7 @@ final class NativeIndependentCoreFixture {
         require(!grid.livePanel(supervisor).getBoolean("formed"),"split structure retained its stale circuit");
         require(!grid.deviceState(supervisor).getCompound("IEDSupervisor").contains("independentPaths"),"stale independent path metadata");
         require(level.removeBlock(master,false),"controller removal");
+        for(var cell:activeCore)require(level.removeBlock(cell,false),"active core removal "+cell);
         for(var cell:extensions)require(level.removeBlock(cell,false),"extension removal "+cell);
         for(var cell:coreCells)require(level.removeBlock(cell,false),"core removal "+cell);
         require(grid.status().devices()==originalDevices&&grid.status().cables()==originalCables,"orphan game topology");

@@ -20,5 +20,12 @@ class CoreMagneticsTest{
   assertEquals(legacy.inductance()*2,uniform.inductance(),1e-12);
   assertThrows(IllegalArgumentException.class,()->CoreMagnetics.forCore(100,20,15,2));
  }
+ @Test void virtualVolumeBeyondFirstLayerChangesMagneticState(){
+  var original=CoreMagnetics.forCore(100,20,10,2);
+  var thick=CoreMagnetics.forCore(100,20,2.5,8);
+  assertEquals(original.inductance()*4,thick.inductance(),1e-10);
+  assertEquals(original.knee()*4,thick.knee(),1e-10);
+  assertThrows(IllegalArgumentException.class,()->CoreMagnetics.forCore(100,20,1,CoreMagnetics.MAX_LANES+1));
+ }
  @Test void energyDerivative(){var c=CoreMagnetics.forCore(100,20);for(double x:new double[]{.02,.1,.8,-.8})assertEquals(c.current(x),(c.energy(x+1e-6)-c.energy(x-1e-6))/2e-6,1e-4);}
 }

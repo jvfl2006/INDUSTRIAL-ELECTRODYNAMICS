@@ -1,6 +1,6 @@
 package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class WindingGeometry {
- public static final int CAPACITY_PER_SECTION=400,MAX_WINDING_CELLS=512,MAX_TURNS=MAX_WINDING_CELLS*CAPACITY_PER_SECTION;
+ public static final int CAPACITY_PER_SECTION=400,MAX_WINDING_CELLS=CoreMagnetics.MAX_VOLUME_CELLS,MAX_TURNS=MAX_WINDING_CELLS*CAPACITY_PER_SECTION;
  private static final double SUPERVISOR_TURN_LENGTH=.4,SUPERVISOR_CONDUCTOR_AREA=6e-6;
  private WindingGeometry(){}
  public static int capacity(int sections){return Math.min(CoreMagnetics.MAX_SEGMENTS,Math.max(0,sections))*CAPACITY_PER_SECTION;}
@@ -26,7 +26,7 @@ public final class WindingGeometry {
    if(turns<1||turns>volumeCapacity(sections,cells)||lanes.length!=sections)throw new IllegalArgumentException("invalid volume geometry");
    double length=0;
    for(int i=0;i<sections;i++){
-     if(lanes[i]<1||lanes[i]>5)throw new IllegalArgumentException("invalid winding cross-section");
+     if(lanes[i]<1||lanes[i]>CoreMagnetics.MAX_LANES)throw new IllegalArgumentException("invalid winding cross-section");
      length+=volumeSectionTurns(turns,sections,cells,i)*SUPERVISOR_TURN_LENGTH*Math.sqrt(lanes[i]+cells[i]-1);
    }
    return length;
@@ -44,7 +44,7 @@ public final class WindingGeometry {
    double length=0;
    for(int i=0;i<sections;i++){
      int laneCount=lanes[i];
-     if(laneCount<1||laneCount>5)throw new IllegalArgumentException("invalid winding cross-section");
+     if(laneCount<1||laneCount>CoreMagnetics.MAX_LANES)throw new IllegalArgumentException("invalid winding cross-section");
      // Similar virtual cross-sections have perimeter proportional to the
      // square root of their area. Count turns on each assembled section.
      length+=sectionTurns(turns,sections,i)*SUPERVISOR_TURN_LENGTH*Math.sqrt(laneCount);

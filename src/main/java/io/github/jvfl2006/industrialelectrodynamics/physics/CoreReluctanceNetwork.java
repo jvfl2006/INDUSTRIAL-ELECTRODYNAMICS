@@ -19,7 +19,7 @@ public final class CoreReluctanceNetwork {
     public static Optional<Geometry> reduce(int[] lanes, List<Edge> edges, List<Winding> windings) {
         int count = lanes.length;
         if (count < 3 || count > CoreMagnetics.MAX_SEGMENTS || edges.size() > 3 * count
-                || windings.isEmpty() || Arrays.stream(lanes).anyMatch(lane -> lane < 1 || lane > 5)) {
+                || windings.isEmpty() || Arrays.stream(lanes).anyMatch(lane -> lane < 1 || lane > CoreMagnetics.MAX_LANES)) {
             throw new IllegalArgumentException("invalid magnetic geometry");
         }
         var adjacent = new ArrayList<List<Integer>>(count);
