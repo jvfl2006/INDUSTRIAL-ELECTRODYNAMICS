@@ -14,6 +14,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  }
  private double copperLossJ,magnetizingLossJ;
  private final double heatCapacity;
+ private final boolean metricGeometry;
  private final SupervisorHeatLedger thermal;
  final List<Coil> coils;final int segments;private final CoreMagnetics core;
  private final CompoundTag settings;
@@ -29,6 +30,9 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[MAX_COILS];
  EmbeddedSupervisorDevice(CompoundTag state){
   super(state);settings=saved.getCompound("IEDSupervisor");
+  int scale=settings.getInt("geometryScale");
+  if(settings.contains("geometryScale")&&(!settings.contains("geometryScale",3)||scale!=1))throw new IllegalArgumentException("invalid supervisor geometry scale");
+  metricGeometry=scale==1;
   var family=SupervisorAssemblyClass.saved(saved,settings);
   insulationLimit=family==null?0:family.gameInsulationPeak();
   insulationTripped=settings.getBoolean("insulationTripped");
@@ -51,7 +55,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    var lanes=n.getIntArray("windingLanes");
    if(n.contains("windingLanes")&&lanes.length!=windingSections)throw new IllegalArgumentException("invalid winding geometry payload");
    int capacity=NativeWindingTopology.capacity(n);
-   double length=WindingGeometry.volumeCopperLength(turns,windingSections,lanes,n.getIntArray("windingCells"));
+   double length=WindingGeometry.volumeCopperLength(turns,windingSections,lanes,n.getIntArray("windingCells"),metricGeometry);
    var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length,lanes.length!=0,capacity);
    if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");
    sections+=c.sections();parsed.add(c);
@@ -88,7 +92,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
     }
     if(ref<0)throw new IllegalArgumentException("empty game magnetic mode");
     referenceByPath[j]=ref;
-    models.add(CoreMagnetics.forEquivalentPath(coils.get(ref).turns(),mode.getDouble("reluctance"),mode.getDouble("area")));
+    models.add(CoreMagnetics.forEquivalentPath(coils.get(ref).turns(),mode.getDouble("reluctance"),mode.getDouble("area"),metricGeometry));
    }
    if(Arrays.stream(pathByCoil).anyMatch(i->i<0))throw new IllegalArgumentException("unassigned game winding");
    cores=List.copyOf(models);core=cores.get(0);
@@ -110,7 +114,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
     }
     if(!primary||!secondary||j>0&&ref<=referenceByPath[j-1])throw new IllegalArgumentException("invalid game path winding groups");
     referenceByPath[j]=ref;
-    models.add(CoreMagnetics.forEquivalentPath(coils.get(ref).turns(),path.getDouble("reluctance"),path.getDouble("area")));
+    models.add(CoreMagnetics.forEquivalentPath(coils.get(ref).turns(),path.getDouble("reluctance"),path.getDouble("area"),metricGeometry));
    }
    if(Arrays.stream(pathByCoil).anyMatch(i->i<0))throw new IllegalArgumentException("unassigned game winding");
    cores=List.copyOf(models);core=cores.get(0);
@@ -119,14 +123,14 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    referenceByPath=coils.isEmpty()?new int[0]:new int[]{0};
    if(coils.isEmpty())core=null;
    else if(settings.contains("magneticCycles"))core=CoreMagnetics.forEquivalentPath(coils.get(0).turns(),
-       settings.getDouble("branchedReluctance"),settings.getDouble("fluxAreaLanes"));
+       settings.getDouble("branchedReluctance"),settings.getDouble("fluxAreaLanes"),metricGeometry);
    else core=CoreMagnetics.forCore(coils.get(0).turns(),segments,
        settings.contains("effectiveSegments")?settings.getDouble("effectiveSegments"):segments,
-       settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1);
+       settings.contains("minimumLanes")?settings.getInt("minimumLanes"):1,metricGeometry);
    cores=core==null?List.of():List.of(core);
   }
   for(int j=1;j<cores.size();j++){validateHistory(h,historyKey("flux",j));validateHistory(h,historyKey("voltage",j));}
-  heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"))
+  heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"),metricGeometry)
       +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.copperLength())).sum();
  }
  private static void validateHistory(CompoundTag h,String key){
@@ -252,6 +256,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
+   n.putInt("geometryScale",metricGeometry?1:0);
    n.putDouble("heatCapacity",heatCapacity);
    n.putDouble("temperature",temperature());
    n.putInt("volumeCells",settings.contains("volumeCells",99)?settings.getInt("volumeCells"):segments+settings.getInt("reinforcementCount"));
