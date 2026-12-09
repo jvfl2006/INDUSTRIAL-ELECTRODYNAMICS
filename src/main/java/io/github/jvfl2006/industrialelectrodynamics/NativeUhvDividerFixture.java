@@ -47,7 +47,7 @@ final class NativeUhvDividerFixture {
         started = tick;
     }
 
-    private static void placeAssembly(ServerLevel level, BlockPos pos, Block block, LargeEquipmentLayout layout) {
+    static void placeAssembly(ServerLevel level, BlockPos pos, Block block, LargeEquipmentLayout layout) {
         var state = block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
                 .setValue(LargeEquipmentAssembly.LARGE, true);
         for (int i = 0; i < layout.cells(); i++) {

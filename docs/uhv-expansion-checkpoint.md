@@ -708,6 +708,17 @@ validated new electrical envelope. All six lots remain partial.
 - These are ordinary-voltage energized gameplay cases. The experimental
   upper-voltage collector, transformer and line chain remains a separate
   acceptance test.
+- Full run [48202082797](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48202082797)
+  on `b29ed0b` passed tests, packaging, the native Forge world and restart.
+  Star measured 18.484 V line-to-line and 10.476 V phase-to-neutral with
+  16.662 J at the loads. Delta measured 10.476 V line-to-line with
+  16.662 J at the loads. Both measured 4.264 Hz. The disconnector delivered
+  voltage after electrical contact, reopened to an 8.083-block gap and
+  removed the full footprint. This revision's JAR is artifact 16236003008.
+- Manual review of client artifact 16236822316 verified the complete
+  two-blade disconnector view and the source panel controls. The same
+  graphical scene also supplied inspected captures of the operations
+  consoles, station logger, phase observer, converter and quality recorder.
 
 ## Continuation — full-span laboratory fixtures for the divider
 
@@ -722,20 +733,39 @@ validated new electrical envelope. All six lots remain partial.
   the measured ratio and losses, raises the source to 2 MV, then checks
   that the divider opens while the source remains untripped. The numerical
   divider test independently covers the durable overrange state.
+- The graphical workflow includes a wired, unpowered installation of the two
+  assemblies. It checks every physical terminal section and both baked
+  inventory models and captures a separate view.
 
 ### Manual instrument check in Minecraft
 
-1. Place the divider and inspect its three terminal labels. With the lab
-   source off, wire the source across HV and COM. Wire a recorder across
-   OUT and COM. Check the panel before energizing to identify the input and
-   output readings separately.
-2. Run the source floating at 24 kV DC in the game and compare the two
-   measurements with the unloaded ratio shown on the panel. A high-impedance
-   recorder should observe close to 24 V. Replace it with a lower impedance
-   meter to check that the output changes with the load.
+1. In a disposable Minecraft world, place the UHV divider and inspect its
+   three terminal labels. With the lab source off, wire the source across
+   HV and COM. Wire the experimental recorder across OUT and COM. Open
+   the panel and identify the input and output separately.
+2. Run the source floating at 24 kV DC and compare both measured values
+   with the panel's unloaded ratio. The experimental recorder should show
+   close to 24 V. Compare with a different meter burden to see the effect
+   of loading the tap.
 3. Restore the recorder, stop the source and reopen the world. Verify the
-   three terminals and their two cable pairs retain their original graph
-   connections. The automated lab gate handles the rated and overrange cases.
+   three terminals and their two cable pairs retain their graph connections.
+4. For the full-span case, place the wide-span laboratory source and the
+   divider so that the high-side terminal bays face the same side of the
+   installation. Route the return leads separately. In dry game weather
+   use 1.2 MV DC and compare the tap with the approximately 1.2 kV target.
+   The overrange gate changes the input to 2 MV and checks the latched
+   failure and the loss of output. Keep the world disposable for that test.
+
+### Manual seccionadora check in Minecraft
+
+1. Place the 300-cell UHV air disconnector in a clear area. Confirm both
+   terminal highlights and the direction of the two blades.
+2. Wire a 24 V source and a 1 kΩ bench load in series through the switch.
+   Open its panel and use a hot stick to close it. Confirm that the blade
+   end of travel is followed by a solved voltage across the load.
+3. Reopen the switch and verify that voltage at the load falls near zero.
+   Disable the source, remove the master block and verify that the two
+   terminal sections and attached cable edges are retired.
 
 ### Manual check for the experimental branch geometry
 

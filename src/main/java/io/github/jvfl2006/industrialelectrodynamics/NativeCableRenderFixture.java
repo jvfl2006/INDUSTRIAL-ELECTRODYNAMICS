@@ -169,6 +169,25 @@ public final class NativeCableRenderFixture {
                 player.teleportTo(level,a.getX()+2.5,a.getY()+4.5,a.getZ()-23.5,0,4);
                 player.getAbilities().flying=true;
                 player.onUpdateAbilities();
+                phase=6;return;
+            }
+            if(phase==6){
+                if(level.players().isEmpty()||!level.players().get(0).isShiftKeyDown())return;
+                var source=a.offset(16,0,-13);
+                var divider=source.south(7);
+                NativeUhvDividerFixture.placeAssembly(level,source,LabRegistry.WIDE_SOURCE.get(),LargeEquipmentLayout.WIDE_SOURCE);
+                NativeUhvDividerFixture.placeAssembly(level,divider,LabRegistry.GRID.get(GridKind.UHV_DIVIDER).get(),
+                    LargeEquipmentLayout.UHV_DIVIDER);
+                level.players().get(0).setShiftKeyDown(false);
+                phase=7;return;
+            }
+            if(phase==7){
+                var source=a.offset(16,0,-13);
+                var divider=source.south(7);
+                if(grid.deviceAt(source.asLong()).isEmpty()||grid.deviceAt(divider.asLong()).isEmpty()||level.players().isEmpty())return;
+                NativeCreateGameChainFixture.wire(level,source,0,divider,0);
+                NativeCreateGameChainFixture.wire(level,source,1,divider,1);
+                level.players().get(0).teleportTo(level,a.getX()+31.5,a.getY()+4.5,a.getZ()-9.5,90,5);
                 phase=9;
             }
         }catch(RuntimeException|LinkageError ex){

@@ -356,6 +356,40 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-uhv-disconnector.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_UHV_DISCONNECTOR_CLIENT_PASS: assembled machine, orientation models and terminal sections");
+                mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
+                        net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+                settle=0;phase=31;return;
+            }
+            if(phase==31){
+                var source=LabRegistry.WIDE_SOURCE.get();
+                var divider=LabRegistry.GRID.get(GridKind.UHV_DIVIDER).get();
+                var center=mc.player.blockPosition();
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-17,-6,-6),center.offset(-13,-3,-2))){
+                    if(!mc.level.getBlockState(p).is(source))continue;
+                    if(!mc.level.getBlockState(p.south(7)).is(divider))return;
+                    for(var origin:java.util.List.of(p.immutable(),p.south(7))){
+                        var state=mc.level.getBlockState(origin);
+                        var layout=LargeEquipmentAssembly.layout(state);
+                        require(layout!=null,"wide laboratory assembly not formed");
+                        for(int port=0;port<layout.portCount();port++){
+                            var section=mc.level.getBlockState(layout.cell(origin,net.minecraft.core.Direction.NORTH,layout.portCell(port)));
+                            require(LargeEquipmentAssembly.owns(section,layout,net.minecraft.core.Direction.NORTH,layout.portCell(port))
+                                    &&mc.getBlockRenderer().getBlockModel(section)!=mc.getModelManager().getMissingModel(),"wide laboratory terminal model");
+                        }
+                        var stack=new net.minecraft.world.item.ItemStack(state.getBlock());
+                        require(mc.getItemRenderer().getModel(stack,mc.level,mc.player,0)!=mc.getModelManager().getMissingModel(),
+                                "wide laboratory inventory model");
+                    }
+                    if(++settle<30)return;
+                    Screenshot.grab(mc.gameDirectory,"ied-wide-span-lab.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED wide-span laboratory screenshot: "+msg.getString()));
+                    phase=32;return;
+                }
+                return;
+            }
+            if(phase==32){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-wide-span-lab.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_WIDE_LAB_CLIENT_PASS: physical source and divider, terminal models and inventory models");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
