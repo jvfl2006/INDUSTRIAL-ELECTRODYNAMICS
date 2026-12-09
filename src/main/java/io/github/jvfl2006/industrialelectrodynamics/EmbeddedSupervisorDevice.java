@@ -174,7 +174,17 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   @Override protected void onInvalid(){sampler.reset();readings[slot]=null;}
  }
  @Override void build(EmbeddedCircuitAccess b){
-  b.setTerminalCount(MAX_COILS*2);if(core==null||insulationTripped)return;
+  b.setTerminalCount(MAX_COILS*2);if(core==null)return;
+  if(insulationTripped){
+   // The tripped game transformer has no magnetic coupling or winding
+   // branches. Reference each otherwise disconnected return to a common
+   // floating numerical reference, as for the existing unused slots.
+   // This is not a conductive short or an earth connection.
+   var reference=b.terminalNode(1);
+   for(int j=1;j<coils.size();j++)b.connect(1e8,b.terminalNode(2*j+1),reference);
+   for(int j=coils.size()*2;j<MAX_COILS*2;j++)b.connect(1e8,b.terminalNode(j),reference);
+   return;
+  }
   ports.clear();magnetizing.clear();Arrays.fill(readings,null);var history=settings.getCompound("history");
   var commonA=new IElectricNode[cores.size()];var commonB=new IElectricNode[cores.size()];
   for(int j=0;j<cores.size();j++){

@@ -27,8 +27,10 @@ final class NativeWindingTopology {
      if(!claimed.add(id)||spec==null||!spec.type().equals(c.getBoolean("secondary")?"coil:secondary":"coil:primary")||spec.position()!=m.getLong("pos"))
       throw new IllegalArgumentException("invalid or multiply claimed winding member");
     }
-    result.add(new NativeEarthTopology.Contact(new EmbeddedPermanentGrid.Terminal(d.id(),2*j),new EmbeddedPermanentGrid.Terminal(ms.getCompound(0).getUUID("id"),0)));
-    result.add(new NativeEarthTopology.Contact(new EmbeddedPermanentGrid.Terminal(d.id(),2*j+1),new EmbeddedPermanentGrid.Terminal(ms.getCompound(ms.size()-1).getUUID("id"),1)));
+    if(!n.getBoolean("insulationTripped")){
+     result.add(new NativeEarthTopology.Contact(new EmbeddedPermanentGrid.Terminal(d.id(),2*j),new EmbeddedPermanentGrid.Terminal(ms.getCompound(0).getUUID("id"),0)));
+     result.add(new NativeEarthTopology.Contact(new EmbeddedPermanentGrid.Terminal(d.id(),2*j+1),new EmbeddedPermanentGrid.Terminal(ms.getCompound(ms.size()-1).getUUID("id"),1)));
+    }
    }
   }return List.copyOf(result);
  }
