@@ -99,9 +99,29 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
         temperature=25+(temperature-25)*Math.exp(-dt/180)+joules/thermal;
         if(!Double.isFinite(temperature)||temperature>=120)trip("OVERHEAT");
     }
-    private final class Controller extends EmbeddedMonitoredResistance implements IOuterHook {
+    private final class Controller extends AbstractElectricWire implements IOuterHook, ISolverHook {
         final IElectricNode positive,busP,busN;final boolean rectifier;final EmbeddedMonitoredResistance bypass;double budget,reserved,dt;boolean passive;
-        Controller(IElectricNode a,IElectricNode b,IElectricNode bp,IElectricNode bn,boolean rectifier,EmbeddedMonitoredResistance bypass){super(OPEN,a,b);positive=a;busP=bp;busN=bn;this.rectifier=rectifier;this.bypass=bypass;}
+        private double requestedResistance=OPEN, currentCap=Double.MAX_VALUE, chord=1/OPEN;
+        Controller(IElectricNode a,IElectricNode b,IElectricNode bp,IElectricNode bn,boolean rectifier,EmbeddedMonitoredResistance bypass){super(a,b);positive=a;busP=bp;busN=bn;this.rectifier=rectifier;this.bypass=bypass;}
+        // Dissipative input branch: use a chord through the origin so the
+        // solved current is bounded even when the rectified waveform rises
+        // sharply between substeps. This branch never supplies energy.
+        @Override public double conductance(){return chord;}
+        @Override public double current(){
+            if(network==null)return 0;
+            double v=potentialDifference();
+            return Math.copySign(Math.min(Math.abs(v)/requestedResistance,currentCap),v);
+        }
+        @Override public void startIteration(int iteration){
+            double v=potentialDifference();
+            if(!Double.isFinite(v))return;
+            double next=Math.min(1/requestedResistance,currentCap/Math.max(1e-30,Math.abs(v)));
+            double previous=chord;chord=next;
+            if(network!=null&&next!=previous)network.updateConductance(this,next-previous);
+        }
+        private void setInputResistance(double resistance,double cap){
+            requestedResistance=resistance;currentCap=cap;startIteration(0);
+        }
         @Override public void preSolve(){
             dt=network.getDeltaTime();live=false;budget=stored;reserved=0;
             if(!Double.isFinite(dt)||dt<=0)return;
@@ -112,7 +132,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 dcRegulator.configure(limit>0?target:0,resistance(),limit);
                 reserved=target*limit*dt;
             }
-            if(passive){setResistance(OPEN);status=enabled?"RECTIFYING":idleStatus();return;}
+            if(passive){setInputResistance(OPEN,Double.MAX_VALUE);status=enabled?"RECTIFYING":idleStatus();return;}
             if(enabled&&hz*dt>.05)trip("FREQUENCY / TIME STEP");
             double targetPeak=IndustrialConversion.peak(volts,busEnvelope,kind.phases);
             double max=enabled&&fault.isEmpty()?IndustrialConversion.outputLimit(budget,EFF,dt,targetPeak,kind.phases,kind.amps,kind.watts):0;
@@ -125,8 +145,14 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             angle=Math.IEEEremainder(angle+2*Math.PI*hz*dt,2*Math.PI);
             live=rectifier?dcRegulator.currentLimit()>.001:max>.001;status=!enabled?idleStatus():live?"CONVERTING":"PRECHARGE";
             double desire=Math.min(kind.watts,Math.max(0,lastOutputW/EFF+(capacity()*.65-stored)/.2));
-            double i=enabled&&fault.isEmpty()&&lastBus>1&&lastBus<=kind.dcRating?Math.min(kind.amps,desire/lastBus):0;
-            setResistance(i>.001?Math.max(resistance(),lastBus/i):OPEN);
+            // Instantaneous rectified voltage is a poor predictor around
+            // zero crossings: a low sample followed by a rising waveform
+            // previously produced excessive input current during precharge.
+            boolean acInput=kind.mode!=ConverterKind.Mode.INVERT;
+            double reference=acInput?busEnvelope:lastBus;
+            double i=enabled&&fault.isEmpty()&&reference>1&&reference<=kind.dcRating?Math.min(kind.amps,desire/reference):0;
+            setInputResistance(i>.001?Math.max(resistance(),reference/i):OPEN,
+                acInput&&i>.001?i:Double.MAX_VALUE);
         }
         @Override public void postUpperSolve(){
             if(!Double.isFinite(dt)||dt<=0)return;
