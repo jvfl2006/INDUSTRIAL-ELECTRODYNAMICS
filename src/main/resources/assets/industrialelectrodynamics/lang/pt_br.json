@@ -1389,5 +1389,6 @@
   "ied.tx.independent_path_note": "Estados virtuais separados; sem acoplamento entre núcleos.",
   "ied.tx.stale": "Sem resposta recente do servidor. Leituras e edição indisponíveis.",
   "block.industrialelectrodynamics.uhv_winding_extension": "Extensão volumétrica de enrolamento",
-  "ied.catalog.uhv_winding_extension.description": "Monte na lateral de uma bobina vinculada ou de outra extensão na mesma seção transversal. Aumenta a capacidade de espiras no jogo; sem terminais adicionais."
+  "ied.catalog.uhv_winding_extension.description": "Monte na lateral de uma bobina vinculada ou de outra extensão na mesma seção transversal. Aumenta a capacidade de espiras no jogo; sem terminais adicionais.",
+  "item.industrialelectrodynamics.uhv_winding_extension": "Extensão volumétrica de enrolamento"
 }

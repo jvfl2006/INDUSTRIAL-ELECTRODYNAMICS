@@ -48,6 +48,7 @@ final class NativeSupervisorValidation {
         final EmbeddedPermanentGrid.Device device;
         final PersistentGridFootprint footprint;
         final CompoundTag structure;
+        final boolean legacyBoundary;
         final Map<Long, ChunkCheck> chunks = new HashMap<>();
 
         Assembly(EmbeddedPermanentGrid.Device device) {
@@ -55,6 +56,7 @@ final class NativeSupervisorValidation {
             var state = device.state();
             footprint = PersistentGridFootprint.read(state);
             structure = state.getCompound("IEDSupervisor");
+            legacyBoundary = !footprint.hasExtensionBoundary();
             for (var cell : footprint.cells()) {
                 chunks.computeIfAbsent(chunkKey(BlockPos.of(cell.pos())), key -> new ChunkCheck()).cells.add(cell);
             }
@@ -90,6 +92,26 @@ final class NativeSupervisorValidation {
         if (watching != null) for (var assembly : watching) assembly.chunks.get(key).dirty = true;
     }
 
+    private static boolean hasNewExtension(ServerLevel level,Assembly assembly){
+        var master=NativeLoadedWorld.state(level,BlockPos.of(assembly.footprint.master()));
+        if(master==null||WindingViewFactory.assemblyClass(master.getBlock())==SupervisorAssemblyClass.STANDARD)return false;
+        for(var tag:assembly.structure.getList("coils",10)){
+            for(var member:((CompoundTag)tag).getList("members",10)){
+                var pos=BlockPos.of(((CompoundTag)member).getLong("pos"));
+                var coil=NativeLoadedWorld.state(level,pos);
+                if(coil==null||!(coil.getBlock() instanceof NativeLinkedCoilBlock))continue;
+                var axis=coil.getValue(CoilGeometry.AXIS_DIRECTION).getAxis();
+                for(var face:net.minecraft.core.Direction.values()){
+                    if(face.getAxis()==axis)continue;
+                    var extension=NativeLoadedWorld.state(level,pos.relative(face));
+                    if(extension!=null&&extension.is(LabRegistry.PARTS.get("uhv_winding_extension").get())
+                        &&extension.getValue(UhvCorePackBlock.FACING)==face.getOpposite())return true;
+                }
+            }
+        }
+        return false;
+    }
+
     Observation observe(ServerLevel level, EmbeddedPermanentGrid.Device device) {
         var assembly = assemblies.get(device.id());
         if (assembly == null || assembly.device != device) {
@@ -104,6 +126,9 @@ final class NativeSupervisorValidation {
         }
         boolean audit = Math.floorMod(level.getGameTime() + device.id().hashCode(), AUDIT_INTERVAL) == 0;
         var status = PersistentGridFootprint.Status.COMPLETE;
+        boolean changed = assembly.chunks.values().stream().anyMatch(chunk->chunk.dirty);
+        if(assembly.legacyBoundary && (audit||changed) && hasNewExtension(level,assembly))
+            return new Observation(assembly.footprint,PersistentGridFootprint.Status.BROKEN,assembly.structure);
         for (var chunk : assembly.chunks.values()) {
             var current = chunk.verify(level, audit);
             if (current == PersistentGridFootprint.Status.BROKEN) {

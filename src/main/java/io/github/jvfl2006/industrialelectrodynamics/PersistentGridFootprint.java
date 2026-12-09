@@ -78,6 +78,7 @@ final class PersistentGridFootprint {
             if(byPosition.put(cell.pos(),cell)!=null)throw new IllegalArgumentException("duplicate footprint cell");
         }
     }
+    boolean hasExtensionBoundary(){return cells.stream().anyMatch(c->c.block().equals(SUPERVISOR_EXTENSION_BOUNDARY));}
     List<Cell> cells(){return cells;}
     long master(){return cells.get(0).pos();}
     PersistentGridFootprint masterOnly(){return new PersistentGridFootprint(List.of(cells.get(0)));}

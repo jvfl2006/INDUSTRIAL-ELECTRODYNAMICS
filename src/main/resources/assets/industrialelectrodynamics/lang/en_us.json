@@ -1452,5 +1452,6 @@
   "ied.tx.independent_path_note": "Separate virtual histories; no mutual path coupling.",
   "ied.tx.stale": "No recent server reply. Readings unavailable; edits disabled.",
   "block.industrialelectrodynamics.uhv_winding_extension": "Volumetric winding extension",
-  "ied.catalog.uhv_winding_extension.description": "Mount on the side of a linked winding or another extension in the same cross-section. Adds game winding capacity; no additional terminals."
+  "ied.catalog.uhv_winding_extension.description": "Mount on the side of a linked winding or another extension in the same cross-section. Adds game winding capacity; no additional terminals.",
+  "item.industrialelectrodynamics.uhv_winding_extension": "Volumetric winding extension"
 }
