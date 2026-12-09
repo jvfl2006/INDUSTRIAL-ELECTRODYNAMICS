@@ -161,4 +161,68 @@ class AcExpansionNativeTest {
         t.putBoolean("regulated",true);assertThrows(IllegalArgumentException.class,()->m.configurePanel(t));
         t.putBoolean("regulated",false);t.putBoolean("enabled",false);m.configurePanel(t);t.putBoolean("regulated",true);m.configurePanel(t);assertTrue(m.apiPanel().getBoolean("regulated"));
     }
+
+    private static CompoundTag converterSettings(ConverterKind kind,double volts,double hz,double dc,boolean enabled){
+        var t=new CompoundTag();
+        t.putDouble("volts",volts);t.putDouble("hz",hz);t.putDouble("dcTarget",dc);
+        t.putBoolean("enabled",enabled);t.putBoolean("reverse",true);
+        return t;
+    }
+    @Test void everyAdvancedConverterRoundTripsValidGameSettingBounds(){
+        for(var kind:ConverterKind.values()){
+            if(!kind.advanced())continue;
+            for(double[] values:new double[][]{{1,1,1},{Math.min(400,kind.acRating),60,kind.dcRating*.5},{kind.acRating,400,kind.dcRating}}){
+                var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+                m.configurePanel(converterSettings(kind,values[0],values[1],values[2],true));
+                var restored=new EmbeddedAdvancedConverter(kind,m.snapshot());
+                var panel=restored.apiPanel();
+                assertEquals(kind.id,panel.getString("device"));
+                assertTrue(panel.getBoolean("enabled"),kind.id);
+                assertTrue(panel.getBoolean("reverse"),kind.id);
+                assertFalse(panel.getBoolean("live"),kind.id);
+                assertFalse(panel.getBoolean("measured"),kind.id);
+                assertEquals("PRECHARGE",panel.getString("status"),kind.id);
+                assertEquals(values[0],panel.getDouble("volts"),0,kind.id);
+                assertEquals(values[1],panel.getDouble("hz"),0,kind.id);
+                assertEquals(values[2],panel.getDouble("dcTarget"),0,kind.id);
+            }
+        }
+    }
+    @Test void everyAdvancedConverterRejectsInvalidGameSettingsAtomically(){
+        for(var kind:ConverterKind.values()){
+            if(!kind.advanced())continue;
+            var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+            m.configurePanel(converterSettings(kind,400,60,500,true));
+            var prior=m.snapshot();
+            for(double[] values:new double[][]{{0,60,500},{kind.acRating+1,60,500},{400,0,500},{400,401,500},{400,60,0},{400,60,kind.dcRating+1}}){
+                assertThrows(IllegalArgumentException.class,()->m.configurePanel(converterSettings(kind,values[0],values[1],values[2],false)),kind.id);
+                assertEquals(prior,m.snapshot(),kind.id);
+            }
+        }
+    }
+    @Test void everyAdvancedConverterRetainsFaultStateUntilExplicitReset(){
+        for(var kind:ConverterKind.values()){
+            if(!kind.advanced())continue;
+            var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+            m.configurePanel(converterSettings(kind,400,60,500,true));
+            var root=m.snapshot();
+            var state=root.getCompound("IEDConverter");
+            state.putString("faultCode","OVERHEAT");
+            state.putBoolean("fault",true);
+            // Contradictory persisted request must never show an enabled fault.
+            state.putBoolean("enabled",true);
+            var restored=new EmbeddedAdvancedConverter(kind,root);
+            assertFalse(restored.apiPanel().getBoolean("enabled"),kind.id);
+            assertEquals("FAULT",restored.apiPanel().getString("status"),kind.id);
+            restored.configurePanel(converterSettings(kind,400,60,500,true));
+            assertFalse(restored.apiPanel().getBoolean("enabled"),kind.id);
+            assertEquals("OVERHEAT",restored.apiPanel().getString("faultCode"),kind.id);
+            var reset=new CompoundTag();reset.putBoolean("reset",true);
+            restored.configurePanel(reset);
+            assertFalse(restored.apiPanel().getBoolean("enabled"),kind.id);
+            assertEquals("",restored.apiPanel().getString("faultCode"),kind.id);
+            assertEquals("OFF",restored.apiPanel().getString("status"),kind.id);
+        }
+    }
+
 }

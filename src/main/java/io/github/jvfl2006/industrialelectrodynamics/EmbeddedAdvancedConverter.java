@@ -32,7 +32,10 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             volts=number(t,"volts");hz=number(t,"hz");angle=number(t,"angle");stored=number(t,"storedJ");loss=number(t,"lossJ");inputJ=number(t,"inputJ");outputJ=number(t,"outputJ");unresolved=number(t,"unresolvedJ");temperature=number(t,"temperature");
             if(volts<1||volts>kind.acRating||hz<1||hz>400||stored<0||stored>capacity()||dcTarget<1||dcTarget>kind.dcRating||loss<0||unresolved<0||temperature< -100)throw new IllegalArgumentException("Invalid industrial converter state");
         }
+        if(!fault.isEmpty())enabled=false;
+        status=idleStatus();
     }
+    private String idleStatus(){return !fault.isEmpty()?"FAULT":enabled?"PRECHARGE":"OFF";}
     double capacity(){return IndustrialConversion.capacity(kind.watts);}
     private double resistance(){return Math.max(.002,kind.acRating*.005/kind.amps);}
     private void trip(String reason){if(fault.isEmpty())fault=reason;enabled=false;live=false;status="FAULT";}
@@ -52,9 +55,10 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
         double dc=t.contains("dcTarget",99)?number(t,"dcTarget"):dcTarget;
         if(dc<1||dc>kind.dcRating)throw new IllegalArgumentException("DC setpoint");
         boolean requested=t.getBoolean("enabled")&&fault.isEmpty(),rev=t.getBoolean("reverse");
-        if(next!=regulated||dcTarget!=dc||volts!=v||hz!=f||reverse!=rev||enabled!=requested)invalidateMeasurements();
+        boolean changed=next!=regulated||dcTarget!=dc||volts!=v||hz!=f||reverse!=rev||enabled!=requested;
+        if(changed)invalidateMeasurements();
         regulated=next;dcTarget=dc;volts=v;hz=f;reverse=rev;enabled=requested;
-        if(!enabled)status=fault.isEmpty()?"OFF":"FAULT";
+        if(changed||!enabled)status=idleStatus();
     }
     @Override int requiredSubsteps(){return kind.mode!=ConverterKind.Mode.RECTIFY&&enabled?(int)Math.ceil(hz*1.00001):1;}
     @Override void build(EmbeddedCircuitAccess b){
@@ -108,7 +112,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 dcRegulator.configure(limit>0?target:0,resistance(),limit);
                 reserved=target*limit*dt;
             }
-            if(passive){setResistance(OPEN);status=enabled?"RECTIFYING":"OFF";return;}
+            if(passive){setResistance(OPEN);status=enabled?"RECTIFYING":idleStatus();return;}
             if(enabled&&hz*dt>.05)trip("FREQUENCY / TIME STEP");
             double targetPeak=IndustrialConversion.peak(volts,busEnvelope,kind.phases);
             double max=enabled&&fault.isEmpty()?IndustrialConversion.outputLimit(budget,EFF,dt,targetPeak,kind.phases,kind.amps,kind.watts):0;
@@ -119,7 +123,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 reserved+=Math.abs(target)*max*dt;
             }
             angle=Math.IEEEremainder(angle+2*Math.PI*hz*dt,2*Math.PI);
-            live=rectifier?dcRegulator.currentLimit()>.001:max>.001;status=!enabled?"OFF":live?"CONVERTING":"PRECHARGE";
+            live=rectifier?dcRegulator.currentLimit()>.001:max>.001;status=!enabled?idleStatus():live?"CONVERTING":"PRECHARGE";
             double desire=Math.min(kind.watts,Math.max(0,lastOutputW/EFF+(capacity()*.65-stored)/.2));
             double i=enabled&&fault.isEmpty()&&lastBus>1&&lastBus<=kind.dcRating?Math.min(kind.amps,desire/lastBus):0;
             setResistance(i>.001?Math.max(resistance(),lastBus/i):OPEN);
@@ -128,7 +132,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             if(!Double.isFinite(dt)||dt<=0)return;
             if(!isConverged()){
                 if(!passive){double next=ConverterEnergy.afterUnresolvedExport(budget,reserved,EFF);unresolved+=budget-next;stored=next;}
-                invalidateMeasurements();status="SOLVER RECOVERY";return;
+                invalidateMeasurements();status=fault.isEmpty()?"SOLVER RECOVERY":"FAULT";return;
             }
             double bus=busP.getVoltage()-busN.getVoltage(),i=getNode1()==positive?current():-current();
             double vi=inputLineV(),vo=outputLineV();
