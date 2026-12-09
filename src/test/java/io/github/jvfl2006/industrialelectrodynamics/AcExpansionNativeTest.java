@@ -122,6 +122,42 @@ class AcExpansionNativeTest {
         var saved=m.snapshot();var list=saved.getCompound("IEDHvdc").getList("valveHistory",10);assertEquals(12,list.size());list.getCompound(0).putDouble("damage",1);
         var restored=new EmbeddedHvdcConverter(HvdcRating.HV69,saved);assertEquals(1,restored.apiPanel().getInt("failedValves"));var reset=new CompoundTag();reset.putBoolean("reset",true);assertThrows(IllegalArgumentException.class,()->restored.configurePanel(reset));
     }
+    @Test void allGameHvdcStationsRetainTripAndRejectRestartUntilReset(){
+        for(var rating:HvdcRating.values()){
+            var seed=new EmbeddedHvdcConverter(rating,new CompoundTag()).snapshot();
+            var n=seed.getCompound("IEDHvdc");n.putBoolean("formed",true);
+            n.putBoolean("enabled",true);n.putString("fault","VOLTAGE / POLARITY");
+            var m=new EmbeddedHvdcConverter(rating,seed);
+            assertFalse(m.apiPanel().getBoolean("enabled"),rating.id);
+            assertEquals("TRIPPED",m.apiPanel().getString("status"),rating.id);
+            var cmd=new CompoundTag();cmd.putBoolean("enabled",true);cmd.putBoolean("acToDc",true);
+            cmd.putDouble("acTarget",rating.ac);cmd.putDouble("dcTarget",rating.dc);cmd.putDouble("hz",60);
+            m.configurePanel(cmd);assertFalse(m.apiPanel().getBoolean("enabled"),rating.id);
+            var stop=new CompoundTag();stop.putBoolean("stop",true);m.configurePanel(stop);
+            assertEquals("TRIPPED",m.apiPanel().getString("status"),rating.id);
+            var reset=new CompoundTag();reset.putBoolean("reset",true);m.configurePanel(reset);
+            assertFalse(m.apiPanel().getBoolean("enabled"),rating.id);
+            assertEquals("STOPPED",m.apiPanel().getString("status"),rating.id);
+            m.configurePanel(cmd);assertEquals("PRECHARGE",m.apiPanel().getString("status"),rating.id);
+            m.configurePanel(stop);assertEquals("STOPPED",m.apiPanel().getString("status"),rating.id);
+            var failed=m.snapshot();failed.getCompound("IEDHvdc").putBoolean("enabled",true);
+            failed.getCompound("IEDHvdc").getList("valveHistory",10).getCompound(0).putDouble("damage",1);
+            var restored=new EmbeddedHvdcConverter(rating,failed);
+            assertEquals("TRIPPED",restored.apiPanel().getString("status"),rating.id);
+            assertFalse(restored.apiPanel().getBoolean("enabled"),rating.id);
+            assertThrows(IllegalArgumentException.class,()->restored.configurePanel(reset),rating.id);
+        }
+    }
+    @Test void regulatedGameRectifiersRequestTheirOwnSolverSubsteps(){
+        for(var kind:ConverterKind.values()){
+            if(kind.mode!=ConverterKind.Mode.RECTIFY)continue;
+            var m=new EmbeddedAdvancedConverter(kind,new CompoundTag());
+            var cfg=converterSettings(kind,400,400,500,true);cfg.putBoolean("regulated",true);
+            m.configurePanel(cfg);assertTrue(m.requiredSubsteps()>=400,kind.id);
+            var stop=new CompoundTag();stop.putBoolean("stop",true);m.configurePanel(stop);
+            assertEquals(1,m.requiredSubsteps(),kind.id);
+        }
+    }
     @Test void advancedConverterStopDoesNotRequireOrChangeSetpoints(){
         for(var kind:ConverterKind.values()){
             if(!kind.advanced())continue;

@@ -35,6 +35,19 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             loss=number(n,"lossJ");inputJ=number(n,"inputJ");outputJ=number(n,"outputJ");unresolved=number(n,"unresolvedJ");temp=number(n,"temperature");
             if(acTarget<1||acTarget>r.ac||dcTarget<1||dcTarget>r.dc||hz<1||hz>400||stored<0||stored>r.capacity()||loss<0||inputJ<0||outputJ<0||unresolved<0)throw new IllegalArgumentException("HVDC state out of range");
         }
+        if(valves.failed()>0)trip("VALVE MODULE FAILED");
+        if(temp>105||valves.maxTemperature()>125)trip("VALVE TEMPERATURE");
+        if(!fault.isEmpty())enabled=false;
+        status=idleStatus();
+        refreshPassiveEnergy();
+    }
+    private String idleStatus(){return !fault.isEmpty()?"TRIPPED":!formed?"UNFORMED":enabled?"PRECHARGE":"STOPPED";}
+    private void refreshPassiveEnergy(){
+        reactiveEnergy=0;
+        for(int j=0;j<6;j++)reactiveEnergy+=ReactiveCompanion.energy(j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR,reactiveValue(j),reactiveHistory[j]);
+        interfaceEnergy=0;
+        for(int j=0;j<7;j++)interfaceEnergy+=ReactiveCompanion.energy(ReactiveCompanion.Kind.INDUCTOR,interfaceInductance(j),interfaceHistory[j]);
+        if(!Double.isFinite(reactiveEnergy)||!Double.isFinite(interfaceEnergy))throw new ArithmeticException("Nonfinite virtual station passive energy");
     }
     private void trip(String why){if(fault.isEmpty())fault=why;enabled=false;status="TRIPPED";}
     @Override void configurePanel(CompoundTag n){
@@ -43,14 +56,16 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             if(!formed||enabled||stored>1||passiveEnergy()>1||j<0||j>=valves.count()||valves.temperature(j)>60||valves.damage(j)<=0)throw new IllegalArgumentException("Stop, discharge and cool a worn valve first");
             valves.restore(j,25,0);return;
         }
-        if(n.getBoolean("reset")){if(valves.failed()>0)throw new IllegalArgumentException("Failed valve modules require replacement");if(temp>60||valves.maxTemperature()>70)throw new IllegalArgumentException("Cool station first");enabled=false;fault="";return;}
-        if(n.getBoolean("stop")){enabled=false;return;}
+        if(n.getBoolean("reset")){if(valves.failed()>0)throw new IllegalArgumentException("Failed valve modules require replacement");if(temp>60||valves.maxTemperature()>70)throw new IllegalArgumentException("Cool station first");enabled=false;fault="";measured=false;status=idleStatus();return;}
+        if(n.getBoolean("stop")){enabled=false;measured=false;status=idleStatus();return;}
         if(n.contains("compensation",3)){int q=n.getInt("compensation");if(q< -1||q>1)throw new IllegalArgumentException("Compensation");if(!formed)throw new IllegalArgumentException("Unformed station");compensation=q;return;}
         if(!formed)throw new IllegalArgumentException("Complete physical valve hall first");if(valves.failed()>0)throw new IllegalArgumentException("Failed valve modules");
         boolean dir=n.getBoolean("acToDc");double a=number(n,"acTarget"),d=number(n,"dcTarget"),f=number(n,"hz");
         if(a<1||a>rating.ac||d<1||d>rating.dc||f<1||f>400)throw new IllegalArgumentException("Station rating exceeded");
         if(dir!=acToDc&&(enabled||stored>1))throw new IllegalArgumentException("Stop and discharge before reversing power flow");
-        acToDc=dir;acTarget=a;dcTarget=d;hz=f;enabled=n.getBoolean("enabled")&&fault.isEmpty();
+        boolean requested=n.getBoolean("enabled")&&fault.isEmpty();
+        if(dir!=acToDc||a!=acTarget||d!=dcTarget||f!=hz||requested!=enabled)measured=false;
+        acToDc=dir;acTarget=a;dcTarget=d;hz=f;enabled=requested;status=idleStatus();
     }
     @Override int requiredSubsteps(){return enabled?(int)Math.ceil(hz*1.00001):1;}
     @Override void build(EmbeddedCircuitAccess b){
@@ -130,7 +145,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             for(int j=0;j<3;j++){double target=acPeak*Math.sin(angle-j*2*Math.PI/3);acPorts[j].configure(acLimit>0?target:0,Math.max(.01,rating.ac*.005/rating.amps),acLimit);reserved+=Math.abs(target)*acLimit*dt;}
             dcPort.configure(dcLimit>0?dcPeak:0,Math.max(.01,rating.dc*.005/rating.amps),dcLimit);reserved+=dcPeak*dcLimit*dt;
             angle=Math.IEEEremainder(angle+2*Math.PI*hz*dt,2*Math.PI);
-            status=!formed?"UNFORMED":!fault.isEmpty()?"TRIPPED":!run?"STOPPED":stored<1?"PRECHARGE":"TRANSFER";
+            status=!fault.isEmpty()?"TRIPPED":!formed?"UNFORMED":!run?"STOPPED":stored<1?"PRECHARGE":"TRANSFER";
         }
         @Override public void postUpperSolve(){
             if(!(dt>0)||!Double.isFinite(dt))return;elapsed+=dt;
@@ -150,6 +165,9 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
             double[] armCurrent=new double[6];for(int j=0;j<3;j++){double i=acPorts[j].orientedCurrent()+(acLoads[j].getNode1()==ac[j]?acLoads[j].current():-acLoads[j].current());armCurrent[j]=Math.max(0,i);armCurrent[j+3]=Math.max(0,-i);}
             valves.step(heat,armCurrent,rating.amps*Math.sqrt(2),dt,Math.max(1000,rating.watts*.06/valves.count()),temp);
             reactiveVar=run?-compensation*rating.watts*.1*Math.pow(vac/rating.ac,2):0;
+            if(!Double.isFinite(heat)||!Double.isFinite(loss+heat)||!Double.isFinite(inputJ+drawn)
+                ||!Double.isFinite(outputJ+exported)||!Double.isFinite(unresolved)||!Double.isFinite(stored))
+                throw new ArithmeticException("Nonfinite virtual station energy ledger");
             loss+=heat;inputJ+=drawn;outputJ+=exported;
             // Separate coolant mass and valve mass; heat enters valve histories only.
             temp+=(valves.maxTemperature()-temp)*Math.min(1,dt/15);
@@ -163,7 +181,7 @@ final class EmbeddedHvdcConverter extends EmbeddedPersistentGridDevice.Built {
     @Override void endTick(long tick){
         // Bleed the stopped buffer; losses are explicitly booked.
         if(!enabled||!formed){double bleed=stored*(1-Math.exp(-.05/1.5));stored-=bleed;loss+=bleed;temp+=bleed/Math.max(10000,rating.watts*.06);}
-        temp=25+(temp-25)*Math.exp(-.05/(formed?30:180));if(elapsed<.05)valves.step(0,new double[6],rating.amps,.05-elapsed,Math.max(1000,rating.watts*.06/valves.count()),temp);reactiveEnergy=0;for(int j=0;j<6;j++)reactiveEnergy+=ReactiveCompanion.energy(j<3?ReactiveCompanion.Kind.CAPACITOR:ReactiveCompanion.Kind.INDUCTOR,reactiveValue(j),reactiveHistory[j]);interfaceEnergy=0;for(int j=0;j<7;j++)interfaceEnergy+=ReactiveCompanion.energy(ReactiveCompanion.Kind.INDUCTOR,interfaceInductance(j),interfaceHistory[j]);elapsed=0;
+        temp=25+(temp-25)*Math.exp(-.05/(formed?30:180));if(elapsed<.05)valves.step(0,new double[6],rating.amps,.05-elapsed,Math.max(1000,rating.watts*.06/valves.count()),temp);refreshPassiveEnergy();elapsed=0;
     }
     @Override CompoundTag snapshot(){var n=saved.getCompound("IEDHvdc");n.putInt("schema",1);n.putBoolean("formed",formed);n.putBoolean("enabled",enabled);n.putBoolean("acToDc",acToDc);n.putString("fault",fault);n.putDouble("acTarget",acTarget);n.putDouble("dcTarget",dcTarget);n.putDouble("hz",hz);n.putDouble("angle",angle);n.putDouble("storedJ",stored);n.putDouble("lossJ",loss);n.putDouble("inputJ",inputJ);n.putDouble("outputJ",outputJ);n.putDouble("unresolvedJ",unresolved);n.putDouble("temperature",temp);n.putInt("compensation",compensation);n.putDouble("reactiveLoss",reactiveLoss);
         var list=new net.minecraft.nbt.ListTag();for(int j=0;j<valves.count();j++){var m=new CompoundTag();m.putDouble("temperature",valves.temperature(j));m.putDouble("damage",valves.damage(j));list.add(m);}n.put("valveHistory",list);

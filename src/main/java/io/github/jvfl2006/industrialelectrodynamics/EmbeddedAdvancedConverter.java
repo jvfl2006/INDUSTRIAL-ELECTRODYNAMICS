@@ -60,7 +60,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
         regulated=next;dcTarget=dc;volts=v;hz=f;reverse=rev;enabled=requested;
         if(changed||!enabled)status=idleStatus();
     }
-    @Override int requiredSubsteps(){return kind.mode!=ConverterKind.Mode.RECTIFY&&enabled?(int)Math.ceil(hz*1.00001):1;}
+    @Override int requiredSubsteps(){return enabled&&(kind.mode!=ConverterKind.Mode.RECTIFY||regulated)?(int)Math.ceil(hz*1.00001):1;}
     @Override void build(EmbeddedCircuitAccess b){
         b.setTerminalCount(kind.terminals());input=new IElectricNode[kind.inputCount()];output=new IElectricNode[kind.outputCount()];
         for(int j=0;j<input.length;j++)input[j]=b.terminalNode(j);
@@ -184,11 +184,18 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 }
             }
             if(Math.abs(bus)>kind.dcRating*1.05)trip("DC OVERVOLTAGE");
+            if(kind.mode==ConverterKind.Mode.INVERT&&bus< -kind.dcRating*.02)trip("DC INPUT POLARITY");
             if(Math.abs(i)>kind.amps*Math.sqrt(2)*1.5)trip("OVERCURRENT");
             if(rectifier&&Math.abs(vo*outputCurrent)>kind.watts*1.5)trip("OVERPOWER");
             if(rectifier&&Math.abs(outputCurrent)>kind.amps*1.1)trip("DC OVERCURRENT");
             if(rectifier&&Math.abs(vo)>kind.dcRating*1.05)trip("DC OUTPUT OVERVOLTAGE");
-            if(!rectifier)for(var port:ports)if(Math.abs(port.current())>kind.amps*Math.sqrt(2)*1.05)trip("AC OVERCURRENT");
+            if(!rectifier){
+                if(peakLine(output,0,kind.phases==1?2:kind.phases)>kind.acRating*Math.sqrt(2)*1.1)trip("AC OUTPUT OVERVOLTAGE");
+                for(var port:ports)if(Math.abs(port.current())>kind.amps*Math.sqrt(2)*1.05)trip("AC OVERCURRENT");
+            }
+            if(!Double.isFinite(inputJ+consumed)||!Double.isFinite(outputJ+delivered)||!Double.isFinite(loss)
+                ||!Double.isFinite(stored)||!Double.isFinite(unresolved)||!Double.isFinite(temperature))
+                throw new ArithmeticException("Nonfinite virtual converter energy ledger");
             inputJ+=consumed;outputJ+=delivered;windowInJ+=consumed;windowOutJ+=delivered;windowSeconds+=dt;
             var a=inMeter.add(vi,inputCurrent,dt);var z=outMeter.add(vo,outputCurrent,dt);
             if(a!=null&&z!=null&&windowSeconds>0){inV=a.reading().rmsVolts();inA=a.reading().rmsAmps();outV=z.reading().rmsVolts();outA=z.reading().rmsAmps();inputHz=a.frequency();outputHz=z.frequency();inputW=windowInJ/windowSeconds;outputW=windowOutJ/windowSeconds;load=Math.min(1,Math.abs(outputW)/kind.watts);measured=true;windowSeconds=windowInJ=windowOutJ=0;}
