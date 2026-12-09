@@ -448,7 +448,7 @@ public final class NativeFreshAuthorityFixture {
                 var timing=owner.runtimeTiming();
                 var solver=grid.lastWorkload();
                 require(timing!=null&&timing.tick()==owner.totalTicks()&&solver!=null
-                    &&solver.tick()==owner.totalTicks()&&gameServerLast>0,"game workload timing absent");
+                    &&solver.tick()==level.getServer().getTickCount()&&gameServerLast>0,"game workload timing absent");
                 gameServerNanos[gameWorkloadIndex]=gameServerLast;
                 gameAuthorityNanos[gameWorkloadIndex]=timing.totalNanos();
                 gameSolverNanos[gameWorkloadIndex]=solver.nanos();

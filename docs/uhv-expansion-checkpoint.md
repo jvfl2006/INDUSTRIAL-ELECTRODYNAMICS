@@ -639,6 +639,17 @@ validated new electrical envelope. All six lots remain partial.
   48155787001 recorded 14.625 ms server-event and 9.557 ms authority p95
   with that workload. Validate the extended columns in the next full run.
 
+- Full run 48156750885 and isolated Lot B run 48156751009 on `161fae0`
+  stopped at the workload fixture. The new assertion compared the solver's
+  server tick number with the authority's durable count of completed ticks.
+  The fixture now compares each metric with its own clock. World and restart
+  acceptance must be repeated on the corrected head.
+- Graphical run 48155786927 reached the phase source panel on its second
+  attempt. Its offline player was in creative mode but lacked the operator
+  permission required by the lab controls. The disposable loopback world
+  now grants that permission to its test player. Normal server permissions
+  are unaffected. The 24 kV divider panel was rendered before that failure.
+
 ### Manual instrument check in Minecraft
 
 1. Place the divider and inspect its three terminal labels. With the lab

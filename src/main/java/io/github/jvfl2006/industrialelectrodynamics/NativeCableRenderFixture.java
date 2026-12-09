@@ -134,6 +134,8 @@ public final class NativeCableRenderFixture {
             if(phase==3){
                 if(level.players().isEmpty())return;
                 var player=level.players().get(0);player.setGameMode(GameType.CREATIVE);
+                // The disposable offline fixture exercises the real lab operator interface.
+                level.getServer().getPlayerList().op(player.getGameProfile());
                 player.teleportTo(level,a.getX()+2.5,a.getY()-1,a.getZ()+5.5,180,0);
                 player.getInventory().clearContent();
                 player.getInventory().setItem(0,new ItemStack(Items.RED_DYE,1));player.getInventory().selected=0;
