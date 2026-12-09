@@ -13,6 +13,7 @@ on:
       - 'src/main/java/**/GameOperationsPanel.java'
       - 'src/main/java/**/AdvancedConverterScreen.java'
       - 'src/main/java/**/HvdcScreen.java'
+      - 'src/main/java/**/LotEModelGalleryScreen.java'
       - 'src/main/java/**/MechanicalRenderers.java'
       - 'src/main/java/**/GeneratorMachineRenderer.java'
       - 'src/main/resources/assets/**'
@@ -120,6 +121,12 @@ jobs:
           grep -F 'IED_PHASE_SOURCE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CATALOG_MODEL_CLIENT_AUDIT:' cable-client.log
           grep -F 'IED_HVDC_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_CATALOG_GALLERY_PASS:' cable-client.log
+          sheets=$(sed -nE 's/.*IED_CATALOG_GALLERY_PASS: ([0-9]+) real.*/\1/p' cable-client.log | tail -1)
+          test "$sheets" -gt 10
+          for page in $(seq 0 $((sheets-1))); do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-catalog-models-$page.png"
+          done
           for tab in $(seq 0 8); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-hvdc-tab-$tab.png"
           done
