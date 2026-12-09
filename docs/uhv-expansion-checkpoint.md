@@ -1017,3 +1017,10 @@ A player-reported 690 V AC, 10:2000 turns, five sections per winding, 10 kA sour
 
 ### Priority containment hardening (2026-12-09)
 The strict full-convergence report now uses the population evaluated at the start of the tick, not the post-protection topology. A successful electrical insulation trip must not be mistaken for numerical divergence by bounded compatibility trials. Active-island validation still distinguishes suspended numerical failures from structural faults. Added durable-authority regression combining a bound winding insulation trip, injected numerical residual failure in a separate circuit, healthy independent load, persisted suspension, restart and explicit recovery. No global quarantine bypass or tolerance changes. New CI and same-world player acceptance are required; the combined fault injection is synthetic.
+
+
+### Volumetric winding visual correction (post-134)
+- User confirmed 3,200 turns per group with four attached extensions per group; independent static stacked bands did not align with the native dynamic winding renderer.
+- Render traversal follows transverse parent-facing mounting directions, creates a shared cross-section per coil, joins adjacent cells at exact edges and normalizes visual density by installed capacity. No electrical capacity, insulation or topology changes. Registry ID and facing are retained. The baked world model is a recessed mounting insert; the item has a separate copper-band preview.
+- Regression checks cover single-side, four-side/nested, rectangular footprints and low/medium/full density. The actual Forge graphical fixture constructs multi-face and nested extensions on an unpowered HV transformer, changes turns through the supervisor, records actual renderer counts and captures low/front, full/front, oblique and rear PNGs. Keep terminal-facing end surfaces clear for cable access.
+- **Acceptance pending:** compile, graphical run and actual PNG inspection. Do not distribute the JAR as visually validated until these checks pass.

@@ -20,6 +20,7 @@ public final class NativeCableRenderFixture {
     private static BlockPos interfacePos;
     private static BlockPos a,b,console,cabinet,substation,conversion,quality,experimental;
     private static UUID routed;
+    private static BlockPos windingMaster;
     private static void placeInterface(ServerLevel level){
         var entry=LotEInterfaceFixture.ENTRIES[interfaceIndex];
         var id=new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,entry.id());
@@ -245,9 +246,29 @@ public final class NativeCableRenderFixture {
                 if(++interfaceIndex==LotEInterfaceFixture.ENTRIES.length){
                     level.players().get(0).getInventory().setItem(0,new ItemStack(LabRegistry.DM300.get()));
                     level.players().get(0).containerMenu.broadcastChanges();
-                    LogUtils.getLogger().info("IED_INTERFACE_SERVER_PASS: "+interfaceIndex+" real equipment panels");phase=9;return;
+                    LogUtils.getLogger().info("IED_INTERFACE_SERVER_PASS: "+interfaceIndex+" real equipment panels");phase=12;return;
                 }
                 placeInterface(level);interfaceDelay=0;phase=10;return;
+            }
+            if(phase>=12&&phase<=16){
+                if(level.players().isEmpty())return;
+                var player=level.players().get(0);
+                if(phase==13){
+                    var id=grid.deviceAt(windingMaster.asLong());
+                    if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
+                    require(grid.livePanel(id.get()).getList("windingExtensions",10).size()>=20,"multi-face winding fixture not bound");
+                    WindingGraphicalFixture.camera(level,windingMaster,0);phase=14;return;
+                }
+                if(!player.isShiftKeyDown())return;
+                player.setShiftKeyDown(false);
+                switch(phase){
+                    case 12->{windingMaster=a.offset(40,4,-10);WindingGraphicalFixture.place(level,windingMaster);phase=13;}
+                    case 14->{WindingGraphicalFixture.fullTurns(level,windingMaster,grid);phase=15;}
+                    case 15->{WindingGraphicalFixture.camera(level,windingMaster,1);phase=16;}
+                    case 16->{WindingGraphicalFixture.camera(level,windingMaster,2);phase=9;
+                        LogUtils.getLogger().info("IED_WINDING_GRAPHICAL_SERVER_PASS: multi-face/nested extensions, supervisor turn edit and three cameras");}
+                }
+                return;
             }
         }catch(RuntimeException|LinkageError ex){
             phase=9;LogUtils.getLogger().error("IED_CABLE_CLIENT_SERVER_FAIL",ex);level.getServer().halt(false);

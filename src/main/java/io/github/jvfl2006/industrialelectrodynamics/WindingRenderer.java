@@ -30,6 +30,7 @@ public final class WindingRenderer implements BlockEntityRenderer<IedDeviceBlock
    int turns=e.visualTurns(),bands=WindingGeometry.bands(turns);double r=WindingGeometry.radius(turns);
    double low=start?.7:0,high=end?15.3:16,step=(high-low)/bands;
    var cells=WindingRenderLayout.cells(e);
+   NativeCableClientSmoke.windingDrawn(e.getBlockPos(),cells.size(),bands);
    var copper=WindingCrossSection.rectangles(cells,8-r);
    var ceramic=WindingCrossSection.rectangles(cells,3.2);
    var flange=WindingCrossSection.rectangles(cells,.6);

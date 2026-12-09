@@ -17,6 +17,9 @@ on:
       - 'src/main/java/**/LotEInterfaceFixture.java'
       - 'src/main/java/**/*Screen.java'
       - 'src/main/java/**/MechanicalRenderers.java'
+      - 'src/main/java/**/Winding*.java'
+      - 'src/main/java/**/NativeLinkedCoilEntity.java'
+      - 'src/main/java/**/NativeWindingTopology.java'
       - 'src/main/java/**/GeneratorMachineRenderer.java'
       - 'src/main/resources/assets/**'
       - 'gradle/advanced_converters.gradle'
@@ -140,6 +143,11 @@ jobs:
           grep -F 'IED_WIDE_LAB_CLIENT_PASS:' cable-client.log
           grep -F 'IED_INTERFACE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_DM300_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_WINDING_GRAPHICAL_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_WINDING_GRAPHICAL_SERVER_PASS:' cable-server.log
+          for view in low-front full-front full-oblique full-rear; do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-winding-$view.png"
+          done
           for tab in $(seq 0 4); do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-dm300-panel-$tab.png"
           done

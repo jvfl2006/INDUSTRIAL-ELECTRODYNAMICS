@@ -26,8 +26,22 @@ public final class NativeCableClientSmoke {
     private static final Map<UUID,Integer> DRAWN=new HashMap<>();
     private static int phase,ticks,settle,supervisorTab,detailTarget,detailTab,industrialTarget;
     private static UUID routed;
+    private static net.minecraft.core.BlockPos windingFixture;
+    private static final Map<net.minecraft.core.BlockPos,Integer> WINDING_DRAWN=new HashMap<>();
+    static void windingDrawn(net.minecraft.core.BlockPos pos,int cells,int bands){if(ENABLED)WINDING_DRAWN.put(pos,cells*100+bands);}
     private static final String IMAGE="ied-cable-client-smoke.png";
     public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
+    private static void windingAdvance(Minecraft mc){
+        mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
+            net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+    }
+    private static void windingCapture(Minecraft mc,String name){
+        Screenshot.grab(mc.gameDirectory,"ied-winding-"+name+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED winding capture: "+msg.getString()));
+    }
+    private static boolean windingImageReady(Minecraft mc,String name)throws java.io.IOException{
+        var p=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-winding-"+name+".png");
+        return Files.isRegularFile(p)&&Files.size(p)>1024;
+    }
     private static String tabImage(int tab){return "ied-monumental-tab-"+tab+".png";}
     private static String detailImage(){
         if(detailTarget<2)return (detailTarget==0?"ied-substation-operations":"ied-conversion-operations")+(detailTab==0?"":"-filter-"+detailTab)+".png";
@@ -503,6 +517,46 @@ public final class NativeCableClientSmoke {
                 if(++interfacePage<4){((DM300Screen)mc.screen).graphicalFixtureTab(interfacePage);settle=0;phase=41;return;}
                 if(interfacePage==4){mc.setScreen(new DM300HelpScreen(mc.screen));settle=0;phase=41;return;}
                 LogUtils.getLogger().info("IED_DM300_CLIENT_PASS: real inventory instrument and five interface captures");
+                mc.setScreen(null);windingAdvance(mc);settle=0;phase=43;return;
+            }
+            if(phase==43){
+                var m=mc.player.blockPosition().offset(-3,-2,-10);
+                int draw=WINDING_DRAWN.getOrDefault(m.offset(1,2,0),0);
+                if(draw/100!=7||draw%100>=10||draw%100<3){settle=0;return;}
+                if(++settle<30)return;
+                windingFixture=m;windingCapture(mc,"low-front");phase=44;return;
+            }
+            if(phase==44){
+                if(!windingImageReady(mc,"low-front"))return;
+                windingAdvance(mc);settle=0;phase=45;return;
+            }
+            if(phase==45){
+                if(WINDING_DRAWN.getOrDefault(windingFixture.offset(1,2,0),0)!=724||
+                   WINDING_DRAWN.getOrDefault(windingFixture.offset(5,2,0),0)!=424){settle=0;return;}
+                if(++settle<30)return;
+                windingCapture(mc,"full-front");phase=46;return;
+            }
+            if(phase==46){
+                if(!windingImageReady(mc,"full-front"))return;
+                windingAdvance(mc);settle=0;phase=47;return;
+            }
+            if(phase==47){
+                if(!mc.player.blockPosition().equals(windingFixture.offset(11,3,10))){settle=0;return;}
+                if(++settle<30)return;
+                windingCapture(mc,"full-oblique");phase=48;return;
+            }
+            if(phase==48){
+                if(!windingImageReady(mc,"full-oblique"))return;
+                windingAdvance(mc);settle=0;phase=49;return;
+            }
+            if(phase==49){
+                if(!mc.player.blockPosition().equals(windingFixture.offset(3,2,-11))){settle=0;return;}
+                if(++settle<30)return;
+                windingCapture(mc,"full-rear");phase=50;return;
+            }
+            if(phase==50){
+                if(!windingImageReady(mc,"full-rear"))return;
+                LogUtils.getLogger().info("IED_WINDING_GRAPHICAL_CLIENT_PASS: actual renderer drew seven-cell primary and four-cell secondary with live low/full density; four screenshots");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
