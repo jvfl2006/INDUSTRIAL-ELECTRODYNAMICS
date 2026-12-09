@@ -679,6 +679,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             advanceThermal(heatEnabled,transientI2t);
             // Clear after thermal sampling so the last converged sample remains usable.
             for(var island:islands)island.clearLightning();
+            tripSupervisorInsulation();
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
@@ -828,6 +829,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice b)||!b.kind.breaker())return null;
         if(bindLegacy&&!n.hasUUID("IEDPilotTargetId"))n.putUUID("IEDPilotTargetId",id);
         return b;
+    }
+    /** Commit the virtual equipment trip after successful microsteps, never
+     * during matrix evaluation. Unrelated islands retain their solver state. */
+    private void tripSupervisorInsulation(){
+        var next=new LinkedHashMap<UUID,Device>();var affected=new LinkedHashSet<UUID>();
+        for(var entry:devices.values()){
+            if(!entry.type().equals("supervisor")||suspended(entry.id()))continue;
+            var device=(EmbeddedSupervisorDevice)model(entry.id());
+            if(!device.insulationTripPending())continue;
+            next.put(entry.id(),new Device(entry.id(),entry.position(),entry.type(),device.tripInsulation()));
+            affected.add(entry.id());
+        }
+        if(!affected.isEmpty()){
+            var all=new LinkedHashMap<>(devices);all.putAll(next);
+            replaceMany(all,new LinkedHashMap<>(cables),affected,false);
+        }
     }
     private void tripLinkedPilots(){
         for(var entry:devices.values())if(entry.type().equals("grid:PILOT")&&!suspended(entry.id())){
@@ -995,7 +1012,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(type.equals("supervisor")){
             if(supervisorWired(id)||((EmbeddedSupervisorDevice)m).energy()>1e-4)throw new IllegalArgumentException("Disconnect and discharge before changing windings");
             var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
-            if(config.getBoolean("select")){
+            if(config.getBoolean("resetInsulation")){
+                if(!n.getBoolean("insulationTripped"))throw new IllegalArgumentException("No virtual insulation trip");
+                n.remove("insulationTripped");n.remove("insulationPeak");n.remove("history");
+            }else if(config.getBoolean("select")){
                 root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");n.remove(SupervisorSettings.KEY);
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
             }else if(config.contains("windingIndex")){

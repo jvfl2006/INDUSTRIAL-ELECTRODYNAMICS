@@ -1394,5 +1394,11 @@
   "block.industrialelectrodynamics.uhv_magnetic_volume": "Volume magnético ativo",
   "item.industrialelectrodynamics.uhv_magnetic_volume": "Volume magnético ativo",
   "ied.catalog.uhv_magnetic_volume.description": "Expansão do núcleo no jogo. Monte sobre o núcleo ou um reforço magnético ativo; camadas externas montadas contribuem para a seção magnética virtual. Reforços externos antigos continuam estruturais.",
-  "ied.tx.mode_short": "%s modos"
+  "ied.tx.mode_short": "%s modos",
+  "ied.tx.reset_insulation": "Rearmar isolação",
+  "ied.tx.insulation_limit": "Limite de pico no jogo",
+  "ied.tx.insulation_peak": "Último pico no jogo",
+  "ied.tx.diagnosis.insulation_tripped": "Isolação virtual desarmada. Desconecte os enrolamentos antes de rearmar.",
+  "ied.tx.insulation_note": "Proteção virtual diferencial dos enrolamentos; não é especificação física.",
+  "ied.tx.coupled_mode_note": "Modos virtuais compartilhados; saturação aproximada por modo."
 }

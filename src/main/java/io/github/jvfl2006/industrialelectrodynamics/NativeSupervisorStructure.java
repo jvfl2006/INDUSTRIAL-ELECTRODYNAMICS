@@ -211,7 +211,7 @@ final class NativeSupervisorStructure {
     group.putIntArray("windingLanes",crossSections);
    }
   }
-  var layout=new CompoundTag();
+  var layout=new CompoundTag();layout.putString("assemblyClass",family.name());
   if(branched){
    var graph=coreGraph(scan,path,groups);
    var geometry=CoreReluctanceNetwork.reduce(lanesByCell,graph.edges(),graph.windings());

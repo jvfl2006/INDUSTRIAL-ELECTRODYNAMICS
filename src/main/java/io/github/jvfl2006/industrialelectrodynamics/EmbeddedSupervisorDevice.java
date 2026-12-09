@@ -17,6 +17,10 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  private final SupervisorHeatLedger thermal;
  final List<Coil> coils;final int segments;private final CoreMagnetics core;
  private final CompoundTag settings;
+ private final double insulationLimit;
+ private final boolean insulationTripped;
+ private boolean insulationTripPending;
+ private double insulationPeak,tickPeak;
  private final List<CoreMagnetics> cores;
  private final int[] pathByCoil,referenceByPath;
  private final double[][] coupledCoefficients;
@@ -25,6 +29,12 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[MAX_COILS];
  EmbeddedSupervisorDevice(CompoundTag state){
   super(state);settings=saved.getCompound("IEDSupervisor");
+  var family=SupervisorAssemblyClass.saved(saved,settings);
+  insulationLimit=family==null?0:family.gameInsulationPeak();
+  insulationTripped=settings.getBoolean("insulationTripped");
+  insulationPeak=settings.getDouble("insulationPeak");
+  if(!Double.isFinite(insulationPeak)||insulationPeak<0||insulationTripped&&insulationLimit<=0)
+   throw new IllegalArgumentException("invalid virtual insulation state");
   SupervisorSettings.validate(settings);
   SupervisorVolumeMetadata.validate(settings);
   copperLossJ=settings.contains("copperLossJ")?number(settings,"copperLossJ"):0;
@@ -154,13 +164,17 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    double heat=i*(seriesResistance()*i*dt);
    if(!Double.isFinite(copperLossJ+heat))throw new ArithmeticException("invalid winding loss ledger");
    thermal.accept(heat);copperLossJ+=heat;
-   var sample=sampler.add(terminal.getVoltage()-returnTerminal.getVoltage(),getNode1()==terminal?i:-i,dt);
+   double portVoltage=terminal.getVoltage()-returnTerminal.getVoltage();
+   if(!Double.isFinite(portVoltage))throw new ArithmeticException("invalid virtual winding voltage");
+   tickPeak=Math.max(tickPeak,Math.abs(portVoltage));
+   if(insulationLimit>0&&tickPeak>insulationLimit)insulationTripPending=true;
+   var sample=sampler.add(portVoltage,getNode1()==terminal?i:-i,dt);
    if(sample!=null)readings[slot]=sample;
   }
   @Override protected void onInvalid(){sampler.reset();readings[slot]=null;}
  }
  @Override void build(EmbeddedCircuitAccess b){
-  b.setTerminalCount(MAX_COILS*2);if(core==null)return;
+  b.setTerminalCount(MAX_COILS*2);if(core==null||insulationTripped)return;
   ports.clear();magnetizing.clear();Arrays.fill(readings,null);var history=settings.getCompound("history");
   var commonA=new IElectricNode[cores.size()];var commonB=new IElectricNode[cores.size()];
   for(int j=0;j<cores.size();j++){
@@ -197,14 +211,26 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   }
  }
  double energy(){
-  if(core==null)return 0;var history=settings.getCompound("history");double e=0;
+  if(core==null||insulationTripped)return 0;var history=settings.getCompound("history");double e=0;
   for(int j=0;j<cores.size();j++)e+=magnetizing.size()>j?magnetizing.get(j).energy():cores.get(j).energy(history.getDouble(historyKey("flux",j)));
   for(int j=0;j<coils.size();j++){double i=ports.size()>j?ports.get(j).history().current():history.getDouble("i"+j);e+=.5*leakage(j)*i*i;}return e;
  }
  void sampleServices(int units){thermal.setServiceUnits(units);}
- @Override void endTick(long tick){thermal.advance(core!=null);for(var port:ports)port.refreshCopper();}
+ @Override void endTick(long tick){
+  if(!insulationTripped){insulationPeak=tickPeak;tickPeak=0;}
+  thermal.advance(core!=null);for(var port:ports)port.refreshCopper();
+ }
+ boolean insulationTripPending(){return insulationTripPending&&!insulationTripped&&core!=null;}
+ CompoundTag tripInsulation(){
+  if(!insulationTripPending())throw new IllegalStateException("no virtual insulation trip");
+  var root=snapshot();var n=root.getCompound("IEDSupervisor");
+  double loss=n.getDouble("structureLossJ")+energy();
+  if(!Double.isFinite(loss))throw new ArithmeticException("invalid virtual trip energy");
+  n.putDouble("structureLossJ",loss);n.remove("history");n.putBoolean("insulationTripped",true);
+  return root;
+ }
  @Override CompoundTag snapshot(){
-  var n=settings.copy();n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
+  var n=settings.copy();n.putDouble("insulationPeak",insulationPeak);n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
   for(int j=0;j<magnetizing.size();j++){var wire=magnetizing.get(j);h.putDouble(historyKey("flux",j),wire.fluxLinkage());h.putDouble(historyKey("voltage",j),wire.previousVoltage());}
   for(int j=0;j<ports.size();j++){var state=ports.get(j).history();h.putDouble("v"+j,state.voltage());h.putDouble("i"+j,state.current());}
   n.put("history",h);saved.put("IEDSupervisor",n);return saved.copy();
@@ -212,6 +238,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  @Override CompoundTag apiPanel(){return livePanel(false);}
  @Override CompoundTag livePanel(boolean wired){
   var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
+  n.putDouble("insulationLimit",insulationLimit);n.putDouble("insulationPeak",insulationPeak);n.putBoolean("insulationTripped",insulationTripped);
   n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){

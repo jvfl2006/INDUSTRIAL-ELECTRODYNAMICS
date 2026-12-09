@@ -380,6 +380,7 @@ public final class NativeAuthorityRuntime {
                     if(residency==PersistentGridFootprint.Status.UNLOADED)diagnosis="formed_unloaded";
                     else if(residency==PersistentGridFootprint.Status.BROKEN)diagnosis="structure_changed";
                 }
+                if(diagnosis.equals("formed")&&panel.getBoolean("insulationTripped"))diagnosis="insulation_tripped";
                 panel.putString("diagnosisKey",diagnosis.equals("no_candidate")?WindingViewFactory.assemblyClass(view.getBlockState().getBlock()).missingKey():diagnosis);
             }
             return panel;

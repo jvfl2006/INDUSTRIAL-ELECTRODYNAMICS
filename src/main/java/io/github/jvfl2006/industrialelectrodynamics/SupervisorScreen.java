@@ -22,7 +22,7 @@ final class SupervisorScreen extends Screen {
     private int x,y,tab=9,ticks,page,sinceReply;
     private boolean flux=true;
     private EditBox p,s,v,f;
-    private Button apply,choose,prev,next;
+    private Button apply,choose,prev,next,resetInsulation;
     private final EditBox[] windingFields=new EditBox[2];
     private final Button[] windingApply=new Button[2];
     private final long[] windingPositions=new long[2];
@@ -111,6 +111,7 @@ final class SupervisorScreen extends Screen {
                 windingFields[j]=edit(19+j*150,133,65,"");
                 windingApply[j]=addRenderableWidget(Button.builder(tr("apply"),b->applyWinding(slot)).bounds(x+88+j*150,y+133,59,18).build());
             }
+            if(tab==7)resetInsulation=addRenderableWidget(Button.builder(tr("reset_insulation"),b->{if(editable()&&data.getBoolean("insulationTripped")){var cmd=new CompoundTag();cmd.putBoolean("resetInsulation",true);LabNetwork.request(pos,true,cmd);}}).bounds(x+12,y+199,130,19).build());
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+238,y+199,66,19).build());
         }
         refresh();
@@ -122,7 +123,7 @@ final class SupervisorScreen extends Screen {
     }
     private boolean editable(){return fresh()&&data.getBoolean("editable")&&!data.getBoolean("numericalSuspended")&&!data.getBoolean("wired")&&data.getDouble("energy")<=1e-4;}
     private void refresh(){
-        boolean ok=editable();if(apply!=null){p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
+        boolean ok=editable();if(resetInsulation!=null)resetInsulation.active=ok&&data.getBoolean("insulationTripped");if(apply!=null){p.setEditable(ok);s.setEditable(ok);apply.active=ok;choose.active=ok&&!data.getList("choices",10).isEmpty();}
         int pages=Math.max(1,(coils().size()+1)/2);page=Math.min(page,pages-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages;}
         for(int j=0;j<2;j++)if(windingFields[j]!=null){
             int index=page*2+j;boolean exists=index<coils().size();
@@ -245,7 +246,7 @@ final class SupervisorScreen extends Screen {
             draw(g,tr("default_ratio").getString()+" "+fmt((double)ns/np)+" | "+EngineeringDisplay.quantity(val(v,24)*ns/np,"V"),12,169,INK);
             fit(g,msg("nearby_summary",data.getList("choices",10).size(),msg(data.contains("selected")?"pinned":"automatic"),data.getInt("segments")),12,181,292,DIM);
             if(!error.isEmpty())fit(g,error,12,190,292,WARN);else if(data.getBoolean("numericalSuspended"))fit(g,diagnosis(),12,190,292,WARN);else if(data.getBoolean("wired"))draw(g,msg("disconnect"),12,190,WARN);else if(data.getDouble("energy")>1e-4)draw(g,msg("wait_edit"),12,190,WARN);
-            else if(!data.getBoolean("formed")||data.getBoolean("numericalSuspended"))draw(g,font.plainSubstrByWidth(diagnosis(),292),12,190,WARN);
+            else if(!data.getBoolean("formed")||data.getBoolean("numericalSuspended")||data.getBoolean("insulationTripped"))draw(g,font.plainSubstrByWidth(diagnosis(),292),12,190,WARN);
         }else if(tab==1||tab==6){
             var list=coils();
             for(int j=0;j<2;j++){
@@ -293,7 +294,7 @@ final class SupervisorScreen extends Screen {
                     fit(g,msg("path_short",j+1)+" | "+EngineeringDisplay.quantity(path.getDouble("energy"),"J")+" | "+msg(path.getBoolean("saturated")?"saturated":"unsaturated"),12,yy,292,INK);
                     yy+=16;
                 }
-                fit(g,msg("independent_path_note"),12,yy+3,292,DIM);
+                fit(g,msg(data.getBoolean("coupledModes")?"coupled_mode_note":"independent_path_note"),12,yy+3,292,DIM);
             }else if(tab==4){
                 yy=metric(g,"inductance",data.contains("inductance")?EngineeringDisplay.quantity(data.getDouble("inductance"),"H"):"—",yy);
                 yy=metric(g,"knee",data.contains("knee")?EngineeringDisplay.quantity(data.getDouble("knee"),"V·s"):"—",yy);
@@ -312,7 +313,10 @@ final class SupervisorScreen extends Screen {
                 wrap(g,tr("thermal_model_note").getString(),16,yy+4,280,DIM);
             }else if(tab==7){
                 yy=metric(g,"solver",tr(data.getBoolean("numericalSuspended")?"suspended":"available").getString(),yy);
-                metric(g,"core_state",tr(data.getBoolean("saturated")?"saturated":"unsaturated").getString(),yy);
+                yy=metric(g,"core_state",tr(data.getBoolean("saturated")?"saturated":"unsaturated").getString(),yy);
+                yy=metric(g,"insulation_limit",data.getDouble("insulationLimit")>0?EngineeringDisplay.quantity(data.getDouble("insulationLimit"),"V"):"--",yy);
+                yy=metric(g,"insulation_peak",EngineeringDisplay.quantity(data.getDouble("insulationPeak"),"V"),yy);
+                wrap(g,tr(data.getBoolean("insulationTripped")?"diagnosis.insulation_tripped":"insulation_note").getString(),12,yy+4,292,data.getBoolean("insulationTripped")?WARN:DIM);
             }else if(tab==8){
                 yy=metric(g,"stored",EngineeringDisplay.quantity(data.getDouble("energy"),"J"),yy);
                 yy=metric(g,"copper_loss",EngineeringDisplay.quantity(data.getDouble("copperLossJ"),"J"),yy);

@@ -1457,5 +1457,11 @@
   "block.industrialelectrodynamics.uhv_magnetic_volume": "Active magnetic volume",
   "item.industrialelectrodynamics.uhv_magnetic_volume": "Active magnetic volume",
   "ied.catalog.uhv_magnetic_volume.description": "Game core expansion. Attach to a core or active magnetic pack; mounted outer layers contribute to the virtual magnetic section. Existing outer support packs remain structural.",
-  "ied.tx.mode_short": "%s modes"
+  "ied.tx.mode_short": "%s modes",
+  "ied.tx.reset_insulation": "Reset insulation",
+  "ied.tx.insulation_limit": "Game peak limit",
+  "ied.tx.insulation_peak": "Last game peak",
+  "ied.tx.diagnosis.insulation_tripped": "Virtual insulation tripped. Disconnect the windings before resetting.",
+  "ied.tx.insulation_note": "Virtual differential winding protection; not a physical rating.",
+  "ied.tx.coupled_mode_note": "Shared virtual modes; separate approximate saturation states."
 }
