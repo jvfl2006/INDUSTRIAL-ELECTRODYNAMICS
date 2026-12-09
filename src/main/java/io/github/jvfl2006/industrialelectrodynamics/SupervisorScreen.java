@@ -201,7 +201,7 @@ final class SupervisorScreen extends Screen {
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xffefbd80);
         }
         boolean branched=data.contains("magneticCycles");
-        boolean independent=data.getInt("magneticPathCount")>1;
+        boolean independent=data.getInt("magneticPathCount")>1&&!data.getBoolean("coupledModes");
         for(int i=0;i<path.size();i++){
             var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
             int type=cell.getInt("type"),color=type==1?COPPER:type==2?BRONZE:0xff607078;
@@ -252,7 +252,7 @@ final class SupervisorScreen extends Screen {
                 int i=page*2+j,a=12+j*150;plate(g,a,52,142,104,0xff101c1a);
                 if(i>=list.size()){draw(g,msg("no_winding"),a+7,59,DIM);continue;}
                 var c=list.getCompound(i);int color=c.getBoolean("secondary")?BRONZE:COPPER;
-                fit(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-")+(data.getInt("magneticPathCount")>1?" | "+msg("path_short",c.getInt("magneticPath")+1):""),a+7,59,128,color);
+                fit(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-")+(data.getBoolean("coupledModes")?" | "+msg("mode_short",c.getInt("magneticModeCount")):data.getInt("magneticPathCount")>1?" | "+msg("path_short",c.getInt("magneticPath")+1):""),a+7,59,128,color);
                 if(tab==1){
                     draw(g,c.getString("pos"),a+7,77,DIM);
                     fit(g,msg("sections_short",c.getInt("sections"))+" | "+msg("cells_short",c.getInt("windingCells")),a+7,90,128,INK);

@@ -19,6 +19,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  private final CompoundTag settings;
  private final List<CoreMagnetics> cores;
  private final int[] pathByCoil,referenceByPath;
+ private final double[][] coupledCoefficients;
  private final List<EmbeddedSaturableCoreWire> magnetizing=new ArrayList<>();
  private final List<WindingPort> ports=new ArrayList<>();
  private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[MAX_COILS];
@@ -53,7 +54,36 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   if(!coils.isEmpty()&&(segments<8||segments>CoreMagnetics.MAX_SEGMENTS||sections>segments||coils.stream().allMatch(Coil::secondary)||coils.stream().noneMatch(Coil::secondary)))throw new IllegalArgumentException("invalid supervisor core");
   if(settings.getBoolean("formed")!=!coils.isEmpty())throw new IllegalArgumentException("inconsistent supervisor formation");
   pathByCoil=new int[coils.size()];
-  if(settings.contains("independentPaths")){
+  if(settings.contains("coupledModes")){
+   if(coils.isEmpty()||settings.contains("independentPaths")||settings.contains("magneticCycles")||!settings.contains("coupledModes",9))
+    throw new IllegalArgumentException("invalid coupled game modes");
+   var modes=settings.getList("coupledModes",10);
+   if(modes.size()<2||modes.size()>coils.size())throw new IllegalArgumentException("invalid coupled game mode count");
+   coupledCoefficients=new double[modes.size()][coils.size()];
+   referenceByPath=new int[modes.size()];Arrays.fill(pathByCoil,-1);
+   var models=new ArrayList<CoreMagnetics>();
+   for(int j=0;j<modes.size();j++){
+    var mode=modes.getCompound(j);var coefficients=mode.getList("coefficients",6);
+    if(coefficients.size()!=coils.size()||!mode.contains("reluctance",6)||!mode.contains("area",6))
+     throw new IllegalArgumentException("invalid coupled game mode metadata");
+    int ref=-1;
+    for(int k=0;k<coils.size();k++){
+     double c=coefficients.getDouble(k);
+     if(!Double.isFinite(c)||Math.abs(c)>1||c!=0&&Math.abs(c)<1e-8)throw new IllegalArgumentException("invalid game mode coefficient");
+     coupledCoefficients[j][k]=c;
+     if(c!=0){
+      if(pathByCoil[k]<0)pathByCoil[k]=j;
+      if(ref<0||Math.abs(c)>Math.abs(coupledCoefficients[j][ref]))ref=k;
+     }
+    }
+    if(ref<0)throw new IllegalArgumentException("empty game magnetic mode");
+    referenceByPath[j]=ref;
+    models.add(CoreMagnetics.forEquivalentPath(coils.get(ref).turns(),mode.getDouble("reluctance"),mode.getDouble("area")));
+   }
+   if(Arrays.stream(pathByCoil).anyMatch(i->i<0))throw new IllegalArgumentException("unassigned game winding");
+   cores=List.copyOf(models);core=cores.get(0);
+  }else if(settings.contains("independentPaths")){
+   coupledCoefficients=null;
    if(coils.isEmpty()||settings.contains("magneticCycles")||!settings.contains("independentPaths",9))throw new IllegalArgumentException("invalid independent game paths");
    var paths=settings.getList("independentPaths",10);
    if(paths.size()<2||paths.size()>coils.size()/2)throw new IllegalArgumentException("invalid independent path count");
@@ -75,6 +105,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    if(Arrays.stream(pathByCoil).anyMatch(i->i<0))throw new IllegalArgumentException("unassigned game winding");
    cores=List.copyOf(models);core=cores.get(0);
   }else{
+   coupledCoefficients=null;
    referenceByPath=coils.isEmpty()?new int[0]:new int[]{0};
    if(coils.isEmpty())core=null;
    else if(settings.contains("magneticCycles"))core=CoreMagnetics.forEquivalentPath(coils.get(0).turns(),
@@ -93,7 +124,14 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    throw new IllegalArgumentException("invalid virtual winding history "+key);
  }
  private static String historyKey(String key,int path){return path==0?key:key+path;}
+ private double modeRatio(int mode,int slot){
+  return coupledCoefficients[mode][slot]*(double)coils.get(slot).turns()/coils.get(referenceByPath[mode]).turns();
+ }
  private double leakage(int slot){
+  if(coupledCoefficients!=null){
+   double sum=0;for(int j=0;j<cores.size();j++){double ratio=modeRatio(j,slot);sum+=ratio*ratio*cores.get(j).inductance();}
+   return Math.max(1e-6,sum*.005);
+  }
   int path=pathByCoil[slot];var c=coils.get(slot);var ref=coils.get(referenceByPath[path]);
   return Math.max(1e-6,cores.get(path).inductance()*.005*Math.pow((double)c.turns()/ref.turns(),2));
  }
@@ -145,10 +183,17 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   }
   for(int j=0;j<coils.size();j++){
    int path=pathByCoil[j],reference=referenceByPath[path];var ref=coils.get(reference);
-   var c=coils.get(j);var a=b.terminalNode(2*j);var z=b.terminalNode(2*j+1);var inner=j==reference?commonA[path]:b.addInternalNode();
+   var c=coils.get(j);var a=b.terminalNode(2*j);var z=b.terminalNode(2*j+1);var inner=coupledCoefficients==null&&j==reference?commonA[path]:b.addInternalNode();
    var branch=new WindingPort(c,j,a,inner,z,new ReactiveCompanion.State(history.getDouble("v"+j),history.getDouble("i"+j)));
    ports.add(branch);b.addWire(branch);
-   if(j!=reference)b.couple((double)c.turns()/ref.turns()*c.sign()*ref.sign(),.001,commonA[path],commonB[path],inner,z);
+   if(coupledCoefficients!=null){
+    int remaining=0;for(int k=0;k<cores.size();k++)if(coupledCoefficients[k][j]!=0)remaining++;
+    var from=inner;
+    for(int k=0;k<cores.size();k++)if(coupledCoefficients[k][j]!=0){
+     var to=--remaining==0?z:b.addInternalNode();
+     b.couple(modeRatio(k,j),.001,commonA[k],commonB[k],from,to);from=to;
+    }
+   }else if(j!=reference)b.couple((double)c.turns()/ref.turns()*c.sign()*ref.sign(),.001,commonA[path],commonB[path],inner,z);
   }
  }
  double energy(){
@@ -191,7 +236,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    path.putDouble("energy",model.energy(linkage));path.putDouble("inductance",model.inductance());path.putDouble("knee",model.knee());
    path.putBoolean("saturated",Math.abs(linkage)>=model.knee());saturated|=path.getBoolean("saturated");magneticPaths.add(path);
   }
-  n.putInt("magneticPathCount",cores.size());
+  n.putInt("magneticPathCount",cores.size());n.putBoolean("coupledModes",coupledCoefficients!=null);
   if(cores.size()>1)n.put("magneticPaths",magneticPaths);
   else n.putDouble("flux",core==null?0:magneticPaths.getCompound(0).getDouble("flux"));
   n.putDouble("energy",energy());n.putBoolean("saturated",saturated);
@@ -200,6 +245,10 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   for(int j=0;j<coils.size();j++){
    var c=coils.get(j);var t=new CompoundTag();
    t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("magneticPath",pathByCoil[j]);
+   if(coupledCoefficients!=null){
+    int count=0;for(var mode:coupledCoefficients)if(mode[j]!=0)count++;
+    t.putInt("magneticModeCount",count);
+   }
    t.putInt("sections",c.sections());t.putInt("capacity",c.capacity());t.putInt("windingCells",c.capacity()/WindingGeometry.CAPACITY_PER_SECTION);
    t.putDouble("copperResistance",copperResistance(c));
    t.putDouble("coldCopperResistance",WindingGeometry.supervisorResistance(c.copperLength()));

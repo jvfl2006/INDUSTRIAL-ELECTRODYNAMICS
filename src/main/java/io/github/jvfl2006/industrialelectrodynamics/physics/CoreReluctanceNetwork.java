@@ -111,7 +111,7 @@ public final class CoreReluctanceNetwork {
     }
 
     // Grounded graph Laplacian. Matrix-vector products visit only real edges.
-    private static double[] potentials(int count, List<Edge> edges, double[] g, int cut, int source, int sink) {
+    static double[] potentials(int count, List<Edge> edges, double[] g, int cut, int source, int sink) {
         var result = new double[count];
         var residual = new double[count];
         residual[source] = 1;

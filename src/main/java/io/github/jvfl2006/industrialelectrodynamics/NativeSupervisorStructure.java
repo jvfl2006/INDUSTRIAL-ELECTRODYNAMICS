@@ -227,7 +227,18 @@ final class NativeSupervisorStructure {
     boolean[] secondary=new boolean[groups.size()];
     for(int j=0;j<groups.size();j++)secondary[j]=groups.get(j).getBoolean("secondary");
     var independent=GameCorePathGroups.split(lanesByCell,graph.edges(),graph.windings(),secondary);
-    if(independent.isEmpty())return scan.reject(root,"split_winding_flux");
+    if(independent.isEmpty()){
+     var coupled=io.github.jvfl2006.industrialelectrodynamics.physics.GameCoupledCoreModes.reduce(lanesByCell,graph.edges(),graph.windings());
+     if(coupled.isEmpty())return scan.reject(root,"split_winding_flux");
+     var modes=new ListTag();
+     for(var mode:coupled.get()){
+      var tag=new CompoundTag();tag.putDouble("reluctance",mode.length());tag.putDouble("area",mode.area());
+      var values=new ListTag();for(double value:mode.coefficients())values.add(DoubleTag.valueOf(value));
+      tag.put("coefficients",values);modes.add(tag);
+     }
+     for(var group:groups)group.putInt("sign",1);
+     layout.put("coupledModes",modes);
+    }else{
     var paths=new ListTag();
     for(var g:independent.get()){
      var tag=new CompoundTag();
@@ -238,6 +249,7 @@ final class NativeSupervisorStructure {
      paths.add(tag);
     }
     layout.put("independentPaths",paths);
+    }
    }
   }
   var cs=new ListTag();cs.addAll(groups);
