@@ -109,13 +109,13 @@ final class HvdcScreen extends Screen {
         g.drawString(font,font.plainSubstrByWidth(text,W-dx-8),x+dx,y+dy,color,false);
     }
     private void rows(GuiGraphics g,String... rows){
-        int top=86;
+        int top=84;
         for(String row:rows){
             for(var text:font.split(Component.literal(row),W-16)){
                 if(top>175)return;
-                g.drawString(font,text,x+8,y+top,FG,false);top+=10;
+                g.drawString(font,text,x+8,y+top,FG,false);top+=9;
             }
-            top+=3;
+            top+=2;
         }
     }
     boolean graphicalFixtureReady(){return NativePreviewPolicy.clientSmokeEnabled()&&!data.getString("device").isEmpty()&&data.getInt("valves")>0;}

@@ -3,6 +3,9 @@ on:
   push:
     branches: [wip-ac-generation-conversion]
   workflow_dispatch:
+concurrency:
+  group: ied-native-validation-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

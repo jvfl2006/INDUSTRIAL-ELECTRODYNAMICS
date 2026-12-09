@@ -174,7 +174,7 @@ final class LeadAcidScreen extends Screen {
    draw(g,"V "+measured("voltage")+" / A "+measured("current"),x+166,y+192,FG);
    draw(g,"Temp "+n(data.getDouble("temperature"))+" C / damage "+n(data.getDouble("damage")*100)+"%",x+9,y+202,data.getDouble("damage")>0||data.getDouble("temperature")>=50?BAD:FG);
    draw(g,"Power "+measured("power")+" W",x+166,y+202,FG);
-  }else draw(g,tr("unassembled"),x+9,y+197,MUTED);
+  }else g.drawString(font,font.plainSubstrByWidth(tr("unassembled"),W-18),x+9,y+197,MUTED,false);
   if(!layoutMode)g.drawString(font,inspectMode?tr("pack_note"):diagnosticsMode?tr("no_protection"):tr("initial"),x+8,y+220,MUTED,false);
   super.render(g,mx,my,partial);
  }

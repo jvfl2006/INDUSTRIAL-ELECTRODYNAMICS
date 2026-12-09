@@ -33,6 +33,7 @@ jobs:
     env:
       IED_AUTHORITY_SMOKE: '5'
       IED_CABLE_CLIENT_SMOKE: '1'
+      IED_GRAPHICAL_LOCALE: ${{ inputs.locale || 'pt_br' }}
       LIBGL_ALWAYS_SOFTWARE: '1'
       JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2'
     steps:
@@ -97,6 +98,8 @@ jobs:
             sleep 2
           done
           grep -F 'IED_CABLE_CLIENT_READY:' cable-server.log || { tail -n 160 cable-server.log; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ied-client/run"
+          printf 'lang:%s\n' "$IED_GRAPHICAL_LOCALE" > "$RUNNER_TEMP/ied-client/run/options.txt"
           (cd "$RUNNER_TEMP/ied-client" && JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx5g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/cable-client.log" 2>&1) || { grep -n -m 8 -A 18 -E 'IllegalAccessError|Exception in thread|IED_CABLE_CLIENT_FAIL|OutOfMemoryError|Caused by:|What went wrong:' cable-client.log || true; tail -n 100 cable-client.log; tail -n 40 cable-server.log; exit 1; }
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log

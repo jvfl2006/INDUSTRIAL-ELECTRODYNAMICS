@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
 final class CellChargerScreen extends Screen {
-    private static final int W=330,H=240,FG=0xffdce8ed,OK=0xff8edab1,MUTED=0xffa6b7bf,BAD=0xffff9985;
+    private static final int W=330,H=232,FG=0xffdce8ed,OK=0xff8edab1,MUTED=0xffa6b7bf,BAD=0xffff9985;
     private final BlockPos pos;private CompoundTag data;private BatteryChemistry selection;private EditBox series,parallel,amps;
     private int x,y,ticks,sinceReply;private Button chooser,apply,stop,reset;private String error="";
     private CellChargerScreen(BlockPos p,CompoundTag d){super(Component.literal(tr("title")+d.getString("rating")));pos=p;data=d;selection=BatteryChemistry.valueOf(d.getString("chemistry"));}
@@ -28,7 +28,7 @@ final class CellChargerScreen extends Screen {
         series=field(tr("series"),Integer.toString(data.getInt("series")),8);parallel=field(tr("parallel"),Integer.toString(data.getInt("parallel")),119);amps=field(tr("current"),Double.toString(data.getDouble("amps")),230);
         apply=button(tr("apply"),8,195,102,()->send(true));stop=button(tr("stop"),115,195,72,()->send(false));
         reset=button(tr("reset"),192,195,70,()->{var t=new CompoundTag();t.putBoolean("reset",true);LabNetwork.request(pos,true,t);});
-        button(tr("close"),263,215,59,()->onClose());refresh();
+        button(tr("close"),263,209,59,()->onClose());refresh();
     }
     private void send(boolean enabled){
         if(!fresh()||!data.getBoolean("editable")||enabled&&data.getBoolean("numericalSuspended"))return;
@@ -55,7 +55,7 @@ final class CellChargerScreen extends Screen {
         text(g,tr("mode")+data.getString("mode")+tr("no_float"),132,137,MUTED);
         text(g,tr("rated")+n("ratedW")+" W / "+n("currentMax")+" A",132,149,MUTED);
         text(g,tr("series"),8,160,MUTED);text(g,tr("parallel"),119,160,MUTED);text(g,tr("limit"),230,160,MUTED);
-        text(g,"DC "+n("inputMin")+"–"+n("inputMax")+tr("max_out")+n("outputMax")+" V",8,220,MUTED);
+        text(g,"DC "+n("inputMin")+"–"+n("inputMax")+tr("max_out")+n("outputMax")+" V",8,213,MUTED);
         String fault=error.isEmpty()?data.getString("fault"):error;if(!fault.isEmpty())text(g,fault,8,126,BAD);super.render(g,mx,my,partial);
     }
 }

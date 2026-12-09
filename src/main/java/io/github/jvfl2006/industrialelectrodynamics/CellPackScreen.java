@@ -15,7 +15,7 @@ import java.util.ArrayList;
 /** Manufactured-cell engineering studio. Same five functional views as lead-acid,
  * but sealed cell geometry, group telemetry and material inventory are distinct. */
 final class CellPackScreen extends Screen {
-    private static final int W=330,H=240,FG=0xffdce8ed,MUTED=0xff9aacb6,OK=0xff8edab1,BAD=0xffff9985;
+    private static final int W=330,H=232,FG=0xffdce8ed,MUTED=0xff9aacb6,OK=0xff8edab1,BAD=0xffff9985;
     private enum Tab { DESIGN, INSPECT, LAYOUT, MATERIALS, METRICS, BMS, CURVE }
     private final BlockPos pos;private CompoundTag data;private CellPackDesign design;
     private Tab tab=Tab.DESIGN;private int x,y,ticks,sinceReply,deck,colPage,rowPage,selected=-1,inspectGroup;
@@ -39,7 +39,7 @@ final class CellPackScreen extends Screen {
     private boolean editable(){return fresh()&&data.getBoolean("editable")&&!data.getBoolean("configured");}
     private static String n(double d){return String.format(Locale.ROOT,"%.3f",d);}
     private void text(GuiGraphics g,String a,int dx,int dy,int c){g.drawString(font,font.plainSubstrByWidth(a,W-dx-8),x+dx,y+dy,c,false);}
-    private Button button(String t,int dx,int dy,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(t),b->r.run()).bounds(x+dx,y+dy,w,18).build());}
+    private Button button(String t,int dx,int dy,int w,Runnable r){var b=addRenderableWidget(Button.builder(Component.literal(t),v->r.run()).bounds(x+dx,y+dy,w,18).build());b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(t)));return b;}
     private void command(String key){if(!fresh()||!data.getBoolean("editable"))return;var t=new CompoundTag();t.putBoolean(key,true);LabNetwork.request(pos,true,t);}
     private boolean filling;
     private void fillFields(){if(fields==null)return;filling=true;try{int[] vals={design.series(),design.parallel(),design.clearanceMm(),design.busbarMm2()};for(int i=0;i<4;i++)fields[i].setValue(Integer.toString(vals[i]));}finally{filling=false;}}
