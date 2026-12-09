@@ -1,4 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
@@ -6,39 +7,147 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-/** Nine operational pages; module placement coordinates are relative to controller facing. */
+
+/** Nine bilingual operational pages; positions are relative to controller facing. */
 final class HvdcScreen extends Screen {
-    private static final String[] TABS={"Summary","AC","DC","Valves","Cooling","Filters","Protection","Control","Ledger"};
+    private static final int W=356,H=244,FG=0xffe4eaf1,MUTED=0xff9badb7,OK=0xff8edab1,BAD=0xffff9985;
+    private static final String[] TABS={"summary","ac","dc","valves","cooling","filters","protection","control","ledger"};
     private static final int[] TAB_COLORS={0xff9cdeb1,0xff80c3e8,0xffe3c478,0xffb6a8ed,0xff9bd5de,0xff9eaaff,0xffff9985,0xffc3a5ff,0xff8fd6af};
-    private final BlockPos pos;private CompoundTag data;private int page,ticks;private EditBox ac,dc,hz;private boolean direction;private int valveIndex;
-    static void receive(LabNetwork.Panel m){var mc=Minecraft.getInstance();if(mc.screen instanceof HvdcScreen s&&s.pos.equals(m.pos()))s.data=m.data();else if(m.open())mc.setScreen(new HvdcScreen(m.pos(),m.data()));}
-    private HvdcScreen(BlockPos p,CompoundTag d){super(Component.literal("HVDC / VSC averaged station"));pos=p;data=d;direction=d.getBoolean("acToDc");}
-    private Button button(String s,int x,int y,int w,Runnable r){return addRenderableWidget(Button.builder(Component.literal(s),b->r.run()).bounds(x,y,w,20).build());}
-    @Override protected void init(){int x=width/2-168,y=height/2-114;
-        for(int j=0;j<TABS.length;j++){final int k=j;button(TABS[j],x+(j%5)*67,y+(j/5)*22,66,()->{page=k;rebuildWidgets();});}
-        if(page==7){ac=field(x+10,y+77,data.getDouble("acTarget"));dc=field(x+122,y+77,data.getDouble("dcTarget"));hz=field(x+234,y+77,data.getDouble("hz"));button(direction?"AC -> DC":"DC -> AC",x+10,y+105,105,()->{direction=!direction;rebuildWidgets();});button("Enable / apply",x+122,y+105,105,()->send("apply")).active=data.getBoolean("editable");button("Stop",x+234,y+105,92,()->send("stop")).active=data.getBoolean("editable");}
-        if(page==3){button("Previous valve",x+8,y+166,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));button("Next valve",x+122,y+166,105,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));button("Replace",x+232,y+166,95,()->{var n=new CompoundTag();n.putInt("replaceValve",valveIndex);LabNetwork.request(pos,true,n);}).active=data.getBoolean("editable");}if(page==5)button("Change compensation",x+8,y+170,150,()->{var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
-        if(page==6)button("Reset fault",x+10,y+170,110,()->send("reset"));
+    private final BlockPos pos;
+    private CompoundTag data;
+    private int page,ticks,sinceReply,x,y,valveIndex;
+    private EditBox ac,dc,hz;
+    private Button stop,directionButton;
+    private final List<Button> edits=new ArrayList<>();
+    private boolean direction;
+    private String acDraft,dcDraft,hzDraft,error="";
+    static void receive(LabNetwork.Panel m){
+        var mc=Minecraft.getInstance();
+        if(mc.screen instanceof HvdcScreen s&&s.pos.equals(m.pos())){
+            s.data=m.data();s.sinceReply=0;
+            s.valveIndex=Math.min(s.valveIndex,Math.max(0,s.data.getInt("valves")-1));
+            s.refresh();
+        }else if(m.open())mc.setScreen(new HvdcScreen(m.pos(),m.data()));
     }
-    private EditBox field(int x,int y,double v){var b=new EditBox(font,x,y,102,20,Component.literal("Setpoint"));b.setValue(Double.toString(v));addRenderableWidget(b);return b;}
-    private void send(String command){var n=new CompoundTag();if(command.equals("apply")){try{n.putDouble("acTarget",Double.parseDouble(ac.getValue()));n.putDouble("dcTarget",Double.parseDouble(dc.getValue()));n.putDouble("hz",Double.parseDouble(hz.getValue()));}catch(NumberFormatException e){return;}n.putBoolean("enabled",true);n.putBoolean("acToDc",direction);}else n.putBoolean(command,true);LabNetwork.request(pos,true,n);}
-    @Override public void tick(){if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
+    private HvdcScreen(BlockPos p,CompoundTag d){
+        super(Component.translatable("block.industrialelectrodynamics."+d.getString("device")));
+        pos=p;data=d;direction=d.getBoolean("acToDc");
+        acDraft=Double.toString(d.getDouble("acTarget"));dcDraft=Double.toString(d.getDouble("dcTarget"));hzDraft=Double.toString(d.getDouble("hz"));
+    }
+    private static Component tr(String k,Object... args){return Component.translatable("ied.hvdc.ui."+k,args);}
+    private static String t(String k,Object... args){return tr(k,args).getString();}
+    private boolean fresh(){return sinceReply<=100;}
+    private boolean editable(){return fresh()&&data.getBoolean("editable");}
+    private Button button(Component label,int dx,int dy,int w,Runnable r){
+        var b=addRenderableWidget(Button.builder(label,v->r.run()).bounds(x+dx,y+dy,w,18).build());
+        b.setTooltip(Tooltip.create(label));return b;
+    }
+    private void edit(String label,int dx,int dy,int w,Runnable r){edits.add(button(tr(label),dx,dy,w,r));}
+    private EditBox field(String key,int dx,String value,java.util.function.Consumer<String> save){
+        var b=new EditBox(font,x+dx,y+105,105,18,tr(key));
+        b.setMaxLength(16);b.setValue(value);b.setResponder(save);return addRenderableWidget(b);
+    }
+    @Override protected void init(){
+        x=(width-W)/2;y=(height-H)/2;edits.clear();ac=dc=hz=null;directionButton=null;
+        for(int j=0;j<TABS.length;j++){final int k=j;button(tr(TABS[j]),5+(j%5)*69,26+(j/5)*21,68,()->select(k));}
+        stop=button(tr("stop"),8,218,86,()->send("stop"));
+        button(Component.translatable("ied.ui.close"),277,218,71,()->onClose());
+        if(page==7){
+            ac=field("target_ac",8,acDraft,v->acDraft=v);
+            dc=field("target_dc",125,dcDraft,v->dcDraft=v);
+            hz=field("target_hz",242,hzDraft,v->hzDraft=v);
+            directionButton=button(Component.literal(direction?"AC → DC":"DC → AC"),8,132,105,()->{
+                direction=!direction;directionButton.setMessage(Component.literal(direction?"AC → DC":"DC → AC"));
+            });edits.add(directionButton);
+            edit("apply",125,132,105,()->send("apply"));
+        }
+        if(page==3){
+            button(tr("previous"),8,190,110,()->valveIndex=Math.floorMod(valveIndex-1,Math.max(1,data.getInt("valves"))));
+            button(tr("next"),125,190,110,()->valveIndex=(valveIndex+1)%Math.max(1,data.getInt("valves")));
+            edit("replace",242,190,105,()->{if(!editable()||data.getInt("valves")<=0)return;var n=new CompoundTag();n.putInt("replaceValve",valveIndex);LabNetwork.request(pos,true,n);});
+        }
+        if(page==5)edit("compensation",8,190,145,()->{if(!editable())return;var n=new CompoundTag();n.putInt("compensation",data.getInt("compensation")==1?-1:data.getInt("compensation")+1);LabNetwork.request(pos,true,n);});
+        if(page==6)edit("reset",8,190,145,()->send("reset"));
+        refresh();
+    }
+    private void select(int k){page=k;error="";rebuildWidgets();}
+    private void refresh(){
+        boolean available=editable(),safe=available&&!data.getBoolean("numericalSuspended");
+        if(stop!=null)stop.active=available;
+        for(var b:edits)b.active=safe;
+        if(ac!=null){ac.setEditable(safe);dc.setEditable(safe);hz.setEditable(safe);}
+    }
+    private void send(String command){
+        if(!editable())return;
+        var n=new CompoundTag();
+        if(command.equals("apply")){
+            if(data.getBoolean("numericalSuspended"))return;
+            try{
+                double a=Double.parseDouble(acDraft.replace(',','.')),d=Double.parseDouble(dcDraft.replace(',','.')),f=Double.parseDouble(hzDraft.replace(',','.'));
+                if(!Double.isFinite(a)||!Double.isFinite(d)||!Double.isFinite(f)||a<=0||d<=0||f<=0)throw new NumberFormatException();
+                n.putDouble("acTarget",a);n.putDouble("dcTarget",d);n.putDouble("hz",f);
+            }catch(NumberFormatException e){error=t("invalid");return;}
+            n.putBoolean("enabled",true);n.putBoolean("acToDc",direction);
+        }else n.putBoolean(command,true);
+        error="";LabNetwork.request(pos,true,n);
+    }
+    @Override public void tick(){super.tick();if(++sinceReply==101)refresh();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
-    private String v(String k,String unit){return data.contains(k,99)?EngineeringDisplay.quantity(data.getDouble(k),unit):"-- "+unit;}
-    private String sample(String k,String unit){return data.getBoolean("numericalSuspended")?"-- "+unit:v(k,unit);}
-    @Override public void render(GuiGraphics g,int mx,int my,float pt){renderBackground(g);int x=width/2-168,y=height/2-114;g.fill(x-4,y-18,x+340,y+118+102,0xff171e28);g.drawString(font,title,x,y-14,0xffcde9ff,false);super.render(g,mx,my,pt);
-        for(int j=0;j<TABS.length;j++){int xx=x+(j%5)*67,yy=y+(j/5)*22;g.fill(xx,yy+20,xx+66,yy+22,j==page?TAB_COLORS[j]:0xff465358);}
-        String[] lines=switch(page){
-        case 0->new String[]{data.getString("device"),(data.getBoolean("numericalSuspended")?"SOLVER SUSPENDED":data.getString("status"))+" | "+(data.getBoolean("formed")?"FORMED":"ASSEMBLE MODULES"),"AC nominal "+v("acRating","V L-L"),"DC nominal "+v("dcRating","V pole-pole"),"Rated power "+v("watts","W"),"Transfer "+sample("outputW","W")};
-        case 1->new String[]{"Three wire AC interface","AC space-vector magnitude: "+sample("acV","V"),"Peak sampled current: "+sample("acI","A"),"Output frequency target: "+v("hz","Hz"),"3 isolated transformers x=2,4,6; z=1, y=0","Internal valve AC "+sample("valveAcV","V"),"No implied neutral or protective earth"};
-        case 2->new String[]{"DC differential terminal voltage "+sample("dcV","V"),"Sampled current "+sample("dcI","A"),"Stored energy "+v("storedJ","J"),"Capacity "+v("capacityJ","J"),"Internal valve DC "+sample("valveDcV","V"),"Pole-to-earth potential depends on external grounding"};
-        case 3->{var modules=data.getList("valveHistory",10);var m=modules.size()>valveIndex?modules.getCompound(valveIndex):new CompoundTag();yield new String[]{"Six valve arms; "+data.getInt("tiers")+" tiers per arm","Valve "+(valveIndex+1)+"/"+data.getInt("valves")+" | arm "+(valveIndex/Math.max(1,data.getInt("tiers"))+1),String.format(Locale.ROOT,"Temperature %.2f C / damage %.2f%%",m.getDouble("temperature"),100*m.getDouble("damage")),"Rows z=2,4; columns x=2,4,6; y=0..tiers-1","Capacitors x=8, z=2,3,4; same height","Failed valves "+data.getInt("failedValves")};}
-        case 4->new String[]{"Cooling skids "+data.getInt("coolers"),"x=1 .. "+data.getInt("coolers")+", z=6, y=0","Coolant "+v("temperature","C"),"Hottest valve "+v("valveMaxT","C"),"Thermal trip 105 C coolant / 125 C valve"};
-        case 5->new String[]{"AC bay x=2, filter x=3; z=0, y=0","DC bay x=6, reactor x=7; z=0, y=0","Compensation: "+(data.getInt("compensation")==1?"CAPACITIVE":data.getInt("compensation")==-1?"INDUCTIVE":"OFF"),"Estimated nominal vars "+v("estimatedVar","var"),"Bank energy "+v("reactiveEnergy","J")+" / loss "+v("reactiveLoss","J"),"Passive shunt bank; external harmonic filters still needed"};
-        case 6->new String[]{"Fault: "+data.getString("fault"),"Current rating "+v("amps","A"),"Overvoltage, polarity and temperature interlocks","Stop and discharge before reversing"};
-        case 7->new String[]{"AC target V L-L       DC target V p-p      Hz"};
-        default->new String[]{"Input energy "+v("inputJ","J"),"Output energy "+v("outputJ","J"),"Dissipated "+v("lossJ","J"),"Unresolved "+v("unresolvedJ","J"),"Stored "+v("storedJ","J"),"Interface stored "+v("interfaceEnergy","J")+" / copper loss "+v("interfaceLoss","J"),"Valve ledger excludes passive interface branches"};
-        };int ty=y+52;for(String l:lines){g.drawString(font,font.plainSubstrByWidth(l,320),x+8,ty,0xffe4eaf1,false);ty+=15;}
+    private String v(String k,String unit){return fresh()&&data.contains(k,99)&&Double.isFinite(data.getDouble(k))?EngineeringDisplay.quantity(data.getDouble(k),unit):"-- "+unit;}
+    private String sample(String k,String unit){return data.getBoolean("numericalSuspended")||!data.getBoolean("measured")?"-- "+unit:v(k,unit);}
+    private String number(String k){return fresh()&&data.contains(k,99)?Integer.toString(data.getInt(k)):"--";}
+    private String status(){
+        if(!fresh())return t("stale");
+        if(data.getBoolean("numericalSuspended"))return t("suspended");
+        String s=data.getString("status");
+        return switch(s){case "UNFORMED","STOPPED","TRIPPED","PRECHARGE","TRANSFER","READY"->t("status_"+s.toLowerCase(Locale.ROOT));default->s;};
+    }
+    private void line(GuiGraphics g,String text,int dx,int dy,int color){
+        g.drawString(font,font.plainSubstrByWidth(text,W-dx-8),x+dx,y+dy,color,false);
+    }
+    private void rows(GuiGraphics g,String... rows){
+        int top=86;
+        for(String row:rows){
+            for(var text:font.split(Component.literal(row),W-16)){
+                if(top>175)return;
+                g.drawString(font,text,x+8,y+top,FG,false);top+=10;
+            }
+            top+=3;
+        }
+    }
+    boolean graphicalFixtureReady(){return NativePreviewPolicy.clientSmokeEnabled()&&!data.getString("device").isEmpty()&&data.getInt("valves")>0;}
+    void graphicalFixtureTab(int selected){if(!NativePreviewPolicy.clientSmokeEnabled()||selected<0||selected>=TABS.length)throw new IllegalArgumentException("fixture tab");select(selected);}
+    void graphicalFixtureFreshness(){
+        if(!NativePreviewPolicy.clientSmokeEnabled())throw new IllegalStateException("fixture only");
+        select(7);sinceReply=101;refresh();
+        if(stop.active||edits.stream().anyMatch(b->b.active))throw new IllegalStateException("stale HVDC edit");
+        sinceReply=0;refresh();if(stop.active!=editable())throw new IllegalStateException("HVDC recovery");select(0);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+22,0xff46545c);
+        line(g,title.getString(),8,7,FG);
+        line(g,status()+" | "+(data.getBoolean("formed")?t("formed"):t("unformed")),8,72,fresh()&&data.getString("fault").isEmpty()&&!data.getBoolean("numericalSuspended")?OK:BAD);
+        if(fresh())switch(page){
+            case 0->rows(g,t("ac_nom",v("acRating","V")),t("dc_nom",v("dcRating","V")),t("power",v("watts","W")),t("transfer",sample("outputW","W")),t("stored",v("storedJ","J")));
+            case 1->rows(g,t("ac_interface"),t("ac_vector",sample("acV","V")),t("ac_current",sample("acI","A")),t("freq",v("hz","Hz")),t("valve_ac",sample("valveAcV","V")),t("transformers"),t("no_neutral"));
+            case 2->rows(g,t("dc_voltage",sample("dcV","V")),t("dc_current",sample("dcI","A")),t("stored",v("storedJ","J")),t("capacity",v("capacityJ","J")),t("valve_dc",sample("valveDcV","V")),t("earth_note"));
+            case 3->{
+                var modules=data.getList("valveHistory",10);var m=modules.size()>valveIndex?modules.getCompound(valveIndex):new CompoundTag();
+                rows(g,t("tiers",number("tiers")),t("valve",valveIndex+1,number("valves"),valveIndex/Math.max(1,data.getInt("tiers"))+1),
+                    t("valve_temp",m.contains("temperature",99)?EngineeringDisplay.quantity(m.getDouble("temperature"),"°C"):"--",m.contains("damage",99)?String.format(Locale.ROOT,"%.2f%%",100*m.getDouble("damage")):"--"),
+                    t("rows"),t("caps"),t("failed",number("failedValves")));
+            }
+            case 4->rows(g,t("coolers",number("coolers")),t("coolers_pos",number("coolers")),t("coolant",v("temperature","°C")),t("hottest",v("valveMaxT","°C")),t("thermal"));
+            case 5->rows(g,t("ac_bay"),t("dc_bay"),t("comp_state",t(data.getInt("compensation")==1?"capacitive":data.getInt("compensation")==-1?"inductive":"off")),t("vars",v("estimatedVar","var")),t("bank",v("reactiveEnergy","J"),v("reactiveLoss","J")),t("bank_note"));
+            case 6->rows(g,t("fault",data.getString("fault").isEmpty()?t("none"):data.getString("fault")),t("current_rating",v("amps","A")),t("interlocks"),t("reverse_note"));
+            case 7->{line(g,t("target_ac"),8,93,MUTED);line(g,t("target_dc"),125,93,MUTED);line(g,t("target_hz"),242,93,MUTED);line(g,t("reverse_note"),8,160,MUTED);}
+            case 8->rows(g,t("input",v("inputJ","J")),t("output",v("outputJ","J")),t("loss",v("lossJ","J")),t("unresolved",v("unresolvedJ","J")),t("stored",v("storedJ","J")),t("interface",v("interfaceEnergy","J"),v("interfaceLoss","J")),t("ledger_note"));
+        }
+        if(!error.isEmpty())line(g,error,8,204,BAD);
+        super.render(g,mx,my,pt);
+        for(int j=0;j<TABS.length;j++){int xx=x+5+(j%5)*69,yy=y+26+(j/5)*21;g.fill(xx,yy+18,xx+68,yy+20,j==page?TAB_COLORS[j]:0xff465358);}
     }
 }
