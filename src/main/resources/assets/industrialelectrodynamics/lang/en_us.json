@@ -1449,5 +1449,6 @@
   "ied.tx.support_cells": "Outer structural supports",
   "ied.tx.path_short": "Path %s",
   "ied.tx.multi_field_summary": "%s independent game paths | Stored: %s",
-  "ied.tx.independent_path_note": "Separate virtual histories; no mutual path coupling."
+  "ied.tx.independent_path_note": "Separate virtual histories; no mutual path coupling.",
+  "ied.tx.stale": "No recent server reply. Readings unavailable; edits disabled."
 }

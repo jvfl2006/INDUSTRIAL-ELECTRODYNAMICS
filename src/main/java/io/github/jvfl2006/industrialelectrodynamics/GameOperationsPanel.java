@@ -24,8 +24,8 @@ final class GameOperationsPanel {
         if(suspended)return "suspended";
         if(p.getBoolean("failed"))return "failed";
         if("OVERRANGE".equals(p.getString("state")))return "fault";
-        if("PENDING".equals(p.getString("state")))return "pending";
         if(p.getBoolean("tripped")||p.getBoolean("fault")||!p.getString("fault").isEmpty()||!p.getString("faultCode").isEmpty())return "fault";
+        if("PENDING".equals(p.getString("state")))return "pending";
         if(p.contains("formed",1)&&!p.getBoolean("formed"))return "incomplete";
         if(p.contains("enabled",1)&&!p.getBoolean("enabled"))return "disabled";
         if(p.getBoolean("active")||p.getBoolean("live"))return "active";
@@ -35,8 +35,10 @@ final class GameOperationsPanel {
     }
     static int alarmMode(CompoundTag p){
         var rows=p.getList("entries",10);
-        if(!p.getBoolean("available")||rows.isEmpty())return 0;
-        int result=p.getInt("count")>rows.size()||p.getInt("missingChunks")>0?2:1;
+        if(!p.getBoolean("available"))return 0;
+        boolean partial=p.getInt("count")>rows.size()||p.getInt("missingChunks")>0;
+        if(rows.isEmpty())return partial?2:0;
+        int result=partial?2:1;
         for(int i=0;i<rows.size();i++){
             String s=rows.getCompound(i).getString("status");
             if(s.equals("suspended")||s.equals("fault")||s.equals("failed"))return 3;

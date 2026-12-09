@@ -1386,5 +1386,6 @@
   "ied.tx.support_cells": "Suportes estruturais externos",
   "ied.tx.path_short": "Núcleo %s",
   "ied.tx.multi_field_summary": "%s núcleos independentes | Energia: %s",
-  "ied.tx.independent_path_note": "Estados virtuais separados; sem acoplamento entre núcleos."
+  "ied.tx.independent_path_note": "Estados virtuais separados; sem acoplamento entre núcleos.",
+  "ied.tx.stale": "Sem resposta recente do servidor. Leituras e edição indisponíveis."
 }
