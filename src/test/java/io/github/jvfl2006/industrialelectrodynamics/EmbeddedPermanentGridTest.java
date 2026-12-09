@@ -144,6 +144,7 @@ class EmbeddedPermanentGridTest {
             var g=owner.grid();
             assertTrue(owner.advance(1,128,true),owner.failure());
             int before=g.status().islands();
+            assertTrue(g.allIslandsConvergedLastTick());
             double independent=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
             // Force only the protection latch to isolate the topology regression
             // from any nonlinear convergence or voltage calibration dependency.
@@ -154,12 +155,60 @@ class EmbeddedPermanentGridTest {
             assertTrue(owner.advance(2,128,true),owner.failure());
             assertTrue(owner.healthy(),owner.failure());assertTrue(g.livePanel(id(2)).getBoolean("insulationTripped"));
             assertTrue(g.status().islands()>before,"bound insulation trip did not split the graph");
+            assertTrue(g.allIslandsConvergedLastTick(),"protection split must not invalidate the evaluated population");
             assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>independent);
             try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
                 assertTrue(restored.healthy(),restored.failure());
                 assertTrue(restored.grid().livePanel(id(2)).getBoolean("insulationTripped"));
                 assertTrue(restored.advance(3,128,true),restored.failure());
                 assertTrue(restored.grid().voltage(term(4,0),term(4,1)).isPresent());
+            }
+        }
+    }
+    @Test void durableAuthorityContainsSimultaneousNumericalFaultAndWindingProtectionAcrossRestart() throws ReflectiveOperationException {
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            seedBoundStandard(seed.grid());
+            seed.grid().editTopology(List.of(),List.of(),List.of(source(30,60),resistor(31,70)),
+                List.of(cable(105,30,0,31,0,.25),cable(106,30,1,31,1,.25)));
+            owner.commit(seed.save(new CompoundTag()),id(500),0);
+            var g=owner.grid();
+            assertTrue(owner.advance(1,128,true),owner.failure());
+            double independent=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            double failedBefore=g.deviceState(id(30)).getCompound("IEDSource").getDouble("DeliveredJ");
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var map=(Map<?,?>)index.get(g);
+            var failing=map.get(id(30));var networkField=failing.getClass().getDeclaredField("network");networkField.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)networkField.get(failing);
+            int stamp=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=stamp+2)residual.add(0,Double.NaN);
+                }
+            });
+            var windingIsland=map.get(id(2));var models=windingIsland.getClass().getDeclaredField("models");models.setAccessible(true);
+            var supervisor=((Map<?,?>)models.get(windingIsland)).get(id(2));
+            var trip=EmbeddedSupervisorDevice.class.getDeclaredField("insulationTripPending");trip.setAccessible(true);trip.setBoolean(supervisor,true);
+            assertTrue(owner.advance(2,128,true),owner.failure());
+            assertTrue(owner.healthy(),owner.failure());
+            assertTrue(g.activeIslandsConvergedLastTick());assertFalse(g.allIslandsConvergedLastTick());
+            assertTrue(g.livePanel(id(2)).getBoolean("insulationTripped"));
+            assertTrue(g.suspended(id(30)));assertTrue(g.suspended(id(31)));assertFalse(g.suspended(id(3)));
+            assertEquals(failedBefore,g.deviceState(id(30)).getCompound("IEDSource").getDouble("DeliveredJ"));
+            assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>independent);
+            assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                var rg=restored.grid();assertTrue(rg.suspended(id(30)));
+                assertTrue(rg.livePanel(id(2)).getBoolean("insulationTripped"));
+                assertTrue(restored.advance(3,128,true),restored.failure());
+                assertTrue(rg.voltage(term(4,0),term(4,1)).isPresent());
+                assertTrue(rg.voltage(term(31,0),term(31,1)).isEmpty());
+                assertEquals(failedBefore,rg.deviceState(id(30)).getCompound("IEDSource").getDouble("DeliveredJ"));
+                assertEquals(1,restored.resumeSuspended());
+                assertTrue(restored.advance(4,128,true),restored.failure());
+                assertTrue(rg.voltage(term(31,0),term(31,1)).isPresent());
+                assertTrue(rg.livePanel(id(2)).getBoolean("insulationTripped"));
             }
         }
     }

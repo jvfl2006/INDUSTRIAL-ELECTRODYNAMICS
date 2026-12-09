@@ -178,7 +178,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private List<DeviceEffect> deviceEffects=List.of();
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
-    private int convergedIslandsLastTick,validIslandsLastTick;
+    private int convergedIslandsLastTick,validIslandsLastTick,evaluatedIslandPopulationLastTick;
     private boolean activeIslandsValidatedLastTick;
     // Session-local counters for diagnostics; never persisted or used to
     // change the numerical model, limits, or simulation clock.
@@ -225,7 +225,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             return "devices="+i.specs.size()+", cables="+i.cables.size()+" "+devices;
         }).collect(java.util.stream.Collectors.joining("; "));
     }
-    boolean allIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&convergedIslandsLastTick==islands.size();}
+    /** Strict result for the evaluated population, not the graph after protection edits. */
+    boolean allIslandsConvergedLastTick(){check();return activeIslandsConvergedLastTick()&&convergedIslandsLastTick==evaluatedIslandPopulationLastTick;}
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
     private void check(){
@@ -587,6 +588,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
         lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
+        evaluatedIslandPopulationLastTick=islands.size();
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
@@ -676,7 +678,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             // Validate the solve population BEFORE rollback/protection rebuilds it.
             // Newly separated islands must not be counted as failed microsteps.
-            if(validIslandsLastTick+suspendedIslandCount()!=islands.size())
+            if(islands.size()!=evaluatedIslandPopulationLastTick||validIslandsLastTick+suspendedIslandCount()!=evaluatedIslandPopulationLastTick)
                 throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
             if(!rollback.isEmpty()){
                 var restored=new LinkedHashMap<>(devices);restored.putAll(rollback);
