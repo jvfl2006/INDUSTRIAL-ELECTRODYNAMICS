@@ -101,12 +101,12 @@ tasks.register('generateAtelier') {
         ['helmet','jacket','leggings','boots'].each{part->
             def im=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB)
             def g=im.createGraphics()
-            def shape=switch(part){
-                case 'helmet'->[[6,12,20,26,27,27,22,22,10,10,5,5],[8,4,4,8,13,25,25,17,17,25,25,13]]
-                case 'jacket'->[[10,13,19,22,29,31,25,23,23,9,9,7,1,3],[4,7,7,4,7,16,19,15,29,29,15,19,16,7]]
-                case 'leggings'->[[6,26,26,23,18,18,14,14,9,6],[4,4,27,29,29,13,13,29,29,27]]
-                default->[[6,13,13,15,15,3,3,6],[5,5,20,22,28,28,22,20]]
-            }
+            def shape=[
+                helmet:[[6,12,20,26,27,27,22,22,10,10,5,5],[8,4,4,8,13,25,25,17,17,25,25,13]],
+                jacket:[[10,13,19,22,29,31,25,23,23,9,9,7,1,3],[4,7,7,4,7,16,19,15,29,29,15,19,16,7]],
+                leggings:[[6,26,26,23,18,18,14,14,9,6],[4,4,27,29,29,13,13,29,29,27]],
+                boots:[[6,13,13,15,15,3,3,6],[5,5,20,22,28,28,22,20]]
+            ][part]
             g.color=new Color(42,49,52);g.fillPolygon(shape[0] as int[],shape[1] as int[],shape[0].size())
             if(part=='boots')g.fillPolygon(shape[0].collect{it+14} as int[],shape[1] as int[],shape[0].size())
             g.dispose()
