@@ -462,7 +462,30 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-wide-span-lab.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_WIDE_LAB_CLIENT_PASS: physical source and divider, terminal models and inventory models");
-                phase=9;mc.stop();return;
+                mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
+                    net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+                detailTab=0;settle=0;phase=38;return;
+            }
+            if(phase==38){
+                var entry=LotEInterfaceFixture.ENTRIES[detailTab];
+                if(mc.screen==null)return;
+                require(mc.screen.getClass().getSimpleName().equals(entry.screen()),"panel "+entry.id()+" got "+mc.screen.getClass().getSimpleName());
+                if(++settle<16)return;
+                Screenshot.grab(mc.gameDirectory,"ied-interface-"+entry.id()+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED interface capture: "+msg.getString()));
+                phase=39;return;
+            }
+            if(phase==39){
+                var entry=LotEInterfaceFixture.ENTRIES[detailTab];
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-interface-"+entry.id()+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                mc.setScreen(null);
+                mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
+                    net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+                if(++detailTab<LotEInterfaceFixture.ENTRIES.length){settle=0;phase=38;return;}
+                LogUtils.getLogger().info("IED_INTERFACE_CLIENT_PASS: "+detailTab+" real equipment panels");settle=0;phase=40;return;
+            }
+            if(phase==40){
+                if(++settle<20)return;phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;
             NativeHangingCableEntity hanging=null,route=null;

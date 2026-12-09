@@ -14,6 +14,8 @@ on:
       - 'src/main/java/**/AdvancedConverterScreen.java'
       - 'src/main/java/**/HvdcScreen.java'
       - 'src/main/java/**/LotEModelGalleryScreen.java'
+      - 'src/main/java/**/LotEInterfaceFixture.java'
+      - 'src/main/java/**/*Screen.java'
       - 'src/main/java/**/MechanicalRenderers.java'
       - 'src/main/java/**/GeneratorMachineRenderer.java'
       - 'src/main/resources/assets/**'
@@ -133,6 +135,11 @@ jobs:
           done
           grep -F 'IED_UHV_DISCONNECTOR_CLIENT_PASS:' cable-client.log
           grep -F 'IED_WIDE_LAB_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_INTERFACE_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_INTERFACE_SERVER_PASS:' cable-server.log
+          for id in programmable_source resistor_bench industrial_capacitor industrial_reactor multimeter ammeter oscilloscope battery_core_test lead_battery_compact cell_battery_lfp_compact lead_acid_charger cell_charger_bench transformer_compact tesla_controller rectifier_single_phase sync_check_breaker_mv mechanical_governor generator_ac_pickup_single hv_breaker residual_current_breaker_2p module_base; do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-interface-$id.png"
+          done
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-divider.png"
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-phase-source.png"
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-disconnector.png"

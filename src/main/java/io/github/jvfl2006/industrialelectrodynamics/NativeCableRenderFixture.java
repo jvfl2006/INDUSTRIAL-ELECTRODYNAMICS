@@ -16,9 +16,17 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 /** Dedicated development fixture, reachable only in the named graphical CI world. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
-    private static int phase,age;
+    private static int phase,age,interfaceIndex,interfaceDelay;
+    private static BlockPos interfacePos;
     private static BlockPos a,b,console,cabinet,substation,conversion,quality,experimental;
     private static UUID routed;
+    private static void placeInterface(ServerLevel level){
+        var entry=LotEInterfaceFixture.ENTRIES[interfaceIndex];
+        var id=new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,entry.id());
+        var block=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id);
+        require(block!=null&&block!=Blocks.AIR&&level.isEmptyBlock(interfacePos),"interface fixture "+id);
+        require(level.setBlock(interfacePos,block.defaultBlockState(),3),"place interface fixture "+id);
+    }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException(reason);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel level)||!NativePreviewPolicy.clientSmoke(level)||phase==9)return;
@@ -191,7 +199,31 @@ public final class NativeCableRenderFixture {
                 NativeCreateGameChainFixture.wire(level,source,0,divider,0);
                 NativeCreateGameChainFixture.wire(level,source,1,divider,1);
                 level.players().get(0).teleportTo(level,a.getX()+31.5,a.getY()+4.5,a.getZ()-9.5,90,5);
-                phase=9;
+                phase=8;return;
+            }
+            if(phase==8){
+                if(level.players().isEmpty()||!level.players().get(0).isShiftKeyDown())return;
+                var player=level.players().get(0);player.setShiftKeyDown(false);
+                interfacePos=a.offset(35,4,-10);interfaceIndex=0;
+                player.teleportTo(level,interfacePos.getX()+.5,interfacePos.getY()+1.5,interfacePos.getZ()+3.5,180,10);
+                placeInterface(level);interfaceDelay=0;phase=10;return;
+            }
+            if(phase==10){
+                if(level.players().isEmpty()||++interfaceDelay<24)return;
+                var view=level.getBlockEntity(interfacePos);
+                if(view instanceof IedDeviceBlockEntity&&grid.deviceAt(interfacePos.asLong()).isEmpty())return;
+                LabNetwork.open(level.players().get(0),interfacePos);
+                LogUtils.getLogger().info("IED_INTERFACE_SERVER_OPEN: "+LotEInterfaceFixture.ENTRIES[interfaceIndex].id());
+                phase=11;return;
+            }
+            if(phase==11){
+                if(level.players().isEmpty()||!level.players().get(0).isShiftKeyDown())return;
+                level.players().get(0).setShiftKeyDown(false);
+                level.removeBlock(interfacePos,false);
+                if(++interfaceIndex==LotEInterfaceFixture.ENTRIES.length){
+                    LogUtils.getLogger().info("IED_INTERFACE_SERVER_PASS: "+interfaceIndex+" real equipment panels");phase=9;return;
+                }
+                placeInterface(level);interfaceDelay=0;phase=10;return;
             }
         }catch(RuntimeException|LinkageError ex){
             phase=9;LogUtils.getLogger().error("IED_CABLE_CLIENT_SERVER_FAIL",ex);level.getServer().halt(false);
