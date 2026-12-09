@@ -12,6 +12,12 @@ on:
       - 'src/main/java/**/GameOperationsScreen.java'
       - 'src/main/java/**/GameOperationsPanel.java'
       - 'src/main/java/**/AdvancedConverterScreen.java'
+      - 'src/main/java/**/HvdcScreen.java'
+      - 'src/main/java/**/MechanicalRenderers.java'
+      - 'src/main/java/**/GeneratorMachineRenderer.java'
+      - 'src/main/resources/assets/**'
+      - 'gradle/advanced_converters.gradle'
+      - 'gradle/atelier.gradle'
       - 'src/main/java/**/PhaseScreen.java'
       - 'src/main/java/**/LabScreen.java'
       - 'src/main/java/**/QualityWindowHistory.java'
@@ -112,6 +118,11 @@ jobs:
           grep -F 'IED_INDUSTRIAL_FAMILIES_CLIENT_PASS:' cable-client.log
           grep -F 'IED_UHV_DIVIDER_CLIENT_PASS:' cable-client.log
           grep -F 'IED_PHASE_SOURCE_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_CATALOG_MODEL_CLIENT_AUDIT:' cable-client.log
+          grep -F 'IED_HVDC_CLIENT_PASS:' cable-client.log
+          for tab in $(seq 0 8); do
+            test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-hvdc-tab-$tab.png"
+          done
           grep -F 'IED_UHV_DISCONNECTOR_CLIENT_PASS:' cable-client.log
           grep -F 'IED_WIDE_LAB_CLIENT_PASS:' cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-divider.png"
