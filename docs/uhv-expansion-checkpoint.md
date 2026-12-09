@@ -855,14 +855,17 @@ validated new electrical envelope. All six lots remain partial.
 - `b35a7b6` adds the mandatory placed-block independent-core lifecycle
   fixture and requires its marker in the isolated Lot B and full workflows.
   [48206687656](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48206687656)
-  had reached the same-world restart step when checked, with no reported
-  failures. Do not claim full approval until the run completes.
+  passed the isolated placed-block lifecycle and same-world restart. Its
+  log includes IED_NATIVE_INDEPENDENT_CORE_PASS and
+  IED_NATIVE_LOT_B_RESTART_PASS. A full combined native/client candidate
+  still requires its own validation.
 - `68d3d27` makes the supervisor hide outdated server observations and
   disables server edits after a reply timeout. The operations console now
   prioritizes fault indications over pending status and reports incomplete
   coverage when no rows are visible but chunks are absent. Bilingual stale
-  state text and alarm regression tests accompany these changes. New CI
-  evidence is pending.
+  state text and alarm regression tests accompany these changes. A real
+  client-panel timeout/recovery assertion is now required by the graphical
+  workflow. New CI evidence is pending.
 - No new equipment ratings, source limits or protection thresholds were
   changed in this continuation. The full class-range, cross-path coupling,
   remaining infrastructure families and manual release gates remain open.

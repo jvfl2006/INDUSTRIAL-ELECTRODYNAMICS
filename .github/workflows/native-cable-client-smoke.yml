@@ -92,6 +92,7 @@ jobs:
           grep -F 'IED_CABLE_CLIENT_PASS:' cable-client.log
           grep -F 'IED_CABLE_CLIENT_SERVER_PASS:' cable-server.log
           grep -F 'IED_MONUMENTAL_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_SUPERVISOR_FRESHNESS_CLIENT_PASS:' cable-client.log
           grep -F 'IED_OPERATIONS_CLIENT_PASS:' cable-client.log
           for console in 0 1; do
             grep -F "IED_OPERATIONS_FILTER_CLIENT_PASS: console=$console " cable-client.log

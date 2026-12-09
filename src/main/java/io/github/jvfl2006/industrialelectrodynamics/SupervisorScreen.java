@@ -65,6 +65,23 @@ final class SupervisorScreen extends Screen {
         if(index==0&&graphicalFixtureExperimental())flux=true;
         saveDraft();tab=index;init();
     }
+    /** Client-only regression: exercise the timeout on a real received panel.
+     * No command is sent and no world or device state is changed. */
+    void graphicalFixtureFreshness(){
+        if(!NativePreviewPolicy.clientSmokeEnabled()||tab!=0||apply==null||choose==null||!fresh())
+            throw new IllegalStateException("Invalid supervisor freshness fixture");
+        int previous=sinceReply;
+        boolean wasEditable=editable(),wasApply=apply.active,wasChoose=choose.active;
+        try{
+            sinceReply=100;refresh();
+            if(!fresh())throw new IllegalStateException("Premature snapshot timeout");
+            sinceReply=101;refresh();
+            if(fresh()||editable()||apply.active||choose.active)
+                throw new IllegalStateException("Stale supervisor controls were not disabled");
+        }finally{sinceReply=previous;refresh();}
+        if(editable()!=wasEditable||apply.active!=wasApply||choose.active!=wasChoose)
+            throw new IllegalStateException("Supervisor controls failed to recover");
+    }
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){super.tick();if(sinceReply<101&&++sinceReply==101)refresh();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     private boolean fresh(){return sinceReply<=100;}

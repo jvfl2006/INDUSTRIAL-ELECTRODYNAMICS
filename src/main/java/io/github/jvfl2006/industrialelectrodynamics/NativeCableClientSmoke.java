@@ -56,7 +56,10 @@ public final class NativeCableClientSmoke {
             if(phase==4){
                 if(mc.screen instanceof SupervisorScreen screen){
                     require(screen.graphicalFixtureReady(),"unexpected monumental panel payload");
-                    screen.graphicalFixtureTab(0);supervisorTab=0;settle=0;phase=5;return;
+                    screen.graphicalFixtureTab(0);
+                    screen.graphicalFixtureFreshness();
+                    LogUtils.getLogger().info("IED_SUPERVISOR_FRESHNESS_CLIENT_PASS: timeout disables edits on a real received panel and recovers");
+                    supervisorTab=0;settle=0;phase=5;return;
                 }
                 if(mc.screen!=null)return;
                 if(++settle%20!=1)return;
