@@ -57,6 +57,26 @@ public abstract class IedDeviceBlockEntity extends IedBaseBlockEntity {
             setChanged();var block=getBlockState();server.sendBlockUpdated(worldPosition,block,block,2);
         }
     }
+    /** Dynamic coils own the geometry of every attached transverse cell.
+     * The Forge visibility box must cover that same geometry, not just the
+     * anchor's collision shape. This is a client visibility change only. */
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){
+        var state=getBlockState();
+        if(level!=null&&level.isClientSide&&(state.is(LabRegistry.LINKED_PRIMARY.get())||state.is(LabRegistry.LINKED_SECONDARY.get()))){
+            var axis=state.getValue(CoilGeometry.AXIS_DIRECTION);
+            int spin=state.getValue(CoilGeometry.PORT_ROTATION);
+            int minU=0,minV=0,maxU=1,maxV=1;
+            for(var cell:WindingRenderLayout.cells(this)){
+                minU=Math.min(minU,cell.u());minV=Math.min(minV,cell.v());
+                maxU=Math.max(maxU,cell.u()+1);maxV=Math.max(maxV,cell.v()+1);
+            }
+            int[] b=PortGeometry.bounds(new int[]{16*minU,0,16*minV,16*maxU,16,16*maxV},axis,spin);
+            var pos=getBlockPos();
+            return new net.minecraft.world.phys.AABB(pos.getX()+b[0]/16.0,pos.getY()+b[1]/16.0,pos.getZ()+b[2]/16.0,
+                pos.getX()+b[3]/16.0,pos.getY()+b[4]/16.0,pos.getZ()+b[5]/16.0).inflate(1.0/16.0);
+        }
+        return super.getRenderBoundingBox();
+    }
     int visualTurns(){return 100;}
     float visualMotion(float partial){return 0;}
     public void setUnsaved(){
