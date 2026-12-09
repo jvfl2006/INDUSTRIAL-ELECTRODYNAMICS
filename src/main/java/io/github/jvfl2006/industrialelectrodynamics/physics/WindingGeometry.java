@@ -35,6 +35,13 @@ public final class WindingGeometry {
    if(sections<1||index<0||index>=sections||total<0||total>capacity(sections))throw new IllegalArgumentException();
    return total/sections+(index<total%sections?1:0);
  }
+ /** Uniform visual fill per occupied cell, independent of the total volume.
+  * All sections of one connected winding therefore use the same band pitch. */
+ public static int visualCellTurns(int turns,int sections,int[] cells){
+    int cap=volumeCapacity(sections,cells);
+    if(turns<0||turns>cap)throw new IllegalArgumentException("invalid visual turns");
+    return (int)Math.round((double)turns*CAPACITY_PER_SECTION/cap);
+ }
  public static int bands(int turns){return Math.min(24,Math.max(3,3+(int)Math.round(21*Math.min(400,Math.max(0,turns))/400.0)));}
  public static double radius(int turns){return 4.9+2.1*Math.sqrt(Math.min(400,Math.max(0,turns))/400.0);}
  public static double supervisorCopperLength(int turns,int sections,int[] lanes){

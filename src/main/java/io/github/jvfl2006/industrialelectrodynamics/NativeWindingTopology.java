@@ -58,7 +58,7 @@ final class NativeWindingTopology {
   for(var d:grid.deviceSpecs()){
    if(!d.type().equals("supervisor"))continue;var n=d.state().getCompound("IEDSupervisor");
    if(!n.getBoolean("formed")||!n.getBoolean("bound"))continue;
-   for(var tag:n.getList("coils",10)){var c=(CompoundTag)tag;var ms=c.getList("members",10);for(int j=0;j<ms.size();j++)if(ms.getCompound(j).getUUID("id").equals(member))return Math.min(400,WindingGeometry.volumeSectionTurns(configuredTurns(n,c),ms.size(),c.getIntArray("windingCells"),j));}
+   for(var tag:n.getList("coils",10)){var c=(CompoundTag)tag;var ms=c.getList("members",10);for(int j=0;j<ms.size();j++)if(ms.getCompound(j).getUUID("id").equals(member))return WindingGeometry.visualCellTurns(configuredTurns(n,c),ms.size(),c.getIntArray("windingCells"));}
   }return 100;
  }
 }

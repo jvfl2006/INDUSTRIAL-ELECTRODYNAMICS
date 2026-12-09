@@ -1,6 +1,8 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
+import io.github.jvfl2006.industrialelectrodynamics.physics.WindingCrossSection;
+import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.Direction;
@@ -27,10 +29,28 @@ public final class WindingRenderer implements BlockEntityRenderer<IedDeviceBlock
    boolean start=s.getValue(CoilGeometry.START),end=s.getValue(CoilGeometry.END);
    int turns=e.visualTurns(),bands=WindingGeometry.bands(turns);double r=WindingGeometry.radius(turns);
    double low=start?.7:0,high=end?15.3:16,step=(high-low)/bands;
-   box(p,b,l,o,d,spin,"ceramic",3.2,low,3.2,12.8,high,12.8);
-   for(int i=0;i<bands;i++){double y=low+i*step;box(p,b,l,o,d,spin,secondary?"bronze":"copper",8-r,y+.05,8-r,8+r,y+step*.88,8+r);}
-   if(start){box(p,b,l,o,d,spin,"iron",.6,0,.6,15.4,.7,15.4);pad(p,b,l,o,d,spin,1,true);}
-   if(end){box(p,b,l,o,d,spin,"iron",.6,15.3,.6,15.4,16,15.4);pad(p,b,l,o,d,spin,9,false);}
+   var cells=WindingRenderLayout.cells(e);
+   var copper=WindingCrossSection.rectangles(cells,8-r);
+   var ceramic=WindingCrossSection.rectangles(cells,3.2);
+   var flange=WindingCrossSection.rectangles(cells,.6);
+   // Both materials partition the same axial interval. No static winding
+   // overlays, no per-extension flange and no coplanar ceramic/copper sides.
+   double cursor=low;
+   for(int i=0;i<bands;i++){
+     double y=low+i*step,from=y+.05,to=y+step*.88;
+     layer(p,b,l,o,d,spin,"ceramic",ceramic,cursor,from);
+     layer(p,b,l,o,d,spin,secondary?"bronze":"copper",copper,from,to);
+     cursor=to;
+   }
+   layer(p,b,l,o,d,spin,"ceramic",ceramic,cursor,high);
+   if(start){layer(p,b,l,o,d,spin,"iron",flange,0,.7);pad(p,b,l,o,d,spin,1,true);}
+   if(end){layer(p,b,l,o,d,spin,"iron",flange,15.3,16);pad(p,b,l,o,d,spin,9,false);}
+ }
+ @Override public boolean shouldRenderOffScreen(IedDeviceBlockEntity e){return true;}
+ @Override public int getViewDistance(){return 128;}
+ private static void layer(PoseStack p,MultiBufferSource b,int l,int o,Direction d,int spin,String mat,List<WindingCrossSection.Rect> rects,double low,double high){
+   if(high<=low)return;
+   for(var r:rects)box(p,b,l,o,d,spin,mat,r.x(),low,r.z(),r.xx(),high,r.zz());
  }
  private static void pad(PoseStack p,MultiBufferSource b,int l,int o,Direction d,int spin,double y,boolean dot){
    box(p,b,l,o,d,spin,"ceramic",12,y,3.5,15,y+6,12.5);
