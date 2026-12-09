@@ -242,6 +242,9 @@ class LotCGameEnergyTest {
                 for(int tick=0;tick<100;tick++){
                     g.tick(tick,128);
                     assertFalse(g.suspended(id(2)),kind.id+" tick "+tick);
+                    var sample=g.livePanel(id(2));
+                    assertEquals("",sample.getString("faultCode"),kind.id+" tick "+tick+" "+sample);
+                    if(kind.phases==3)assertTrue(g.livePanel(id(1)).getBoolean("live"),kind.id+" source tick "+tick+" "+g.livePanel(id(1)));
                 }
                 var panel=g.livePanel(id(2));
                 if(kind.phases==3)assertTrue(g.livePanel(id(1)).getBoolean("live"),kind.id+" supply "+g.livePanel(id(1)));
