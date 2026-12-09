@@ -159,6 +159,16 @@ public final class NativeCableRenderFixture {
                 int expected=((int)(dye[0]*255)<<16)|((int)(dye[1]*255)<<8)|(int)(dye[2]*255);
                 if((grid.cableView(routed).orElseThrow().visual().color()&0xffffff)!=expected)return;
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_SERVER_PASS: actual connected client recolored routed cable through authoritative interaction");
+                phase=5;return;
+            }
+            if(phase==5){
+                if(level.players().isEmpty()||!level.players().get(0).isShiftKeyDown())return;
+                // The client requests the second camera only after capturing the last panel.
+                var player=level.players().get(0);
+                player.setShiftKeyDown(false);
+                player.teleportTo(level,a.getX()+2.5,a.getY()+4.5,a.getZ()-23.5,0,4);
+                player.getAbilities().flying=true;
+                player.onUpdateAbilities();
                 phase=9;
             }
         }catch(RuntimeException|LinkageError ex){

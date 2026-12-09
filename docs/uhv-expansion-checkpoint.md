@@ -691,6 +691,23 @@ validated new electrical envelope. All six lots remain partial.
   inside the numerical model. The graphical workflow captures the placed
   assembly and checks all four master orientations plus both terminal
   section models. The installed UHV-range wet/dry matrix remains open.
+- Client run 48201111469 passed its baked-model and terminal checks.
+  Reviewing the screenshot showed other lab blocks in front of the drive
+  cabinets. The next graphical run uses a separate camera for the installed
+  disconnector and also checks the phase-source panel with corrected spacing.
+
+## Continuation — loaded Create star and delta pickups
+
+- The native world workflow now exercises each registered three-phase
+  collector on the real Create shaft. Three hard-wired loads check usable
+  output on all phases. The star fixture measures line-to-line voltage
+  alongside an armature referenced to the physical neutral. The delta
+  fixture wires the loads between pairs of line terminals. Both compare
+  frequency with shaft speed and account for shaft work, output, copper
+  losses and energy at the three loads.
+- These are ordinary-voltage energized gameplay cases. The experimental
+  upper-voltage collector, transformer and line chain remains a separate
+  acceptance test.
 
 ### Manual instrument check in Minecraft
 

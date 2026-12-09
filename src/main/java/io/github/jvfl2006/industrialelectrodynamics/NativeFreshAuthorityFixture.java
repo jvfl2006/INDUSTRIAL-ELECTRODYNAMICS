@@ -41,6 +41,7 @@ public final class NativeFreshAuthorityFixture {
     private static boolean contactObserved,arcObserved;
     private static NativeCreateGameChainFixture createChain;
     private static NativeCreateAcChainFixture createAcChain;
+    private static NativeCreateThreePhaseFixture createThreePhase;
     private static NativeLongLineFixture longLine;
     private static NativeUhvDividerFixture dividerFixture;
     private static NativeTwelvePulseFixture twelvePulseFixture;
@@ -857,6 +858,17 @@ public final class NativeFreshAuthorityFixture {
             if(phase==197){
                 if(!createAcChain.step(level,owner))return;
                 createAcChain=null;
+                createThreePhase=new NativeCreateThreePhaseFixture(level,createBase,grid,owner.totalTicks(),true);
+                phase=202;return;
+            }
+            if(phase==202){
+                if(!createThreePhase.step(level,owner))return;
+                createThreePhase=new NativeCreateThreePhaseFixture(level,createBase,grid,owner.totalTicks(),false);
+                phase=203;return;
+            }
+            if(phase==203){
+                if(!createThreePhase.step(level,owner))return;
+                createThreePhase=null;
                 var base=createBase;
                 require(level.removeBlock(base.east(4),false),"Create motor removal");
                 startTick=owner.totalTicks();phase=149;return;

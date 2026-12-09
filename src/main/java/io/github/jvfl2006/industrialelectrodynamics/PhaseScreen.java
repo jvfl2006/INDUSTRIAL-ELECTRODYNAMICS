@@ -27,7 +27,7 @@ final class PhaseScreen extends Screen{
       .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("ied.phase.redstone_help"))).build());
   String[] keys=line()?new String[]{"length","rp","lp","cp"}:source()?new String[]{"volts","hz","phase","resistance","trip"}:new String[]{"trip"};
   int columns=source()?3:2, spacing=312/columns;
-  for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%columns)*spacing,y+157+(i/columns)*26,spacing-10,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
+  for(int i=0;i<keys.length;i++){String k=keys[i];var e=new EditBox(font,x+11+(i%columns)*spacing,y+157+(i/columns)*29,spacing-10,17,Component.literal(k));e.setMaxLength(20);e.setValue(Double.toString(data.getDouble(k)));fields.put(k,e);addRenderableWidget(e);}
   if(fields.containsKey("phase"))fields.get("phase").setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("ied.phase.initial_phase_hint")));
   apply=addRenderableWidget(Button.builder(Component.literal(line()?"Apply line": "Apply / toggle"),b->send(!data.getBoolean("enabled"),false)).bounds(x+11,y+FOOTER,122,19).build());
   if(!line())addRenderableWidget(Button.builder(Component.literal("Reset trip"),b->send(false,true)).bounds(x+140,y+FOOTER,92,19).build());
@@ -51,7 +51,7 @@ final class PhaseScreen extends Screen{
    txt(g,line()?(data.getBoolean("wired")?"Disconnect to configure pi section":"R-L series / C shunts to neutral"):data.getBoolean("tripped")?"TRIPPED: "+(data.getString("tripCause").isEmpty()?"UNKNOWN":data.getString("tripCause")):data.getBoolean("live")?"LIVE":data.getBoolean("enabled")?"REQUESTED / PENDING":"OFF",11,125,data.getBoolean("tripped")?0xffff8470:0xffc1d7c8);
    if(data.getBoolean("tripped")&&!data.getString("tripCause").isEmpty()&&!data.getString("tripCause").contains("INVALID"))txt(g,String.format(Locale.ROOT,"Trip %.3g / %.3g%s",data.getDouble("tripValue"),data.getDouble("tripLimit"),data.getString("tripCause").equals("PHASE LOSS")?" windows":" A peak"),11,136,0xffff8470);
    int columns=source()?3:2,spacing=312/columns;
-   int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "phase"->Component.translatable("ied.phase.initial_phase").getString();case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%columns)*spacing,146+(j/columns)*26,0xffc0b8a6);j++;}
+   int j=0;for(String k:fields.keySet()){String label=switch(k){case "volts"->"Phase V RMS";case "hz"->"Frequency Hz";case "phase"->Component.translatable("ied.phase.initial_phase").getString();case "resistance"->"Series ohm";case "trip"->"Trip A";case "length"->"Length m";case "rp"->"R ohm/m";case "lp"->"L H/m";case "cp"->"C F/m";default->k;};txt(g,label,11+(j%columns)*spacing,146+(j/columns)*29,0xffc0b8a6);j++;}
    super.render(g,mx,my,pt);
  }
  private void renderBoard(GuiGraphics g){
