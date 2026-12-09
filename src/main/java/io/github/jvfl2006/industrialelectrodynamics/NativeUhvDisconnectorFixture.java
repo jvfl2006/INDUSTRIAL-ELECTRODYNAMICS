@@ -100,12 +100,55 @@ final class NativeUhvDisconnectorFixture {
             phase = 3;
             return false;
         }
-        if (panel.getInt("motion") != 0) {
-            require(tick - started < 80, "blades did not reopen");
+        if (phase == 3 || phase == 6) {
+            if (panel.getInt("motion") != 0) {
+                require(tick - started < 80, "blades did not reopen");
+                return false;
+            }
+            require(!panel.getBoolean("closed") && panel.getDouble("gap") == openGap && Math.abs(volts) < .01,
+                    "isolation after reopening " + volts);
+            // Repeat the same ordinary-voltage gameplay cycle in rain.
+            // Do not alter protection settings or claim a rated weather test.
+            if (phase == 3) {
+                level.setWeatherParameters(0, 6000, true, false);
+                phase = 4;
+            } else {
+                require(level.isRainingAt(master.above(12)), "rain ended before reopening");
+                level.setWeatherParameters(6000, 0, false, false);
+                phase = 7;
+            }
+            started = tick;
             return false;
         }
-        require(!panel.getBoolean("closed") && panel.getDouble("gap") == openGap && Math.abs(volts) < .01,
-                "isolation after reopening " + volts);
+        if (phase == 4) {
+            if (!level.isRainingAt(master.above(12))) {
+                require(tick - started < 140, "rain did not reach the disposable game fixture");
+                return false;
+            }
+            require(!panel.getBoolean("closed") && Math.abs(volts) < .01, "wet open-state isolation");
+            switchView.toggle();
+            started = tick;
+            phase = 5;
+            return false;
+        }
+        if (phase == 5) {
+            require(level.isRainingAt(master.above(12)), "rain ended during closure");
+            if (!panel.getBoolean("closed") || volts <= 23.9) {
+                require(tick - started < 80, "wet closure did not deliver ordinary load voltage");
+                return false;
+            }
+            require(panel.getInt("motion") == MotionProfile.STEPS, "wet travel completion");
+            switchView.toggle();
+            started = tick;
+            phase = 6;
+            return false;
+        }
+        require(phase == 7, "unexpected test phase " + phase);
+        if (level.isRaining()) {
+            require(tick - started < 140, "clear weather was not restored");
+            return false;
+        }
+        require(!panel.getBoolean("closed") && Math.abs(volts) < .01, "isolation after weather restored");
         ((NativeProgrammableSourceEntity) level.getBlockEntity(source)).setEnabled(false);
         require(level.removeBlock(master, false), "master removal");
         for (int i = 1; i < layout.cells(); i++) {
@@ -113,7 +156,7 @@ final class NativeUhvDisconnectorFixture {
         }
         require(level.removeBlock(source, false) && level.removeBlock(load, false), "test circuit removal");
         require(grid.status().devices() == initialDevices && grid.status().cables() == initialCables, "orphan graph objects");
-        LogUtils.getLogger().info("IED_NATIVE_UHV_DISCONNECTOR_PASS: 300 cells, physical terminal aliases, open gap={} m, load switched and removed",
+        LogUtils.getLogger().info("IED_NATIVE_UHV_DISCONNECTOR_PASS: 300 cells, physical terminal aliases, open gap={} m, ordinary load switched in dry and rainy game weather, removed",
                 openGap);
         return true;
     }
