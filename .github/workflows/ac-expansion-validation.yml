@@ -86,6 +86,7 @@ jobs:
           grep -F 'IED_NATIVE_LONG_PI_LINE_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_UHV_DIVIDER_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_TWELVE_PULSE_PASS:' ac-expansion-server.log
+          grep -F 'IED_NATIVE_UHV_DISCONNECTOR_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_QUALITY_PASS:' ac-expansion-server.log
           grep -F 'IED_NATIVE_STATION_EVENT_PASS:' ac-expansion-server.log
           ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' ac-expansion-server.log

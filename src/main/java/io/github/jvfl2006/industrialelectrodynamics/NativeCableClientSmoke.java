@@ -326,6 +326,33 @@ public final class NativeCableClientSmoke {
                 var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-phase-source.png");
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 LogUtils.getLogger().info("IED_PHASE_SOURCE_CLIENT_PASS: phase offset and common redstone start in the real source screen");
+                mc.setScreen(null);mc.player.setYRot(180);mc.player.setXRot(-12);
+                settle=0;phase=29;return;
+            }
+            if(phase==29){
+                var wanted=LabRegistry.GRID.get(GridKind.DISCONNECT_UHV).get();var center=mc.player.blockPosition();
+                var layout=LargeEquipmentLayout.of(GridKind.DISCONNECT_UHV);
+                for(var p:net.minecraft.core.BlockPos.betweenClosed(center.offset(-10,-1,-22),center.offset(2,3,-13))){
+                    var state=mc.level.getBlockState(p);if(!state.is(wanted))continue;
+                    for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                        var oriented=state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,facing);
+                        require(mc.getBlockRenderer().getBlockModel(oriented)!=mc.getModelManager().getMissingModel(),"UHV disconnector master model "+facing);
+                    }
+                    for(int port=0;port<2;port++){
+                        var section=mc.level.getBlockState(layout.cell(p,net.minecraft.core.Direction.NORTH,layout.portCell(port)));
+                        require(LargeEquipmentAssembly.owns(section,layout,net.minecraft.core.Direction.NORTH,layout.portCell(port))
+                                &&mc.getBlockRenderer().getBlockModel(section)!=mc.getModelManager().getMissingModel(),"UHV disconnector terminal section "+port);
+                    }
+                    if(++settle<20)return;
+                    Screenshot.grab(mc.gameDirectory,"ied-uhv-disconnector.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED UHV disconnector screenshot: "+msg.getString()));
+                    phase=30;return;
+                }
+                return;
+            }
+            if(phase==30){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-uhv-disconnector.png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                LogUtils.getLogger().info("IED_UHV_DISCONNECTOR_CLIENT_PASS: assembled machine, orientation models and terminal sections");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

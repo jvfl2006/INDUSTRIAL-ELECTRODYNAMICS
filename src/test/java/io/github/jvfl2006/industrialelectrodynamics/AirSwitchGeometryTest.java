@@ -4,6 +4,18 @@ import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class AirSwitchGeometryTest {
+    @Test void uhvGapComesFromTheWiderPhysicalAssembly(){
+        var layout=LargeEquipmentLayout.of(GridKind.DISCONNECT_UHV);
+        var geometry=AirSwitchGeometry.of(layout);
+        assertEquals(14,geometry.hingeMetres());
+        assertEquals(300,layout.cells());
+        assertTrue(layout.bladeTip(0,0).y<layout.height*16);
+        assertTrue(geometry.gap(0)>AirSwitchGeometry.of(LargeEquipmentLayout.of(GridKind.DISCONNECT_EHV)).gap(0));
+        var open=GridBranchDynamics.gap(GridKind.DISCONNECT_UHV,geometry.gap(0),0,false,0);
+        assertFalse(ArcPhysics.canStrike(GridKind.DISCONNECT_UHV.voltage*Math.sqrt(2),open));
+        assertEquals(0,layout.bladeTip(0,1).distanceTo(layout.bladeTip(1,1)),1e-9);
+    }
+
     @Test void gapMatchesExistingVisualDimensionsForEveryVariant(){
         for(var kind:GridKind.values())if(kind.airSwitch)for(boolean large:new boolean[]{false,true}){
             var layout=large?LargeEquipmentLayout.of(kind):null;

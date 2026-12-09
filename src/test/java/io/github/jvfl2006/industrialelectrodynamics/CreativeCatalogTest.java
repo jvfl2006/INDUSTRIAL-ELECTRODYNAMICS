@@ -42,7 +42,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("hvdc_station_69kv","hvdc_station_138kv","hvdc_station_230kv","hvdc_station_500kv","hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"));
         ids.addAll(List.of("mv_rectifier_12_3k3","mv_rectifier_12_6k6","mv_rectifier_12_13k8","mv_rectifier_12_34k5"));
         ids.addAll(List.of("lab_extended_rectifier_single","lab_extended_inverter_single","lab_extended_frequency_single","lab_extended_rectifier_three","lab_extended_inverter_three","lab_extended_frequency_three"));
-        ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","converter_pause_module","three_phase_observation_panel","uhv_voltage_divider"));
+        ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","converter_pause_module","three_phase_observation_panel","uhv_voltage_divider","uhv_disconnector"));
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(10,CreativeCatalog.Section.values().length);
     }
@@ -70,6 +70,7 @@ class CreativeCatalogTest {
         var protection=CreativeCatalog.items(CreativeCatalog.Section.PROTECTION);
         assertEquals(protection.indexOf("hv_breaker")+2,protection.indexOf("ehv_breaker"));
         assertEquals(infrastructure.indexOf("hv_disconnector")+2,infrastructure.indexOf("ehv_disconnector"));
+        assertEquals(infrastructure.indexOf("ehv_disconnector")+1,infrastructure.indexOf("uhv_disconnector"));
         var components=CreativeCatalog.items(CreativeCatalog.Section.COMPONENTS);
         assertEquals(List.of("resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),components.subList(0,5));
         var wiring=CreativeCatalog.items(CreativeCatalog.Section.WIRING);

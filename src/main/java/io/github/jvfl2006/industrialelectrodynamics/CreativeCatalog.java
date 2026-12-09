@@ -93,7 +93,7 @@ public final class CreativeCatalog {
             family("Post insulators", "mv_post_insulator", "hv_post_insulator", "hv245_post_insulator", "ehv_post_insulator"),
             family("Suspension insulators", "mv_suspension", "hv145_suspension", "hv_suspension", "ehv_suspension"),
             family("Strain insulators", "mv_anchor", "hv145_anchor", "hv_anchor", "ehv_anchor"),
-            family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector"),
+            family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector", "uhv_disconnector"),
             family("Earthing switches", "mv_earth_switch", "hv_earth_switch", "hv245_earth_switch", "ehv_earth_switch"),
             family("Earthing", "hv_ground_rod", "earth_mesh"),
             family("Machine foundations", "module_base", "module_frame"),

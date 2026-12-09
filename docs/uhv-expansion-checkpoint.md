@@ -662,7 +662,35 @@ validated new electrical envelope. All six lots remain partial.
   winding resistance to rise from its cold value. The unit regression checks
   both legacy and constructed windings and verifies retained temperature,
   resistance and magnetic history on save/reload and numerical rollback.
-  Keep the previously approved JAR until the new world and restart gates pass.
+  Full run [48200121372](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48200121372)
+  and isolated Lot B run 48200121382 passed on `bf77841`. The installed
+  coil measured 0.1146666667 Ω cold and 0.1146667438 Ω at 20.000171 °C.
+  Its two secondaries delivered energy and the same-world restart passed.
+- The extended 32-circuit workload measured p95 of 14.335 ms across the
+  server tick event, 10.211 ms authority, 6.557 ms solver and 0.526 ms
+  footprint validation, with 9 solver islands and 1,152 substeps in the last
+  sample. Peak sampled JVM heap was 911.2 MiB. The run used the disposable
+  Forge world with Create installed and without Power Grid.
+- Graphical run 48199796353 passed the corrected operator fixture. Manual
+  inspection found that the phase screen panel exceeded the 240 GUI-pixel
+  viewport. Its settings, phasors, traces and board layout were shortened
+  to keep the full screen visible at that scale.
+
+## Continuation — wide-span UHV air disconnector
+
+- The 1.2 MV virtual class adds a 15 × 10 × 2 block twin-drive assembly
+  with 14 blocks between blade pivots. The visible swing, hitboxes, two
+  terminal aliases and modeled opening gap use the same geometry. It uses
+  the existing EHV current and thermal limits. Assets include dedicated
+  plinths, bushings, drive cabinets, class plates, inventory model, recipe
+  and bilingual catalog entries. The creative catalog and translation
+  verifier covers all 278 entries.
+- The world test exercises both terminal cells of the installed 300-cell
+  assembly at 24 V, a lightly loaded close-open cycle and complete cleanup.
+  The geometry regression checks the full-open dry gap at the rated peak
+  inside the numerical model. The graphical workflow captures the placed
+  assembly and checks all four master orientations plus both terminal
+  section models. The installed UHV-range wet/dry matrix remains open.
 
 ### Manual instrument check in Minecraft
 

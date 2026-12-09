@@ -57,7 +57,8 @@ public enum GridKind {
  // Reuse the existing connector envelope; no new source or power capacity.
  LAB_EXTENDED_TERMINAL("lab_extended_terminal",0.0002,600,145000,2,false,false,IED_TERMINAL),
  LAB_EXTENDED_JUNCTION("lab_extended_junction",0.0002,600,145000,4,false,false,IED_JUNCTION),
- UHV_DIVIDER("uhv_voltage_divider",1e9,1,1_200_000,3,false,false);
+ UHV_DIVIDER("uhv_voltage_divider",1e9,1,1_200_000,3,false,false),
+ DISCONNECT_UHV("uhv_disconnector",DISCONNECT_EHV.resistance,DISCONNECT_EHV.rating,1_200_000,2,true,true,DISCONNECT);
  public final GridKind family;public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air){this(id,r,i,v,n,sw,air,null);}
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air,GridKind family){this.id=id;resistance=r;rating=i;voltage=v;terminals=n;switching=sw;airSwitch=air;this.family=family==null?this:family;}
@@ -72,7 +73,7 @@ public enum GridKind {
  public boolean voltageTransformer(){return family==PT;}
  public boolean arrester(){return family==ARRESTER;}
  public double thermalCapacity(){
-  if(this==DISCONNECT)return 12000;if(this==DISCONNECT_EHV)return 36000;if(this==EARTH_SWITCH)return 8000;
+  if(this==DISCONNECT)return 12000;if(this==DISCONNECT_EHV||this==DISCONNECT_UHV)return 36000;if(this==EARTH_SWITCH)return 8000;
   if(family==DISCONNECT)return voltage<145000?6000:22000;
   if(family==EARTH_SWITCH)return voltage<145000?4000:voltage<550000?16000:32000;
   if(family==ARRESTER)return 12000*Math.max(.35,voltage/145000);

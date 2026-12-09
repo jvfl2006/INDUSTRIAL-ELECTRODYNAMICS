@@ -84,6 +84,17 @@ public final class NativeCableRenderFixture {
                 require(level.isEmptyBlock(ehvPos)&&level.setBlock(ehvPos,LabRegistry.EHV_INDUSTRIAL_SUPERVISOR.get().defaultBlockState(),3),"industrial EHV model scene");
                 var dividerPos=a.offset(3,0,7);
                 require(level.isEmptyBlock(dividerPos)&&level.setBlock(dividerPos,LabRegistry.GRID.get(GridKind.UHV_DIVIDER).get().defaultBlockState(),3),"voltage divider model scene");
+                var disconnectPos=a.offset(-5,0,-13);
+                var disconnect=LabRegistry.GRID.get(GridKind.DISCONNECT_UHV).get();
+                var disconnectState=disconnect.defaultBlockState().setValue(LargeEquipmentAssembly.LARGE,true)
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.NORTH);
+                var disconnectLayout=LargeEquipmentLayout.of(GridKind.DISCONNECT_UHV);
+                for(int i=0;i<disconnectLayout.cells();i++){
+                    var cell=disconnectLayout.cell(disconnectPos,net.minecraft.core.Direction.NORTH,i);
+                    require(NativeLoadedWorld.loaded(level,cell)&&level.isEmptyBlock(cell),"graphical disconnector footprint "+cell);
+                }
+                require(level.setBlock(disconnectPos,disconnectState,3),"UHV disconnector model scene");
+                disconnect.setPlacedBy(level,disconnectPos,disconnectState,null,new ItemStack(disconnect));
                 require(CabinetAssembly.complete(level,cabinet,state),"industrial scene disturbed existing cabinet");
                 phase=1;return;
             }

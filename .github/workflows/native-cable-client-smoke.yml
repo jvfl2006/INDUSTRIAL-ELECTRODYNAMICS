@@ -111,8 +111,10 @@ jobs:
           grep -F 'IED_INDUSTRIAL_FAMILIES_CLIENT_PASS:' cable-client.log
           grep -F 'IED_UHV_DIVIDER_CLIENT_PASS:' cable-client.log
           grep -F 'IED_PHASE_SOURCE_CLIENT_PASS:' cable-client.log
+          grep -F 'IED_UHV_DISCONNECTOR_CLIENT_PASS:' cable-client.log
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-divider.png"
           test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-phase-source.png"
+          test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-uhv-disconnector.png"
           for family in 0 1; do
             test -s "$RUNNER_TEMP/ied-client/run/screenshots/ied-industrial-supervisor-$family.png"
           done

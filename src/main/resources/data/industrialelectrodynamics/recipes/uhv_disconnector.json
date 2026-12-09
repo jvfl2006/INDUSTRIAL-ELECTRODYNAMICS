@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "CDC",
+    "B B"
+  ],
+  "key": {
+    "P": {
+      "item": "industrialelectrodynamics:ehv_post_insulator"
+    },
+    "C": {
+      "item": "minecraft:copper_block"
+    },
+    "D": {
+      "item": "industrialelectrodynamics:ehv_disconnector"
+    },
+    "B": {
+      "item": "industrialelectrodynamics:module_base"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:uhv_disconnector"
+  }
+}
