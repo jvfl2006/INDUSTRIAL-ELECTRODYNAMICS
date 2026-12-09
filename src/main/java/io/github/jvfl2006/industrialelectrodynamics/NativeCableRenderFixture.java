@@ -77,6 +77,9 @@ public final class NativeCableRenderFixture {
                 require(level.setBlock(phasePos,LabRegistry.PHASE.get(PhaseKind.SOURCE).get().defaultBlockState(),3),"graphical phase device");
                 var observer=LabRegistry.PARTS.get("three_phase_observation_panel").get();
                 require(level.setBlock(observerPos,observer.defaultBlockState().setValue(IndustrialPartBlock.FACING,net.minecraft.core.Direction.NORTH),3),"graphical phase observer");
+                var station=a.offset(5,0,5);
+                var hvdc=LabRegistry.HVDC.get(HvdcRating.HV69).get();
+                require(level.isEmptyBlock(station)&&level.setBlock(station,hvdc.defaultBlockState(),3),"graphical HVDC console");
                 // Additional new consoles in reach of the fixed fixture camera.
                 // They deliberately remain unformed to exercise diagnostic UI.
                 var hvPos=a.offset(1,0,7);var ehvPos=a.offset(2,0,7);
