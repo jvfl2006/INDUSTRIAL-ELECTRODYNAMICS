@@ -85,6 +85,8 @@ def check_expansion_resources(read, packaged=False):
                 key = f"facing={face}" + (f",mode={mode}" if mode is not None else "")
                 variant = variants[key]
                 model_id = id_ + (f"_{mode}" if mode else "")
+                if id_ == "uhv_winding_extension":
+                    model_id += "_mount"
                 assert variant["model"] == f"{ns}:block/{model_id}", (id_, key, variant)
                 assert (variant.get("x", 0), variant.get("y", 0)) == (x, y), (id_, key, variant)
                 if model_id in checked_models:
@@ -92,12 +94,21 @@ def check_expansion_resources(read, packaged=False):
                 checked_models.add(model_id)
                 model = json.loads(read(f"models/block/{model_id}.json"))
                 check_model(model, model_id)
+                if id_ == "uhv_winding_extension":
+                    # The dynamic coil draws all external winding surfaces. The
+                    # baked mount must remain buried inside its ceramic volume.
+                    assert all(all(5 <= x < y <= 11 for x, y in zip(box["from"], box["to"]))
+                               for box in model["elements"]), model_id
                 if packaged:
                     for texture in model.get("textures", {}).values():
                         if texture.startswith(ns + ":"):
                             read("textures/" + texture.split(":", 1)[1] + ".png")
         item = json.loads(read(f"models/item/{id_}.json"))
         assert item.get("parent") == f"{ns}:block/{id_}", (id_, item)
+        if id_ == "uhv_winding_extension":
+            preview = json.loads(read(f"models/block/{id_}.json"))
+            check_model(preview, id_)
+            assert len(preview["elements"]) > 1, "winding item needs a visible preview"
     for locale in ("en_us", "pt_br"):
         strings = json.loads(read(f"lang/{locale}.json"))
         for id_ in uhv_ids:
