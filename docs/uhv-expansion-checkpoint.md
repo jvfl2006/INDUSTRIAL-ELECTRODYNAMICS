@@ -870,21 +870,26 @@ validated new electrical envelope. All six lots remain partial.
   changed in this continuation. The full class-range, cross-path coupling,
   remaining infrastructure families and manual release gates remain open.
 
+## Owner acceptance — Lot A (2026-12-09)
+
+The project owner confirmed completion of Lot A and explicitly removed it
+from the remaining work. This closes the manual acceptance gate by owner
+confirmation, not by a newly reproduced historical incident. Preserve the
+existing solver regressions in subsequent builds.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
-| A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
+| A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | **Closed — owner acceptance confirmed 2026-12-09.** No remaining Lot A release gate; no arbitrary-world TPS guarantee. |
 | B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Overlapping mutually coupled paths, independent-group final CI and UI review, differentiated per-family loss models and full class-range acceptance |
 | C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors; all advanced inverter families on ordinary game circuits | Higher-voltage Create cascade and full operating-range matrix across converter families |
 | D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
-| F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
+| F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining B–E requirements and final manual release acceptance |
 
 ### Next verification cases
 
-- A: reproduce the historical heating incident with its original fixture
-  and version. The original world and incident logs were unavailable.
 - B: verify a model with distinct winding flux paths against its measured
   energy balance and validate each transformer family under its intended
   game loading and voltage ranges.
