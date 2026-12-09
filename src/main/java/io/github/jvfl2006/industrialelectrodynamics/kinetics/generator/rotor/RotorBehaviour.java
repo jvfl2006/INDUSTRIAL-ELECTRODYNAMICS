@@ -145,7 +145,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         super.read(compound, clientPacket);
         if(compound.contains("AngularVelocity")) {
             angularVelocity = compound.getFloat("AngularVelocity");
-            if(Float.isNaN(angularVelocity))
+            if(!Float.isFinite(angularVelocity))
                 angularVelocity = 0;
         }
     }

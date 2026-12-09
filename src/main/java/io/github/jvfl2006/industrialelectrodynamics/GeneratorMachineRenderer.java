@@ -20,7 +20,7 @@ final class GeneratorMachineRenderer {
     static void registerModels(ModelEvent.RegisterAdditional e){
         for(String name:new String[]{"shaft_bit","generator/clutch_shaft","generator/commutator_shaft","generator/commutator_brush","generator/vertical_commutator_brush","generator/ac_ring_rotor"})e.register(model(name));
     }
-    static float angle(RotorBehaviour r,float partial){return (r.getAngle()+r.getAngularVelocity()*.3f*partial)%360;}
+    static float angle(RotorBehaviour r,float partial){float a=(r.getAngle()+r.getAngularVelocity()*.3f*Math.max(0,Math.min(1,partial)))%360;return Float.isFinite(a)?a:0;}
     static void rotate(PoseStack p,Direction.Axis axis,float degrees){
         p.translate(.5,.5,.5);p.mulPose(switch(axis){case X->Axis.XP.rotationDegrees(degrees);case Y->Axis.YP.rotationDegrees(degrees);case Z->Axis.ZP.rotationDegrees(degrees);});p.translate(-.5,-.5,-.5);
     }
@@ -38,7 +38,7 @@ final class GeneratorMachineRenderer {
         @Override public void render(GeneratorClutchBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
             var rotor=be.getBehaviour(RotorBehaviour.TYPE);if(rotor==null)return;
             var s=be.getBlockState();var face=s.getValue(BlockStateProperties.FACING);
-            p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face);part(p,b,s,"shaft_bit",light,overlay);p.popPose();
+            p.pushPose();rotate(p,face.getAxis(),be.sourceVisualAngle(partial));orientSouth(p,face);part(p,b,s,"shaft_bit",light,overlay);p.popPose();
             p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face.getOpposite());part(p,b,s,"generator/clutch_shaft",light,overlay);p.popPose();
         }
     }

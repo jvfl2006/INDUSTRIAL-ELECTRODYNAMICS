@@ -31,7 +31,12 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private boolean motor;
     private int currentRedstonePower,previousSignal;
     private float load,appliedTorque;
-    private double sourceRpm,governedTorque,governedTarget;
+    private double sourceRpm,governedTorque,governedTarget,lastVisualRpm=Double.NaN;
+    private float sourceAngle;
+    public float sourceVisualAngle(float partial){
+        if(motor)return rotorBehaviour.getAngle()+rotorBehaviour.getAngularVelocity()*.3f*partial;
+        return (float)((sourceAngle+sourceRpm*.3*Math.max(0,Math.min(1,partial)))%360);
+    }
     private NativeMechanicalTransmission.Link link;
     public GeneratorClutchBlockEntity(BlockEntityType<?> t,BlockPos p,BlockState s){super(t,p,s);}
     @Override public void addBehaviours(List<IedEntityBehaviour> b){
@@ -72,7 +77,10 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     public int getRedstoneOutput(){return Math.min(15,(int)Math.ceil(load*15));}
     @Override public void tick(){
         super.tick();
-        if(level==null||level.isClientSide)return;
+        if(level==null)return;
+        if(level.isClientSide){
+            sourceAngle=(float)((sourceAngle+sourceRpm*.3)%360);return;
+        }
         currentRedstonePower=level.getBestNeighborSignal(worldPosition);
         if(motor&&rotorBehaviour.assemblyReady()){
             var path=resolve();double rpm=rotorBehaviour.getAngularVelocity(),limit=nominalTorque();
@@ -82,6 +90,11 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             load=limit>0?(float)Math.min(1,appliedTorque/limit):0;
             if(path!=null)path.delivered(appliedTorque,rpm);
         }
+        if(!rotorBehaviour.assemblyReady())sourceRpm=0;
+        if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)sourceRpm=0;
+        // Independent source-side shaft speed. Send only changes at a bounded
+        // cadence, including stop transitions; the rotor retains its own angle.
+        if(Math.floorMod(level.getGameTime()+worldPosition.asLong(),5)==0&&(!Double.isFinite(lastVisualRpm)||Math.abs(sourceRpm-lastVisualRpm)>.25||(sourceRpm==0)!=(lastVisualRpm==0))){lastVisualRpm=sourceRpm;sendData();}
         int signal=getRedstoneOutput();if(signal!=previousSignal){previousSignal=signal;level.updateNeighbourForOutputSignal(worldPosition,getBlockState().getBlock());}
     }
     public String report(){
@@ -91,6 +104,6 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             motor?0:Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rpm))*Math.PI/30));
     }
     @Override public void remove(){rotorBehaviour.remove();super.remove();}
-    @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");}
-    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putBoolean("IEDMotorMode",motor);t.putByte("Power",(byte)currentRedstonePower);}
+    @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");if(client){double rpm=t.getDouble("IEDSourceVisualRPM");sourceRpm=Double.isFinite(rpm)&&Math.abs(rpm)<=30000?rpm:0;}}
+    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putBoolean("IEDMotorMode",motor);t.putByte("Power",(byte)currentRedstonePower);if(client)t.putDouble("IEDSourceVisualRPM",sourceRpm);}
 }
