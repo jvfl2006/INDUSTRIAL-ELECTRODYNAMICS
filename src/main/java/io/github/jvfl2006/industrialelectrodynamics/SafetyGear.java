@@ -27,7 +27,9 @@ final class SafetyGear{
  static boolean wet(LivingEntity e){return e.isInWaterOrRain();}
  static final class Armor extends ArmorItem{
    Armor(Type type){super(ArmorMaterials.LEATHER,type,new Item.Properties().durability(240));}
-   @Override public String getArmorTexture(ItemStack stack,Entity entity,EquipmentSlot slot,@Nullable String type){return "industrialelectrodynamics:textures/models/armor/ied_arc_layer_"+(slot==EquipmentSlot.LEGS?2:1)+".png";}
+   @Override public String getArmorTexture(ItemStack stack,Entity entity,EquipmentSlot slot,@Nullable String type){var id=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+     String style=id!=null&&id.getPath().startsWith("faraday_")?"faraday":id!=null&&id.getPath().equals("insulating_boots")?"insulating":"arc";
+     return "industrialelectrodynamics:textures/models/armor/ied_"+style+"_layer_"+(slot==EquipmentSlot.LEGS?2:1)+".png";}
  }
  static void wear(LivingEntity e,double energy){
   if(!Double.isFinite(energy)||energy<1e4)return;int amount=(int)Math.min(12,1+Math.log10(energy));

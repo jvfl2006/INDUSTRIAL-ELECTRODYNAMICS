@@ -84,6 +84,42 @@ tasks.register('generateAtelier') {
             }
             def af=new File(output,"assets/${ns}/textures/models/armor/ied_arc_layer_${layer}.png");af.parentFile.mkdirs();ImageIO.write(im,'png',af)
         }
+        // Separate worn suit materials. The Faraday mesh is deliberately
+        // decorative; it does not alter the simulation's protection rules.
+        ['faraday','insulating'].each{style->[1,2].each{layer->
+            def im=new BufferedImage(64,32,BufferedImage.TYPE_INT_ARGB)
+            for(int yy=0;yy<32;yy++)for(int xx=0;xx<64;xx++){
+                int d=(xx*13+yy*7)%9-4
+                def cc=style=='faraday'?((xx+yy)%3==0?[56,65,68]:[143,151,153]):[29,35,38]
+                if(style=='faraday'&&(yy==13||yy==14||yy==27))cc=[192,156,73]
+                if(style=='insulating'&&(yy==13||yy==14||yy==27))cc=[206,157,49]
+                im.setRGB(xx,yy,rgb(cc,d))
+            }
+            def file=new File(output,"assets/${ns}/textures/models/armor/ied_${style}_layer_${layer}.png")
+            file.parentFile.mkdirs();ImageIO.write(im,'png',file)
+        }}
+        ['helmet','jacket','leggings','boots'].each{part->
+            def im=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB)
+            def g=im.createGraphics()
+            def shape=switch(part){
+                case 'helmet'->[[6,12,20,26,27,27,22,22,10,10,5,5],[8,4,4,8,13,25,25,17,17,25,25,13]]
+                case 'jacket'->[[10,13,19,22,29,31,25,23,23,9,9,7,1,3],[4,7,7,4,7,16,19,15,29,29,15,19,16,7]]
+                case 'leggings'->[[6,26,26,23,18,18,14,14,9,6],[4,4,27,29,29,13,13,29,29,27]]
+                default->[[6,13,13,15,15,3,3,6],[5,5,20,22,28,28,22,20]]
+            }
+            g.color=new Color(42,49,52);g.fillPolygon(shape[0] as int[],shape[1] as int[],shape[0].size())
+            if(part=='boots')g.fillPolygon(shape[0].collect{it+14} as int[],shape[1] as int[],shape[0].size())
+            g.dispose()
+            for(int yy=0;yy<32;yy++)for(int xx=0;xx<32;xx++){
+                if((im.getRGB(xx,yy)>>>24)==0)continue
+                boolean edge=xx==0||xx==31||yy==0||yy==31||(im.getRGB(Math.max(0,xx-1),yy)>>>24)==0||(im.getRGB(xx,Math.max(0,yy-1))>>>24)==0
+                def color=edge?[47,55,57]:(xx+yy)%3==0?[78,88,92]:[151,160,162]
+                if(!edge&&(yy==11||yy==26))color=[194,159,69]
+                im.setRGB(xx,yy,rgb(color,0))
+            }
+            def file=new File(output,"assets/${ns}/textures/item/faraday_${part}.png")
+            file.parentFile.mkdirs();ImageIO.write(im,'png',file)
+        }
         def add={List m,List a,List b,String mat->m.add([a,b,mat])}
         // The winding encloses an actual continuous core.
         add(models.module_winding,[4,0,4],[12,16,12],'laminated')
