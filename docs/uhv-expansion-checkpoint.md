@@ -967,13 +967,30 @@ implement missing behavior. Keep existing B regressions during C development.
   The full high-range Create scene, remaining converter-family range
   coverage and actual HVDC station lifecycle remain separate gates.
 
+## Continuation — Lot C family coverage and station lifecycle (2026-12-09)
+
+- The complete native workflow [48359766803](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48359766803) passed on `31ef64d`, including high-range synthetic game conversion and restart.
+- The complete native workflow [48360507519](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48360507519) passed on `ffcf61a`, including paired virtual HVDC transfer across all four game classes, converter energy ledgers and retained STOP after restore.
+  Native-validated [candidate artifact 16311638910](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48360507519/artifacts/16311638910).
+- `2731a8b` adds loaded AC-input family graph coverage for rectifiers (including twelve-pulse) and frequency converters, per-load energy and retained STOP. The first run 48361402835 failed when the 34.5 kV virtual frequency test lost its AC input during precharge; the source-trip hypothesis is not yet proven.
+- `179b9cf` gives the synthetic test supply a separate current budget and explicitly checks that the supply is live before accepting the measurement. No production ratings or protection thresholds were changed.
+- `3dbf0a9`, `53828c8`, `bb238dc` add and require a real Forge fixture for two physically placed, unpowered HVDC stations, DC terminal connections, independent direction commands, STOP, structure-loss latch and complete removal. This is a lifecycle test, not powered placed-station acceptance.
+- Combined native validation [48361874271](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48361874271) on `179b9cf` is pending. Do not promote a candidate until the actual run succeeds.
+
+Manual Lot C owner checklist (Minecraft only, disposable world):
+
+- Exercise the user's high-range Create generator with the volumetric transformer cascade, load and recorder. Compare shaft work, generated and delivered game energy, losses, measured frequency and stable transformer readings.
+- Check the rectifier, inverter and frequency converter panels at their intended game classes, including stop, fault indication, explicit reset and save/reopen.
+- Assemble a pair of HVDC stations, validate their formation and transfer using a supported game source and load, inspect the energy and passive-interface panels, then verify stop, structure loss and reload.
+- Report any abnormal heating, protection trips, unstable readings, graphical or topology regressions. Preserve the Lot B manual checklist.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | **Closed — owner acceptance confirmed 2026-12-09.** No remaining Lot A release gate; no arbitrary-world TPS guarantee. |
 | B | Volumetric windings and active magnetic layers, 2,048-cell budget (1,021-cell placed fixture passed), bounded coupled game modes and cross-path load transfer, differentiated winding protection, three-family native restart, installed 46 kV game fixture and full native CI passed | **Partially closed by owner; proceed to C.** Manual gameplay checklist retained below; full class-range/geometry/loss matrix and more detailed loss models deferred, not certified complete. |
-| C | Actual Create volumetric transformer cascade at ordinary game voltage; native converter protection and HVDC interlock fixes; high-range synthetic collector and inverter graph tests added | High-range physical Create cascade, rectifier/frequency family operating-range acceptance, paired HVDC graph and placed-station acceptance, final combined validation and manual review |
+| C | Actual Create volumetric transformer cascade at ordinary game voltage; native converter protection and HVDC interlock fixes; high-range synthetic collector, inverter and four-class HVDC pair graph tests passed; AC-input family and placed station lifecycle tests added | High-range physical Create cascade, combined CI on new tests, powered placed-station acceptance, full operating-range matrix and manual review |
 | D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining B–E requirements and final manual release acceptance |
