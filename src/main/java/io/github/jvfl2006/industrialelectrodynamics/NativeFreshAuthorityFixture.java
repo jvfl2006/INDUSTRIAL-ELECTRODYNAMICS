@@ -51,6 +51,7 @@ public final class NativeFreshAuthorityFixture {
     private static final java.util.Set<net.minecraft.world.level.ChunkPos> createFixtureChunks=new java.util.HashSet<>();
     private static NativeIndustrialGameChainFixture industrialChain;
     private static NativeIndependentCoreFixture independentCore;
+    private static NativeCoupledCoreFixture coupledCore;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
     private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance,colossalUnreinforcedResistance;
@@ -651,7 +652,11 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==210){
                 if(!independentCore.step(level,owner))return;
-                independentCore=null;phase=170;return;
+                independentCore=null;coupledCore=new NativeCoupledCoreFixture(level,modularPos.offset(0,0,5),grid,owner.totalTicks());phase=211;return;
+            }
+            if(phase==211){
+                if(!coupledCore.step(level,owner))return;
+                coupledCore=null;phase=170;return;
             }
             if(phase==170||phase==174){
                 boolean heavy=phase==174;var pos=modularPos.offset(0,0,5);
