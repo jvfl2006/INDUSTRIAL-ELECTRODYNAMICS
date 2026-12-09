@@ -27,9 +27,15 @@ tasks.register('generateAdvancedConverters'){
                 int x=i%k.w,z=i.intdiv(k.w)%k.d,y=i.intdiv(k.w*k.d)
                 def cubes=[];def add={List a,List b,String m->cubes<<[a,b,m]}
                 // Steel base skid, independently removable bolted panels, recessed front.
-                add([0,0,0],[16,1.5,16],'iron');add([0,14.9,0],[16,16,16],'steel')
+                add([0,0,0],[16,1.5,16],'iron')
+                // Roof relief must sit above its substrate, not inside a solid cap.
+                add([0,14.9,0],[16,y==k.h-1?15:16,16],'steel')
                 add([1,1.5,3],[15,14.9,14.8],shell)
-                for(int xx in [0,15])add([xx,1.5,0],[xx+1,14.9,16],'steel')
+                for(int xx in [0,15]){
+                    // Side frame is recessed under the external coolant manifold.
+                    if(mv&&z>0&&x==k.w-1&&xx==15)add([xx,1.5,0],[xx+.5,14.9,16],'steel')
+                    else add([xx,1.5,0],[xx+1,14.9,16],'steel')
+                }
                 if(z==0){
                     add([1,2,2],[15,14.2,3],'panel')
                     if(i==0){
@@ -39,8 +45,10 @@ tasks.register('generateAdvancedConverters'){
                                 double xx=count==6?1.5+2.6*j:count==4?2+4*j:count==3?3+5*j:5+6*j
                                 double half=count==6?1.15:1.5
                                 add([xx-half,yy-2,1.1],[xx+half,yy+2,2],'ceramic')
-                                add([xx-.9,yy-1.2,0],[xx+.9,yy+1.2,1.1],['red','amber','blue','silver'][count==6?j%3:j])
+                                def colors=(input&&mode=='INVERT'||!input&&mode=='RECTIFY')?['red','black']:count==2?['red','silver']:['red','amber','blue','silver']
+                                add([xx-.9,yy-1.2,.35],[xx+.9,yy+1.2,1.1],colors[count==6?j%3:j])
                                 add([xx-.4,yy-.45,0],[xx+.4,yy+.45,.35],'brass')
+                                // Recess the colored surround behind the visible contact face.
                             }
                         }
                         add([2,6.3,.6],[14,8.5,2],'steel');add([3,6.7,.2],[11,8.1,.6],'display')
@@ -85,7 +93,7 @@ tasks.register('generateAdvancedConverters'){
                 }
                 if(mv&&z>0&&x==k.w-1){
                     // Side coolant/vent manifold, no pretend accessible extra electrical terminal.
-                    add([15,3,3],[16,13.5,13],'steel')
+                    add([15,3,3],[15.5,13.5,13],'steel')
                     for(int q=0;q<5;q++)add([15.5,4+q*1.8,3.5],[16,4.6+q*1.8,12.5],'vent')
                 }
                 String file='advanced/'+id+'/'+i
@@ -95,7 +103,10 @@ tasks.register('generateAdvancedConverters'){
                     else parts["cell=${i},facing=${f}"]=[model:ns+':block/'+file,y:r*90]
                 }
                 double factor=1d/Math.max(k.w,Math.max(k.h,k.d))
-                if(z==0||z==k.d-1) cubes.each{b->if((0..2).count{j->b[1][j]-b[0][j]<.5}==0){
+                // Preserve a continuous silhouette in inventory even for three-deep
+                // cabinets. Internal cells use only their enclosure/roof geometry.
+                def preview=(z==0||z==k.d-1)?cubes:cubes.findAll{it[2] in ['iron','steel',shell,'black','vent']}
+                preview.each{b->if((0..2).count{j->b[1][j]-b[0][j]<.5}==0){
                     inventory<<[(0..2).collect{j->(b[0][j]+16*[x,y,z][j])*factor},(0..2).collect{j->(b[1][j]+16*[x,y,z][j])*factor},b[2]]
                 }}
             }
