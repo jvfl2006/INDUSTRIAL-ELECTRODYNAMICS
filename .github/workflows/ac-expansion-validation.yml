@@ -35,7 +35,7 @@ jobs:
           python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_ac_expansion_assets.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_large_section_variants.py build/libs/*-native-candidate-all.jar
-          python3 scripts/verify_lot_e_presentation.py build/libs/*-native-candidate-all.jar
+          python3 scripts/verify_lot_e_presentation.py build/libs/*-native-candidate-all.jar --strict
       - name: Prepare disposable native-only world
         run: |
           mkdir -p run

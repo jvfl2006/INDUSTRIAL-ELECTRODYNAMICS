@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 /** Registered phase, converter and protection views. Native graph alone owns their live models. */
 final class NativeCabinetEntity extends IedDeviceBlockEntity{
-    private UUID token;private CompoundTag seed;private final MotionTrack visual=new MotionTrack();private float fanAngle,previousFanAngle,fanStep;
+    private UUID token;private CompoundTag seed;private final MotionTrack visual=new MotionTrack();private final FanMotionTrack fan=new FanMotionTrack();
     NativeCabinetEntity(BlockEntityType<?> type,BlockPos p,BlockState s){super(type,p,s);}
     @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}
     @Override String nativeDeviceType(){
@@ -32,12 +32,9 @@ final class NativeCabinetEntity extends IedDeviceBlockEntity{
         super.tick();if(level==null||!level.isClientSide)return;
         var state=getBlockState();
         if(state.hasProperty(EquipmentMotionProperties.MOTION))visual.tick(state.getValue(EquipmentMotionProperties.MOTION));
-        if(state.hasProperty(EquipmentMotionProperties.FAN)){
-            previousFanAngle=fanAngle;fanStep=state.getValue(EquipmentMotionProperties.FAN)*12f;
-            fanAngle=(fanAngle+fanStep)%360f;
-        }
+        if(state.hasProperty(EquipmentMotionProperties.FAN))fan.tick(state.getValue(EquipmentMotionProperties.FAN));
     }
-    float visualFanAngle(float partial){return previousFanAngle+fanStep*Math.max(0,Math.min(1,partial));}
+    float visualFanAngle(float partial){return fan.angle(partial);}
     @Override float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(EquipmentMotionProperties.MOTION));}
     @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
         super.nativeVisualTick(server,state);var s=getBlockState();var n=state.getCompound(key());var b=s.getBlock();var next=s;

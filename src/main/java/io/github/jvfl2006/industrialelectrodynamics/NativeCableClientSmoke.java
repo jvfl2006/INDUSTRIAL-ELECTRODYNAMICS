@@ -341,6 +341,18 @@ public final class NativeCableClientSmoke {
                     checked++;
                 }
                 LogUtils.getLogger().info("IED_CATALOG_MODEL_CLIENT_AUDIT: "+checked+" items; missing="+missing);
+                int checkedStates=0;var missingStates=new java.util.TreeMap<String,Integer>();
+                for(var block:net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValues()){
+                    var id=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+                    if(id==null||!id.getNamespace().equals(IndustrialElectrodynamics.MOD_ID))continue;
+                    for(var state:block.getStateDefinition().getPossibleStates()){
+                        if(state.getRenderShape()!=net.minecraft.world.level.block.RenderShape.MODEL)continue;
+                        checkedStates++;
+                        if(mc.getBlockRenderer().getBlockModel(state)==mc.getModelManager().getMissingModel())
+                            missingStates.merge(id.toString(),1,Integer::sum);
+                    }
+                }
+                LogUtils.getLogger().info("IED_BLOCKSTATE_MODEL_CLIENT_AUDIT: "+checkedStates+" MODEL states; missing="+missingStates);
                 settle=0;phase=33;return;
             }
             if(phase==33){
