@@ -888,6 +888,11 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==197){
                 if(!createAcChain.step(level,owner))return;
+                createAcChain=new NativeCreateAcChainFixture(level,createBase,grid,owner.totalTicks(),true);
+                phase=213;return;
+            }
+            if(phase==213){
+                if(!createAcChain.step(level,owner))return;
                 createAcChain=null;
                 createThreePhase=new NativeCreateThreePhaseFixture(level,createBase,grid,owner.totalTicks(),true);
                 phase=202;return;
