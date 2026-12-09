@@ -111,6 +111,95 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+
+    /** Five physical winding sections per side, bound endpoint contacts and an
+     * independent load. This is a game regression, not an equipment rating. */
+    private static void seedBoundStandard(EmbeddedPermanentGrid g){
+        var n=new CompoundTag();n.putString("assemblyClass","STANDARD");n.putBoolean("formed",true);
+        n.putBoolean("bound",true);n.putInt("p",10);n.putInt("s",2000);n.putInt("segments",20);
+        var ds=new ArrayList<EmbeddedPermanentGrid.Device>();var coils=new ListTag();
+        var src=source(1,0);var cfg=src.state();var supply=cfg.getCompound("IEDSource");
+        supply.putDouble("DC",0);supply.putDouble("RMS",24);supply.putDouble("Hz",60);supply.putBoolean("Enabled",false);
+        ds.add(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),cfg));
+        for(int j=0;j<2;j++){
+            var c=new CompoundTag();c.putInt("sign",j==0?1:-1);c.putBoolean("secondary",j==1);c.putInt("sections",5);
+            var members=new ListTag();
+            for(int k=0;k<5;k++){
+                var pos=new BlockPos(4+j*4,64+k,5).asLong();var member=new CompoundTag();
+                long token=10+j*5+k;member.putUUID("id",id(token));member.putLong("pos",pos);members.add(member);
+                ds.add(new EmbeddedPermanentGrid.Device(id(token),pos,j==0?"coil:primary":"coil:secondary",new CompoundTag()));
+                if(k==0)c.putLong("pos",pos);
+            }
+            c.put("members",members);coils.add(c);
+        }
+        n.put("coils",coils);
+        ds.add(new EmbeddedPermanentGrid.Device(id(2),new BlockPos(3,64,5).asLong(),"supervisor",state("IEDSupervisor",n)));
+        ds.add(source(3,30));ds.add(resistor(4,40));
+        g.importAll(ds,List.of(cable(101,1,0,10,0,.01),cable(102,1,1,14,1,.01),
+            cable(103,3,0,4,0,.25),cable(104,3,1,4,1,.25)));
+    }
+    @Test void boundInsulationTripSplitsGraphWithoutQuarantiningAuthority() throws ReflectiveOperationException {
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+            var g=owner.grid();
+            assertTrue(owner.advance(1,128,true),owner.failure());
+            int before=g.status().islands();
+            double independent=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            // Force only the protection latch to isolate the topology regression
+            // from any nonlinear convergence or voltage calibration dependency.
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var island=((Map<?,?>)index.get(g)).get(id(2));var models=island.getClass().getDeclaredField("models");models.setAccessible(true);
+            var supervisor=((Map<?,?>)models.get(island)).get(id(2));
+            var trip=EmbeddedSupervisorDevice.class.getDeclaredField("insulationTripPending");trip.setAccessible(true);trip.setBoolean(supervisor,true);
+            assertTrue(owner.advance(2,128,true),owner.failure());
+            assertTrue(owner.healthy(),owner.failure());assertTrue(g.livePanel(id(2)).getBoolean("insulationTripped"));
+            assertTrue(g.status().islands()>before,"bound insulation trip did not split the graph");
+            assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>independent);
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                assertTrue(restored.grid().livePanel(id(2)).getBoolean("insulationTripped"));
+                assertTrue(restored.advance(3,128,true),restored.failure());
+                assertTrue(restored.grid().voltage(term(4,0),term(4,1)).isPresent());
+            }
+        }
+    }
+    @Test void reported690VTenToTwoThousandTurnsCannotQuarantineIndependentCircuit(){
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+            assertTrue(owner.advance(1,128,true),owner.failure());
+            var g=owner.grid();double independent=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            owner.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,0,690,60,0,.01,10000));
+            for(int t=2;t<=21;t++)assertTrue(owner.advance(t,128,true),owner.failure());
+            assertTrue(owner.healthy(),owner.failure());
+            assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>independent);
+            assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertTrue(restored.healthy(),restored.failure());
+                assertTrue(restored.advance(22,128,true),restored.failure());
+                assertTrue(restored.grid().voltage(term(4,0),term(4,1)).isPresent());
+            }
+        }
+    }
+    @Test void numericalRecoveryDisablesProgrammableSourceAndPreservesSettingsAndTopology(){
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+            owner.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,0,690,60,0,.01,10000));
+            var before=owner.checkpoint();owner.fail("native solve: native island did not converge: reported game failure");
+            try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+                assertFalse(restored.healthy());assertEquals(2,restored.recoverNonConvergence());
+                assertTrue(restored.healthy(),restored.failure());
+                var supply=restored.grid().deviceState(id(1)).getCompound("IEDSource");
+                assertFalse(supply.getBoolean("Enabled"));assertEquals(690,supply.getDouble("RMS"));assertEquals(10000,supply.getDouble("TripAmps"));
+                assertEquals(before.getList("Cables",10),restored.checkpoint().getList("Cables",10));
+                assertEquals(before.getList("Devices",10).size(),restored.grid().status().devices());
+                assertEquals(id(500),restored.generation());
+                assertTrue(restored.advance(1,128,true),restored.failure());
+                restored.configureSource(id(3),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,240,0,0,0,.25,1000));
+                assertTrue(restored.advance(2,128,true),restored.failure());
+                assertTrue(restored.grid().voltage(term(4,0),term(4,1)).isPresent());
+            }
+        }
+    }
     @Test void adjacentBusbarsUseFiniteContactAndRetainTopologyWhenDetached(){
         var n=new CompoundTag();for(String key:List.of("heat","stress","fuseHeat","loss","insulationWear"))n.putDouble(key,0);n.putDouble("limit",1800);
         var a=state("IEDGrid",n);var b=state("IEDGrid",n.copy());long pa=new BlockPos(0,64,0).asLong(),pb=new BlockPos(1,64,0).asLong();

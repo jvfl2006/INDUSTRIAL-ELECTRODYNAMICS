@@ -179,6 +179,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<Terminal> effectMonitors=new LinkedHashSet<>();
     private boolean closed,faulted;
     private int convergedIslandsLastTick,validIslandsLastTick;
+    private boolean activeIslandsValidatedLastTick;
     // Session-local counters for diagnostics; never persisted or used to
     // change the numerical model, limits, or simulation clock.
     record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched){}
@@ -202,7 +203,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     boolean suspended(UUID device){check();var i=byDevice.get(device);return i!=null&&i.specs.keySet().stream().anyMatch(suspendedDevices::contains);}
     int suspendedIslandCount(){check();return (int)islands.stream().filter(i->i.specs.keySet().stream().anyMatch(suspendedDevices::contains)).count();}
-    boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&validIslandsLastTick+suspendedIslandCount()==islands.size();}
+    /** Validation concerns the islands actually evaluated this tick. Protection may
+     * split the topology afterwards; new islands remain unsampled until next tick. */
+    boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&activeIslandsValidatedLastTick;}
     void suspendIsland(UUID device){
         editable();var i=byDevice.get(device);if(i==null)throw new IllegalArgumentException("unknown device");
         suspendedDevices.addAll(i.specs.keySet());
@@ -583,7 +586,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
-        lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;
+        lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
@@ -671,6 +674,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
+            // Validate the solve population BEFORE rollback/protection rebuilds it.
+            // Newly separated islands must not be counted as failed microsteps.
+            if(validIslandsLastTick+suspendedIslandCount()!=islands.size())
+                throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
             if(!rollback.isEmpty()){
                 var restored=new LinkedHashMap<>(devices);restored.putAll(rollback);
                 replaceMany(restored,new LinkedHashMap<>(cables),rollback.keySet(),true);
@@ -682,6 +689,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             tripSupervisorInsulation();
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
+            activeIslandsValidatedLastTick=true;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
         }catch(RuntimeException|LinkageError ex){
             lastWorkload=null;faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;

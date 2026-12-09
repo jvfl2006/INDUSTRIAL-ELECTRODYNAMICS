@@ -57,7 +57,7 @@ public final class NativeAuthorityRuntime {
         try{verifyCommitted(level,durable);}
         catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());throw ex;}
         if(!durable.healthy())throw new IllegalStateException(durable.failure());
-        return "IED checkpoint restored; "+disabled+" AC collectors disabled. Next tick validates the network.";
+        return "IED checkpoint restored; "+disabled+" programmable sources / AC collectors disabled. Next tick validates the network.";
     }
     static String cancel(ServerLevel level){return durableOwns(level)?status(level):compatibility.cancel(level);}
     public static boolean suppressed(Level level){

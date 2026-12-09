@@ -208,7 +208,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     /** Explicit operator recovery from a numerical failure only. Reopen the last
      * published graph, never the partially advanced model or legacy graph.
-     * AC armatures must be explicitly enabled again after the recovery. */
+     * Programmable sources and AC armatures must be explicitly enabled again.
+     * This emergency recovery intentionally de-energizes both source families. */
     int resumeSuspended(){
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         int count=data.grid().resumeSuspended();checkpointMutation();
@@ -222,8 +223,15 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         var candidate=lastGood.copy();int disabled=0;
         for(var element:candidate.getList("Devices",10)){
             var d=(CompoundTag)element;
-            if(!EmbeddedGeneratorDevices.acOutput(d.getString("Type")))continue;
-            var state=d.getCompound("State");var gen=state.getCompound("IEDGenerator");
+            var type=d.getString("Type");
+            var state=d.getCompound("State");
+            if(type.equals("source")){
+                var source=state.getCompound("IEDSource");
+                if(source.getBoolean("Enabled")){source.putBoolean("Enabled",false);state.put("IEDSource",source);d.put("State",state);disabled++;}
+                continue;
+            }
+            if(!EmbeddedGeneratorDevices.acOutput(type))continue;
+            var gen=state.getCompound("IEDGenerator");
             gen.putBoolean("enabled",false);state.put("IEDGenerator",gen);d.put("State",state);disabled++;
         }
         var next=EmbeddedGridSavedData.load(candidate);

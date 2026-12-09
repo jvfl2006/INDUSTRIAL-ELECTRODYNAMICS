@@ -1009,3 +1009,7 @@ Manual Lot C owner checklist (Minecraft only, disposable world):
 The extreme experimental source/recorder numerical range is not an operational
 rating for every device. Do not label this branch as a complete A–F release until
 the outstanding gates have actually been met.
+
+
+### Critical game report: dimensional quarantine after a standard transformer overload (2026-12-09)
+A player-reported 690 V AC, 10:2000 turns, five sections per winding, 10 kA source trip setting produced cable failure and a durable convergence quarantine. Source review found the successful-island count was compared against the topology after insulation protection could split it, and numerical recovery only disabled AC generator collectors. The patch validates the evaluated island population before rebuilding and disables enabled programmable sources during explicit numerical recovery. Added deterministic bound-winding trip, reported-settings and checkpoint recovery regressions. The synthetic tests do not reproduce the exact installed cable material or physical world; CI and same-world gameplay recovery remain acceptance gates. No structural-quarantine bypass or relaxed solver tolerance.
