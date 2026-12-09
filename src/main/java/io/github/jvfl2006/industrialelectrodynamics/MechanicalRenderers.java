@@ -27,6 +27,7 @@ public final class MechanicalRenderers{
    event.registerBlockEntityRenderer(LabRegistry.PHASE_ENTITY.get(),ctx->new PhaseRenderer());
    event.registerBlockEntityRenderer(LabRegistry.CONVERTER_ENTITY.get(),ctx->new ConverterRenderer());
    event.registerBlockEntityRenderer(LabRegistry.PROTECTION_ENTITY.get(),ctx->new ProtectionRenderer());
+   event.registerBlockEntityRenderer(LabRegistry.HVDC_ENTITY.get(),ctx->new HvdcRenderer());
  }
  private static void face(PoseStack.Pose p,VertexConsumer v,TextureAtlasSprite t,int light,int overlay,float nx,float ny,float nz,float[][] xyz){
    float[] u={t.getU0(),t.getU1(),t.getU1(),t.getU0()},vv={t.getV1(),t.getV1(),t.getV0(),t.getV0()};
@@ -61,7 +62,10 @@ public final class MechanicalRenderers{
    ps.pushPose();ps.translate(0,1.2*f/16,0);cube(ps,b,l,o,"silver",x,y,z,x+w,y+.7,z+.5);ps.popPose();
  }
  private static void lamp(PoseStack p,MultiBufferSource b,int l,int o,boolean on,double x,double y,double z,double w,double h,double d){
-   cube(p,b,on?0xF000F0:l,o,on?"led":"red",x,y,z,x+w,y+h,z+d);
+   lamp(p,b,l,o,on,"green",x,y,z,w,h,d);
+ }
+ private static void lamp(PoseStack p,MultiBufferSource b,int l,int o,boolean on,String material,double x,double y,double z,double w,double h,double d){
+   cube(p,b,on?0xF000F0:l,o,on?material:"black",x,y,z,x+w,y+h,z+d);
  }
  private static final class ResistorRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource buffers,int light,int overlay){
@@ -113,23 +117,46 @@ public final class MechanicalRenderers{
       ps.popPose();
    }
  }
+ private static final class HvdcRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
+   @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
+      if(!(e instanceof NativeHvdcEntity station))return;
+      p.pushPose();orient(p,e.getBlockState());
+      lamp(p,b,light,overlay,station.visualFormed(),"amber",2.1,13.15,.15,.8,.55,.1);
+      lamp(p,b,light,overlay,station.visualEnabled(),"green",4.1,13.15,.15,.8,.55,.1);
+      lamp(p,b,light,overlay,station.visualFault(),"red",6.1,13.15,.15,.8,.55,.1);
+      p.popPose();
+   }
+ }
  private static final class ConverterRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
       var s=e.getBlockState();int speed=s.getValue(EquipmentMotionProperties.FAN);boolean fault=s.getValue(EquipmentMotionProperties.FAULT);var kind=ConverterKind.valueOf(e.nativeDeviceType().substring(10));
       ps.pushPose();orient(ps,s);
-      if(kind.advanced()){lamp(ps,b,light,overlay,!fault&&speed>0,2,6,.1,1.2,1.2,.5);lamp(ps,b,light,overlay,fault,13,6,.1,1.2,1.2,.5);ps.popPose();return;}
+      float angle=e instanceof NativeCabinetEntity cabinet?cabinet.visualFanAngle(partial):0;
+      if(kind.advanced()){
+         lamp(ps,b,light,overlay,!fault&&speed>0,2,7,.1,.8,1,.5);
+         lamp(ps,b,light,overlay,fault,"red",12.2,7,.1,.8,1,.5);
+         if(s.getValue(CabinetAssembly.LARGE)){
+            var layout=CabinetLayout.of(kind);
+            for(int j=0;j<layout.width;j++){
+               ps.pushPose();ps.translate((8+16*j)/16.0,(16*layout.height-.5)/16.0,.5);
+               ps.mulPose(Axis.YP.rotationDegrees(angle));
+               for(int k=0;k<4;k++){ps.mulPose(Axis.YP.rotationDegrees(90));cube(ps,b,light,overlay,"silver",-.75,-.15,.8,.75,.12,3.9);}
+               cube(ps,b,light,overlay,"steel",-1,-.2,-1,1,.18,1);ps.popPose();
+            }
+         }
+         ps.popPose();return;
+      }
       // Top bay fan on the front face. Angle is local to the client, speed is synchronized by block state.
       int width=s.getValue(CabinetAssembly.LARGE)?CabinetLayout.of(kind).width:kind.width;
       int fanY=s.getValue(CabinetAssembly.LARGE)?41:25;
       for(int j=0;j<width;j++){
          ps.pushPose();ps.translate((8+16*j)/16.0,fanY/16.0,1.15/16.0);
-         float angle=speed==0?0:(float)((e.getLevel()==null?0:e.getLevel().getGameTime()%720+partial)*speed*12);
          ps.mulPose(Axis.ZP.rotationDegrees(angle));
          for(int k=0;k<4;k++){ps.mulPose(Axis.ZP.rotationDegrees(90));cube(ps,b,light,overlay,"silver",-.7,.5,0,.7,4,.55);}
          cube(ps,b,light,overlay,"steel",-1,-1,-.1,1,1,.8);ps.popPose();
       }
       lamp(ps,b,light,overlay,!fault&&speed>0,1,7,.1,1.2,1.2,.5);
-      lamp(ps,b,light,overlay,fault,13.7,7,.1,1.2,1.2,.5);
+      lamp(ps,b,light,overlay,fault,"red",13.7,7,.1,1.2,1.2,.5);
       ps.popPose();
    }
    @Override public boolean shouldRenderOffScreen(IedDeviceBlockEntity e){return true;}

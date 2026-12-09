@@ -88,8 +88,17 @@ tasks.register('generateAdvancedConverters'){
                     if(mv){add([2,2,15.5],[14,2.7,16],'blue');add([2,13.9,15.5],[14,14.6,16],'red')}
                 }
                 if(y==k.h-1){
-                    add([2,15,2],[14,15.5,14],'black')
-                    for(int q=0;q<5;q++)add([3+q*2,15.5,3],[3.7+q*2,16,13],'vent')
+                    if(z==0){
+                        // Fan well and raised protective grille. The rotor is rendered
+                        // separately from the authoritative FAN state, never a fake loop.
+                        add([3,15,3],[13,15.25,13],'black')
+                        for(int xx in [2,13])add([xx,15,2],[xx+1,16,14],'steel')
+                        for(int zz in [2,13])add([3,15,zz],[13,16,zz+1],'steel')
+                        for(int q=0;q<5;q++)add([3+q*2,15.8,3],[3.55+q*2,16,13],'vent')
+                    }else{
+                        add([2,15,2],[14,15.5,14],'black')
+                        for(int q=0;q<5;q++)add([3+q*2,15.5,3],[3.7+q*2,16,13],'vent')
+                    }
                 }
                 if(mv&&z>0&&x==k.w-1){
                     // Side coolant/vent manifold, no pretend accessible extra electrical terminal.
