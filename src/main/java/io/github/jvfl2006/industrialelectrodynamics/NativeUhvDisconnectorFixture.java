@@ -87,12 +87,14 @@ final class NativeUhvDisconnectorFixture {
             return false;
         }
         if (phase == 2) {
-            if (!panel.getBoolean("closed")) {
-                require(tick - started < 80, "blades did not close");
+            // Blade travel advances after the solve. The last travel tick
+            // can display closed before the next electrical step sees contact.
+            if (!panel.getBoolean("closed") || volts <= 23.9) {
+                require(tick - started < 80, "blades did not deliver voltage when closed: " + panel + ", load=" + volts);
                 return false;
             }
-            require(panel.getInt("motion") == MotionProfile.STEPS && panel.getDouble("gap") < openGap && volts > 23.9,
-                    "closed under load " + volts);
+            require(panel.getInt("motion") == MotionProfile.STEPS && panel.getDouble("gap") < openGap,
+                    "closed blade geometry " + panel);
             switchView.toggle();
             started = tick;
             phase = 3;
