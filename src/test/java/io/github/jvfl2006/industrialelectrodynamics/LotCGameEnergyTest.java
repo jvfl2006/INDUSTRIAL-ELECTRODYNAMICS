@@ -133,4 +133,65 @@ class LotCGameEnergyTest {
             }
         }
     }
+    private static CompoundTag station(HvdcRating rating){
+        var state=new EmbeddedHvdcConverter(rating,new CompoundTag()).snapshot();
+        state.getCompound("IEDHvdc").putBoolean("formed",true);
+        return state;
+    }
+    private static CompoundTag stationCommand(HvdcRating rating,boolean rectify){
+        var c=new CompoundTag();c.putBoolean("enabled",true);c.putBoolean("acToDc",rectify);
+        c.putDouble("acTarget",rectify?rating.ac*.2:120);
+        c.putDouble("dcTarget",rating.dc*.2);c.putDouble("hz",60);return c;
+    }
+    @Test void virtualHvdcStationPairsTransferEnergyAndKeepStopAcrossReload(){
+        // Model-level Minecraft fixture. No physical station rating is inferred.
+        for(var rating:HvdcRating.values()){
+            var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+            devices.add(device(1,"phase:SOURCE",new CompoundTag()));
+            devices.add(device(2,"hvdc:"+rating.name(),station(rating)));
+            devices.add(device(3,"hvdc:"+rating.name(),station(rating)));
+            var wires=new ArrayList<EmbeddedPermanentGrid.Cable>();
+            for(int j=0;j<3;j++){
+                wires.add(cable(100+j,1,j,2,j));
+                devices.add(load(4+j));
+                wires.add(cable(110+2*j,3,j,4+j,0));
+                wires.add(cable(111+2*j,4+j,1,3,(j+1)%3));
+            }
+            pair(wires,103,2,3,3,3);
+            try(var g=new EmbeddedPermanentGrid()){
+                g.importAll(devices,wires);
+                var source=config(rating.ac*.2/Math.sqrt(3),true);
+                source.putDouble("phase",0);source.putDouble("resistance",.25);
+                source.putDouble("trip",Math.min(10000,rating.amps*2));
+                g.configureFamily(id(1),source);
+                g.configureFamily(id(2),stationCommand(rating,true));
+                g.configureFamily(id(3),stationCommand(rating,false));
+                for(int tick=0;tick<100;tick++){
+                    g.tick(tick,128);
+                    assertFalse(g.suspended(id(2)),rating.id+" game transfer tick "+tick);
+                }
+                var rect=g.livePanel(id(2));var inv=g.livePanel(id(3));
+                for(var panel:List.of(rect,inv)){
+                    assertEquals("",panel.getString("fault"),rating.id+" "+panel);
+                    assertTrue(panel.getDouble("inputJ")>0&&panel.getDouble("outputJ")>0,rating.id+" "+panel);
+                    double in=panel.getDouble("inputJ");
+                    assertEquals(in,panel.getDouble("outputJ")+panel.getDouble("storedJ")+panel.getDouble("lossJ"),
+                        Math.max(.01,in*.005),rating.id+" station ledger");
+                }
+                double loadJ=0;for(int j=0;j<3;j++){double delivered=loadEnergy(g,4+j);assertTrue(delivered>0,rating.id);loadJ+=delivered;}
+                assertTrue(loadJ<=inv.getDouble("outputJ")+Math.max(.01,inv.getDouble("outputJ")*.005),rating.id);
+                assertTrue(inv.getDouble("inputJ")<=rect.getDouble("outputJ")+Math.max(.01,rect.getDouble("outputJ")*.01),rating.id);
+                try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                    var stop=new CompoundTag();stop.putBoolean("stop",true);
+                    restored.configureFamily(id(3),stop);
+                    assertFalse(restored.livePanel(id(3)).getBoolean("enabled"));
+                    assertEquals("STOPPED",restored.livePanel(id(3)).getString("status"));
+                    for(int tick=100;tick<105;tick++)restored.tick(tick,128);
+                    assertFalse(restored.suspended(id(3)),rating.id);
+                    assertFalse(restored.livePanel(id(3)).getBoolean("enabled"));
+                }
+            }
+        }
+    }
+
 }
