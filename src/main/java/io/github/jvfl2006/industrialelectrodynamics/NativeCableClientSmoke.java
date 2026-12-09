@@ -372,6 +372,20 @@ public final class NativeCableClientSmoke {
                 if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
                 if(++detailTab<9){((HvdcScreen)mc.screen).graphicalFixtureTab(detailTab);settle=0;phase=34;return;}
                 LogUtils.getLogger().info("IED_HVDC_CLIENT_PASS: actual controller, nine panels, stale-data controls and four facing models");
+                mc.setScreen(new LotEModelGalleryScreen());detailTab=0;settle=0;phase=36;return;
+            }
+            if(phase==36){
+                require(mc.screen instanceof LotEModelGalleryScreen,"catalog contact sheet lost");
+                if(++settle<10)return;
+                Screenshot.grab(mc.gameDirectory,"ied-catalog-models-"+detailTab+".png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED gallery screenshot: "+msg.getString()));
+                phase=37;return;
+            }
+            if(phase==37){
+                var file=mc.gameDirectory.toPath().resolve("screenshots").resolve("ied-catalog-models-"+detailTab+".png");
+                if(!Files.isRegularFile(file)||Files.size(file)<1024)return;
+                var gallery=(LotEModelGalleryScreen)mc.screen;
+                if(++detailTab<gallery.pageCount()){gallery.select(detailTab);settle=0;phase=36;return;}
+                LogUtils.getLogger().info("IED_CATALOG_GALLERY_PASS: "+detailTab+" real item-renderer contact sheets");
                 mc.setScreen(null);
                 mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
                         net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
