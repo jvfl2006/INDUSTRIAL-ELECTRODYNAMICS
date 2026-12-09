@@ -41,6 +41,16 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         if(network!=null)network.updateConductance(this,conductance()-old);
     }
     public final State history() { return previous; }
+    protected final double seriesResistance() { return resistance; }
+    protected final void updateSeriesResistance(double next) {
+        if(!Double.isFinite(next)||next<=0)throw new ArithmeticException("invalid virtual series resistance");
+        if(next==resistance)return;
+        double old=conductance();
+        // The stored voltage is across L or C alone. A temperature-driven
+        // change of the separate series R leaves both history variables intact.
+        resistance=next;
+        if(network!=null)network.updateConductanceExactly(this,conductance()-old);
+    }
     /** Restore saved state before the next RHS assembly, without reusing a stale Norton source. */
     public final void restoreHistory(State state) {
         previous=ReactiveCompanion.initialState(state);

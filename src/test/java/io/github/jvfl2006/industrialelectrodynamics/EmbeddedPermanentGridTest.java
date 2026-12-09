@@ -1019,9 +1019,11 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
-    @Test void supervisorNativeWindingCircuitPreservesMagneticHistory() throws ReflectiveOperationException {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void supervisorNativeWindingCircuitPreservesMagneticHistory(boolean constructedWinding) throws ReflectiveOperationException {
         var n=new CompoundTag();n.putInt("p",100);n.putInt("s",200);n.putInt("segments",12);n.putBoolean("formed",true);
-        var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);}n.put("coils",coils);
+        var coils=new ListTag();for(int j=0;j<2;j++){var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);c.putInt("sections",1);c.putLong("pos",new BlockPos(j,64,5).asLong());if(constructedWinding)c.putIntArray("windingLanes",new int[]{1});coils.add(c);}n.put("coils",coils);
         var src=source(1,0);var sourceState=src.state();var cfg=sourceState.getCompound("IEDSource");cfg.putDouble("DC",0);cfg.putDouble("RMS",24);cfg.putDouble("Hz",60);
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),sourceState),new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"supervisor",state("IEDSupervisor",n)),resistor(3,6)),
@@ -1038,6 +1040,10 @@ class EmbeddedPermanentGridTest {
             assertEquals(panel.getDouble("copperLossJ")+panel.getDouble("magnetizingLossJ"),panel.getDouble("trackedHeatJ"),1e-8);
             assertEquals(panel.getDouble("trackedHeatJ"),panel.getDouble("retainedHeatJ")+panel.getDouble("releasedHeatJ"),1e-8);
             assertEquals(20+panel.getDouble("retainedHeatJ")/panel.getDouble("heatCapacity"),panel.getDouble("temperature"));
+            double cold = primary.getDouble("coldCopperResistance"), hot = primary.getDouble("copperResistance");
+            assertTrue(cold > 0);
+            if (constructedWinding) assertTrue(hot > cold);
+            else assertEquals(cold, hot);
             var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
             var corrupt=g.deviceState(id(2));corrupt.getCompound("IEDSupervisor").getCompound("history").putDouble("i0",Double.NaN);
             assertThrows(IllegalArgumentException.class,()->new EmbeddedSupervisorDevice(corrupt));
@@ -1051,6 +1057,7 @@ class EmbeddedPermanentGridTest {
                 assertEquals(panel.getDouble("temperature"),restored.livePanel(id(2)).getDouble("temperature"));
                 assertEquals(panel.getDouble("retainedHeatJ"),restored.livePanel(id(2)).getDouble("retainedHeatJ"));
                 assertEquals(panel.getDouble("releasedHeatJ"),restored.livePanel(id(2)).getDouble("releasedHeatJ"));
+                assertEquals(hot, restored.livePanel(id(2)).getList("coils",10).getCompound(0).getDouble("copperResistance"));
                 for(int t=60;t<65;t++)restored.tick(t,128);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }

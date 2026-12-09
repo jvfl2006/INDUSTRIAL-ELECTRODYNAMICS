@@ -20,6 +20,10 @@ public enum CableProfile {
         Material(double rho,double alpha,double density,double cp) {
             this.resistivity=rho;this.alpha=alpha;this.density=density;this.specificHeat=cp;
         }
+        public double resistanceFactor(double celsius){
+            if(!Double.isFinite(celsius))throw new IllegalArgumentException("temperature");
+            return Math.max(.1,1+alpha*(Math.max(-100,Math.min(1000,celsius))-20));
+        }
     }
     public final String id;
     public final Material material;
@@ -43,8 +47,7 @@ public enum CableProfile {
     public double resistance(double metres,double celsius) {
         if(!Double.isFinite(metres)||metres<=0||!Double.isFinite(celsius))throw new IllegalArgumentException("Cable geometry or temperature");
         if(legacy())return legacyResistancePerItem*metres*.5;
-        double factor=Math.max(.1,1+material.alpha*(Math.max(-100,Math.min(1000,celsius))-20));
-        return material.resistivity*metres/(areaMm2*1e-6)*factor;
+        return material.resistivity*metres/(areaMm2*1e-6)*material.resistanceFactor(celsius);
     }
     public double thermalCapacity(double metres) {
         if(!Double.isFinite(metres)||metres<=0)throw new IllegalArgumentException("Cable length");

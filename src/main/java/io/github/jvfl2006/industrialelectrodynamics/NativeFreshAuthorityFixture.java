@@ -568,9 +568,13 @@ public final class NativeFreshAuthorityFixture {
                 require(panel.getBoolean("formed")&&!grid.suspended(source),"colossal game circuit lost authority");
                 require(Double.isFinite(first)&&Double.isFinite(second)&&Double.isFinite(delivered)&&Double.isFinite(copper)&&delivered>0&&copper>=0,"invalid colossal game energy ledger");
                 require(Double.isFinite(magnetizing)&&magnetizing>0&&panel.getDouble("temperature")>20,"colossal magnetic loss or thermal ledger absent");
+                var winding=panel.getList("coils",10).getCompound(0);
+                double coldResistance=winding.getDouble("coldCopperResistance"),hotResistance=winding.getDouble("copperResistance");
+                require(coldResistance>0&&hotResistance>coldResistance,"colossal winding resistance did not respond to heat");
                 require(first+second+copper+magnetizing<=delivered+Math.max(.02,Math.abs(delivered)*.03),"colossal sandbox energy budget exceeded");
                 ((NativeProgrammableSourceEntity)level.getBlockEntity(colossalSource)).setEnabled(false);
                 LogUtils.getLogger().info("IED_NATIVE_COLOSSAL_POWERED_PASS: ordinary game input, two independently connected secondary loads, measured energy and bounded accounting");
+                LogUtils.getLogger().info("IED_NATIVE_WINDING_THERMAL_PASS: cold={} ohm, hot={} ohm, temperature={} C",coldResistance,hotResistance,panel.getDouble("temperature"));
                 LogUtils.getLogger().info("IED_NATIVE_BRANCHED_CORE_PASS: parallel return changed inductance and supplied two secondary loads within the measured energy budget");
                 startTick=owner.totalTicks();phase=194;return;
             }

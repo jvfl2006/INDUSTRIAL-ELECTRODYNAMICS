@@ -650,6 +650,20 @@ validated new electrical envelope. All six lots remain partial.
   now grants that permission to its test player. Normal server permissions
   are unaffected. The 24 kV divider panel was rendered before that failure.
 
+## Continuation — winding temperature feedback
+
+- Constructed supervisor windings use their retained thermal state and the
+  existing copper coefficient to update series resistance at the world-tick
+  boundary. Each electrical substep credits losses using the resistance
+  that the circuit actually solved. Changing a series resistor preserves
+  the inductor voltage and current history. Old winding records without
+  geometric cross-sections retain their original fixed resistance.
+- The world regression now requires the powered colossal installation's
+  winding resistance to rise from its cold value. The unit regression checks
+  both legacy and constructed windings and verifies retained temperature,
+  resistance and magnetic history on save/reload and numerical rollback.
+  Keep the previously approved JAR until the new world and restart gates pass.
+
 ### Manual instrument check in Minecraft
 
 1. Place the divider and inspect its three terminal labels. With the lab

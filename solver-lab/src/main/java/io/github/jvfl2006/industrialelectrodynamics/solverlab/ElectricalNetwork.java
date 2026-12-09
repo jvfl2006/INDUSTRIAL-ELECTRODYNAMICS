@@ -351,7 +351,14 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     }
 
     public void updateConductance(AbstractElectricWire wire, double change) {
-        if(dirty || Math.abs(change) < G_MIN * 0.1)
+        if (Math.abs(change) < G_MIN * 0.1)
+            return;
+        updateConductanceExactly(wire, change);
+    }
+
+    /** Update a branch that also uses the new coefficient in its history source. */
+    public void updateConductanceExactly(AbstractElectricWire wire, double change) {
+        if(dirty || change == 0)
             return;
         if(leafNodes.containsKey(wire.node1) || leafNodes.containsKey(wire.node2))
             return;
