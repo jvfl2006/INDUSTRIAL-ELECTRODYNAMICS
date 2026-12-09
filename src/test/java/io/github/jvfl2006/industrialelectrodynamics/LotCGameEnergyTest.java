@@ -213,7 +213,8 @@ class LotCGameEnergyTest {
             grid.configureSource(id(source),new SourceSettings(true,0,lineV,60,0,.25,1000));
         }else{
             var cfg=config(lineV/Math.sqrt(3),true);
-            cfg.putDouble("phase",angle);cfg.putDouble("resistance",.25);cfg.putDouble("trip",1000);
+            // The fixture source must accommodate the converter precharge, not trip before it is measured.
+            cfg.putDouble("phase",angle);cfg.putDouble("resistance",.25);cfg.putDouble("trip",10000);
             grid.configureFamily(id(source),cfg);
         }
     }
@@ -243,6 +244,7 @@ class LotCGameEnergyTest {
                     assertFalse(g.suspended(id(2)),kind.id+" tick "+tick);
                 }
                 var panel=g.livePanel(id(2));
+                if(kind.phases==3)assertTrue(g.livePanel(id(1)).getBoolean("live"),kind.id+" supply "+g.livePanel(id(1)));
                 converterLedger(panel);
                 assertTrue(panel.getBoolean("measured"),kind.id+" "+panel);
                 assertTrue(panel.getDouble("outV")>0,kind.id+" "+panel);
