@@ -1446,5 +1446,8 @@
   "ied.tx.issue.claimed": "Already assigned to another supervisor",
   "ied.tx.issue.hidden_terminal": "Cable on a hidden terminal",
   "ied.tx.volume_cells": "Total structure cells",
-  "ied.tx.support_cells": "Outer structural supports"
+  "ied.tx.support_cells": "Outer structural supports",
+  "ied.tx.path_short": "Path %s",
+  "ied.tx.multi_field_summary": "%s independent game paths | Stored: %s",
+  "ied.tx.independent_path_note": "Separate virtual histories; no mutual path coupling."
 }

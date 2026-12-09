@@ -176,6 +176,7 @@ final class SupervisorScreen extends Screen {
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xff9adadd);
         }
         boolean branched=data.contains("magneticCycles");
+        boolean independent=data.getInt("magneticPathCount")>1;
         for(int i=0;i<path.size();i++){
             var cell=path.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
             int type=cell.getInt("type"),color=type==1?COPPER:type==2?BRONZE:0xff607078;
@@ -187,7 +188,7 @@ final class SupervisorScreen extends Screen {
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,type==0?0xff8a999d:0xffefbd80);
             if(type!=0&&size>=7){int bands=Math.max(2,Math.min(size-1,(type==1?np:ns)/35));for(int k=1;k<bands;k++){int yy=b+k*size/bands;g.fill(x+a,y+yy,x+a+size,y+yy+1,0xff543a2a);}}
         }
-        if(flux&&!branched&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
+        if(flux&&!branched&&!independent&&!data.getBoolean("numericalSuspended")&&Math.abs(data.getDouble("flux"))>1e-9&&data.getDouble("energy")>1e-10){
             int i=(ticks/3)%path.size();var c=path.getCompound(i);int a=ox+(int)((coord(c,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(c,w))*scale);
             g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
         }
@@ -217,7 +218,7 @@ final class SupervisorScreen extends Screen {
                 int i=page*2+j,a=12+j*150;plate(g,a,52,142,104,0xff101c1a);
                 if(i>=list.size()){draw(g,msg("no_winding"),a+7,59,DIM);continue;}
                 var c=list.getCompound(i);int color=c.getBoolean("secondary")?BRONZE:COPPER;
-                draw(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-"),a+7,59,color);
+                fit(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-")+(data.getInt("magneticPathCount")>1?" | "+msg("path_short",c.getInt("magneticPath")+1):""),a+7,59,128,color);
                 if(tab==1){
                     draw(g,c.getString("pos"),a+7,77,DIM);
                     fit(g,msg("sections_short",c.getInt("sections")),a+7,90,128,INK);
@@ -229,7 +230,7 @@ final class SupervisorScreen extends Screen {
                 draw(g,num(c,"watts","W signed"),a+7,104,INK);draw(g,num(c,"va","VA"),a+7,118,INK);
                 draw(g,"PF "+num(c,"pf",""),a+7,132,DIM);draw(g,num(c,"hz","Hz"),a+7,144,DIM);
             }
-            fit(g,data.getBoolean("numericalSuspended")?msg("frozen_snapshot"):msg("field_summary",String.format(Locale.ROOT,"%.6f",data.getDouble("flux")),EngineeringDisplay.quantity(data.getDouble("energy"),"J")),12,165,292,INK);
+            fit(g,data.getBoolean("numericalSuspended")?msg("frozen_snapshot"):(data.getInt("magneticPathCount")>1?msg("multi_field_summary",data.getInt("magneticPathCount"),EngineeringDisplay.quantity(data.getDouble("energy"),"J")):msg("field_summary",String.format(Locale.ROOT,"%.6f",data.getDouble("flux")),EngineeringDisplay.quantity(data.getDouble("energy"),"J"))),12,165,292,INK);
             fit(g,tab==1?(error.isEmpty()?msg("winding_edit_note"):error):msg("signed_power"),12,178,292,error.isEmpty()?DIM:WARN);
             fit(g,msg("core_summary",msg(data.getBoolean("saturated")?"saturated":"unsaturated")),12,189,292,data.getBoolean("saturated")?WARN:DIM);
             draw(g,msg("page",page+1,Math.max(1,(list.size()+1)/2)),78,204,DIM);
@@ -251,7 +252,15 @@ final class SupervisorScreen extends Screen {
             wrap(g,msg("virtual_model"),12,yy+8,292,DIM);
         }else if(tab>=4){
             int yy=56;
-            if(tab==4){
+            if(tab==4&&data.getInt("magneticPathCount")>1){
+                var paths=data.getList("magneticPaths",10);
+                for(int j=0;j<paths.size();j++){
+                    var path=paths.getCompound(j);
+                    fit(g,msg("path_short",j+1)+" | "+EngineeringDisplay.quantity(path.getDouble("energy"),"J")+" | "+msg(path.getBoolean("saturated")?"saturated":"unsaturated"),12,yy,292,INK);
+                    yy+=16;
+                }
+                fit(g,msg("independent_path_note"),12,yy+3,292,DIM);
+            }else if(tab==4){
                 yy=metric(g,"inductance",data.contains("inductance")?EngineeringDisplay.quantity(data.getDouble("inductance"),"H"):"—",yy);
                 yy=metric(g,"knee",data.contains("knee")?EngineeringDisplay.quantity(data.getDouble("knee"),"V·s"):"—",yy);
                 yy=metric(g,"lanes",data.contains("minimumLanes")?Integer.toString(data.getInt("minimumLanes")):"—",yy);

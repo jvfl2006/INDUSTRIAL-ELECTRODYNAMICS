@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
 import io.github.jvfl2006.industrialelectrodynamics.physics.CoreMagnetics;
 import io.github.jvfl2006.industrialelectrodynamics.physics.CoreReluctanceNetwork;
+import io.github.jvfl2006.industrialelectrodynamics.physics.GameCorePathGroups;
 /** Bounded, non-loading discovery of closed cores. Every winding member
  * and its terminal orientation are captured before publishing a circuit. */
 final class NativeSupervisorStructure {
@@ -170,14 +171,32 @@ final class NativeSupervisorStructure {
   }
   var layout=new CompoundTag();
   if(branched){
-   var geometry=reduceCore(scan,path,groups,lanesByCell);
-   if(geometry.isEmpty())return scan.reject(root,"split_winding_flux");
-   var core=geometry.get();
-   for(int i=0;i<groups.size();i++)groups.get(i).putInt("sign",core.windingSigns().get(i));
-   for(int i=0;i<path.size();i++)display.getCompound(i).putFloat("fluxShare",core.fluxShares().get(i).floatValue());
-   layout.putInt("magneticCycles",degreeSum/2-path.size()+1);
-   layout.putDouble("branchedReluctance",core.reluctanceLength());
-   layout.putDouble("fluxAreaLanes",core.fluxAreaLanes());
+   var graph=coreGraph(scan,path,groups);
+   var geometry=CoreReluctanceNetwork.reduce(lanesByCell,graph.edges(),graph.windings());
+   if(geometry.isPresent()){
+    var core=geometry.get();
+    for(int i=0;i<groups.size();i++)groups.get(i).putInt("sign",core.windingSigns().get(i));
+    for(int i=0;i<path.size();i++)display.getCompound(i).putFloat("fluxShare",core.fluxShares().get(i).floatValue());
+    layout.putInt("magneticCycles",degreeSum/2-path.size()+1);
+    layout.putDouble("branchedReluctance",core.reluctanceLength());
+    layout.putDouble("fluxAreaLanes",core.fluxAreaLanes());
+   }else{
+    if(family!=SupervisorAssemblyClass.EXPERIMENTAL)return scan.reject(root,"split_winding_flux");
+    boolean[] secondary=new boolean[groups.size()];
+    for(int j=0;j<groups.size();j++)secondary[j]=groups.get(j).getBoolean("secondary");
+    var independent=GameCorePathGroups.split(lanesByCell,graph.edges(),graph.windings(),secondary);
+    if(independent.isEmpty())return scan.reject(root,"split_winding_flux");
+    var paths=new ListTag();
+    for(var g:independent.get()){
+     var tag=new CompoundTag();
+     tag.putIntArray("slots",g.slots().stream().mapToInt(Integer::intValue).toArray());
+     tag.putDouble("reluctance",g.geometry().reluctanceLength());
+     tag.putDouble("area",g.geometry().fluxAreaLanes());
+     for(int j=0;j<g.slots().size();j++)groups.get(g.slots().get(j)).putInt("sign",g.geometry().windingSigns().get(j));
+     paths.add(tag);
+    }
+    layout.put("independentPaths",paths);
+   }
   }
   var cs=new ListTag();cs.addAll(groups);
   layout.putDouble("effectiveSegments",reluctanceLength);
@@ -188,7 +207,8 @@ final class NativeSupervisorStructure {
   if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return scan.reject(root,"claimed");
   return new Candidate(root.asLong(),(int)Math.ceil(Math.sqrt(seed.distSqr(master))),layout,footprint);
  }
- private static Optional<CoreReluctanceNetwork.Geometry> reduceCore(Scan scan,List<BlockPos> path,List<CompoundTag> groups,int[] lanes){
+ private record CoreGraph(List<CoreReluctanceNetwork.Edge> edges,List<CoreReluctanceNetwork.Winding> windings){}
+ private static CoreGraph coreGraph(Scan scan,List<BlockPos> path,List<CompoundTag> groups){
   var index=new HashMap<BlockPos,Integer>();
   for(int i=0;i<path.size();i++)index.put(path.get(i),i);
   var edges=new ArrayList<CoreReluctanceNetwork.Edge>();
@@ -205,7 +225,7 @@ final class NativeSupervisorStructure {
    int edge=edgeIndex.get(new CoreReluctanceNetwork.Edge(Math.min(from,to),Math.max(from,to)));
    windings.add(new CoreReluctanceNetwork.Winding(edge,from<to?1:-1));
   }
-  return CoreReluctanceNetwork.reduce(lanes,edges,windings);
+  return new CoreGraph(List.copyOf(edges),List.copyOf(windings));
  }
  private static boolean hidden(EmbeddedPermanentGrid.Terminal t,UUID id,boolean start,boolean end){return t.device().equals(id)&&(t.index()==0&&!start||t.index()==1&&!end);}
  static List<Candidate> scan(ServerLevel l,EmbeddedPermanentGrid grid,UUID owner,BlockPos master){return scanDetailed(l,grid,owner,master).choices();}

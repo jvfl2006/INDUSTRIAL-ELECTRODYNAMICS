@@ -1142,6 +1142,43 @@ class EmbeddedPermanentGridTest {
             assertEquals(sourceCheckpoint.getDouble("DeliveredJ"),energy(g),0);
         }
     }
+    @Test void independentVirtualSupervisorPathsPreserveSeparateHistoryAndDoNotEnergizeIdleGroup(){
+        var n=new CompoundTag();n.putInt("p",100);n.putInt("s",100);n.putInt("segments",32);n.putBoolean("formed",true);
+        var coils=new ListTag();
+        for(int j=0;j<4;j++){
+            var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j%2==1);c.putInt("sections",1);
+            c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);
+        }
+        n.put("coils",coils);var groups=new ListTag();
+        for(int j=0;j<2;j++){var path=new CompoundTag();path.putIntArray("slots",new int[]{2*j,2*j+1});path.putDouble("reluctance",12);path.putDouble("area",1);groups.add(path);}
+        n.put("independentPaths",groups);
+        var src=source(1,0);var ss=src.state();var cfg=ss.getCompound("IEDSource");cfg.putDouble("DC",0);cfg.putDouble("RMS",24);cfg.putDouble("Hz",60);
+        var idle=source(4,8);var idleState=idle.state();idleState.getCompound("IEDSource").putBoolean("Enabled",false);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),ss),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"supervisor",state("IEDSupervisor",n)),
+                resistor(3,6),new EmbeddedPermanentGrid.Device(idle.id(),idle.position(),idle.type(),idleState),resistor(5,9)),
+                List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01),cable(13,2,2,3,0,.01),cable(14,2,3,3,1,.01),
+                    cable(15,4,0,2,4,.01),cable(16,4,1,2,5,.01),cable(17,2,6,5,0,.01),cable(18,2,7,5,1,.01)));
+            for(int tick=0;tick<40;tick++){g.tick(tick,128);assertTrue(g.allIslandsConvergedLastTick(),"tick "+tick);}
+            var panel=g.livePanel(id(2));
+            assertEquals(2,panel.getInt("magneticPathCount"));assertFalse(panel.contains("flux"));
+            assertTrue(g.deviceState(id(3)).getCompound("IEDDevice").getDouble("dissipated")>0);
+            assertEquals(0,g.deviceState(id(5)).getCompound("IEDDevice").getDouble("dissipated"),1e-8);
+            assertEquals(0,panel.getList("magneticPaths",10).getCompound(1).getDouble("energy"),1e-8);
+            var saved=g.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history");
+            assertTrue(saved.contains("flux1",6));assertEquals(0,saved.getDouble("flux1"),1e-8);
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                assertEquals(saved,restored.deviceState(id(2)).getCompound("IEDSupervisor").getCompound("history"));
+                restored.configureSource(id(4),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,0,12,60,0,.25,100));
+                for(int tick=40;tick<80;tick++){restored.tick(tick,128);assertTrue(restored.allIslandsConvergedLastTick(),"tick "+tick);}
+                assertTrue(restored.deviceState(id(5)).getCompound("IEDDevice").getDouble("dissipated")>0);
+                var corrupt=restored.deviceState(id(2));
+                corrupt.getCompound("IEDSupervisor").getList("independentPaths",10).getCompound(1).putIntArray("slots",new int[]{0,3});
+                assertThrows(IllegalArgumentException.class,()->new EmbeddedSupervisorDevice(corrupt));
+            }
+        }
+    }
     @Test void teslaNativeGridRetainsReservoirAndControlsAcrossSave(){
         try(var g=new EmbeddedPermanentGrid()){
             var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",100);

@@ -1383,5 +1383,8 @@
   "ied.tx.issue.claimed": "Já pertence a outro supervisor",
   "ied.tx.issue.hidden_terminal": "Cabo em terminal oculto",
   "ied.tx.volume_cells": "Células da estrutura",
-  "ied.tx.support_cells": "Suportes estruturais externos"
+  "ied.tx.support_cells": "Suportes estruturais externos",
+  "ied.tx.path_short": "Núcleo %s",
+  "ied.tx.multi_field_summary": "%s núcleos independentes | Energia: %s",
+  "ied.tx.independent_path_note": "Estados virtuais separados; sem acoplamento entre núcleos."
 }
