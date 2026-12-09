@@ -877,6 +877,20 @@ from the remaining work. This closes the manual acceptance gate by owner
 confirmation, not by a newly reproduced historical incident. Preserve the
 existing solver regressions in subsequent builds.
 
+## Volumetric game winding priority (2026-12-09)
+
+- Owner requested physical multi-block winding thickness before further
+  coupled-core refinements. The new winding extension occupies a real block,
+  points toward its parent and belongs to the same axial section. Capacity,
+  approximate copper length, resistance and thermal mass are derived from the
+  counted game blocks. Legacy windings retain their original calculations.
+- The extension uses the existing bounded assembly scan and a durable
+  orientation-sensitive footprint. The game controller diagram includes the
+  expanded cells. Assets, recipe and bilingual creative catalog are included.
+- This is an implementation candidate, not a validated high-voltage class
+  rating. Placed-block formation, removal, persistence, graphical review and
+  full game voltage/loading tests remain to be run.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |

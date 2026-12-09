@@ -118,6 +118,36 @@ final class NativeSupervisorStructure {
     volume.add(q);depths.put(q,depth+1);outer.addLast(q);
    }
   }
+  // Each outer block points toward its parent. It remains in the
+  // axial section of its original winding, never a magnetic core cell.
+  var extensions=new ListTag();
+  var extensionAxes=new HashMap<BlockPos,Direction.Axis>();
+  var magneticVolume=new HashSet<BlockPos>(volume);
+  if(family!=SupervisorAssemblyClass.STANDARD){
+   for(var group:groups){
+    var members=group.getList("members",Tag.TAG_COMPOUND);
+    var counts=new int[members.size()];Arrays.fill(counts,1);
+    for(int i=0;i<members.size();i++){
+     var anchor=BlockPos.of(members.getCompound(i).getLong("pos"));
+     var axis=scan.state(anchor).getValue(CoilGeometry.AXIS_DIRECTION).getAxis();
+     var queue=new ArrayDeque<BlockPos>();queue.add(anchor);extensionAxes.put(anchor,axis);
+     while(!queue.isEmpty()){
+      var parent=queue.removeFirst();
+      for(var face:Direction.values()){
+       if(face.getAxis()==axis)continue;
+       var next=parent.relative(face);if(next.equals(master)||volume.contains(next))continue;
+       var st=scan.state(next);if(st==null)return scan.reject(next,"unloaded");
+       if(!st.is(LabRegistry.PARTS.get("uhv_winding_extension").get())||st.getValue(UhvCorePackBlock.FACING)!=face.getOpposite())continue;
+       if(volume.size()>=SupervisorVolumeMetadata.MAX_CELLS)return scan.reject(next,"scan_limit");
+       volume.add(next);extensionAxes.put(next,axis);queue.addLast(next);counts[i]++;
+       var cell=new CompoundTag();cell.putInt("x",next.getX()-root.getX());cell.putInt("y",next.getY()-root.getY());cell.putInt("z",next.getZ()-root.getZ());cell.putInt("type",group.getBoolean("secondary")?2:1);
+       cell.putLong("anchor",anchor.asLong());extensions.add(cell);
+      }
+     }
+    }
+    if(Arrays.stream(counts).sum()>members.size())group.putIntArray("windingCells",counts);
+   }
+  }
   var checked=new HashSet<BlockPos>(volume);for(var q:volume)for(var d:Direction.values())checked.add(q.relative(d));checked.remove(master);
   if(checked.size()>=PersistentGridFootprint.MAX_CELLS)return scan.reject(root,"scan_limit");
   var expected=new ArrayList<PersistentGridFootprint.Cell>();var masterState=scan.state(master);if(masterState==null)return null;
@@ -127,6 +157,9 @@ final class NativeSupervisorStructure {
    var s=scan.state(q);if(s==null)return null;
    boolean pack=s.is(LabRegistry.PARTS.get("uhv_core_pack").get());
    if(cells.contains(q)){expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),null,-1,-1));continue;}
+   if(extensionAxes.containsKey(q)){
+    expected.add(PersistentGridFootprint.Cell.expected(q,s.getBlock(),s.getValue(UhvCorePackBlock.FACING),-1,-1));continue;
+   }
    // The first layer changes the cross-section of the magnetic cell it faces.
    // Outer support layers remain structural.
    if(volume.contains(q)&&pack){
@@ -134,13 +167,14 @@ final class NativeSupervisorStructure {
     var cell=new CompoundTag();cell.putInt("x",q.getX()-root.getX());cell.putInt("y",q.getY()-root.getY());cell.putInt("z",q.getZ()-root.getZ());cell.putInt("type",3);cell.putInt("depth",depths.get(q));reinforcements.add(cell);
     continue;
    }
-   int mounts=0;boolean nextToLoop=false;
+   int mounts=0,extensionMounts=0;boolean nextToLoop=false;
    for(var dir:Direction.values()){
     var neighbor=q.relative(dir);
-    if(volume.contains(neighbor))mounts|=1<<dir.ordinal();
+    if(magneticVolume.contains(neighbor))mounts|=1<<dir.ordinal();
     if(cells.contains(neighbor))nextToLoop=true;
+    var axis=extensionAxes.get(neighbor);if(axis!=null&&dir.getAxis()!=axis)extensionMounts|=1<<dir.ordinal();
    }
-   expected.add(nextToLoop?PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts):PersistentGridFootprint.Cell.supervisorShellBoundary(q,mounts));
+   if(extensionMounts!=0||mounts==0)expected.add(PersistentGridFootprint.Cell.supervisorExtensionBoundary(q,mounts,extensionMounts,nextToLoop));else expected.add(nextToLoop?PersistentGridFootprint.Cell.supervisorMountBoundary(q,mounts):PersistentGridFootprint.Cell.supervisorShellBoundary(q,mounts));
   }
   // Each pack belongs to the segment its mounting face points toward.
   double reluctanceLength=0;
@@ -201,7 +235,7 @@ final class NativeSupervisorStructure {
   var cs=new ListTag();cs.addAll(groups);
   layout.putDouble("effectiveSegments",reluctanceLength);
   layout.putInt("reinforcementCount",reinforcementCount);
-  layout.putInt("volumeCells",volume.size());layout.putInt("supportCells",volume.size()-cells.size()-reinforcementCount);
+  layout.putInt("volumeCells",volume.size());layout.putInt("supportCells",volume.size()-cells.size()-reinforcementCount-extensions.size());if(!extensions.isEmpty())layout.put("windingExtensions",extensions);
   layout.putInt("minimumLanes",smallestSection);layout.putBoolean("formed",true);layout.putBoolean("bound",true);layout.putLong("root",root.asLong());layout.putInt("segments",path.size());layout.put("coils",cs);layout.put("path",display);layout.put("reinforcements",reinforcements);
   var footprint=new PersistentGridFootprint(expected);
   if(scan.claimedStructures.stream().anyMatch(footprint::overlaps))return scan.reject(root,"claimed");
@@ -243,7 +277,7 @@ final class NativeSupervisorStructure {
  }
  static boolean fits(Candidate c,CompoundTag n){
   var layout=SupervisorSettings.restore(n,c.layout());
-  for(var tag:layout.getList("coils",10)){var coil=(CompoundTag)tag;if(NativeWindingTopology.configuredTurns(n,coil)>WindingGeometry.capacity(coil.getInt("sections")))return false;}return true;
+  for(var tag:layout.getList("coils",10)){var coil=(CompoundTag)tag;if(NativeWindingTopology.configuredTurns(n,coil)>NativeWindingTopology.capacity(coil))return false;}return true;
  }
  static boolean matchesLoaded(ServerLevel l,CompoundTag n){
   for(var tag:n.getList("coils",10))for(var value:((CompoundTag)tag).getList("members",10)){

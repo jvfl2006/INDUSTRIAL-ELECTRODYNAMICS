@@ -20,5 +20,13 @@ class WindingGeometryTest{
   assertEquals(39_951,total);
   assertThrows(IllegalArgumentException.class,()->WindingGeometry.sectionTurns(40_001,100,0));
  }
+ @Test void volumetricSectionsAllocateTurnsWithoutExceedingOccupiedCapacity(){
+  int[] cells={5,2,1};int[] lanes={1,1,1};
+  assertEquals(3200,WindingGeometry.volumeCapacity(3,cells));
+  int sum=0;for(int i=0;i<3;i++){int n=WindingGeometry.volumeSectionTurns(3199,3,cells,i);assertTrue(n<=400*cells[i]);sum+=n;}assertEquals(3199,sum);
+  assertTrue(WindingGeometry.volumeCopperLength(1000,3,lanes,cells)>WindingGeometry.supervisorCopperLength(1000,3,lanes));
+  assertThrows(IllegalArgumentException.class,()->WindingGeometry.volumeCapacity(2,new int[]{1,512}));
+  assertThrows(IllegalArgumentException.class,()->WindingGeometry.volumeCopperLength(3201,3,lanes,cells));
+ }
  @Test void capacityAndVisualFill(){assertEquals(400,WindingGeometry.capacity(1));assertEquals(800,WindingGeometry.capacity(2));assertThrows(IllegalArgumentException.class,()->WindingGeometry.sectionTurns(401,1,0));assertTrue(WindingGeometry.bands(400)>WindingGeometry.bands(10));assertTrue(WindingGeometry.radius(400)>WindingGeometry.radius(10));}
 }

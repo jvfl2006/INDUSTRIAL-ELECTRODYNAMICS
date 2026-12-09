@@ -181,8 +181,8 @@ final class SupervisorScreen extends Screen {
         var path=data.getList("path",10);
         if(path.isEmpty()){draw(g,msg("no_path"),24,81,WARN);return;}
         int[] lo={0,0,0},hi={0,0,0};
-        var reinforcements=data.getList("reinforcements",10);
-        for(var group:java.util.List.of(path,reinforcements))for(int i=0;i<group.size();i++)for(int a=0;a<3;a++){int q=coord(group.getCompound(i),a);lo[a]=Math.min(lo[a],q);hi[a]=Math.max(hi[a],q);}
+        var reinforcements=data.getList("reinforcements",10);var extensions=data.getList("windingExtensions",10);
+        for(var group:java.util.List.of(path,reinforcements,extensions))for(int i=0;i<group.size();i++)for(int a=0;a<3;a++){int q=coord(group.getCompound(i),a);lo[a]=Math.min(lo[a],q);hi[a]=Math.max(hi[a],q);}
         // Project onto the two widest coordinate axes; prefer vertical Y when possible.
         Integer[] axes={0,1,2};java.util.Arrays.sort(axes,(a,b)->Integer.compare(hi[b]-lo[b],hi[a]-lo[a]));
         int u=axes[0],w=axes[1];if(u==1){int a=u;u=w;w=a;}
@@ -194,6 +194,11 @@ final class SupervisorScreen extends Screen {
             var cell=reinforcements.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
             g.fill(x+a,y+b,x+a+size,y+b+size,cell.getInt("depth")>1?0xff526b78:0xff428990);
             if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xff9adadd);
+        }
+        for(int i=0;i<extensions.size();i++){
+            var cell=extensions.getCompound(i);int a=ox+(int)((coord(cell,u)-lo[u])*scale),b=oy+(int)((hi[w]-coord(cell,w))*scale);
+            g.fill(x+a,y+b,x+a+size,y+b+size,cell.getInt("type")==1?COPPER:BRONZE);
+            if(size>=5)g.fill(x+a,y+b,x+a+size,y+b+1,0xffefbd80);
         }
         boolean branched=data.contains("magneticCycles");
         boolean independent=data.getInt("magneticPathCount")>1;
@@ -250,7 +255,7 @@ final class SupervisorScreen extends Screen {
                 fit(g,"#"+(i+1)+" "+(c.getBoolean("secondary")?"S":"P")+" "+c.getInt("turns")+" T "+(c.getInt("sign")>0?"+":"-")+(data.getInt("magneticPathCount")>1?" | "+msg("path_short",c.getInt("magneticPath")+1):""),a+7,59,128,color);
                 if(tab==1){
                     draw(g,c.getString("pos"),a+7,77,DIM);
-                    fit(g,msg("sections_short",c.getInt("sections")),a+7,90,128,INK);
+                    fit(g,msg("sections_short",c.getInt("sections"))+" | "+msg("cells_short",c.getInt("windingCells")),a+7,90,128,INK);
                     fit(g,msg("capacity")+"  "+c.getInt("capacity")+" T",a+7,103,128,INK);
                     fit(g,msg(c.getBoolean("customTurns")?"winding_custom":"winding_default")+" | "+EngineeringDisplay.quantity(c.getDouble("copperResistance"),"Ω"),a+7,118,128,DIM);
                     continue;

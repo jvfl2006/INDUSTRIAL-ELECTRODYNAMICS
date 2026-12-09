@@ -46,7 +46,7 @@ public final class CreativeCatalog {
             family("Compact transformer", "transformer_compact"),
             family("Modular transformer", "transformer_supervisor", "module_core_straight", "linked_primary_coil", "linked_secondary_coil", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
             family("Industrial magnetic assembly", "hv_industrial_supervisor", "ehv_industrial_supervisor"),
-            family("UHV magnetic expansion", "uhv_supervisor", "experimental_supervisor", "uhv_core_pack", "uhv_thermal_service"),
+            family("UHV magnetic expansion", "uhv_supervisor", "experimental_supervisor", "uhv_core_pack", "uhv_winding_extension", "uhv_thermal_service"),
             family("Monumental architectural modules", "uhv_tank_cladding", "uhv_gantry_column", "uhv_cooling_facade", "uhv_service_deck"),
             family("Monumental service access", "uhv_access_ladder", "uhv_guarded_catwalk"),
             family("Compatibility", "transformer_controller", "module_winding", "module_secondary_winding")

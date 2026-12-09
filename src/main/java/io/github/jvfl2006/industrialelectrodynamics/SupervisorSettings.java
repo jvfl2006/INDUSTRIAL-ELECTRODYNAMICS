@@ -20,7 +20,7 @@ final class SupervisorSettings {
             var c=(CompoundTag)tag;
             int sections=c.getInt("sections"),turns=c.getInt("turnsOverride");
             if(!c.contains("pos",4)||!c.contains("secondary",1)||!c.contains("turnsOverride",3)||sections<1||sections>384||
-               turns<10||turns>WindingGeometry.capacity(sections)||!seen.add(c.getLong("pos"))||!validMembers(c))
+               turns<10||turns>NativeWindingTopology.capacity(c)||!seen.add(c.getLong("pos"))||!validMembers(c))
                 throw new IllegalArgumentException("invalid winding preference");
         }
     }

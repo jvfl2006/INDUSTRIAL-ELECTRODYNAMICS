@@ -909,7 +909,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         double loss=m.energy();if(!Double.isFinite(loss))throw new IllegalStateException("invalid magnetic energy");
         n.putDouble("structureLossJ",n.getDouble("structureLossJ")+loss);
         SupervisorSettings.remember(n);
-        for(var key:List.of("coils","path","reinforcements","root","history","effectiveSegments","minimumLanes","reinforcementCount","volumeCells","supportCells","magneticCycles","branchedReluctance","fluxAreaLanes","independentPaths","IEDFootprint"))n.remove(key);
+        for(var key:List.of("coils","path","reinforcements","root","history","effectiveSegments","minimumLanes","reinforcementCount","volumeCells","supportCells","magneticCycles","branchedReluctance","fluxAreaLanes","independentPaths","windingExtensions","IEDFootprint"))n.remove(key);
         n.putBoolean("formed",false);n.putBoolean("bound",false);n.putInt("segments",0);
         if(root.contains("IEDFootprint",9))root.put("IEDFootprint",PersistentGridFootprint.read(root).masterOnly().write());
         return new Device(spec.id(),spec.position(),spec.type(),root);
@@ -1006,7 +1006,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var coil=coils.getCompound(index);int turns=config.getInt("windingTurns");
                 if(coil.getLong("pos")!=config.getLong("windingPos")||coil.getInt("sections")!=config.getInt("windingSections"))
                     throw new IllegalArgumentException("Winding changed; reopen supervisor");
-                if(turns<10||turns>WindingGeometry.capacity(coil.getInt("sections")))throw new IllegalArgumentException("Winding turns exceed assembled capacity");
+                if(turns<10||turns>NativeWindingTopology.capacity(coil))throw new IllegalArgumentException("Winding turns exceed assembled capacity");
                 coil.putInt("turnsOverride",turns);
                 n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }else{

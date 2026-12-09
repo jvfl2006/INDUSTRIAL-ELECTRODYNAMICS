@@ -40,6 +40,11 @@ final class NativeWindingTopology {
  static boolean claimedByAnother(EmbeddedPermanentGrid grid,UUID owner,UUID member){
   return claimsExcept(grid,owner).contains(member);
  }
+ static int capacity(CompoundTag coil){
+  var cells=coil.getIntArray("windingCells");
+  if(coil.contains("windingCells")&&cells.length!=coil.getInt("sections"))throw new IllegalArgumentException("invalid winding volume payload");
+  return WindingGeometry.volumeCapacity(coil.getInt("sections"),cells);
+ }
  static int configuredTurns(CompoundTag supervisor,CompoundTag coil){
   if(coil.contains("turnsOverride")){
    if(!coil.contains("turnsOverride",3))throw new IllegalArgumentException("invalid winding override");
@@ -51,7 +56,7 @@ final class NativeWindingTopology {
   for(var d:grid.deviceSpecs()){
    if(!d.type().equals("supervisor"))continue;var n=d.state().getCompound("IEDSupervisor");
    if(!n.getBoolean("formed")||!n.getBoolean("bound"))continue;
-   for(var tag:n.getList("coils",10)){var c=(CompoundTag)tag;var ms=c.getList("members",10);for(int j=0;j<ms.size();j++)if(ms.getCompound(j).getUUID("id").equals(member))return WindingGeometry.sectionTurns(configuredTurns(n,c),ms.size(),j);}
+   for(var tag:n.getList("coils",10)){var c=(CompoundTag)tag;var ms=c.getList("members",10);for(int j=0;j<ms.size();j++)if(ms.getCompound(j).getUUID("id").equals(member))return Math.min(400,WindingGeometry.volumeSectionTurns(configuredTurns(n,c),ms.size(),c.getIntArray("windingCells"),j));}
   }return 100;
  }
 }

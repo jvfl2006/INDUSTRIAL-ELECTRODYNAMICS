@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/uhv_winding_extension",
+      "x": 90
+    }
+  }
+}

@@ -9,8 +9,8 @@ import net.minecraft.nbt.ListTag;
  * and physical coil aliases are deliberately separate from this model. */
 final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
  static final int MAX_COILS=16;
- record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength,boolean thermalCopper){
-  Coil {if(turns<10||turns>WindingGeometry.capacity(sections)||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
+ record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength,boolean thermalCopper,int capacity){
+  Coil {if(turns<10||turns>capacity||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
  private double copperLossJ,magnetizingLossJ;
  private final double heatCapacity;
@@ -39,8 +39,9 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    int turns=NativeWindingTopology.configuredTurns(settings,n),windingSections=n.getInt("sections");
    var lanes=n.getIntArray("windingLanes");
    if(n.contains("windingLanes")&&lanes.length!=windingSections)throw new IllegalArgumentException("invalid winding geometry payload");
-   double length=WindingGeometry.supervisorCopperLength(turns,windingSections,lanes);
-   var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length,lanes.length!=0);
+   int capacity=NativeWindingTopology.capacity(n);
+   double length=WindingGeometry.volumeCopperLength(turns,windingSections,lanes,n.getIntArray("windingCells"));
+   var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length,lanes.length!=0,capacity);
    if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");
    sections+=c.sections();parsed.add(c);
   }
@@ -165,7 +166,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  }
  @Override CompoundTag apiPanel(){return livePanel(false);}
  @Override CompoundTag livePanel(boolean wired){
-  var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());
+  var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
   n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
@@ -199,7 +200,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   for(int j=0;j<coils.size();j++){
    var c=coils.get(j);var t=new CompoundTag();
    t.putInt("turns",c.turns());t.putInt("sign",c.sign());t.putBoolean("secondary",c.secondary());t.putInt("magneticPath",pathByCoil[j]);
-   t.putInt("sections",c.sections());t.putInt("capacity",WindingGeometry.capacity(c.sections()));
+   t.putInt("sections",c.sections());t.putInt("capacity",c.capacity());t.putInt("windingCells",c.capacity()/WindingGeometry.CAPACITY_PER_SECTION);
    t.putDouble("copperResistance",copperResistance(c));
    t.putDouble("coldCopperResistance",WindingGeometry.supervisorResistance(c.copperLength()));
    t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());

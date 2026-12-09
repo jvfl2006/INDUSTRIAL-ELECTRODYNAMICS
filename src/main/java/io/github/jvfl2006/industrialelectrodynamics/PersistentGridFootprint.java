@@ -20,12 +20,14 @@ final class PersistentGridFootprint {
     private static final String SUPERVISOR_BOUNDARY="ied:supervisor_clear_boundary";
     private static final String SUPERVISOR_MOUNT_BOUNDARY="ied:supervisor_unmounted_boundary";
     private static final String SUPERVISOR_SHELL_BOUNDARY="ied:supervisor_shell_boundary";
+    private static final String SUPERVISOR_EXTENSION_BOUNDARY="ied:supervisor_extension_boundary";
     static final int MAX_CELLS=2048;
     record Cell(long pos,String block,String facing,int index,int large){
         Cell {
             if(block.isBlank()||index < -1||large < -1||large>1||
                 block.equals(SUPERVISOR_BOUNDARY)&&(!facing.isEmpty()||index!=-1||large!=-1)||
-                (block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY))&&(!facing.isEmpty()||index<1||index>63||large!=-1))throw new IllegalArgumentException("invalid footprint cell");
+                (block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY))&&(!facing.isEmpty()||index<1||index>63||large!=-1)||
+                block.equals(SUPERVISOR_EXTENSION_BOUNDARY)&&(!facing.isEmpty()||index<0||index>4095||large<0))throw new IllegalArgumentException("invalid footprint cell");
         }
         static Cell expected(BlockPos p,Block block,Direction facing,int index,int large){
             return new Cell(p.asLong(),BuiltInRegistries.BLOCK.getKey(block).toString(),facing==null?"":facing.getName(),index,large);
@@ -33,8 +35,14 @@ final class PersistentGridFootprint {
         static Cell supervisorBoundary(BlockPos p){return new Cell(p.asLong(),SUPERVISOR_BOUNDARY,"",-1,-1);}
         static Cell supervisorMountBoundary(BlockPos p,int directions){return new Cell(p.asLong(),SUPERVISOR_MOUNT_BOUNDARY,"",directions,-1);}
         static Cell supervisorShellBoundary(BlockPos p,int directions){return new Cell(p.asLong(),SUPERVISOR_SHELL_BOUNDARY,"",directions,-1);}
-        boolean boundary(){return block.equals(SUPERVISOR_BOUNDARY)||block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY);}
+        static Cell supervisorExtensionBoundary(BlockPos p,int mounts,int extensions,boolean magnetic){return new Cell(p.asLong(),SUPERVISOR_EXTENSION_BOUNDARY,"",mounts|(extensions<<6),magnetic?1:0);}
+        boolean boundary(){return block.equals(SUPERVISOR_BOUNDARY)||block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY)||block.equals(SUPERVISOR_EXTENSION_BOUNDARY);}
         boolean matches(BlockState s){
+            if(block.equals(SUPERVISOR_EXTENSION_BOUNDARY)){
+                if(large==1&&IndustrialPartBlock.magnetic(s))return false;
+                if(s.is(LabRegistry.PARTS.get("uhv_winding_extension").get()))return ((index>>6)&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
+                return !s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;
+            }
             if(block.equals(SUPERVISOR_MOUNT_BOUNDARY)||block.equals(SUPERVISOR_SHELL_BOUNDARY)){
                 if(block.equals(SUPERVISOR_MOUNT_BOUNDARY)&&IndustrialPartBlock.magnetic(s))return false;
                 return !s.is(LabRegistry.PARTS.get("uhv_core_pack").get())||(index&(1<<s.getValue(UhvCorePackBlock.FACING).ordinal()))==0;

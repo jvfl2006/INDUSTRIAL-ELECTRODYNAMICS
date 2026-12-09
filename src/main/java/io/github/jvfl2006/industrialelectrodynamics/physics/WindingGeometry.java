@@ -1,9 +1,36 @@
 package io.github.jvfl2006.industrialelectrodynamics.physics;
 public final class WindingGeometry {
- public static final int CAPACITY_PER_SECTION=400,MAX_TURNS=CoreMagnetics.MAX_SEGMENTS*CAPACITY_PER_SECTION;
+ public static final int CAPACITY_PER_SECTION=400,MAX_WINDING_CELLS=512,MAX_TURNS=MAX_WINDING_CELLS*CAPACITY_PER_SECTION;
  private static final double SUPERVISOR_TURN_LENGTH=.4,SUPERVISOR_CONDUCTOR_AREA=6e-6;
  private WindingGeometry(){}
  public static int capacity(int sections){return Math.min(CoreMagnetics.MAX_SEGMENTS,Math.max(0,sections))*CAPACITY_PER_SECTION;}
+ /** Minecraft capacity from occupied winding blocks, not core reinforcement. */
+ public static int volumeCapacity(int sections,int[] cells){
+   if(sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid sections");
+   if(cells.length==0)return capacity(sections);
+   if(cells.length!=sections)throw new IllegalArgumentException("invalid winding volume");
+   long sum=0;for(int n:cells){if(n<1||n>MAX_WINDING_CELLS)throw new IllegalArgumentException("invalid winding cells");sum+=n;}
+   if(sum>MAX_WINDING_CELLS)throw new IllegalArgumentException("winding volume exceeds game budget");
+   return (int)sum*CAPACITY_PER_SECTION;
+ }
+ public static int volumeSectionTurns(int turns,int sections,int[] cells,int index){
+   int cap=volumeCapacity(sections,cells);
+   if(index<0||index>=sections||turns<0||turns>cap)throw new IllegalArgumentException("invalid winding turns");
+   if(cells.length==0)return sectionTurns(turns,sections,index);
+   long before=0;for(int i=0;i<index;i++)before+=cells[i];
+   long total=cap/CAPACITY_PER_SECTION;
+   return (int)((turns*(before+cells[index])+total-1)/total-(turns*before+total-1)/total);
+ }
+ public static double volumeCopperLength(int turns,int sections,int[] lanes,int[] cells){
+   if(cells.length==0)return supervisorCopperLength(turns,sections,lanes);
+   if(turns<1||turns>volumeCapacity(sections,cells)||lanes.length!=sections)throw new IllegalArgumentException("invalid volume geometry");
+   double length=0;
+   for(int i=0;i<sections;i++){
+     if(lanes[i]<1||lanes[i]>5)throw new IllegalArgumentException("invalid winding cross-section");
+     length+=volumeSectionTurns(turns,sections,cells,i)*SUPERVISOR_TURN_LENGTH*Math.sqrt(lanes[i]+cells[i]-1);
+   }
+   return length;
+ }
  public static int sectionTurns(int total,int sections,int index){
    if(sections<1||index<0||index>=sections||total<0||total>capacity(sections))throw new IllegalArgumentException();
    return total/sections+(index<total%sections?1:0);

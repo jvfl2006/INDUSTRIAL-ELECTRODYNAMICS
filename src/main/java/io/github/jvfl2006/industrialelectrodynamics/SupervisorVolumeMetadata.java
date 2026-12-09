@@ -21,7 +21,7 @@ final class SupervisorVolumeMetadata {
         if(!n.contains("volumeCells")&&!n.contains("supportCells"))return;
         int total=integer(n,"volumeCells"),support=integer(n,"supportCells"),direct=integer(n,"reinforcementCount"),path=integer(n,"segments");
         if(!n.getBoolean("formed")||path<8||total>MAX_CELLS||support<0||direct<0||
-            (long)path+support+direct!=total||!n.contains("path",Tag.TAG_LIST)||!n.contains("reinforcements",Tag.TAG_LIST))
+            (long)path+support+direct+n.getList("windingExtensions",Tag.TAG_COMPOUND).size()!=total||!n.contains("path",Tag.TAG_LIST)||!n.contains("reinforcements",Tag.TAG_LIST))
             throw new IllegalArgumentException("invalid game volume totals");
         var spine=n.getList("path",Tag.TAG_COMPOUND);var packs=n.getList("reinforcements",Tag.TAG_COMPOUND);
         if(spine.size()!=path||packs.size()!=direct+support)throw new IllegalArgumentException("invalid game volume diagram count");
@@ -42,6 +42,24 @@ final class SupervisorVolumeMetadata {
             if(depth==1)directCount++;
         }
         if(directCount!=direct)throw new IllegalArgumentException("invalid game support depth counts");
+        var extensions=n.getList("windingExtensions",Tag.TAG_COMPOUND);
+        var expected=new java.util.HashMap<Long,Integer>();
+        for(var entry:n.getList("coils",Tag.TAG_COMPOUND)){
+            var coil=(CompoundTag)entry;var counts=coil.getIntArray("windingCells");
+            if(counts.length==0)continue;
+            NativeWindingTopology.capacity(coil);
+            var members=coil.getList("members",Tag.TAG_COMPOUND);
+            if(members.size()!=counts.length)throw new IllegalArgumentException("invalid volume winding members");
+            for(int i=0;i<counts.length;i++)if(counts[i]>1&&expected.put(members.getCompound(i).getLong("pos"),counts[i]-1)!=null)throw new IllegalArgumentException("duplicate volume winding anchor");
+        }
+        for(var entry:extensions){
+            var cell=(CompoundTag)entry;
+            if(!positions.add(offset(cell))||!cell.contains("anchor",Tag.TAG_LONG)||cell.getInt("type")<1||cell.getInt("type")>2)throw new IllegalArgumentException("invalid winding extension cell");
+            long anchor=cell.getLong("anchor");var count=expected.get(anchor);
+            if(count==null||count==0)throw new IllegalArgumentException("unassigned winding extension");
+            if(count==1)expected.remove(anchor);else expected.put(anchor,count-1);
+        }
+        if(!expected.isEmpty())throw new IllegalArgumentException("missing winding extension cells");
     }
     private static void validateMagneticShape(CompoundTag n){
         int cells=integer(n,"segments"),cycles=integer(n,"magneticCycles");
