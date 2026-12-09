@@ -27,5 +27,23 @@ class CoreMagneticsTest{
   assertEquals(original.knee()*4,thick.knee(),1e-10);
   assertThrows(IllegalArgumentException.class,()->CoreMagnetics.forCore(100,20,1,CoreMagnetics.MAX_LANES+1));
  }
+ @Test void metreScaleMatchesEightPixelCoreAndPreservesLegacyModel(){
+  var legacy=CoreMagnetics.forCore(1000,20,20,1);
+  var metric=CoreMagnetics.forCore(1000,20,20,1,true);
+  assertEquals(362.5,metric.knee(),1e-10);
+  assertEquals(62.5*legacy.knee(),metric.knee(),1e-10);
+  assertEquals(7.5*legacy.inductance(),metric.inductance(),1e-10);
+  assertEquals(20*.25*7870*450,CoreMagnetics.thermalCapacity(20,true),1e-7);
+  assertEquals(20*.004*.12*7870*450,CoreMagnetics.thermalCapacity(20),1e-7);
+  double linkageAt39kV=39000*Math.sqrt(2)/(2*Math.PI*50);
+  assertTrue(linkageAt39kV<metric.knee());
+  assertTrue(linkageAt39kV>legacy.knee());
+  var wider=CoreMagnetics.forCore(1000,20,5,4,true);
+  assertEquals(4*metric.knee(),wider.knee(),1e-9);
+  assertEquals(4*metric.inductance(),wider.inductance(),1e-9);
+  assertEquals(wider,CoreMagnetics.forEquivalentPath(1000,5,4,true));
+  assertEquals(2500,WindingGeometry.volumeCopperLength(1000,3,new int[0],new int[0],true),1e-10);
+  assertEquals(400,WindingGeometry.volumeCopperLength(1000,3,new int[0],new int[0],false),1e-10);
+ }
  @Test void energyDerivative(){var c=CoreMagnetics.forCore(100,20);for(double x:new double[]{.02,.1,.8,-.8})assertEquals(c.current(x),(c.energy(x+1e-6)-c.energy(x-1e-6))/2e-6,1e-4);}
 }
