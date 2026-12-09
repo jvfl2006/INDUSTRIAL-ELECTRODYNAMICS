@@ -139,14 +139,42 @@ if len(sys.argv)>1:
         for id_ in all_ids|uhv_ids:
             for path in (f"blockstates/{id_}.json",f"models/item/{id_}.json"):
                 assert prefix+path in names,path
+        # Validate exact baked dispatch, not just the number of entries:
+        # a wrong orientation or section index can have the correct count.
+        def check_packaged_model(path):
+            model=json.loads(z.read(path))
+            check_model(model,path)
+            textures=model.get("textures",{})
+            for texture in textures.values():
+                if texture.startswith(ns+":"):
+                    assert prefix+"textures/"+texture.split(":",1)[1]+".png" in names,(path,texture)
+            for element in model["elements"]:
+                for face in element.get("faces",{}).values():
+                    texture=face.get("texture","")
+                    if texture.startswith("#"):
+                        assert texture[1:] in textures,(path,texture)
         for layout in layouts:
             id_=layout["id"]
-            for i in range(layout["w"]*layout["h"]*layout["d"]):
-                path=f"{prefix}models/block/advanced/{id_}/{i}.json"
-                assert path in names,path
-                check_model(json.loads(z.read(path)),path)
+            cells=layout["w"]*layout["h"]*layout["d"]
+            model_base=f"{ns}:block/advanced/{id_}/"
+            for i in range(cells):
+                check_packaged_model(f"{prefix}models/block/advanced/{id_}/{i}.json")
+            check_packaged_model(f"{prefix}models/item/{id_}.json")
+            master={f"facing={face},large={large}":{"model":model_base+"0","y":y}
+                    for face,(_,y) in horizontal.items() for large in ("true","false")}
+            path=f"{prefix}blockstates/{id_}.json"
+            assert json.loads(z.read(path))=={"variants":master},path
+            sections={f"cell={i},facing={face}":{"model":model_base+str(i if i<cells else 0),"y":y}
+                      for i in range(1,72) for face,(_,y) in horizontal.items()}
             path=f"{prefix}blockstates/{id_}_industrial_section.json"
-            assert len(json.loads(z.read(path))["variants"])==71*4,path
+            assert json.loads(z.read(path))=={"variants":sections},path
+            fallback={f"cell={i},facing={face}":{"model":model_base+"0","y":y}
+                      for i in range(1,4) for face,(_,y) in horizontal.items()}
+            path=f"{prefix}blockstates/{id_}_cabinet.json"
+            assert json.loads(z.read(path))=={"variants":fallback},path
+            loot=json.loads(z.read(f"data/{ns}/loot_tables/blocks/{id_}.json"))
+            assert loot["pools"][0]["entries"][0]["name"]==f"{ns}:{id_}",id_
+        print(f"Verified all {len(layouts)} cabinet inventory models, textures, master and section rotations.")
         for cls in ("EmbeddedAcGenerator","EmbeddedAdvancedConverter","EmbeddedSynchronizer","EmbeddedHvdcConverter","HvdcScreen","GovernorScreen","physics/ValveHealth","physics/ReactiveBankSizing"):
             assert f"io/github/jvfl2006/{ns}/{cls}.class" in names,cls
     print("Packaged AC expansion model and native class contracts passed.")
