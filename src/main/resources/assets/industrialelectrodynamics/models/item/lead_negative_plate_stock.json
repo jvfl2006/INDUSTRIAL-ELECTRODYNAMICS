@@ -1,1 +1,203 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/iron_ingot"}}
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "industrialelectrodynamics:block/atelier/steel",
+    "laminated": "industrialelectrodynamics:block/atelier/laminated",
+    "silver": "industrialelectrodynamics:block/atelier/silver",
+    "steel": "industrialelectrodynamics:block/atelier/steel"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        3,
+        7
+      ],
+      "to": [
+        14,
+        13,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#laminated"
+        },
+        "south": {
+          "texture": "#laminated"
+        },
+        "east": {
+          "texture": "#laminated"
+        },
+        "west": {
+          "texture": "#laminated"
+        },
+        "up": {
+          "texture": "#laminated"
+        },
+        "down": {
+          "texture": "#laminated"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        13,
+        7
+      ],
+      "to": [
+        9.5,
+        15,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#silver"
+        },
+        "south": {
+          "texture": "#silver"
+        },
+        "east": {
+          "texture": "#silver"
+        },
+        "west": {
+          "texture": "#silver"
+        },
+        "up": {
+          "texture": "#silver"
+        },
+        "down": {
+          "texture": "#silver"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        4,
+        6.7
+      ],
+      "to": [
+        3.6,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        4,
+        6.7
+      ],
+      "to": [
+        6.6,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        4,
+        6.7
+      ],
+      "to": [
+        9.6,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        4,
+        6.7
+      ],
+      "to": [
+        12.6,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

@@ -1,1 +1,106 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/brick"}}
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "industrialelectrodynamics:block/atelier/steel",
+    "polymer_dark": "industrialelectrodynamics:block/atelier/polymer_dark",
+    "edge": "industrialelectrodynamics:block/atelier/edge"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        2,
+        7
+      ],
+      "to": [
+        14,
+        14,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#polymer_dark"
+        },
+        "south": {
+          "texture": "#polymer_dark"
+        },
+        "east": {
+          "texture": "#polymer_dark"
+        },
+        "west": {
+          "texture": "#polymer_dark"
+        },
+        "up": {
+          "texture": "#polymer_dark"
+        },
+        "down": {
+          "texture": "#polymer_dark"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        2,
+        6.7
+      ],
+      "to": [
+        14,
+        3,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#edge"
+        },
+        "south": {
+          "texture": "#edge"
+        },
+        "east": {
+          "texture": "#edge"
+        },
+        "west": {
+          "texture": "#edge"
+        },
+        "up": {
+          "texture": "#edge"
+        },
+        "down": {
+          "texture": "#edge"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        13,
+        6.7
+      ],
+      "to": [
+        14,
+        14,
+        7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#edge"
+        },
+        "south": {
+          "texture": "#edge"
+        },
+        "east": {
+          "texture": "#edge"
+        },
+        "west": {
+          "texture": "#edge"
+        },
+        "up": {
+          "texture": "#edge"
+        },
+        "down": {
+          "texture": "#edge"
+        }
+      }
+    }
+  ]
+}

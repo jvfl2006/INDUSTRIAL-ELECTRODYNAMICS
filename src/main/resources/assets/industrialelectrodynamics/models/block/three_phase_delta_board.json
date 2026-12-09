@@ -15,7 +15,9 @@
     "amber": "industrialelectrodynamics:block/atelier/amber",
     "black": "industrialelectrodynamics:block/atelier/black",
     "silver": "industrialelectrodynamics:block/atelier/silver",
-    "bronze": "industrialelectrodynamics:block/atelier/bronze"
+    "bronze": "industrialelectrodynamics:block/atelier/bronze",
+    "tank_blue": "industrialelectrodynamics:block/atelier/tank_blue",
+    "delta_badge": "industrialelectrodynamics:block/atelier/delta_badge"
   },
   "elements": [
     {
@@ -167,7 +169,7 @@
       ],
       "faces": {
         "north": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -176,7 +178,7 @@
           ]
         },
         "south": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -185,7 +187,7 @@
           ]
         },
         "east": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -194,7 +196,7 @@
           ]
         },
         "west": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -203,7 +205,7 @@
           ]
         },
         "up": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -212,7 +214,7 @@
           ]
         },
         "down": {
-          "texture": "#green",
+          "texture": "#tank_blue",
           "uv": [
             0,
             0,
@@ -1715,6 +1717,38 @@
             16,
             16
           ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.2,
+        12,
+        5.4
+      ],
+      "to": [
+        10.8,
+        12.35,
+        10.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#delta_badge"
+        },
+        "south": {
+          "texture": "#delta_badge"
+        },
+        "east": {
+          "texture": "#delta_badge"
+        },
+        "west": {
+          "texture": "#delta_badge"
+        },
+        "up": {
+          "texture": "#delta_badge"
+        },
+        "down": {
+          "texture": "#delta_badge"
         }
       }
     }

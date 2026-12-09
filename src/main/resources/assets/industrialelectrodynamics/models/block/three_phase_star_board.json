@@ -14,7 +14,9 @@
     "red": "industrialelectrodynamics:block/atelier/red",
     "blue": "industrialelectrodynamics:block/atelier/blue",
     "silver": "industrialelectrodynamics:block/atelier/silver",
-    "copper": "industrialelectrodynamics:block/atelier/copper"
+    "copper": "industrialelectrodynamics:block/atelier/copper",
+    "tank_blue": "industrialelectrodynamics:block/atelier/tank_blue",
+    "star_badge": "industrialelectrodynamics:block/atelier/star_badge"
   },
   "elements": [
     {
@@ -1918,6 +1920,38 @@
             16,
             16
           ]
+        }
+      }
+    },
+    {
+      "from": [
+        5.2,
+        12,
+        5.4
+      ],
+      "to": [
+        10.8,
+        12.35,
+        10.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#star_badge"
+        },
+        "south": {
+          "texture": "#star_badge"
+        },
+        "east": {
+          "texture": "#star_badge"
+        },
+        "west": {
+          "texture": "#star_badge"
+        },
+        "up": {
+          "texture": "#star_badge"
+        },
+        "down": {
+          "texture": "#star_badge"
         }
       }
     }
