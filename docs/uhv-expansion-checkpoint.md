@@ -807,6 +807,36 @@ validated new electrical envelope. All six lots remain partial.
    mappings are retained. Disconnect power and remove the cross-member to
    verify the original closed-loop geometry is recognized again.
 
+## Continuation — converter family regression and game weather (2026-12-08)
+
+- `185aaad` preserves an advanced converter's fault status during restore and
+  subsequent solver steps, rejects a contradictory saved enabled/fault state,
+  and adds configuration, persistence and explicit-reset checks across all
+  24 advanced variants. No change to electrical ratings or trip thresholds.
+  Native workflow [48205266756](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205266756)
+  was still in progress when checked.
+- `199ce99` extends the packaged asset gate for all 24 advanced converter
+  cabinets to compare exact master/section/fallback rotations and model
+  indices, validate inventory models and their texture references, and
+  check the master loot mapping. Native workflow
+  [48205394623](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205394623)
+  was in progress.
+- `a67407e` adds loaded ordinary-voltage native graph tests for each advanced
+  inverter family, including every output phase, energy accounting and
+  retained STOP after graph restore. Native workflow
+  [48205508612](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205508612)
+  was in progress. This does not validate each family's full operating range.
+- `86dc642` extends the real Forge disconnector fixture to repeat its
+  ordinary-voltage switching cycle during Minecraft rain and restore clear
+  weather before teardown. It does not certify the rated wet envelope or
+  modify the simulated electrical protections. Native workflow
+  [48205685285](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48205685285)
+  was in progress.
+- These four source revisions were committed to the development branch; no
+  new candidate or acceptance closure is claimed until CI reports success.
+  This session did not have a complete local checkout with network access
+  to dependencies. The previous verified candidate remains `09c41f5`.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
