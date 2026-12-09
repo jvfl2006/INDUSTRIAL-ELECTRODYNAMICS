@@ -194,4 +194,75 @@ class LotCGameEnergyTest {
         }
     }
 
+
+    private static void acSource(List<EmbeddedPermanentGrid.Device> devices,List<EmbeddedPermanentGrid.Cable> wires,
+                                 long source,int first,int phases){
+        if(phases==1){
+            var n=new CompoundTag();n.putBoolean("Enabled",false);n.putBoolean("EarthReference",false);
+            n.putDouble("DC",0);n.putDouble("RMS",24);n.putDouble("Hz",60);
+            n.putDouble("Phase",0);n.putDouble("Resistance",.25);n.putDouble("TripAmps",1000);
+            devices.add(device(source,"source",root("IEDSource",n)));
+            pair(wires,200+source*10,source,0,2,first);
+        }else{
+            devices.add(device(source,"phase:SOURCE",new CompoundTag()));
+            for(int j=0;j<3;j++)wires.add(cable(200+source*10+j,source,j,2,first+j));
+        }
+    }
+    private static void configureAc(EmbeddedPermanentGrid grid,long source,int phases,double lineV,double angle){
+        if(phases==1){
+            grid.configureSource(id(source),new SourceSettings(true,0,lineV,60,0,.25,1000));
+        }else{
+            var cfg=config(lineV/Math.sqrt(3),true);
+            cfg.putDouble("phase",angle);cfg.putDouble("resistance",.25);cfg.putDouble("trip",1000);
+            grid.configureFamily(id(source),cfg);
+        }
+    }
+    @Test void advancedAcInputFamiliesDeliverUnderLoadAndKeepStopAcrossReload(){
+        for(var kind:ConverterKind.values()){
+            if(kind.mode!=ConverterKind.Mode.RECTIFY&&kind.mode!=ConverterKind.Mode.FREQUENCY)continue;
+            var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+            var wires=new ArrayList<EmbeddedPermanentGrid.Cable>();
+            devices.add(device(2,"converter:"+kind.name(),new CompoundTag()));
+            acSource(devices,wires,1,0,kind.phases);
+            if(kind.twelvePulse())acSource(devices,wires,8,3,3);
+            int outputs=kind.mode==ConverterKind.Mode.RECTIFY?1:kind.phases;
+            for(int j=0;j<outputs;j++){
+                devices.add(load(3+j));
+                wires.add(cable(100+j*2,2,kind.inputCount()+j,3+j,0));
+                wires.add(cable(101+j*2,3+j,1,2,kind.terminals()-1));
+            }
+            try(var g=new EmbeddedPermanentGrid()){
+                g.importAll(devices,wires);
+                double input=kind.secondaryRating()*.4;
+                configureAc(g,1,kind.phases,input,0);
+                if(kind.twelvePulse())configureAc(g,8,3,input,30);
+                var cfg=config(kind.acRating*.15,true);cfg.putDouble("hz",37);
+                g.configureFamily(id(2),cfg);
+                for(int tick=0;tick<100;tick++){
+                    g.tick(tick,128);
+                    assertFalse(g.suspended(id(2)),kind.id+" tick "+tick);
+                }
+                var panel=g.livePanel(id(2));
+                converterLedger(panel);
+                assertTrue(panel.getBoolean("measured"),kind.id+" "+panel);
+                assertTrue(panel.getDouble("outV")>0,kind.id+" "+panel);
+                double delivered=0;
+                for(int j=0;j<outputs;j++){double e=loadEnergy(g,3+j);assertTrue(e>.001,kind.id+" phase "+j);delivered+=e;}
+                assertTrue(delivered<=panel.getDouble("outputJ")+Math.max(.01,panel.getDouble("outputJ")*.005),kind.id);
+                if(kind.mode==ConverterKind.Mode.FREQUENCY){
+                    assertTrue(panel.contains("outputHz"),kind.id+" "+panel);
+                    assertEquals(37,panel.getDouble("outputHz"),4,kind.id);
+                }
+                try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                    var stop=new CompoundTag();stop.putBoolean("stop",true);
+                    restored.configureFamily(id(2),stop);
+                    assertFalse(restored.livePanel(id(2)).getBoolean("enabled"),kind.id);
+                    try(var stopped=EmbeddedPermanentGrid.restore(restored.save())){
+                        assertFalse(stopped.livePanel(id(2)).getBoolean("enabled"),kind.id);
+                    }
+                }
+            }
+        }
+    }
+
 }
