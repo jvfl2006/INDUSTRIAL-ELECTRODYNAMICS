@@ -1,0 +1,136 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import org.junit.jupiter.api.Test;
+import io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Synthetic Minecraft graph regressions, complementary to placed Create fixtures. */
+class LotCGameEnergyTest {
+    private static UUID id(long n){return new UUID(0,n);}
+    private static EmbeddedPermanentGrid.Device device(long n,String type,CompoundTag data){
+        return new EmbeddedPermanentGrid.Device(id(n),new BlockPos((int)n,64,0).asLong(),type,data);
+    }
+    private static CompoundTag root(String key,CompoundTag n){var t=new CompoundTag();t.put(key,n);return t;}
+    private static EmbeddedPermanentGrid.Cable cable(long n,long a,int ap,long b,int bp){
+        return new EmbeddedPermanentGrid.Cable(id(n),new EmbeddedPermanentGrid.Terminal(id(a),ap),new EmbeddedPermanentGrid.Terminal(id(b),bp),.25);
+    }
+    private static void pair(List<EmbeddedPermanentGrid.Cable> wires,long n,long a,int ap,long b,int bp){
+        wires.add(cable(n,a,ap,b,bp));wires.add(cable(n+1,a,ap+1,b,bp+1));
+    }
+    private static CompoundTag config(double volts,boolean enabled){
+        var t=new CompoundTag();t.putDouble("volts",volts);t.putDouble("hz",60);t.putBoolean("enabled",enabled);return t;
+    }
+    private static EmbeddedPermanentGrid.Device load(long n){
+        var t=new CompoundTag();t.putDouble("temperature",20);t.putDouble("dissipated",0);
+        t.putDouble("damage",0);t.putDouble("resistance",100000);
+        return device(n,"RESISTOR_BANK",root("IEDDevice",t));
+    }
+    private static double loadEnergy(EmbeddedPermanentGrid g,long n){
+        return g.deviceState(id(n)).getCompound("IEDDevice").getDouble("dissipated");
+    }
+    private static void converterLedger(CompoundTag panel){
+        double input=panel.getDouble("inputJ"),output=panel.getDouble("outputJ");
+        double stored=panel.getDouble("storedJ"),loss=panel.getDouble("lossJ");
+        assertTrue(Double.isFinite(input)&&Double.isFinite(output)&&Double.isFinite(stored)&&Double.isFinite(loss),panel.toString());
+        assertTrue(input>0&&output>0&&stored>=0&&loss>=0,panel.toString());
+        assertEquals(input,output+stored+loss,Math.max(.01,Math.abs(input)*.005),panel.toString());
+        assertEquals("",panel.getString("faultCode"),panel.toString());
+    }
+    @Test void highRangeGameInvertersDeliverAndRetainOvervoltageLockout(){
+        for(var kind:ConverterKind.values()){
+            if(kind.mode!=ConverterKind.Mode.INVERT)continue;
+            var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+            var wires=new ArrayList<EmbeddedPermanentGrid.Cable>();
+            var source=new CompoundTag();source.putBoolean("Enabled",false);
+            source.putBoolean("EarthReference",false);source.putDouble("DC",24);
+            source.putDouble("RMS",0);source.putDouble("Hz",0);source.putDouble("Phase",0);
+            source.putDouble("Resistance",.25);source.putDouble("TripAmps",1000);
+            devices.add(device(1,"source",root("IEDSource",source)));
+            devices.add(device(2,"converter:"+kind.name(),new CompoundTag()));
+            pair(wires,100,1,0,2,0);
+            for(int j=0;j<kind.phases;j++){
+                devices.add(load(3+j));wires.add(cable(102+2*j,2,kind.inputCount()+j,3+j,0));
+                wires.add(cable(103+2*j,3+j,1,2,kind.terminals()-1));
+            }
+            try(var g=new EmbeddedPermanentGrid()){
+                g.importAll(devices,wires);
+                g.configureSource(id(1),new SourceSettings(true,kind.dcRating*.8,0,0,0,.25,1000));
+                var cfg=config(kind.acRating*.5,true);g.configureFamily(id(2),cfg);
+                for(int tick=0;tick<60;tick++){
+                    g.tick(tick,128);assertFalse(g.suspended(id(2)),kind.id+" tick "+tick);
+                }
+                var panel=g.livePanel(id(2));converterLedger(panel);
+                assertTrue(panel.getDouble("outV")>kind.acRating*.1,kind.id+" "+panel);
+                double delivered=0;
+                for(int j=0;j<kind.phases;j++){double e=loadEnergy(g,3+j);assertTrue(e>0,kind.id);delivered+=e;}
+                assertTrue(delivered<=panel.getDouble("outputJ")+Math.max(.01,panel.getDouble("outputJ")*.005),kind.id);
+                g.configureSource(id(1),new SourceSettings(true,kind.dcRating*1.2,0,0,0,.25,1000));
+                for(int tick=60;tick<65;tick++){g.tick(tick,128);assertFalse(g.suspended(id(2)),kind.id+" overrange");}
+                var fault=g.livePanel(id(2));
+                assertEquals("DC OVERVOLTAGE",fault.getString("faultCode"),kind.id+" "+fault);
+                assertFalse(fault.getBoolean("enabled"),kind.id);
+                try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                    assertEquals("FAULT",restored.livePanel(id(2)).getString("status"),kind.id);
+                    restored.configureFamily(id(2),cfg);
+                    assertFalse(restored.livePanel(id(2)).getBoolean("enabled"),kind.id);
+                }
+            }
+        }
+    }
+    @Test void syntheticHighRangeGameCollectorTransfersThroughVolumeAndConversion(){
+        var generator=new CompoundTag();generator.putDouble("voltageLimit",50000);
+        var tx=new CompoundTag();tx.putBoolean("formed",true);tx.putString("assemblyClass","INDUSTRIAL");
+        tx.putInt("segments",18);tx.putInt("p",40000);tx.putInt("s",400);
+        var coils=new ListTag();
+        for(int j=0;j<2;j++){
+            var c=new CompoundTag();c.putBoolean("secondary",j==1);c.putInt("sign",1);
+            c.putLong("pos",new BlockPos(j,64,5).asLong());c.putInt("sections",j==0?4:1);
+            if(j==0){c.putIntArray("windingCells",new int[]{25,25,25,25});c.putIntArray("windingLanes",new int[]{1,1,1,1});}
+            else c.putIntArray("windingLanes",new int[]{1});
+            coils.add(c);
+        }
+        tx.put("coils",coils);
+        var rect=ConverterKind.LAB_EXTENDED_RECTIFIER_SINGLE;
+        var inv=ConverterKind.LAB_EXTENDED_INVERTER_SINGLE;
+        var devices=List.of(device(1,EmbeddedGeneratorDevices.AC_SINGLE,root("IEDGenerator",generator)),
+            device(2,"supervisor",root("IEDSupervisor",tx)),device(3,"converter:"+rect.name(),new CompoundTag()),
+            device(4,"converter:"+inv.name(),new CompoundTag()),load(5));
+        var wires=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        pair(wires,100,1,0,2,0);pair(wires,102,2,2,3,0);
+        pair(wires,104,3,2,4,0);pair(wires,106,4,2,5,0);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(devices,wires);
+            g.configureFamily(id(3),config(400,true));g.configureFamily(id(4),config(12,true));
+            for(int tick=0;tick<100;tick++){
+                // Existing synthetic high-range game shaft profile, not a Create placement test.
+                g.generatorDrive(id(1),1800,1000,244,.5);
+                g.tick(tick,128);
+                assertFalse(g.suspended(id(1)),"game high-range chain tick "+tick);
+            }
+            var armature=g.livePanel(id(1));var supervisor=g.livePanel(id(2));
+            var bridge=g.livePanel(id(3));var inverter=g.livePanel(id(4));
+            assertEquals("",armature.getString("fault"),armature.toString());
+            assertTrue(armature.getDouble("v0")>40000,armature.toString());
+            assertFalse(supervisor.getBoolean("insulationTripped"),supervisor.toString());
+            assertEquals(40000,supervisor.getList("coils",10).getCompound(0).getInt("capacity"));
+            converterLedger(bridge);converterLedger(inverter);
+            double shaft=armature.getDouble("mechanicalJ"),generated=armature.getDouble("electricalJ");
+            assertTrue(shaft>0&&generated>0);
+            assertEquals(shaft,generated+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ"),Math.max(.01,shaft*.005));
+            assertTrue(loadEnergy(g,5)>0);
+            assertTrue(loadEnergy(g,5)<=inverter.getDouble("outputJ")+.01);
+            assertTrue(bridge.getDouble("inputJ")+supervisor.getDouble("copperLossJ")
+                +supervisor.getDouble("magnetizingLossJ")<=generated+Math.max(.01,generated*.03));
+            assertTrue(inverter.getDouble("inputJ")<=bridge.getDouble("outputJ")+Math.max(.01,bridge.getDouble("outputJ")*.03));
+            try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                var after=restored.livePanel(id(4));
+                assertEquals(inverter.getDouble("storedJ"),after.getDouble("storedJ"),0);
+                var stop=new CompoundTag();stop.putBoolean("stop",true);restored.configureFamily(id(4),stop);
+                assertFalse(restored.livePanel(id(4)).getBoolean("enabled"));
+            }
+        }
+    }
+}
