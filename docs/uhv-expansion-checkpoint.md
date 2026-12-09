@@ -919,12 +919,34 @@ existing solver regressions in subsequent builds.
   approximation; real material/field behavior is outside scope. No full
   class-range or per-family loss validation is claimed.
 
+## Owner priority — Lot B partial closure (2026-12-09)
+
+The owner explicitly accepted partial closure of B and requested that manual
+Minecraft validation be retained for later. Proceed to C rather than blocking
+on B. Full native run 48356214976 and isolated run 48356214406 on `66147eb`
+completed successfully, including the installed 46 kV virtual game fixture.
+Candidate artifact: https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48356214976/artifacts/16309522965
+
+Manual owner checklist (Minecraft only):
+- Build thick, irregular magnetic cores and multi-layer winding extensions;
+  confirm the controller identifies the geometry and counts capacity correctly.
+- Test the reported 46 kV in-game source and transformer with loads; observe
+  input/output, power, saturation, temperature and the virtual protection panel.
+- Check HV/EHV/UHV class behavior and disconnected reset after a virtual trip.
+- Save/reopen and unload/reload chunks; verify winding settings, identities,
+  connections and magnetic state. Remove/reinstall an extension and verify reformation.
+- Try larger structures within the implemented budget and shared-core assemblies;
+  report graphical or numerical faults and performance observations.
+Differentiated loss models, full operating-range acceptance and general nonlinear
+shared-path modeling are deferred engineering work, not manual tests that can
+implement missing behavior. Keep existing B regressions during C development.
+
 ## Acceptance gates
 
 | Lot | Evidence | Still outstanding |
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | **Closed — owner acceptance confirmed 2026-12-09.** No remaining Lot A release gate; no arbitrary-world TPS guarantee. |
-| B | Volumetric windings and active magnetic layers, 2,048-cell budget (1,021-cell placed fixture passed), bounded coupled game modes and cross-path load transfer, differentiated winding protection, three-family native restart | Latest combined build and installed high-range fixture, full class-range/geometry/loss matrix, retained expanded/shared assemblies and final manual acceptance |
+| B | Volumetric windings and active magnetic layers, 2,048-cell budget (1,021-cell placed fixture passed), bounded coupled game modes and cross-path load transfer, differentiated winding protection, three-family native restart, installed 46 kV game fixture and full native CI passed | **Partially closed by owner; proceed to C.** Manual gameplay checklist retained below; full class-range/geometry/loss matrix and more detailed loss models deferred, not certified complete. |
 | C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors; all advanced inverter families on ordinary game circuits | Higher-voltage Create cascade and full operating-range matrix across converter families |
 | D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, ordinary game weather lifecycle, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
@@ -932,9 +954,8 @@ existing solver regressions in subsequent builds.
 
 ### Next verification cases
 
-- B: inspect installed high-range and combined CI results; complete the
-  full class-range and per-family loss matrix, retained expanded/shared
-  assemblies and manual gameplay acceptance.
+- B: deferred to owner gameplay acceptance and any resulting corrective work;
+  use the retained checklist below. Development priority is now C.
 - C: run a loaded Create-driven cascade near the reported 46 kV input,
   including the frequency and shaft-work measurements.
 - D: extend station protection and repeat the installed divider and switch
