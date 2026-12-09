@@ -733,9 +733,36 @@ validated new electrical envelope. All six lots remain partial.
   the measured ratio and losses, raises the source to 2 MV, then checks
   that the divider opens while the source remains untripped. The numerical
   divider test independently covers the durable overrange state.
+- Full run [48202860819](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48202860819)
+  on `cf63a36` passed the dry physical installation. At 1,199,999.99968 V DC
+  input, the recorder measured 1,199.99879 V on the tap. The divider opened
+  when the input was raised to 2 MV, and the programmable source stayed
+  untripped. The same workflow passed packaging, the 32-circuit workload
+  and same-world restart with Create present and Power Grid absent.
+  Candidate artifact 16237447799 records that revision.
 - The graphical workflow includes a wired, unpowered installation of the two
   assemblies. It checks every physical terminal section and both baked
   inventory models and captures a separate view.
+
+## Verified candidate — `09c41f5`
+
+- [Native Forge and packaging 48203331496](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48203331496)
+  passed the numerical and in-game electrical suites, packaging and
+  same-world restart with Create installed and Power Grid absent. The run
+  reproduced the dry 1.2 MV divider measurement, 2 MV isolation, the
+  two-source twelve-pulse cabinet, both loaded three-phase shaft fixtures,
+  and the disconnector's contact and reopening. The native 32-circuit
+  workload measured 46.688 ms server-event p95, 41.021 ms authority p95,
+  31.138 ms solver p95 and 0.734 ms validation p95 across 20 samples.
+- [Graphical Forge 48203331497](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48203331497)
+  passed the wired wide-span source and divider scene, their inventory and
+  terminal models, the full disconnector and the corrected phase screen.
+  Manual review confirmed that both equipment bodies, high-side columns
+  and connecting cables are visible in the wide-span screenshot.
+- [Candidate JAR artifact 16237503182](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48203331496/artifacts/16237503182).
+  JAR SHA-256 `3d23027a9786091759d32cc55b0d1032859ad42ca0599c687263f59a90b2f1ff`.
+  The candidate supports manual Minecraft validation. The acceptance
+  gates below still apply to the full expansion.
 
 ### Manual instrument check in Minecraft
 
@@ -786,10 +813,24 @@ validated new electrical envelope. All six lots remain partial.
 | --- | --- | --- |
 | A | Numerical diagnostics CI passed; checked factorization, precision migration, transactional numerical rollback, 256-island graph tests, AC/DC energy audit, 32 active game circuits in Forge, native restart; thermal evidence | Manual original-world/root-cause acceptance; no arbitrary-world TPS guarantee |
 | B | Shared-flux return branches, energized 420/422-cell structures and two secondary loads, copper and magnetic geometry, native three-family restart and incremental dirty-chunk validation | Independently wound nonlinear paths, differentiated per-family loss models and full class-range acceptance |
-| C | Six lab converter variants, loaded twelve-pulse rectifier and ordinary Create AC chain through two transformer stages with an energy audit | Remaining families, three-phase collector and high-range end-to-end gameplay acceptance |
-| D | Distribution parts, operations console, redstone alarm, quality recorder, loaded 2/10/50 km pi sections and divider component rated tests | Full mechanical and electrical station families and loaded world installation at the rated divider limit |
+| C | Loaded twelve-pulse cabinet, real Create monophase cascade and loaded star/delta collectors with measured energy | Higher-voltage Create cascade and full operating-range matrix across converter families |
+| D | Distribution equipment, 2/10/50 km pi sections, 300-cell air disconnector, physical dry 1.2 MV divider and 2 MV isolation | Remaining UHV equipment families, broader protection interactions, weather and physically distributed grid acceptance |
 | E | Dedicated models, bilingual catalog and real client screenshots | Remaining equipment assets and comprehensive orientation/lighting/manual review |
 | F | Native compilation, regression suite, packaged resource checks and restart without Power Grid | All remaining A–E requirements and final manual release acceptance |
+
+### Next verification cases
+
+- A: reproduce the historical heating incident with its original fixture
+  and version. The original world and incident logs were unavailable.
+- B: verify a model with distinct winding flux paths against its measured
+  energy balance and validate each transformer family under its intended
+  game loading and voltage ranges.
+- C: run a loaded Create-driven cascade near the reported 46 kV input,
+  including the frequency and shaft-work measurements.
+- D: extend station protection and repeat the installed divider and switch
+  checks with changing weather and independently loaded remote chunks.
+- E/F: inspect the remaining inventory and placed variants in both locales,
+  then qualify one candidate across the installation and performance matrix.
 
 The extreme experimental source/recorder numerical range is not an operational
 rating for every device. Do not label this branch as a complete A–F release until

@@ -1,4 +1,9 @@
 # Handover — start here
+
+The UHV expansion on `wip-ac-generation-conversion` uses the
+[UHV expansion checkpoint](../uhv-expansion-checkpoint.md) for tested revisions,
+manual scenarios and open acceptance gates. The consolidation history follows below.
+
 As of 2026-12-05, working branch build-130-consolidation. Read AGENTS.md, PROJECT_CONTEXT, ARCHITECTURE, PHYSICS, REGRESSION_BASELINE, MIGRATION_STATUS, TEST_HISTORY, BACKLOG and DECISIONS in this directory. Read relevant existing docs in parent directory and inspect actual code/CI. This is a historical reconstruction from accessible chats and repository evidence, not exhaustive source audit.
 Last functional pre-migration baseline 129.3, f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c. Last code change before this documentation b3cbb52 (batch topology tests written). No build or runtime test confirmed for consolidation.
 Immediate next task: authoritative native topology world lifecycle, not more equipment. Inspect EmbeddedPermanentGrid, EmbeddedGridSavedData, EmbeddedWorldBridge, PersistentGridRuntime, EmbeddedLiveMna and physical cable/device hooks. Plan transactional handoff, prevent double simulation, preserve old saves. Run existing tests and update strict verifier legitimately. Establish baseline regression harness. Do not ship incomplete native prototype as full mod.

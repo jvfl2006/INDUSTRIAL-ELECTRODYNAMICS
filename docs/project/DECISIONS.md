@@ -11,3 +11,11 @@
 
 ### Consolidated migration execution
 Group by shared dependency boundaries and equipment families, with a single comparative regression checkpoint per coherent batch. User requests no early no-PG boot; retain mandatory dependency until the documented preflight gate. Track implementation, executed tests and actual gameplay separately. See MIGRATION_EXECUTION_PLAN.md; do not treat direct-reference count as functional completion.
+
+### UHV laboratory geometry
+
+The rated divider uses separated terminal bays and the existing game arc
+model, as validated against the physical world in run 48202860819.
+Existing compact dividers retain their state and solver behavior. The
+wide-span lab source shares the programmable source's model, settings and
+protection. See the [UHV expansion checkpoint](../uhv-expansion-checkpoint.md).

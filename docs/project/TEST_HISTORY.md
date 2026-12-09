@@ -1,4 +1,20 @@
 # Historical test ledger
+
+## UHV expansion — 2026-12-08
+
+`cf63a36` passed [48202860819](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/48202860819)
+with 44 standalone solver cases and 534 Forge-suite cases, packaging, a live
+Create-enabled world without Power Grid, and restart. The installed dry
+divider measured 1,199,999.99968 V input and 1,199.99879 V on the tap.
+At 2 MV the divider isolated the tap with the source untripped. Refer to the
+[UHV expansion checkpoint](../uhv-expansion-checkpoint.md) for current scope
+and evidence.
+
+`09c41f5` repeated the native game and restart acceptance in 48203331496.
+Actual client run 48203331497 passed both wide-span instrument bodies,
+the modeled terminal sections, their inventory models and the disconnector
+and phase source UI. The approved candidate artifact is 16237503182.
+
 Historical chat observations, not freshly reproduced or independently certified. Preserve raw logs/screenshots when available.
 - Foundation reported 24 V DC/AC RMS 60 Hz, 2 A, 48 W, 2.40 J/tick; PF 0.500 was a separate reported case (verify setup).
 - Alpha5 transformer unloaded 200:100: 109.452 V/60 Hz; magnetization 2.230 A, 490.588 VA, 1.268 W, PF .003; linear model. 10 ohm load later showed 640 Hz, 698.318 V, source tripped; suspected numerical instability, later reported fixed. Modular plan TX-01–10: assembly, chunks, ratios, RL/RC, short/DC/overflux, 64/128/256 substeps, save/reload, MSPT, localization/permissions and LAB regressions.

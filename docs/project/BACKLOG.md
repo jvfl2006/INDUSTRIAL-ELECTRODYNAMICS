@@ -1,4 +1,8 @@
 # Backlog (historical requests, verify current implementation)
+
+The [UHV expansion checkpoint](../uhv-expansion-checkpoint.md#acceptance-gates)
+tracks the open expansion items on the AC development branch.
+
 Priority now: topology ownership, persistence, regression automation, equipment migration, no-PG launch. No new content until foundation stable.
 - Cables: own physical entities/terminals/connectors, render state after burn, temperature resistivity, grounding, TOP own data, geometry and long-distance persistence.
 - Arcs: universal voltage-based inception/extinction, intelligent paths, weather thresholds, corona, step voltage, PPE, entity contact; switch rod 3D render and thermal limits, eliminate unrealistic low-voltage long arcs.

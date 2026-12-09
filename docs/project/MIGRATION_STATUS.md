@@ -1,4 +1,10 @@
 # Migration status — 2026-12-05
+
+The later UHV development branch has verified Forge startup and same-world
+restart with Create installed and Power Grid absent. Its separate expansion
+acceptance is tracked in the [UHV expansion checkpoint](../uhv-expansion-checkpoint.md).
+The entries below describe the original migration work.
+
 Working branch build-130-consolidation created from 129.14 head 566cd0b860435b7dbe77a5a80c0bb26064c6cf6d. Native prototype diverged (28 ahead, 240 behind at prior comparison). 
 Commits: 67fb012 default embedded Java enabled; f9d0ced backend interception broadened (review enum/native dispatch); be35c78 version 130-consolidation-preview; b6556ce verifier update; 27f0a86 docs; 3674536 batch topology edits and queries; b3cbb52 tests written. No compilation/runtime confirmation for these consolidation changes. Existing strict verify_live_engine.py may require deliberate scope update, not bypass.
 Implemented in source: embedded JavaMNA adapter, logical permanent graph, isolated bridge, thermal and measurement state, batch topology edits. Still PG owns actual live topology, physical cable entities, block lifecycle and integration. No claim of full independence. No reliable percentage.
