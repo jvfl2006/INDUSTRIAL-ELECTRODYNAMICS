@@ -52,6 +52,7 @@ public final class NativeFreshAuthorityFixture {
     private static NativeIndustrialGameChainFixture industrialChain;
     private static NativeIndependentCoreFixture independentCore;
     private static NativeCoupledCoreFixture coupledCore;
+    private static NativeHighRangeSupervisorFixture highRangeSupervisor;
     private static BlockPos colossalSource,colossalLoadA,colossalLoadB;
     private static int colossalBaselineDevices,colossalBaselineCables;
     private static double colossalInitialCopper,colossalInitialMagnetizing,colossalSinglePathInductance,colossalUnreinforcedResistance;
@@ -671,7 +672,11 @@ public final class NativeFreshAuthorityFixture {
             }
             if(phase==211){
                 if(!coupledCore.step(level,owner))return;
-                coupledCore=null;phase=170;return;
+                coupledCore=null;highRangeSupervisor=new NativeHighRangeSupervisorFixture(level,modularPos.offset(0,25,5),grid,owner.totalTicks());phase=212;return;
+            }
+            if(phase==212){
+                if(!highRangeSupervisor.step(level,owner))return;
+                highRangeSupervisor=null;phase=170;return;
             }
             if(phase==170||phase==174){
                 boolean heavy=phase==174;var pos=modularPos.offset(0,0,5);
