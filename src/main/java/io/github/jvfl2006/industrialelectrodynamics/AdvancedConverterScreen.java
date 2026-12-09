@@ -30,10 +30,10 @@ final class AdvancedConverterScreen extends Screen {
         for(int j=0;j<tabs.length;j++){int t=j;button(tr(tabs[j]).getString(),5+j*49,26,48,()->{tab=t;visibility();});}
         volts=field(msg("voltage"),data.getString("mode").equals("RECTIFY")?data.getDouble("dcTarget"):data.getDouble("volts"),8);hz=field(msg("frequency"),data.getDouble("hz"),119);
         sequence=button(modeLabel(),230,152,115,()->{if(data.getString("mode").equals("RECTIFY"))regulated=!regulated;else reverse=!reverse;sequence.setMessage(Component.literal(modeLabel()));});
-        apply=button(msg("apply"),8,182,118,()->send(true));stop=button(tr("stop").getString(),131,182,88,()->{var t=new CompoundTag();t.putBoolean("stop",true);LabNetwork.request(pos,true,t);error="";});reset=button(msg("reset"),224,182,121,()->{var t=new CompoundTag();t.putBoolean("reset",true);LabNetwork.request(pos,true,t);});
+        apply=button(msg("apply"),8,182,118,()->send(true));stop=button(tr("stop").getString(),8,210,88,()->{var t=new CompoundTag();t.putBoolean("stop",true);LabNetwork.request(pos,true,t);error="";});reset=button(msg("reset"),224,182,121,()->{var t=new CompoundTag();t.putBoolean("reset",true);LabNetwork.request(pos,true,t);});
         button(Component.translatable("ied.ui.close").getString(),278,210,67,()->onClose());visibility();
     }
-    private void visibility(){if(volts==null)return;boolean edit=fresh()&&data.getBoolean("editable")&&!data.getBoolean("numericalSuspended"),control=tab==4,ac=!data.getString("mode").equals("RECTIFY");volts.setVisible(control);hz.setVisible(control&&ac);volts.setEditable(edit);hz.setEditable(edit);sequence.visible=control&&(!ac||data.getInt("phases")==3);apply.visible=stop.visible=control;reset.visible=tab==5;sequence.active=apply.active=stop.active=reset.active=edit;}
+    private void visibility(){if(volts==null)return;boolean edit=fresh()&&data.getBoolean("editable")&&!data.getBoolean("numericalSuspended"),control=tab==4,ac=!data.getString("mode").equals("RECTIFY");volts.setVisible(control);hz.setVisible(control&&ac);volts.setEditable(edit);hz.setEditable(edit);sequence.visible=control&&(!ac||data.getInt("phases")==3);apply.visible=control;stop.visible=true;reset.visible=tab==5;sequence.active=apply.active=reset.active=edit;stop.active=fresh()&&data.getBoolean("editable");}
     private void send(boolean enabled){try{var t=new CompoundTag();boolean rect=data.getString("mode").equals("RECTIFY");t.putDouble("volts",rect?data.getDouble("volts"):Double.parseDouble(volts.getValue().replace(',','.')));t.putDouble("dcTarget",rect?Double.parseDouble(volts.getValue().replace(',','.')):data.getDouble("dcTarget"));t.putBoolean("regulated",rect&&(enabled?regulated:data.getBoolean("regulated")));t.putDouble("hz",Double.parseDouble(hz.getValue().replace(',','.')));t.putBoolean("reverse",reverse);t.putBoolean("enabled",enabled);LabNetwork.request(pos,true,t);error="";}catch(IllegalArgumentException ex){error=msg("invalid");}}
     private String n(String key){return data.contains(key,99)&&Double.isFinite(data.getDouble(key))?String.format(Locale.ROOT,"%.2f",data.getDouble(key)):"--";}
     private String q(String key,String unit){
@@ -65,10 +65,17 @@ final class AdvancedConverterScreen extends Screen {
                     line(g,msg("secondary_rating",q("secondaryRating","V L-L")),196,MUTED);
                 }
             }
-            case 2->{line(g,msg("bus",data.getBoolean("numericalSuspended")?"-- V":q("bus","V")),72,FG);line(g,msg("link_energy",q("storedJ","J"),q("capacityJ","J")),91,OK);line(g,msg("unresolved",q("unresolvedJ","J")),110,FG);line(g,msg("link_note"),128,MUTED);if(data.getInt("pulses")==12)line(g,msg("bridge_note"),146,MUTED);}
+            case 2->{line(g,msg("bus",data.getBoolean("numericalSuspended")?"-- V":q("bus","V")),72,FG);line(g,msg("link_energy",q("storedJ","J"),q("capacityJ","J")),91,OK);line(g,msg("unresolved",q("unresolvedJ","J")),110,FG);line(g,msg("link_note"),128,MUTED);if(data.getInt("pulses")==12)line(g,msg("bridge_note"),146,MUTED);
+                double capacity=data.getDouble("capacityJ"),stored=data.getDouble("storedJ");
+                double fraction=capacity>0&&Double.isFinite(stored)&&Double.isFinite(capacity)?Math.max(0,Math.min(1,stored/capacity)):0;
+                g.fill(x+8,y+168,x+W-8,y+181,0xff152329);
+                if(fraction>0)g.fill(x+9,y+169,x+9+(int)((W-18)*fraction),y+180,0xff4c9377);
+                String percentage=String.format(Locale.ROOT,"%.0f%%",fraction*100);
+                g.drawCenteredString(font,percentage,x+W/2,y+170,FG);
+            }
             case 3->{line(g,msg("measured",measured("outV","V RMS"),measured("outA","A RMS")),72,FG);line(g,msg("output_freq",measured("outputHz","Hz")),91,FG);line(g,msg("signed_output",measured("outputW","W")),110,OK);line(g,msg("output_ledger",q("outputJ","J")),128,FG);}
             case 4->{boolean rect=data.getString("mode").equals("RECTIFY");line(g,msg(rect?"rect_note":"ac_note"),72,MUTED);line(g,msg("maximum",q(rect?"dcRating":"acRating","V")),91,FG);line(g,msg(rect?"dc_fields":"ac_fields"),140,MUTED);}
-            case 5->{line(g,msg("latched",data.getString("faultCode").isEmpty()?msg("none"):data.getString("faultCode")),72,BAD);line(g,msg("protection_note"),91,FG);line(g,msg("reset_note"),110,MUTED);}
+            case 5->{line(g,msg("latched",data.getString("faultCode").isEmpty()?msg("none"):data.getString("faultCode")),72,data.getString("faultCode").isEmpty()?OK:BAD);line(g,msg("protection_note"),91,FG);line(g,msg("reset_note"),110,MUTED);}
             case 6->{line(g,msg("temperature",n("temperature")),72,FG);line(g,msg("loss",q("lossJ","J")),91,FG);line(g,msg("input_ledger",q("inputJ","J")),110,FG);line(g,msg("output_ledger",q("outputJ","J")),128,FG);}
         }
         if(!error.isEmpty())line(g,error,204,BAD);super.render(g,mx,my,pt);
