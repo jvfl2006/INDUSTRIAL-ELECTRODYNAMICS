@@ -89,7 +89,7 @@ final class SupervisorScreen extends Screen {
     private static String msg(String k,Object... args){return tr(k,args).getString();}
     private void saveDraft(){if(p!=null){pDraft=p.getValue();sDraft=s.getValue();vDraft=v.getValue();fDraft=f.getValue();}}
     @Override protected void init(){
-        x=(width-W)/2;y=(height-H)/2;clearWidgets();p=s=v=f=null;apply=choose=prev=next=null;
+        x=(width-W)/2;y=(height-H)/2;clearWidgets();p=s=v=f=null;apply=choose=prev=next=resetInsulation=null;
         java.util.Arrays.fill(windingFields,null);java.util.Arrays.fill(windingApply,null);java.util.Arrays.fill(observedTurns,-1);
         String[] tabs={"structure","windings","diagnostic","help","magnetics","thermal","electrical","protection","energy","overview"};
         int group=tab/3;

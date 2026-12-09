@@ -602,7 +602,22 @@ public final class NativeFreshAuthorityFixture {
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed")){require(owner.totalTicks()<startTick+60,"colossal game assembly did not reform");return;}
                 require(id.equals(modularId)&&panel.getInt("volumeCells")==421&&panel.getInt("supportCells")==79&&panel.getInt("magneticCycles")==2,"colossal rebuild identity or support count");
+                var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
+                for(int y=20;y<60;y++)for(int z=3;z<=17;z++){
+                    var cell=pos.offset(1,y,z);
+                    require(NativeLoadedWorld.loaded(level,cell)&&level.isEmptyBlock(cell)&&level.setBlock(cell,pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"extended game volume cell "+cell);
+                }
+                startTick=owner.totalTicks();phase=168;return;
+            }
+            if(phase==168){
+                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();var panel=grid.livePanel(id);
+                if(!panel.getBoolean("formed")||panel.getInt("volumeCells")!=1021){require(owner.totalTicks()<startTick+100,"extended game volume formation");return;}
+                require(panel.getInt("supportCells")==679&&panel.getInt("magneticCycles")==2,"extended volume counts");
+                require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"extended volume footprint");
+                require(!grid.suspended(id),"extended volume numerical suspension");
+                LogUtils.getLogger().info("IED_NATIVE_LARGE_CORE_BUDGET_PASS: 1021-cell placed game assembly, verified footprint and solver residency");
                 require(level.removeBlock(pos,false),"colossal cleanup console");
+                for(int y=20;y<60;y++)for(int z=3;z<=17;z++)require(level.removeBlock(pos.offset(1,y,z),false),"extended volume cleanup");
                 require(level.removeBlock(pos.offset(2,80,0),false),"colossal return path cleanup");
                 require(level.removeBlock(pos.offset(3,4,-1),false),"colossal winding reinforcement cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=147;y++)if(x!=2||y==-1||y==147)level.removeBlock(pos.offset(x,y,0),false);

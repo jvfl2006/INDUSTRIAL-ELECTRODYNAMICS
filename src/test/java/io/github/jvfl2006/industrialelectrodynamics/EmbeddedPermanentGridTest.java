@@ -1179,6 +1179,50 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void gameWindingClassLimitsDifferentiateTheHighRangeFixtureAndLatchAcrossSave(){
+        // Synthetic game circuit, not a real transformer design or insulation rating.
+        for(var family:List.of(SupervisorAssemblyClass.STANDARD,SupervisorAssemblyClass.INDUSTRIAL)){
+            var n=new CompoundTag();n.putString("assemblyClass",family.name());n.putBoolean("formed",true);
+            n.putInt("p",40000);n.putInt("s",40000);n.putInt("segments",240);
+            var coils=new ListTag();
+            for(int j=0;j<2;j++){
+                var c=new CompoundTag();c.putInt("sign",1);c.putBoolean("secondary",j==1);
+                c.putInt("sections",100);c.putLong("pos",new BlockPos(j,64,5).asLong());coils.add(c);
+            }
+            n.put("coils",coils);
+            var src=source(1,0);var cfg=src.state();
+            var sourceSettings=cfg.getCompound("IEDSource");
+            sourceSettings.putDouble("DC",0);sourceSettings.putDouble("RMS",46_000);sourceSettings.putDouble("Hz",60);
+            var meter=new EmbeddedPermanentGrid.Device(id(3),new BlockPos(0,64,8).asLong(),"EXPERIMENTAL_RECORDER",new CompoundTag());
+            try(var grid=new EmbeddedPermanentGrid()){
+                grid.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),cfg),
+                    new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,5).asLong(),"supervisor",state("IEDSupervisor",n)),meter,
+                    source(4,12),resistor(5,16)),
+                    List.of(cable(11,1,0,2,0,.01),cable(12,1,1,2,1,.01),
+                        cable(13,2,2,3,0,.01),cable(14,2,3,3,1,.01),
+                        cable(15,4,0,5,0,.25),cable(16,4,1,5,1,.25)));
+                for(int tick=0;tick<30;tick++){grid.tick(tick,128);assertFalse(grid.suspended(id(2)),"game fixture suspended: "+family+" tick "+tick);}
+                var panel=grid.livePanel(id(2));boolean expectTrip=family==SupervisorAssemblyClass.STANDARD;
+                assertEquals(expectTrip,panel.getBoolean("insulationTripped"),family+" "+panel);
+                assertTrue(panel.getDouble("insulationPeak")>0);
+                if(expectTrip){
+                    assertEquals(0,panel.getDouble("energy"),0);
+                    var cmd=new CompoundTag();cmd.putBoolean("resetInsulation",true);
+                    assertThrows(IllegalArgumentException.class,()->grid.configureFamily(id(2),cmd));
+                }else{
+                    assertTrue(grid.livePanel(id(3)).getDouble("vrms")>1000,"game recorder "+grid.livePanel(id(3)));
+                    assertTrue(energy(grid)>0);
+                }
+                double independent=grid.deviceState(id(4)).getCompound("IEDSource").getDouble("DeliveredJ");
+                try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
+                    assertEquals(expectTrip,restored.livePanel(id(2)).getBoolean("insulationTripped"));
+                    restored.tick(30,128);
+                    assertFalse(restored.suspended(id(5)));
+                    assertTrue(restored.deviceState(id(4)).getCompound("IEDSource").getDouble("DeliveredJ")>independent);
+                }
+            }
+        }
+    }
     @Test void teslaNativeGridRetainsReservoirAndControlsAcrossSave(){
         try(var g=new EmbeddedPermanentGrid()){
             var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",100);
