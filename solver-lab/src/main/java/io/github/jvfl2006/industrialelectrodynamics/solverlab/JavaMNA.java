@@ -45,7 +45,8 @@ public class JavaMNA implements IMNA {
 
     private double[] columnScales;
     private double[] rowScales;
-    private double[] residualMagnitude,residualCompensation;
+    private double[] residualMagnitude,residualCompensation,meritBudget;
+    private DMatrixRMaj baseTrial;
     private double rawResidual=Double.NaN;
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
@@ -204,6 +205,7 @@ public class JavaMNA implements IMNA {
         StateDelta = new DMatrixRMaj(size, 1);
         StateVector = NewState;
         residualMagnitude=new double[size];residualCompensation=new double[size];
+        meritBudget=new double[size];baseTrial=new DMatrixRMaj(size,1);
 
         if(SCALING) {
             columnScales = new double[size];
@@ -314,15 +316,36 @@ public class JavaMNA implements IMNA {
         ++scalesAge;
     }
 
+    /** Fixed row weights for the entire backtracking search: changing a
+     * port's derivative changes Ax and b individually, but not the physical
+     * residual. Recomputing the normalization at every trial can reject a
+     * physically improving candidate as it crosses a current-limit knee.
+     */
+    private double fixedMerit(){
+        double merit=0;
+        for(int row=0;row<ErrorVector.getNumRows();row++)
+            merit=Math.hypot(merit,ErrorVector.data[row]/meritBudget[row]);
+        return merit;
+    }
+
+    private boolean hasSafeguardedPort(){
+        // Keep the already validated converter and multi-hook paths unchanged.
+        int hooks=0;boolean optIn=false;
+        for(var hook:network.innerHooks()){hooks++;optIn|=hook.safeguardedNewton();}
+        return hooks==1&&optIn;
+    }
+
     @Override
     public void singleTick() {
         lastIterations=-1;lastResidual=Double.NaN;
         PERF.start();
         int maxIterations = network.maxIterations(network.hasHooks());
+        boolean safeguarded=network.scaleAwareResiduals()&&hasSafeguardedPort();
         int i;
         double norm = Double.POSITIVE_INFINITY;
         for (i = 0; i < maxIterations; ++i) {
-            if(i == 0 || network.scaleAwareResiduals())
+            boolean rescue=safeguarded&&i>=8;
+            if(i == 0 || rescue)
                 iterHooks(i, maxIterations);
             var workMatrix = Jacobian;
             computeResidual();
@@ -337,6 +360,14 @@ public class JavaMNA implements IMNA {
             // A stagnant invalid native solution must not be declared finished.
             // After the initial solve, solve for the correction from the compensated residual.
             boolean correction=nativePrecision&&i>0;
+            double initialMerit=0;
+            if(rescue){
+                baseTrial.setTo(StateVector);
+                for(int row=0;row<ErrorVector.getNumRows();row++)
+                    meritBudget[row]=minimumAllowedPrecision+ROUND_OFF_ULPS*Math.ulp(residualMagnitude[row]);
+                initialMerit=fixedMerit();
+                scalesAge=MAX_SCALE_REUSE_COUNT;
+            }
             if(correction){
                 if(dNorm<relativeStoppingCriterion)scalesAge=MAX_SCALE_REUSE_COUNT;
                 for(int row=0;row<ResidualVector.getNumRows();row++)ResidualVector.data[row]=-ErrorVector.data[row];
@@ -388,32 +419,38 @@ public class JavaMNA implements IMNA {
             var valid = solved && !MatrixFeatures_DDRM.hasUncountable(StateVector);
             if (valid) {
                 CommonOps_DDRM.subtract(StateVector, StateDelta, StateDelta);
+                if(rescue){
+                    // StateDelta is the Newton direction. Evaluate the full step
+                    // and progressively smaller steps without changing history.
+                    boolean accepted=false;
+                    for(int k=0;k<=40;k++){
+                        double factor=Math.scalb(1.0,-k);
+                        StateVector.setTo(baseTrial);
+                        CommonOps_DDRM.add(StateVector,factor,StateDelta,StateVector);
+                        iterHooks(i,maxIterations);computeResidual();
+                        double candidate=evaluateResidual();
+                        if(Double.isFinite(candidate)&&(candidate<=1||fixedMerit()<initialMerit)){
+                            accepted=true;break;
+                        }
+                    }
+                    if(!accepted){
+                        StateVector.setTo(baseTrial);
+                        iterHooks(i,maxIterations);computeResidual();evaluateResidual();
+                    }
+                    continue;
+                }
                 // Perform solution fitting
                 double alpha = 0;
                 workMatrix = Jacobian;
-                boolean accepted=false;
                 while(alpha < maxSearchAlpha) {
                     iterHooks(i, maxIterations);
                     computeResidual();
                     double testNorm = evaluateResidual();
-                    if(testNorm < norm || (nativePrecision&&testNorm<=1)){
-                        accepted=true;break;
-                    }
+                    if(testNorm < norm || (nativePrecision&&testNorm<=1))
+                        break;
                     double deltaAlpha = (1 - alpha) * 0.5;
                     alpha += deltaAlpha;
                     CommonOps_DDRM.add(StateVector, -deltaAlpha, StateDelta, StateVector);
-                }
-                // The old loop could leave an unevaluated last trial and a
-                // Jacobian belonging to a different candidate. Always evaluate
-                // it and restore the original state if it does not improve.
-                if(nativePrecision&&!accepted){
-                    iterHooks(i,maxIterations);computeResidual();
-                    double trial=evaluateResidual();
-                    if(!(trial<norm||trial<=1)){
-                        CommonOps_DDRM.add(StateVector,-(1-alpha),StateDelta,StateVector);
-                        iterHooks(i,maxIterations);computeResidual();evaluateResidual();
-                        scalesAge=MAX_SCALE_REUSE_COUNT;
-                    }
                 }
             } else {
                 // Do not publish an invented zero solution after a failed factorization.

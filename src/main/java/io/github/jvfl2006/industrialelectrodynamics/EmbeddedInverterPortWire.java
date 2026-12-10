@@ -20,14 +20,11 @@ class EmbeddedInverterPortWire extends AbstractElectricWire implements ISolverHo
     @Override public double conductance(){return g;}
     @Override public double current(){if(network==null)return 0;double s=reversed?-1:1;return s*model.current(s*potentialDifference());}
     double orientedCurrent(){return getNode1()==referencePositive?current():-current();}
+    @Override public boolean safeguardedNewton(){return false;}
     @Override public void startIteration(int iteration){
         if(network==null)return;double s=reversed?-1:1;
-        // Chord is a useful initial guess, but near the current-limit knee it
-        // converges arbitrarily slowly (fixed-point slope approaches one).
-        // Native Newton then uses the actual derivative of the piecewise law.
-        // Backtracking in JavaMNA safeguards steps that cross either knee.
         double v=s*potentialDifference();
-        var t=network.scaleAwareResiduals()&&iteration>=4?model.tangent(v):model.chord(v);
+        var t=network.scaleAwareResiduals()&&safeguardedNewton()&&iteration>=8&&iteration%5!=4?model.tangent(v):model.chord(v);
         double old=g;g=t.g();intercept=s*t.intercept();
         if(g!=old)network.updateConductanceExactly(this,g-old);
     }

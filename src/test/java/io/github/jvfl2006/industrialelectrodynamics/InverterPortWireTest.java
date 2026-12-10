@@ -42,7 +42,9 @@ class InverterPortWireTest {
         for(double target:new double[]{40000,-40000}){
             var n=new ElectricalNetwork(true,true);var a=node(n);var b=node(n);
             n.addWire(new ElectricWire(1,b,null));
-            var w=new EmbeddedInverterPortWire(a,b);n.addWire(w);
+            var w=new EmbeddedInverterPortWire(a,b){
+                @Override public boolean safeguardedNewton(){return true;}
+            };n.addWire(w);
             double limit=800*Math.sqrt(2),r=.5,leak=io.github.jvfl2006.industrialelectrodynamics.physics.AveragedInverterPort.LEAK;
             // Resistive load just on either side of the current limit; chord
             // iteration is ill conditioned here despite a unique solution.

@@ -80,6 +80,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private final class Coordinator extends EmbeddedInverterPortWire implements IOuterHook {
         private double dt,reserved;private boolean on;
         Coordinator(IElectricNode a,IElectricNode b){super(a,b);}
+        @Override public boolean safeguardedNewton(){return phases==1;}
         @Override public void preSolve(){
             dt=network.getDeltaTime();if(temperature>=160)trip("OVERHEAT");on=active&&enabled&&fault.isEmpty()&&dt>0&&Double.isFinite(dt);reserved=0;
             if(on&&AlternatorPhysics.hz(virtualOmega*30/Math.PI,poles)*dt>.05){trip("TIME STEP / FREQUENCY");on=false;}

@@ -24,6 +24,7 @@ public interface MnaHost {
     boolean logsEnabled();
 
     interface IterationHook {
+        default boolean safeguardedNewton(){return false;}
         default void startIteration(int iteration) {}
         default void addResidual(IResidualAdder residual) {}
     }
