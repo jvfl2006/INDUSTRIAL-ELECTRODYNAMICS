@@ -19,3 +19,6 @@ Baseline: 281 descriptions, ten creative sections. Actual registry and generated
 
 ## Build 153 grid expansion
 72 new distribution, protection and measurement variants across 15 families. See [per-item variant manifest](classified-grid-variants.md). Generated models, textures, blockstates and loot tables use the existing geometry pipeline; actual client validation pending. Other equipment families, full tooltips and insulation coordination remain open.
+
+## Build 154
+363 catalog IDs mapped: 353 equipment entries (including shared variants) and ten books. 77 non-grid instructional groups; each item has a distinct summary and applicable purpose, installation, configuration, physics and caution guide. 55 previously missing section names translated from their actual Portuguese masters. Coverage script checks every item and localized guide. Still pending: other equipment UI translation and actual rendering, additional class-specific model/protection integration and final validation.

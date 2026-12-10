@@ -31,24 +31,40 @@ public final class ItemCatalogTooltips {
         var info=new java.util.ArrayList<Component>();
         info.add(Component.translatable("itemGroup."+IndustrialElectrodynamics.MOD_ID+"."+section.id).withStyle(s->s.withColor(section.color)));
         if(CreativeCatalog.retired(name))info.add(Component.translatable(KEY+"legacy").withStyle(ChatFormatting.RED));
-        GridKind grid=null;for(var k:GridKind.values())if(k.id.equals(name)){grid=k;break;}
-        if(grid!=null){var c=grid.electricalClass;info.add(Component.literal(c.label).withStyle(s->s.withColor(c.color)));}
-        info.add(Component.translatable(KEY+name+".description").withStyle(ChatFormatting.GRAY));
+        var cls=EducationGuide.acClass(name);
+        if(cls!=null)info.add(Component.translatable("ied.education.class",cls.label).withStyle(s->s.withColor(cls.color)));
+        else if(name.contains("battery")||name.contains("charger")||name.contains("source")||name.startsWith("generator_ac_pickup")||name.contains("supervisor"))
+            info.add(Component.translatable("ied.education.variable").withStyle(ChatFormatting.GRAY));
+        if(Screen.hasShiftDown()&&!Screen.hasControlDown())info.add(Component.translatable("ied.education.what").withStyle(ChatFormatting.GOLD));
+        wrapped(info,Component.translatable(KEY+name+".description"),ChatFormatting.GRAY);
         if(Screen.hasShiftDown()&&Screen.hasControlDown()){
             info.add(Component.translatable("ied.education.specifications").withStyle(ChatFormatting.GOLD));
             specifications(name,info);
             info.add(Component.translatable(KEY+"game").withStyle(ChatFormatting.DARK_GRAY));
         }else if(Screen.hasShiftDown()){
-            if(grid!=null){
-                String family=grid.family.name().toLowerCase(Locale.ROOT);
-                for(String field:new String[]{"purpose","install","configure","principle","caution"}){
-                    info.add(Component.translatable("ied.education."+field).withStyle(ChatFormatting.GOLD));
-                    info.add(Component.translatable("ied.education.grid."+family+"."+field).withStyle(ChatFormatting.GRAY));
-                }
-            }else info.add(Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+section.id)).withStyle(ChatFormatting.YELLOW));
+            String guide=EducationGuide.key(name);
+            int maxLines=Math.max(6,(net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight()-55)/10);
+            if(guide!=null)for(String field:EducationGuide.FIELDS){
+                var part=new java.util.ArrayList<Component>();
+                part.add(Component.translatable("ied.education."+field).withStyle(ChatFormatting.GOLD));
+                wrapped(part,Component.translatable(guide+field),ChatFormatting.GRAY);
+                if(info.size()+part.size()+2>maxLines)break;
+                info.addAll(part);
+            }
+            wrapped(info,Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+section.id)),ChatFormatting.YELLOW);
             info.add(Component.translatable("ied.education.control").withStyle(ChatFormatting.DARK_GRAY));
         }else info.add(Component.translatable(KEY+"hold").withStyle(ChatFormatting.DARK_GRAY));
         lines.addAll(1,info);
+    }
+    private static void wrapped(List<Component> out,Component content,ChatFormatting color){
+        var mc=net.minecraft.client.Minecraft.getInstance();int width=Math.max(70,Math.min(340,mc.getWindow().getGuiScaledWidth()-24));
+        StringBuilder line=new StringBuilder();
+        for(String word:content.getString().split("\\s+")){
+            String next=line.length()==0?word:line+" "+word;
+            if(line.length()>0&&mc.font.width(next)>width){out.add(Component.literal(line.toString()).withStyle(color));line.setLength(0);}
+            if(line.length()>0)line.append(' ');line.append(word);
+        }
+        if(line.length()>0)out.add(Component.literal(line.toString()).withStyle(color));
     }
     private static String n(double value){
         String code=net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();

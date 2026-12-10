@@ -125,3 +125,5 @@ apply from: 'gradle/industrial_cabinets.gradle'
 apply from: 'gradle/advanced_converters.gradle'
 
 apply from: 'gradle/large_equipment.gradle'
+
+apply from: 'gradle/educational_books.gradle'

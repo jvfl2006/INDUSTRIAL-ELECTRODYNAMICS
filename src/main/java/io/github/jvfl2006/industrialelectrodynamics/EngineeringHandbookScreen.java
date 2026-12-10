@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 final class EngineeringHandbookScreen extends Screen {
-    static final int CHAPTERS=8;
+    static final int CHAPTERS=13;
     private final CreativeCatalog.Section section;
     private final List<List<FormattedCharSequence>> pages=new ArrayList<>();
     private int page,x,y,w,h;private Button back,next;
@@ -17,14 +17,23 @@ final class EngineeringHandbookScreen extends Screen {
     @Override protected void init(){
         w=Math.min(390,width-12);h=Math.min(270,height-12);x=(width-w)/2;y=(height-h)/2;
         pages.clear();int lineLimit=Math.max(1,(h-64)/font.lineHeight);
-        for(int chapter=0;chapter<CHAPTERS;chapter++){
-            var lines=font.split(Component.translatable("ied.handbook."+section.id+"."+chapter),Math.max(20,w-30));
-            for(int i=0;i<lines.size();i+=lineLimit)pages.add(List.copyOf(lines.subList(i,Math.min(lines.size(),i+lineLimit))));
+        for(int chapter=0;chapter<CHAPTERS;chapter++)
+            addPage(Component.translatable("ied.handbook."+section.id+"."+chapter),lineLimit);
+        for(String id:CreativeCatalog.items(section)){
+            String key=EducationGuide.key(id);if(key==null||CreativeCatalog.retired(id))continue;
+            var content=Component.translatable("ied.education.appendix",Component.translatable("item.industrialelectrodynamics."+id)).append("\n\n")
+                .append(Component.translatable("ied.catalog."+id+".description")).append("\n");
+            for(String field:EducationGuide.FIELDS)content.append("\n").append(Component.translatable("ied.education."+field)).append(": ").append(Component.translatable(key+field)).append("\n");
+            addPage(content,lineLimit);
         }
         page=Math.max(0,Math.min(page,pages.size()-1));
         back=addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;refresh();}).bounds(x+10,y+h-27,42,20).build());
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refresh();}).bounds(x+w-52,y+h-27,42,20).build());
         refresh();
+    }
+    private void addPage(Component content,int lineLimit){
+        var lines=font.split(content,Math.max(20,w-30));
+        for(int i=0;i<lines.size();i+=lineLimit)pages.add(List.copyOf(lines.subList(i,Math.min(lines.size(),i+lineLimit))));
     }
     private void refresh(){back.active=page>0;next.active=page+1<pages.size();}
     @Override public void render(GuiGraphics g,int mx,int my,float delta){

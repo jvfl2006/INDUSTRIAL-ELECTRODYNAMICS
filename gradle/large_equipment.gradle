@@ -12,9 +12,9 @@ tasks.register('generateLargeEquipment') {
         def ns='industrialelectrodynamics'
         def data=new JsonSlurper().parse(file('gradle/large_equipment_geometry.json'))
         def variants=new JsonSlurper().parse(file('gradle/classified_grid_variants.json'))
-        def original=data.collectEntries{[(it.id):it]}
+        def originalLayouts=data.collectEntries{[(it.id):it]}
         variants.each { v ->
-            def k=original[v.template];assert k!=null
+            def k=originalLayouts[v.template];assert k!=null
             def factors=[v.w.doubleValue()/k.w,v.h.doubleValue()/k.h,v.d.doubleValue()/k.d]
             def boxes=k.boxes.collect{b->(0..5).collect{j->b[j].doubleValue()*factors[j%3]}+[b[6]]}
             def ports=k.ports.collect{b->(0..5).collect{j->b[j].doubleValue()*factors[j%3]}}

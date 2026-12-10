@@ -26,6 +26,7 @@ jobs:
           python3 scripts/verify_multichemistry_assets.py
           python3 scripts/verify_ac_expansion_assets.py
           python3 scripts/verify_catalog_presentation.py
+          python3 scripts/verify_educational_coverage.py
       - name: Standalone solver regression suite
         run: gradle --no-daemon -p solver-lab test
       - name: Compile Forge sources and execute regression tests
@@ -38,6 +39,7 @@ jobs:
           python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_ac_expansion_assets.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_large_section_variants.py build/libs/*-native-candidate-all.jar
+          python3 scripts/verify_educational_coverage.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_lot_e_presentation.py build/libs/*-native-candidate-all.jar --strict
       - name: Prepare disposable native-only world
         run: |

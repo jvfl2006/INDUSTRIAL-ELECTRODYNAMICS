@@ -1,0 +1,26 @@
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+def handbookResources=layout.buildDirectory.dir('generated/handbookResources')
+sourceSets.main.resources.srcDir(handbookResources)
+tasks.register('generateEngineeringHandbookArt'){
+ inputs.file(file('gradle/educational_books.gradle'))
+ outputs.dir(handbookResources)
+ doLast {
+  def root=handbookResources.get().asFile;project.delete(root)
+  def categories=['laboratory':[114,216,245],'generation_mechanics':[255,189,105],'transformers':[195,165,255],'power_conversion':[158,170,255],'energy_storage':[154,222,148],'electrical_components':[255,225,138],'wiring':[232,176,138],'substation':[154,184,200],'protection_control':[255,155,145],'tools_safety':[246,187,223]]
+  int index=0
+  categories.each { id,c ->
+   def im=new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB)
+   def rgb={r,g,b->(0xff000000L|((long)r<<16)|((long)g<<8)|b).intValue()}
+   def box={x0,y0,x1,y1,color->for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++)im.setRGB(x,y,color)}
+   box(5,3,27,29,rgb(36,38,39));box(7,4,25,28,rgb(c[0],c[1],c[2]))
+   box(5,3,9,29,rgb(61,53,48));box(9,25,25,28,rgb(231,219,184))
+   box(10,6,23,20,rgb(33,42,48));box(12,8,21,10,rgb(215,220,209))
+   for(int j=0;j<4;j++)if(((index+1)>>j&1)!=0)box(12+j*2,12,14+j*2,18,rgb(c[0],c[1],c[2]))
+   box(10,22,23,23,rgb(43,53,57));box(5,4,6,28,rgb(151,132,101))
+   def f=new File(root,"assets/industrialelectrodynamics/textures/item/handbook/"+id+".png")
+   f.parentFile.mkdirs();ImageIO.write(im,'png',f);index++
+  }
+ }
+}
+tasks.named('processResources'){dependsOn 'generateEngineeringHandbookArt'}

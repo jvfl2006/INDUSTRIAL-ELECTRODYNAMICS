@@ -8,3 +8,6 @@ Open: fill missing grid and other equipment variants (all applicable classes), f
 
 ## Builds 152–153
 152: individual winding insulation class selection, legacy default mappings, universal creative supervisor and matching identity restoration. 153: 72 classified grid variants across 15 families, scaled layouts and generated resource definitions, open-contact peak envelope, updated obsolete admission assertions in actual Forge fixtures. The previous graphical run was blocked by Maven 429. Build 152 preflight and old admission fixture failed due changed requirements; those assertions now inspect actual family catalog assignments and optional pack behavior. Final CI pending; no final release.
+
+## Build 154
+Fixed Groovy variable-shadowing failure in Build 153. Added complete catalog guide mapping for 353 non-handbook IDs (77 authored non-grid guide groups plus grid families), translated sections, actual rating-derived class tags, bounded tooltip wrapping, 13 theory/exercise sections per handbook and per-category equipment appendices. Ten distinct generated book textures, localized grid panel labels and class chips. Automated preflight and packaged art verification added. Old non-grid GUI localizations, class coordination, all converter variants and full client review remain open. No final release yet.
