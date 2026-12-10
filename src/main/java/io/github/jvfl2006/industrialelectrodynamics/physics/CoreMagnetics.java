@@ -17,6 +17,29 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
  }
  public double incremental(double flux){return Math.abs(flux)<knee?inductance:saturatedInductance;}
  public double energy(double flux){double x=Math.abs(flux);if(x<=knee)return x*x/(2*inductance);double d=x-knee;return knee*knee/(2*inductance)+knee/inductance*d+d*d/(2*saturatedInductance);}
+ /** Implicit piecewise-linear magnetic companion. The knee is evaluated at the
+  * candidate end-state, rather than frozen at the previous flux.
+  * q=lambda_n+h*R*i(lambda_n), h=theta*dt. Each segment is solved analytically.
+  * The current linearization is exactly consistent with the candidate flux.
+  */
+ public record Companion(double flux,double current,double conductance,double intercept,double inductance){}
+ public Companion companion(double previousFlux,double previousVoltage,double terminalVoltage,double dt,double theta,double resistance){
+  if(!Double.isFinite(previousFlux)||!Double.isFinite(previousVoltage)||!Double.isFinite(terminalVoltage)
+     ||!Double.isFinite(dt)||dt<=0||!Double.isFinite(theta)||theta<.5||theta>1
+     ||!Double.isFinite(resistance)||resistance<0)throw new ArithmeticException("invalid magnetic companion input");
+  double h=theta*dt,base=previousFlux+dt*(1-theta)*previousVoltage;
+  double q=base+h*terminalVoltage,limit=knee*(1+h*resistance/inductance);
+  boolean saturated=Math.abs(q)>limit;
+  double l=saturated?saturatedInductance:inductance;
+  double denominator=l+h*resistance;
+  double next=saturated?Math.copySign(knee+(Math.abs(q)-limit)*l/denominator,q):q*l/denominator;
+  double offset=saturated?Math.copySign(knee*(1-l/inductance),q):0;
+  double g=h/denominator,intercept=(base-offset)/denominator;
+  double i=current(next);
+  if(!Double.isFinite(next)||!Double.isFinite(i)||!Double.isFinite(g)||!Double.isFinite(intercept)||!Double.isFinite(energy(next)))
+   throw new ArithmeticException("nonfinite implicit magnetic companion");
+  return new Companion(next,i,g,intercept,l);
+ }
  public static final int MAX_SEGMENTS=384,MAX_LANES=64,MAX_VOLUME_CELLS=2048;
  public static CoreMagnetics forCore(int turns,int segments){
   return forCore(turns,segments,segments,1);

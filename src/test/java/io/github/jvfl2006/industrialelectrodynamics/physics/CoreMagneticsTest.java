@@ -45,5 +45,17 @@ class CoreMagneticsTest{
   assertEquals(2500,WindingGeometry.volumeCopperLength(1000,3,new int[0],new int[0],true),1e-10);
   assertEquals(400,WindingGeometry.volumeCopperLength(1000,3,new int[0],new int[0],false),1e-10);
  }
+ @Test void implicitCompanionCrossesEitherKneeWithoutFrozenInductance(){
+  var c=new CoreMagnetics(2,1,.2);
+  for(double previous:new double[]{-2,-.9,0,.9,2})for(double volts:new double[]{-100,-4,0,4,100})for(double theta:new double[]{.5,1}){
+   double dt=.05,r=.01,oldV=3;
+   var p=c.companion(previous,oldV,volts,dt,theta,r);
+   assertEquals(c.current(p.flux()),p.current(),1e-12);
+   assertEquals(previous+dt*((1-theta)*oldV+theta*(volts-r*p.current())),p.flux(),1e-12);
+   assertEquals(p.current(),p.conductance()*volts+p.intercept(),1e-11);
+  }
+  assertEquals(.2,c.companion(.9,0,100,.05,.5,.01).inductance());
+  assertEquals(2,c.companion(1.1,0,-10,.05,.5,.01).inductance());
+ }
  @Test void energyDerivative(){var c=CoreMagnetics.forCore(100,20);for(double x:new double[]{.02,.1,.8,-.8})assertEquals(c.current(x),(c.energy(x+1e-6)-c.energy(x-1e-6))/2e-6,1e-4);}
 }

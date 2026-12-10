@@ -329,10 +329,11 @@ public class JavaMNA implements IMNA {
     }
 
     private boolean hasSafeguardedPort(){
-        // Keep the already validated converter and multi-hook paths unchanged.
-        int hooks=0;boolean optIn=false;
-        for(var hook:network.innerHooks()){hooks++;optIn|=hook.safeguardedNewton();}
-        return hooks==1&&optIn;
+        // Only use trial relinearization for hooks that explicitly guarantee
+        // trial evaluation does not advance physical history.
+        boolean any=false;
+        for(var hook:network.innerHooks()){if(!hook.safeguardedNewton())return false;any=true;}
+        return any;
     }
 
     @Override
@@ -411,6 +412,7 @@ public class JavaMNA implements IMNA {
                 }
             }
 
+            if(nativePrecision)baseTrial.setTo(StateVector);
             StateDelta.setTo(StateVector);
             boolean solved = workMatrix.trySolve(ResidualVector, StateVector);
             if (SCALING && solved)
@@ -442,15 +444,21 @@ public class JavaMNA implements IMNA {
                 // Perform solution fitting
                 double alpha = 0;
                 workMatrix = Jacobian;
+                boolean accepted=false;
                 while(alpha < maxSearchAlpha) {
                     iterHooks(i, maxIterations);
                     computeResidual();
                     double testNorm = evaluateResidual();
-                    if(testNorm < norm || (nativePrecision&&testNorm<=1))
-                        break;
+                    if(testNorm < norm || (nativePrecision&&testNorm<=1)){
+                        accepted=true;break;
+                    }
                     double deltaAlpha = (1 - alpha) * 0.5;
                     alpha += deltaAlpha;
                     CommonOps_DDRM.add(StateVector, -deltaAlpha, StateDelta, StateVector);
+                }
+                if(nativePrecision&&!accepted){
+                    StateVector.setTo(baseTrial);
+                    iterHooks(i,maxIterations);computeResidual();evaluateResidual();
                 }
             } else {
                 // Do not publish an invented zero solution after a failed factorization.
