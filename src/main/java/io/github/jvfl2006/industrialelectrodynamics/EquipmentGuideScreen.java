@@ -34,6 +34,7 @@ final class EquipmentGuideScreen extends Screen {
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refresh();}).bounds(x+w-36,y+h-26,28,20).build());
         refresh();
     }
+    int pageCount(){return pages.size();}
     private void refresh(){back.active=page>0;next.active=page+1<pages.size();}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void onClose(){minecraft.setScreen(parent);}

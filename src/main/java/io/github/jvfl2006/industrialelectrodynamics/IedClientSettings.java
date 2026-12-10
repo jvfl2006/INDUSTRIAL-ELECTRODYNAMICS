@@ -69,6 +69,7 @@ final class IedClientSettings {
         }catch(Exception ex){LogUtils.getLogger().warn("Unable to save IED presentation preferences",ex);if(temp!=null)try{Files.deleteIfExists(temp);}catch(Exception ignored){}return false;}
         locale=next;education=detail;refresh(true);return true;
     }
+    static void reloadForFixture(){loaded=false;locale=LocaleChoice.MINECRAFT;education=Education.BASIC;load();refresh(true);}
     private static void readLocale(Map<String,String> map,String code){
         var resources=Minecraft.getInstance().getResourceManager().getResourceStack(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lang/"+code+".json"));
         for(var resource:resources)try(var reader=resource.openAsReader()){

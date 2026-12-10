@@ -4,7 +4,7 @@ import java.util.Locale;
  * physical variants share principles but keep independent live specifications. */
 final class EducationGuide {
  private EducationGuide(){}
- static final String[] FIELDS={"purpose","install","configure","principle","caution"};
+ static final String[] FIELDS={"purpose","operation","install","configure","principle","caution"};
  static String key(String id){
   for(var k:GridKind.values())if(k.id.equals(id))return "ied.education.grid."+k.family.name().toLowerCase(Locale.ROOT)+".";
   String guide=switch(id){

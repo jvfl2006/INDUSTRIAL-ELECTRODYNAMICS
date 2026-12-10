@@ -26,6 +26,9 @@ public final class NativeCableClientSmoke {
     private static final Map<UUID,Integer> DRAWN=new HashMap<>();
     private static int phase,ticks,settle,supervisorTab,detailTarget,detailTab,industrialTarget;
     private static UUID routed;
+    private static String vanillaOptions;
+    private static final String PREF_PT="Fonte de teste programável CA/CC", PREF_EN="Programmable AC/DC Test Source";
+    private static void settingsPress(net.minecraft.client.gui.screens.Screen s,int i){((net.minecraft.client.gui.components.Button)s.children().get(i)).onPress();}
     private static net.minecraft.core.BlockPos windingFixture;
     private static final Map<net.minecraft.core.BlockPos,Integer> WINDING_DRAWN=new HashMap<>();
     static void windingDrawn(net.minecraft.core.BlockPos pos,int cells,int bands){if(ENABLED)WINDING_DRAWN.put(pos,cells*100+bands);}
@@ -557,6 +560,62 @@ public final class NativeCableClientSmoke {
             if(phase==50){
                 if(!windingImageReady(mc,"full-rear"))return;
                 LogUtils.getLogger().info("IED_WINDING_GRAPHICAL_CLIENT_PASS: actual renderer drew seven-cell primary and four-cell secondary with live low/full density; four screenshots");
+                require(IedClientSettings.apply(IedClientSettings.LocaleChoice.MINECRAFT,IedClientSettings.Education.BASIC),"reset disposable client settings");
+                vanillaOptions=net.minecraft.network.chat.Component.translatable("menu.options").getString();
+                mc.setScreen(new IedSettingsScreen(null));settle=0;phase=51;return;
+            }
+            if(phase==51){
+                require(mc.screen instanceof IedSettingsScreen,"settings screen missing");
+                if(++settle<12)return;
+                settingsPress(mc.screen,0);settingsPress(mc.screen,1);settingsPress(mc.screen,3);
+                require(mc.screen==null,"apply must close settings");
+                require(IedClientSettings.locale()==IedClientSettings.LocaleChoice.PT_BR,"PT preference not applied");
+                require(IedClientSettings.education()==IedClientSettings.Education.FULL,"education preference not applied");
+                require(new net.minecraft.world.item.ItemStack(LabRegistry.SOURCE_ITEM.get()).getHoverName().getString().equals(PREF_PT),"Portuguese item name not resolved");
+                require(net.minecraft.network.chat.Component.translatable("menu.options").getString().equals(vanillaOptions),"vanilla language changed");
+                IedClientSettings.reloadForFixture();
+                require(IedClientSettings.locale()==IedClientSettings.LocaleChoice.PT_BR&&IedClientSettings.education()==IedClientSettings.Education.FULL,"preferences not restored from disk");
+                mc.setScreen(new IedSettingsScreen(null));settle=0;phase=52;return;
+            }
+            if(phase==52){
+                if(++settle<12)return;
+                Screenshot.grab(mc.gameDirectory,"ied-settings-pt.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED settings capture: "+msg.getString()));
+                phase=53;return;
+            }
+            if(phase==53){
+                if(!Files.isRegularFile(mc.gameDirectory.toPath().resolve("screenshots/ied-settings-pt.png")))return;
+                settingsPress(mc.screen,0);settingsPress(mc.screen,3);
+                require(IedClientSettings.locale()==IedClientSettings.LocaleChoice.EN_US,"English preference not applied");
+                require(new net.minecraft.world.item.ItemStack(LabRegistry.SOURCE_ITEM.get()).getHoverName().getString().equals(PREF_EN),"English item name not resolved");
+                require(net.minecraft.network.chat.Component.translatable("menu.options").getString().equals(vanillaOptions),"vanilla language changed");
+                mc.setScreen(new EquipmentGuideScreen(null,"programmable_source"));settle=0;phase=54;return;
+            }
+            if(phase==54){
+                require(mc.screen instanceof EquipmentGuideScreen guide&&guide.pageCount()>=8,"full guide pages missing");
+                if(++settle<12)return;
+                Screenshot.grab(mc.gameDirectory,"ied-equipment-guide-en.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED guide capture: "+msg.getString()));
+                phase=55;return;
+            }
+            if(phase==55){
+                if(!Files.isRegularFile(mc.gameDirectory.toPath().resolve("screenshots/ied-equipment-guide-en.png")))return;
+                var guide=(EquipmentGuideScreen)mc.screen;
+                for(int i=1;i<guide.pageCount();i++)settingsPress(guide,1);
+                settle=0;phase=56;return;
+            }
+            if(phase==56){
+                if(++settle<12)return;
+                Screenshot.grab(mc.gameDirectory,"ied-equipment-guide-specifications.png",mc.getMainRenderTarget(),msg->LogUtils.getLogger().info("IED guide capture: "+msg.getString()));
+                phase=57;return;
+            }
+            if(phase==57){
+                if(!Files.isRegularFile(mc.gameDirectory.toPath().resolve("screenshots/ied-equipment-guide-specifications.png")))return;
+                mc.setScreen(new IedSettingsScreen(null));
+                settingsPress(mc.screen,2);settingsPress(mc.screen,4);
+                require(IedClientSettings.locale()==IedClientSettings.LocaleChoice.EN_US,"cancel changed preferences");
+                mc.setScreen(new IedSettingsScreen(null));
+                settingsPress(mc.screen,2);settingsPress(mc.screen,3);
+                require(IedClientSettings.locale()==IedClientSettings.LocaleChoice.MINECRAFT&&IedClientSettings.education()==IedClientSettings.Education.BASIC,"defaults not restored");
+                LogUtils.getLogger().info("IED_SETTINGS_CLIENT_PASS: apply, cancel, defaults, disk reload, two IED languages, vanilla isolation and guide pagination");
                 phase=9;mc.stop();return;
             }
             if(mc.screen!=null)return;

@@ -32,3 +32,6 @@ Baseline: 281 descriptions, ten creative sections. Actual registry and generated
 | Full eight-category settings, server/world authority | PENDING | Not implemented by the client preferences candidate |
 | Complete independent localization | PENDING | Resource overlay candidate, legacy literal text, UI refresh and all presentation paths require audit |
 | Separate operation explanation | PENDING | Existing authored five guide fields plus summary retained; distinct operation field not yet authored |
+
+## Build 156 candidate
+Separate operation section authored for 100 guide groups (all 353 mapped equipment IDs); equal locale-key sets and duplicate detection added to static preflight. Actual-client settings/guide fixture and screenshots added, not yet validated. Content accuracy and all legacy UI strings still require audit.
