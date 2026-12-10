@@ -19,6 +19,9 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  final List<Coil> coils;final int segments;private final CoreMagnetics core;
  private final CompoundTag settings;
  private final double insulationLimit;
+ private final ElectricalClass[] windingClasses;
+ private final double[] windingLimits;
+ private int tripWinding=-1;
  private final boolean insulationTripped;
  private boolean insulationTripPending;
  private double insulationPeak,tickPeak;
@@ -34,10 +37,10 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   if(settings.contains("geometryScale")&&(!settings.contains("geometryScale",3)||scale!=1))throw new IllegalArgumentException("invalid supervisor geometry scale");
   metricGeometry=scale==1;
   var family=SupervisorAssemblyClass.saved(saved,settings);
-  insulationLimit=family==null?0:family.gameInsulationPeak();
+  double legacyLimit=family==null?0:family.gameInsulationPeak();
   insulationTripped=settings.getBoolean("insulationTripped");
   insulationPeak=settings.getDouble("insulationPeak");
-  if(!Double.isFinite(insulationPeak)||insulationPeak<0||insulationTripped&&insulationLimit<=0)
+  if(!Double.isFinite(insulationPeak)||insulationPeak<0)
    throw new IllegalArgumentException("invalid virtual insulation state");
   SupervisorSettings.validate(settings);
   SupervisorVolumeMetadata.validate(settings);
@@ -61,6 +64,17 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    sections+=c.sections();parsed.add(c);
   }
   coils=List.copyOf(parsed);
+  windingClasses=new ElectricalClass[coils.size()];windingLimits=new double[coils.size()];
+  double largest=coils.isEmpty()?legacyLimit:0;
+  for(int j=0;j<coils.size();j++){
+   var winding=tags.getCompound(j);
+   if(winding.contains("insulationClass")&&!winding.contains("insulationClass",8))throw new IllegalArgumentException("invalid winding insulation class");
+   var c=winding.contains("insulationClass",8)?ElectricalClass.valueOf(winding.getString("insulationClass")):family==null?null:family.defaultInsulation();
+   windingClasses[j]=c;windingLimits[j]=c==null?0:c.withstandPeak;largest=Math.max(largest,windingLimits[j]);
+  }
+  insulationLimit=largest;
+  if(insulationTripped&&insulationLimit<=0)throw new IllegalArgumentException("invalid latched insulation state");
+  if(settings.contains("insulationTripWinding",3))tripWinding=settings.getInt("insulationTripWinding");
   if(settings.contains("history")&&!settings.contains("history",10))throw new IllegalArgumentException("invalid virtual winding history");
   var h=settings.getCompound("history");
   for(String key:List.of("flux","voltage"))validateHistory(h,key);
@@ -171,7 +185,10 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    double portVoltage=terminal.getVoltage()-returnTerminal.getVoltage();
    if(!Double.isFinite(portVoltage))throw new ArithmeticException("invalid virtual winding voltage");
    tickPeak=Math.max(tickPeak,Math.abs(portVoltage));
-   if(insulationLimit>0&&tickPeak>insulationLimit)insulationTripPending=true;
+   if(windingLimits[slot]>0&&Math.abs(portVoltage)>windingLimits[slot]){
+    if(!insulationTripPending)tripWinding=slot;
+    insulationTripPending=true;
+   }
    var sample=sampler.add(portVoltage,getNode1()==terminal?i:-i,dt);
    if(sample!=null)readings[slot]=sample;
   }
@@ -240,7 +257,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   var root=snapshot();var n=root.getCompound("IEDSupervisor");
   double loss=n.getDouble("structureLossJ")+energy();
   if(!Double.isFinite(loss))throw new ArithmeticException("invalid virtual trip energy");
-  n.putDouble("structureLossJ",loss);n.remove("history");n.putBoolean("insulationTripped",true);
+  n.putDouble("structureLossJ",loss);n.remove("history");n.putBoolean("insulationTripped",true);n.putInt("insulationTripWinding",tripWinding);
   return root;
  }
  @Override CompoundTag snapshot(){
@@ -252,7 +269,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  @Override CompoundTag apiPanel(){return livePanel(false);}
  @Override CompoundTag livePanel(boolean wired){
   var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
-  n.putDouble("insulationLimit",insulationLimit);n.putDouble("insulationPeak",insulationPeak);n.putBoolean("insulationTripped",insulationTripped);
+  n.putDouble("insulationLimit",insulationLimit);n.putDouble("insulationPeak",insulationPeak);n.putBoolean("insulationTripped",insulationTripped);n.putInt("insulationTripWinding",tripWinding);
   n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
@@ -297,6 +314,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    t.putDouble("coldCopperResistance",WindingGeometry.supervisorResistance(c.copperLength()));
    t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());
    t.putBoolean("customTurns",savedCoils.getCompound(j).contains("turnsOverride",99));
+   if(windingClasses[j]!=null)t.putString("insulationClass",windingClasses[j].name());t.putDouble("insulationLimit",windingLimits[j]);
    if(readings[j]!=null){PanelData.putReading(t,readings[j].reading());t.putDouble("hz",readings[j].frequency());}
    list.add(t);
   }

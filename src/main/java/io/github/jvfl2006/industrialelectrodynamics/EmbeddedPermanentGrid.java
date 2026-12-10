@@ -1109,20 +1109,23 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
             if(config.getBoolean("resetInsulation")){
                 if(!n.getBoolean("insulationTripped"))throw new IllegalArgumentException("No virtual insulation trip");
-                n.remove("insulationTripped");n.remove("insulationPeak");n.remove("history");
+                n.remove("insulationTripped");n.remove("insulationPeak");n.remove("insulationTripWinding");n.remove("history");
             }else if(config.getBoolean("select")){
                 root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");n.remove(SupervisorSettings.KEY);
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
             }else if(config.contains("windingIndex")){
-                if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||!config.contains("windingTurns",3))
+                if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||(!config.contains("windingTurns",3)&&!config.contains("insulationClass",8)))
                     throw new IllegalArgumentException("Incomplete winding edit");
                 var coils=n.getList("coils",10);int index=config.getInt("windingIndex");
                 if(index<0||index>=coils.size())throw new IllegalArgumentException("Unknown winding");
                 var coil=coils.getCompound(index);int turns=config.getInt("windingTurns");
                 if(coil.getLong("pos")!=config.getLong("windingPos")||coil.getInt("sections")!=config.getInt("windingSections"))
                     throw new IllegalArgumentException("Winding changed; reopen supervisor");
-                if(turns<10||turns>NativeWindingTopology.capacity(coil))throw new IllegalArgumentException("Winding turns exceed assembled capacity");
-                coil.putInt("turnsOverride",turns);
+                if(config.contains("windingTurns",3)){
+                    if(turns<10||turns>NativeWindingTopology.capacity(coil))throw new IllegalArgumentException("Winding turns exceed assembled capacity");
+                    coil.putInt("turnsOverride",turns);
+                }
+                if(config.contains("insulationClass",8))coil.putString("insulationClass",ElectricalClass.valueOf(config.getString("insulationClass")).name());
                 n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }else{
                 double p=config.getDouble("p"),s=config.getDouble("s");

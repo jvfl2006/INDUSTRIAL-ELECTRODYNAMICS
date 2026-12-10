@@ -15,15 +15,16 @@ enum SupervisorAssemblyClass {
     // Explicit virtual winding differential PEAK limits for gameplay.
     // Independent of connector/line RMS ratings; do not multiply by sqrt(2).
     // These are not physical dielectric withstand or continuous operating ratings.
-    double gameInsulationPeak(){
+    ElectricalClass defaultInsulation(){
         return switch(this){
-            case STANDARD -> ElectricalClass.MV.withstandPeak;
-            case INDUSTRIAL -> ElectricalClass.EHV.withstandPeak;
-            case HEAVY_INDUSTRIAL -> ElectricalClass.UHV.withstandPeak;
-            case MONUMENTAL -> ElectricalClass.UHV_PLUS.withstandPeak;
-            case EXPERIMENTAL -> ElectricalClass.EXPERIMENTAL.withstandPeak;
+            case STANDARD -> ElectricalClass.MV;
+            case INDUSTRIAL -> ElectricalClass.EHV;
+            case HEAVY_INDUSTRIAL -> ElectricalClass.UHV;
+            case MONUMENTAL -> ElectricalClass.UHV_PLUS;
+            case EXPERIMENTAL -> ElectricalClass.EXPERIMENTAL;
         };
     }
+    double gameInsulationPeak(){return defaultInsulation().withstandPeak;}
     static SupervisorAssemblyClass saved(net.minecraft.nbt.CompoundTag root,net.minecraft.nbt.CompoundTag settings){
         if(settings.contains("assemblyClass",8))return valueOf(settings.getString("assemblyClass"));
         var footprint=root.getList("IEDFootprint",10);

@@ -19,8 +19,9 @@ final class SupervisorSettings {
         for(var tag:list){
             var c=(CompoundTag)tag;
             int sections=c.getInt("sections"),turns=c.getInt("turnsOverride");
-            if(!c.contains("pos",4)||!c.contains("secondary",1)||!c.contains("turnsOverride",3)||sections<1||sections>384||
-               turns<10||turns>NativeWindingTopology.capacity(c)||!seen.add(c.getLong("pos"))||!validMembers(c))
+            if(c.contains("insulationClass")){if(!c.contains("insulationClass",8))throw new IllegalArgumentException("invalid insulation preference");ElectricalClass.valueOf(c.getString("insulationClass"));}
+            if(!c.contains("pos",4)||!c.contains("secondary",1)||(!c.contains("turnsOverride",3)&&!c.contains("insulationClass",8))||sections<1||sections>384||
+               (c.contains("turnsOverride")&&(!c.contains("turnsOverride",3)||turns<10||turns>NativeWindingTopology.capacity(c)))||!seen.add(c.getLong("pos"))||!validMembers(c))
                 throw new IllegalArgumentException("invalid winding preference");
         }
     }
@@ -36,7 +37,7 @@ final class SupervisorSettings {
         var list=new ListTag();
         for(var tag:n.getList("coils",10)){
             var c=(CompoundTag)tag;
-            if(c.contains("turnsOverride",3)&&validMembers(c))list.add(c.copy());
+            if((c.contains("turnsOverride",3)||c.contains("insulationClass",8))&&validMembers(c))list.add(c.copy());
         }
         if(list.isEmpty())n.remove(KEY);else n.put(KEY,list);
     }
@@ -49,7 +50,8 @@ final class SupervisorSettings {
                 if(c.getLong("pos")==old.getLong("pos")&&c.getBoolean("secondary")==old.getBoolean("secondary")&&
                    c.getInt("sections")==old.getInt("sections")&&c.getList("members",10).equals(old.getList("members",10))&&
                    validMembers(c)){
-                    c.putInt("turnsOverride",old.getInt("turnsOverride"));break;
+                    if(old.contains("turnsOverride",3))c.putInt("turnsOverride",old.getInt("turnsOverride"));
+                    if(old.contains("insulationClass",8))c.putString("insulationClass",old.getString("insulationClass"));break;
                 }
             }
         }
