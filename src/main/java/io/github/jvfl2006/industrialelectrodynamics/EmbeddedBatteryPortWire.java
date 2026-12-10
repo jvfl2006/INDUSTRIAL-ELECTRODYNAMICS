@@ -53,7 +53,9 @@ final class EmbeddedBatteryPortWire extends AbstractElectricWire implements ITim
     @Override public void postUpperSolve(){
         if(step==null||!active()||!isConverged()){owner.cancelBatteryStep(pack);step=null;return;}
         double v=polarity()*potentialDifference(),i=-polarity()*current();
-        var solved=step;step=null;owner.acceptBatteryStep(pack,solved,v,i);
+        var solved=step;step=null;
+        if(!owner.acceptBatteryStep(pack,solved,v,i))
+            throw new ArithmeticException("battery rejected accepted electrical substep");
     }
     private int polarity(){return orientation*(pack!=null&&pack.reversed()?-1:1);}
     @Override public void flipNodes(){super.flipNodes();orientation=-orientation;historyCurrent=-historyCurrent;}

@@ -65,7 +65,7 @@ public interface DeviceReadAccess extends ElectricalReadAccess {
     }
     record GraphObservation(boolean available,int parts,int resolvedParts,int loadedParts,int externalNodes,int boundNodes) {}
     /** Diagnostic metadata for a suspended virtual island, not live telemetry.
-     * Missing values are unavailable; session details may be absent after reload.
+     * Missing values are unavailable; old saves may lack persisted diagnostic details.
      * A representative is a device identity, not a persistent island ID.
      */
     record NumericalDiagnostic(java.util.UUID representative,String reason,long gameTick,

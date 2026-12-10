@@ -92,7 +92,7 @@ final class EmbeddedGeneratorDevices {
             super(state);resistance=boundedNumber(data,"resistance",7.5,.0001,1e6);
             inductance=GeneratorExcitation.windingInductance(resistance);
             history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
-            field=boundedNumber(data,"field",.001,-1e6,1e6);
+            field=GeneratorExcitation.field(history.current());
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(2);

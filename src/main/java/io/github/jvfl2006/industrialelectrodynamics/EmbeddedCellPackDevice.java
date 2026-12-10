@@ -127,7 +127,10 @@ final class EmbeddedCellPackDevice extends EmbeddedPersistentGridDevice {
                 try{state=advance(step,v,i);solved+=step.dt();dt=step.dt();voltage=v;current=i;measured=!step.isolated();lastMeasuredStep=measured?step:null;
                     if(bms.enabled()&&bmsTrip.isEmpty()&&!step.isolated())bmsTrip=CellPackBms.trip(compiled,state,i,step);
                 }
-                catch(IllegalArgumentException ex){numericalFault=true;fault="NUMERICAL FAULT";measured=false;}
+                catch(IllegalArgumentException ex){
+                    numericalFault=true;fault="NUMERICAL FAULT";measured=false;
+                    var failure=new ArithmeticException("cell pack rejected accepted electrical substep");failure.initCause(ex);throw failure;
+                }
             }
         }
         @Override public void flipNodes(){super.flipNodes();orientation=-orientation;history=-history;}

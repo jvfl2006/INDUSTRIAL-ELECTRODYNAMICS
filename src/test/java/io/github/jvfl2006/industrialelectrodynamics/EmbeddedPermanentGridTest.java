@@ -82,11 +82,22 @@ class EmbeddedPermanentGridTest {
             assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertTrue(restored.suspended(id(1)));
-                assertEquals("restored_or_manual_suspension",restored.numericalDiagnostic(id(1)).orElseThrow().reason());
+                assertEquals(diagnosis,restored.numericalDiagnostic(id(1)).orElseThrow());
                 restored.tick(0,32);assertEquals(energy(g),energy(restored));
                 assertEquals(1,restored.resumeSuspended());assertTrue(restored.numericalDiagnostic(id(1)).isEmpty());restored.tick(1,32);
                 assertTrue(restored.allIslandsConvergedLastTick());
             }
+        }
+    }
+    @Test void joinedHealthyIslandDoesNotInheritPermanentSuspension(){
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
+                cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+            g.tick(0,32);g.suspendIsland(id(1));g.connect(cable(15,2,0,4,0,1));
+            g.tick(1,32);assertTrue(g.suspended(id(3)));
+            g.disconnect(id(15));assertFalse(g.suspended(id(3)));assertTrue(g.suspended(id(1)));
+            g.tick(2,32);assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
         }
     }
     @Test void suspendedIslandFreezesWhileIndependentCircuitContinuesAndPersists(){

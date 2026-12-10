@@ -188,12 +188,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // Numerical suspension is distinct from world-integrity quarantine.
     // Device identities, not ephemeral island indices, survive graph rebuilds.
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
-    // Session-local details; the persistent suspension remains the authority.
+    // Historical diagnostics travel with the durable suspension, never live samples.
+    private final Map<UUID,Double> committedGeneratorReactions=new HashMap<>();
     private final Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostics=new HashMap<>();
     Optional<io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostic(UUID device){
         check();if(!suspended(device))return Optional.empty();
         var i=byDevice.get(device);var known=numericalDiagnostics.get(device);
         if(known!=null)return Optional.of(known);
+        for(var member:i.specs.keySet()){
+            known=numericalDiagnostics.get(member);if(known!=null)return Optional.of(known);
+        }
         return Optional.of(new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
             device,"restored_or_manual_suspension",-1,-1,-1,-1,OptionalDouble.empty(),diagnosticEquipment(i),"explicit_resume"));
     }
@@ -588,6 +592,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
         lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
+        committedGeneratorReactions.clear();
         evaluatedIslandPopulationLastTick=islands.size();
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
@@ -612,7 +617,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var i:islands){
                 i.sampled=false;
                 if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){
-                    suspendedDevices.addAll(i.specs.keySet());i.effects.close();i.clearLightning();continue;
+                    // A newly joined device is blocked while electrically connected
+                    // to this island but does not acquire a permanent suspension.
+                    i.effects.close();i.clearLightning();continue;
                 }
                 // Capture only persistent device histories before any microstep.
                 // A failed island must not publish partially integrated histories.
@@ -672,6 +679,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
                     model.endTick(gameTick);
+                    if(model instanceof EmbeddedAcGenerator ac)committedGeneratorReactions.put(entry.getKey(),ac.reactionTorque());
+                    else if(model instanceof EmbeddedGeneratorDevices.Commutator dc)committedGeneratorReactions.put(entry.getKey(),dc.reactionTorque());
                 }
                 validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
@@ -807,10 +816,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
     int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
-    void clearGeneratorSamples(){editable();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
+    void clearGeneratorSamples(){editable();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
     void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);}
-    double generatorReaction(UUID id){var m=model(id);return m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
-    double generatorField(UUID id){return ((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
+    double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
+    double generatorField(UUID id){return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
     void generatorStack(UUID id,double base){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setBase(base);}
     void generatorTrim(UUID id,double trim){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setTrim(trim);}
@@ -1134,6 +1143,18 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             suspendedDevices.stream().sorted().forEach(id->suspended.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
             out.put("NumericallySuspended",suspended);
         }
+        if(!numericalDiagnostics.isEmpty()){
+            var diagnostics=new ListTag();
+            numericalDiagnostics.keySet().stream().sorted().forEach(id->{
+                var d=numericalDiagnostics.get(id);var tag=new CompoundTag();
+                tag.putUUID("Device",id);tag.putUUID("Representative",d.representative());tag.putString("Reason",d.reason());
+                tag.putLong("Tick",d.gameTick());tag.putInt("Planned",d.plannedSubsteps());tag.putInt("Attempted",d.attemptedSubsteps());
+                tag.putInt("Iterations",d.iterations());if(d.residual().isPresent())tag.putDouble("Residual",d.residual().getAsDouble());
+                var equipment=new ListTag();for(var name:d.equipment())equipment.add(net.minecraft.nbt.StringTag.valueOf(name));
+                tag.put("Equipment",equipment);tag.putString("Recovery",d.recovery());diagnostics.add(tag);
+            });
+            out.put("NumericalDiagnostics",diagnostics);
+        }
         return out;
     }
     static EmbeddedPermanentGrid restore(CompoundTag in){
@@ -1161,6 +1182,23 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var elem:suspended){
                     UUID id=net.minecraft.nbt.NbtUtils.loadUUID(elem);
                     if(!result.devices.containsKey(id)||!result.suspendedDevices.add(id))throw new IllegalArgumentException("unknown or duplicate suspended device");
+                }
+            }
+            if(in.contains("NumericalDiagnostics")){
+                if(!(in.get("NumericalDiagnostics") instanceof ListTag entries))throw new IllegalArgumentException("invalid diagnostic checkpoint");
+                for(var elem:entries){
+                    if(!(elem instanceof CompoundTag tag)||!tag.hasUUID("Device")||!tag.hasUUID("Representative")
+                       ||!tag.contains("Reason",8)||!tag.contains("Tick",4)||!tag.contains("Planned",3)||!tag.contains("Attempted",3)
+                       ||!tag.contains("Iterations",3)||!tag.contains("Equipment",9)||!tag.contains("Recovery",8)
+                       ||(tag.contains("Residual")&&!tag.contains("Residual",6)))throw new IllegalArgumentException("invalid diagnostic record");
+                    UUID id=tag.getUUID("Device");if(!result.suspendedDevices.contains(id))throw new IllegalArgumentException("diagnostic without suspension");
+                    var equipment=new ArrayList<String>();var names=tag.getList("Equipment",8);
+                    if(names.size()!=((ListTag)tag.get("Equipment")).size()||names.size()>8)throw new IllegalArgumentException("invalid diagnostic equipment");
+                    for(int j=0;j<names.size();j++)equipment.add(names.getString(j));
+                    var diagnostic=new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
+                      tag.getUUID("Representative"),tag.getString("Reason"),tag.getLong("Tick"),tag.getInt("Planned"),tag.getInt("Attempted"),
+                      tag.getInt("Iterations"),tag.contains("Residual",6)?OptionalDouble.of(tag.getDouble("Residual")):OptionalDouble.empty(),equipment,tag.getString("Recovery"));
+                    if(result.numericalDiagnostics.putIfAbsent(id,diagnostic)!=null)throw new IllegalArgumentException("duplicate diagnostic");
                 }
             }
             return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}

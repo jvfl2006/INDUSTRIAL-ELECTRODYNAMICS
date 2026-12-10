@@ -645,16 +645,17 @@ public final class NativeAuthorityRuntime {
             verifyCommitted(level,data);compatibility.reconcileCables(level,data);
             long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
-            var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
             NativeWorldEffects.prepare(level,data.grid());
+            var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
             var cableEffects=new ArrayList<PhysicalCableSnapshot>();
             if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->{
-                NativeGeneratorBridge.settle(g,generatorDrives);
                 NativeTeslaRF.settle(level,g);
                 for(var id:g.physicalCableIds())g.physicalCable(id).ifPresent(c->{
                     var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&level.getGameTime()%5==0))cableEffects.add(c);
                 });
             })){
+                // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
+                NativeGeneratorBridge.settle(data.grid(),generatorDrives);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
                 data.recordRuntimeTiming(data.totalTicks(),validated-began,System.nanoTime()-began);
