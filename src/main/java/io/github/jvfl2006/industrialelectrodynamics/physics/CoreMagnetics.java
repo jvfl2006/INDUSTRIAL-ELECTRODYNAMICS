@@ -47,7 +47,10 @@ public record CoreMagnetics(double inductance,double knee,double saturatedInduct
  /** Heat capacity from the same calibrated Minecraft geometry as the core equation. */
  public static double thermalCapacity(int magneticCells){return thermalCapacity(magneticCells,false);}
  public static double thermalCapacity(int magneticCells,boolean metric){
-  if(magneticCells<1||magneticCells>MAX_VOLUME_CELLS)throw new IllegalArgumentException("invalid magnetic volume");
-  return magneticCells*(metric?METRIC_AREA_PER_LANE:AREA_PER_LANE)*(metric?BLOCK_METERS:PATH_PER_CELL)*IRON_DENSITY*IRON_SPECIFIC_HEAT;
+  return thermalCapacity(magneticCells,metric,0);
+ }
+ public static double thermalCapacity(int magneticCells,boolean metric,int solidCoreCells){
+  if(magneticCells<1||magneticCells>MAX_VOLUME_CELLS||solidCoreCells<0||solidCoreCells>magneticCells||!metric&&solidCoreCells!=0)throw new IllegalArgumentException("invalid magnetic volume");
+  return (magneticCells+3.0*solidCoreCells)*(metric?METRIC_AREA_PER_LANE:AREA_PER_LANE)*(metric?BLOCK_METERS:PATH_PER_CELL)*IRON_DENSITY*IRON_SPECIFIC_HEAT;
  }
 }
