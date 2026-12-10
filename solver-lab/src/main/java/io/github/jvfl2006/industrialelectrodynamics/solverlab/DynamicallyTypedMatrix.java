@@ -165,6 +165,36 @@ public class DynamicallyTypedMatrix {
         }
     }
 
+    /** Compute Ax-b and its componentwise magnitude with compensated summation.
+     * The product rounding error is retained using FMA; sparse work is O(nnz).
+     * This measures backward error, not a guarantee of forward accuracy.
+     */
+    void compensatedResidual(DMatrixRMaj x,DMatrixRMaj b,DMatrixRMaj out,double[] magnitude,double[] compensation){
+        int n=matrix.getNumRows();
+        for(int i=0;i<n;i++){
+            out.data[i]=-b.data[i];magnitude[i]=Math.abs(b.data[i]);compensation[i]=0;
+        }
+        if(sparse){
+            var a=(DMatrixSparseCSC)matrix;
+            for(int col=0;col<a.numCols;col++){
+                for(int k=a.col_idx[col];k<a.col_idx[col+1];k++)
+                    residualTerm(a.nz_rows[k],a.nz_values[k],x.data[col],out,magnitude,compensation);
+            }
+        }else{
+            for(int i=0;i<n;i++)for(int col=0;col<matrix.getNumCols();col++){
+                double a=matrix.unsafe_get(i,col);
+                if(a!=0)residualTerm(i,a,x.data[col],out,magnitude,compensation);
+            }
+        }
+        for(int i=0;i<n;i++)out.data[i]+=compensation[i];
+    }
+    private static void residualTerm(int row,double a,double x,DMatrixRMaj out,double[] magnitude,double[] compensation){
+        double p=a*x,old=out.data[row],next=old+p;
+        double lost=Math.abs(old)>=Math.abs(p)?(old-next)+p:(p-next)+old;
+        compensation[row]+=lost+Math.fma(a,x,-p);
+        out.data[row]=next;magnitude[row]+=Math.abs(p);
+    }
+
     public void optimize() {
         if(matrix.getNumRows() > SPARSE_THRESHOLD || matrix.getNumCols() > SPARSE_THRESHOLD) {
             convert(State.SPARSE);

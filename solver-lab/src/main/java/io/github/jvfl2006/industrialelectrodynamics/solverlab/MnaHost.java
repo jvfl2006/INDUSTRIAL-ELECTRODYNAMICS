@@ -16,6 +16,8 @@ public interface MnaHost {
     void countUpdates(boolean enabled);
     Iterable<? extends IterationHook> innerHooks();
     boolean hasHooks();
+    /** Native authority opts into componentwise backward-error validation. Legacy parity hosts remain unchanged. */
+    default boolean scaleAwareResiduals(){return false;}
     int maxIterations(boolean hasHooks);
     void convergenceProblems(double residual, IMatrixAccess residualVector);
     Logger logger();

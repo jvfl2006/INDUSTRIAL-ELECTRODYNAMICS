@@ -23,7 +23,7 @@ class EmbeddedInverterPortWire extends AbstractElectricWire implements ISolverHo
     @Override public void startIteration(int iteration){
         if(network==null)return;double s=reversed?-1:1;
         var t=model.chord(s*potentialDifference());double old=g;g=t.g();intercept=s*t.intercept();
-        if(g!=old)network.updateConductance(this,g-old);
+        if(g!=old)network.updateConductanceExactly(this,g-old);
     }
     @Override public void addResidual(IResidualAdder r){
         if(node1.getIndex()>=0)r.add(node1.getIndex(),intercept);

@@ -45,6 +45,11 @@ public class JavaMNA implements IMNA {
 
     private double[] columnScales;
     private double[] rowScales;
+    private double[] residualMagnitude,residualCompensation;
+    private double rawResidual=Double.NaN;
+    private int worstResidualRow=-1;
+    private double worstResidualBudget=Double.NaN;
+    private static final double ROUND_OFF_ULPS=16;
 
     private final StateAccess stateAccess = new StateAccess();
     private final ResidualAccess residualAccess = new ResidualAccess();
@@ -198,6 +203,7 @@ public class JavaMNA implements IMNA {
         ErrorVector = new DMatrixRMaj(size, 1);
         StateDelta = new DMatrixRMaj(size, 1);
         StateVector = NewState;
+        residualMagnitude=new double[size];residualCompensation=new double[size];
 
         if(SCALING) {
             columnScales = new double[size];
@@ -235,12 +241,35 @@ public class JavaMNA implements IMNA {
     private double residualNorm() {
         if (MatrixFeatures_DDRM.hasUncountable(StateVector) ||
                 MatrixFeatures_DDRM.hasUncountable(ErrorVector)) return Double.POSITIVE_INFINITY;
-        return CommonOps_DDRM.elementMaxAbs(ErrorVector);
+        rawResidual=CommonOps_DDRM.elementMaxAbs(ErrorVector);
+        if(!network.scaleAwareResiduals())return rawResidual;
+        // Use the actual contributions to each equation, not the island's maximum voltage.
+        // Only a small floating-point roundoff allowance is added to the old absolute floor.
+        double worst=0;worstResidualRow=-1;worstResidualBudget=Double.NaN;
+        for(int row=0;row<ErrorVector.getNumRows();row++){
+            double scale=residualMagnitude[row];
+            if(!Double.isFinite(scale))return Double.POSITIVE_INFINITY;
+            double budget=minimumAllowedPrecision+ROUND_OFF_ULPS*Math.ulp(scale);
+            double ratio=Math.abs(ErrorVector.data[row])/budget;
+            if(!Double.isFinite(ratio))return Double.POSITIVE_INFINITY;
+            if(ratio>worst){worst=ratio;worstResidualRow=row;worstResidualBudget=budget;}
+        }
+        return worst;
+    }
+
+    private double evaluateResidual(){
+        if(network.scaleAwareResiduals())
+            Jacobian.compensatedResidual(StateVector,ResidualVector,ErrorVector,residualMagnitude,residualCompensation);
+        else{
+            Jacobian.mult(StateVector,ErrorVector);
+            CommonOps_DDRM.subtract(ErrorVector,ResidualVector,ErrorVector);
+        }
+        return residualNorm();
     }
 
     private void verifyConvergence(double norm, int i, int maxIterations) {
-        lastIterations=i;lastResidual=norm;
-        lastSolveValid=Double.isFinite(norm)&&norm<=minimumAllowedPrecision;
+        lastIterations=i;lastResidual=network.scaleAwareResiduals()&&Double.isFinite(norm)?rawResidual:norm;
+        lastSolveValid=Double.isFinite(norm)&&norm<=(network.scaleAwareResiduals()?1:minimumAllowedPrecision);
         if (!lastSolveValid) {
             if(converged)
                 network.convergenceProblems(norm, residualAccess);
@@ -249,7 +278,7 @@ public class JavaMNA implements IMNA {
             enableRowExchange = false;
             if (network.logger() != null) {
                 if (network.logsEnabled()) {
-                    network.logger().warn("Solution possibly not converged after {} Newton iterations, final norm: {}", i, norm);
+                    network.logger().warn("Solution possibly not converged after {} Newton iterations, norm: {}, raw: {}, worst row: {}, row budget: {}", i, norm, lastResidual,worstResidualRow,worstResidualBudget);
                 }
             } else {
                 System.out.printf("Solution possibly not converged after %d Newton iterations, final norm: %g\n", i, norm);
@@ -298,14 +327,20 @@ public class JavaMNA implements IMNA {
             var workMatrix = Jacobian;
             computeResidual();
 
-            workMatrix.mult(StateVector, ErrorVector);
-            CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
-            var nextNorm = residualNorm();
+            var nextNorm = evaluateResidual();
             var dNorm = Math.abs(nextNorm - norm);
             norm = nextNorm;
             if (!Double.isFinite(norm)) break;
-            if (norm < absoluteStoppingCriterion || (i > 0 && dNorm < relativeStoppingCriterion))
+            boolean nativePrecision=network.scaleAwareResiduals();
+            if(nativePrecision?norm<=1:(norm<absoluteStoppingCriterion||(i>0&&dNorm<relativeStoppingCriterion)))
                 break;
+            // A stagnant invalid native solution must not be declared finished.
+            // After the initial solve, solve for the correction from the compensated residual.
+            boolean correction=nativePrecision&&i>0;
+            if(correction){
+                if(dNorm<relativeStoppingCriterion)scalesAge=MAX_SCALE_REUSE_COUNT;
+                for(int row=0;row<ResidualVector.getNumRows();row++)ResidualVector.data[row]=-ErrorVector.data[row];
+            }
 
             if(SCALING) {
                 prepareScaled(workMatrix);
@@ -349,6 +384,7 @@ public class JavaMNA implements IMNA {
             boolean solved = workMatrix.trySolve(ResidualVector, StateVector);
             if (SCALING && solved)
                 CommonOps_DDRM.multRows(columnScales, StateVector);
+            if(correction&&solved)CommonOps_DDRM.addEquals(StateVector,StateDelta);
             var valid = solved && !MatrixFeatures_DDRM.hasUncountable(StateVector);
             if (valid) {
                 CommonOps_DDRM.subtract(StateVector, StateDelta, StateDelta);
@@ -358,10 +394,8 @@ public class JavaMNA implements IMNA {
                 while(alpha < maxSearchAlpha) {
                     iterHooks(i, maxIterations);
                     computeResidual();
-                    workMatrix.mult(StateVector, ErrorVector);
-                    CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
-                    double testNorm = residualNorm();
-                    if(testNorm < norm)
+                    double testNorm = evaluateResidual();
+                    if(testNorm < norm || (nativePrecision&&testNorm<=1))
                         break;
                     double deltaAlpha = (1 - alpha) * 0.5;
                     alpha += deltaAlpha;
@@ -379,9 +413,7 @@ public class JavaMNA implements IMNA {
         if (i == maxIterations && Double.isFinite(norm)) {
             iterHooks(i, maxIterations);
             computeResidual();
-            Jacobian.mult(StateVector, ErrorVector);
-            CommonOps_DDRM.subtract(ErrorVector, ResidualVector, ErrorVector);
-            norm = residualNorm();
+            norm = evaluateResidual();
         }
         verifyConvergence(norm, i, maxIterations);
         PERF.end();

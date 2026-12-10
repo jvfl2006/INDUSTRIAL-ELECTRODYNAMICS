@@ -19,7 +19,7 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
  private double L(){return stepL>0?stepL:1;}
  @Override public boolean isSource(){return true;}
  @Override public double conductance(){double k=getDeltaTime()*theta()/L();return k/(1+R*k);}
- @Override public void preSolve(){double old=conductance();stepL=core.incremental(flux);backwardEuler=guard.damping();double delta=conductance()-old;if(network!=null&&Math.abs(delta)>0)network.updateConductance(this,delta);}
+ @Override public void preSolve(){double old=conductance();stepL=core.incremental(flux);backwardEuler=guard.damping();double delta=conductance()-old;if(network!=null&&Math.abs(delta)>0)network.updateConductanceExactly(this,delta);}
  @Override public void addStaticResidual(IResidualAdder rhs){double k=getDeltaTime()*theta()/L();history=(core.current(flux)+(backwardEuler?0:k*lastVoltage))/(1+R*k);if(node1!=null)rhs.add(node1.getIndex(),-history);if(node2!=null)rhs.add(node2.getIndex(),history);}
  private boolean active(){return network!=null&&(node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))&&(node2==null||(!network.isLeaf(node2)&&node2.getIndex()>=0));}
  @Override public double current(){return active()?super.current()+history:0;}

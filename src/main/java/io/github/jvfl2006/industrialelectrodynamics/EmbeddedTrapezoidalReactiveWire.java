@@ -38,7 +38,7 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         boolean next=guard.damping();
         if(next==backwardEuler)return;
         double old=conductance();backwardEuler=next;
-        if(network!=null)network.updateConductance(this,conductance()-old);
+        if(network!=null)network.updateConductanceExactly(this,conductance()-old);
     }
     public final State history() { return previous; }
     protected final double seriesResistance() { return resistance; }
@@ -65,7 +65,7 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         // Preserve the primary stored variable and clear its old derivative history.
         previous=kind==Kind.INDUCTOR?new State(0,previous.current()):new State(previous.voltage(),0);
         historyCurrent=0;
-        if(network!=null){ network.updateConductance(this,conductance()-old); network.warmUp(1); }
+        if(network!=null){ network.updateConductanceExactly(this,conductance()-old); network.warmUp(1); }
     }
     private boolean active() {
         return network!=null && (node1==null||(!network.isLeaf(node1)&&node1.getIndex()>=0))

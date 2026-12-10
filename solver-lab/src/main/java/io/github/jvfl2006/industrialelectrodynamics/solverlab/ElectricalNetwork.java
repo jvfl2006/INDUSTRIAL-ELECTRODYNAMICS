@@ -68,6 +68,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     private boolean loggingEnabled;
     public void setLogsEnabled(boolean enabled){loggingEnabled=enabled;}
     @Override public int nodeCount(){return nodes.size();}
+    @Override public boolean scaleAwareResiduals(){return exactGameClock;}
     @Override public boolean isCouplingNode(int index){return nodes.get(index) instanceof ICouplingNode;}
     @Override public double previousValue(int index){return getValue(nodes.get(index));}
     @Override public void countUpdates(boolean enabled){countUpdates=enabled;}
@@ -707,7 +708,8 @@ public class ElectricalNetwork implements IStamped, MnaHost {
                     currentMultiTick = multiTicks;
                     var Gnew = wire.conductance();
                     currentMultiTick = old;
-                    updateConductance(wire, Gnew - Gold);
+                    if(exactGameClock)updateConductanceExactly(wire,Gnew-Gold);
+                    else updateConductance(wire, Gnew - Gold);
                 }
             }
             currentMultiTick = multiTicks;

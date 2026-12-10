@@ -13,6 +13,8 @@ class StandaloneMnaTest {
         boolean countUpdates=true;
         int iterationCalls;
         int iterations=200;
+        boolean nativePrecision;
+        public boolean scaleAwareResiduals(){return nativePrecision;}
         final List<IterationHook> hooks=new ArrayList<>();
         final JavaMNA engine=new JavaMNA(this);
         Host(int size){this.size=size;}
@@ -166,6 +168,32 @@ class StandaloneMnaTest {
         e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
         e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
         assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
+    }
+    @Test void nativePrecisionKeepsIndependentSmallSignalsAtExtremeScale(){
+        for(int size:new int[]{2,12}){
+            var h=new Host(size);h.nativePrecision=true;var e=h.engine;
+            e.allocate(size);e.jacobianPrepareForWrite();
+            for(int i=0;i<size;i++)e.jacobianAdd(i,i,1);
+            e.finishJacobianWrite();
+            for(double voltage:new double[]{40_000,1_200_000,1e8,8.5e14,-8.5e14,0}){
+                e.zeroRHS();e.rhsAdd(0,voltage);e.rhsAdd(1,.001);e.singleTick();
+                assertTrue(e.lastSolveValid(),"native precision at "+voltage);
+                assertEquals(voltage,e.stateVector().get(0,0),Math.max(1e-7,Math.ulp(voltage)*4));
+                assertEquals(.001,e.stateVector().get(1,0),1e-8);
+            }
+        }
+    }
+    @Test void nativePrecisionDoesNotHideAnUnsolvableSmallRow(){
+        var h=new Host(12);h.nativePrecision=true;var e=h.engine;
+        e.allocate(12);e.jacobianPrepareForWrite();
+        for(int i=0;i<11;i++)e.jacobianAdd(i,i,1);
+        e.finishJacobianWrite();e.zeroRHS();e.rhsAdd(0,8.5e14);e.rhsAdd(11,.001);e.singleTick();
+        assertFalse(e.lastSolveValid());
+    }
+    @Test void nativePrecisionRejectsNonfiniteResidual(){
+        var h=new Host(2);h.nativePrecision=true;var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        e.zeroRHS();e.rhsAdd(0,Double.NaN);e.singleTick();assertFalse(e.lastSolveValid());
     }
     @Test void warmupAndInnerHooksRetainExecutionOrder(){
         var h=new Host(2);var e=h.engine;
