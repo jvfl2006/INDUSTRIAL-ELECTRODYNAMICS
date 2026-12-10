@@ -62,12 +62,17 @@ final class NativeSupervisorStructure {
   var masterBlock=scan.state(master);if(masterBlock==null)return null;
   var family=WindingViewFactory.assemblyClass(masterBlock.getBlock());
   boolean branched=false;
+  // Full ordinary-core cells have four times the nominal 8px cross-section.
+  // Derive occupancy from the same square rule as the rendered block, not
+  // from possibly stale blockstate properties in older chunks.
+  var solidCells=new HashSet<BlockPos>();
+  for(var p:cells)if(scan.state(p).getBlock() instanceof MagneticCoreBlock&&MagneticCoreBlock.solidAt(p,q->cells.contains(q)&&scan.state(q).getBlock() instanceof MagneticCoreBlock))solidCells.add(p);
   int degreeSum=0;
   for(var p:cells){
    var s=scan.state(p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return scan.reject(p,"incompatible_part");
    for(var dir:Direction.values())if(scan.state(p.relative(dir))==null)return scan.reject(p,"unloaded");
    int degree=scan.neighbors(p).size();
-   if(degree<2||degree>2&&family==SupervisorAssemblyClass.STANDARD)return scan.reject(p,"open_or_branch");
+   if(degree<2||degree>2&&family==SupervisorAssemblyClass.STANDARD&&!solidCells.contains(p))return scan.reject(p,"open_or_branch");
    branched|=degree>2;
    degreeSum+=degree;
    if(s.getBlock() instanceof NativeLinkedCoilBlock){var axis=s.getValue(CoilGeometry.AXIS_DIRECTION);if(degree!=2||!scan.magnetic(p.relative(axis))||!scan.magnetic(p.relative(axis.getOpposite())))return scan.reject(p,"winding_axis");}
@@ -195,8 +200,10 @@ final class NativeSupervisorStructure {
   var windingLanes=new HashMap<Long,Integer>();
   for(int i=0;i<path.size();i++){
    var segment=path.get(i);
-   int lanes=magneticCounts.get(segment);
-   reinforcementCount+=lanes-1;
+   int physicalLanes=magneticCounts.get(segment);
+   reinforcementCount+=physicalLanes-1;
+   int lanes=physicalLanes+(solidCells.contains(segment)?3:0);
+   if(lanes>CoreMagnetics.MAX_LANES)return scan.reject(segment,"scan_limit");
    reluctanceLength+=1.0/lanes;
    lanesByCell[i]=lanes;
    if(scan.state(segment).getBlock() instanceof NativeLinkedCoilBlock)windingLanes.put(segment.asLong(),lanes);
@@ -211,7 +218,7 @@ final class NativeSupervisorStructure {
     group.putIntArray("windingLanes",crossSections);
    }
   }
-  var layout=new CompoundTag();layout.putString("assemblyClass",family.name());layout.putInt("geometryScale",1);
+  var layout=new CompoundTag();layout.putString("assemblyClass",family.name());layout.putInt("geometryScale",1);if(!solidCells.isEmpty())layout.putInt("solidCoreCells",solidCells.size());
   if(branched){
    var graph=coreGraph(scan,path,groups);
    var geometry=CoreReluctanceNetwork.reduce(lanesByCell,graph.edges(),graph.windings());
