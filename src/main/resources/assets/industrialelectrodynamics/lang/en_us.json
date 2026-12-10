@@ -1822,5 +1822,6 @@
   "ied.cell_studio.ui.balance_heat": "Passive balance heat ",
   "ied.cell_studio.ui.conductance": "Balance conductance (S)",
   "ied.cell_studio.ui.contactor": "Trip opens contactor on next solve",
-  "ied.cell_studio.ui.requires": "Requires one BMS module from inventory"
+  "ied.cell_studio.ui.requires": "Requires one BMS module from inventory",
+  "subtitles.industrialelectrodynamics.transformer": "Transformer hums"
 }

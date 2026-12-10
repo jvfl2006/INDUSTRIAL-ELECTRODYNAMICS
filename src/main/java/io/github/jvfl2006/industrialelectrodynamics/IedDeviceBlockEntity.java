@@ -77,6 +77,32 @@ public abstract class IedDeviceBlockEntity extends IedBaseBlockEntity {
         }
         return super.getRenderBoundingBox();
     }
+    private CompoundTag transformerAudio=new CompoundTag();
+    private int transformerAudioAge=100;
+    final boolean hasTransformerAudio(){return this instanceof NativeSupervisorEntity||this instanceof NativeTransformerEntity;}
+    final void updateTransformerAudio(CompoundTag panel){
+        transformerAudio=TransformerAcoustics.snapshot(panel,worldPosition);
+    }
+    final CompoundTag transformerAudio(){return transformerAudioAge<=65?transformerAudio:TransformerAcoustics.SILENT_TAG;}
+    @Override public CompoundTag getUpdateTag(){
+        var tag=super.getUpdateTag();
+        if(hasTransformerAudio())tag.put("IEDTransformerAudio",transformerAudio.copy());
+        return tag;
+    }
+    @Override public void handleUpdateTag(CompoundTag tag){
+        super.handleUpdateTag(tag);
+        if(hasTransformerAudio()){
+            transformerAudio=tag.getCompound("IEDTransformerAudio").copy();
+            transformerAudioAge=0;
+        }
+    }
+    @Override public void tick(){
+        super.tick();
+        if(level!=null&&level.isClientSide&&!isRemoved()&&hasTransformerAudio()){
+            transformerAudioAge=Math.min(100,transformerAudioAge+1);
+            TransformerAudioHooks.tick(this);
+        }
+    }
     int visualTurns(){return 100;}
     float visualMotion(float partial){return 0;}
     public void setUnsaved(){

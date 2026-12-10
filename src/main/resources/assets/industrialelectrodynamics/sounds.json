@@ -43,5 +43,14 @@
         "stream": false
       }
     ]
+  },
+  "transformer": {
+    "subtitle": "subtitles.industrialelectrodynamics.transformer",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:transformer",
+        "stream": false
+      }
+    ]
   }
 }

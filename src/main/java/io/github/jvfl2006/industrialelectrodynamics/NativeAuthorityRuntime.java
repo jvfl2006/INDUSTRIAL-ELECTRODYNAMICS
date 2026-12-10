@@ -603,6 +603,11 @@ public final class NativeAuthorityRuntime {
             if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view||view.isRemoved())continue;
             var spec=data.grid().deviceSpec(binding.device()).orElseThrow();
             if(!view.matchesNativeIdentity(spec.id(),spec.type()))throw new IllegalStateException("native visual identity changed");
+            // Audio consumes read-only, post-solve observations, never persistent electrical history.
+            if(view.hasTransformerAudio()&&Math.floorMod(level.getGameTime()+pos.asLong(),20)==0){
+                var grid=data.grid();
+                view.updateTransformerAudio(grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id()));
+            }
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
         }
     }
