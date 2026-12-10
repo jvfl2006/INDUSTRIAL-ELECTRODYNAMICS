@@ -110,17 +110,97 @@ enum LargeEquipmentLayout {
  CELL_SODIUM_ION_INDUSTRIAL("cell_battery_sodium_ion_industrial",LEAD_INDUSTRIAL),
  CELL_SODIUM_ION_STATIONARY("cell_battery_sodium_ion_stationary",LEAD_STATIONARY),
  CELL_SODIUM_ION_HIGH_CAPACITY("cell_battery_sodium_ion_high_capacity",LEAD_HIGH_CAPACITY),
- CELL_SODIUM_ION_CENTRAL("cell_battery_sodium_ion_central",LEAD_CENTRAL);
+ CELL_SODIUM_ION_CENTRAL("cell_battery_sodium_ion_central",LEAD_CENTRAL),
+ CLASS_BREAKER_LV("lv_breaker",BREAKER_36,2,1,2),
+ CLASS_BREAKER_UHV("uhv_breaker",BREAKER_EHV,6,12,4),
+ CLASS_BREAKER_UHV_PLUS("uhvplus_breaker",BREAKER_EHV,6,13,4),
+ CLASS_BREAKER_EXPERIMENTAL("experimental_breaker",BREAKER_EHV,6,13,4),
+ CLASS_DISCONNECT_LV("lv_disconnector",DISCONNECT_36,2,2,2),
+ CLASS_DISCONNECT_UHV_PLUS("uhvplus_disconnector",DISCONNECT_UHV,14,11,2),
+ CLASS_DISCONNECT_EXPERIMENTAL("experimental_disconnector",DISCONNECT_UHV,13,12,2),
+ CLASS_EARTH_SWITCH_LV("lv_earth_switch",EARTH_SWITCH_36,2,2,2),
+ CLASS_EARTH_SWITCH_UHV("uhv_earth_switch",EARTH_SWITCH_550,10,10,3),
+ CLASS_EARTH_SWITCH_UHV_PLUS("uhvplus_earth_switch",EARTH_SWITCH_550,10,10,3),
+ CLASS_EARTH_SWITCH_EXPERIMENTAL("experimental_earth_switch",EARTH_SWITCH_550,10,10,3),
+ CLASS_ARRESTER_LV("lv_arrester",ARRESTER_36,1,1,1),
+ CLASS_ARRESTER_UHV("uhv_arrester",ARRESTER_550,3,12,3),
+ CLASS_ARRESTER_UHV_PLUS("uhvplus_arrester",ARRESTER_550,3,14,3),
+ CLASS_ARRESTER_EXPERIMENTAL("experimental_arrester",ARRESTER_550,3,16,3),
+ CLASS_CT_LV("lv_current_transformer",CT_36,2,1,2),
+ CLASS_CT_UHV("uhv_current_transformer",CT_550,4,12,4),
+ CLASS_CT_UHV_PLUS("uhvplus_current_transformer",CT_550,4,14,4),
+ CLASS_CT_EXPERIMENTAL("experimental_current_transformer",CT_550,4,16,4),
+ CLASS_PT_LV("lv_voltage_transformer",PT_36,2,1,2),
+ CLASS_PT_UHV("uhv_voltage_transformer",PT_550,5,12,4),
+ CLASS_PT_UHV_PLUS("uhvplus_voltage_transformer",PT_550,5,14,4),
+ CLASS_PT_EXPERIMENTAL("experimental_voltage_transformer",PT_550,5,16,4),
+ CLASS_BUSHING_LV("lv_bushing",BUSHING_MV,1,1,1),
+ CLASS_BUSHING_UHV("uhv_bushing",BUSHING_EHV,3,4,3),
+ CLASS_BUSHING_UHV_PLUS("uhvplus_bushing",BUSHING_EHV,3,5,3),
+ CLASS_BUSHING_EXPERIMENTAL("experimental_bushing",BUSHING_EHV,3,6,3),
+ CLASS_POST_LV("lv_post_insulator",POST_36,1,1,1),
+ CLASS_POST_UHV("uhv_post_insulator",POST_EHV,2,9,2),
+ CLASS_POST_UHV_PLUS("uhvplus_post_insulator",POST_EHV,2,11,2),
+ CLASS_POST_EXPERIMENTAL("experimental_post_insulator",POST_EHV,2,13,2),
+ CLASS_SUSPENSION_LV("lv_suspension",SUSPENSION_36,1,1,1),
+ CLASS_SUSPENSION_UHV("uhv_suspension",SUSPENSION_550,2,9,2),
+ CLASS_SUSPENSION_UHV_PLUS("uhvplus_suspension",SUSPENSION_550,2,11,2),
+ CLASS_SUSPENSION_EXPERIMENTAL("experimental_suspension",SUSPENSION_550,2,13,2),
+ CLASS_ANCHOR_LV("lv_anchor",ANCHOR_36,2,1,1),
+ CLASS_ANCHOR_UHV("uhv_anchor",ANCHOR_EHV,10,5,3),
+ CLASS_ANCHOR_UHV_PLUS("uhvplus_anchor",ANCHOR_EHV,10,7,3),
+ CLASS_ANCHOR_EXPERIMENTAL("experimental_anchor",ANCHOR_EHV,10,9,3),
+ CLASS_BUS_LV("lv_busbar",BUS,3,1,1),
+ CLASS_BUS_MV("mv_busbar",BUS,3,1,1),
+ CLASS_BUS_HV_PLUS("hv245_busbar",BUS,3,2,1),
+ CLASS_BUS_EHV("ehv_busbar",BUS,3,3,1),
+ CLASS_BUS_UHV("uhv_busbar",BUS,3,4,1),
+ CLASS_BUS_UHV_PLUS("uhvplus_busbar",BUS,3,5,1),
+ CLASS_BUS_EXPERIMENTAL("experimental_busbar",BUS,3,6,1),
+ CLASS_BUS_AL_LV("lv_aluminium_busbar",BUS_AL,4,1,1),
+ CLASS_BUS_AL_MV("mv_aluminium_busbar",BUS_AL,4,1,1),
+ CLASS_BUS_AL_HV("hv145_aluminium_busbar",BUS_AL,4,2,1),
+ CLASS_BUS_AL_EHV("ehv_aluminium_busbar",BUS_AL,4,3,1),
+ CLASS_BUS_AL_UHV("uhv_aluminium_busbar",BUS_AL,4,4,1),
+ CLASS_BUS_AL_UHV_PLUS("uhvplus_aluminium_busbar",BUS_AL,4,5,1),
+ CLASS_BUS_AL_EXPERIMENTAL("experimental_aluminium_busbar",BUS_AL,4,6,1),
+ CLASS_BUS_JUNCTION_LV("lv_busbar_junction",BUS_JUNCTION,3,1,3),
+ CLASS_BUS_JUNCTION_MV("mv_busbar_junction",BUS_JUNCTION,3,1,3),
+ CLASS_BUS_JUNCTION_HV_PLUS("hv245_busbar_junction",BUS_JUNCTION,3,2,3),
+ CLASS_BUS_JUNCTION_EHV("ehv_busbar_junction",BUS_JUNCTION,3,3,3),
+ CLASS_BUS_JUNCTION_UHV("uhv_busbar_junction",BUS_JUNCTION,3,4,3),
+ CLASS_BUS_JUNCTION_UHV_PLUS("uhvplus_busbar_junction",BUS_JUNCTION,3,5,3),
+ CLASS_BUS_JUNCTION_EXPERIMENTAL("experimental_busbar_junction",BUS_JUNCTION,3,6,3),
+ CLASS_IED_TERMINAL_LV("lv_terminal",BUS,3,1,1),
+ CLASS_IED_TERMINAL_HV_PLUS("hv245_terminal",BUS,3,2,1),
+ CLASS_IED_TERMINAL_EHV("ehv_terminal",BUS,3,3,1),
+ CLASS_IED_TERMINAL_UHV("uhv_terminal",BUS,3,4,1),
+ CLASS_IED_TERMINAL_UHV_PLUS("uhvplus_terminal",BUS,3,5,1),
+ CLASS_IED_TERMINAL_EXPERIMENTAL("experimental_terminal",BUS,3,6,1),
+ CLASS_IED_JUNCTION_LV("lv_junction",BUS_JUNCTION,3,1,3),
+ CLASS_IED_JUNCTION_HV_PLUS("hv245_junction",BUS_JUNCTION,3,2,3),
+ CLASS_IED_JUNCTION_EHV("ehv_junction",BUS_JUNCTION,3,3,3),
+ CLASS_IED_JUNCTION_UHV("uhv_junction",BUS_JUNCTION,3,4,3),
+ CLASS_IED_JUNCTION_UHV_PLUS("uhvplus_junction",BUS_JUNCTION,3,5,3),
+ CLASS_IED_JUNCTION_EXPERIMENTAL("experimental_junction",BUS_JUNCTION,3,6,3);
  static final int MAX_CELLS=324;
  final String id;final int width,height,depth;final boolean down,airSwitch,tower;
- private final double[][] ports;private final String[] labels;private final VoxelShape[][] shapes;
+ private final double[][] ports,boxes;private final String[] labels;private final VoxelShape[][] shapes;
  // Immutable collision/terminal envelope reused by the seven new families. Avoid a giant enum static initializer.
  LargeEquipmentLayout(String id,LargeEquipmentLayout template){
   this.id=id;width=template.width;height=template.height;depth=template.depth;down=template.down;airSwitch=template.airSwitch;tower=template.tower;
-  ports=template.ports;labels=template.labels;shapes=template.shapes;
+  ports=template.ports;boxes=template.boxes;labels=template.labels;shapes=template.shapes;
+ }
+ LargeEquipmentLayout(String id,LargeEquipmentLayout template,int w,int h,int d){
+  this(id,w,h,d,template.down,template.airSwitch,template.tower,scale(template.boxes,template,w,h,d),scale(template.ports,template,w,h,d),template.labels);
+ }
+ private static double[][] scale(double[][] input,LargeEquipmentLayout template,int w,int h,int d){
+  var out=new double[input.length][6];double[] factor={(double)w/template.width,(double)h/template.height,(double)d/template.depth};
+  for(int i=0;i<input.length;i++)for(int j=0;j<6;j++)out[i][j]=input[i][j]*factor[j%3];
+  return out;
  }
  LargeEquipmentLayout(String id,int w,int h,int d,boolean down,boolean airSwitch,boolean tower,double[][] boxes,double[][] ports,String[] labels){
-  this.id=id;width=w;height=h;depth=d;this.down=down;this.airSwitch=airSwitch;this.tower=tower;this.ports=ports;this.labels=labels;
+  this.id=id;width=w;height=h;depth=d;this.down=down;this.airSwitch=airSwitch;this.tower=tower;this.ports=ports;this.boxes=boxes;this.labels=labels;
   shapes=new VoxelShape[cells()][4];
   for(int i=0;i<cells();i++)for(Direction f:Direction.Plane.HORIZONTAL){
    VoxelShape s=Shapes.empty();int x=x(i)*16,y=y(i)*16,z=z(i)*16;

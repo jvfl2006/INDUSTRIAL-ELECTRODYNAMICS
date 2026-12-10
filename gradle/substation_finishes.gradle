@@ -10,6 +10,7 @@ ext.substationFinishes = { File root, String ns, Map k ->
     def shade={List c,int d->c.collect{n->Math.max(0,Math.min(255,n.intValue()+d))}}
     def rgb={List c->(c[0].intValue()<<16)|(c[1].intValue()<<8)|c[2].intValue()}
     def digits=['0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],'3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],'6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']]
+    digits.putAll(['L':['100','100','100','100','111'],'M':['101','111','111','101','101'],'H':['101','101','111','101','101'],'V':['101','101','101','101','010'],'E':['111','100','110','100','111'],'U':['101','101','101','101','111'],'X':['101','101','010','101','101'],'P':['110','101','110','100','100'],'+':['000','010','111','010','000']])
     def mats=(k.boxes.collect{it[6]}+['copper','steel']).unique()
     def refs=[particle:ns+':block/substation/'+k.id+'/steel']
     mats.each{String mat->
@@ -43,7 +44,7 @@ ext.substationFinishes = { File root, String ns, Map k ->
         }
         if(mat=='class_plate'){
             for(int y=0;y<32;y++)for(int x=0;x<32;x++)im.setRGB(x,y,rgb((x<2||x>29||y<2||y>29)?v.accent:[27,35,40]))
-            String label=v.voltage.toString()
+            String label=(v.label?:v.voltage.toString()).toString()
             int x0=(32-(label.length()*8-2)).intdiv(2)
             for(int j=0;j<label.length();j++){
                 def bitmap=digits[label.substring(j,j+1)]

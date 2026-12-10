@@ -22,7 +22,8 @@ final class GridBranchDynamics {
         else if(k.switching&&!k.pilot()){
             boolean close=s.requested()&&!s.tripped()&&!s.failed()&&motion>=MotionProfile.STEPS;
             if(wasClosed&&!close&&Math.abs(previousI)>.25)channel.strike();
-            if(!close&&!s.failed()&&!channel.active()&&k.airSwitch&&ArcPhysics.canStrike(oldV,gap))channel.strike();
+            // Open-contact withstand is an upper envelope; exposed gaps can strike earlier.
+            if(!close&&!s.failed()&&!channel.active()&&(Math.abs(oldV)>k.electricalClass.withstandPeak||k.airSwitch&&ArcPhysics.canStrike(oldV,gap)))channel.strike();
             if(close)channel.clear();localArc=channel.active();target=close?k.resistance:channel.resistance(gap);
             wasClosed=close;
         }

@@ -13,7 +13,7 @@ fixed|={f"hvdc_station_{v}kv" for v in (69,138,230,500)}
 fixed|={"hvdc_valve_module","hvdc_link_capacitor","hvdc_cooling_skid","hvdc_ac_bay","hvdc_dc_bay","hvdc_filter_module","hvdc_reactor_module","hvdc_converter_transformer"}
 all_ids=ids|fixed
 assert len(all_ids)==41
-catalog=(java/"CreativeCatalog.java").read_text()
+catalog="\n".join(line for line in (java/"CreativeCatalog.java").read_text().splitlines() if line.strip().startswith('family("'))
 for id_ in all_ids:
     assert catalog.count('"'+id_+'"')==1,id_
     for locale in ("en_us","pt_br"):

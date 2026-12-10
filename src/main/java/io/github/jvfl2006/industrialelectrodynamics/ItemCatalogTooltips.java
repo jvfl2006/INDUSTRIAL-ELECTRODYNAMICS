@@ -65,7 +65,9 @@ public final class ItemCatalogTooltips {
     }
     static void specifications(String id,List<Component> out){
         for(var k:GridKind.values())if(k.id.equals(id)){
-            line(out,"grid",n(k.voltage),n(k.rating));line(out,"resistance",n(k.resistance));terminals(out,k.terminals);return;
+            line(out,"grid",n(k.voltage),n(k.rating));line(out,"resistance",n(k.resistance));terminals(out,k.terminals);
+            if(k.switching&&!k.pilot())out.add(Component.translatable("ied.education.open_peak",EngineeringDisplay.quantity(k.electricalClass.withstandPeak,"V")).withStyle(ChatFormatting.AQUA));
+            var layout=LargeEquipmentLayout.of(k);if(layout!=null)dim(out,layout.width,layout.height,layout.depth);return;
         }
         for(var k:LabKind.values())if(k.id.equals(id)){
             if(k.recorder())line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));

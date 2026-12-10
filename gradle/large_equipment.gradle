@@ -4,13 +4,22 @@ apply from: 'gradle/substation_finishes.gradle'
 def largeEquipmentResources=layout.buildDirectory.dir('generated/largeEquipmentResources')
 sourceSets.main.resources.srcDir(largeEquipmentResources)
 tasks.register('generateLargeEquipment') {
-    inputs.files(file('gradle/large_equipment_geometry.json'),file('gradle/large_equipment.gradle'),file('gradle/substation_finishes.gradle'))
+    inputs.files(file('gradle/large_equipment_geometry.json'),file('gradle/classified_grid_variants.json'),file('gradle/large_equipment.gradle'),file('gradle/substation_finishes.gradle'))
     outputs.dir(largeEquipmentResources)
     doLast {
         def root=largeEquipmentResources.get().asFile
         project.delete(root)
         def ns='industrialelectrodynamics'
         def data=new JsonSlurper().parse(file('gradle/large_equipment_geometry.json'))
+        def variants=new JsonSlurper().parse(file('gradle/classified_grid_variants.json'))
+        def original=data.collectEntries{[(it.id):it]}
+        variants.each { v ->
+            def k=original[v.template];assert k!=null
+            def factors=[v.w.doubleValue()/k.w,v.h.doubleValue()/k.h,v.d.doubleValue()/k.d]
+            def boxes=k.boxes.collect{b->(0..5).collect{j->b[j].doubleValue()*factors[j%3]}+[b[6]]}
+            def ports=k.ports.collect{b->(0..5).collect{j->b[j].doubleValue()*factors[j%3]}}
+            data.add([id:v.id,w:v.w,h:v.h,d:v.d,down:k.down,boxes:boxes,ports:ports,airSwitch:k.airSwitch,generatedMaster:true,visual:v.visual])
+        }
         def save={String path,obj->def f=new File(root,path);f.parentFile.mkdirs();f.setText(JsonOutput.toJson(obj),'UTF-8')}
         def directions=['north','east','south','west']
         // Every occupied section selects exactly one model. Multipart had

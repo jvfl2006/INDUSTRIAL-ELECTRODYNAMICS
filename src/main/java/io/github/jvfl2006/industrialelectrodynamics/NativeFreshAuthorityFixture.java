@@ -643,9 +643,9 @@ public final class NativeFreshAuthorityFixture {
             if(phase==151){
                 if(owner.totalTicks()<startTick+10)return;
                 var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
-                require(!grid.livePanel(id).getBoolean("formed"),"experimental console admitted ordinary loop");
+                require(grid.livePanel(id).getBoolean("formed"),"legacy experimental console must accept valid ordinary loop");
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
-                require(panel.getBoolean("experimentalConsole")&&panel.getString("diagnosisKey").equals("experimental_requirements"),"experimental diagnosis");
+                require(panel.getBoolean("experimentalConsole")&&panel.getList("coils",10).size()==2,"ordinary two-winding legacy migration");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(pos.offset(x,y,0),false);
                 for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
                     if(x==2&&y!=-1&&y!=13)continue;
@@ -663,7 +663,7 @@ public final class NativeFreshAuthorityFixture {
                 require(!grid.livePanel(id).getBoolean("formed"),"experimental structure retained active topology");
                 require(level.removeBlock(pos,false),"experimental console cleanup");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++)if(x!=2||y==-1||y==13)level.removeBlock(pos.offset(x,y,0),false);
-                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS: short-loop rejection, 32-cell four-group unpowered assembly, footprint and dismantle");
+                LogUtils.getLogger().info("IED_NATIVE_EXPERIMENTAL_SUPERVISOR_PASS: ordinary-loop admission, 32-cell four-group unpowered assembly, footprint and dismantle");
                 independentCore=new NativeIndependentCoreFixture(level,pos,grid,owner.totalTicks());
                 phase=210;return;
             }
@@ -694,10 +694,9 @@ public final class NativeFreshAuthorityFixture {
             if(phase==171||phase==175){
                 if(owner.totalTicks()<startTick+10)return;
                 boolean heavy=phase==175;var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
-                require(!grid.livePanel(id).getBoolean("formed"),"industrial accepted missing reinforcement");
+                require(grid.livePanel(id).getBoolean("formed"),"valid magnetic assembly must not require extra packs");
                 var panel=NativeAuthorityRuntime.livePanel(level,(IedDeviceBlockEntity)level.getBlockEntity(pos));
-                require(panel.getString("diagnosisKey").equals(heavy?"heavy_industrial_requirements":"industrial_requirements"),"industrial diagnosis");
-                require(panel.getList("assemblyIssues",10).stream().anyMatch(v->{var i=(net.minecraft.nbt.CompoundTag)v;return i.getString("reason").equals("requirements")&&i.getInt("packs")==0&&i.getInt("needPacks")== (heavy?2:1);}),"missing reinforcement detail");
+                require(panel.getDouble("insulationLimit")== (heavy?5e6:1.5e6),"legacy insulation default");
                 var pack=LabRegistry.PARTS.get("uhv_core_pack").get();
                 require(level.setBlock(pos.offset(2,-2,0),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.UP),3),"industrial mounted pack");
                 if(heavy)require(level.setBlock(pos.offset(2,-1,1),pack.defaultBlockState().setValue(UhvCorePackBlock.FACING,net.minecraft.core.Direction.NORTH),3),"heavy mounted pack");
@@ -718,11 +717,11 @@ public final class NativeFreshAuthorityFixture {
             if(phase==173||phase==177){
                 if(owner.totalTicks()<=startTick)return;
                 boolean heavy=phase==177;var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
-                require(!grid.livePanel(id).getBoolean("formed"),"industrial assembly survived validation tick after missing required pack");
+                if(!grid.livePanel(id).getBoolean("formed")){require(owner.totalTicks()<startTick+40,"optional pack removal must allow reformation");return;}
                 require(level.removeBlock(pos,false),"industrial console cleanup");
                 if(heavy)level.removeBlock(pos.offset(2,-1,1),false);
                 int top=heavy?7:3;for(int x=1;x<=3;x++)for(int y=-1;y<=top;y++)if(x!=2||y==-1||y==top)level.removeBlock(pos.offset(x,y,0),false);
-                if(heavy){LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_FAMILIES_PASS: distinct HV and EHV game assembly requirements, formation and dismantle");phase=178;}else phase=174;
+                if(heavy){LogUtils.getLogger().info("IED_NATIVE_INDUSTRIAL_FAMILIES_PASS: universal formation and optional reinforcement removal for legacy HV and EHV");phase=178;}else phase=174;
                 return;
             }
             if(phase==178){

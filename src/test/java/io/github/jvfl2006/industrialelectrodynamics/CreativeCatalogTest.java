@@ -44,6 +44,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("lab_extended_rectifier_single","lab_extended_inverter_single","lab_extended_frequency_single","lab_extended_rectifier_three","lab_extended_inverter_three","lab_extended_frequency_three"));
         ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","converter_pause_module","three_phase_observation_panel","uhv_voltage_divider","uhv_disconnector"));
         for(var section:CreativeCatalog.Section.values())ids.add("handbook_"+section.id);
+        for(var k:GridKind.values())if(k.name().startsWith("CLASS_"))ids.add(k.id);
         assertEquals(ids,CreativeCatalog.validate(ids));
         assertEquals(10,CreativeCatalog.Section.values().length);
     }

@@ -16,3 +16,6 @@ Baseline: 281 descriptions, ten creative sections. Actual registry and generated
 | Handbook collection | IMPLEMENTED | 10 items, 80 sections, 30 exercises per language |
 | Full bilingual parity | PENDING | New handbook and guidance strings bilingual; old keys outstanding |
 | Validation and final release | PENDING | CI and graphical client required |
+
+## Build 153 grid expansion
+72 new distribution, protection and measurement variants across 15 families. See [per-item variant manifest](classified-grid-variants.md). Generated models, textures, blockstates and loot tables use the existing geometry pipeline; actual client validation pending. Other equipment families, full tooltips and insulation coordination remain open.

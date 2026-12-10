@@ -30,8 +30,8 @@ public final class CreativeCatalog {
         case LABORATORY -> List.of(
             family("Test sources", "programmable_source", "wide_span_programmable_source", "three_phase_test_source"),
             family("Measurement", "dm300", "multimeter", "experimental_voltage_recorder", "uhv_voltage_divider", "industrial_quality_recorder", "three_phase_observation_panel", "ammeter", "oscilloscope"),
-            family("Current transformers", "mv_current_transformer", "hv_current_transformer", "hv245_current_transformer", "ehv_current_transformer"),
-            family("Voltage transformers", "mv_voltage_transformer", "hv_voltage_transformer", "hv245_voltage_transformer", "ehv_voltage_transformer"),
+            family("Current transformers", "mv_current_transformer", "hv_current_transformer", "hv245_current_transformer", "ehv_current_transformer", "lv_current_transformer", "uhv_current_transformer", "uhvplus_current_transformer", "experimental_current_transformer"),
+            family("Voltage transformers", "mv_voltage_transformer", "hv_voltage_transformer", "hv245_voltage_transformer", "ehv_voltage_transformer", "lv_voltage_transformer", "uhv_voltage_transformer", "uhvplus_voltage_transformer", "experimental_voltage_transformer"),
             family("Battery experiments", "battery_core_test"),
             family("Tesla experiments", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top"),
             family("Engineering handbook", "handbook_laboratory")
@@ -88,20 +88,20 @@ public final class CreativeCatalog {
             family("Copper conductors", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
             family("Aluminium conductors", "ied_aluminium_240"),
             family("Wire connection points", "ied_wire_terminal", "ied_wire_relay", "ied_terminal", "ied_junction"),
-            family("Extended laboratory distribution", "lab_extended_terminal", "lab_extended_junction"),
+            family("Extended laboratory distribution", "lab_extended_terminal", "lab_extended_junction", "lv_terminal", "hv245_terminal", "ehv_terminal", "uhv_terminal", "uhvplus_terminal", "experimental_terminal", "lv_junction", "hv245_junction", "ehv_junction", "uhv_junction", "uhvplus_junction", "experimental_junction"),
             family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium"),
             family("Engineering handbook", "handbook_wiring")
         );
         case INFRASTRUCTURE -> List.of(
             family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
-            family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar"),
+            family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar", "lv_busbar", "mv_busbar", "hv245_busbar", "ehv_busbar", "uhv_busbar", "uhvplus_busbar", "experimental_busbar", "lv_aluminium_busbar", "mv_aluminium_busbar", "hv145_aluminium_busbar", "ehv_aluminium_busbar", "uhv_aluminium_busbar", "uhvplus_aluminium_busbar", "experimental_aluminium_busbar", "lv_busbar_junction", "mv_busbar_junction", "hv245_busbar_junction", "ehv_busbar_junction", "uhv_busbar_junction", "uhvplus_busbar_junction", "experimental_busbar_junction"),
             family("Three-phase line", "three_phase_line"),
-            family("Bushings", "mv_bushing", "hv145_bushing", "hv_bushing", "ehv_bushing"),
-            family("Post insulators", "mv_post_insulator", "hv_post_insulator", "hv245_post_insulator", "ehv_post_insulator"),
-            family("Suspension insulators", "mv_suspension", "hv145_suspension", "hv_suspension", "ehv_suspension"),
-            family("Strain insulators", "mv_anchor", "hv145_anchor", "hv_anchor", "ehv_anchor"),
-            family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector", "uhv_disconnector"),
-            family("Earthing switches", "mv_earth_switch", "hv_earth_switch", "hv245_earth_switch", "ehv_earth_switch"),
+            family("Bushings", "mv_bushing", "hv145_bushing", "hv_bushing", "ehv_bushing", "lv_bushing", "uhv_bushing", "uhvplus_bushing", "experimental_bushing"),
+            family("Post insulators", "mv_post_insulator", "hv_post_insulator", "hv245_post_insulator", "ehv_post_insulator", "lv_post_insulator", "uhv_post_insulator", "uhvplus_post_insulator", "experimental_post_insulator"),
+            family("Suspension insulators", "mv_suspension", "hv145_suspension", "hv_suspension", "ehv_suspension", "lv_suspension", "uhv_suspension", "uhvplus_suspension", "experimental_suspension"),
+            family("Strain insulators", "mv_anchor", "hv145_anchor", "hv_anchor", "ehv_anchor", "lv_anchor", "uhv_anchor", "uhvplus_anchor", "experimental_anchor"),
+            family("Disconnectors", "mv_disconnector", "hv_disconnector", "hv245_disconnector", "ehv_disconnector", "uhv_disconnector", "lv_disconnector", "uhvplus_disconnector", "experimental_disconnector"),
+            family("Earthing switches", "mv_earth_switch", "hv_earth_switch", "hv245_earth_switch", "ehv_earth_switch", "lv_earth_switch", "uhv_earth_switch", "uhvplus_earth_switch", "experimental_earth_switch"),
             family("Earthing", "hv_ground_rod", "earth_mesh"),
             family("Machine foundations", "module_base", "module_frame"),
             family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace"),
@@ -109,11 +109,11 @@ public final class CreativeCatalog {
         );
         case PROTECTION -> List.of(
             family("Fuses and BT breakers", "industrial_fuse", "thermal_magnetic_breaker", "three_phase_breaker"),
-            family("MV/HV circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker"),
+            family("MV/HV circuit breakers", "mv_breaker", "hv_breaker", "hv245_breaker", "ehv_breaker", "lv_breaker", "uhv_breaker", "uhvplus_breaker", "experimental_breaker"),
             family("Synchronism", "sync_check_breaker_mv"),
             family("Residual current", "residual_current_breaker_2p", "residual_current_breaker_4p"),
             family("Protection relays", "hv_overcurrent_relay", "hv_pilot_relay", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
-            family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester"),
+            family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester", "lv_arrester", "uhv_arrester", "uhvplus_arrester", "experimental_arrester"),
             family("Engineering handbook", "handbook_protection_control")
         );
         case TOOLS -> List.of(

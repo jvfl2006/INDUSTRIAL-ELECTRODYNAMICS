@@ -8,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 NS = "industrialelectrodynamics"
 ASSET = f"assets/{NS}/"
 LAYOUTS = json.loads((ROOT / "gradle/large_equipment_geometry.json").read_text())
+LAYOUTS += json.loads((ROOT / "gradle/classified_grid_variants.json").read_text())
 DIRECTIONS = ("north", "east", "south", "west")
 VISUAL = ((True, False, ""), (True, True, "_sealed_rev"),
           (False, False, "_open"), (False, True, "_open_rev"))

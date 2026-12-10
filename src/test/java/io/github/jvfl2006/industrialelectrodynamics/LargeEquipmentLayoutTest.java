@@ -9,12 +9,11 @@ class LargeEquipmentLayoutTest {
  @Test void bushingOppositeEnds(){for(var k:new LargeEquipmentLayout[]{LargeEquipmentLayout.BUSHING,LargeEquipmentLayout.BUSHING_EHV,LargeEquipmentLayout.BUSHING_MV,LargeEquipmentLayout.BUSHING_145}){assertTrue(k.portPoint(0).y>k.height*16-6);assertTrue(k.portPoint(1).y<5);}}
  @Test void largestEquipment(){assertEquals(324,LargeEquipmentLayout.DISCONNECT_EHV.cells());assertEquals(240,LargeEquipmentLayout.BREAKER_EHV.cells());assertEquals(-2,LargeEquipmentLayout.GROUND.y(2));}
  @Test void allVoltageClassesAndBladeSweep(){
-  var standard=java.util.Set.of(36_000d,145_000d,245_000d,550_000d);
-  var disconnector=java.util.Set.of(36_000d,145_000d,245_000d,550_000d,1_200_000d);
+  var standard=java.util.Arrays.stream(ElectricalClass.values()).map(c->c.nominalRms).collect(java.util.stream.Collectors.toSet());
   for(var base:new GridKind[]{GridKind.BREAKER,GridKind.DISCONNECT,GridKind.EARTH_SWITCH,GridKind.CT,
       GridKind.PT,GridKind.ARRESTER,GridKind.BUSHING,GridKind.POST,GridKind.SUSPENSION,GridKind.ANCHOR}){
    var variants=java.util.Arrays.stream(GridKind.values()).filter(k->k.family==base).toList();
-   var expected=base==GridKind.DISCONNECT?disconnector:standard;
+   var expected=standard;
    assertEquals(expected.size(),variants.size(),base.id);
    assertEquals(expected,variants.stream().map(k->k.voltage).collect(java.util.stream.Collectors.toSet()),base.id);
    for(var kind:variants){
@@ -26,6 +25,13 @@ class LargeEquipmentLayoutTest {
      assertTrue(tip.y>=0&&tip.y<layout.height*16,kind.id);
     }
    }
+  }
+ }
+ @Test void classifiedBusAndTerminalFamiliesHaveEveryClass(){
+  for(var base:new GridKind[]{GridKind.BUS,GridKind.BUS_AL,GridKind.BUS_JUNCTION,GridKind.IED_TERMINAL,GridKind.IED_JUNCTION}){
+   var classes=java.util.EnumSet.noneOf(ElectricalClass.class);
+   for(var k:GridKind.values())if(k.family==base){classes.add(k.electricalClass);if(k.name().startsWith("CLASS_"))assertEquals(k.terminals,LargeEquipmentLayout.of(k).portCount(),k.id);}
+   assertEquals(java.util.EnumSet.allOf(ElectricalClass.class),classes,base.id);
   }
  }
  @Test void oldElectricalRatingsUnchanged(){assertEquals(0.0002,GridKind.DISCONNECT_EHV.resistance);assertEquals(2400,GridKind.DISCONNECT_EHV.rating);assertEquals(36000,GridKind.DISCONNECT_EHV.thermalCapacity());assertEquals(800,GridKind.BREAKER_EHV.thermalCapacity());assertEquals(12000,GridKind.DISCONNECT.thermalCapacity());assertEquals(8000,GridKind.EARTH_SWITCH.thermalCapacity());assertTrue(GridKind.BREAKER_EHV.breaker());}
