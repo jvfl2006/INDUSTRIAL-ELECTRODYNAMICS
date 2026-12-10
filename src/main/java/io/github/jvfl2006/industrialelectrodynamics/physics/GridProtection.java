@@ -13,7 +13,8 @@ public final class GridProtection {
    return new Step(s,s>=0.3||x>=8);
  }
  public static double dissipated(double v,double i,double dt){
-   double e=v*i*dt;return Double.isFinite(e)&&dt>0?Math.max(0,e):0;
+   if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)throw new ArithmeticException("invalid dissipation sample");
+   double e=v*i*dt;if(!Double.isFinite(e))throw new ArithmeticException("nonfinite dissipation");return Math.max(0,e);
  }
  public static double arcResistance(double initial,double elapsed,boolean enclosed){
    return Math.max(0.01,Math.min(1e6,initial*(1+elapsed*(enclosed?100:8))));

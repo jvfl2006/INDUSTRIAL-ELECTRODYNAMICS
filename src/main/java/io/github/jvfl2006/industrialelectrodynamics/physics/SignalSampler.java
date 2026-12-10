@@ -38,8 +38,8 @@ public final class SignalSampler {
         prevI=b;prev=a;time+=dt;elapsed+=dt;maxDt=Math.max(maxDt,dt);window.add(v,i,dt);
         if(elapsed<1-1e-9)return null;
         var m=window.reading();
-        double acRms=Math.sqrt(Math.max(0,m.rmsVolts()*m.rmsVolts()-m.meanVolts()*m.meanVolts()));
-        double acI=Math.sqrt(Math.max(0,m.rmsAmps()*m.rmsAmps()-m.meanAmps()*m.meanAmps()));
+        double acRms=window.acRmsVolts();
+        double acI=window.acRmsAmps();
         double frequency=frequency(periods,periodSum,acRms,.01,maxDt);
         if(currentFallback){
             if(!Double.isFinite(frequency))frequency=frequency(iPeriods,iPeriodSum,acI,.001,maxDt);

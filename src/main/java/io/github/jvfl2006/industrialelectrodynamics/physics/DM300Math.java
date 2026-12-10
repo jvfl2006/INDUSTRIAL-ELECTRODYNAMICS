@@ -40,12 +40,13 @@ public final class DM300Math {
         }
         lastV=a;lastI=b;time=t;elapsed+=dt;samples++;
         window.add(v,i,dt);energy+=v*i*dt;
+        if(!Double.isFinite(energy))throw new ArithmeticException("nonfinite DM300 energy");
         if(traceV!=null){if(traceCount<MAX_TRACE){traceV[traceCount]=v;traceI[traceCount]=i;traceDt[traceCount++]=dt;}else traceOverflow=true;}
         peakV=Math.max(peakV,Math.abs(v));peakI=Math.max(peakI,Math.abs(i));maxDt=Math.max(maxDt,dt);
         if(elapsed<.2-1e-10)return null;
         var r=window.reading();
-        double vac=Math.sqrt(Math.max(0,r.rmsVolts()*r.rmsVolts()-r.meanVolts()*r.meanVolts()));
-        double iac=Math.sqrt(Math.max(0,r.rmsAmps()*r.rmsAmps()-r.meanAmps()*r.meanAmps()));
+        double vac=window.acRmsVolts();
+        double iac=window.acRmsAmps();
         double fv=frequency(periodsV,periodV,vac,.01,maxDt),fi=frequency(periodsI,periodI,iac,.001,maxDt);
         var spectral=traceV==null||traceOverflow?DM300Spectral.unavailable():DM300Spectral.analyze(traceV,traceI,traceDt,traceCount,fv,maxDt,harmonicsRequested,dutyMode);
         var out=new Reading(r.meanVolts(),vac,r.rmsVolts(),r.meanAmps(),iac,r.rmsAmps(),
