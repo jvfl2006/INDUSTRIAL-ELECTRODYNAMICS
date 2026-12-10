@@ -130,7 +130,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    cores=core==null?List.of():List.of(core);
   }
   for(int j=1;j<cores.size();j++){validateHistory(h,historyKey("flux",j));validateHistory(h,historyKey("voltage",j));}
-  heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"),metricGeometry)
+  heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"),metricGeometry,settings.getInt("solidCoreCells"))
       +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.copperLength())).sum();
  }
  private static void validateHistory(CompoundTag h,String key){
@@ -257,6 +257,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
    n.putInt("geometryScale",metricGeometry?1:0);
+   n.putInt("solidCoreCells",settings.getInt("solidCoreCells"));
    n.putDouble("heatCapacity",heatCapacity);
    n.putDouble("temperature",temperature());
    n.putInt("volumeCells",settings.contains("volumeCells",99)?settings.getInt("volumeCells"):segments+settings.getInt("reinforcementCount"));
