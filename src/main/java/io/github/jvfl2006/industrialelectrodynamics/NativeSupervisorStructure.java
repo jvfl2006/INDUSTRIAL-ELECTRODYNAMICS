@@ -66,7 +66,7 @@ final class NativeSupervisorStructure {
   // Derive occupancy from the same square rule as the rendered block, not
   // from possibly stale blockstate properties in older chunks.
   var solidCells=new HashSet<BlockPos>();
-  for(var p:cells)if(scan.state(p).getBlock() instanceof MagneticCoreBlock&&MagneticCoreBlock.solidAt(p,q->cells.contains(q)&&scan.state(q).getBlock() instanceof MagneticCoreBlock))solidCells.add(p);
+  for(var p:cells)if(scan.state(p).getBlock() instanceof MagneticCoreBlock&&MagneticCoreGeometry.solidAt(p,q->cells.contains(q)&&scan.state(q).getBlock() instanceof MagneticCoreBlock))solidCells.add(p);
   int degreeSum=0;
   for(var p:cells){
    var s=scan.state(p);if(s==null||!(s.getBlock() instanceof MagneticCoreBlock||s.getBlock() instanceof NativeLinkedCoilBlock))return scan.reject(p,"incompatible_part");
