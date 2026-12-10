@@ -282,19 +282,19 @@ public class JavaMNA implements IMNA {
                 if (network.logsEnabled()) {
                     network.logger().warn("Solution possibly not converged after {} Newton iterations, norm: {}, raw: {}, worst row: {}, row budget: {}", i, norm, lastResidual,worstResidualRow,worstResidualBudget);
                 }
-            } else {
+            } else if(network.logsEnabled()) {
                 System.out.printf("Solution possibly not converged after %d Newton iterations, final norm: %g\n", i, norm);
             }
         } else {
             converged = true;
-            if(network.logger() == null) {
+            if(network.logger() == null && network.logsEnabled()) {
                 System.out.printf("Converged after %d iterations\n", i);
             }
             if(warmUpTicks > 0) {
                 // This effectively freezes component states and allows the network
                 // to settle completely after a structure change (or world load).
                 --warmUpTicks;
-                converged = false;
+                if(!network.scaleAwareResiduals())converged = false;
             }
         }
     }

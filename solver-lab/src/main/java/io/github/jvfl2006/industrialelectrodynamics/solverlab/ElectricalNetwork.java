@@ -299,7 +299,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         if(wire.node1 != null && !hasNode(wire.node1) && !leafNodes.containsKey(wire.node1)) {
             // If node of a wire is not null it must be in the network's node set.
             var suffix = wire.node1.getNetwork() == null ? "no network" : "different network";
-            if(LOGGER == null) {
+            if(LOGGER == null || exactGameClock) {
                 throw new IllegalArgumentException("Both nodes of a wire must be part of the network (node1 " + wire.node1 + " isn't - " + suffix + ")");
             } else {
                 LOGGER.error("Both nodes of a wire must be part of the network (node1 {} isn't - {})", wire.node1, suffix);
@@ -309,7 +309,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         if(wire.node2 != null && !hasNode(wire.node2) && !leafNodes.containsKey(wire.node2)) {
             // If node of a wire is not null it must be in the network's node set.
             var suffix = wire.node2.getNetwork() == null ? "no network" : "different network";
-            if(LOGGER == null) {
+            if(LOGGER == null || exactGameClock) {
                 throw new IllegalArgumentException("Both nodes of a wire must be part of the network (node2 " + wire.node2 + " isn't - " + suffix + ")");
             } else {
                 LOGGER.error("Both nodes of a wire must be part of the network (node2 {} isn't - {})", wire.node2, suffix);
@@ -323,8 +323,10 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         wire.setNetwork(this);
         if(wire.isSource())
             ++sourceCount;
-        if(wire.node1 == null || wire.node2 == null)
+        if(wire.node1 == null || wire.node2 == null){
             ++groundReferenceCount;
+            if(exactGameClock)setDirty();
+        }
 
         updateConductance(wire, wire.conductance());
         if(wire instanceof IOuterHook hook)
@@ -352,7 +354,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     }
 
     public void updateConductance(AbstractElectricWire wire, double change) {
-        if (Math.abs(change) < G_MIN * 0.1)
+        if (!exactGameClock && Math.abs(change) < G_MIN * 0.1)
             return;
         updateConductanceExactly(wire, change);
     }
@@ -363,9 +365,10 @@ public class ElectricalNetwork implements IStamped, MnaHost {
             return;
         if(leafNodes.containsKey(wire.node1) || leafNodes.containsKey(wire.node2))
             return;
-        if(!hasNode(wire.node1) || !hasNode(wire.node2))
+        if(!Double.isFinite(change))throw new ArithmeticException("Nonfinite conductance update");
+        if((wire.node1 != null && !hasNode(wire.node1)) || (wire.node2 != null && !hasNode(wire.node2)))
             return;
-        if(wire.node1.getIndex() == -1 || wire.node2.getIndex() == -1) {
+        if((wire.node1 != null && wire.node1.getIndex() == -1) || (wire.node2 != null && wire.node2.getIndex() == -1)) {
             org.slf4j.LoggerFactory.getLogger(ElectricalNetwork.class).error("Node index negative even though it shouldn't be?", new Throwable());
             return;
         }
@@ -378,8 +381,9 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     }
 
     public void alterConductanceMatrix(int row, int column, double change) {
-        if(dirty || Math.abs(change) < G_MIN * 0.1 || mna == null)
+        if(dirty || change == 0 || (!exactGameClock && Math.abs(change) < G_MIN * 0.1) || mna == null)
             return;
+        if(!Double.isFinite(change))throw new ArithmeticException("Nonfinite coupling update");
         var restore = mna.rowExchange();
         mna.rowExchange(false);
         mna.jacobianAdd(row, column, change);
@@ -395,8 +399,10 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         wire.setNetwork(null);
         if(wire.isSource())
             --sourceCount;
-        if(wire.node1 == null || wire.node2 == null)
+        if(wire.node1 == null || wire.node2 == null){
             --groundReferenceCount;
+            if(exactGameClock)setDirty();
+        }
 
         updateConductance(wire, -wire.conductance());
         if(wire instanceof IOuterHook hook)
@@ -438,8 +444,10 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         List<AbstractElectricWire> staleWires = new ArrayList<>();
         for(var wire : wires) {
             var G = wire.conductance();
-            if(!Double.isFinite(G))
+            if(!Double.isFinite(G)){
+                if(exactGameClock)throw new ArithmeticException("Nonfinite branch conductance");
                 continue;
+            }
             var skip = false;
             for(var node : wire.coupledNodes()) {
                 if(leafNodes.containsKey(node)) {
@@ -468,7 +476,11 @@ public class ElectricalNetwork implements IStamped, MnaHost {
             wire.stamp(mna::jacobianAdd, G);
         }
 
+        if(exactGameClock&&!staleWires.isEmpty())throw new IllegalStateException("Stale branch during native matrix assembly");
         staleWires.forEach(wire -> {
+            if(wire.isSource())--sourceCount;
+            if(wire.node1==null||wire.node2==null)--groundReferenceCount;
+            if(wire.getNetwork()==this)wire.setNetwork(null);
             if(wire instanceof IOuterHook hook)
                 outerHooks.remove(hook);
             multiHooks.remove(wire);
@@ -487,7 +499,8 @@ public class ElectricalNetwork implements IStamped, MnaHost {
                 // probably shouldn't target eliminated nodes.
                 node.couple(mna::jacobianAdd);
             } catch(IllegalArgumentException | NullPointerException e) {
-                LOGGER.error("Failed to couple {}:", node, e);
+                if(exactGameClock)throw new IllegalStateException("Invalid native coupling",e);
+                if(LOGGER!=null)LOGGER.error("Failed to couple {}:", node, e);
             }
         }
 
@@ -562,8 +575,12 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         outerHooks.clear();
         multiHooks.clear();
         innerHooks.clear();
+        leafInnerHooks.clear();
         residuals.clear();
         leafNodes.clear();
+        sourceCount=groundReferenceCount=conductanceUpdates=0;
+        conductanceDelta=0;
+        setDirty();
         if(mna != null)
             mna.hooksChanged();
     }
@@ -789,6 +806,8 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         PERF.start();
         for (var hook : outerHooks)
             hook.preSolve();
+        // Rebuild invalidated coefficients before RHS and solution.
+        if(exactGameClock&&dirty)prepareMatrices(currentMultiTick);
         computeRHS();
 
         mna.singleTick();

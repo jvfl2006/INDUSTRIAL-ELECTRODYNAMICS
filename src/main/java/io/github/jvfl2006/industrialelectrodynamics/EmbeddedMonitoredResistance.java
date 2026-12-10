@@ -24,8 +24,7 @@ abstract class EmbeddedMonitoredResistance extends AbstractElectricWire {
   if(r==resistance)return;
   double old=conductance();resistance=r;
   if(network!=null){
-   if(earthBranch())network.setDirty();
-   else network.updateConductance(this,conductance()-old);
+   network.updateConductanceExactly(this,conductance()-old);
   }
  }
  @Override public double conductance(){return 1/resistance;}

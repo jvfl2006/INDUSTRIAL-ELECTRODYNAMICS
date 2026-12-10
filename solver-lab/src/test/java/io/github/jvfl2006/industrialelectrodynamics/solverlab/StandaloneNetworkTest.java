@@ -71,6 +71,38 @@ class StandaloneNetworkTest {
         tr.setRatio(1.0000000002);tr.setResistance(.1250000002);
         assertEquals(1.0000000002,tr.getRatio(),0);assertEquals(.1250000002,tr.getResistance(),0);
     }
+    @Test void nativeOuterHookInvalidationIsAppliedBeforeSameSubstep(){
+        var n=new ElectricalNetwork(true,true);
+        var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        n.addNode(new VoltageSourceCoupling(a,b,1f,24));
+        class Changing extends AbstractElectricWire implements IOuterHook{
+            double g=.1;Changing(){super(a,b);}
+            public double conductance(){return g;}
+            public void preSolve(){if(g==.1){g=.2;n.setDirty();}}
+            public void postUpperSolve(){}
+        }
+        var load=new Changing();n.addWire(load);
+        try{n.calculate(1);assertTrue(n.lastSolveValid());assertEquals(4,load.current(),1e-6);}
+        finally{n.cleanup();}
+    }
+    @Test void nativeGroundBranchUpdatesAndClearReuse(){
+        var n=new ElectricalNetwork(true,true);var a=new FloatingNode();n.addNode(a);
+        var source=new VoltageSourceCoupling(a,null,1f,24);var load=new ElectricWire(10,a,null);
+        n.addNode(source);n.addWire(load);
+        try{
+            n.calculate(1);assertTrue(n.lastSolveValid());assertEquals(24d/11,load.current(),1e-6);
+            load.setResistance(5);n.calculate(1);assertTrue(n.lastSolveValid());assertEquals(4,load.current(),1e-6);
+            n.clear();var b=new FloatingNode();n.addNode(b);var passive=new ElectricWire(10,b,null);n.addWire(passive);n.calculate(1);
+            assertTrue(n.lastSolveValid());assertEquals(0,passive.current(),1e-12);
+        }finally{n.cleanup();}
+    }
+    @Test void nativeTransformerResistanceUpdateMatchesFreshAssembly(){
+        var n=new ElectricalNetwork(true,true);var p=new FloatingNode();var q=new FloatingNode();var s=new FloatingNode();var z=new FloatingNode();
+        n.addNodes(p,q,s,z);n.addNode(new VoltageSourceCoupling(p,q,1f,24));
+        var tr=TransformerCoupling.create(2,.1,p,q,s,z);n.addNode(tr);var load=new ElectricWire(10,s,z);n.addWire(load);
+        try{n.calculate(1);tr.setResistance(2);n.calculate(1);assertTrue(n.lastSolveValid());double incremental=load.current();n.setDirty();n.calculate(1);assertTrue(n.lastSolveValid());assertEquals(incremental,load.current(),1e-7);}
+        finally{n.cleanup();}
+    }
     @Test void transformerAndMultistepLifecycle(){
         var n=new ElectricalNetwork(true);
         var p=new FloatingNode();var q=new FloatingNode();

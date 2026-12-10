@@ -42,7 +42,7 @@ import static io.github.jvfl2006.industrialelectrodynamics.solverlab.MnaHost.G_M
 public class DynamicallyTypedMatrix {
     // This will need to be tuned, probably.
     private static final int SPARSE_THRESHOLD = 6;
-    private static final double G_THRESHOLD = G_MIN / 1000;
+    private static final double G_THRESHOLD = 0; // Preserve nonzero coefficients across sparse conversion.
 
     private LinearSolver<? extends DMatrix, DMatrixRMaj> solver;
     private DMatrix matrix;

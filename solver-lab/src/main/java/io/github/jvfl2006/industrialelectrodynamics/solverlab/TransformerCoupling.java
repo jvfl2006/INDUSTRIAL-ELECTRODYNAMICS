@@ -194,6 +194,13 @@ public abstract class TransformerCoupling extends CouplingNode {
         }
 
         @Override
+        public void setResistance(double resistance) {
+            if(network != null)
+                network.alterConductanceMatrix(this.index,this.index,-(resistance-this.resistance));
+            this.resistance=resistance;
+        }
+
+        @Override
         public void setRatio(double ratio) {
             if(network != null) {
                 double change = ratio - this.ratio;
