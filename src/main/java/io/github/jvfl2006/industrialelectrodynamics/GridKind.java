@@ -59,9 +59,9 @@ public enum GridKind {
  LAB_EXTENDED_JUNCTION("lab_extended_junction",0.0002,600,145000,4,false,false,IED_JUNCTION),
  UHV_DIVIDER("uhv_voltage_divider",1e9,1,1_200_000,3,false,false),
  DISCONNECT_UHV("uhv_disconnector",DISCONNECT_EHV.resistance,DISCONNECT_EHV.rating,1_200_000,2,true,true,DISCONNECT);
- public final GridKind family;public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
+ public final ElectricalClass electricalClass;public final GridKind family;public final String id;public final double resistance,rating,voltage;public final int terminals;public final boolean switching,airSwitch;
  GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air){this(id,r,i,v,n,sw,air,null);}
- GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air,GridKind family){this.id=id;resistance=r;rating=i;voltage=v;terminals=n;switching=sw;airSwitch=air;this.family=family==null?this:family;}
+ GridKind(String id,double r,double i,double v,int n,boolean sw,boolean air,GridKind family){this.id=id;resistance=r;rating=i;electricalClass=ElectricalClass.exactNominal(v);voltage=electricalClass.nominalRms;terminals=n;switching=sw;airSwitch=air;this.family=family==null?this:family;}
  public boolean bus(){return this==BUS||this==BUS_AL||this==BUS_JUNCTION;}
  public boolean junction(){return this==BUS_JUNCTION||this==MESH||family==IED_JUNCTION||this==WIRE_RELAY;}
  public boolean compactConnector(){return family==IED_TERMINAL||family==IED_JUNCTION||miniConnector();}

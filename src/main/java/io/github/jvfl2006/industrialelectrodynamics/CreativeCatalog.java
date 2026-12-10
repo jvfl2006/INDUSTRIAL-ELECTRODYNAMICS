@@ -33,14 +33,16 @@ public final class CreativeCatalog {
             family("Current transformers", "mv_current_transformer", "hv_current_transformer", "hv245_current_transformer", "ehv_current_transformer"),
             family("Voltage transformers", "mv_voltage_transformer", "hv_voltage_transformer", "hv245_voltage_transformer", "ehv_voltage_transformer"),
             family("Battery experiments", "battery_core_test"),
-            family("Tesla experiments", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top")
+            family("Tesla experiments", "tesla_controller", "tesla_base", "tesla_primary", "tesla_secondary", "tesla_top"),
+            family("Engineering handbook", "handbook_laboratory")
         );
         case GENERATION -> List.of(
             family("Prime mover and drivetrain", "mechanical_test_drive", "create_kinetic_adapter", "mechanical_shaft", "mechanical_gearbox", "mechanical_governor", "generator_clutch", "mechanical_dynamometer"),
             family("Generator rotor and field", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_winding", "generator_copper_coil", "generator_device_connector"),
             family("DC and AC outputs", "generator_commutator", "generator_vertical_commutator", "generator_ac_pickup_single", "generator_ac_pickup_star", "generator_ac_pickup_delta"),
             family("Field regulation", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile"),
-            family("Prototype machine parts", "module_stator", "module_rotor", "module_bearing")
+            family("Prototype machine parts", "module_stator", "module_rotor", "module_bearing"),
+            family("Engineering handbook", "handbook_generation_mechanics")
         );
         case TRANSFORMERS -> List.of(
             family("Compact transformer", "transformer_compact"),
@@ -49,7 +51,8 @@ public final class CreativeCatalog {
             family("UHV magnetic expansion", "uhv_supervisor", "experimental_supervisor", "uhv_core_pack", "uhv_magnetic_volume", "uhv_winding_extension", "uhv_thermal_service"),
             family("Monumental architectural modules", "uhv_tank_cladding", "uhv_gantry_column", "uhv_cooling_facade", "uhv_service_deck"),
             family("Monumental service access", "uhv_access_ladder", "uhv_guarded_catwalk"),
-            family("Compatibility", "transformer_controller", "module_winding", "module_secondary_winding")
+            family("Compatibility", "transformer_controller", "module_winding", "module_secondary_winding"),
+            family("Engineering handbook", "handbook_transformers")
         );
         case CONVERSION -> List.of(
             family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase", "mv_rectifier_3k3", "mv_rectifier_6k6", "mv_rectifier_13k8", "mv_rectifier_34k5", "lab_extended_rectifier_single", "lab_extended_rectifier_three"),
@@ -58,7 +61,8 @@ public final class CreativeCatalog {
             family("Frequency conversion", "frequency_converter_single", "frequency_converter_three", "mv_frequency_3k3", "mv_frequency_6k6", "mv_frequency_13k8", "mv_frequency_34k5", "lab_extended_frequency_single", "lab_extended_frequency_three"),
             family("Conversion operation", "conversion_operations_console", "converter_pause_module"),
             family("HVDC stations", "hvdc_station_69kv", "hvdc_station_138kv", "hvdc_station_230kv", "hvdc_station_500kv"),
-            family("HVDC AC and valve hall", "hvdc_ac_bay", "hvdc_converter_transformer", "hvdc_filter_module", "hvdc_valve_module", "hvdc_link_capacitor", "hvdc_cooling_skid", "hvdc_reactor_module", "hvdc_dc_bay")
+            family("HVDC AC and valve hall", "hvdc_ac_bay", "hvdc_converter_transformer", "hvdc_filter_module", "hvdc_valve_module", "hvdc_link_capacitor", "hvdc_cooling_skid", "hvdc_reactor_module", "hvdc_dc_bay"),
+            family("Engineering handbook", "handbook_power_conversion")
         );
         case STORAGE -> List.of(
             family("Chargers", "lead_acid_charger", "cell_charger_bench", "cell_charger_industrial"),
@@ -71,19 +75,22 @@ public final class CreativeCatalog {
             family("Cells and nicd cases", "sealed_cell_nicd", "cell_battery_nicd_compact", "cell_battery_nicd_commercial", "cell_battery_nicd_industrial", "cell_battery_nicd_stationary", "cell_battery_nicd_high_capacity", "cell_battery_nicd_central"),
             family("Cells and nimh cases", "sealed_cell_nimh", "cell_battery_nimh_compact", "cell_battery_nimh_commercial", "cell_battery_nimh_industrial", "cell_battery_nimh_stationary", "cell_battery_nimh_high_capacity", "cell_battery_nimh_central"),
             family("Cells and sodium_ion cases", "sealed_cell_sodium_ion", "cell_battery_sodium_ion_compact", "cell_battery_sodium_ion_commercial", "cell_battery_sodium_ion_industrial", "cell_battery_sodium_ion_stationary", "cell_battery_sodium_ion_high_capacity", "cell_battery_sodium_ion_central"),
-            family("Pack assembly", "cell_insulation_stock", "cell_support_stock", "cell_bms_module")
+            family("Pack assembly", "cell_insulation_stock", "cell_support_stock", "cell_bms_module"),
+            family("Engineering handbook", "handbook_energy_storage")
         );
         case COMPONENTS -> List.of(
             family("Resistors", "resistor_bench", "resistor_ceramic", "resistor_industrial", "resistor_braking", "resistor_bank_module"),
             family("Energy storage and filtering", "industrial_capacitor", "industrial_reactor"),
-            family("Winding connections", "three_phase_star_board", "three_phase_delta_board")
+            family("Winding connections", "three_phase_star_board", "three_phase_delta_board"),
+            family("Engineering handbook", "handbook_electrical_components")
         );
         case WIRING -> List.of(
             family("Copper conductors", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
             family("Aluminium conductors", "ied_aluminium_240"),
             family("Wire connection points", "ied_wire_terminal", "ied_wire_relay", "ied_terminal", "ied_junction"),
             family("Extended laboratory distribution", "lab_extended_terminal", "lab_extended_junction"),
-            family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium")
+            family("Compatibility cables", "heavy_copper_cable", "insulated_control_cable", "overhead_aluminium"),
+            family("Engineering handbook", "handbook_wiring")
         );
         case INFRASTRUCTURE -> List.of(
             family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
@@ -97,7 +104,8 @@ public final class CreativeCatalog {
             family("Earthing switches", "mv_earth_switch", "hv_earth_switch", "hv245_earth_switch", "ehv_earth_switch"),
             family("Earthing", "hv_ground_rod", "earth_mesh"),
             family("Machine foundations", "module_base", "module_frame"),
-            family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace")
+            family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace"),
+            family("Engineering handbook", "handbook_substation")
         );
         case PROTECTION -> List.of(
             family("Fuses and BT breakers", "industrial_fuse", "thermal_magnetic_breaker", "three_phase_breaker"),
@@ -105,13 +113,15 @@ public final class CreativeCatalog {
             family("Synchronism", "sync_check_breaker_mv"),
             family("Residual current", "residual_current_breaker_2p", "residual_current_breaker_4p"),
             family("Protection relays", "hv_overcurrent_relay", "hv_pilot_relay", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
-            family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester")
+            family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester"),
+            family("Engineering handbook", "handbook_protection_control")
         );
         case TOOLS -> List.of(
             family("Tools", "wire_cutters", "hot_stick", "protection_link"),
             family("Insulation", "insulating_shield", "insulating_gloves", "insulating_boots"),
             family("Arc protection", "arc_helmet", "arc_jacket", "arc_leggings"),
-            family("Faraday clothing", "faraday_helmet", "faraday_jacket", "faraday_leggings", "faraday_boots")
+            family("Faraday clothing", "faraday_helmet", "faraday_jacket", "faraday_leggings", "faraday_boots"),
+            family("Engineering handbook", "handbook_tools_safety")
         );
     };}
     private static final Map<String,Section> BY_ID=buildIndex();

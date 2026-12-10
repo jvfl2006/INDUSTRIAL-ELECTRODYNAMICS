@@ -175,6 +175,9 @@ public final class LabRegistry {
     static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> HVDC_ENTITY=ENTITIES.register("hvdc_controller",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeHvdcEntity::new,HVDC.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
+    static {for(var section:CreativeCatalog.Section.values())
+        ITEMS.register("handbook_"+section.id,()->new EngineeringHandbookItem(section));
+    }
     private static RegistryObject<Item> creativeItem(String id) {
         return ITEMS.getEntries().stream().filter(i->i.getId().getPath().equals(id)).findFirst()
             .orElseThrow(()->new IllegalStateException("Unknown IED creative item: "+id));

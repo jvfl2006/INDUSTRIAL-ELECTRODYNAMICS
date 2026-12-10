@@ -31,10 +31,22 @@ public final class ItemCatalogTooltips {
         var info=new java.util.ArrayList<Component>();
         info.add(Component.translatable("itemGroup."+IndustrialElectrodynamics.MOD_ID+"."+section.id).withStyle(s->s.withColor(section.color)));
         if(CreativeCatalog.retired(name))info.add(Component.translatable(KEY+"legacy").withStyle(ChatFormatting.RED));
-        if(Screen.hasShiftDown()){
-            info.add(Component.translatable(KEY+name+".description").withStyle(ChatFormatting.GRAY));
+        GridKind grid=null;for(var k:GridKind.values())if(k.id.equals(name)){grid=k;break;}
+        if(grid!=null){var c=grid.electricalClass;info.add(Component.literal(c.label).withStyle(s->s.withColor(c.color)));}
+        info.add(Component.translatable(KEY+name+".description").withStyle(ChatFormatting.GRAY));
+        if(Screen.hasShiftDown()&&Screen.hasControlDown()){
+            info.add(Component.translatable("ied.education.specifications").withStyle(ChatFormatting.GOLD));
             specifications(name,info);
             info.add(Component.translatable(KEY+"game").withStyle(ChatFormatting.DARK_GRAY));
+        }else if(Screen.hasShiftDown()){
+            if(grid!=null){
+                String family=grid.family.name().toLowerCase(Locale.ROOT);
+                for(String field:new String[]{"purpose","install","configure","principle","caution"}){
+                    info.add(Component.translatable("ied.education."+field).withStyle(ChatFormatting.GOLD));
+                    info.add(Component.translatable("ied.education.grid."+family+"."+field).withStyle(ChatFormatting.GRAY));
+                }
+            }else info.add(Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+section.id)).withStyle(ChatFormatting.YELLOW));
+            info.add(Component.translatable("ied.education.control").withStyle(ChatFormatting.DARK_GRAY));
         }else info.add(Component.translatable(KEY+"hold").withStyle(ChatFormatting.DARK_GRAY));
         lines.addAll(1,info);
     }

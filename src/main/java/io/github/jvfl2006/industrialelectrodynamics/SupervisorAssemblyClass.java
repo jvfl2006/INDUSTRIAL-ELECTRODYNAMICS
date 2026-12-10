@@ -3,26 +3,25 @@ package io.github.jvfl2006.industrialelectrodynamics;
 /** Minecraft construction progression only: block/group requirements are
  * game admission rules, not electrical ratings or physical design values. */
 enum SupervisorAssemblyClass {
-    STANDARD(8,2,0), INDUSTRIAL(12,2,1), HEAVY_INDUSTRIAL(20,3,2),
-    MONUMENTAL(8,2,0), EXPERIMENTAL(32,4,0);
+    STANDARD(8,2,0), INDUSTRIAL(8,2,0), HEAVY_INDUSTRIAL(8,2,0),
+    MONUMENTAL(8,2,0), EXPERIMENTAL(8,2,0);
     final int cells,groups,packs;
     SupervisorAssemblyClass(int cells,int groups,int packs){this.cells=cells;this.groups=groups;this.packs=packs;}
     boolean accepts(int cells,int primaryGroups,int secondaryGroups){return accepts(cells,primaryGroups,secondaryGroups,0);}
     boolean accepts(int cells,int primaryGroups,int secondaryGroups,int packs){
         return cells>=this.cells&&primaryGroups>=1&&secondaryGroups>=1&&
-            primaryGroups+secondaryGroups>=groups&&packs>=this.packs&&
-            (this!=EXPERIMENTAL||primaryGroups>=2&&secondaryGroups>=2);
+            primaryGroups+secondaryGroups>=groups&&packs>=this.packs;
     }
     // Explicit virtual winding differential PEAK limits for gameplay.
     // Independent of connector/line RMS ratings; do not multiply by sqrt(2).
     // These are not physical dielectric withstand or continuous operating ratings.
     double gameInsulationPeak(){
         return switch(this){
-            case STANDARD -> 150_000;
-            case INDUSTRIAL -> 1_500_000;
-            case HEAVY_INDUSTRIAL -> 5_000_000;
-            case MONUMENTAL -> 15_000_000;
-            case EXPERIMENTAL -> 30_000_000;
+            case STANDARD -> ElectricalClass.MV.withstandPeak;
+            case INDUSTRIAL -> ElectricalClass.EHV.withstandPeak;
+            case HEAVY_INDUSTRIAL -> ElectricalClass.UHV.withstandPeak;
+            case MONUMENTAL -> ElectricalClass.UHV_PLUS.withstandPeak;
+            case EXPERIMENTAL -> ElectricalClass.EXPERIMENTAL.withstandPeak;
         };
     }
     static SupervisorAssemblyClass saved(net.minecraft.nbt.CompoundTag root,net.minecraft.nbt.CompoundTag settings){
