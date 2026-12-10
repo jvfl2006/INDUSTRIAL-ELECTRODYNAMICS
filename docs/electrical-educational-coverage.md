@@ -44,3 +44,6 @@ UHV divider uses shared class nominal and peak properties with separate persiste
 
 ## Build 159 candidate
 Updated divider integration test to exercise transient survival, persisted partial exposure, sustained failure and persistent isolation; added all-class recovery and cumulative exposure regression. CI pending. Historical entries above remain historical; current full family/GUI/settings/education acceptance remains outstanding.
+
+## Build 160 candidate
+Build 159 synthetic divider regressions passed; rated native divider fixture failed at latch/next-solve boundary. Build 160 checks the first following authority tick, clears stale tap readings, adds graphical fixture readiness diagnostics and localized dynamic grid metrics/settings entry. Runtime, visual and restart gates pending. No final release.

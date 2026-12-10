@@ -2975,5 +2975,21 @@
   "ied.handbook.resume": "Retomar",
   "ied.divider.insulation_rms": "Exposição RMS: %s",
   "ied.divider.insulation_peak": "Pico: %s / %s",
-  "ied.divider.insulation_stress": "Sobrecarga acumulada: %s"
+  "ied.divider.insulation_stress": "Sobrecarga acumulada: %s",
+  "ied.settings.short": "Ajustes",
+  "ied.education.grid_ui.nominal_class": "Nominal: %s",
+  "ied.education.grid_ui.rated_current": "Nominal: %s",
+  "ied.education.grid_ui.loss_value": "Perdas: %s",
+  "ied.education.grid_ui.branch_voltage": "Ramo V RMS: %s",
+  "ied.education.grid_ui.branch_current": "Ramo I RMS: %s",
+  "ied.education.grid_ui.heat_index": "Índice térmico: %s",
+  "ied.education.grid_ui.wear_value": "Desgaste: %s",
+  "ied.education.grid_ui.arc_value": "Arco: %s",
+  "ied.education.grid_ui.active": "Ativo",
+  "ied.education.grid_ui.none": "Ausente",
+  "ied.education.grid_ui.stress_value": "Esforço: %s",
+  "ied.education.grid_ui.secondary_burden": "V secund.: %s | I carga: %s",
+  "ied.education.grid_ui.primary_terminal": "V terminal primário: %s",
+  "ied.education.grid_ui.external_secondary": "I secundário externo: %s",
+  "ied.education.grid_ui.relay_pickup_value": "I: %s | Atuação: %s"
 }

@@ -21,9 +21,10 @@ public final class GridScreen extends Screen {
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
  @Override protected void init(){
    x=(width-W)/2;y=(height-H)/2;clearWidgets();
-   addRenderableWidget(Button.builder(tr("overview"),b->{info=false;init();}).bounds(x+9,y+27,120,18).build()).active=info;
-   addRenderableWidget(Button.builder(Component.translatable("ied.education.grid_ui.diagnostics"),b->{info=true;init();}).bounds(x+137,y+27,80,18).build()).active=!info;
-   addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+225,y+27,82,18).build());
+   addRenderableWidget(Button.builder(tr("overview"),b->{info=false;init();}).bounds(x+9,y+27,75,18).build()).active=info;
+   addRenderableWidget(Button.builder(Component.translatable("ied.education.grid_ui.diagnostics"),b->{info=true;init();}).bounds(x+88,y+27,84,18).build()).active=!info;
+   addRenderableWidget(Button.builder(Component.translatable("ied.settings.short"),b->minecraft.setScreen(new IedSettingsScreen(this))).bounds(x+176,y+27,76,18).build());
+   addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+256,y+27,51,18).build());
    setting=null;open=close=reset=null;
    if(!info&&data.getBoolean("switching")){
      setting=new EditBox(font,x+9,y+182,80,19,tr("limit"));setting.setMaxLength(12);setting.setValue(String.format(Locale.ROOT,"%.0f",data.getDouble("limit")));setting.setEditable(data.getBoolean("editable")&&data.getBoolean("protection"));addRenderableWidget(setting);
@@ -54,6 +55,7 @@ public final class GridScreen extends Screen {
  }
 
  boolean graphicalFixtureDivider(){return NativePreviewPolicy.clientSmokeEnabled()&&data.getString("device").equals(GridKind.UHV_DIVIDER.id)&&data.getDouble("dividerRatio")==1000;}
+ private static String ui(String key,Object... args){return Component.translatable("ied.education.grid_ui."+key,args).getString();}
  private String units(double v,String u){return EngineeringDisplay.quantity(v,u);}
  private String read(String k,String u,boolean m){return m?units(data.getDouble(k),u):"--";}
  private String hz(){double f=data.getDouble("frequency");return !data.getBoolean("measured")||!Double.isFinite(f)?"--":f==0?"DC":units(f,"Hz");}
@@ -98,7 +100,7 @@ public final class GridScreen extends Screen {
      boolean pilot=id.equals("hv_pilot_relay");status(g,failed?"DAMAGED":trip?"TRIPPED":armed?"ARMED":"DISARMED",failed||trip?RED:armed?GREEN:AMBER);
      if(pilot){panel(g,10,67,296,45);text(g,"CT INPUT",19,77,GRAY);text(g,"RELAY",140,77,AMBER);text(g,"BREAKER",239,77,GRAY);line(g,72,94,132,94,GRAY);line(g,179,94,235,94,GRAY);text(g,data.getBoolean("pilotAvailable")?(data.getBoolean("pilotTripped")?"TRIPPED":data.getBoolean("pilotClosed")?"CLOSED":"OPEN"):"NO LINK",236,98,data.getBoolean("pilotTripped")?RED:GREEN);text(g,data.contains("pilotTarget")?data.getString("pilotTarget"):"No breaker linked",14,118,GRAY);}
      else{panel(g,10,67,296,52);metric(g,"MEASURED CURRENT",read("irms","A",m),18,76,GREEN);metric(g,"PICKUP",units(data.getDouble("limit"),"A"),174,76,AMBER);}
-     if(pilot)text(g,"I "+read("irms","A",m)+"   Pickup "+units(data.getDouble("limit"),"A"),14,132,TEXT);
+     if(pilot)text(g,ui("relay_pickup_value",read("irms","A",m),units(data.getDouble("limit"),"A")),14,132,TEXT);
      text(g,"PROTECTION PROGRESS",14,148,GRAY);bar(g,14,160,288,data.getDouble("stress")/.3,trip?RED:AMBER);text(g,"Pickup (A)",10,170,GRAY);return;
    }
    if(id.contains("insulator")||id.contains("bushing")||id.contains("anchor")||id.contains("suspension")){
@@ -113,22 +115,22 @@ public final class GridScreen extends Screen {
    else if(id.contains("busbar")||id.contains("terminal")||id.contains("junction")){line(g,53,105,99,105,AMBER);if(id.contains("junction"))line(g,78,82,78,128,AMBER);}
    else{line(g,53,105,closed?99:89,closed?105:83,closed?GREEN:AMBER);if(arc)line(g,89,83,99,105,0xffc6f3ff);}
    text(g,"I "+read("irms","A",m),160,75,GREEN);text(g,"dV "+read("vrms","V",m),160,91,TEXT);text(g,"P "+read("watts","W",m),160,107,TEXT);text(g,"f "+hz(),160,123,TEXT);
-   text(g,"Class "+units(data.getDouble("voltage"),"V"),10,150,GRAY);text(g,"Rated "+units(data.getDouble("rating"),"A"),163,150,GRAY);
+   text(g,ui("nominal_class",units(data.getDouble("voltage"),"V")),10,150,GRAY);text(g,ui("rated_current",units(data.getDouble("rating"),"A")),163,150,GRAY);
    if(id.equals("industrial_fuse")){text(g,"Thermal load",10,165,GRAY);bar(g,10,179,296,data.getDouble("stress"),trip?RED:AMBER);}
-   else if(setting!=null)text(g,"Pickup / rated current (A)",10,170,GRAY);else text(g,"Loss "+units(data.getDouble("loss"),"J"),10,172,TEXT);
+   else if(setting!=null)text(g,"Pickup / rated current (A)",10,170,GRAY);else text(g,ui("loss_value",units(data.getDouble("loss"),"J")),10,172,TEXT);
  }
  private void diagnostics(GuiGraphics g){
    panel(g,9,51,298,154);boolean m=data.getBoolean("measured");
    text(g,"ELECTRICAL",16,58,AMBER);text(g,"CONDITION",166,58,AMBER);
-   text(g,"Branch V "+read("vrms","V",m),16,75,TEXT);text(g,"Branch I "+read("irms","A",m),16,91,TEXT);text(g,"P "+read("watts","W",m),16,107,TEXT);text(g,"f "+hz(),16,123,TEXT);text(g,"Loss "+units(data.getDouble("loss"),"J"),16,139,TEXT);
-   text(g,"Heat index "+val("heat"),166,75,TEXT);text(g,"Wear "+String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("insulationWear")),166,91,TEXT);text(g,"Arc "+(data.getBoolean("arc")?"ACTIVE":"NONE"),166,107,TEXT);text(g,"Stress "+val("stress"),166,123,TEXT);text(g,"Class "+units(data.getDouble("voltage"),"V"),166,139,TEXT);
+   text(g,ui("branch_voltage",read("vrms","V",m)),16,75,TEXT);text(g,ui("branch_current",read("irms","A",m)),16,91,TEXT);text(g,"P "+read("watts","W",m),16,107,TEXT);text(g,"f "+hz(),16,123,TEXT);text(g,ui("loss_value",units(data.getDouble("loss"),"J")),16,139,TEXT);
+   text(g,ui("heat_index",val("heat")),166,75,TEXT);text(g,ui("wear_value",String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("insulationWear"))),166,91,TEXT);text(g,ui("arc_value",ui(data.getBoolean("arc")?"active":"none")),166,107,TEXT);text(g,ui("stress_value",val("stress")),166,123,TEXT);text(g,ui("nominal_class",units(data.getDouble("voltage"),"V")),166,139,TEXT);
    if(data.contains("dividerRatio")&&data.contains("withstandPeak")){
      text(g,Component.translatable("ied.divider.insulation_rms",units(data.getDouble("insulationRms"),"V")).getString(),16,160,TEXT);
      text(g,Component.translatable("ied.divider.insulation_peak",units(data.getDouble("insulationPeak"),"V"),units(data.getDouble("withstandPeak"),"V")).getString(),16,176,TEXT);
      text(g,Component.translatable("ied.divider.insulation_stress",String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("insulationStress"))).getString(),16,192,TEXT);return;
    }
-   if(data.getBoolean("aux"))text(g,"Secondary V "+units(data.getDouble("auxV"),"V")+" | internal load "+units(data.getDouble("burdenI"),"A"),16,160,GRAY);
-   if(data.getBoolean("primaryMeasured"))text(g,"Primary terminal V "+units(data.getDouble("primaryV"),"V"),16,176,GRAY);
-   if(data.getBoolean("secondaryMeasured"))text(g,"External secondary I "+units(data.getDouble("auxI"),"A"),16,192,GRAY);
+   if(data.getBoolean("aux"))text(g,ui("secondary_burden",units(data.getDouble("auxV"),"V"),units(data.getDouble("burdenI"),"A")),16,160,GRAY);
+   if(data.getBoolean("primaryMeasured"))text(g,ui("primary_terminal",units(data.getDouble("primaryV"),"V")),16,176,GRAY);
+   if(data.getBoolean("secondaryMeasured"))text(g,ui("external_secondary",units(data.getDouble("auxI"),"A")),16,192,GRAY);
  }
 }

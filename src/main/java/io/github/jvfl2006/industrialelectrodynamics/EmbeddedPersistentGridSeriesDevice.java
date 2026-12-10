@@ -74,6 +74,10 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             var reading=sampler.add(volts,amps,dt);
             if(reading!=null)primaryVoltageReading=reading;
             boolean failed=state.failed()||dividerExposure.sample(volts,dt);
+            if(failed&&!state.failed()){
+                // Discard the pre-trip tap window; it is not a live post-trip measurement.
+                output.sampler.reset();auxReading=null;
+            }
             state=new GridBranchDynamics.State(state.requested(),state.tripped(),failed,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),total,state.wear());
         }
     }

@@ -92,6 +92,15 @@ final class NativeUhvDividerFixture {
             if (!observed.getBoolean("failed")) {
                 require(tick - started < 70,"sustained 2 MV did not trigger insulation exposure protection: "+observed);return false;
             }
+            // A latch may occur on the last accepted substep of the tick.
+            // Verify the open branch on the very next completed authority tick.
+            phase = 3;
+            started = tick;
+            return false;
+        }
+        if (phase == 3) {
+            if (tick == started) return false;
+            require(tick == started + 1, "missing first post-trip authority tick");
             var device = id(grid, divider);
             var tap = new EmbeddedPermanentGrid.Terminal(device, 2);
             var common = new EmbeddedPermanentGrid.Terminal(device, 1);

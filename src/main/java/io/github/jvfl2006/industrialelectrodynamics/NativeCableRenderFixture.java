@@ -17,6 +17,12 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeCableRenderFixture {
     private static int phase,age,interfaceIndex,interfaceDelay;
+    private static int lastReportedPhase=-1;
+    private static String waiting="initial setup";
+    private static boolean waitFor(boolean ready,String reason){
+        if(!ready)waiting=reason;
+        return ready;
+    }
     private static BlockPos interfacePos;
     private static BlockPos a,b,console,cabinet,substation,conversion,quality,experimental;
     private static UUID routed;
@@ -54,14 +60,19 @@ public final class NativeCableRenderFixture {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel level)||!NativePreviewPolicy.clientSmoke(level)||phase==9)return;
         try{
-            require(++age<12000,"graphical fixture timed out in phase "+phase);
+            require(++age<12000,"graphical fixture timed out in phase "+phase+": "+waiting);
+            if(phase!=lastReportedPhase||age%200==0){
+                LogUtils.getLogger().info("IED_CABLE_FIXTURE_PROGRESS: phase={} age={} waiting={}",phase,age,waiting);
+                lastReportedPhase=phase;
+            }
+            if(phase<3)require(age<2400,"graphical setup did not become ready: phase="+phase+" "+waiting);
             var owner=NativeAuthorityRuntime.durable(level);
             require(owner!=null&&owner.healthy(),"native graphical owner unhealthy");
             var grid=owner.grid();
             if(phase==0){
                 require(level.players().isEmpty(),"client connected before test setup");
                 var spawn=level.getSharedSpawnPos();a=new BlockPos((spawn.getX()>>4)*16+4,spawn.getY()+6,(spawn.getZ()>>4)*16+4);b=a.offset(4,0,0);
-                if(!NativeLoadedWorld.loaded(level,a)||!NativeLoadedWorld.loaded(level,b))return;
+                if(!waitFor(NativeLoadedWorld.loaded(level,a)&&NativeLoadedWorld.loaded(level,b),"spawn fixture chunks at "+a+" / "+b))return;
                 for(int x=-2;x<=6;x++)for(int z=-2;z<=7;z++)level.setBlock(a.offset(x,-2,z),Blocks.STONE.defaultBlockState(),3);
                 require(level.setBlock(a,LabRegistry.SOURCE.get().defaultBlockState(),3),"source placement");
                 require(level.setBlock(b,LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"load placement");
@@ -133,7 +144,7 @@ public final class NativeCableRenderFixture {
                 phase=1;return;
             }
             if(phase==1){
-                if(grid.deviceAt(a.asLong()).isEmpty()||grid.deviceAt(b.asLong()).isEmpty())return;
+                if(!waitFor(grid.deviceAt(a.asLong()).isPresent()&&grid.deviceAt(b.asLong()).isPresent(),"source and load registration"))return;
                 var material=NativeCableMaterial.of(CableProfile.IED_COPPER_16_INSULATED);
                 for(int i=0;i<2;i++){
                     var from=NativeCablePlacement.select(level,new CableSavedState.Endpoint(a,i));
@@ -148,29 +159,29 @@ public final class NativeCableRenderFixture {
                 phase=2;return;
             }
             if(phase==2){
-                if(grid.physicalCableIds().stream().anyMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()))return;
+                if(!waitFor(grid.physicalCableIds().stream().noneMatch(id->!(level.getEntity(id) instanceof NativeHangingCableEntity cable)||!cable.attached()),"physical cable attachment"))return;
                 var id=grid.deviceAt(console.asLong());
-                if(id.isEmpty()||!grid.livePanel(id.get()).getBoolean("formed"))return;
+                if(!waitFor(id.isPresent()&&grid.livePanel(id.get()).getBoolean("formed"),"monumental supervisor formation: "+id.map(grid::livePanel)))return;
                 var ex=grid.deviceAt(experimental.asLong());
-                if(ex.isEmpty())return;
+                if(!waitFor(ex.isPresent(),"experimental supervisor registration"))return;
                 var experimentalPanel=grid.livePanel(ex.get());
-                if(!experimentalPanel.getBoolean("formed")||experimentalPanel.getInt("magneticCycles")!=2||experimentalPanel.getList("coils",10).size()!=4)return;
+                if(!waitFor(experimentalPanel.getBoolean("formed")&&experimentalPanel.getInt("magneticCycles")==2&&experimentalPanel.getList("coils",10).size()==4,"experimental supervisor: formed="+experimentalPanel.getBoolean("formed")+" cycles="+experimentalPanel.getInt("magneticCycles")+" coils="+experimentalPanel.getList("coils",10).size()))return;
                 var cv=grid.deviceAt(cabinet.asLong());
-                if(cv.isEmpty()||!grid.livePanel(cv.get()).getBoolean("extendedLab"))return;
+                if(!waitFor(cv.isPresent()&&grid.livePanel(cv.get()).getBoolean("extendedLab"),"extended converter registration"))return;
                 require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");
                 var qr=grid.deviceAt(quality.asLong());
-                if(qr.isEmpty()||!grid.livePanel(qr.get()).contains("qualityHistory",10))return;
-                if(GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty()
-                    ||GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty())return;
+                if(!waitFor(qr.isPresent()&&grid.livePanel(qr.get()).contains("qualityHistory",10),"quality recorder history"))return;
+                if(!waitFor(!GameOperationsPanel.read(level,substation,"substation_operations_console").getList("entries",10).isEmpty(),"substation operations observations"))return;
+                if(!waitFor(!GameOperationsPanel.read(level,conversion,"conversion_operations_console").getList("entries",10).isEmpty(),"conversion operations observations"))return;
                 var phasePos=a.offset(4,0,6);
                 if(!(level.getBlockEntity(phasePos) instanceof IedDeviceBlockEntity phaseSource)
-                        ||grid.deviceAt(phasePos.asLong()).isEmpty())return;
+                        ||grid.deviceAt(phasePos.asLong()).isEmpty()){waiting="phase source registration";return;}
                 var settings=grid.livePanel(grid.deviceAt(phasePos.asLong()).orElseThrow());
                 settings.putBoolean("redstoneStart",true);
                 settings.putDouble("phase",30);
                 require(NativeAuthorityRuntime.configureFamily(level,phaseSource,settings),"graphical phase source configuration");
                 for(var pos:java.util.List.of(a.offset(1,0,7),a.offset(2,0,7))){
-                    var family=grid.deviceAt(pos.asLong());if(family.isEmpty())return;
+                    var family=grid.deviceAt(pos.asLong());if(!waitFor(family.isPresent(),"industrial diagnostic supervisor at "+pos))return;
                     require(!grid.livePanel(family.get()).getBoolean("formed"),"unformed industrial diagnostic scene unexpectedly formed");
                 }
                 LogUtils.getLogger().info("IED_CABLE_CLIENT_READY: native hanging and routed entities installed; unpowered supervisor formed");
