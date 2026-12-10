@@ -22,23 +22,14 @@ public final class MagneticCoreBlock extends Block {
     static BooleanProperty property(Direction d){return switch(d){case NORTH->NORTH;case SOUTH->SOUTH;case EAST->EAST;case WEST->WEST;case UP->UP;case DOWN->DOWN;};}
     public MagneticCoreBlock(Properties p){super(p);var s=stateDefinition.any();for(Direction d:Direction.values())s=s.setValue(property(d),false);registerDefaultState(s.setValue(SOLID,false));}
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(NORTH,SOUTH,EAST,WEST,UP,DOWN,SOLID);}
-    @Override public BlockState getStateForPlacement(BlockPlaceContext c){var s=defaultBlockState();for(Direction d:Direction.values())s=s.setValue(property(d),IndustrialPartBlock.magnetic(c.getLevel().getBlockState(c.getClickedPos().relative(d))));return s.setValue(SOLID,solidAt(c.getClickedPos(),q->c.getLevel().getBlockState(q).getBlock() instanceof MagneticCoreBlock));}
-    // A single straight run or elbow never becomes a solid cube. A complete
-    // occupied 2x2 square does, in any of the three planes.
-    static boolean solidAt(BlockPos p,java.util.function.Predicate<BlockPos> core){
-        for(Direction a:Direction.values())for(Direction b:Direction.values()){
-            if(a.getAxis().ordinal()>=b.getAxis().ordinal())continue;
-            if(core.test(p.relative(a))&&core.test(p.relative(b))&&core.test(p.relative(a).relative(b)))return true;
-        }
-        return false;
-    }
+    @Override public BlockState getStateForPlacement(BlockPlaceContext c){var s=defaultBlockState();for(Direction d:Direction.values())s=s.setValue(property(d),IndustrialPartBlock.magnetic(c.getLevel().getBlockState(c.getClickedPos().relative(d))));return s.setValue(SOLID,MagneticCoreGeometry.solidAt(c.getClickedPos(),q->c.getLevel().getBlockState(q).getBlock() instanceof MagneticCoreBlock));}
     private static void refreshSolid(Level l,BlockPos center){
         if(l.isClientSide)return;
         for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
             if(Math.abs(x)+Math.abs(y)+Math.abs(z)>2)continue;
             var p=center.offset(x,y,z);if(!l.hasChunkAt(p))continue;
             var s=l.getBlockState(p);if(!(s.getBlock() instanceof MagneticCoreBlock))continue;
-            boolean solid=solidAt(p,q->l.hasChunkAt(q)&&l.getBlockState(q).getBlock() instanceof MagneticCoreBlock);
+            boolean solid=MagneticCoreGeometry.solidAt(p,q->l.hasChunkAt(q)&&l.getBlockState(q).getBlock() instanceof MagneticCoreBlock);
             if(s.getValue(SOLID)!=solid)l.setBlock(p,s.setValue(SOLID,solid),Block.UPDATE_CLIENTS);
         }
     }
