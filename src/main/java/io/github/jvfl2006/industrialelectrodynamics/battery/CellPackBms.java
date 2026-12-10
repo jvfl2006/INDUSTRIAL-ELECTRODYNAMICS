@@ -31,6 +31,7 @@ public final class CellPackBms {
         for(int j=0;j<groups.length;j++){
             var g=groups[j];double i=step==null?current:CellPackPhysics.groupCurrent(step,j,current);
             double v=step==null?p.voltage(g.soc())-i*p.resistance(g.soc(),g.celsius(),g.soh())-g.polarization():CellPackPhysics.groupVoltage(step,j,current);
+            if(Math.abs(i)<=.001&&v>p.chargeV+1e-6)return "GROUP OVERVOLTAGE / REST";
             if(i<-.001){
                 if(-i>p.maxCharge)return "GROUP CHARGE CURRENT";
                 if(g.celsius()<p.chargeMinC||g.celsius()>p.chargeMaxC)return "CHARGE TEMPERATURE";

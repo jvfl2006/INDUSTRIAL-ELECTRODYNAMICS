@@ -20,7 +20,8 @@ final class LeadChargerModel {
     private void resetTransient(){stage.reset();last=null;bus=lastOut=budget=planned=target=limit=0;live=false;reading=null;status=fault.isEmpty()?"OFF":"FAULT";}
     public void configure(CompoundTag t){
         if(t.getBoolean("reset")){fault="";var s=settings;settings=new LeadChargerControl.Settings(s.absorptionV(),s.floatV(),s.amps(),false);return;}
-        settings=new LeadChargerControl.Settings(t.getDouble("volts"),t.getDouble("floatV"),t.getDouble("amps"),t.getBoolean("enabled")&&fault.isEmpty());
+        var next=new LeadChargerControl.Settings(t.getDouble("volts"),t.getDouble("floatV"),t.getDouble("amps"),t.getBoolean("enabled")&&fault.isEmpty());
+        if(!next.equals(settings))settings=next;
         
     }
 
@@ -56,10 +57,10 @@ final class LeadChargerModel {
             var step=ConverterEnergy.step(budget,LeadChargerControl.CAPACITY_J,input,delivered,LeadChargerControl.EFFICIENCY);
             storedJ=step.storedJ();lossJ+=step.dissipatedJ()+absorbed+Math.max(0,drawn-input);
             if(delivered>step.deliveredJ()+1e-5){fault="ENERGY DEFICIT";lossJ+=storedJ;storedJ=0;}
-            if(last.enabled()&&v<-1)fault="REVERSED INPUT";
-            if(last.enabled()&&v>LeadChargerControl.MAX_INPUT_V)fault="INPUT OVERVOLTAGE";
-            if(last.enabled()&&ov<-.5)fault="REVERSED BATTERY";
-            if(last.enabled()&&ov>last.absorptionV()+1)fault="OUTPUT OVERVOLTAGE";
+            if(fault.isEmpty()&&last.enabled()&&v<-1)fault="REVERSED INPUT";
+            if(fault.isEmpty()&&last.enabled()&&v>LeadChargerControl.MAX_INPUT_V)fault="INPUT OVERVOLTAGE";
+            if(fault.isEmpty()&&last.enabled()&&ov<-.5)fault="REVERSED BATTERY";
+            if(fault.isEmpty()&&last.enabled()&&ov>last.absorptionV()+1)fault="OUTPUT OVERVOLTAGE";
             double chargeA=Math.max(0,-oi);
             if(live&&fault.isEmpty()&&limit>=last.amps()*.99){
                 stage.sample(last,ov,chargeA,dt);

@@ -30,7 +30,7 @@ final class CellChargerModel {
             fault="";settings=new CellChargeControl.Settings(settings.chemistry(),settings.series(),settings.parallel(),settings.amps(),false);last=null;stage=CellChargeControl.State.fresh();return;
         }
         var s=new CellChargeControl.Settings(BatteryChemistry.valueOf(t.getString("chemistry")),t.getInt("series"),t.getInt("parallel"),CellPackNbt.number(t,"amps"),t.getBoolean("enabled")&&fault.isEmpty());
-        validate(s);settings=s;last=null;stage=CellChargeControl.State.fresh();
+        validate(s);if(!s.equals(settings)){settings=s;last=null;stage=CellChargeControl.State.fresh();}
     }
     private boolean validInput(double v){return Double.isFinite(v)&&v>=rating.inMin&&v<=rating.inMax;}
     record Ports(double target,double limit,double inputResistance,double inputAmps){}
@@ -54,12 +54,12 @@ final class CellChargerModel {
         var step=ConverterEnergy.step(budget,rating.buffer,input,delivered,EFFICIENCY);
         stored=step.storedJ();loss+=step.dissipatedJ()+absorbed+Math.max(0,drawn-input);inputJ+=drawn;outputJ+=delivered;
         if(delivered>step.deliveredJ()+1e-5){fault="ENERGY DEFICIT";loss+=stored;stored=0;}
-        if(settings.enabled()&&v<-1)fault="REVERSED INPUT";
-        if(settings.enabled()&&v>rating.inMax)fault="INPUT OVERVOLTAGE";
-        if(settings.enabled()&&ov<-.5)fault="REVERSED BATTERY";
-        if(settings.enabled()&&ov>settings.targetV()+Math.max(.5,settings.series()*.1))fault="OUTPUT OVERVOLTAGE";
+        if(fault.isEmpty()&&settings.enabled()&&v<-1)fault="REVERSED INPUT";
+        if(fault.isEmpty()&&settings.enabled()&&v>rating.inMax)fault="INPUT OVERVOLTAGE";
+        if(fault.isEmpty()&&settings.enabled()&&ov<-.5)fault="REVERSED BATTERY";
+        if(fault.isEmpty()&&settings.enabled()&&ov>settings.targetV()+Math.max(.5,settings.series()*.1))fault="OUTPUT OVERVOLTAGE";
         double charge=Math.max(0,-oi);
-        if(live&&fault.isEmpty()&&limit>=Math.min(settings.amps(),rating.watts/settings.targetV())*.99)stage=CellChargeControl.sample(settings,stage,ov,charge,dt);
+        if(live&&fault.isEmpty())stage=CellChargeControl.sample(settings,stage,ov,charge,dt,limit>=Math.min(settings.amps(),rating.watts/settings.targetV())*.99);
         if(!fault.isEmpty())status="FAULT";else if(stage.complete())status="COMPLETE";else if(live)status=charge>=limit*.98?"CONSTANT CURRENT":"VOLTAGE LIMITED";
         inV=v;inA=i;outV=ov;outA=charge;lastOut=delivered/dt;measured=true;
     }

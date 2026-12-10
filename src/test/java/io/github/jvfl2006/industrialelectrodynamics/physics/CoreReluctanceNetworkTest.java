@@ -41,6 +41,12 @@ class CoreReluctanceNetworkTest {
             List.of(edge(0, 1), edge(1, 2)), List.of(winding(0, 1))).isEmpty());
     }
 
+    @Test void rejectsDuplicatedMagneticEdges(){
+        assertThrows(IllegalArgumentException.class,()->CoreReluctanceNetwork.reduce(
+            new int[]{1,1,1},List.of(edge(0,1),edge(0,1),edge(0,2),edge(1,2)),
+            List.of(winding(0,1))));
+    }
+
     private static CoreReluctanceNetwork.Edge edge(int from, int to) {
         return new CoreReluctanceNetwork.Edge(from, to);
     }

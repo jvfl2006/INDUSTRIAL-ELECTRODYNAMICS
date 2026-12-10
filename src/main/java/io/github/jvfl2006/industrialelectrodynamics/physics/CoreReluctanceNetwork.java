@@ -25,9 +25,10 @@ public final class CoreReluctanceNetwork {
         var adjacent = new ArrayList<List<Integer>>(count);
         for (int i = 0; i < count; i++) adjacent.add(new ArrayList<>());
         var conductance = new double[edges.size()];
+        var uniqueEdges = new java.util.HashSet<Edge>();
         for (int i = 0; i < edges.size(); i++) {
             var edge = edges.get(i);
-            if (edge.from() < 0 || edge.to() >= count || edge.from() >= edge.to()) {
+            if (edge.from() < 0 || edge.to() >= count || edge.from() >= edge.to() || !uniqueEdges.add(edge)) {
                 throw new IllegalArgumentException("invalid magnetic edge");
             }
             adjacent.get(edge.from()).add(i);

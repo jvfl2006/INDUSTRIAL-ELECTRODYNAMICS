@@ -26,6 +26,12 @@ class LeadChargerModelTest {
         assertFalse(restored.panelData().getBoolean("measured"));
         assertEquals(m.prepare(dt),restored.prepare(dt),"restoration must retain input feedback and control stage");
     }
+    @Test void applyingIdenticalSettingsPreservesAcceptedControlHistory(){
+        var m=new LeadChargerModel();m.configure(settings());m.prepare(.001);m.finish(.001,true,24,0,0,0);
+        var before=new CompoundTag();m.writeState(before);
+        m.configure(settings());
+        var after=new CompoundTag();m.writeState(after);assertEquals(before,after);
+    }
     @Test void noInputNoFreeOutputAndBadInputLatchesFault(){
         var m=new LeadChargerModel();m.configure(settings());
         for(int j=0;j<20;j++){assertEquals(0,m.prepare(.001).limit());m.finish(.001,true,0,0,0,0);}

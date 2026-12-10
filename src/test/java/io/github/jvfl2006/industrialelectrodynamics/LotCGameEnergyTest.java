@@ -133,6 +133,43 @@ class LotCGameEnergyTest {
             }
         }
     }
+    @Test void retryRestoresThePreTickCheckpointAndUsesOnlyAcceptedEnergy() throws ReflectiveOperationException{
+        var tx=new CompoundTag();tx.putBoolean("formed",true);tx.putString("assemblyClass","STANDARD");
+        tx.putInt("segments",18);tx.putInt("p",100);tx.putInt("s",100);
+        var coils=new ListTag();
+        for(int j=0;j<2;j++){
+            var c=new CompoundTag();c.putBoolean("secondary",j==1);c.putInt("sign",1);
+            c.putLong("pos",new BlockPos(j,64,5).asLong());c.putInt("sections",1);
+            coils.add(c);
+        }
+        tx.put("coils",coils);
+        var devices=List.of(device(1,EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag()),
+            device(2,"supervisor",root("IEDSupervisor",tx)),load(3));
+        var wires=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        pair(wires,100,1,0,2,0);pair(wires,102,2,2,3,0);
+        try(var failed=new EmbeddedPermanentGrid();var expected=new EmbeddedPermanentGrid()){
+            failed.importAll(devices,wires);expected.importAll(devices,wires);
+            failed.generatorDrive(id(1),1800,1000,.25,.5);expected.generatorDrive(id(1),1800,1000,.25,.5);
+            var field=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");field.setAccessible(true);
+            var island=((Map<?,?>)field.get(failed)).get(id(1));
+            var net=island.getClass().getDeclaredField("network");net.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)net.get(island);
+            int start=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=start+2)residual.add(0,Double.NaN);
+                }
+            });
+            failed.tick(0,128);expected.tick(0,256);
+            assertFalse(failed.suspended(id(1)));assertFalse(expected.suspended(id(1)));
+            assertTrue(failed.lastWorkload().attemptedSubsteps()>256);
+            assertEquals(expected.deviceState(id(1)),failed.deviceState(id(1)));
+            assertEquals(expected.deviceState(id(2)),failed.deviceState(id(2)));
+            assertEquals(expected.deviceState(id(3)),failed.deviceState(id(3)));
+        }
+    }
+
     private static CompoundTag station(HvdcRating rating){
         var state=new EmbeddedHvdcConverter(rating,new CompoundTag()).snapshot();
         state.getCompound("IEDHvdc").putBoolean("formed",true);

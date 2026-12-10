@@ -1,11 +1,18 @@
 # IED Core Stability Overhaul — checkpoint
 
-Baseline: 42742a7c857147586a6eb0b724f7874be106583a, Build 140, baseline CI 48616082187 green.
+Baseline: Build 140, 42742a7c857147586a6eb0b724f7874be106583a; baseline CI 48616082187 green.
 
-## Current implementation
-Build 141, 772bf3a76ad1e8730523b162305c7b15ee6b1920: native conductance updates and grounded stamps, preSolve dirty rebuild, stale branch/coupling validation, four-terminal transformer resistance sign, native warm-up history agreement, sparse nonzero preservation, network clear counters, targeted regressions and opt-in logging. CI 48626999963 was running at checkpoint; no new JAR promoted.
+## Candidate history
+- 141 (772bf3a): native exact matrix updates, grounded stamps, dirty matrix rebuild, stale branch rejection, four-terminal coupling sign, accepted warm-up histories and lifecycle cleanup.
+- 142 (8667a16): implicit piecewise magnetic companion, guarded Newton trials.
+- 143 (5190219): persisted divergence diagnostics, suspension split isolation, accepted shaft reaction across rebuilds, battery rollback propagation.
+- 144 (29f92d2): integrated cable current squared, stable thermal step, geometric cable split thermal properties.
+- 145 (ad993e7): stable AC/DC moments, larger phasor window, finite dissipation checks. CI 48628700647 failed five Forge regressions; standalone solver succeeded.
+- 146 (7a248f7): preserve exploratory nonlinear steps for non-opt-in hooks without weakening acceptance; idle armature accounting and resistance-only reactive continuity.
+- 147 (83294b7): limited transactional retry of eligible AC generator + transformer islands from pre-tick checkpoints, double substeps up to 512. CI 48629890353 passed standalone, Forge regression and packaging steps; full game/restart result not yet confirmed at checkpoint.
+- 148: additional BMS, charger, synchronizer and magnetic graph continuity changes; retry regression. Candidate pending CI.
 
-## Remaining gates
-All ten lots remain open. 100 entries in [audit](core-stability-audit-100.md); 7 candidate implementations, 4 partial investigations, none validated at checkpoint. Required: confirm CI, investigate failed regression if any, then transactional solver retry and independent physical residuals, magnetic integration, mechanical samples/reaction and fault recovery; converters/batteries, cable thermal, persistent histories, winding visual and placed-world integration. No claim that the observed suspension is fixed. No tolerances or equipment ratings relaxed.
+## Scope / gates
+100 registered items: 36 candidate implementations, 12 partial investigations, 52 pending. None is marked VALIDATED without individual acceptance evidence. All lots remain open. No final release promoted. The user's specific placed world, insulation trip timing, physical residual validation, complete adaptive retry coverage, full protection recovery and winding visual/structural checks remain open. Do not infer these from a green synthetic suite.
 
-Reported repro: monophase generator → conventional terminals → modular transformer, insulation and collector trip, 328.669/173.714 kV peaks, zero-RPM trip sample, invalid residual ~5498.92 at substep 5/128 and 200 iterations. Exact full placed world not available in current environment. Local Git network unavailable; use GitHub connector and CI.
+Reported repro: monophase generator → conventional terminals → modular transformer; insulation and collector trip, 328.669/173.714 kV peaks, zero-RPM trip sample, residual ~5498.92 at substep 5/128 after 200 iterations. Exact world unavailable; local checkout/network and graphical client unavailable in this session. Preserve genuine equipment limits and faults. Continue with evidence rather than claim 100 fixes.

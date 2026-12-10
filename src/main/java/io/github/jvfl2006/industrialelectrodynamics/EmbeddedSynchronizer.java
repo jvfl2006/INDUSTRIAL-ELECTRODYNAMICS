@@ -32,11 +32,14 @@ final class EmbeddedSynchronizer extends EmbeddedPersistentGridDevice.Built{
         @Override public void preSolve(){setResistance(closed?CLOSED:OPEN);}
         @Override public void postUpperSolve(){
             if(j!=0)return;double dt=network.getDeltaTime();
-            if(!isConverged()||!Double.isFinite(dt)||dt<=0){genTracker.reset();busTracker.reset();ready=false;stable=0;if(!automatic)armed=false;return;}
+            if(!isConverged()||!Double.isFinite(dt)||dt<=0){genTracker.reset();busTracker.reset();gen=bus=null;ready=false;stable=0;if(!automatic)armed=false;return;}
             gen=genTracker.sample(vector(a),dt);bus=busTracker.sample(vector(b),dt);
             angle=Math.toDegrees(ThreePhaseSync.delta(gen.angle(),bus.angle()));deltaHz=gen.hz()-bus.hz();deltaV=gen.volts()-bus.volts();
+            boolean overCurrent=false;double energy=0;
+            for(var p:poles){energy+=GridProtection.dissipated(p.potentialDifference(),p.current(),dt);overCurrent|=closed&&Math.abs(p.current())>RATED_A*Math.sqrt(2)*1.3;}
+            if(!Double.isFinite(loss+energy))throw new ArithmeticException("Nonfinite synchronizer loss");loss+=energy;
             if(gen.volts()>RATED_V*1.10||bus.volts()>RATED_V*1.10){trip("OVERVOLTAGE");return;}
-            for(var p:poles){loss+=Math.max(0,p.internalPower())*dt;if(closed&&Math.abs(p.current())>RATED_A*Math.sqrt(2)*1.3){trip("OVERCURRENT");return;}}
+            if(overCurrent){trip("OVERCURRENT");return;}
             if(closed){ready=false;stable=0;return;}
             if(ThreePhaseSync.ready(gen,bus,limits)&&fault.isEmpty())stable+=dt;else stable=0;
             ready=stable>=limits.seconds();
