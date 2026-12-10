@@ -413,20 +413,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         return Optional.ofNullable(thermal.get(id));
     }
-    /** One detached thermal step after the numerical solve, using the existing
-     * native remote-cable convention: final solved sample (zero if unresolved),
-     * not RMS. Read all currents before changing any branch. */
+    /** Heat uses accepted microstep I²t, with passive cooling for suspended
+     * islands. A published thermal sample is the tick-equivalent RMS current. */
     private void advanceThermal(boolean enabled,Map<UUID,Double> transientI2t){
         var next=new LinkedHashMap<UUID,RemoteCableThermal.State>();
         for(var e:thermal.entrySet()){
-            if(suspended(cables.get(e.getKey()).a().device())){lastCableSamples.remove(e.getKey());continue;}
-            var sample=cableCurrent(e.getKey());
-            if(sample.isPresent())lastCableSamples.put(e.getKey(),new CableSample(sample.getAsDouble(),cables.get(e.getKey()).resistance(),lastTick));
+            boolean blocked=suspended(cables.get(e.getKey()).a().device());
+            var sample=blocked?OptionalDouble.empty():cableCurrent(e.getKey());
+            double current=sample.isPresent()?Math.sqrt(transientI2t.getOrDefault(e.getKey(),0d)/.05):0;
+            if(sample.isPresent())lastCableSamples.put(e.getKey(),new CableSample(current,cables.get(e.getKey()).resistance(),lastTick));
             else lastCableSamples.remove(e.getKey());
-            double current=sample.orElse(0);
-            next.put(e.getKey(),transientI2t.containsKey(e.getKey())?
-                RemoteCableThermal.advanceSurge(e.getValue(),transientI2t.get(e.getKey()),.05,enabled):
-                RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
+            next.put(e.getKey(),RemoteCableThermal.advance(e.getValue(),current,.05,enabled));
         }
         for(var e:next.entrySet()){
             var state=e.getValue();var c=cables.get(e.getKey());
@@ -634,20 +631,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 int steps=storm?Math.max(128,multiTicks):multiTicks;
                 for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
-                boolean sampledExtras=storm||!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
+                var thermalBranches=heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
+                double[] i2t=new double[thermalBranches.size()];
+                boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 ArithmeticException numericalFailure=null;
                 int islandAttempts=0;
                 try{
                     i.network.prepare(steps);
-                    if(storm)for(var id:i.branches.keySet())if(thermal.containsKey(id))transientI2t.put(id,0.0);
                     for(int sub=0;sub<steps;sub++){
                         attemptedSubsteps++;islandAttempts++;i.network.singleTick();
                         if(!i.network.lastSolveValid())break;
-                        if(!sampledExtras)continue;
-                        if(storm&&i.network.isConverged())for(var e:i.branches.entrySet())if(transientI2t.containsKey(e.getKey())){
-                            double amps=e.getValue().current(),energy=amps*amps*i.network.getDeltaTime();
-                            if(Double.isFinite(energy))transientI2t.merge(e.getKey(),energy,Double::sum);
+                        if(i.network.isConverged())for(int k=0;k<thermalBranches.size();k++){
+                            double amps=thermalBranches.get(k).getValue().current();
+                            i2t[k]+=amps*amps*i.network.getDeltaTime();
+                            if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
                         }
+                        if(!sampledExtras)continue;
                         for(var instrument:i.instruments.values())instrument.sample(gameTick);
                         sampleMeters(i,meterBindings,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
                     }
@@ -675,6 +674,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
                 }
+                for(int k=0;k<thermalBranches.size();k++)transientI2t.put(thermalBranches.get(k).getKey(),i2t[k]);
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));

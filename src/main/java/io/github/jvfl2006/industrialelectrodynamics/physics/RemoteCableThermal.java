@@ -21,30 +21,26 @@ public final class RemoteCableThermal {
         }
         public double resistance(){return conductorFailed?OPEN_R:profile.legacy()?profile.paidResistance(paidItems):profile.resistance(length,temperature);}
     }
-    /** Integrate a converged surge window without confusing its last sample with RMS.
-     * A conductor reaching its material melting threshold fails in this game model,
-     * even when the ordinary overheat timer has not yet expired. */
+    /** All accepted current samples contribute I²t. Integrate C*dT/dt=P-G*(T-Ta)
+     * exactly for constant average Joule input over the game tick. */
     public static State advanceSurge(State s,double ampSquaredSeconds,double dt,boolean enabled){
-        if(!enabled||s.conductorFailed()||!Double.isFinite(ampSquaredSeconds)||ampSquaredSeconds<0||!Double.isFinite(dt)||dt<=0)return s;
-        double energy=ampSquaredSeconds*s.resistance()-s.cooling()*(s.temperature()-s.ambient())*dt;
-        double t=s.temperature()+energy/s.capacity();if(!Double.isFinite(t))return s;
-        var regular=advance(s,Math.sqrt(ampSquaredSeconds/dt),dt,true);
+        if(!enabled||s.conductorFailed())return s;
+        if(!Double.isFinite(ampSquaredSeconds)||ampSquaredSeconds<0||!Double.isFinite(dt)||dt<=0)
+            throw new ArithmeticException("invalid cable I2t sample");
+        double heat=ampSquaredSeconds*s.resistance(),rate=s.cooling()/s.capacity();
+        double a=-Math.expm1(-rate*dt);
+        double t=s.temperature()+(s.ambient()-s.temperature())*a+
+            heat/s.capacity()*(rate==0?1:a/(rate*dt));
+        if(!Double.isFinite(heat)||!Double.isFinite(t))throw new ArithmeticException("nonfinite cable thermal state");
+        int ticks=t>s.threshold()?Math.min(s.limit(),s.overheatTicks()+1):0;
         double melt=s.profile().material==CableProfile.Material.ALUMINIUM?660.3:1084.6;
-        if(t<melt)return regular;
+        boolean failed=t>=melt||ticks>=s.limit();
         return new State(s.profile(),s.length(),t,s.capacity(),s.cooling(),s.ambient(),s.threshold(),
-            s.limit(),s.limit(),CableInsulationState.failedAfterHeating(s.profile(),s.insulationFailed(),t),true,s.paidItems());
+            failed?s.limit():ticks,s.limit(),CableInsulationState.failedAfterHeating(s.profile(),s.insulationFailed(),t),failed,s.paidItems());
     }
     public static State advance(State s,double amps,double dt,boolean enabled){
-        if(!enabled||s.conductorFailed()||!Double.isFinite(amps)||!Double.isFinite(dt)||dt<=0)return s;
-        double energy=(amps*amps*s.resistance()-s.cooling()*(s.temperature()-s.ambient()))*dt;
-        if(!Double.isFinite(energy))return s;
-        double t=s.temperature()+energy/s.capacity();
-        if(!Double.isFinite(t))return s;
-        int ticks=s.overheatTicks();
-        if(t>s.threshold()&&energy>0)ticks=Math.min(s.limit(),ticks+1);
-        else if(energy<=0){ticks=0;t=Math.min(t,s.threshold()+10);}
-        boolean insulation=CableInsulationState.failedAfterHeating(s.profile(),s.insulationFailed(),t);
-        return new State(s.profile(),s.length(),t,s.capacity(),s.cooling(),s.ambient(),s.threshold(),
-            ticks,s.limit(),insulation,ticks>=s.limit(),s.paidItems());
+        if(!enabled||s.conductorFailed())return s;
+        if(!Double.isFinite(amps))throw new ArithmeticException("invalid cable current");
+        return advanceSurge(s,amps*amps*dt,dt,true);
     }
 }

@@ -18,7 +18,7 @@ public final class ResistorPhysics {
   return base*Math.max(.1,1+p.alpha*(s.celsius-AMBIENT));
  }
  public static State restore(double c,double energy,double damage,boolean failed,Profile p){
-  if(!Double.isFinite(c)||!Double.isFinite(energy)||!Double.isFinite(damage))return new State(AMBIENT,0,0,failed);
+  if(!Double.isFinite(c)||!Double.isFinite(energy)||!Double.isFinite(damage))throw new ArithmeticException("nonfinite virtual resistor state");
   return new State(Math.max(AMBIENT,Math.min(1e6,c)),Math.max(0,Math.min(1e15,energy)),Math.max(0,Math.min(1,damage)),failed||damage>=1||c>=p.failureC);
  }
  /** Exact constant-input solution of C*dT/dt=P-G*(T-Ta), stable at every solver timestep. */

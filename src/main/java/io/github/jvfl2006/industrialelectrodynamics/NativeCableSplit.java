@@ -87,7 +87,7 @@ final class NativeCableSplit {
     }
     private static NativeCableViewState part(NativeCableViewState old,CableSavedState.Endpoint a,CableSavedState.Endpoint b,List<Vec3> path,int count,double length,double resistance){
         var id=UUID.randomUUID();var i=old.installation();var heat=old.physical().thermal();var v=old.visual();
-        double ratio=count/(double)i.count();
+        double ratio=heat.profile().legacy()?count/(double)i.count():length/heat.length();
         var nextHeat=new RemoteCableThermal.State(heat.profile(),length,heat.temperature(),heat.capacity()*ratio,heat.cooling()*ratio,heat.ambient(),heat.threshold(),heat.overheatTicks(),heat.limit(),heat.insulationFailed(),false,heat.profile().legacy()?count:0);
         var pa=path.get(0);var pb=path.get(path.size()-1);
         var visual=new CableVisual(id,pa,pb,v.horizontal(),v.vertical(),v.thickness(),v.texture(),v.color(),path);
