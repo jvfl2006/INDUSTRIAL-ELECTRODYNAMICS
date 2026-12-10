@@ -2845,5 +2845,22 @@
   "ied.education.grid_ui.thermal_load": "Thermal load",
   "ied.education.grid_ui.pickup_rated_current_a_": "Pickup / rated current (A)",
   "ied.education.grid_ui.electrical": "ELECTRICAL",
-  "ied.education.grid_ui.condition": "CONDITION"
+  "ied.education.grid_ui.condition": "CONDITION",
+  "key.ied.settings": "IED settings",
+  "key.ied.guide": "Open equipment guide",
+  "ied.settings.title": "IED — Client preferences",
+  "ied.settings.language_value": "Language: %s",
+  "ied.settings.language.minecraft": "Follow Minecraft",
+  "ied.settings.language.pt_br": "Português (Brasil)",
+  "ied.settings.language.en_us": "English (US)",
+  "ied.settings.education_value": "Tooltip detail: %s",
+  "ied.settings.education.basic": "Basic",
+  "ied.settings.education.full": "Educational",
+  "ied.settings.education.advanced": "Engineering",
+  "ied.settings.defaults": "Restore defaults",
+  "ied.settings.apply": "Apply",
+  "ied.settings.cancel": "Cancel",
+  "ied.settings.client_only": "Client only · Server physics unchanged",
+  "ied.settings.save_error": "Could not save preferences",
+  "ied.settings.guide_hint": "%s: full equipment guide"
 }

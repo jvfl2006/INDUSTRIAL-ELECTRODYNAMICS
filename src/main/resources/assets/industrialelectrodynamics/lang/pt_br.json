@@ -2837,5 +2837,22 @@
   "block.industrialelectrodynamics.resistor_ceramic_large_section": "Resistor de potência cerâmico (seção)",
   "block.industrialelectrodynamics.resistor_industrial_large_section": "Resistor de potência industrial (seção)",
   "block.industrialelectrodynamics.resistor_braking_large_section": "Resistor de frenagem dinâmica (seção)",
-  "block.industrialelectrodynamics.resistor_bank_module_large_section": "Banco de carga resistiva industrial (seção)"
+  "block.industrialelectrodynamics.resistor_bank_module_large_section": "Banco de carga resistiva industrial (seção)",
+  "key.ied.settings": "Configurações do IED",
+  "key.ied.guide": "Abrir guia do equipamento",
+  "ied.settings.title": "IED — Preferências do cliente",
+  "ied.settings.language_value": "Idioma: %s",
+  "ied.settings.language.minecraft": "Seguir o Minecraft",
+  "ied.settings.language.pt_br": "Português (Brasil)",
+  "ied.settings.language.en_us": "English (US)",
+  "ied.settings.education_value": "Detalhe das descrições: %s",
+  "ied.settings.education.basic": "Básico",
+  "ied.settings.education.full": "Educacional",
+  "ied.settings.education.advanced": "Engenharia",
+  "ied.settings.defaults": "Restaurar padrões",
+  "ied.settings.apply": "Aplicar",
+  "ied.settings.cancel": "Cancelar",
+  "ied.settings.client_only": "Apenas cliente · Física do servidor intacta",
+  "ied.settings.save_error": "Não foi possível salvar as preferências",
+  "ied.settings.guide_hint": "%s: guia completo do equipamento"
 }

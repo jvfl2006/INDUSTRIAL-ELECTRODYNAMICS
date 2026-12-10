@@ -22,3 +22,13 @@ Baseline: 281 descriptions, ten creative sections. Actual registry and generated
 
 ## Build 154
 363 catalog IDs mapped: 353 equipment entries (including shared variants) and ten books. 77 non-grid instructional groups; each item has a distinct summary and applicable purpose, installation, configuration, physics and caution guide. 55 previously missing section names translated from their actual Portuguese masters. Coverage script checks every item and localized guide. Still pending: other equipment UI translation and actual rendering, additional class-specific model/protection integration and final validation.
+
+## Build 155 candidate
+| Requirement | Status | Evidence |
+|---|---|---|
+| Large section cache failure | IMPLEMENTED | dynamicShape on section registry, unchanged layout shapes; graphical smoke rerun required |
+| Client preferences | IMPLEMENTED | IedClientSettings and IedSettingsScreen; persistence/locale graphical tests pending |
+| Full equipment guide access | IMPLEMENTED | EquipmentGuideScreen with pagination and specifications; actual client acceptance pending |
+| Full eight-category settings, server/world authority | PENDING | Not implemented by the client preferences candidate |
+| Complete independent localization | PENDING | Resource overlay candidate, legacy literal text, UI refresh and all presentation paths require audit |
+| Separate operation explanation | PENDING | Existing authored five guide fields plus summary retained; distinct operation field not yet authored |

@@ -27,6 +27,7 @@ public final class ItemCatalogTooltips {
         if(!id.getNamespace().equals(IndustrialElectrodynamics.MOD_ID))return;
         var name=id.getPath();var section=CreativeCatalog.section(name);if(section==null)return;
         var lines=event.getToolTip();if(lines.isEmpty())return;
+        IedClientSettings.noteGuide(name);
         if(!stack.hasCustomHoverName())lines.set(0,lines.get(0).copy().withStyle(s->s.withColor(section.color)));
         var info=new java.util.ArrayList<Component>();
         info.add(Component.translatable("itemGroup."+IndustrialElectrodynamics.MOD_ID+"."+section.id).withStyle(s->s.withColor(section.color)));
@@ -35,13 +36,15 @@ public final class ItemCatalogTooltips {
         if(cls!=null)info.add(Component.translatable("ied.education.class",cls.label).withStyle(s->s.withColor(cls.color)));
         else if(name.contains("battery")||name.contains("charger")||name.contains("source")||name.startsWith("generator_ac_pickup")||name.contains("supervisor"))
             info.add(Component.translatable("ied.education.variable").withStyle(ChatFormatting.GRAY));
-        if(Screen.hasShiftDown()&&!Screen.hasControlDown())info.add(Component.translatable("ied.education.what").withStyle(ChatFormatting.GOLD));
+        boolean advanced=Screen.hasShiftDown()&&Screen.hasControlDown()||!Screen.hasShiftDown()&&IedClientSettings.education()==IedClientSettings.Education.ADVANCED;
+        boolean detailed=!advanced&&(Screen.hasShiftDown()||IedClientSettings.education()==IedClientSettings.Education.FULL);
+        if(detailed)info.add(Component.translatable("ied.education.what").withStyle(ChatFormatting.GOLD));
         wrapped(info,Component.translatable(KEY+name+".description"),ChatFormatting.GRAY);
-        if(Screen.hasShiftDown()&&Screen.hasControlDown()){
+        if(advanced){
             info.add(Component.translatable("ied.education.specifications").withStyle(ChatFormatting.GOLD));
             specifications(name,info);
             info.add(Component.translatable(KEY+"game").withStyle(ChatFormatting.DARK_GRAY));
-        }else if(Screen.hasShiftDown()){
+        }else if(detailed){
             String guide=EducationGuide.key(name);
             int maxLines=Math.max(6,(net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight()-55)/10);
             if(guide!=null)for(String field:EducationGuide.FIELDS){
@@ -54,6 +57,7 @@ public final class ItemCatalogTooltips {
             wrapped(info,Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+section.id)),ChatFormatting.YELLOW);
             info.add(Component.translatable("ied.education.control").withStyle(ChatFormatting.DARK_GRAY));
         }else info.add(Component.translatable(KEY+"hold").withStyle(ChatFormatting.DARK_GRAY));
+        if(EducationGuide.key(name)!=null)info.add(Component.translatable("ied.settings.guide_hint",IedClientSettings.GUIDE.getTranslatedKeyMessage()).withStyle(ChatFormatting.YELLOW));
         lines.addAll(1,info);
     }
     private static void wrapped(List<Component> out,Component content,ChatFormatting color){
@@ -67,7 +71,7 @@ public final class ItemCatalogTooltips {
         if(line.length()>0)out.add(Component.literal(line.toString()).withStyle(color));
     }
     private static String n(double value){
-        String code=net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
+        String code=IedClientSettings.localeCode();
         var format=NumberFormat.getNumberInstance(code.equals("pt_br")?Locale.forLanguageTag("pt-BR"):Locale.US);
         format.setMaximumFractionDigits(6);return format.format(value);
     }

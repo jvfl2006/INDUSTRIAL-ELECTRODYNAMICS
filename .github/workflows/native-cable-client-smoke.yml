@@ -92,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           free -h
-          JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx1200m' timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > cable-server.log 2>&1 &
+          JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > cable-server.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 240); do

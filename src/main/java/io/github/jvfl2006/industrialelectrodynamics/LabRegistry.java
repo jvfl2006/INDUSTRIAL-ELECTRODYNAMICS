@@ -100,7 +100,7 @@ public final class LabRegistry {
             if(!profile.legacy())GRID_ITEMS.put(profile.id,ITEMS.register(profile.id,()->IedCableItemFactories.industrial(new Item.Properties(),profile)));
     }
     static final java.util.Map<LargeEquipmentLayout,RegistryObject<IedLargeEquipmentSection>> LARGE_SECTIONS=new java.util.EnumMap<>(LargeEquipmentLayout.class);
-    static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->IedLargeEquipmentSection.createRegistered(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable(),k)));}
+    static {for(var k:LargeEquipmentLayout.values())if(k.cells()>1)LARGE_SECTIONS.put(k,BLOCKS.register(k.id+"_large_section",()->IedLargeEquipmentSection.createRegistered(BlockBehaviour.Properties.of().strength(4).noOcclusion().noLootTable().dynamicShape(),k)));}
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> GRID_ENTITY=ENTITIES.register("grid_device",
       ()->BlockEntityType.Builder.of(GridViewFactory::entity,GRID.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<IedDeviceBlock> LINKED_PRIMARY=BLOCKS.register("linked_primary_coil",()->WindingViewFactory.coil(BlockBehaviour.Properties.of().strength(3).noOcclusion(),false));

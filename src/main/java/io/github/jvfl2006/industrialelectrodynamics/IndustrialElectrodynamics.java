@@ -13,6 +13,7 @@ public final class IndustrialElectrodynamics {
     private static final Logger LOGGER = LogUtils.getLogger();
     public IndustrialElectrodynamics() {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> IedClientSettings::register);
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
