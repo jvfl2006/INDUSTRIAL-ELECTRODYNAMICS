@@ -13,15 +13,17 @@ enum SupervisorAssemblyClass {
             primaryGroups+secondaryGroups>=groups&&packs>=this.packs&&
             (this!=EXPERIMENTAL||primaryGroups>=2&&secondaryGroups>=2);
     }
-    // Virtual game balance reuses the mod's existing equipment envelopes.
-    // Not engineering ratings and not a physical dielectric calculation.
+    // Explicit virtual winding differential PEAK limits for gameplay.
+    // Independent of connector/line RMS ratings; do not multiply by sqrt(2).
+    // These are not physical dielectric withstand or continuous operating ratings.
     double gameInsulationPeak(){
         return switch(this){
-            case STANDARD -> GridKind.IED_TERMINAL.voltage;
-            case INDUSTRIAL -> GridKind.BUSHING_145.voltage;
-            case HEAVY_INDUSTRIAL -> GridKind.BUSHING_EHV.voltage;
-            case MONUMENTAL,EXPERIMENTAL -> GridKind.DISCONNECT_UHV.voltage;
-        }*Math.sqrt(2);
+            case STANDARD -> 150_000;
+            case INDUSTRIAL -> 1_500_000;
+            case HEAVY_INDUSTRIAL -> 5_000_000;
+            case MONUMENTAL -> 15_000_000;
+            case EXPERIMENTAL -> 30_000_000;
+        };
     }
     static SupervisorAssemblyClass saved(net.minecraft.nbt.CompoundTag root,net.minecraft.nbt.CompoundTag settings){
         if(settings.contains("assemblyClass",8))return valueOf(settings.getString("assemblyClass"));

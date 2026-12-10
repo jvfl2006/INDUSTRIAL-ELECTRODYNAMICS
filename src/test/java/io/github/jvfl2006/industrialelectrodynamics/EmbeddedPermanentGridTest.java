@@ -1330,6 +1330,7 @@ class EmbeddedPermanentGridTest {
     }
     @Test void gameWindingClassLimitsDifferentiateTheHighRangeFixtureAndLatchAcrossSave(){
         // Synthetic game circuit, not a real transformer design or insulation rating.
+        for(double inputRms:new double[]{46_000,150_000})
         for(var family:List.of(SupervisorAssemblyClass.STANDARD,SupervisorAssemblyClass.INDUSTRIAL)){
             var n=new CompoundTag();n.putString("assemblyClass",family.name());n.putBoolean("formed",true);
             n.putInt("p",40000);n.putInt("s",40000);n.putInt("segments",240);
@@ -1341,7 +1342,7 @@ class EmbeddedPermanentGridTest {
             n.put("coils",coils);
             var src=source(1,0);var cfg=src.state();
             var sourceSettings=cfg.getCompound("IEDSource");
-            sourceSettings.putDouble("DC",0);sourceSettings.putDouble("RMS",46_000);sourceSettings.putDouble("Hz",60);
+            sourceSettings.putDouble("DC",0);sourceSettings.putDouble("RMS",inputRms);sourceSettings.putDouble("Hz",60);
             var meter=new EmbeddedPermanentGrid.Device(id(3),new BlockPos(0,64,8).asLong(),"EXPERIMENTAL_RECORDER",new CompoundTag());
             try(var grid=new EmbeddedPermanentGrid()){
                 grid.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),cfg),
@@ -1351,7 +1352,9 @@ class EmbeddedPermanentGridTest {
                         cable(13,2,2,3,0,.01),cable(14,2,3,3,1,.01),
                         cable(15,4,0,5,0,.25),cable(16,4,1,5,1,.25)));
                 for(int tick=0;tick<30;tick++){grid.tick(tick,128);assertFalse(grid.suspended(id(2)),"game fixture suspended: "+family+" tick "+tick);}
-                var panel=grid.livePanel(id(2));boolean expectTrip=family==SupervisorAssemblyClass.STANDARD;
+                var panel=grid.livePanel(id(2));boolean expectTrip=family==SupervisorAssemblyClass.STANDARD&&inputRms==150_000;
+                assertEquals(family.gameInsulationPeak(),panel.getDouble("insulationLimit"),0);
+                if(expectTrip)assertTrue(panel.getDouble("insulationPeak")>family.gameInsulationPeak(),panel.toString());
                 assertEquals(expectTrip,panel.getBoolean("insulationTripped"),family+" "+panel);
                 assertTrue(panel.getDouble("insulationPeak")>0);
                 if(expectTrip){
