@@ -1179,13 +1179,33 @@ class EmbeddedPermanentGridTest {
             assertTrue(sourceEnergy>0);
             assertEquals(sourceEnergy,panel.getDouble("loss"),sourceEnergy*.005);
             grid.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,2_000_000,0,0,0,.25,100));
-            grid.tick(25,128);
-            assertTrue(grid.livePanel(id(2)).getBoolean("failed"));
+            // 2 MV is above nominal but below the 5 MV absolute withstand.
+            // A brief exposure must survive; save/reload must preserve the partial window.
+            for(int tick=25;tick<30;tick++){
+                grid.tick(tick,128);
+                assertFalse(grid.livePanel(id(2)).getBoolean("failed"),"premature transient failure");
+                assertFalse(grid.suspended(id(2)));
+            }
+            var exposure=grid.deviceState(id(2)).getCompound("IEDGrid").getCompound("dividerExposure");
+            assertTrue(exposure.getDouble("elapsed")>0);
+            assertTrue(exposure.getDouble("squareSeconds")>0);
             try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
-                restored.tick(26,128);
-                assertTrue(restored.livePanel(id(2)).getBoolean("failed"));
-                assertFalse(restored.suspended(id(2)));
+                assertEquals(exposure,restored.deviceState(id(2)).getCompound("IEDGrid").getCompound("dividerExposure"));
+                int tick=30;
+                while(tick<95&&!restored.livePanel(id(2)).getBoolean("failed")){
+                    restored.tick(tick++,128);
+                    assertFalse(restored.suspended(id(2)));
+                }
+                assertTrue(restored.livePanel(id(2)).getBoolean("failed"),"sustained overload must fail");
+                assertEquals(1,restored.livePanel(id(2)).getDouble("insulationStress"),1e-9);
+                restored.tick(tick,128);
                 assertEquals(0,restored.voltage(term(2,2),term(2,1)).orElseThrow(),.01);
+                try(var failedReload=EmbeddedPermanentGrid.restore(restored.save())){
+                    failedReload.tick(tick+1,128);
+                    assertTrue(failedReload.livePanel(id(2)).getBoolean("failed"));
+                    assertFalse(failedReload.suspended(id(2)));
+                    assertEquals(0,failedReload.voltage(term(2,2),term(2,1)).orElseThrow(),.01);
+                }
             }
         }
     }

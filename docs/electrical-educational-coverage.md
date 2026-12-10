@@ -41,3 +41,6 @@ Handbook index/navigation and client-only graphics/audio settings implemented. R
 
 ## Build 158 candidate
 UHV divider uses shared class nominal and peak properties with separate persistent duration-dependent overload state, bilingual diagnostics and targeted regressions. Other equipment coordination remains pending. Actual integration and visual validation not yet confirmed.
+
+## Build 159 candidate
+Updated divider integration test to exercise transient survival, persisted partial exposure, sustained failure and persistent isolation; added all-class recovery and cumulative exposure regression. CI pending. Historical entries above remain historical; current full family/GUI/settings/education acceptance remains outstanding.

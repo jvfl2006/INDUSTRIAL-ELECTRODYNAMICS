@@ -25,6 +25,18 @@ class VoltageExposureTest {
      var y=new VoltageExposure(c);assertTrue(y.sample(-c.withstandPeak*1.001,.0001));
    }
  }
+ @Test void subcriticalOverloadRecoversAndRepeatedExposureAccumulates(){
+   for(var c:ElectricalClass.values()){
+     var x=new VoltageExposure(c);
+     assertFalse(x.sample(Math.sqrt(1.5)*c.nominalRms,1));
+     assertEquals(.5,x.state().stress(),1e-12);
+     assertFalse(x.sample(.5*c.nominalRms,1));
+     assertEquals(0,x.state().stress(),1e-12);
+     assertFalse(x.sample(Math.sqrt(1.6)*c.nominalRms,1));
+     assertTrue(x.sample(Math.sqrt(1.6)*c.nominalRms,1));
+     assertTrue(x.sample(0,1),"failure remains latched");
+   }
+ }
  @Test void savedPartialWindowContinuesExactlyAndInvalidSampleDoesNotMutate(){
    var a=new VoltageExposure(ElectricalClass.UHV);var b=new VoltageExposure(ElectricalClass.UHV);
    for(int i=0;i<37;i++)a.sample(2e6,.01);
