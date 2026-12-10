@@ -2963,5 +2963,14 @@
   "ied.education.guide.tx_bushing.operation": "The part provides the recognized terminal-access geometry of the modular assembly; winding configuration still determines the modeled electrical transformation.",
   "ied.education.guide.voltage_relay.operation": "The relay compares its measured voltage with the configured permitted range and opens the supported path when the trip condition persists.",
   "ied.education.guide.voltmeter.operation": "Connecting across two circuit points lets the meter observe their potential difference while its high input resistance limits loading.",
-  "ied.education.guide.winding.operation": "The winding group participates in the common magnetic coupling; its turn count and polarity affect induced voltage and the reflected load."
+  "ied.education.guide.winding.operation": "The winding group participates in the common magnetic coupling; its turn count and polarity affect induced voltage and the reflected load.",
+  "ied.settings.effects": "Graphics and audio",
+  "ied.settings.arcs": "Arc rendering: %s",
+  "ied.settings.sparks": "Generator particles: %s",
+  "ied.settings.volume": "IED loop audio: %s%%",
+  "ied.settings.on": "On",
+  "ied.settings.off": "Off",
+  "ied.settings.back": "Back",
+  "ied.handbook.index": "Index",
+  "ied.handbook.resume": "Resume"
 }

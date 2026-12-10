@@ -29,7 +29,7 @@ public final class GeneratorClientAudio {
                 rotor.forEachSegment(segment->{if(segment.getPos().getCenter().distanceToSqr(pos)<nearest[0].getCenter().distanceToSqr(pos))nearest[0]=segment.getPos();});
                 var center=nearest[0].getCenter();x=center.x;y=center.y;z=center.z;
             }
-            volume=Mth.clamp(rpm/128f*.6f,0,1);pitch=Mth.clamp(rpm/136f,.5f,2f);
+            volume=Mth.clamp(rpm/128f*.6f,0,1)*IedClientSettings.audioGain();pitch=Mth.clamp(rpm/136f,.5f,2f);
         }
     }
 }

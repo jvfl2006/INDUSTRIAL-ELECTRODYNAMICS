@@ -60,14 +60,14 @@ public final class ClientArcRenderer{
    for(var it=VOICES.entrySet().iterator();it.hasNext();){var e=it.next();if(!desired.contains(e.getKey())){e.getValue().finish();it.remove();}}
  }
  private static void voice(long key,boolean hum,Vec3 pos,float volume,float pitch,Set<Long> wanted){
-   wanted.add(key);var mc=Minecraft.getInstance();var v=VOICES.get(key);
+   volume*=IedClientSettings.audioGain();if(volume<=0)return;wanted.add(key);var mc=Minecraft.getInstance();var v=VOICES.get(key);
    if(v==null||v.isStopped()){v=new Voice(hum,pos);VOICES.put(key,v);v.update(pos,volume,pitch);mc.getSoundManager().play(v);}else v.update(pos,volume,pitch);
  }
  @SubscribeEvent public static void render(RenderLevelStageEvent event){
    // Forge 1.20.1 passes the projection PoseStack at AFTER_LEVEL, not the
    // view PoseStack passed to LevelRenderer. Render in the actual world pass.
    if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
-   var mc=Minecraft.getInstance();reset(mc.level);if(world==null||ACTIVE.isEmpty())return;
+   var mc=Minecraft.getInstance();reset(mc.level);if(world==null||ACTIVE.isEmpty()||!IedClientSettings.arcs())return;
    long tick=world.getGameTime();double partial=event.getPartialTick();Vec3 cam=event.getCamera().getPosition();
    var pose=event.getPoseStack().last();var buf=ARC_BUFFER;int count=0;
    var volumes=new ArrayList<Draw>();

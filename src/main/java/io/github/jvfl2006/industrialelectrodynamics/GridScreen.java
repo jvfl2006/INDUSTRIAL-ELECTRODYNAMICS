@@ -37,7 +37,7 @@ public final class GridScreen extends Screen {
  private void command(boolean state,boolean reset){try{double v=Double.parseDouble(setting.getValue().replace(',','.'));if(!Double.isFinite(v))return;var t=new CompoundTag();t.putDouble("limit",v);t.putBoolean("closed",state);t.putBoolean("reset",reset);LabNetwork.request(pos,true,t);}catch(NumberFormatException ignored){}}
  private void text(GuiGraphics g,String t,int a,int b,int c){
    String key="ied.education.grid_ui."+t.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","_");
-   if(net.minecraft.client.resources.language.I18n.exists(key))t=Component.translatable(key).getString();
+   if(net.minecraft.locale.Language.getInstance().has(key))t=Component.translatable(key).getString();
    g.drawString(font,t,x+a,y+b,c,false);
  }
  private String n(String k,String unit){return data.getBoolean("measured")?String.format(Locale.ROOT,"%.3f %s",data.getDouble(k),unit):"--";}

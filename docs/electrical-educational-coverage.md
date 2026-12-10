@@ -35,3 +35,6 @@ Baseline: 281 descriptions, ten creative sections. Actual registry and generated
 
 ## Build 156 candidate
 Separate operation section authored for 100 guide groups (all 353 mapped equipment IDs); equal locale-key sets and duplicate detection added to static preflight. Actual-client settings/guide fixture and screenshots added, not yet validated. Content accuracy and all legacy UI strings still require audit.
+
+## Build 157 candidate
+Handbook index/navigation and client-only graphics/audio settings implemented. Runtime presentation and full graphical acceptance remain pending. Grid screen translation existence check now uses the active language overlay. This is not a full settings or localization signoff.

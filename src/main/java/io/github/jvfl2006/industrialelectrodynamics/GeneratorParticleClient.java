@@ -15,7 +15,7 @@ public final class GeneratorParticleClient {
     }
     private record Provider(SpriteSet sprites,boolean magnetic) implements ParticleProvider<SimpleParticleType>{
         public Particle createParticle(SimpleParticleType type,ClientLevel world,double x,double y,double z,double vx,double vy,double vz){
-            return new Effect(world,x,y,z,vx,vy,vz,sprites,magnetic);
+            return IedClientSettings.sparks()?new Effect(world,x,y,z,vx,vy,vz,sprites,magnetic):null;
         }
     }
     private static final class Effect extends TextureSheetParticle {

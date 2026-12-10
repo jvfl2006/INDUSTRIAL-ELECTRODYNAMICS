@@ -2963,5 +2963,14 @@
   "block.industrialelectrodynamics.thermal_overload_relay_industrial_section": "Relé térmico de sobrecarga (160 A)",
   "block.industrialelectrodynamics.phase_monitor_relay_industrial_section": "Relé de monitoramento de fases (160 A)",
   "block.industrialelectrodynamics.rectifier_three_phase_industrial_section": "Retificador trifásico (160 A)",
-  "block.industrialelectrodynamics.inverter_three_phase_industrial_section": "Inversor trifásico (160 A)"
+  "block.industrialelectrodynamics.inverter_three_phase_industrial_section": "Inversor trifásico (160 A)",
+  "ied.settings.effects": "Gráficos e áudio",
+  "ied.settings.arcs": "Renderização de arcos: %s",
+  "ied.settings.sparks": "Partículas do gerador: %s",
+  "ied.settings.volume": "Áudio contínuo do IED: %s%%",
+  "ied.settings.on": "Ligado",
+  "ied.settings.off": "Desligado",
+  "ied.settings.back": "Voltar",
+  "ied.handbook.index": "Índice",
+  "ied.handbook.resume": "Retomar"
 }
