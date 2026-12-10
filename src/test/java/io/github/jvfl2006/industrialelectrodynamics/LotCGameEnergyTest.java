@@ -164,10 +164,43 @@ class LotCGameEnergyTest {
             failed.tick(0,128);expected.tick(0,256);
             assertFalse(failed.suspended(id(1)));assertFalse(expected.suspended(id(1)));
             assertTrue(failed.lastWorkload().attemptedSubsteps()>256);
-            assertEquals(expected.deviceState(id(1)),failed.deviceState(id(1)));
-            assertEquals(expected.deviceState(id(2)),failed.deviceState(id(2)));
-            assertEquals(expected.deviceState(id(3)),failed.deviceState(id(3)));
+            for(int device=1;device<=3;device++)
+                assertEquivalentCheckpoint(expected.deviceState(id(device)),failed.deviceState(id(device)),"device "+device);
+            var armature=failed.livePanel(id(1));
+            double shaft=armature.getDouble("mechanicalJ"),output=armature.getDouble("electricalJ");
+            assertTrue(shaft>0&&output>0);
+            assertEquals(shaft,output+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ"),
+                1e-10*Math.max(1,Math.abs(shaft)),"accepted shaft energy balance");
         }
+    }
+
+    /** Reconstruction can change floating-point operation order. Require exact
+     * structure, types and discrete state, and compare only finite doubles with
+     * a roundoff-scale bound. This is not the solver convergence tolerance. */
+    private static void assertEquivalentCheckpoint(Tag expected,Tag actual,String path){
+        assertNotNull(actual,path);
+        assertEquals(expected.getId(),actual.getId(),path+" type");
+        if(expected instanceof CompoundTag a && actual instanceof CompoundTag b){
+            assertEquals(a.getAllKeys(),b.getAllKeys(),path+" keys");
+            for(String key:a.getAllKeys())assertEquivalentCheckpoint(a.get(key),b.get(key),path+"."+key);
+        }else if(expected instanceof ListTag a && actual instanceof ListTag b){
+            assertEquals(a.size(),b.size(),path+" size");
+            for(int j=0;j<a.size();j++)assertEquivalentCheckpoint(a.get(j),b.get(j),path+"["+j+"]");
+        }else if(expected instanceof DoubleTag a && actual instanceof DoubleTag b){
+            double x=a.getAsDouble(),y=b.getAsDouble();
+            assertTrue(Double.isFinite(x)&&Double.isFinite(y),path+" nonfinite");
+            assertEquals(x,y,1e-12*Math.max(1,Math.max(Math.abs(x),Math.abs(y))),path);
+        }else assertEquals(expected,actual,path);
+    }
+
+    @Test void checkpointComparisonRejectsEnergyAndDiscreteStateDifferences(){
+        var a=new CompoundTag();a.putDouble("energy",2);a.putBoolean("tripped",false);
+        var b=a.copy();b.putDouble("energy",2+5e-14);
+        assertEquivalentCheckpoint(a,b,"roundoff");
+        b.putDouble("energy",2.001);
+        assertThrows(AssertionError.class,()->assertEquivalentCheckpoint(a,b,"energy"));
+        b.putDouble("energy",2);b.putBoolean("tripped",true);
+        assertThrows(AssertionError.class,()->assertEquivalentCheckpoint(a,b,"protection"));
     }
 
     private static CompoundTag station(HvdcRating rating){
