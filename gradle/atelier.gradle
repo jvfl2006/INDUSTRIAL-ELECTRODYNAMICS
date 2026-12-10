@@ -191,8 +191,9 @@ tasks.register('generateAtelier') {
         def newBlocks=['transformer_compact','transformer_controller','module_core_straight','module_winding','module_secondary_winding','module_tank_panel','module_radiator','module_base','module_stator','module_rotor','module_bearing','module_frame']
         def arms=[north:[[4,4,0],[12,12,4]],south:[[4,4,12],[12,12,16]],west:[[0,4,4],[4,12,12]],east:[[12,4,4],[16,12,12]],up:[[4,12,4],[12,16,12]],down:[[4,0,4],[12,4,12]]]
         exportModel('core_center',[[[4,4,4],[12,12,12],'laminated']])
-        def multipart=[[apply:[model:ns+':block/core_center']]]
-        arms.each{side,ab->exportModel('core_'+side,[[ab[0],ab[1],'laminated']]);multipart.add([when:[(side):'true'],apply:[model:ns+':block/core_'+side]])}
+        exportModel('core_solid',[[[0,0,0],[16,16,16],'laminated']])
+        def multipart=[[when:[solid:'false'],apply:[model:ns+':block/core_center']],[when:[solid:'true'],apply:[model:ns+':block/core_solid']]]
+        arms.each{side,ab->exportModel('core_'+side,[[ab[0],ab[1],'laminated']]);multipart.add([when:[solid:'false',(side):'true'],apply:[model:ns+':block/core_'+side]])}
         newBlocks.each{id->
             if(id=='module_core_straight')saveJson("assets/${ns}/blockstates/${id}.json",[multipart:multipart])
             else {
