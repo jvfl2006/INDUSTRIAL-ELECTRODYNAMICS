@@ -53,6 +53,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
+    private record DriveSample(double rpm,double inertia,double field,double resistance){}
+    private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
     private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
@@ -576,11 +578,58 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         cableIdsByDevice=Map.copyOf(adjacency);
         effectMonitors.removeIf(t->!devices.containsKey(t.device()));
         if(!worldOnly)for(var island:islands){island.voltageSweep.clear();for(var model:island.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.cancelRF();}
-        suspendedDevices.retainAll(devices.keySet());numericalDiagnostics.keySet().retainAll(suspendedDevices);
+        suspendedDevices.retainAll(devices.keySet());numericalDiagnostics.keySet().retainAll(suspendedDevices);driveSamples.keySet().retainAll(devices.keySet());
         resident.retainAll(devices.keySet());thermal.keySet().retainAll(cables.keySet());geometry.keySet().retainAll(cables.keySet());
         installations.keySet().retainAll(cables.keySet());cableLifetimes.keySet().retainAll(cables.keySet());
         for(var id:cables.keySet())cableLifetimes.computeIfAbsent(id,k->new Object());
         if(!worldOnly||rebuilt){lastCableSamples.clear();meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();}
+    }
+    /** Reconstruct a private candidate from the pre-tick checkpoint. No physical
+     * effects, meter samples or shaft reaction escape a rejected candidate.
+     * Scope deliberately limited to the transformer/AC-armature chain until
+     * other controllers support complete transient checkpoint contracts. */
+    private boolean canRetry(Island i){
+        if(!i.lightning.isEmpty()||!i.effects.empty()||!i.instruments.isEmpty())return false;
+        boolean generator=false,supervisor=false;
+        for(var d:i.specs.values()){
+            String k=d.type();
+            if(EmbeddedGeneratorDevices.AC_SINGLE.equals(k)||EmbeddedGeneratorDevices.AC_DELTA.equals(k)||EmbeddedGeneratorDevices.AC_STAR.equals(k)){
+                generator=true;if(!driveSamples.containsKey(d.id()))return false;
+            }else if(k.equals("supervisor"))supervisor=true;
+            else if(!k.startsWith("coil:")&&!k.startsWith("RESISTOR_")&&!k.equals("source")&&!k.equals("grid:IED_TERMINAL"))return false;
+        }
+        return generator&&supervisor;
+    }
+    private Island retryCandidate(Island original,Map<UUID,Device> checkpoint){
+        var next=new Island();
+        try{
+            next.specs.putAll(original.specs);next.cables.putAll(original.cables);
+            next.meshContacts=original.meshContacts;next.metalContacts=original.metalContacts;
+            for(var d:next.specs.values())for(int n=0;n<EmbeddedPersistentGridDevice.terminals(d.type());n++){
+                var node=new FloatingNode();next.network.addNode(node);next.nodes.put(new Terminal(d.id(),n),node);
+            }
+            for(var d:checkpoint.values()){
+                var model=EmbeddedPersistentGridDevice.create(d.type(),d.state());
+                var terminals=new IElectricNode[EmbeddedPersistentGridDevice.terminals(d.type())];
+                for(int n=0;n<terminals.length;n++)terminals[n]=next.nodes.get(new Terminal(d.id(),n));
+                model.bind(next.network,terminals);next.models.put(d.id(),model);
+                if(model instanceof EmbeddedAcGenerator ac){
+                    var drive=driveSamples.get(d.id());ac.mechanicalSample(drive.rpm(),drive.inertia(),drive.field(),drive.resistance());
+                }
+            }
+            for(var c:next.cables.values()){
+                var w=new ElectricWire(c.resistance(),next.nodes.get(c.a()),next.nodes.get(c.b()));next.network.addWire(w);next.branches.put(c.id(),w);
+            }
+            for(var link:next.meshContacts)next.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,next.nodes.get(link.a()),next.nodes.get(link.b())));
+            for(var link:next.metalContacts)next.network.addWire(new ElectricWire(.02f,next.nodes.get(link.a()),next.nodes.get(link.b())));
+            next.network.setDirty();return next;
+        }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
+    }
+    private void publishRetry(Island old,Island next){
+        var list=new ArrayList<>(islands);int index=list.indexOf(old);
+        if(index<0)throw new IllegalStateException("retry island not found");
+        list.set(index,next);var owners=new HashMap<>(byDevice);for(var id:next.specs.keySet())owners.put(id,next);
+        islands=List.copyOf(list);byDevice=Map.copyOf(owners);old.close();
     }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
@@ -655,6 +704,33 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     // transactional semantics as an invalid residual. Structural,
                     // ownership and linkage exceptions still fail the authority.
                     numericalFailure=ex;
+                }
+                // Retry the complete 50 ms interval at double resolution, only
+                // for reproducible checkpoint-only islands. Keep the original
+                // diagnostic on a rejected retry and never relax the residual.
+                if(numericalFailure==null&&!i.network.lastSolveValid()&&steps<512&&meterBindings.isEmpty()&&canRetry(i)){
+                    int finer=Math.min(512,steps*2);
+                    Island candidate=null;boolean accepted=false;
+                    try{
+                        candidate=retryCandidate(i,before);
+                        candidate.voltageSweep.begin(watched,finer);
+                        var trialBranches=heatEnabled?candidate.branches.entrySet().stream().filter(x->thermal.containsKey(x.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
+                        var trialI2t=new double[trialBranches.size()];
+                        candidate.network.prepare(finer);
+                        for(int sub=0;sub<finer;sub++){
+                            attemptedSubsteps++;islandAttempts++;candidate.network.singleTick();
+                            if(!candidate.network.lastSolveValid())break;
+                            if(candidate.network.isConverged())for(int k=0;k<trialBranches.size();k++){
+                                double amps=trialBranches.get(k).getValue().current();trialI2t[k]+=amps*amps*candidate.network.getDeltaTime();
+                                if(!Double.isFinite(trialI2t[k]))throw new ArithmeticException("retry cable I2t");
+                            }
+                            if(!watched.isEmpty())candidate.voltageSweep.sample(candidate.nodes,candidate.network.isConverged());
+                        }
+                        if(candidate.network.lastSolveValid()){
+                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;accepted=true;
+                        }
+                    }catch(ArithmeticException ex){/* failed speculative evaluation; original diagnostic remains */}
+                    finally{if(candidate!=null&&!accepted)candidate.close();}
                 }
                 if(numericalFailure!=null||!i.network.lastSolveValid()){
                     var representative=i.specs.keySet().iterator().next();
@@ -816,8 +892,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
     int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
-    void clearGeneratorSamples(){editable();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
-    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);}
+    void clearGeneratorSamples(){editable();driveSamples.clear();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);driveSamples.put(id,new DriveSample(rpm,inertia,field,r));}
     double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
     double generatorField(UUID id){return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
