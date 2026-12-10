@@ -33,7 +33,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         }
     }
     private static double read(CompoundTag n,String k,double fallback){if(!n.contains(k,99))return fallback;return number(n,k);}
-    void clearMechanicalSample(){active=false;rpm=field=inertia=reaction=0;}
+    void clearMechanicalSample(){active=false;rpm=field=inertia=reaction=virtualOmega=startOmega=0;}
     void mechanicalSample(double rpm,double inertia,double field,double resistance){
         if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<=0)throw new IllegalArgumentException("Invalid shaft sample");
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;virtualOmega=startOmega=AlternatorPhysics.omega(rpm);
@@ -100,6 +100,12 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         }
         @Override public void postUpperSolve(){
             if(!on||!isConverged()){
+                if(!on&&isConverged()){
+                    double leakageJ=0;
+                    for(var wire:wires){double v=wire.potentialDifference();double i=wire.current();leakageJ+=v*i*dt;}
+                    if(!Double.isFinite(leakageJ)||leakageJ<0||!Double.isFinite(lossJ+leakageJ)||!Double.isFinite(outputJ-leakageJ))throw new ArithmeticException("Invalid idle armature leakage");
+                    outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/12000;
+                }
                 if(on&&active){double energy=.5*inertia*virtualOmega*virtualOmega,next=Math.max(0,energy-reserved);unresolvedJ+=energy-next;shaftJ+=energy-next;virtualOmega=Math.copySign(Math.sqrt(2*next/inertia),virtualOmega);reaction=inertia*(virtualOmega-startOmega)/.05;}
                 for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}return;
             }
@@ -107,7 +113,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             for(int j=0;j<phases;j++){
                 var wire=wires[j];double v=wire.getNode1()==wire.referencePositive?wire.potentialDifference():-wire.potentialDifference();
                 double i=wire.orientedCurrent(),shaft=-wire.target()*(i-AveragedInverterPort.LEAK*v)*dt,export=-v*i*dt;
-                if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(shaft)||!Double.isFinite(export)||!Double.isFinite(shaft-export)){trip("INVALID SOLVER SAMPLE");return;}
+                if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(shaft)||!Double.isFinite(export)||!Double.isFinite(shaft-export))throw new ArithmeticException("Invalid armature solver sample");
                 work+=shaft;output+=export;heat+=Math.max(0,shaft-export);
                 var next=meters[j].add(v,-i,dt);if(next!=null)readings[j]=next;
                 if(Math.abs(v)>voltageLimit*Math.sqrt(2)){recordElectricalTrip("OVERVOLTAGE",j,v,i,wire.target());trip("OVERVOLTAGE");}
@@ -121,7 +127,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                 !Double.isFinite(shaftJ+work)||!Double.isFinite(outputJ+output)||
                 !Double.isFinite(lossJ+heat)||!Double.isFinite(nextTemperature))
                 throw new ArithmeticException("Nonfinite virtual armature ledger");
-            if(next< -1e-5){unresolvedJ=nextUnresolved;trip("SHAFT ENERGY DEFICIT");}
+            if(next< -1e-5)throw new ArithmeticException("Armature shaft energy deficit");
             virtualOmega=Math.copySign(Math.sqrt(2*Math.max(0,next)/inertia),virtualOmega);
             reaction=inertia*(virtualOmega-startOmega)/.05;
             shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;

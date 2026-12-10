@@ -58,7 +58,14 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         if(network!=null)network.warmUp(1);
     }
     public final void configureBranch(double nextValue,double nextResistance) {
-        if(value==nextValue&&resistance==nextResistance)return;
+        if(value==nextValue){
+            if(resistance!=nextResistance){
+                if(!Double.isFinite(nextResistance)||nextResistance<0)throw new ArithmeticException("invalid series resistance");
+                double old=conductance();resistance=nextResistance;
+                if(network!=null)network.updateConductanceExactly(this,conductance()-old);
+            }
+            return;
+        }
         double old=conductance();
         value=nextValue; resistance=nextResistance;
         // Configuration is a lab operation, not a physical time-varying L or C.

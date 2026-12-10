@@ -456,7 +456,9 @@ public class JavaMNA implements IMNA {
                     alpha += deltaAlpha;
                     CommonOps_DDRM.add(StateVector, -deltaAlpha, StateDelta, StateVector);
                 }
-                if(nativePrecision&&!accepted){
+                // Legacy and non-opt-in hooks may require nonmonotone exploratory iterates.
+                // They are never a committed substep: verifyConvergence still checks the full residual.
+                if(nativePrecision&&safeguarded&&!accepted){
                     StateVector.setTo(baseTrial);
                     iterHooks(i,maxIterations);computeResidual();evaluateResidual();
                 }
