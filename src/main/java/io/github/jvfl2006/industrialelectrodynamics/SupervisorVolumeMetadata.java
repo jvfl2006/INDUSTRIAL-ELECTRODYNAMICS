@@ -15,6 +15,8 @@ final class SupervisorVolumeMetadata {
     }
     private static Offset offset(CompoundTag n){return new Offset(integer(n,"x"),integer(n,"y"),integer(n,"z"));}
     static void validate(CompoundTag n){
+        if(n.contains("solidCoreCells")&&(!n.contains("solidCoreCells",Tag.TAG_INT)||n.getInt("geometryScale")!=1||!n.getBoolean("formed")||n.getInt("solidCoreCells")<1||n.getInt("solidCoreCells")>n.getInt("segments")))
+            throw new IllegalArgumentException("invalid solid core count");
         boolean branched=n.contains("magneticCycles")||n.contains("branchedReluctance")||n.contains("fluxAreaLanes");
         if(branched)validateMagneticShape(n);
         // Legacy saves have only the original path/direct reinforcement fields.
