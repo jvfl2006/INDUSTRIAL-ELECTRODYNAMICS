@@ -89,7 +89,14 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             double[] emf=new double[phases];double sum=0;
             for(int j=0;j<phases;j++){emf[j]=on?AlternatorPhysics.coefficient(field,phases,j,angle)*virtualOmega:0;sum+=Math.abs(emf[j]);}
             double limit=on&&sum>1e-9?Math.min(currentLimit*Math.sqrt(2),budget/(sum*dt)):0;
-            for(int j=0;j<phases;j++){wires[j].configure(emf[j],Math.max(1e-6,resistance/phases),limit);reserved+=Math.abs(emf[j])*limit*dt;}
+            for(int j=0;j<phases;j++){
+                double r=Math.max(1e-6,resistance/phases);
+                // A stopped but connected winding must remain a passive copper
+                // branch. Shaft-energy exhaustion is not an electrical disconnect.
+                if(on)wires[j].configureArmature(emf[j],r,limit);
+                else wires[j].configure(0,r,0);
+                reserved+=Math.abs(emf[j])*limit*dt;
+            }
         }
         @Override public void postUpperSolve(){
             if(!on||!isConverged()){

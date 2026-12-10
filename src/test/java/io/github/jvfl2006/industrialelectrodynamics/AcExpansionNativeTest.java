@@ -15,6 +15,23 @@ class AcExpansionNativeTest {
         assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ"),1e-4);
         var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());assertFalse(restored.apiPanel().getBoolean("active"));m.unbind();n.cleanup();
     }
+    @Test void enabledStationaryArmatureAcceptsReturnedEnergyWithoutInventingShaftWork(){
+        var n=new ElectricalNetwork(true,true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
+        m.bind(n,new IElectricNode[]{a,b});
+        n.addNode(new VoltageSourceCoupling(a,b,0,100));
+        try{
+            m.configurePanel(acSettings(100000,true));
+            m.mechanicalSample(0,100,244,2);
+            n.calculate(128);
+            assertTrue(n.lastSolveValid());
+            var p=m.apiPanel();
+            assertEquals("",p.getString("fault"));
+            assertEquals(0,p.getDouble("mechanicalJ"),1e-8);
+            assertTrue(p.getDouble("electricalJ")< -100,"stationary connected winding must absorb returned energy");
+            assertEquals(-p.getDouble("electricalJ"),p.getDouble("lossJ"),1e-6);
+        }finally{m.unbind();n.cleanup();}
+    }
     private static EmbeddedAcGenerator trippedAc(String type,String fault,double temperature,double limit){
         var root=new CompoundTag();var state=new CompoundTag();
         state.putString("fault",fault);state.putBoolean("enabled",false);
