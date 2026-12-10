@@ -86,14 +86,19 @@ final class NativeUhvDividerFixture {
         var supply = grid.observeSource(id(grid, source)).snapshot().orElseThrow();
         require(!supply.tripped(), "source protection operated: " + supply + ", last arcs=" + NativeWorldEffects.lastFrame(level).arcs());
         if (phase == 2) {
-            if (tick - started < 5) return false;
+            if (tick - started < 5) {
+                require(!observed.getBoolean("failed"),"brief 2 MV within absolute peak envelope caused premature failure");return false;
+            }
+            if (!observed.getBoolean("failed")) {
+                require(tick - started < 70,"sustained 2 MV did not trigger insulation exposure protection: "+observed);return false;
+            }
             var device = id(grid, divider);
             var tap = new EmbeddedPermanentGrid.Terminal(device, 2);
             var common = new EmbeddedPermanentGrid.Terminal(device, 1);
             require(observed.getBoolean("failed") && Math.abs(grid.voltage(tap, common).orElseThrow()) < 1,
                     "overvoltage did not isolate the tap: " + observed);
             remove(level, grid, sourceView);
-            LogUtils.getLogger().info("IED_NATIVE_UHV_RATED_DIVIDER_PASS: dry installed input={} V, tap={} V, 2 MV overrange isolated",
+            LogUtils.getLogger().info("IED_NATIVE_UHV_RATED_DIVIDER_PASS: dry installed input={} V, tap={} V, sustained 2 MV overrange isolated",
                     ratedInput, ratedOutput);
             return true;
         }

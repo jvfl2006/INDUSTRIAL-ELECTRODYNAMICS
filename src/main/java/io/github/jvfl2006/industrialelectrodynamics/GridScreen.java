@@ -122,6 +122,11 @@ public final class GridScreen extends Screen {
    text(g,"ELECTRICAL",16,58,AMBER);text(g,"CONDITION",166,58,AMBER);
    text(g,"Branch V "+read("vrms","V",m),16,75,TEXT);text(g,"Branch I "+read("irms","A",m),16,91,TEXT);text(g,"P "+read("watts","W",m),16,107,TEXT);text(g,"f "+hz(),16,123,TEXT);text(g,"Loss "+units(data.getDouble("loss"),"J"),16,139,TEXT);
    text(g,"Heat index "+val("heat"),166,75,TEXT);text(g,"Wear "+String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("insulationWear")),166,91,TEXT);text(g,"Arc "+(data.getBoolean("arc")?"ACTIVE":"NONE"),166,107,TEXT);text(g,"Stress "+val("stress"),166,123,TEXT);text(g,"Class "+units(data.getDouble("voltage"),"V"),166,139,TEXT);
+   if(data.contains("dividerRatio")&&data.contains("withstandPeak")){
+     text(g,Component.translatable("ied.divider.insulation_rms",units(data.getDouble("insulationRms"),"V")).getString(),16,160,TEXT);
+     text(g,Component.translatable("ied.divider.insulation_peak",units(data.getDouble("insulationPeak"),"V"),units(data.getDouble("withstandPeak"),"V")).getString(),16,176,TEXT);
+     text(g,Component.translatable("ied.divider.insulation_stress",String.format(Locale.ROOT,"%.1f%%",100*data.getDouble("insulationStress"))).getString(),16,192,TEXT);return;
+   }
    if(data.getBoolean("aux"))text(g,"Secondary V "+units(data.getDouble("auxV"),"V")+" | internal load "+units(data.getDouble("burdenI"),"A"),16,160,GRAY);
    if(data.getBoolean("primaryMeasured"))text(g,"Primary terminal V "+units(data.getDouble("primaryV"),"V"),16,176,GRAY);
    if(data.getBoolean("secondaryMeasured"))text(g,"External secondary I "+units(data.getDouble("auxI"),"A"),16,192,GRAY);

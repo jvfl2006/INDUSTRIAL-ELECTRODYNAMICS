@@ -17,6 +17,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
     EmbeddedTrapezoidalReactiveWire magnetizing;
     final ListTag savedBranches,savedCorona;
     private SignalSampler.Snapshot primaryVoltageReading,secondaryCurrentReading,auxReading;
+    private final VoltageExposure dividerExposure;
     EmbeddedPersistentGridSeriesDevice(GridKind kind,CompoundTag payload){
         super(payload);this.kind=kind;var n=saved.getCompound("IEDGrid");
         state=new GridBranchDynamics.State(n.getBoolean("closed"),n.getBoolean("tripped"),n.getBoolean("failed"),n.getBoolean("flashLatched"),number(n,"heat"),n.getDouble("stress"),number(n,"fuseHeat"),number(n,"loss"),number(n,"insulationWear"));
@@ -25,6 +26,10 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         if(airGeometry!=null)physicalGap=airGeometry.gap(motion);
         electrode=kind==GridKind.GROUND?GroundElectrodeState.read(n):GroundElectrodeState.UNKNOWN;
         savedBranches=n.getList("branches",10);savedCorona=n.getList("corona",10);
+        dividerExposure=kind==GridKind.UHV_DIVIDER?new VoltageExposure(kind.electricalClass):null;
+        if(dividerExposure!=null&&n.contains("dividerExposure",10)){
+            var e=n.getCompound("dividerExposure");dividerExposure.restore(new VoltageExposure.State(e.getDouble("elapsed"),e.getDouble("squareSeconds"),e.getDouble("peak"),e.getDouble("rms"),e.getDouble("stress"),e.getBoolean("failed")));
+        }
     }
     ArcPhysics.Gap gap(){return GridBranchDynamics.gap(kind,physicalGap,motion,wet,state.wear());}
     @Override void build(EmbeddedCircuitAccess b){
@@ -68,7 +73,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             if(!Double.isFinite(volts)||!Double.isFinite(amps)||!Double.isFinite(total))throw new ArithmeticException("invalid voltage divider sample");
             var reading=sampler.add(volts,amps,dt);
             if(reading!=null)primaryVoltageReading=reading;
-            boolean failed=state.failed()||Math.abs(volts)>kind.voltage*Math.sqrt(2);
+            boolean failed=state.failed()||dividerExposure.sample(volts,dt);
             state=new GridBranchDynamics.State(state.requested(),state.tripped(),failed,state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),total,state.wear());
         }
     }
@@ -150,7 +155,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         if(kind.switching){t.putBoolean("closed",MotionProfile.contactClosed(motion,s.requested()&&!s.tripped()&&!s.failed()));t.putBoolean("arc",branches.stream().anyMatch(b->b.dynamics.arcing()));}
         if(airGeometry!=null){t.putDouble("gap",physicalGap);t.putBoolean("weatherWet",wet);}
         t.putDouble("rating",kind.rating);t.putDouble("voltage",kind.voltage);t.putDouble("limit",limit);
-        if(kind==GridKind.UHV_DIVIDER)t.putDouble("dividerRatio",DIVIDER_RATIO);
+        if(kind==GridKind.UHV_DIVIDER){t.putDouble("dividerRatio",DIVIDER_RATIO);var e=dividerExposure.state();t.putDouble("insulationPeak",e.peak());t.putDouble("insulationRms",e.rms());t.putDouble("insulationStress",e.stress());t.putDouble("withstandPeak",kind.electricalClass.withstandPeak);}
         if(kind==GridKind.GROUND){t.putBoolean("earth",electrode.valid());t.putBoolean("earthSampled",electrode.sampled());t.putDouble("earthQuality",electrode.quality());t.putDouble("earthResistance",electrode.resistance());}
         t.putDouble("heat",s.temperature());t.putDouble("loss",s.loss());t.putDouble("insulationWear",s.wear());
         if(primaryVoltageReading!=null){t.putBoolean("primaryMeasured",true);t.putDouble("primaryV",primaryVoltageReading.reading().rmsVolts());}
@@ -163,6 +168,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
         if(!branches.isEmpty()){var list=new ListTag();for(var branch:branches)list.add(branch.dynamics.save());n.put("branches",list);}
         if(!corona.isEmpty()){var list=new ListTag();for(var branch:corona){var c=new CompoundTag();c.putDouble("V",branch.previous);c.putDouble("Peak",branch.peak);list.add(c);}n.put("corona",list);}
         if(magnetizing!=null){var h=magnetizing.history();n.putDouble("magV",h.voltage());n.putDouble("magI",h.current());}
+        if(dividerExposure!=null){var e=dividerExposure.state();var t=new CompoundTag();t.putDouble("elapsed",e.elapsed());t.putDouble("squareSeconds",e.squareSeconds());t.putDouble("peak",e.peak());t.putDouble("rms",e.rms());t.putDouble("stress",e.stress());t.putBoolean("failed",e.failed());n.put("dividerExposure",t);}
         saved.put("IEDGrid",n);return saved.copy();
     }
 }

@@ -2972,5 +2972,8 @@
   "ied.settings.off": "Desligado",
   "ied.settings.back": "Voltar",
   "ied.handbook.index": "Índice",
-  "ied.handbook.resume": "Retomar"
+  "ied.handbook.resume": "Retomar",
+  "ied.divider.insulation_rms": "Exposição RMS: %s",
+  "ied.divider.insulation_peak": "Pico: %s / %s",
+  "ied.divider.insulation_stress": "Sobrecarga acumulada: %s"
 }

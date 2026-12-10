@@ -38,3 +38,6 @@ Separate operation section authored for 100 guide groups (all 353 mapped equipme
 
 ## Build 157 candidate
 Handbook index/navigation and client-only graphics/audio settings implemented. Runtime presentation and full graphical acceptance remain pending. Grid screen translation existence check now uses the active language overlay. This is not a full settings or localization signoff.
+
+## Build 158 candidate
+UHV divider uses shared class nominal and peak properties with separate persistent duration-dependent overload state, bilingual diagnostics and targeted regressions. Other equipment coordination remains pending. Actual integration and visual validation not yet confirmed.

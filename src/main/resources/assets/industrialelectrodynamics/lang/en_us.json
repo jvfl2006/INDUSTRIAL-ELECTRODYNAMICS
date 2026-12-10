@@ -2972,5 +2972,8 @@
   "ied.settings.off": "Off",
   "ied.settings.back": "Back",
   "ied.handbook.index": "Index",
-  "ied.handbook.resume": "Resume"
+  "ied.handbook.resume": "Resume",
+  "ied.divider.insulation_rms": "Exposure RMS: %s",
+  "ied.divider.insulation_peak": "Peak: %s / %s",
+  "ied.divider.insulation_stress": "Overload accumulation: %s"
 }
