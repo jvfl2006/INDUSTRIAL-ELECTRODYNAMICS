@@ -322,7 +322,7 @@ public class JavaMNA implements IMNA {
         int i;
         double norm = Double.POSITIVE_INFINITY;
         for (i = 0; i < maxIterations; ++i) {
-            if(i == 0)
+            if(i == 0 || network.scaleAwareResiduals())
                 iterHooks(i, maxIterations);
             var workMatrix = Jacobian;
             computeResidual();
@@ -391,15 +391,29 @@ public class JavaMNA implements IMNA {
                 // Perform solution fitting
                 double alpha = 0;
                 workMatrix = Jacobian;
+                boolean accepted=false;
                 while(alpha < maxSearchAlpha) {
                     iterHooks(i, maxIterations);
                     computeResidual();
                     double testNorm = evaluateResidual();
-                    if(testNorm < norm || (nativePrecision&&testNorm<=1))
-                        break;
+                    if(testNorm < norm || (nativePrecision&&testNorm<=1)){
+                        accepted=true;break;
+                    }
                     double deltaAlpha = (1 - alpha) * 0.5;
                     alpha += deltaAlpha;
                     CommonOps_DDRM.add(StateVector, -deltaAlpha, StateDelta, StateVector);
+                }
+                // The old loop could leave an unevaluated last trial and a
+                // Jacobian belonging to a different candidate. Always evaluate
+                // it and restore the original state if it does not improve.
+                if(nativePrecision&&!accepted){
+                    iterHooks(i,maxIterations);computeResidual();
+                    double trial=evaluateResidual();
+                    if(!(trial<norm||trial<=1)){
+                        CommonOps_DDRM.add(StateVector,-(1-alpha),StateDelta,StateVector);
+                        iterHooks(i,maxIterations);computeResidual();evaluateResidual();
+                        scalesAge=MAX_SCALE_REUSE_COUNT;
+                    }
                 }
             } else {
                 // Do not publish an invented zero solution after a failed factorization.

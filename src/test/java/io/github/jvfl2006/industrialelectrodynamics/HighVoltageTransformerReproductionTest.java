@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.AlternatorPhysics;
 
-/** Reproduction against unmodified build 136 production code.
+/** Regression originally reproduced against unmodified build 136 production code.
  * Synthetic native graph includes the same linked-winding contacts and generator
  * model as the game; shaft input is sampled rather than a live Create assembly.
  * Frequency, cable resistance and core cross-section are swept because the
@@ -68,6 +68,11 @@ class HighVoltageTransformerReproductionTest {
     })
     void standardWindings(String driver,double hz,double voltage,int pTurns,int sTurns,int lanes,double cableR,int substeps,boolean load,String family){
         runCase(driver,hz,lanes,cableR,substeps,load,family,voltage,pTurns,sTurns,false);
+    }
+
+    @RepeatedTest(10)
+    void repeatLowFrequencyNarrowCore(){
+        runCase("generator",8.533333333,1,.01,128,false,"MONUMENTAL",40000,1000,6000,true);
     }
 
     @RepeatedTest(10)

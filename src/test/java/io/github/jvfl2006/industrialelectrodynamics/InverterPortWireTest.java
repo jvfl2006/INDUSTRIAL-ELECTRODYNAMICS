@@ -38,6 +38,27 @@ class InverterPortWireTest {
             }
         }
     }
+    @Test void nativeCurrentLimitKneeConvergesWithoutChangingPhysicalLaw(){
+        for(double target:new double[]{40000,-40000}){
+            var n=new ElectricalNetwork(true,true);var a=node(n);var b=node(n);
+            n.addWire(new ElectricWire(1,b,null));
+            var w=new EmbeddedInverterPortWire(a,b);n.addWire(w);
+            double limit=800*Math.sqrt(2),r=.5,leak=io.github.jvfl2006.industrialelectrodynamics.physics.AveragedInverterPort.LEAK;
+            // Resistive load just on either side of the current limit; chord
+            // iteration is ill conditioned here despite a unique solution.
+            double knee=(Math.abs(target)-r*limit)/limit;
+            var load=new ElectricWire(knee,a,b);n.addWire(load);
+            n.warmUp(-1);
+            for(double factor:new double[]{.98,.999,1.001,1.02,.9999,1.0001,.95,1.05}){
+                double rl=knee*factor;load.setResistance(rl);
+                w.configure(target,r,limit);n.calculate(1);
+                assertTrue(n.lastSolveValid(),"current knee "+target+" "+factor+" residual "+n.lastSolveResidual());
+                double expected=Math.copySign(Math.min(Math.abs(target)/(1+r*(1/rl+leak)),limit/(1/rl+leak)),target);
+                assertEquals(expected,a.getVoltage()-b.getVoltage(),.1);
+                assertTrue(Math.abs(w.orientedCurrent())<=limit+.01);
+            }
+        }
+    }
     @Test void externalSourceCannotForceUnlimitedExport(){
         var n=new ElectricalNetwork(true);var a=node(n);var b=node(n);
         var v=new VoltageSourceCoupling(a,b,0,0);n.addNode(v);
