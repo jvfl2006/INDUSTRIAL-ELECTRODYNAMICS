@@ -1760,5 +1760,7 @@
   "ied.cell_studio.ui.conductance": "Condutância de balanceam. (S)",
   "ied.cell_studio.ui.contactor": "Disparo abre contator no próximo cálculo",
   "ied.cell_studio.ui.requires": "Requer um módulo BMS do inventário",
-  "subtitles.industrialelectrodynamics.transformer": "Transformador zumbe"
+  "subtitles.industrialelectrodynamics.transformer": "Transformador zumbe",
+  "ied.tx.magnetic_cells_short": "Núcleo: %s",
+  "ied.tx.extension_cells_short": "Ext: %s"
 }

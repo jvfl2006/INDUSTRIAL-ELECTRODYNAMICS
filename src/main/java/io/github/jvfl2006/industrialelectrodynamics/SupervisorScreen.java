@@ -219,9 +219,10 @@ final class SupervisorScreen extends Screen {
             g.fill(x+a+size/3,y+b+size/3,x+a+Math.max(size/3+1,2*size/3),y+b+Math.max(size/3+1,2*size/3),0xff6cb5e8);
         }
         draw(g,"P "+np+" T",19,60,COPPER);draw(g,"S "+ns+" T",19,74,BRONZE);
-        fit(g,msg("cells_short",path.size()),241,60,59,DIM);fit(g,msg("coils_short",coils().size()),241,74,59,DIM);
+        fit(g,msg("cells_short",data.contains("volumeCells",99)?data.getInt("volumeCells"):path.size()+reinforcements.size()+extensions.size()),241,60,59,DIM);fit(g,msg("coils_short",coils().size()),241,74,59,DIM);
         draw(g,msg(flux&&branched?"relative_flux":"projection"),19,111,DIM);
-        if(!reinforcements.isEmpty())fit(g,msg("pack_short",reinforcements.size()),241,88,59,0xff9adadd);
+        fit(g,msg("magnetic_cells_short",path.size()),241,88,59,DIM);
+        if(!extensions.isEmpty())fit(g,msg("extension_cells_short",extensions.size()),241,102,59,COPPER);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);plate(g,0,0,W,H,0xff293135);g.fill(x+2,y+2,x+W-2,y+23,0xff3b494e);
@@ -244,7 +245,7 @@ final class SupervisorScreen extends Screen {
             diagram(g,np,ns);
             text(g,"primary",12,132,DIM);text(g,"secondary",86,132,DIM);text(g,"refv",169,132,DIM);text(g,"reff",242,132,DIM);
             draw(g,tr("default_ratio").getString()+" "+fmt((double)ns/np)+" | "+EngineeringDisplay.quantity(val(v,24)*ns/np,"V"),12,169,INK);
-            fit(g,msg("nearby_summary",data.getList("choices",10).size(),msg(data.contains("selected")?"pinned":"automatic"),data.getInt("segments")),12,181,292,DIM);
+            fit(g,msg("nearby_summary",data.getList("choices",10).size(),msg(data.contains("selected")?"pinned":"automatic"),data.contains("volumeCells",99)?data.getInt("volumeCells"):data.getInt("segments")),12,181,292,DIM);
             if(!error.isEmpty())fit(g,error,12,190,292,WARN);else if(data.getBoolean("numericalSuspended"))fit(g,diagnosis(),12,190,292,WARN);else if(data.getBoolean("wired"))draw(g,msg("disconnect"),12,190,WARN);else if(data.getDouble("energy")>1e-4)draw(g,msg("wait_edit"),12,190,WARN);
             else if(!data.getBoolean("formed")||data.getBoolean("numericalSuspended")||data.getBoolean("insulationTripped"))draw(g,font.plainSubstrByWidth(diagnosis(),292),12,190,WARN);
         }else if(tab==1||tab==6){

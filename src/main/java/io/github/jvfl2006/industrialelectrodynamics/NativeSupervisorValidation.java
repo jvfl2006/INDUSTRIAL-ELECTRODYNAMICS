@@ -94,7 +94,17 @@ final class NativeSupervisorValidation {
 
     private static boolean hasNewExtension(ServerLevel level,Assembly assembly){
         var master=NativeLoadedWorld.state(level,BlockPos.of(assembly.footprint.master()));
-        if(master==null||WindingViewFactory.assemblyClass(master.getBlock())==SupervisorAssemblyClass.STANDARD)return false;
+        if(master==null)return false;
+        // Older STANDARD footprints could contain generic boundaries with no winding mount mask.
+        // Ignore already-accounted extensions to avoid repeated reformation of fully occupied windings.
+        var known=new HashSet<Long>();
+        if(assembly.structure.contains("root",4)){
+            var root=BlockPos.of(assembly.structure.getLong("root"));
+            for(var entry:assembly.structure.getList("windingExtensions",10)){
+                var cell=(CompoundTag)entry;
+                known.add(root.offset(cell.getInt("x"),cell.getInt("y"),cell.getInt("z")).asLong());
+            }
+        }
         for(var tag:assembly.structure.getList("coils",10)){
             for(var member:((CompoundTag)tag).getList("members",10)){
                 var pos=BlockPos.of(((CompoundTag)member).getLong("pos"));
@@ -103,7 +113,9 @@ final class NativeSupervisorValidation {
                 var axis=coil.getValue(CoilGeometry.AXIS_DIRECTION).getAxis();
                 for(var face:net.minecraft.core.Direction.values()){
                     if(face.getAxis()==axis)continue;
-                    var extension=NativeLoadedWorld.state(level,pos.relative(face));
+                    var next=pos.relative(face);
+                    if(known.contains(next.asLong()))continue;
+                    var extension=NativeLoadedWorld.state(level,next);
                     if(extension!=null&&extension.is(LabRegistry.PARTS.get("uhv_winding_extension").get())
                         &&extension.getValue(UhvCorePackBlock.FACING)==face.getOpposite())return true;
                 }

@@ -140,7 +140,8 @@ final class NativeSupervisorStructure {
   var extensions=new ListTag();
   var extensionAxes=new HashMap<BlockPos,Direction.Axis>();
   var magneticVolume=new HashSet<BlockPos>(volume);
-  if(family!=SupervisorAssemblyClass.STANDARD){
+  // Physical winding occupancy is independent of the supervisor voltage class.
+  {
    for(var group:groups){
     var members=group.getList("members",Tag.TAG_COMPOUND);
     var counts=new int[members.size()];Arrays.fill(counts,1);
@@ -210,7 +211,8 @@ final class NativeSupervisorStructure {
    smallestSection=Math.min(smallestSection,lanes);
   }
   if(!family.accepts(path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount))return scan.requirements(root,family,path.size(),groups.size()-secondaryGroups,secondaryGroups,reinforcementCount);
-  if(family!=SupervisorAssemblyClass.STANDARD){
+  // Every winding uses its actual magnetic cross-section, including STANDARD.
+  {
    for(var group:groups){
     var members=group.getList("members",Tag.TAG_COMPOUND);
     var crossSections=new int[members.size()];
