@@ -109,10 +109,16 @@ public final class NativeCableRenderFixture {
                 require(level.setBlock(a.offset(2,-1,9),logger.defaultBlockState(),3),"graphical station event recorder");
                 experimental=a.offset(5,0,8);
                 require(level.setBlock(experimental,LabRegistry.EXPERIMENTAL_SUPERVISOR.get().defaultBlockState(),3),"graphical experimental console");
-                for(int z=1;z<=3;z++)for(int y=-1;y<=13;y++){
-                    if(z==2&&y!=-1&&y!=11&&y!=13)continue;
-                    var part=(z!=2&&(y==0||y==4))?(z==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
-                    require(level.setBlock(experimental.offset(0,y,z),part.defaultBlockState(),3),"graphical experimental unpowered loop");
+                // Keep the branched core outside the four-block discovery sphere
+                // of the two intentionally unformed HV/EHV diagnostic consoles.
+                // Universal admission now lets those legacy consoles find ordinary cores.
+                // Use the same X/Y plane as the passing native restart fixture.
+                for(int x=1;x<=3;x++)for(int y=-1;y<=13;y++){
+                    if(x==2&&y!=-1&&y!=11&&y!=13)continue;
+                    var part=(x!=2&&(y==0||y==4))?(x==1?LabRegistry.LINKED_PRIMARY.get():LabRegistry.LINKED_SECONDARY.get()):LabRegistry.PARTS.get("module_core_straight").get();
+                    var cell=experimental.offset(x,y,0);
+                    require(cell.distSqr(a.offset(1,0,7))>16&&cell.distSqr(a.offset(2,0,7))>16&&cell.distSqr(console)>16,"experimental fixture overlaps another supervisor discovery sphere");
+                    require(NativeLoadedWorld.loaded(level,cell)&&level.isEmptyBlock(cell)&&level.setBlock(cell,part.defaultBlockState(),3),"graphical experimental unpowered loop "+cell);
                 }
                 // Separate read-only phase instrument scene, ordinary game source.
                 var phasePos=a.offset(4,0,6);var observerPos=phasePos.south();
@@ -165,7 +171,13 @@ public final class NativeCableRenderFixture {
                 var ex=grid.deviceAt(experimental.asLong());
                 if(!waitFor(ex.isPresent(),"experimental supervisor registration"))return;
                 var experimentalPanel=grid.livePanel(ex.get());
-                if(!waitFor(experimentalPanel.getBoolean("formed")&&experimentalPanel.getInt("magneticCycles")==2&&experimentalPanel.getList("coils",10).size()==4,"experimental supervisor: formed="+experimentalPanel.getBoolean("formed")+" cycles="+experimentalPanel.getInt("magneticCycles")+" coils="+experimentalPanel.getList("coils",10).size()))return;
+                if(!waitFor(experimentalPanel.getBoolean("formed")&&experimentalPanel.getInt("magneticCycles")==2&&experimentalPanel.getList("coils",10).size()==4,"experimental supervisor: formed="+experimentalPanel.getBoolean("formed")+" cycles="+experimentalPanel.getInt("magneticCycles")+" coils="+experimentalPanel.getList("coils",10).size())){
+                    if(age%200==0){
+                        var scan=NativeSupervisorStructure.scanDetailed(level,grid,ex.get(),experimental);
+                        LogUtils.getLogger().info("IED_CABLE_EXPERIMENTAL_SCAN: choices={} issues={}",scan.choices().size(),scan.issues());
+                    }
+                    return;
+                }
                 var cv=grid.deviceAt(cabinet.asLong());
                 if(!waitFor(cv.isPresent()&&grid.livePanel(cv.get()).getBoolean("extendedLab"),"extended converter registration"))return;
                 require(!grid.livePanel(cv.get()).getBoolean("enabled"),"graphical cabinet must remain unpowered");

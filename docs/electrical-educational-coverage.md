@@ -47,3 +47,6 @@ Updated divider integration test to exercise transient survival, persisted parti
 
 ## Build 160 candidate
 Build 159 synthetic divider regressions passed; rated native divider fixture failed at latch/next-solve boundary. Build 160 checks the first following authority tick, clears stale tap readings, adds graphical fixture readiness diagnostics and localized dynamic grid metrics/settings entry. Runtime, visual and restart gates pending. No final release.
+
+## Build 161 candidate
+Build 160 native pipeline and same-world restart validated (run 48664782915). Graphical setup failed before client launch (run 48664783036); experimental core geometry moved outside neighboring supervisor discovery spheres with strict placement checks and failure diagnostics. Actual-client gate remains pending. No final release.
