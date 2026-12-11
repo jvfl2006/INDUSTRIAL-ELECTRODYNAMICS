@@ -12,9 +12,13 @@ public record AveragedInverterPort(double target,double resistance,double limit,
      * and the existing electrical protection, not by a fictitious open circuit. */
     public static AveragedInverterPort armature(double target,double resistance,double shaftLimit){
         if(!Double.isFinite(shaftLimit)||shaftLimit<0)throw new IllegalArgumentException("Invalid shaft limit");
+        return armature(target,resistance,shaftLimit,target);
+    }
+    public static AveragedInverterPort armature(double target,double resistance,double shaftLimit,double physicalEmf){
+        if(!Double.isFinite(shaftLimit)||shaftLimit<0||!Double.isFinite(physicalEmf))throw new IllegalArgumentException("Invalid shaft limit");
         return new AveragedInverterPort(target,resistance,
-            target>0?shaftLimit:Double.MAX_VALUE,
-            target<0?shaftLimit:Double.MAX_VALUE);
+            physicalEmf>0?shaftLimit:Double.MAX_VALUE,
+            physicalEmf<0?shaftLimit:Double.MAX_VALUE);
     }
     public static final double LEAK=1e-8;
     public AveragedInverterPort {

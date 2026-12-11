@@ -17,6 +17,7 @@ class EmbeddedInverterPortWire extends AbstractElectricWire implements ISolverHo
     void configureArmature(double target,double resistance,double shaftLimit){
         model=AveragedInverterPort.armature(target,resistance,shaftLimit);
     }
+    void configureArmatureHistory(double emf,double target,double resistance,double shaftLimit){model=AveragedInverterPort.armature(target,resistance,shaftLimit,emf);}
     double target(){return model.target();}
     double currentLimit(){return model.limit();}
     @Override public boolean isSource(){return true;}
