@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerLevel;
  * no duplicate source or chunk ticket is created. */
 final class NativeGeneratorBridge {
     private NativeGeneratorBridge(){}
-    record Drive(UUID id,RotorBehaviour rotor){}
+    record Drive(UUID id,RotorBehaviour rotor,float rpm,float inertia,boolean ac){}
     static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid){
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
@@ -69,11 +69,23 @@ final class NativeGeneratorBridge {
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
-            grid.generatorDrive(d.id(),rpm,inertia,field,resistance);active.add(new Drive(d.id(),rotor));
+            grid.generatorDrive(d.id(),rpm,inertia,field,resistance);active.add(new Drive(d.id(),rotor,(float)rpm,(float)inertia,!d.type().equals(EmbeddedGeneratorDevices.COMMUTATOR)));
         }
         return active;
     }
     static void settle(EmbeddedPermanentGrid grid,List<Drive> active){
-        for(var d:active){if(grid.suspended(d.id()))continue;double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);var panel=grid.livePanel(d.id());if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));}
+        for(var d:active){
+            if(grid.suspended(d.id()))continue;
+            double torque=grid.generatorReaction(d.id());
+            if(Double.isFinite(torque)&&d.rotor().assemblyReady()){
+                if(d.ac()){
+                    double endRpm=d.rpm()+torque*.05/d.inertia()*30/Math.PI;
+                    if(!d.rotor().applySolvedElectromagneticStep(d.rpm(),d.inertia(),endRpm,torque))
+                        com.mojang.logging.LogUtils.getLogger().error("IED AC shaft changed during accepted solve: {}",d.id());
+                }else d.rotor().applyTickForce((float)torque);
+            }
+            var panel=grid.livePanel(d.id());
+            if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));
+        }
     }
 }
