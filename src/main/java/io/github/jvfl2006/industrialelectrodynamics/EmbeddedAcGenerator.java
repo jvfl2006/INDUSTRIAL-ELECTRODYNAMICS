@@ -15,7 +15,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     // Independent of shaft speed, load, voltage, and excitation; not a current clamp.
     private static final double ARMATURE_TIME_CONSTANT=.010;
     private final double[] armatureCurrent=new double[3];
-    private double armatureL,armatureDampingJ,armatureStructureJ;
+    private double armatureL,armatureDampingJ,armatureStructureJ,armatureAuditJ;
     private java.util.List<AcShaftDrive.Input> driveInputs=java.util.List.of();
     private AcShaftDrive.Work[] driveWork=new AcShaftDrive.Work[0];
     private double frictionNm,tickFrictionJ,tickAngle,driveSourceJ,driveRotorJ,clutchSlipJ,frictionJ;
@@ -29,8 +29,8 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         if(n.contains("enabled",1))enabled=n.getBoolean("enabled");
         unresolvedJ=read(n,"unresolvedJ",0);integrationLossJ=read(n,"integrationLossJ",0);shaftSyncJ=read(n,"shaftSyncJ",0);shaftReferenceJ=read(n,"shaftReferenceJ",0);angle=read(n,"angle",0);temperature=read(n,"temperature",25);shaftJ=read(n,"shaftJ",0);outputJ=read(n,"outputJ",0);lossJ=read(n,"lossJ",0);
         driveSourceJ=read(n,"driveSourceJ",0);driveRotorJ=read(n,"driveRotorJ",0);clutchSlipJ=read(n,"clutchSlipJ",0);frictionJ=read(n,"frictionJ",0);
-        armatureL=read(n,"armatureL",0);armatureDampingJ=read(n,"armatureDampingJ",0);armatureStructureJ=read(n,"armatureStructureJ",0);
-        if(armatureL<0||armatureDampingJ<0)throw new IllegalArgumentException("Invalid armature magnetic state");
+        armatureL=read(n,"armatureL",0);armatureDampingJ=read(n,"armatureDampingJ",0);armatureStructureJ=read(n,"armatureStructureJ",0);armatureAuditJ=read(n,"armatureAuditJ",0);
+        if(armatureL<0||armatureDampingJ<0||armatureAuditJ<0)throw new IllegalArgumentException("Invalid armature magnetic state");
         for(int j=0;j<phases;j++){armatureCurrent[j]=read(n,"armatureCurrent"+j,0);if(armatureL==0&&armatureCurrent[j]!=0)throw new IllegalArgumentException("Armature current without inductance");}
         peakVoltage=read(n,"peakVoltage",0);peakCurrent=read(n,"peakCurrent",0);
         String legacyFault=n.getString("fault");tripSample=n.getCompound("tripSample").copy();thermalTripSample=n.getCompound("thermalTripSample").copy();
@@ -79,7 +79,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             .append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);
         s.append(" midpoint_rpm=").append(midpointOmega*30/Math.PI).append(" kinetic_delta_J=").append(kineticDeltaJ)
             .append(" shaft_sync_J=").append(shaftSyncJ).append(" numerical_dissipation_J=").append(integrationLossJ).append(" energy_residual_J=").append(energyResidualJ);
-        s.append(" armature_L_H=").append(armatureL).append(" armature_stored_J=").append(armatureEnergy()).append(" armature_damping_J=").append(armatureDampingJ).append(" armature_structure_J=").append(armatureStructureJ);
+        s.append(" armature_L_H=").append(armatureL).append(" armature_stored_J=").append(armatureEnergy()).append(" armature_damping_J=").append(armatureDampingJ).append(" armature_structure_J=").append(armatureStructureJ).append(" armature_audit_J=").append(armatureAuditJ);
         s.append(" drive_source_J=").append(driveSourceJ).append(" drive_rotor_J=").append(driveRotorJ).append(" clutch_slip_J=").append(clutchSlipJ).append(" friction_J=").append(frictionJ);
         for(int j=0;j<driveInputs.size();j++){var d=driveInputs.get(j);var w=driveWork[j];s.append(" drive").append(j).append("_source_rpm=").append(d.sourceRpm()).append(" drive").append(j).append("_target_rpm=").append(d.targetRpm()).append(" drive").append(j).append("_limit_Nm=").append(d.limitNm()).append(" drive").append(j).append("_impulse_Nms=").append(w.impulse()).append(" drive").append(j).append("_slip_J=").append(w.slipJ());}
         if(wires!=null)for(int j=0;j<wires.length;j++){
@@ -231,7 +231,8 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             double omega1=omega0+deltaOmega;
             double deltaK=active?impulse*Math.fma(.5,deltaOmega,omega0):0;
             double numericLoss=active?(theta-.5)*impulse*deltaOmega:0;
-            double error=Math.abs(deltaK+work+numericLoss+brakeWork-rotorWork)+Math.abs(work-output-heat-magneticDelta-magneticDamping)+Math.abs(sourceWork-rotorWork-slipWork);
+            double armatureError=Math.abs(work-output-heat-magneticDelta-magneticDamping);
+            double error=Math.abs(deltaK+work+numericLoss+brakeWork-rotorWork)+armatureError+Math.abs(sourceWork-rotorWork-slipWork);
             double scale=Math.max(1,Math.abs(deltaK)+Math.abs(work)+Math.abs(output)+heat+Math.abs(rotorWork)+brakeWork+Math.abs(sourceWork)+Math.abs(magneticDelta)+magneticDamping);
             if(!Double.isFinite(error)||!Double.isFinite(omega1)||error>1e-5*scale+1e-6)
                 throw new ArithmeticException("Implicit armature energy residual "+error+" J");
@@ -241,7 +242,10 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             if(active){virtualOmega=omega1;double motion=.5*(omega0+omega1)*dt;tickAngle+=motion;angle=Math.IEEEremainder(angle+motion*poles*.5,2*Math.PI);angularImpulse+=electromagneticImpulse;reaction=angularImpulse/.05;shaftReferenceJ=.5*inertia*virtualOmega*virtualOmega;}
             for(int j=0;j<accepted.length;j++)driveWork[j]=driveWork[j].add(accepted[j]);
             driveSourceJ+=sourceWork;driveRotorJ+=rotorWork;clutchSlipJ+=slipWork;frictionJ+=brakeWork;tickFrictionJ+=brakeWork;
-            System.arraycopy(nextCurrent,0,armatureCurrent,0,phases);armatureDampingJ+=magneticDamping;
+            // Sum actual absolute equation defects, not fictitious heat or output.
+            // Only accepted substeps contribute; checkpoint retries restore this ledger.
+            if(!Double.isFinite(armatureAuditJ+armatureError))throw new ArithmeticException("Nonfinite armature audit");
+            System.arraycopy(nextCurrent,0,armatureCurrent,0,phases);armatureDampingJ+=magneticDamping;armatureAuditJ+=armatureError;
             kineticDeltaJ=deltaK;energyResidualJ=error;integrationLossJ+=numericLoss;shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
             if(temperature>=160&&thermalTripSample.isEmpty()){
                 thermalTripSample.putString("origin","solved_game_step");
@@ -256,12 +260,12 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     @Override void endTick(long tick){temperature=25+(temperature-25)*Math.exp(-.05/180);}
     @Override CompoundTag snapshot(){
         var n=new CompoundTag();n.putInt("poles",poles);n.putBoolean("enabled",enabled);n.putString("fault",fault);n.putDouble("angle",angle);n.putDouble("temperature",temperature);n.putDouble("shaftJ",shaftJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("driveSourceJ",driveSourceJ);n.putDouble("driveRotorJ",driveRotorJ);n.putDouble("clutchSlipJ",clutchSlipJ);n.putDouble("frictionJ",frictionJ);n.putDouble("shaftReferenceJ",shaftReferenceJ);n.putDouble("outputJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);
-        n.putDouble("armatureL",armatureL);n.putDouble("armatureDampingJ",armatureDampingJ);n.putDouble("armatureStructureJ",armatureStructureJ);for(int j=0;j<phases;j++)n.putDouble("armatureCurrent"+j,armatureCurrent[j]);
+        n.putDouble("armatureL",armatureL);n.putDouble("armatureDampingJ",armatureDampingJ);n.putDouble("armatureStructureJ",armatureStructureJ);n.putDouble("armatureAuditJ",armatureAuditJ);for(int j=0;j<phases;j++)n.putDouble("armatureCurrent"+j,armatureCurrent[j]);
         n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());saved.put("IEDGenerator",n);return saved.copy();
     }
     @Override CompoundTag apiPanel(){
         var n=new CompoundTag();n.putString("kind","generator_ac");n.putString("connection",phases==1?"1~":delta?"DELTA":"STAR");n.putString("fault",fault);n.putInt("poles",poles);n.putInt("phases",phases);n.putBoolean("enabled",enabled);n.putBoolean("active",active&&enabled&&fault.isEmpty());n.putDouble("rpm",rpm);n.putDouble("hz",AlternatorPhysics.hz(rpm,poles));n.putDouble("field",field);n.putDouble("angle",Math.toDegrees(angle));n.putDouble("reactionTorque",reaction);n.putDouble("resistance",resistance/phases);n.putDouble("temperature",temperature);n.putDouble("mechanicalJ",shaftJ);n.putDouble("electricalJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("driveSourceJ",driveSourceJ);n.putDouble("driveRotorJ",driveRotorJ);n.putDouble("clutchSlipJ",clutchSlipJ);n.putDouble("frictionJ",frictionJ);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("energyResidualJ",energyResidualJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);n.putString("sequence",rpm>=0?"ABC":"ACB");
-        n.putDouble("armatureInductance",armatureL);n.putDouble("armatureStoredJ",armatureEnergy());n.putDouble("armatureDampingJ",armatureDampingJ);n.putDouble("armatureStructureJ",armatureStructureJ);
+        n.putDouble("armatureInductance",armatureL);n.putDouble("armatureStoredJ",armatureEnergy());n.putDouble("armatureDampingJ",armatureDampingJ);n.putDouble("armatureStructureJ",armatureStructureJ);n.putDouble("armatureAuditJ",armatureAuditJ);
         n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);
         if(wires!=null)for(int j=0;j<wires.length;j++){var reading=readings[j];if(reading!=null){var m=reading.reading();n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());if(Double.isFinite(reading.frequency()))n.putDouble("measuredHz"+j,reading.frequency());}}
         return n;
