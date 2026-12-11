@@ -127,7 +127,7 @@ class NativeCableViewTest {
             assertEquals(old.installation().count(),split.left.installation().count()+split.right.installation().count());
             assertEquals(old.physical().resistance(),split.left.physical().resistance()+split.right.physical().resistance(),1e-12);
             assertEquals(old.physical().thermal().capacity(),split.left.physical().thermal().capacity()+split.right.physical().thermal().capacity(),1e-9);
-            data.tick(2,32);assertEquals(data.grid().cableCurrent(split.left.id()).orElseThrow(),data.grid().cableCurrent(split.right.id()).orElseThrow(),1e-8);
+            for(int tick=2;tick<=10;tick++)data.tick(tick,32);assertEquals(data.grid().cableCurrent(split.left.id()).orElseThrow(),data.grid().cableCurrent(split.right.id()).orElseThrow(),1e-8);
             assertEquals(3,data.grid().status().devices());assertEquals(3,data.grid().status().cables());
             try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
                 assertFalse(restored.quarantined(),restored.error());assertEquals(split.junction.id(),restored.grid().resolveCableEndpoint(split.left.installation().b()).device());
@@ -255,7 +255,7 @@ class NativeCableViewTest {
             assertEquals(4,plan.recovered());
             assertNotEquals(plan.leftEnd().id(),plan.rightEnd().id());
             assertTrue(owner.cutSegment(lease,plan));assertFalse(owner.cutSegment(lease,plan));assertEquals(Set.of(id(10)),retired);
-            data.tick(2,32);assertEquals(0,data.grid().cableCurrent(plan.left().id()).orElseThrow(),1e-7);assertEquals(0,data.grid().cableCurrent(plan.right().id()).orElseThrow(),1e-7);
+            for(int tick=2;tick<=10;tick++)data.tick(tick,32);assertEquals(0,data.grid().cableCurrent(plan.left().id()).orElseThrow(),1e-7);assertEquals(0,data.grid().cableCurrent(plan.right().id()).orElseThrow(),1e-7);
             try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
                 assertFalse(restored.quarantined(),restored.error());
                 assertEquals(plan.leftEnd().id(),restored.grid().resolveCableEndpoint(plan.left().installation().b()).device());

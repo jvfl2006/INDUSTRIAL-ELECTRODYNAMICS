@@ -188,7 +188,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void traceLine(String line){if(timelineActive())timeline.line(line);}
     void traceMechanical(String line){traceLine("MECHANICAL "+line);}
     private void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub){
-        if(!timelineActive()||ids.isEmpty())return;
+        if(!timelineActive()||(ids.isEmpty()&&island.cables.isEmpty()))return;
         try{
             var n=island.network;
             String prefix="S "+tick+" "+island.specs.keySet().iterator().next()+" "+attempt+" "+sub+" "+n.getDeltaTime()+" "+n.lastSolveValid()+" "+n.isConverged()+" "+n.lastSolveResidual()+" "+n.lastSolveIterations();
@@ -579,8 +579,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             line.bind(i.network);i.reactiveCables.put(c.id(),line);i.branches.put(c.id(),line.series);
         }else{var w=new ElectricWire(c.resistance(),a,b);i.network.addWire(w);i.branches.put(c.id(),w);}
     }
-    private void installCableDynamics(Map<UUID,EmbeddedCableDynamics.State> saved){
-        for(var i:islands)for(var c:i.cables.values())if(dynamicCable(c.id())&&!i.reactiveCables.containsKey(c.id())){
+    private void installCableDynamics(Map<UUID,EmbeddedCableDynamics.State> saved,boolean existingOnly){
+        for(var i:islands)for(var c:i.cables.values())if(dynamicCable(c.id())&&!i.reactiveCables.containsKey(c.id())&&(!existingOnly||saved.containsKey(c.id()))){
             i.closeInstruments();i.branches.get(c.id()).remove();addCableBranch(i,c,saved.get(c.id()));
             i.network.setDirty();i.sampled=false;lastCableSamples.remove(c.id());var meter=meters.get(c.id());if(meter!=null)meter.reset();
         }
@@ -786,7 +786,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
-        installCableDynamics(Map.of());
+        installCableDynamics(Map.of(),false);
         lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
         committedGeneratorReactions.clear();
         evaluatedIslandPopulationLastTick=islands.size();
@@ -814,9 +814,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         try{
             for(var i:islands){
                 i.sampled=false;
-                var traceIds=traceDevices(i);
+                var traceIds=traceDevices(i);boolean traceIsland=timelineActive()&&(!traceIds.isEmpty()||!i.cables.isEmpty());
                 if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){
-                    if(!traceIds.isEmpty())traceLine("SUSPENDED "+gameTick+" "+i.specs.keySet().iterator().next());
+                    if(traceIsland)traceLine("SUSPENDED "+gameTick+" "+i.specs.keySet().iterator().next());
                     // A newly joined device is blocked while electrically connected
                     // to this island but does not acquire a permanent suspension.
                     i.effects.close();i.clearLightning();continue;
@@ -846,7 +846,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     for(int sub=0;sub<steps;sub++){
                         attemptedSubsteps++;islandAttempts++;applySubstepExcitation(i,sub,steps);i.network.singleTick();
                         if(i.network.isConverged())sampleFieldWaveforms(i,fieldTraces,sub);
-                        if(!traceIds.isEmpty())traceStep(i,traceIds,gameTick,0,sub);
+                        if(traceIsland)traceStep(i,traceIds,gameTick,0,sub);
                         if(!i.network.lastSolveValid())break;
                         if(i.network.isConverged())for(int k=0;k<thermalBranches.size();k++){
                             double amps=thermalBranches.get(k).getValue().current();
@@ -862,7 +862,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     // transactional semantics as an invalid residual. Structural,
                     // ownership and linkage exceptions still fail the authority.
                     numericalFailure=ex;
-                    if(!traceIds.isEmpty())traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
+                    if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
                 }
                 // Retry the complete 50 ms interval at double resolution, only
                 // for reproducible checkpoint-only islands. Keep the original
@@ -880,7 +880,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         for(int sub=0;sub<finer;sub++){
                             attemptedSubsteps++;islandAttempts++;applySubstepExcitation(candidate,sub,finer);candidate.network.singleTick();
                             if(candidate.network.isConverged())sampleFieldWaveforms(candidate,trialFieldTraces,sub);
-                            if(!traceIds.isEmpty())traceStep(candidate,traceIds,gameTick,1,sub);
+                            if(traceIsland)traceStep(candidate,traceIds,gameTick,1,sub);
                             if(!candidate.network.lastSolveValid())break;
                             if(candidate.network.isConverged())for(int k=0;k<trialBranches.size();k++){
                                 double amps=trialBranches.get(k).getValue().current();trialI2t[k]+=amps*amps*candidate.network.getDeltaTime();
@@ -889,10 +889,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                             if(!watched.isEmpty())candidate.voltageSweep.sample(candidate.nodes,candidate.network.isConverged());
                         }
                         if(candidate.network.lastSolveValid()){
-                            if(!traceIds.isEmpty())traceLine("RETRY_ACCEPTED "+gameTick+" "+i.specs.keySet().iterator().next());
+                            if(traceIsland)traceLine("RETRY_ACCEPTED "+gameTick+" "+i.specs.keySet().iterator().next());
                             publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;fieldTraces=trialFieldTraces;accepted=true;
                         }
-                    }catch(ArithmeticException ex){if(!traceIds.isEmpty())traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
+                    }catch(ArithmeticException ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
                     finally{if(candidate!=null&&!accepted)candidate.close();}
                 }
                 if(numericalFailure!=null||!i.network.lastSolveValid()){
@@ -903,7 +903,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         numericalFailure==null?i.network.lastSolveIterations():-1,
                         Double.isFinite(residual)?OptionalDouble.of(residual):OptionalDouble.empty(),
                         diagnosticEquipment(i),"rollback_then_explicit_resume");
-                    if(!traceIds.isEmpty())traceLine("OUTCOME "+gameTick+" "+representative+" ROLLED_BACK "+diagnostic);
+                    if(traceIsland)traceLine("OUTCOME "+gameTick+" "+representative+" ROLLED_BACK "+diagnostic);
                     for(var entry:beforeLines.entrySet())i.reactiveCables.get(entry.getKey()).restore(entry.getValue());
                     rollback.putAll(before);suspendIsland(representative);
                     for(var id:i.specs.keySet())numericalDiagnostics.put(id,diagnostic);
@@ -923,7 +923,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     if(model instanceof EmbeddedAcGenerator ac)committedGeneratorReactions.put(entry.getKey(),ac.reactionTorque());
                     else if(model instanceof EmbeddedGeneratorDevices.Commutator dc)committedGeneratorReactions.put(entry.getKey(),dc.reactionTorque());
                 }
-                if(!traceIds.isEmpty())traceLine("OUTCOME "+gameTick+" "+i.specs.keySet().iterator().next()+" ACCEPTED");
+                if(traceIsland)traceLine("OUTCOME "+gameTick+" "+i.specs.keySet().iterator().next()+" ACCEPTED");
                 if(i.network.isConverged())nextFieldWaveforms.putAll(fieldTraces);
                 validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
@@ -937,6 +937,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 replaceMany(restored,new LinkedHashMap<>(cables),rollback.keySet(),true);
             }
             acceptedFieldWaveforms=Map.copyOf(nextFieldWaveforms);
+            if(timelineActive())for(var e:acceptedFieldWaveforms.entrySet()){double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0,sq=0;for(double v:e.getValue()){min=Math.min(min,v);max=Math.max(max,v);sum+=v;sq+=v*v;}int count=e.getValue().length;if(count>0)traceLine("FIELD "+gameTick+" "+e.getKey()+" samples="+count+" min="+min+" max="+max+" mean="+(sum/count)+" rms="+Math.sqrt(sq/count));}
             tripLinkedPilots();
             advanceThermal(heatEnabled,transientI2t);
             // Clear after thermal sampling so the last converged sample remains usable.
@@ -1442,7 +1443,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var result=new EmbeddedPermanentGrid();
         try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());result.geometry.putAll(visuals);for(var e:installs.entrySet())result.attachInstallation(new NativeCableViewState(e.getKey(),e.getValue(),result.physicalCable(e.getKey()).orElseThrow()));
             result.retiredCableReactiveJ=in.getDouble("RetiredCableReactiveJ");if(!Double.isFinite(result.retiredCableReactiveJ)||result.retiredCableReactiveJ<0)throw new IllegalArgumentException("invalid retired cable energy");
-            result.installCableDynamics(lineHistory);
+            result.installCableDynamics(lineHistory,true);
             if(in.contains("NumericallySuspended")){
                 if(!(in.get("NumericallySuspended") instanceof ListTag suspended))throw new IllegalArgumentException("invalid suspension checkpoint");
                 for(var elem:suspended){

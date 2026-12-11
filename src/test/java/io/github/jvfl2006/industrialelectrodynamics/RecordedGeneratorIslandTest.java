@@ -70,7 +70,11 @@ class RecordedGeneratorIslandTest {
             }
             var panel=grid.livePanel(GEN);System.out.printf(Locale.ROOT,"RESTORED 161 REPLAY inertia=%f mean=%f range=%f..%f outputDelta=%f panel=%s%n",inertia,sum/count,min,max,panel.getDouble("electricalJ")-initialEnergy,panel);
             assertEquals("",panel.getString("fault"));assertTrue(panel.getDouble("electricalJ")>initialEnergy,"collector must actually generate power");
-            assertTrue(max<0,"no reversed tick-boundary rotation");assertTrue(sum/count< -1500,"historical collector loaded speed "+sum/count);
+            assertTrue(max<0,"no reversed tick-boundary rotation");// The legacy 16.2 kg m² and 1671 Nm profile is a deliberately undersized drive.
+            // Physical iron loss and armature reactance change its equilibrium; do not require the old lossless speed.
+            if(metricInertia)assertTrue(sum/count< -1500,"metric rotor loaded speed "+sum/count);
+            else assertTrue(sum/count< -1&&min>=-1680.1,"undersized drive must remain bounded and retain direction "+sum/count);
+            assertTrue(panel.getDouble("armatureAuditJ")<Math.max(.01,Math.abs(panel.getDouble("mechanicalJ"))*1e-6));
         }
     }
 }

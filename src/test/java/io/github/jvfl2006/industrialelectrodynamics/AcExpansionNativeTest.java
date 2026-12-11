@@ -34,7 +34,7 @@ class AcExpansionNativeTest {
         var s=m.snapshot().getCompound("IEDGenerator");double energy=.5*Math.pow(1800*Math.PI/30,2);
         assertTrue(s.getDouble("shaftJ")<=energy+1e-4);
         assertTrue(s.getDouble("outputJ")>0);
-        assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ"),1e-4);
+        assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ")+s.getDouble("armatureDampingJ")+m.apiPanel().getDouble("armatureStoredJ")-s.getDouble("armatureStructureJ"),1e-4);
         var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());assertFalse(restored.apiPanel().getBoolean("active"));m.unbind();n.cleanup();
     }
     @Test void enabledStationaryArmatureAcceptsReturnedEnergyWithoutInventingShaftWork(){
@@ -51,7 +51,7 @@ class AcExpansionNativeTest {
             assertEquals("",p.getString("fault"));
             assertEquals(0,p.getDouble("mechanicalJ"),1e-8);
             assertTrue(p.getDouble("electricalJ")< -100,"stationary connected winding must absorb returned energy");
-            assertEquals(-p.getDouble("electricalJ"),p.getDouble("lossJ"),1e-6);
+            assertEquals(-p.getDouble("electricalJ"),p.getDouble("lossJ")+p.getDouble("armatureStoredJ")+p.getDouble("armatureDampingJ")-p.getDouble("armatureStructureJ"),1e-6);
         }finally{m.unbind();n.cleanup();}
     }
     private static EmbeddedAcGenerator trippedAc(String type,String fault,double temperature,double limit){
