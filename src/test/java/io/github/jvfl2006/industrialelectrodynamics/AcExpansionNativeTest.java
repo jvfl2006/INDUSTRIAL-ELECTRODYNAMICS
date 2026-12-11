@@ -43,37 +43,38 @@ class AcExpansionNativeTest {
         var t=new CompoundTag();t.putInt("poles",4);t.putDouble("voltageLimit",limit);
         t.putDouble("currentLimit",800);t.putBoolean("enabled",enable);return t;
     }
-    @Test void liveApplyRearmsOnlyOvervoltageWithUpdatedLimits(){
+    @Test void liveApplyMigratesLegacyOvervoltageWithoutReinstatingLimits(){
         for(String type:new String[]{EmbeddedGeneratorDevices.AC_SINGLE,EmbeddedGeneratorDevices.AC_STAR,EmbeddedGeneratorDevices.AC_DELTA}){
             var m=trippedAc(type,"OVERVOLTAGE",25,36000);
             m.configurePanel(acSettings(50000,true));
-            var p=m.apiPanel();assertEquals(50000,p.getDouble("voltageLimit"));
+            var p=m.apiPanel();assertFalse(p.contains("voltageLimit"));assertFalse(p.contains("currentLimit"));
             assertEquals("",p.getString("fault"));assertTrue(p.getBoolean("enabled"));
             assertTrue(p.getBoolean("active"));assertEquals(1800,p.getDouble("rpm"));
             var saved=m.snapshot().getCompound("IEDGenerator");
-            assertEquals(50000,saved.getDouble("voltageLimit"));assertEquals("",saved.getString("fault"));
+            assertFalse(saved.contains("voltageLimit"));assertEquals("",saved.getString("fault"));
         }
-        var alreadyApplied=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",25,50000);
-        alreadyApplied.configurePanel(acSettings(50000,true));assertTrue(alreadyApplied.apiPanel().getBoolean("active"));
     }
-    @Test void liveApplyDoesNotClearOtherFaultsOrBypassShaftInterlock(){
-        for(String fault:new String[]{"OVERCURRENT","OVERHEAT","TIME STEP / FREQUENCY","SHAFT ENERGY DEFICIT","INVALID SOLVER SAMPLE"}){
+    @Test void liveApplyClearsLegacyElectricalTripsButNotNumericalFaultsOrShaftInterlock(){
+        for(String fault:new String[]{"OVERCURRENT","OVERHEAT","TIME STEP / FREQUENCY"}){
+            var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,fault,25,36000);
+            m.configurePanel(acSettings(50000,true));
+            assertEquals("",m.apiPanel().getString("fault"));assertTrue(m.apiPanel().getBoolean("enabled"));
+        }
+        for(String fault:new String[]{"SHAFT ENERGY DEFICIT","INVALID SOLVER SAMPLE"}){
             var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,fault,25,36000);
             m.configurePanel(acSettings(50000,true));
             assertEquals(fault,m.apiPanel().getString("fault"));assertFalse(m.apiPanel().getBoolean("enabled"));
+            var reset=new CompoundTag();reset.putBoolean("reset",true);
+            assertThrows(IllegalArgumentException.class,()->m.configurePanel(reset));
         }
-        var hot=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",160,36000);
-        hot.configurePanel(acSettings(50000,true));assertFalse(hot.apiPanel().getBoolean("enabled"));
         var disabled=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",25,36000);
-        disabled.configurePanel(acSettings(50000,false));assertEquals("OVERVOLTAGE",disabled.apiPanel().getString("fault"));
+        disabled.configurePanel(acSettings(50000,false));assertFalse(disabled.apiPanel().getBoolean("enabled"));
         var change=acSettings(50000,true);change.putInt("poles",6);
         assertThrows(IllegalArgumentException.class,()->disabled.configurePanel(change));
-        var reset=new CompoundTag();reset.putBoolean("reset",true);
-        assertThrows(IllegalArgumentException.class,()->disabled.configurePanel(reset));
     }
-    @Test void hotOvervoltageCannotRearmAfterCoolingWithoutReset(){
+    @Test void hotCollectorRemainsEnabledAndRetainsThermalEvidence(){
         var m=trippedAc(EmbeddedGeneratorDevices.AC_SINGLE,"OVERVOLTAGE",1900,50000);
-        assertEquals("OVERHEAT",m.apiPanel().getString("fault"));
+        assertEquals("",m.apiPanel().getString("fault"));assertTrue(m.apiPanel().getBoolean("enabled"));
         assertEquals(1900,m.apiPanel().getDouble("temperature"),0);
         var trace=m.apiPanel().getCompound("thermalTripSample");
         assertEquals("restored_hot_state",trace.getString("origin"));
@@ -82,25 +83,24 @@ class AcExpansionNativeTest {
         var saved=m.snapshot();saved.getCompound("IEDGenerator").putDouble("temperature",25);
         var cooled=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,saved);
         cooled.configurePanel(acSettings(60000,true));
-        assertFalse(cooled.apiPanel().getBoolean("enabled"));assertEquals("OVERHEAT",cooled.apiPanel().getString("fault"));
+        assertTrue(cooled.apiPanel().getBoolean("enabled"));assertEquals("",cooled.apiPanel().getString("fault"));
         assertEquals(trace,cooled.apiPanel().getCompound("thermalTripSample"));
         var reset=new CompoundTag();reset.putBoolean("reset",true);cooled.configurePanel(reset);
-        cooled.configurePanel(acSettings(60000,true));assertTrue(cooled.apiPanel().getBoolean("enabled"));
+        assertTrue(cooled.apiPanel().getBoolean("enabled"));
         assertTrue(cooled.apiPanel().getCompound("thermalTripSample").isEmpty());
     }
-    @Test void virtualThermalTripRecordsTheAcceptedStepRatherThanClamping(){
-        // Game-state fixture near its existing trip threshold, no rating change.
+    @Test void virtualThermalDiagnosticRecordsAcceptedStepWithoutTrip(){
         var root=new CompoundTag();var state=new CompoundTag();
         state.putDouble("temperature",159.999999);root.put("IEDGenerator",state);
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,root);
         m.bind(n,new IElectricNode[]{a,b});n.addWire(new ElectricWire(2,a,b));
         try{
-            for(int tick=0;tick<20&&m.apiPanel().getString("fault").isEmpty();tick++){
+            for(int tick=0;tick<20&&m.apiPanel().getCompound("thermalTripSample").isEmpty();tick++){
                 m.mechanicalSample(1800,1,2,.5);n.calculate(128);
             }
-            var panel=m.apiPanel();assertEquals("OVERHEAT",panel.getString("fault"));
-            assertFalse(panel.getBoolean("enabled"));
+            var panel=m.apiPanel();assertEquals("",panel.getString("fault"));
+            assertTrue(panel.getBoolean("enabled"));
             var trace=panel.getCompound("thermalTripSample");
             assertEquals("solved_game_step",trace.getString("origin"));
             assertTrue(trace.getDouble("temperatureBefore")<160);
@@ -109,10 +109,10 @@ class AcExpansionNativeTest {
             assertTrue(trace.getDouble("stepSeconds")>0);
             var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());
             assertEquals(trace,restored.apiPanel().getCompound("thermalTripSample"));
-            assertFalse(restored.apiPanel().getBoolean("enabled"));
+            assertTrue(restored.apiPanel().getBoolean("enabled"));
         }finally{m.unbind();n.cleanup();}
     }
-    @Test void twoHighImpedanceMetersDoNotTripBelowVoltageLimit(){
+    @Test void twoHighImpedanceMetersRecordPeakWithoutLegacyVoltageTrip(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
         m.bind(n,new IElectricNode[]{a,b});m.configurePanel(acSettings(50000,true));
@@ -125,11 +125,10 @@ class AcExpansionNativeTest {
             }
             m.configurePanel(acSettings(36000,true));
             m.mechanicalSample(1800,1000,244,.5);n.calculate(128);
-            var p=m.apiPanel();assertEquals("OVERVOLTAGE",p.getString("fault"));
-            var sample=p.getCompound("tripSample");assertTrue(sample.getDouble("peakV")>36000*Math.sqrt(2));
-            assertEquals(36000,sample.getDouble("limitV"));
+            var p=m.apiPanel();assertEquals("",p.getString("fault"));assertTrue(p.getBoolean("enabled"));
+            assertTrue(p.getDouble("peakVoltage")>36000*Math.sqrt(2));
             var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());
-            assertEquals(sample,restored.apiPanel().getCompound("tripSample"));
+            assertEquals(p.getDouble("peakVoltage"),restored.apiPanel().getDouble("peakVoltage"));
         }finally{m.unbind();n.cleanup();}
     }
     @Test void unformedHvdcCannotEnableAndKeepsValveHistory(){
