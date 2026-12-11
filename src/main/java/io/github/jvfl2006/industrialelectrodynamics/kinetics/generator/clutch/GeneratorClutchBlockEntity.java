@@ -21,6 +21,7 @@ import io.github.jvfl2006.industrialelectrodynamics.base.*;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.rotor.RotorBehaviour;
 import io.github.jvfl2006.industrialelectrodynamics.mechanics.*;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -31,7 +32,8 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private boolean motor;
     private int currentRedstonePower,previousSignal;
     private float load,appliedTorque;
-    private double sourceRpm,governedTorque,governedTarget,lastVisualRpm=Double.NaN;
+    private double sourceRpm,governedTorque,governedTarget,sampledLimit,lastVisualRpm=Double.NaN;
+    private double solvedRotorPower,solvedSlipPower;private boolean solvedAcReport;
     private float sourceAngle;
     public float sourceVisualAngle(float partial){
         if(motor)return rotorBehaviour.getAngle()+rotorBehaviour.getAngularVelocity()*.3f*partial;
@@ -44,7 +46,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     }
     public void rebuildRotor(){if(level!=null&&!level.isClientSide&&rotorBehaviour!=null)rotorBehaviour.checkConnectivity(null);}
     public void updateStrength(int p){currentRedstonePower=Math.max(0,Math.min(15,p));setChanged();}
-    public void toggleMode(){motor=!motor;load=0;appliedTorque=0;notifyUpdate();}
+    public void toggleMode(){motor=!motor;load=0;appliedTorque=0;solvedAcReport=false;notifyUpdate();}
     private double nominalTorque(){
         final double[] sum={0};rotorBehaviour.forEachSegment(s->sum[0]+=s.nominalStressImpact());
         return sum[0]*(Math.PI/2)*(15-currentRedstonePower)/15;
@@ -53,11 +55,13 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         return NativeMechanicalTransmission.resolve(level,worldPosition,getBlockState().getValue(GeneratorClutchBlock.FACING));
     }
     @Override public float forceSpeed(){
+        if(level!=null)currentRedstonePower=level.getBestNeighborSignal(worldPosition);
         link=motor?null:resolve();
-        sourceRpm=link==null?0:link.drive().rpm();
-        if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
+        var drive=link==null?MechanicalEndpoint.Drive.OFF:link.drive();
+        sourceRpm=drive.rpm();sampledLimit=Math.min(nominalTorque(),Math.max(0,drive.torqueLimitNm()));
+        if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000||!Double.isFinite(sampledLimit)){sourceRpm=sampledLimit=0;return 0;}
         governedTarget=sourceRpm;governedTorque=0;
-        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm())),appliedTorque);
+        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,sampledLimit,appliedTorque);
             governedTarget=command.targetRpm();governedTorque=command.torqueLimit();
         }
         return (float)governedTarget;
@@ -65,13 +69,25 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     @Override public float sourceForce(float velocity){
         if(motor||link==null)return 0;
         if(link.governor()!=null)return (float)governedTorque;
-        return (float)Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm()));
+        return (float)sampledLimit;
     }
     @Override public void receiveAppliedTorque(float torque,float limit){
         if(motor)return;
+        solvedAcReport=false;
         appliedTorque=Math.abs(torque);double nominal=nominalTorque();load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
         if(link!=null){link.draw(appliedTorque,sourceRpm);
             if(link.governor()!=null)link.governor().governorSlip(Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rotorBehaviour.getAngularVelocity()))*Math.PI/30*.05));
+        }
+    }
+    @Override public float sampledSourceRpm(float targetRpm){return (float)sourceRpm;}
+    @Override public void receiveSolvedDrive(AcShaftDrive.Input input,AcShaftDrive.Work work){
+        if(motor)return;
+        appliedTorque=(float)Math.abs(work.averageTorque());double nominal=nominalTorque();
+        load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
+        solvedAcReport=true;solvedRotorPower=work.rotorJ()/.05;solvedSlipPower=work.slipJ()/.05;
+        if(link!=null){
+            link.draw(appliedTorque,input.sourceRpm());
+            if(link.governor()!=null)link.governor().governorSlip(work.slipJ());
         }
     }
     public int getRedstoneOutput(){return Math.min(15,(int)Math.ceil(load*15));}
@@ -100,8 +116,8 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     public String report(){
         double rpm=rotorBehaviour.getAngularVelocity();
         return String.format(Locale.ROOT,"%s | shaft %.1f RPM | rotor %.1f RPM | %.2f N m | %.1f W | slip %.1f W",
-            motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,Math.abs(appliedTorque*rpm*Math.PI/30),
-            motor?0:Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rpm))*Math.PI/30));
+            motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,solvedAcReport&&!motor?solvedRotorPower:Math.abs(appliedTorque*rpm*Math.PI/30),
+            motor?0:solvedAcReport?solvedSlipPower:Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rpm))*Math.PI/30));
     }
     @Override public void remove(){rotorBehaviour.remove();super.remove();}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");if(client){double rpm=t.getDouble("IEDSourceVisualRPM");sourceRpm=Double.isFinite(rpm)&&Math.abs(rpm)<=30000?rpm:0;}}
