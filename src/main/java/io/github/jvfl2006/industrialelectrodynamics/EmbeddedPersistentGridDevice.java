@@ -135,6 +135,7 @@ abstract class EmbeddedPersistentGridDevice {
         if(kind.battery())return new Battery(kind,state);
         if(kind.meter())return new Built(state){
             final FixedMeterModel meter=new FixedMeterModel(kind,saved);
+            EmbeddedMonitoredResistance port;
             void build(EmbeddedCircuitAccess b){
                 
                 b.setTerminalCount(2);
@@ -142,8 +143,9 @@ abstract class EmbeddedPersistentGridDevice {
                     Port(){super(meter.resistance,b.terminalNode(0),b.terminalNode(1));}
                     public void postUpperSolve(){if(getNetwork()!=null)meter.sample(potentialDifference(),current(),getNetwork().getDeltaTime(),isConverged());}
                 }
-                b.addWire(new Port());
+                port=new Port();b.addWire(port);
             }
+            void configurePanel(CompoundTag t){if(!t.contains("highVoltage",1))throw new IllegalArgumentException("missing meter range");meter.configureRange(t.getBoolean("highVoltage"));if(port!=null)port.setResistance(meter.resistance);}
             CompoundTag apiPanel(){return meter.panel();}
             CompoundTag snapshot(){return meter.checkpoint(saved);}
         };

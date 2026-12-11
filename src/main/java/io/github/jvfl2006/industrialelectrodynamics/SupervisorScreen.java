@@ -24,7 +24,7 @@ final class SupervisorScreen extends Screen {
     private EditBox p,s,v,f;
     private Button apply,choose,prev,next,resetInsulation;
     private final EditBox[] windingFields=new EditBox[2];
-    private final Button[] windingApply=new Button[2],windingInsulation=new Button[2];
+    private final Button[] windingApply=new Button[2],windingInsulation=new Button[2],windingGauge=new Button[2];
     private final long[] windingPositions=new long[2];
     private final int[] windingSections=new int[2];
     private final int[] observedTurns=new int[]{-1,-1};
@@ -90,7 +90,7 @@ final class SupervisorScreen extends Screen {
     private void saveDraft(){if(p!=null){pDraft=p.getValue();sDraft=s.getValue();vDraft=v.getValue();fDraft=f.getValue();}}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;clearWidgets();p=s=v=f=null;apply=choose=prev=next=resetInsulation=null;
-        java.util.Arrays.fill(windingFields,null);java.util.Arrays.fill(windingApply,null);java.util.Arrays.fill(windingInsulation,null);java.util.Arrays.fill(observedTurns,-1);
+        java.util.Arrays.fill(windingFields,null);java.util.Arrays.fill(windingApply,null);java.util.Arrays.fill(windingInsulation,null);java.util.Arrays.fill(windingGauge,null);java.util.Arrays.fill(observedTurns,-1);
         String[] tabs={"structure","windings","diagnostic","help","magnetics","thermal","electrical","protection","energy","overview"};
         int group=tab/3;
         addRenderableWidget(Button.builder(Component.literal("<"),b->{saveDraft();tab=((group+3)%4)*3;init();}).bounds(x+7,y+26,20,19).build());
@@ -111,6 +111,7 @@ final class SupervisorScreen extends Screen {
                 windingInsulation[j]=addRenderableWidget(Button.builder(Component.literal("--"),b->cycleInsulation(slot)).bounds(x+19+j*150,y+73,128,16).build());
                  windingFields[j]=edit(19+j*150,133,65,"");
                 windingApply[j]=addRenderableWidget(Button.builder(tr("apply"),b->applyWinding(slot)).bounds(x+88+j*150,y+133,59,18).build());
+                windingGauge[j]=addRenderableWidget(Button.builder(Component.literal("--"),b->cycleGauge(slot)).bounds(x+19+j*150,y+151,128,13).build());
             }
             if(tab==7)resetInsulation=addRenderableWidget(Button.builder(tr("reset_insulation"),b->{if(editable()&&data.getBoolean("insulationTripped")){var cmd=new CompoundTag();cmd.putBoolean("resetInsulation",true);LabNetwork.request(pos,true,cmd);}}).bounds(x+12,y+199,130,19).build());
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose()).bounds(x+238,y+199,66,19).build());
@@ -128,13 +129,14 @@ final class SupervisorScreen extends Screen {
         int pages=Math.max(1,(coils().size()+1)/2);page=Math.min(page,pages-1);if(prev!=null){prev.active=page>0;next.active=page+1<pages;}
         for(int j=0;j<2;j++)if(windingFields[j]!=null){
             int index=page*2+j;boolean exists=index<coils().size();
-            windingFields[j].visible=exists;windingApply[j].visible=exists;windingInsulation[j].visible=exists;
+            windingFields[j].visible=exists;windingApply[j].visible=exists;windingInsulation[j].visible=exists;windingGauge[j].visible=exists;
             if(!exists){observedTurns[j]=-1;continue;}
             var c=coils().getCompound(index);long pos=c.getLong("windingPos");int sections=c.getInt("sections"),turns=c.getInt("turns");
             if(windingPositions[j]!=pos||windingSections[j]!=sections||observedTurns[j]!=turns){
                 windingPositions[j]=pos;windingSections[j]=sections;observedTurns[j]=turns;windingFields[j].setValue(Integer.toString(turns));
             }
-            windingFields[j].setEditable(ok);windingApply[j].active=ok;windingInsulation[j].active=ok;
+            windingFields[j].setEditable(ok);windingApply[j].active=ok;windingInsulation[j].active=ok;windingGauge[j].active=ok&&c.getDouble("maxConductorMm2")>=10;
+            windingGauge[j].setMessage(Component.literal(String.format(Locale.ROOT,"Cu %.0f / %.0f mm²",c.getDouble("conductorMm2"),c.getDouble("maxConductorMm2"))));
              var cls=windingClass(c);windingInsulation[j].setMessage(Component.literal(cls.label+" | "+EngineeringDisplay.quantity(cls.withstandPeak,"V")).withStyle(style->style.withColor(cls.color)));
         }
     }
@@ -144,6 +146,14 @@ final class SupervisorScreen extends Screen {
          var c=coils().getCompound(index);var values=ElectricalClass.values();var next=values[(windingClass(c).ordinal()+1)%values.length];
          var cmd=new CompoundTag();cmd.putInt("windingIndex",index);cmd.putLong("windingPos",c.getLong("windingPos"));cmd.putInt("windingSections",c.getInt("sections"));cmd.putString("insulationClass",next.name());
          LabNetwork.request(pos,true,cmd);error="";
+     }
+     private void cycleGauge(int slot){
+        int index=page*2+slot;if(!editable()||index>=coils().size())return;
+        var c=coils().getCompound(index);double current=c.getDouble("conductorMm2"),max=c.getDouble("maxConductorMm2"),next=6;
+        for(double gauge:new double[]{6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630,800,1000,1600,2500})
+            if(gauge>current&&gauge<=max){next=gauge;break;}
+        var cmd=new CompoundTag();cmd.putInt("windingIndex",index);cmd.putLong("windingPos",c.getLong("windingPos"));cmd.putInt("windingSections",c.getInt("sections"));cmd.putDouble("conductorMm2",next);
+        LabNetwork.request(pos,true,cmd);error="";
      }
      private void applyWinding(int slot){
         int index=page*2+slot;if(!editable()||index>=coils().size())return;

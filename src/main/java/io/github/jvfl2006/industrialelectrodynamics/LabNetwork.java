@@ -66,6 +66,7 @@ public final class LabNetwork {
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p,BlockEntity be){
+        if(be instanceof IedDeviceBlockEntity view&&"MULTIMETER".equals(view.nativeDeviceType()))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof IedDeviceBlockEntity view&&("lead_charger".equals(view.nativeDeviceType())||view.nativeDeviceType()!=null&&view.nativeDeviceType().startsWith("cell_charger:")||view.nativeDeviceType()!=null&&(view.nativeDeviceType().startsWith("LEAD_")||view.nativeDeviceType().startsWith("CELL_"))))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof IedDeviceBlockEntity view&&view.nativeDeviceType()!=null&&(view.nativeDeviceType().startsWith("hvdc:")||view.nativeDeviceType().startsWith("converter:")&&ConverterKind.valueOf(view.nativeDeviceType().substring(10)).advanced()||EmbeddedGeneratorDevices.acOutput(view.nativeDeviceType())||view.nativeDeviceType().equals("protection:SYNC")))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());

@@ -22,7 +22,7 @@ public final class LabScreen extends Screen {
     private boolean ac,enabled,eventsTab,qualityTab;
     private int x,y,ticks,sinceReply;
     private String error="";
-    private Button mode,power;
+    private Button mode,power,meterRange;
     private LabScreen(BlockPos pos,CompoundTag data){
         super(Component.translatable("block.industrialelectrodynamics."+("source".equals(data.getString("kind"))?"programmable_source":data.getString("kind"))));
         this.pos=pos;this.data=data;kind=data.getString("kind");ac=data.getBoolean("ac");enabled=data.getBoolean("enabled");
@@ -31,7 +31,7 @@ public final class LabScreen extends Screen {
         if(p.data()==null)return;
         var mc=Minecraft.getInstance();
         if(p.open())mc.setScreen(new LabScreen(p.pos(),p.data()));
-        else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos())){s.data=p.data();s.sinceReply=0;}
+        else if(mc.screen instanceof LabScreen s&&s.pos.equals(p.pos())){s.data=p.data();s.sinceReply=0;if(s.meterRange!=null){s.meterRange.setMessage(s.rangeLabel());s.meterRange.active=s.data.getBoolean("editable");}}
     }
     private static Component tr(String k){return Component.translatable("ied.ui."+k);}
     boolean graphicalFixtureReady(){return quality()&&data.contains("qualityHistory",10);}
@@ -43,6 +43,7 @@ public final class LabScreen extends Screen {
     private boolean recorder(){return quality()||"experimental_voltage_recorder".equals(kind);}
     private boolean scope(){return "oscilloscope".equals(kind)||recorder();}
     private boolean ammeter(){return "ammeter".equals(kind);}
+    private Component rangeLabel(){return Component.literal(data.getBoolean("highVoltage")?"HV | 10 MV / 1 TΩ":"LV | 1 kV / 10 MΩ");}
     @Override protected void init(){
         x=(width-W)/2;y=(height-H)/2;fields.clear();clearWidgets();
         if(source()){
@@ -62,6 +63,9 @@ public final class LabScreen extends Screen {
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+97,140,20).build()).active=data.getBoolean("editable");
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+97,137,20).build());
         }
+        meterRange=null;
+        if("multimeter".equals(kind))meterRange=addRenderableWidget(Button.builder(rangeLabel(),b->{var t=new CompoundTag();t.putBoolean("highVoltage",!data.getBoolean("highVoltage"));LabNetwork.request(pos,true,t);}).bounds(x+12,y+H-24,174,18).build());
+        if(meterRange!=null)meterRange.active=data.getBoolean("editable");
         if(recorder()){
             int size=quality()?67:96;
             addRenderableWidget(Button.builder(tr("waveform_tab"),b->{eventsTab=qualityTab=false;init();}).bounds(x+12,y+H-24,size,18).build()).active=eventsTab||qualityTab;
@@ -108,7 +112,7 @@ public final class LabScreen extends Screen {
     @Override public void tick(){super.tick();sinceReply++;if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
     private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
-    private String num(String key,String suffix){return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
+    private String num(String key,String suffix){return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&!data.getBoolean("rangeExceeded")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
     private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);

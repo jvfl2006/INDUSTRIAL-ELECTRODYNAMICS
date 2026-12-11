@@ -65,9 +65,20 @@ public final class WindingGeometry {
    }
    return length;
  }
- public static double supervisorResistance(double length){return 1.72e-8*length/SUPERVISOR_CONDUCTOR_AREA;}
- public static double supervisorThermalCapacity(double length){
+ public static double supervisorResistance(double length){return supervisorResistance(length,6);}
+ public static double supervisorResistance(double length,double areaMm2){return 1.72e-8*length/(areaMm2*1e-6);}
+ public static double maxCopperAreaMm2(double length,int cells,boolean metric){
+  if(!Double.isFinite(length)||length<=0||cells<1)throw new IllegalArgumentException("invalid winding volume");
+  // 20% of the gross winding cells reserved for copper; remaining volume is core, insulation and clearance.
+  return metric?Math.min(2500,Math.max(6,.20*cells/length*1e6)):6;
+ }
+ public static double windingAreaMm2(double requested,double length,int cells,boolean metric){
+  if(!Double.isFinite(requested)||requested<6||requested>maxCopperAreaMm2(length,cells,metric)+1e-9)throw new IllegalArgumentException("Conductor does not fit winding volume");
+  return requested;
+ }
+ public static double supervisorThermalCapacity(double length){return supervisorThermalCapacity(length,6);}
+ public static double supervisorThermalCapacity(double length,double areaMm2){
    var copper=CableProfile.Material.COPPER;
-   return length*SUPERVISOR_CONDUCTOR_AREA*copper.density*copper.specificHeat;
+   return length*areaMm2*1e-6*copper.density*copper.specificHeat;
  }
 }

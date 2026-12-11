@@ -1164,7 +1164,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         else throw new IllegalArgumentException("not a battery");
     }
     static boolean supportsFamilyPanel(String type){
-        return type.startsWith("hvdc:")||EmbeddedGeneratorDevices.acOutput(type)||type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
+        return type.equals("MULTIMETER")||type.startsWith("hvdc:")||EmbeddedGeneratorDevices.acOutput(type)||type.equals("supervisor")||type.equals("tesla")||type.equals("lead_charger")||type.startsWith("cell_charger:")||type.startsWith("phase:")||type.startsWith("converter:")||type.startsWith("protection:")||type.startsWith("transformer:");
     }
     private Device unformedSupervisor(Device spec){
         var m=(EmbeddedSupervisorDevice)model(spec.id());var root=m.snapshot();var n=root.getCompound("IEDSupervisor");
@@ -1264,7 +1264,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 root=unformedSupervisor(spec).state();n=root.getCompound("IEDSupervisor");n.remove(SupervisorSettings.KEY);
                 if(config.getBoolean("auto"))n.remove("selected");else n.putLong("selected",config.getLong("root"));
             }else if(config.contains("windingIndex")){
-                if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||(!config.contains("windingTurns",3)&&!config.contains("insulationClass",8)))
+                if(!n.getBoolean("formed")||!config.contains("windingIndex",3)||!config.contains("windingPos",4)||!config.contains("windingSections",3)||(!config.contains("windingTurns",3)&&!config.contains("insulationClass",8)&&!config.contains("conductorMm2",99)))
                     throw new IllegalArgumentException("Incomplete winding edit");
                 var coils=n.getList("coils",10);int index=config.getInt("windingIndex");
                 if(index<0||index>=coils.size())throw new IllegalArgumentException("Unknown winding");
@@ -1276,6 +1276,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     coil.putInt("turnsOverride",turns);
                 }
                 if(config.contains("insulationClass",8))coil.putString("insulationClass",ElectricalClass.valueOf(config.getString("insulationClass")).name());
+                if(config.contains("conductorMm2",99))coil.putDouble("conductorMm2",config.getDouble("conductorMm2"));
                 n.putDouble("structureLossJ",n.getDouble("structureLossJ")+((EmbeddedSupervisorDevice)m).energy());n.remove("history");
             }else{
                 double p=config.getDouble("p"),s=config.getDouble("s");

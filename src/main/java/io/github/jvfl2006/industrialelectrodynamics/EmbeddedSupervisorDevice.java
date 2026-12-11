@@ -9,7 +9,7 @@ import net.minecraft.nbt.ListTag;
  * and physical coil aliases are deliberately separate from this model. */
 final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built {
  static final int MAX_COILS=16;
- record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength,boolean thermalCopper,int capacity){
+ record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength,boolean thermalCopper,int capacity,double conductorMm2){
   Coil {if(turns<10||turns>capacity||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
  private double copperLossJ,magnetizingLossJ;
@@ -59,7 +59,8 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    if(n.contains("windingLanes")&&lanes.length!=windingSections)throw new IllegalArgumentException("invalid winding geometry payload");
    int capacity=NativeWindingTopology.capacity(n);
    double length=WindingGeometry.volumeCopperLength(turns,windingSections,lanes,n.getIntArray("windingCells"),metricGeometry);
-   var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length,lanes.length!=0,capacity);
+   double area=WindingGeometry.windingAreaMm2(n.contains("conductorMm2",99)?number(n,"conductorMm2"):6,length,capacity/WindingGeometry.CAPACITY_PER_SECTION,metricGeometry);
+   var c=new Coil(turns,n.getInt("sign"),n.getBoolean("secondary"),windingSections,n.getLong("pos"),length,lanes.length!=0,capacity,area);
    if(!positions.add(c.position()))throw new IllegalArgumentException("duplicate winding");
    sections+=c.sections();parsed.add(c);
   }
@@ -145,7 +146,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   }
   for(int j=1;j<cores.size();j++){validateHistory(h,historyKey("flux",j));validateHistory(h,historyKey("voltage",j));}
   heatCapacity=core==null?0:CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"),metricGeometry,settings.getInt("solidCoreCells"))
-      +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.copperLength())).sum();
+      +coils.stream().mapToDouble(c->WindingGeometry.supervisorThermalCapacity(c.copperLength(),c.conductorMm2())).sum();
  }
  private static void validateHistory(CompoundTag h,String key){
   if(h.contains(key)&&(!h.contains(key,99)||!Double.isFinite(h.getDouble(key))))
@@ -165,7 +166,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  }
  private double temperature(){return ResistorPhysics.AMBIENT+thermal.retained()/heatCapacity;}
  private double copperResistance(Coil coil){
-  double cold=WindingGeometry.supervisorResistance(coil.copperLength());
+  double cold=WindingGeometry.supervisorResistance(coil.copperLength(),coil.conductorMm2());
   return coil.thermalCopper()?cold*CableProfile.Material.COPPER.resistanceFactor(temperature()):cold;
  }
  private final class WindingPort extends EmbeddedTrapezoidalReactiveWire{
@@ -333,8 +334,9 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
     t.putInt("magneticModeCount",count);
    }
    t.putInt("sections",c.sections());t.putInt("capacity",c.capacity());t.putInt("windingCells",c.capacity()/WindingGeometry.CAPACITY_PER_SECTION);
+   t.putDouble("conductorMm2",c.conductorMm2());t.putDouble("maxConductorMm2",WindingGeometry.maxCopperAreaMm2(c.copperLength(),c.capacity()/WindingGeometry.CAPACITY_PER_SECTION,metricGeometry));
    t.putDouble("copperResistance",copperResistance(c));
-   t.putDouble("coldCopperResistance",WindingGeometry.supervisorResistance(c.copperLength()));
+   t.putDouble("coldCopperResistance",WindingGeometry.supervisorResistance(c.copperLength(),c.conductorMm2()));
    t.putString("pos",net.minecraft.core.BlockPos.of(c.position()).toShortString());t.putLong("windingPos",c.position());
    t.putBoolean("customTurns",savedCoils.getCompound(j).contains("turnsOverride",99));
    if(windingClasses[j]!=null)t.putString("insulationClass",windingClasses[j].name());t.putDouble("insulationLimit",windingLimits[j]);
