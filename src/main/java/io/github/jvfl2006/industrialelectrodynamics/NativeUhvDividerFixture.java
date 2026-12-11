@@ -23,6 +23,8 @@ final class NativeUhvDividerFixture {
     private final double testVolts;
     private int phase;
     private long started;
+    private long stableSince=-1;
+    private double previousError=Double.NaN;
     private double ratedInput, ratedOutput;
 
     NativeUhvDividerFixture(ServerLevel level, BlockPos origin, EmbeddedPermanentGrid grid, long tick, boolean rated) {
@@ -113,9 +115,24 @@ final class NativeUhvDividerFixture {
         }
         if (tick - started < 10) return false;
         double input = observed.getDouble("primaryV"), output = meter.getDouble("vrms");
-        if (!observed.getBoolean("primaryMeasured") || !meter.getBoolean("measured")
-                || Math.abs(input - testVolts) >= 1 || Math.abs(output - input / 1000) >= .01) {
-            require(tick - started < 100, "incorrect physical tap reading " + supply + " / " + observed + " / " + meter);
+        double instant=grid.voltage(new EmbeddedPermanentGrid.Terminal(id(grid,divider),2),
+                new EmbeddedPermanentGrid.Terminal(id(grid,divider),1)).orElse(Double.NaN);
+        double error=Math.abs(output-input/1000), instantError=Math.abs(instant-input/1000);
+        require(!observed.getBoolean("failed"),"unexpected divider insulation failure at rated voltage");
+        // The installed capacitive cables and one-second RMS windows require a
+        // bounded settling period. Never replace the measured tap by a computed value.
+        boolean accurate=observed.getBoolean("primaryMeasured")&&meter.getBoolean("measured")
+                &&Math.abs(input-testVolts)<1&&error<.01&&instantError<.01;
+        if(!accurate)stableSince=-1;
+        else if(stableSince<0)stableSince=tick;
+        if((tick-started)%20==0){
+            LogUtils.getLogger().info("IED_DIVIDER_SETTLING: rated={} elapsedTicks={} input={} rms={} instant={} error={} previousError={}",
+                    rated,tick-started,input,output,instant,error,previousError);
+            previousError=error;
+        }
+        // Require an additional full measurement window at the original accuracy.
+        if(stableSince<0||tick-stableSince<20){
+            require(tick-started<(rated?240:140),"incorrect or unsettled physical tap reading; instantaneous="+instant+" error="+error+" / "+supply+" / "+observed+" / "+meter);
             return false;
         }
         require(observed.getBoolean("aux") && observed.getDouble("loss") > 0 && !observed.getBoolean("failed"),
