@@ -17,6 +17,18 @@ public final class CreateStressCalibration {
     public static double wattsPerStressUnit() {
         return NM_PER_IMPACT * RotationalDynamics.RAD_PER_RPM;
     }
+    /** Adjustable SI convention; Create itself has no physical torque unit. */
+    public static final double DEFAULT_INDUSTRIAL_SCALE=100;
+    public static double impactForTorque(double torqueNm,double scale){return impactForTorque(torqueNm)/checkedScale(scale);}
+    public static double torqueForImpact(double impact,double scale){return torqueForImpact(impact)*checkedScale(scale);}
+    public static double availableTorque(double capacitySU,double demandSU,double ownImpact,double rpm,double scale){
+        return availableTorque(capacitySU,demandSU,ownImpact,rpm)*checkedScale(scale);
+    }
+    public static double wattsPerStressUnit(double scale){return wattsPerStressUnit()*checkedScale(scale);}
+    private static double checkedScale(double scale){
+        if(!Double.isFinite(scale)||scale<=0)throw new IllegalArgumentException("Invalid Create SI calibration");
+        return scale;
+    }
     /** Existing reservation is counted back once; no use of other machines' reserved SU. */
     public static double availableTorque(double capacitySU, double demandSU,
                                          double ownImpact, double rpm) {

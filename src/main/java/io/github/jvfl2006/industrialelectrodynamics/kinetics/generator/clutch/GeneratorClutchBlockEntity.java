@@ -31,7 +31,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private boolean motor;
     private int currentRedstonePower,previousSignal;
     private float load,appliedTorque;
-    private double sourceRpm,governedTorque,governedTarget,lastVisualRpm=Double.NaN;
+    private double sourceRpm,availableSourceTorque,governedTorque,governedTarget,lastVisualRpm=Double.NaN;
     private float sourceAngle;
     private double temperature=25,slipJ,slipW,sourceW,rotorW;
     private boolean thermalTrip;
@@ -56,10 +56,11 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     }
     @Override public float forceSpeed(){
         link=motor?null:resolve();
-        sourceRpm=link==null?0:link.drive().rpm();
+        var drive=link==null?MechanicalEndpoint.Drive.OFF:link.drive();
+        sourceRpm=drive.rpm();availableSourceTorque=Double.isFinite(drive.torqueLimitNm())?Math.max(0,drive.torqueLimitNm()):0;
         if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
         governedTarget=sourceRpm;governedTorque=0;
-        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm())),appliedTorque);
+        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),availableSourceTorque),appliedTorque);
             governedTarget=command.targetRpm();governedTorque=command.torqueLimit();
         }
         return (float)governedTarget;
@@ -67,7 +68,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     @Override public float sourceForce(float velocity){
         if(motor||link==null)return 0;
         if(link.governor()!=null)return (float)governedTorque;
-        return (float)rating().transmittedLimit(currentRedstonePower,thermalTrip,Math.max(0,link.drive().torqueLimitNm()));
+        return (float)rating().transmittedLimit(currentRedstonePower,thermalTrip,availableSourceTorque);
     }
     @Override public void receiveAppliedTorque(float torque,float limit){
         if(motor)return;
@@ -116,9 +117,9 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     }
     public String report(){
         double rpm=rotorBehaviour.getAngularVelocity();
-        return String.format(Locale.ROOT,"%s %s | shaft %.1f RPM | rotor %.1f RPM | %.2f / %.0f N m | %.1f W | slip %.1f W | %.1f C | %.1f J%s",
-            rating().name(),motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,rating().torqueNm,
-            motor?Math.abs(appliedTorque*rpm*Math.PI/30):rotorW,motor?0:slipW,temperature,slipJ,thermalTrip?" | THERMAL TRIP":"");
+        return String.format(Locale.ROOT,"%s | %.0f -> %.1f RPM | torque %.0f / source %.0f / clutch %.0f Nm | slip %.1f kW | %.1f C%s",
+            motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,motor?nominalTorque():availableSourceTorque,rating().torqueNm,
+            motor?0:slipW/1000,temperature,thermalTrip?" | THERMAL TRIP":"");
     }
     @Override public void remove(){rotorBehaviour.remove();super.remove();}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");temperature=t.contains("IEDClutchTemperature")?t.getDouble("IEDClutchTemperature"):25;if(!Double.isFinite(temperature)||temperature<25)temperature=25;slipJ=t.getDouble("IEDClutchSlipJ");if(!Double.isFinite(slipJ)||slipJ<0)slipJ=0;thermalTrip=t.getBoolean("IEDClutchThermalTrip")||temperature>=rating().tripC;if(client){double rpm=t.getDouble("IEDSourceVisualRPM");sourceRpm=Double.isFinite(rpm)&&Math.abs(rpm)<=30000?rpm:0;}}

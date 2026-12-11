@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics.compat;
 
 import io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalEndpoint;
+import io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalServerConfig;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.CreateStressCalibration;
 import com.simibubi.create.content.kinetics.base.*;
 import com.simibubi.create.foundation.block.IBE;
@@ -59,21 +60,21 @@ public final class CreateMechanicalCompat {
             if(getSpeed()==0||!hasNetwork())return Drive.OFF;
             var n=getOrCreateNetwork();
             if(!n.members.containsKey(this))return Drive.OFF;
-            double available=IRotate.StressImpact.isEnabled()?CreateStressCalibration.availableTorque(capacity,stress,n.members.get(this),getTheoreticalSpeed())*.999999:1e6;
+            double available=IRotate.StressImpact.isEnabled()?CreateStressCalibration.availableTorque(capacity,stress,n.members.get(this),getTheoreticalSpeed(),MechanicalServerConfig.createTorqueScale())*.999999:1e6;
             return new Drive(getSpeed(),Math.max(0,available));
         }
         @Override public void draw(double torque,double rpm){
             if(motor)return;
-            demandedImpact=(float)CreateStressCalibration.impactForTorque(torque);publish();
+            demandedImpact=(float)CreateStressCalibration.impactForTorque(torque,MechanicalServerConfig.createTorqueScale());publish();
         }
         @Override public double load(double rpm,double maxTorque){
             request(true);
             int limit=AllConfigs.server().kinetics.maxRotationSpeed.get();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>limit||maxTorque<=0){providedImpact=0;setGenerated(0);publish();return 0;}
-            providedImpact=(float)CreateStressCalibration.impactForTorque(maxTorque);
+            providedImpact=(float)CreateStressCalibration.impactForTorque(maxTorque,MechanicalServerConfig.createTorqueScale());
             setGenerated((int)rpm);publish();
             if(generated==0||getSpeed()==0||Math.signum(getSpeed())!=Math.signum(generated)||Math.abs(getSpeed()-generated)>.1||hasSource())return 0;
-            return Math.min(maxTorque,CreateStressCalibration.torqueForImpact(providedImpact*Math.max(0,Math.min(1,motorLoad))));
+            return Math.min(maxTorque,CreateStressCalibration.torqueForImpact(providedImpact*Math.max(0,Math.min(1,motorLoad)),MechanicalServerConfig.createTorqueScale()));
         }
         @Override public void delivered(double torque,double rpm){}
         @Override public float getGeneratedSpeed(){return generated;}
