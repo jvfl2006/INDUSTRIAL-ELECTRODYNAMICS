@@ -51,6 +51,7 @@ class RecordedGeneratorIslandTest {
         assertEquals(2,attached.size());
         var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
         var drive=new AcShaftDrive.Input(-1680,-1680,1671.33);
+        var excitation=new LinkedHashMap<UUID,Double>();for(var id:f.windings())excitation.put(id,1.0/3);
         try(var grid=new EmbeddedPermanentGrid()){
             grid.importAll(f.devices(),stalledStart?f.cables():rest);double rpm=stalledStart?-5.2108564376831055:-1680;
             double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0,minField=Double.POSITIVE_INFINITY,maxField=Double.NEGATIVE_INFINITY;
@@ -59,12 +60,13 @@ class RecordedGeneratorIslandTest {
                 if(tick==20&&!stalledStart)grid.editTopology(List.of(),List.of(),List.of(),attached);
                 double field=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
                 minField=Math.min(minField,field);maxField=Math.max(maxField,field);
-                grid.generatorDrive(GEN,rpm,16.2,field,8,List.of(drive),2);
+                grid.generatorDriveExcited(GEN,rpm,16.2,field,8,List.of(drive),2,excitation);
                 grid.tick(tick,128);
                 assertFalse(grid.suspended(GEN),"recorded island tick "+tick+" "+grid.numericalDiagnostic(GEN));
                 var result=grid.committedAcDrive(GEN);assertNotNull(result,"tick "+tick);
                 rpm=result.endRpm();
                 if(tick==20)assertEquals(54,grid.status().islands(),"the complete recorded graph must be restored");
+                if(tick>=20){var panel=grid.livePanel(GEN);assertTrue(panel.getBoolean("resolvedExcitation"));assertTrue(panel.getDouble("fieldMin")< -100&&panel.getDouble("fieldMax")>100,"60 Hz excitation must retain both polarities: "+panel);}
                 if(tick%20==0)System.out.printf(Locale.ROOT,"REPLAY dynamic=%s tick=%d rpm=%f field=%f torque=%f panel=%s%n",stalledStart,tick,rpm,field,result.reactionTorque(),grid.livePanel(GEN));
                 if(tick>=140){min=Math.min(min,rpm);max=Math.max(max,rpm);sum+=rpm;count++;if(rpm>0)reversed++;}
             }
