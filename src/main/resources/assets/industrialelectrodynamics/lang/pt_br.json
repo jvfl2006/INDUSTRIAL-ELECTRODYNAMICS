@@ -1,4 +1,6 @@
 {
+  "ied.settings.arc_priority": "Prioridade sonora dos arcos: %s",
+  "subtitles.industrialelectrodynamics.corona": "Descarga corona",
   "ied.catalog.experimental_voltage_recorder.description": "Ligue em paralelo entre dois nós virtuais para registrar a forma de onda e a tensão eficaz. Entrada de 1 TΩ. Faixa experimental até 100 MV eficazes.",
   "block.industrialelectrodynamics.experimental_voltage_recorder": "Registrador de formas de onda de laboratório de 100 MV",
   "item.industrialelectrodynamics.experimental_voltage_recorder": "Registrador de formas de onda de laboratório de 100 MV",

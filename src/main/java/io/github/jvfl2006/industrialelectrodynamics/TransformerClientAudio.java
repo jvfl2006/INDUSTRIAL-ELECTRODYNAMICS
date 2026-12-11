@@ -50,7 +50,7 @@ public final class TransformerClientAudio {
             if(world==null||mc.level!=world||view.isRemoved()||!world.hasChunkAt(pos)||world.getBlockEntity(pos)!=view){finish();return;}
             var data=view.transformerAudio();
             float base=Mth.clamp(data.getFloat("volume"),0,1),rough=Mth.clamp(data.getFloat("roughness"),0,1);
-            float target=(harmonic?base*rough*.35f:base)*IedClientSettings.audioGain();
+            float target=(harmonic?base*rough*.35f:base)*IedClientSettings.audioGain()*ArcPriorityMixer.fallback(SoundSource.BLOCKS);
             if(target<.003f&&volume<.006f){finish();return;}
             float f=Mth.clamp(data.getFloat("pitch"),.5f,2f);
             // A brief attack envelope and a higher-frequency layer make overload audible.

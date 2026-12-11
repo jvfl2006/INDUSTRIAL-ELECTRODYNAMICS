@@ -127,3 +127,15 @@ apply from: 'gradle/advanced_converters.gradle'
 apply from: 'gradle/large_equipment.gradle'
 
 apply from: 'gradle/educational_books.gradle'
+
+def arcAudioResources = layout.buildDirectory.dir('generated/iedArcAudio')
+tasks.register('generateArcAudio', Exec) {
+    inputs.file('tools/generate_arc_audio.py')
+    outputs.dir(arcAudioResources)
+    commandLine(System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3',
+        'tools/generate_arc_audio.py', arcAudioResources.get().asFile.absolutePath)
+}
+tasks.named('processResources') {
+    dependsOn 'generateArcAudio'
+    from(arcAudioResources)
+}

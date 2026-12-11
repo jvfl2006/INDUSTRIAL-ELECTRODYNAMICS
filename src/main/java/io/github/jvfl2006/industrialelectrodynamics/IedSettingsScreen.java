@@ -9,9 +9,9 @@ final class IedSettingsScreen extends Screen {
     private final Screen parent;
     private IedClientSettings.LocaleChoice locale;
     private IedClientSettings.Education education;
-    private boolean saveFailed,arcs,sparks,effects;
+    private boolean saveFailed,arcs,sparks,effects,priority;
     private int gain;
-    IedSettingsScreen(Screen parent){super(Component.translatable("ied.settings.title"));this.parent=parent;locale=IedClientSettings.locale();education=IedClientSettings.education();arcs=IedClientSettings.arcs();sparks=IedClientSettings.sparks();gain=IedClientSettings.volume();}
+    IedSettingsScreen(Screen parent){super(Component.translatable("ied.settings.title"));this.parent=parent;locale=IedClientSettings.locale();education=IedClientSettings.education();arcs=IedClientSettings.arcs();sparks=IedClientSettings.sparks();gain=IedClientSettings.volume();priority=IedClientSettings.arcPriority();}
     private Component t(String key){return Component.translatable("ied.settings."+key);}
     private Component languageLabel(){return Component.translatable("ied.settings.language_value",t("language."+locale.name().toLowerCase(java.util.Locale.ROOT)));}
     private Component educationLabel(){return Component.translatable("ied.settings.education_value",t("education."+education.name().toLowerCase(java.util.Locale.ROOT)));}
@@ -21,13 +21,14 @@ final class IedSettingsScreen extends Screen {
             addRenderableWidget(Button.builder(toggle("arcs",arcs),b->{arcs=!arcs;b.setMessage(toggle("arcs",arcs));}).bounds(x,y,w,20).build());
             addRenderableWidget(Button.builder(toggle("sparks",sparks),b->{sparks=!sparks;b.setMessage(toggle("sparks",sparks));}).bounds(x,y+24,w,20).build());
             addRenderableWidget(Button.builder(volumeLabel(),b->{gain=(gain+25)%125;b.setMessage(volumeLabel());}).bounds(x,y+48,w,20).build());
-            addRenderableWidget(Button.builder(t("back"),b->{effects=false;clearWidgets();init();}).bounds(x,y+76,w,20).build());return;
+            addRenderableWidget(Button.builder(toggle("arc_priority",priority),b->{priority=!priority;b.setMessage(toggle("arc_priority",priority));}).bounds(x,y+72,w,20).build());
+            addRenderableWidget(Button.builder(t("back"),b->{effects=false;clearWidgets();init();}).bounds(x,y+100,w,20).build());return;
         }
         addRenderableWidget(Button.builder(languageLabel(),b->{var all=IedClientSettings.LocaleChoice.values();locale=all[(locale.ordinal()+1)%all.length];b.setMessage(languageLabel());}).bounds(x,y,w,20).build());
         addRenderableWidget(Button.builder(educationLabel(),b->{var all=IedClientSettings.Education.values();education=all[(education.ordinal()+1)%all.length];b.setMessage(educationLabel());}).bounds(x,y+24,w,20).build());
-        addRenderableWidget(Button.builder(t("defaults"),b->{locale=IedClientSettings.LocaleChoice.MINECRAFT;education=IedClientSettings.Education.BASIC;arcs=sparks=true;gain=100;clearWidgets();init();}).bounds(x,y+48,w,20).build());
+        addRenderableWidget(Button.builder(t("defaults"),b->{locale=IedClientSettings.LocaleChoice.MINECRAFT;education=IedClientSettings.Education.BASIC;arcs=sparks=priority=true;gain=100;clearWidgets();init();}).bounds(x,y+48,w,20).build());
         int half=(w-4)/2;
-        addRenderableWidget(Button.builder(t("apply"),b->{if(IedClientSettings.apply(locale,education,arcs,sparks,gain))onClose();else saveFailed=true;}).bounds(x,y+76,half,20).build());
+        addRenderableWidget(Button.builder(t("apply"),b->{if(IedClientSettings.apply(locale,education,arcs,sparks,gain,priority))onClose();else saveFailed=true;}).bounds(x,y+76,half,20).build());
         addRenderableWidget(Button.builder(t("cancel"),b->onClose()).bounds(x+half+4,y+76,w-half-4,20).build());
         addRenderableWidget(Button.builder(t("effects"),b->{effects=true;clearWidgets();init();}).bounds(x,y+100,w,20).build());
     }

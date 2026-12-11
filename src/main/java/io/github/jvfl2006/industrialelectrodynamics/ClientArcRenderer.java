@@ -30,12 +30,13 @@ public final class ClientArcRenderer{
  private static long packets,drawn,lastDebug;
  private static final MultiBufferSource.BufferSource ARC_BUFFER=MultiBufferSource.immediate(new BufferBuilder(65536));
  private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
- private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ACTIVE.clear();HUMS.clear();CORONAS.clear();packets=drawn=lastDebug=0;VOICES.clear();world=level;}
+ private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ACTIVE.clear();HUMS.clear();CORONAS.clear();packets=drawn=lastDebug=0;VOICES.clear();ArcClientAudio.reset(level);world=level;}
  static void accept(LabNetwork.Arc m){
    var mc=Minecraft.getInstance();var l=mc.level;reset(l);if(l==null||!finite(m.a())||!finite(m.b())||!Float.isFinite(m.intensity())||m.a().distanceToSqr(m.b())>64)return;
    if(ACTIVE.size()>=96&&!ACTIVE.containsKey(m.key()))ACTIVE.remove(ACTIVE.keySet().iterator().next());
    packets++;long now=l.getGameTime();var old=ACTIVE.get(m.key());boolean continuous=old!=null&&now-old.received<=3;
    ACTIVE.put(m.key(),new Visual(m.a(),m.b(),continuous?old.a:m.a(),continuous?old.b:m.b(),Math.max(0,Math.min(1,m.intensity())),now,m.key()));
+   ArcClientAudio.accept(m);
  }
  static void hum(LabNetwork.Hum m){var l=Minecraft.getInstance().level;reset(l);if(l==null||!finite(m.pos())||!Float.isFinite(m.amplitude()))return;
    if(HUMS.size()>=32&&!HUMS.containsKey(m.key()))HUMS.remove(HUMS.keySet().iterator().next());
@@ -48,7 +49,7 @@ public final class ClientArcRenderer{
  }
  private static final class Voice extends AbstractTickableSoundInstance{
    private float targetVolume,targetPitch;
-   Voice(boolean hum,Vec3 pos){super(hum?ElectricalSounds.HUM.get():ElectricalSounds.ARC.get(),SoundSource.BLOCKS,RandomSource.create());looping=true;delay=0;volume=.001f;pitch=1;move(pos);}
+   Voice(boolean hum,Vec3 pos){super(hum?ElectricalSounds.HUM.get():ElectricalSounds.CORONA.get(),SoundSource.BLOCKS,RandomSource.create());looping=true;delay=0;volume=.001f;pitch=1;move(pos);}
    @Override public boolean canStartSilent(){return true;}
    void move(Vec3 p){x=p.x;y=p.y;z=p.z;}
    void update(Vec3 p,float volume,float pitch){move(p);targetVolume=volume;targetPitch=pitch;}
@@ -59,18 +60,16 @@ public final class ClientArcRenderer{
    if(event.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();reset(mc.level);if(world==null||mc.player==null)return;
    long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->now-a.received>8);
    var desired=new HashSet<Long>();var listener=mc.player.position();
-   var arcs=new ArrayList<>(ACTIVE.entrySet());arcs.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().a.lerp(e.getValue().b,.5))));
-   for(var e:arcs){var a=e.getValue();Vec3 pos=a.a.lerp(a.b,.5);if(desired.size()>=12||listener.distanceToSqr(pos)>576)break;
-    voice(e.getKey(),false,pos,(.10f+.52f*a.intensity),.88f+.2f*a.intensity,desired);}
-   for(var e:HUMS.entrySet()){var h=e.getValue();if(desired.size()>=16)break;if(h.level<.02||listener.distanceToSqr(h.pos)>576)continue;
+   ArcClientAudio.tick();
+   for(var e:HUMS.entrySet()){var h=e.getValue();if(desired.size()>=4)break;if(h.level<.02||listener.distanceToSqr(h.pos)>576)continue;
     voice(e.getKey()^0x7d4a25b6f0c1e593L,true,h.pos,.10f+.25f*h.level,.85f+.25f*h.level,desired);}
    var corona=new ArrayList<>(CORONAS.entrySet());corona.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().pos)));
-   for(var e:corona){var h=e.getValue();if(desired.size()>=16||listener.distanceToSqr(h.pos)>256)break;
+   for(var e:corona){var h=e.getValue();if(desired.size()>=8||listener.distanceToSqr(h.pos)>256)break;
     voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,.025f+.11f*h.level,1.5f+.25f*h.level,desired);}
    VOICES.retain(desired);
  }
  private static void voice(long key,boolean hum,Vec3 pos,float volume,float pitch,Set<Long> wanted){
-   volume*=IedClientSettings.audioGain();if(volume<=0||!IndustrialAudioLoops.enabled(SoundSource.BLOCKS))return;wanted.add(key);
+   volume*=IedClientSettings.audioGain()*ArcPriorityMixer.fallback(SoundSource.BLOCKS);if(volume<=0||!IndustrialAudioLoops.enabled(SoundSource.BLOCKS))return;wanted.add(key);
    var v=VOICES.ensure(key,()->new Voice(hum,pos));if(v!=null)v.update(pos,volume,pitch);
  }
  @SubscribeEvent public static void render(RenderLevelStageEvent event){

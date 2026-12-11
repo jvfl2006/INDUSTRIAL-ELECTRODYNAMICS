@@ -52,5 +52,115 @@
         "stream": false
       }
     ]
+  },
+  "arc_snap": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_snap_1",
+        "stream": false,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "industrialelectrodynamics:arc_snap_2",
+        "stream": false,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "industrialelectrodynamics:arc_snap_3",
+        "stream": false,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "industrialelectrodynamics:arc_snap_4",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "arc_impact": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_impact_1",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "industrialelectrodynamics:arc_impact_2",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "industrialelectrodynamics:arc_impact_3",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "industrialelectrodynamics:arc_impact_4",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arc_tail": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_tail_1",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "industrialelectrodynamics:arc_tail_2",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "industrialelectrodynamics:arc_tail_3",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arc_sustain": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_sustain_1",
+        "stream": false,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "industrialelectrodynamics:arc_sustain_2",
+        "stream": false,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "industrialelectrodynamics:arc_sustain_3",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "corona_hiss": {
+    "subtitle": "subtitles.industrialelectrodynamics.corona",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:corona_hiss_1",
+        "stream": false,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "industrialelectrodynamics:corona_hiss_2",
+        "stream": false,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "industrialelectrodynamics:corona_hiss_3",
+        "stream": false,
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

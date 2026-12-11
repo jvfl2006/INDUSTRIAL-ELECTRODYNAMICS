@@ -27,7 +27,7 @@ public final class GeneratorClientAudio {
             var world=rotor.getWorld();float rpm=Math.abs(rotor.getAngularVelocity());
             if(world==null||Minecraft.getInstance().level!=world||!world.hasChunkAt(rotor.getPos())||!rotor.isController()||IedEntityBehaviour.get(world,rotor.getPos(),RotorBehaviour.TYPE)!=rotor||rpm<24){stop();return;}
             position();
-            volume=Mth.lerp(.25f,volume,Mth.clamp(rpm/128f*.6f,0,1)*IedClientSettings.audioGain());pitch=Mth.lerp(.25f,pitch,Mth.clamp(rpm/136f,.5f,2f));
+            volume=Mth.lerp(.25f,volume,Mth.clamp(rpm/128f*.6f,0,1)*IedClientSettings.audioGain()*ArcPriorityMixer.fallback(SoundSource.AMBIENT));pitch=Mth.lerp(.25f,pitch,Mth.clamp(rpm/136f,.5f,2f));
         }
         private void position(){
             var center=rotor.getPos().getCenter();x=center.x;y=center.y;z=center.z;

@@ -21,6 +21,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Check original audio synthesis toolchain
+        run: command -v ffmpeg && python3 --version
       - name: Static enclosure and resource preflight
         run: |
           python3 scripts/verify_multichemistry_assets.py
@@ -33,6 +35,7 @@ jobs:
         run: gradle --no-daemon --stacktrace test jarJar verifyStandaloneRuntime
       - name: Verify new packaged content and original visual resources
         run: |
+          python3 tools/verify_arc_audio.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_multichemistry_assets.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_generator_visuals.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_ac_expansion_assets.py build/libs/*-native-candidate-all.jar
@@ -44,7 +47,7 @@ jobs:
       - name: Publish experimental JAR (native world validation pending)
         uses: actions/upload-artifact@v4
         with:
-          name: IED-EXPERIMENTAL-172.14-NOT-FULLY-VALIDATED
+          name: IED-EXPERIMENTAL-172.15-NOT-FULLY-VALIDATED
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - name: Prepare disposable native-only world

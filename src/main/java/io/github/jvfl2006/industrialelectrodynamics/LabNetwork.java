@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="15";
+    private static final String VERSION="16";
     interface LegacyPanel {
         CompoundTag read(BlockEntity be);
         void apply(BlockEntity be,CompoundTag t,ServerPlayer p);
@@ -45,13 +45,15 @@ public final class LabNetwork {
         static void encode(Panel m,FriendlyByteBuf b){b.writeBlockPos(m.pos);b.writeBoolean(m.open);b.writeNbt(m.data);}
         static Panel decode(FriendlyByteBuf b){return new Panel(b.readBlockPos(),b.readBoolean(),b.readNbt());}
     }
-    public record Arc(long key,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){
-        static void encode(Arc m,FriendlyByteBuf b){b.writeLong(m.key);for(var p:new net.minecraft.world.phys.Vec3[]{m.a,m.b}){b.writeDouble(p.x);b.writeDouble(p.y);b.writeDouble(p.z);}b.writeFloat(m.intensity);}
-        static Arc decode(FriendlyByteBuf b){return new Arc(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());}
+    public record Arc(long key,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity,double joules){
+        public Arc(long key,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){this(key,a,b,intensity,Math.expm1(Math.max(0,Math.min(1,intensity))*8));}
+        static void encode(Arc m,FriendlyByteBuf b){b.writeLong(m.key);for(var p:new net.minecraft.world.phys.Vec3[]{m.a,m.b}){b.writeDouble(p.x);b.writeDouble(p.y);b.writeDouble(p.z);}b.writeFloat(m.intensity);b.writeDouble(m.joules);}
+        static Arc decode(FriendlyByteBuf b){return new Arc(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat(),b.readDouble());}
     }
-    static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){
+    static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){arc(l,owner,a,b,intensity,Math.expm1(Math.max(0,Math.min(1,intensity))*8));}
+    static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity,double joules){
         long key=owner.asLong()^Long.rotateLeft(BlockPos.containing(b).asLong(),7);
-        var mid=a.lerp(b,.5);CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(mid.x,mid.y,mid.z,48,l.dimension())),new Arc(key,a,b,intensity));
+        var mid=a.lerp(b,.5);CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(mid.x,mid.y,mid.z,48,l.dimension())),new Arc(key,a,b,intensity,joules));
     }
     public record Hum(long key,net.minecraft.world.phys.Vec3 pos,float amplitude){
         static void encode(Hum m,FriendlyByteBuf b){b.writeLong(m.key);b.writeDouble(m.pos.x);b.writeDouble(m.pos.y);b.writeDouble(m.pos.z);b.writeFloat(m.amplitude);}
