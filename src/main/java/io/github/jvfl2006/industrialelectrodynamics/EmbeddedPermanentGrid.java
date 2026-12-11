@@ -53,7 +53,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
-    private record DriveSample(double rpm,double inertia,double field,double resistance,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction){}
+    private record DriveSample(double rpm,double inertia,double field,double resistance,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction,Map<UUID,Double> excitation){}
+    // Only accepted full-tick winding histories may cross electrical islands.
+    private Map<UUID,double[]> acceptedFieldWaveforms=Map.of();
     private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
@@ -711,6 +713,37 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         list.set(index,next);var owners=new HashMap<>(byDevice);for(var id:next.specs.keySet())owners.put(id,next);
         islands=List.copyOf(list);byDevice=Map.copyOf(owners);old.close();
     }
+    private void applySubstepExcitation(Island island,int sub,int steps){
+        for(var entry:island.models.entrySet()){
+            if(!(entry.getValue() instanceof EmbeddedAcGenerator ac))continue;
+            var drive=driveSamples.get(entry.getKey());
+            if(drive==null||drive.excitation().isEmpty())continue;
+            double field=0;
+            for(var e:drive.excitation().entrySet()){
+                double value=0;
+                if(island.models.get(e.getKey()) instanceof EmbeddedGeneratorDevices.Winding w)value=w.solvedField();
+                else if(!suspendedDevices.contains(e.getKey())){
+                    var waveform=acceptedFieldWaveforms.get(e.getKey());
+                    if(waveform!=null){
+                        double p=(double)sub/steps*(waveform.length-1);
+                        int a=(int)p;value=Math.fma(p-a,waveform[Math.min(a+1,waveform.length-1)]-waveform[a],waveform[a]);
+                    }
+                }
+                field+=e.getValue()*value;
+            }
+            ac.substepExcitation(field);
+        }
+    }
+    private Map<UUID,double[]> beginFieldWaveforms(Island island,Set<UUID> tracked,int steps){
+        var traces=new LinkedHashMap<UUID,double[]>();
+        for(var id:tracked)if(island.models.get(id) instanceof EmbeddedGeneratorDevices.Winding w){
+            var values=new double[steps+1];values[0]=w.solvedField();traces.put(id,values);
+        }
+        return traces;
+    }
+    private void sampleFieldWaveforms(Island island,Map<UUID,double[]> traces,int sub){
+        for(var e:traces.entrySet())e.getValue()[sub+1]=((EmbeddedGeneratorDevices.Winding)island.models.get(e.getKey())).solvedField();
+    }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
     void tick(long gameTick,int multiTicks,boolean heatEnabled){
@@ -725,6 +758,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var contactSamples=new ArrayList<EmbeddedTransientEffects.ContactSample>();var arcSamples=new ArrayList<EmbeddedTransientEffects.ArcSample>();
         var transientI2t=new HashMap<UUID,Double>();
         var rollback=new LinkedHashMap<UUID,Device>();
+        var trackedFields=new LinkedHashSet<UUID>();for(var drive:driveSamples.values())trackedFields.addAll(drive.excitation().keySet());
+        var nextFieldWaveforms=new HashMap<UUID,double[]>();
         long began=System.nanoTime(),attemptedSubsteps=0;int attemptedIslands=0;
         // Group once per synchronous tick rather than searching every
         // meter and watched terminal for every island and microstep.
@@ -767,10 +802,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 ArithmeticException numericalFailure=null;
                 int islandAttempts=0;
+                var fieldTraces=beginFieldWaveforms(i,trackedFields,steps);
                 try{
                     i.network.prepare(steps);
                     for(int sub=0;sub<steps;sub++){
-                        attemptedSubsteps++;islandAttempts++;i.network.singleTick();
+                        attemptedSubsteps++;islandAttempts++;applySubstepExcitation(i,sub,steps);i.network.singleTick();
+                        if(i.network.isConverged())sampleFieldWaveforms(i,fieldTraces,sub);
                         if(!traceIds.isEmpty())traceStep(i,traceIds,gameTick,0,sub);
                         if(!i.network.lastSolveValid())break;
                         if(i.network.isConverged())for(int k=0;k<thermalBranches.size();k++){
@@ -800,9 +837,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         candidate.voltageSweep.begin(watched,finer);
                         var trialBranches=heatEnabled?candidate.branches.entrySet().stream().filter(x->thermal.containsKey(x.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
                         var trialI2t=new double[trialBranches.size()];
+                        var trialFieldTraces=beginFieldWaveforms(candidate,trackedFields,finer);
                         candidate.network.prepare(finer);
                         for(int sub=0;sub<finer;sub++){
-                            attemptedSubsteps++;islandAttempts++;candidate.network.singleTick();
+                            attemptedSubsteps++;islandAttempts++;applySubstepExcitation(candidate,sub,finer);candidate.network.singleTick();
+                            if(candidate.network.isConverged())sampleFieldWaveforms(candidate,trialFieldTraces,sub);
                             if(!traceIds.isEmpty())traceStep(candidate,traceIds,gameTick,1,sub);
                             if(!candidate.network.lastSolveValid())break;
                             if(candidate.network.isConverged())for(int k=0;k<trialBranches.size();k++){
@@ -813,7 +852,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         }
                         if(candidate.network.lastSolveValid()){
                             if(!traceIds.isEmpty())traceLine("RETRY_ACCEPTED "+gameTick+" "+i.specs.keySet().iterator().next());
-                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;accepted=true;
+                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;fieldTraces=trialFieldTraces;accepted=true;
                         }
                     }catch(ArithmeticException ex){if(!traceIds.isEmpty())traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
                     finally{if(candidate!=null&&!accepted)candidate.close();}
@@ -837,6 +876,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
                 }
+                if(i.network.isConverged())nextFieldWaveforms.putAll(fieldTraces);
                 for(int k=0;k<thermalBranches.size();k++)transientI2t.put(thermalBranches.get(k).getKey(),i2t[k]);
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
@@ -863,6 +903,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var island:islands)island.clearLightning();
             tripSupervisorInsulation();
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
+            acceptedFieldWaveforms=Map.copyOf(nextFieldWaveforms);
             solvedTicks++;
             activeIslandsValidatedLastTick=true;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
@@ -985,8 +1026,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void clearGeneratorSamples(){editable();driveSamples.clear();committedGeneratorReactions.clear();committedAcDrives.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
     void generatorDrive(UUID id,double rpm,double inertia,double field,double r){generatorDrive(id,rpm,inertia,field,r,List.of(),0);}
     void generatorDrive(UUID id,double rpm,double inertia,double field,double r,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction){
-        editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac){ac.mechanicalSample(rpm,inertia,field,r);ac.configureDrive(inputs,friction);}else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);
-        driveSamples.put(id,new DriveSample(rpm,inertia,field,r,List.copyOf(inputs),friction));
+        generatorDriveExcited(id,rpm,inertia,field,r,inputs,friction,Map.of());
+    }
+    void generatorDriveExcited(UUID id,double rpm,double inertia,double field,double r,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction,Map<UUID,Double> excitation){
+        editable();if(excitation.size()>96)throw new IllegalArgumentException("too many excitation slots");
+        for(var e:excitation.entrySet())if(!Double.isFinite(e.getValue())||e.getValue()<=0||e.getValue()>8||!(model(e.getKey()) instanceof EmbeddedGeneratorDevices.Winding))throw new IllegalArgumentException("invalid excitation winding");
+        var m=model(id);if(m instanceof EmbeddedAcGenerator ac){ac.mechanicalSample(rpm,inertia,field,r);ac.configureDrive(inputs,friction);}else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);
+        driveSamples.put(id,new DriveSample(rpm,inertia,field,r,List.copyOf(inputs),friction,Map.copyOf(excitation)));
     }
     io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Result committedAcDrive(UUID id){check();return suspended(id)?null:committedAcDrives.get(id);}
     double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
