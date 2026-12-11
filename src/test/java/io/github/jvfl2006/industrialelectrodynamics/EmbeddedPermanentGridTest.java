@@ -1213,11 +1213,11 @@ class EmbeddedPermanentGridTest {
             }
             var panel=grid.livePanel(id(1));
             System.out.printf(java.util.Locale.ROOT,"LIVE CASCADE stages=%d minRPM=%f maxRPM=%f meanRPM=%f reversed=%d panel=%s%n",stages,min,max,mean/count,reversed,panel);
-            // The first two stages do not demand the third stage's reflected
-            // magnetizing current. The three-stage case is also observed, not
-            // blindly forced to rated speed when real overload is possible.
-            assertTrue(stages==3||mean/count< -1200,"passive cascade speed collapse "+stages+" "+mean/count);
-            assertTrue(stages==3||reversed==0,"sustained reversal under passive load "+stages+" "+reversed);
+            // This calibrated fixture has sufficient drive at all three stages.
+            // Make the observed stable nominal rotation a release criterion.
+            assertTrue(mean/count< -1600&&mean/count> -1760,"passive cascade speed collapse "+stages+" "+mean/count);
+            assertTrue(max< -1500&&min> -1850,"unstable nominal speed "+stages+" "+min+".."+max);
+            assertEquals(0,reversed,"sustained reversal under passive load "+stages);
             assertTrue(panel.getDouble("energyResidualJ")<.1);
         }
     }
