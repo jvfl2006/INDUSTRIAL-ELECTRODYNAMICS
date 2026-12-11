@@ -17,6 +17,24 @@ import net.minecraft.server.level.ServerLevel;
 final class NativeGeneratorBridge {
     private NativeGeneratorBridge(){}
     record Drive(UUID id,RotorBehaviour rotor,float rpm,float inertia,boolean ac,RotorBehaviour.AcCapture capture){}
+    // Same geometry and weights as InductionRotorBlockEntity.totalField.
+    // Keep identities, not a world lambda or a sampled tick-boundary scalar.
+    private static void collectExcitation(ServerLevel level,EmbeddedPermanentGrid grid,BlockPos pos,Direction.Axis axis,boolean large,Map<UUID,Double> weights){
+        for(var dir:Direction.values()){
+            if(dir.getAxis()==axis)continue;
+            if(!large)addExcitation(level,grid,pos.relative(dir),dir.getAxis(),.25,weights);
+            else{
+                Direction.Axis transverse=null;
+                for(var a:Direction.Axis.values())if(a!=axis&&a!=dir.getAxis()){transverse=a;break;}
+                for(int offset=-1;offset<=1;offset++)addExcitation(level,grid,pos.relative(dir,2).relative(transverse,offset),dir.getAxis(),1.0/3,weights);
+            }
+        }
+    }
+    private static void addExcitation(ServerLevel level,EmbeddedPermanentGrid grid,BlockPos pos,Direction.Axis axis,double weight,Map<UUID,Double> weights){
+        if(!(NativeLoadedWorld.entity(level,pos) instanceof GeneratorElectricalEntity w)||!w.nativeDeviceType().equals(EmbeddedGeneratorDevices.WINDING)||w.magneticAxis()!=axis)return;
+        var id=w.nativeDeviceToken();
+        if(grid.deviceAt(pos.asLong()).equals(Optional.of(id)))weights.merge(id,weight,Double::sum);
+    }
     static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid){
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
@@ -57,6 +75,7 @@ final class NativeGeneratorBridge {
             }
             if(!complete)continue;
             double field=0,resistance=0;int rotors=0,commutators=0;
+            var excitation=new LinkedHashMap<UUID,Double>();
             for(var p:members){
                 var state=NativeLoadedWorld.state(level,p);var entity=NativeLoadedWorld.entity(level,p);
                 var behavior=IedEntityBehaviour.get(level,p,RotorBehaviour.TYPE);
@@ -64,13 +83,14 @@ final class NativeGeneratorBridge {
                 if(state.getBlock() instanceof GeneratorElectricalBlock b&&EmbeddedGeneratorDevices.output(b.type))commutators++;
                 if(state.getBlock() instanceof InductionRotorBlock block&&entity instanceof InductionRotorBlockEntity induction){
                     field+=induction.totalField();resistance+=block.armatureResistance();rotors++;
+                    if(EmbeddedGeneratorDevices.acOutput(d.type()))collectExcitation(level,grid,p,state.getValue(InductionRotorBlock.AXIS),induction.large(),excitation);
                 }
             }
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
             boolean ac=EmbeddedGeneratorDevices.acOutput(d.type());var capture=ac?rotor.captureAcDrive():null;
-            if(ac)grid.generatorDrive(d.id(),rpm,inertia,field,resistance,capture.inputs(),capture.frictionNm());
+            if(ac)grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,capture.inputs(),capture.frictionNm(),excitation);
             else grid.generatorDrive(d.id(),rpm,inertia,field,resistance);
             active.add(new Drive(d.id(),rotor,(float)rpm,(float)inertia,ac,capture));
         }
