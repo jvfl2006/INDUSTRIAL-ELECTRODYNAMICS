@@ -4,6 +4,44 @@ import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class AcExpansionNativeTest {
+    @Test void drivenAcShaftReachesSpeedOnlyWhenTorqueIsAvailable(){
+        for(double load:new double[]{10_000,100}){
+            var n=new ElectricalNetwork(true,true);
+            var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+            var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
+            m.bind(n,new IElectricNode[]{a,b});n.addWire(new ElectricWire(load,a,b));
+            var input=new io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input(-1680,-1680,1671.33);
+            double rpm=0,source=0,rotor=0,slip=0,friction=0;
+            try{
+                for(int tick=0;tick<200;tick++){
+                    m.mechanicalSample(rpm,16.2,-211.1,8);
+                    m.configureDrive(java.util.List.of(input),2);
+                    n.calculate(128);
+                    assertTrue(n.lastSolveValid(),"load="+load+" tick="+tick);
+                    var result=m.driveResult();rpm=result.endRpm();var w=result.drives().get(0);
+                    assertTrue(rpm<=1e-6&&rpm>=-1680.1,"passive load reversed shaft: "+rpm);
+                    assertTrue(Math.abs(w.averageTorque())<=1671.33+1e-6);
+                    assertTrue(w.slipJ()>=0);
+                    assertEquals(w.sourceJ(),w.rotorJ()+w.slipJ(),1e-6);
+                    source+=w.sourceJ();rotor+=w.rotorJ();slip+=w.slipJ();friction+=result.frictionJ();
+                }
+                var p=m.apiPanel();double kinetic=.5*16.2*Math.pow(rpm*Math.PI/30,2);
+                assertEquals(rotor,kinetic+p.getDouble("mechanicalJ")+p.getDouble("integrationLossJ")+friction,1e-3);
+                assertEquals(source,rotor+slip,1e-3);
+                assertTrue(p.getDouble("electricalJ")>0);
+                if(load==10_000)assertTrue(Math.abs(rpm)>1600,"sufficient drive must approach target: "+rpm);
+                else assertTrue(Math.abs(rpm)<1000,"insufficient drive must not create a rigid speed source: "+rpm);
+            }finally{m.unbind();n.cleanup();}
+        }
+    }
+    @Test void sourceOnlyClutchDoesNotInventBackfeedAndAccountsReverseWork(){
+        var d=new io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input(-1680,-1680,1671.33);
+        var locked=io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.work(d,d.targetOmega(),1000,.001);
+        assertEquals(0,locked.impulse(),0);
+        var reversed=io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.work(d,20,1000,.001);
+        assertTrue(reversed.rotorJ()<0);assertTrue(reversed.sourceJ()>0);
+        assertEquals(reversed.sourceJ(),reversed.rotorJ()+reversed.slipJ(),1e-9);
+    }
     @Test void acPickupCannotExportMoreThanRotorEnergy(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());m.bind(n,new IElectricNode[]{a,b});n.addWire(new ElectricWire(2,a,b));
