@@ -42,6 +42,18 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;virtualOmega=startOmega=AlternatorPhysics.omega(rpm);
     }
     double reactionTorque(){return reaction;}
+    String timelineSample(){
+        var s=new StringBuilder("rpm=").append(rpm).append(" virtual_rpm=").append(virtualOmega*30/Math.PI)
+            .append(" field=").append(field).append(" angle_rad=").append(angle).append(" torque_Nm=").append(reaction)
+            .append(" enabled=").append(enabled).append(" active=").append(active).append(" temperature_C=").append(temperature)
+            .append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);
+        if(wires!=null)for(int j=0;j<wires.length;j++){
+            var w=wires[j];double v=w.getNode1()==w.referencePositive?w.potentialDifference():-w.potentialDifference();
+            s.append(" phase").append(j).append("_V=").append(v).append(" phase").append(j).append("_A=").append(w.orientedCurrent())
+                .append(" phase").append(j).append("_emf_V=").append(w.target());
+        }return s.toString();
+    }
+
     @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
     @Override void configurePanel(CompoundTag n){
         if(n.getBoolean("reset")){if(!fault.isEmpty()){if(Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before clearing numerical fault");fault="";enabled=false;}tripSample=new CompoundTag();thermalTripSample=new CompoundTag();peakVoltage=peakCurrent=0;return;}
