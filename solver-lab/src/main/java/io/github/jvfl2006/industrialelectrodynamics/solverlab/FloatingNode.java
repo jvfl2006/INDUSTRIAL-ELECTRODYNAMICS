@@ -17,8 +17,11 @@
 package io.github.jvfl2006.industrialelectrodynamics.solverlab;
 
 public class FloatingNode extends ElectricNode {
+    private boolean precisionInstrument;
     public FloatingNode() {
     }
+    public void requireInstrumentPrecision(){precisionInstrument=true;}
+    public boolean instrumentPrecision(){return precisionInstrument;}
 
     @Override
     public double getVoltage() {

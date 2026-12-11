@@ -14,6 +14,8 @@ class StandaloneMnaTest {
         int iterationCalls;
         int iterations=200;
         boolean nativePrecision;
+        int instrumentRow=-1;
+        public double nativeAbsoluteResidualLimit(int row){return row==instrumentRow?1e-10:Double.POSITIVE_INFINITY;}
         public boolean scaleAwareResiduals(){return nativePrecision;}
         final List<IterationHook> hooks=new ArrayList<>();
         final JavaMNA engine=new JavaMNA(this);
@@ -170,7 +172,7 @@ class StandaloneMnaTest {
         assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
     @Test void nativePrecisionDoesNotFreezeMicroampereInstrumentRows(){
-        var h=new Host(2);h.nativePrecision=true;var e=h.engine;
+        var h=new Host(2);h.nativePrecision=true;h.instrumentRow=0;var e=h.engine;
         e.allocate(2);e.jacobianPrepareForWrite();
         e.jacobianAdd(0,0,1e-6);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
         e.zeroRHS();e.rhsAdd(0,23.5e-6);e.rhsAdd(1,24000);e.singleTick();

@@ -51,11 +51,9 @@ public class JavaMNA implements IMNA {
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
     private static final double ROUND_OFF_ULPS=16;
-    // Native circuits include gigaohm instruments. A 1 uA absolute floor can
-    // accept a several-percent error in a physical 24 uA divider branch.
-    private static final double NATIVE_ABSOLUTE_RESIDUAL=1e-10;
-    private double nativeResidualBudget(double scale){
-        return Math.min(minimumAllowedPrecision,NATIVE_ABSOLUTE_RESIDUAL)+ROUND_OFF_ULPS*Math.ulp(scale);
+    // Retain the established residual floor except for explicitly sensitive instrument rows.
+    private double nativeResidualBudget(int row,double scale){
+        return Math.min(minimumAllowedPrecision,network.nativeAbsoluteResidualLimit(row))+ROUND_OFF_ULPS*Math.ulp(scale);
     }
 
     private final StateAccess stateAccess = new StateAccess();
@@ -257,7 +255,7 @@ public class JavaMNA implements IMNA {
         for(int row=0;row<ErrorVector.getNumRows();row++){
             double scale=residualMagnitude[row];
             if(!Double.isFinite(scale))return Double.POSITIVE_INFINITY;
-            double budget=nativeResidualBudget(scale);
+            double budget=nativeResidualBudget(row,scale);
             double ratio=Math.abs(ErrorVector.data[row])/budget;
             if(!Double.isFinite(ratio))return Double.POSITIVE_INFINITY;
             if(ratio>worst){worst=ratio;worstResidualRow=row;worstResidualBudget=budget;}
@@ -371,7 +369,7 @@ public class JavaMNA implements IMNA {
             if(rescue){
                 baseTrial.setTo(StateVector);
                 for(int row=0;row<ErrorVector.getNumRows();row++)
-                    meritBudget[row]=nativeResidualBudget(residualMagnitude[row]);
+                    meritBudget[row]=nativeResidualBudget(row,residualMagnitude[row]);
                 initialMerit=fixedMerit();
                 scalesAge=MAX_SCALE_REUSE_COUNT;
             }

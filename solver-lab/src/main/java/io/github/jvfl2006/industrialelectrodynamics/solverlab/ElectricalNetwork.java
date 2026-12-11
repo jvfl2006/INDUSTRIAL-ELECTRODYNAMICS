@@ -69,6 +69,9 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public void setLogsEnabled(boolean enabled){loggingEnabled=enabled;}
     @Override public int nodeCount(){return nodes.size();}
     @Override public boolean scaleAwareResiduals(){return exactGameClock;}
+    @Override public double nativeAbsoluteResidualLimit(int row){
+        return nodes.get(row) instanceof FloatingNode n && n.instrumentPrecision()?1e-10:Double.POSITIVE_INFINITY;
+    }
     @Override public boolean isCouplingNode(int index){return nodes.get(index) instanceof ICouplingNode;}
     @Override public double previousValue(int index){return getValue(nodes.get(index));}
     @Override public void countUpdates(boolean enabled){countUpdates=enabled;}

@@ -679,6 +679,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     }
                     for(var link:meshLinks)island.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,island.nodes.get(link.a()),island.nodes.get(link.b())));
                     for(var link:metalLinks)island.network.addWire(new ElectricWire(.02f,island.nodes.get(link.a()),island.nodes.get(link.b())));
+                    markInstrumentPrecision(island);
                     island.network.setDirty();
                 }
                 next.add(island);for(var id:specs.keySet())index.put(id,island);
@@ -718,6 +719,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return generator&&supervisor;
     }
+    /** The passive divider tap carries microamperes. Tighten KCL only on the
+     * output conductor and all its wired continuations, not on the power circuit.
+     * This is reconstructed from topology on load, split, merge and retry. */
+    private static void markInstrumentPrecision(Island island){
+        var pending=new ArrayDeque<Terminal>();var marked=new HashSet<Terminal>();
+        for(var d:island.specs.values())if(d.type().equals("grid:UHV_DIVIDER"))pending.add(new Terminal(d.id(),2));
+        if(pending.isEmpty())return;
+        // In a dedicated metering island all equations are small-signal equations.
+        // Avoid applying the instrument tolerance to unrelated power equipment.
+        boolean dedicated=island.specs.values().stream().allMatch(d->d.type().equals("grid:UHV_DIVIDER")||d.type().equals("source")||d.type().equals("EXPERIMENTAL_RECORDER")||d.type().equals("MULTIMETER"));
+        if(dedicated){for(var n:island.nodes.values())if(n instanceof FloatingNode f)f.requireInstrumentPrecision();return;}
+        while(!pending.isEmpty()){
+            var t=pending.removeFirst();if(!marked.add(t))continue;
+            if(island.nodes.get(t) instanceof FloatingNode f)f.requireInstrumentPrecision();
+            for(var c:island.cables.values()){
+                if(c.a().equals(t))pending.add(c.b());else if(c.b().equals(t))pending.add(c.a());
+            }
+            var d=island.specs.get(t.device());
+            if(d!=null&&d.type().startsWith("grid:")&&GridKind.valueOf(d.type().substring(5)).junction()){
+                for(int k=0;k<EmbeddedPersistentGridDevice.terminals(d.type());k++)pending.add(new Terminal(d.id(),k));
+            }
+        }
+    }
     private Island retryCandidate(Island original,Map<UUID,Device> checkpoint,Map<UUID,EmbeddedCableDynamics.State> lineHistory){
         var next=new Island();
         try{
@@ -740,6 +764,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             for(var link:next.meshContacts)next.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,next.nodes.get(link.a()),next.nodes.get(link.b())));
             for(var link:next.metalContacts)next.network.addWire(new ElectricWire(.02f,next.nodes.get(link.a()),next.nodes.get(link.b())));
+            markInstrumentPrecision(next);
             next.network.setDirty();return next;
         }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
     }
