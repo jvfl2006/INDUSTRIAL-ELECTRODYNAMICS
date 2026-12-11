@@ -135,7 +135,23 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         @Override public void addStaticResidual(IResidualAdder a){a.add(index,rhs);}
         @Override public boolean safeguardedNewton(){return true;}
         private double shaftTorque(double omega){double t=AcShaftDrive.brake(omega,frictionNm,driveSlope);for(var d:driveInputs)t+=AcShaftDrive.torque(d,omega,driveSlope);return t;}
-        @Override public void addResidual(IResidualAdder a){if(active&&extraSlope>0){double omega=getStateValue();a.add(index,-(shaftTorque(omega)+extraSlope*omega));}}
+        private double slopeAt(double omega){
+            double slope=frictionNm>0&&driveSlope*Math.abs(omega)<frictionNm?driveSlope:0;
+            for(var d:driveInputs){
+                double slip=(d.targetOmega()-omega)*Math.signum(d.targetRpm());
+                if(slip>0&&driveSlope*slip<d.limitNm())slope+=driveSlope;
+            }
+            return slope;
+        }
+        @Override public void startIteration(int iteration){
+            if(!active||driveSlope==0)return;
+            // The bounded monotone law is piecewise linear. Use the actual
+            // tangent to avoid dozens of fixed-point iterations each substep.
+            double next=slopeAt(getStateValue());
+            network.alterConductanceMatrix(index,index,next-extraSlope);
+            diagonal+=next-extraSlope;extraSlope=next;
+        }
+        @Override public void addResidual(IResidualAdder a){if(active&&driveSlope>0){double omega=getStateValue();a.add(index,-(shaftTorque(omega)+extraSlope*omega));}}
         @Override public void preSolve(){
             dt=network.getDeltaTime();on=active&&enabled&&fault.isEmpty()&&dt>0&&Double.isFinite(dt);previousAngle=angle;
             omega0=active?virtualOmega:0;
@@ -153,7 +169,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             theta=gamma>2?1-1/gamma:.5;
             double base=active?inertia/(theta*dt):1;
             int count=frictionNm>0?1:0;for(var d:driveInputs)if(d.limitNm()>0&&d.targetRpm()!=0)count++;
-            driveSlope=active&&count>0?base/count:0;extraSlope=driveSlope*count;
+            driveSlope=active&&count>0?base/count:0;extraSlope=slopeAt(omega0);
             double nextDiagonal=base+extraSlope;
             rhs=active?base*omega0:0;
             if(!Double.isFinite(nextDiagonal)||!Double.isFinite(rhs))throw new ArithmeticException("Invalid implicit rotor equation");
