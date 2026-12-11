@@ -166,9 +166,12 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             // prevents midpoint sign ringing. Its discrete dissipation is
             // reported separately, never silently added to copper heat.
             double gamma=on?dt*stiffness/inertia:0;
-            theta=gamma>2?1-1/gamma:.5;
-            double base=active?inertia/(theta*dt):1;
             int count=frictionNm>0?1:0;for(var d:driveInputs)if(d.limitNm()>0&&d.targetRpm()!=0)count++;
+            // The extra shaft tangent contributes at most 2J/dt (theta>=.5).
+            // Include that bound in the monotonicity estimate for passive loads.
+            double combinedGamma=gamma+(active&&count>0?2:0);
+            theta=combinedGamma>2?1-1/combinedGamma:.5;
+            double base=active?inertia/(theta*dt):1;
             driveSlope=active&&count>0?base/count:0;extraSlope=slopeAt(omega0);
             double nextDiagonal=base+extraSlope;
             rhs=active?base*omega0:0;
