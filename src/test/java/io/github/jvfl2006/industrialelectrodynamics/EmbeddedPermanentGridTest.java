@@ -1157,6 +1157,35 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void drivenThreeStageCascadeKeepsAcceptedShaftWorkAndVoltageFinite(){
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var links=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        devices.add(new EmbeddedPermanentGrid.Device(id(1),new BlockPos(0,64,0).asLong(),EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag()));
+        for(int s=0;s<3;s++){
+            devices.add(recordedCascadeStage(2+s,s));
+            links.add(cable(100+2*s,1+s,0,2+s,2,.002));
+            links.add(cable(101+2*s,1+s,1,2+s,3,.002));
+        }
+        var drive=new io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input(-1680,-1680,1671.33);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(devices,links);double rpm=-29.7;
+            for(int tick=0;tick<200;tick++){
+                grid.generatorDrive(id(1),rpm,16.2,-211.1,8,List.of(drive),2);
+                grid.tick(tick,128);
+                assertFalse(grid.suspended(id(1)),"driven cascade "+tick+" "+grid.numericalDiagnostic(id(1)));
+                var result=grid.committedAcDrive(id(1));assertNotNull(result);
+                rpm=result.endRpm();assertTrue(Double.isFinite(rpm));
+                var w=result.drives().get(0);assertTrue(Math.abs(w.averageTorque())<=1671.33+1e-6);
+                assertEquals(w.sourceJ(),w.rotorJ()+w.slipJ(),1e-6);
+                var p=grid.livePanel(id(1));assertTrue(p.getDouble("energyResidualJ")<.1);
+                for(int s=0;s<3;s++){
+                    var tr=grid.livePanel(id(2+s));assertTrue(Double.isFinite(tr.getDouble("insulationPeak")));
+                    assertFalse(tr.getBoolean("insulationTripped"));
+                }
+            }
+            assertTrue(grid.livePanel(id(1)).getDouble("driveSourceJ")>0);
+        }
+    }
     @Test void fortySixKvCollectorDrivingTenToEightHundredTurnsPreservesIndependentIsland(){
         var supervisor = new CompoundTag();
         supervisor.putBoolean("formed", true);
