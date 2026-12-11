@@ -80,6 +80,7 @@ public final class MechanicalMachineEntity extends IedBaseBlockEntity implements
         }
         notifyUpdate();
     }
+    @Override public String diagnostic(){return report()+" pos="+worldPosition.toShortString()+" ratio="+ratio();}
     public String report(){
         String spec=switch(kind()){
             case DRIVE->String.format(Locale.ROOT,"Creative drive: %.0f RPM / %.0f N m limit",drive().rpm(),drive().torqueLimitNm());

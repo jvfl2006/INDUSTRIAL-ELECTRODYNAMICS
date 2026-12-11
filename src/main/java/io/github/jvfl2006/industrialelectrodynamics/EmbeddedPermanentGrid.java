@@ -183,12 +183,21 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         timeline=recorder;
     }
     private void traceLine(String line){if(timelineActive())timeline.line(line);}
+    void traceMechanical(String line){traceLine("MECHANICAL "+line);}
     private void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub){
         if(!timelineActive()||ids.isEmpty())return;
         try{
             var n=island.network;
             String prefix="S "+tick+" "+island.specs.keySet().iterator().next()+" "+attempt+" "+sub+" "+n.getDeltaTime()+" "+n.lastSolveValid()+" "+n.isConverged()+" "+n.lastSolveResidual()+" "+n.lastSolveIterations();
             if(!n.lastSolveValid()||!n.isConverged()){timeline.line(prefix+" INVALID_OR_WARMUP");return;}
+            var branches=new StringBuilder();
+            for(var cable:island.cables.values()){
+                var wire=island.branches.get(cable.id());if(wire==null)continue;
+                branches.append(" cable={id=").append(cable.id()).append(",a=").append(cable.a()).append(",b=").append(cable.b())
+                    .append(",R_ohm=").append(cable.resistance()).append(",I_A=").append(wire.current()).append("}");
+            }
+            if(!island.effects.empty())branches.append(island.effects.timelineDiagnostic());
+            if(!branches.isEmpty())timeline.line("BRANCHES "+prefix.substring(2)+" |"+branches);
             for(var id:ids){
                 var m=island.models.get(id);var d=island.specs.get(id);
                 if(m==null||d==null)continue;
@@ -865,7 +874,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             solvedTicks++;
             activeIslandsValidatedLastTick=true;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
-            if(timelineActive())timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount());
+            if(timelineActive()){
+                traceLine("EFFECTS "+gameTick+" "+effectFrame+" device_effects="+deviceEffects);
+                if(timeline.lastTick()){
+                    traceLine("FINAL SNAPSHOT BEGIN");traceLine(diagnosticReport());traceLine("FINAL SNAPSHOT END");
+                }
+                timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount());
+            }
         }catch(RuntimeException|LinkageError ex){
             if(timelineActive())timeline.finish("PARTIAL: grid fault "+ex);
             lastWorkload=null;faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;

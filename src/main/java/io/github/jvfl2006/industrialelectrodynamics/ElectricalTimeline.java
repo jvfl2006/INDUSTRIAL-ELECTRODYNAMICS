@@ -24,6 +24,7 @@ final class ElectricalTimeline {
         line("Relative time within tick = (substep+1)*dt_s; attempt 0 original, attempt 1 retry.");
     }
     boolean closed(){return closed;}
+    boolean lastTick(){return ticks==TICKS-1;}
     void line(String s){
         if(closed)return;
         try{

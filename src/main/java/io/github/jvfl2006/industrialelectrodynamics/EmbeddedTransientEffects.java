@@ -103,6 +103,12 @@ final class EmbeddedTransientEffects implements AutoCloseable {
         var wire=new EmbeddedArcChannelWire(a,b,spec.gap());wire.returnResistance(spec.returnOhms());wire.initialVoltage(peak);
         network.addWire(wire);network.setDirty();arcs.put(spec.id(),new Arc(spec,wire));arcLeases.put(spec.id(),tick);return true;
     }
+    String timelineDiagnostic(){
+        var out=new StringBuilder();
+        for(var arc:arcs.values())out.append(" arc={").append(arc.spec()).append(",current_A=").append(arc.wire().current()).append("}");
+        for(var contact:contacts.values())out.append(" contact={").append(contact.spec).append("}");
+        return out.toString();
+    }
     boolean empty(){return contacts.isEmpty()&&arcs.isEmpty();}
     boolean hasContact(UUID id){return contacts.containsKey(id);}
     boolean hasArc(UUID id){return arcs.containsKey(id);}

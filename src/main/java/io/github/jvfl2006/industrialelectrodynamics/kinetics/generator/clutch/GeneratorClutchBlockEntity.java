@@ -115,6 +115,20 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         if(Math.floorMod(level.getGameTime()+worldPosition.asLong(),5)==0&&(!Double.isFinite(lastVisualRpm)||Math.abs(sourceRpm-lastVisualRpm)>.25||(sourceRpm==0)!=(lastVisualRpm==0))){lastVisualRpm=sourceRpm;sendData();}
         int signal=getRedstoneOutput();if(signal!=previousSignal){previousSignal=signal;level.updateNeighbourForOutputSignal(worldPosition,getBlockState().getBlock());}
     }
+    public String timelineDiagnostic(){
+        var out=new StringBuilder("clutch=").append(rating().name())
+            .append(" pos=").append(worldPosition.toShortString()).append(" motor=").append(motor)
+            .append(" source_rpm=").append(sourceRpm).append(" rotor_rpm=").append(rotorBehaviour.getAngularVelocity())
+            .append(" inertia_kgm2=").append(rotorBehaviour.getInertia())
+            .append(" applied_Nm=").append(appliedTorque).append(" source_limit_Nm=").append(availableSourceTorque)
+            .append(" clutch_limit_Nm=").append(nominalTorque()).append(" redstone=").append(currentRedstonePower)
+            .append(" source_W=").append(sourceW).append(" rotor_W=").append(rotorW)
+            .append(" slip_W=").append(slipW).append(" slip_J=").append(slipJ)
+            .append(" temperature_C=").append(temperature).append(" thermal_trip=").append(thermalTrip);
+        if(link!=null)out.append(" ratio=").append(link.ratio()).append(" transmission_efficiency=").append(link.efficiency())
+            .append(" endpoint={").append(link.endpoint().diagnostic()).append("}");
+        return out.toString();
+    }
     public String report(){
         double rpm=rotorBehaviour.getAngularVelocity();
         return String.format(Locale.ROOT,"%s | %.0f -> %.1f RPM | torque %.0f / source %.0f / clutch %.0f Nm | slip %.1f kW | %.1f C%s",

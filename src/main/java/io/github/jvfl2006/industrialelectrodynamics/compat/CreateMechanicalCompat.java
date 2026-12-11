@@ -55,6 +55,23 @@ public final class CreateMechanicalCompat {
             requested=level.getGameTime();
             if(motor!=output){motor=output;demandedImpact=0;providedImpact=0;setGenerated(0);publish();}
         }
+        @Override public String diagnostic(){
+            var out=new StringBuilder("create_interface pos=").append(worldPosition.toShortString())
+                .append(" rpm=").append(getSpeed()).append(" theoretical_rpm=").append(getTheoreticalSpeed())
+                .append(" capacity_SU=").append(capacity).append(" demand_SU=").append(stress)
+                .append(" own_impact=").append(demandedImpact).append(" scale=").append(MechanicalServerConfig.createTorqueScale())
+                .append(" stress_enabled=").append(IRotate.StressImpact.isEnabled());
+            if(level!=null&&hasNetwork()){
+                var n=getOrCreateNetwork();
+                for(var entry:n.sources.entrySet()){
+                    var source=entry.getKey();
+                    out.append(" source={pos=").append(source.getBlockPos().toShortString())
+                        .append(",block=").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(source.getBlockState().getBlock()))
+                        .append(",rpm=").append(source.getSpeed()).append(",capacity_impact=").append(entry.getValue()).append("}");
+                }
+            }
+            return out.toString();
+        }
         @Override public Drive drive(){
             request(false);
             if(getSpeed()==0||!hasNetwork())return Drive.OFF;

@@ -6,6 +6,8 @@ public interface MechanicalEndpoint {
         public static final Drive OFF=new Drive(0,0);
     }
     boolean accepts(Direction face);
+    /** Observer only: must not reserve stress, switch modes or advance mechanics. */
+    default String diagnostic(){return getClass().getSimpleName();}
     default Drive drive(){return Drive.OFF;}
     default void draw(double torqueNm,double rpm){}
     default double load(double rpm,double maxTorqueNm){return 0;}

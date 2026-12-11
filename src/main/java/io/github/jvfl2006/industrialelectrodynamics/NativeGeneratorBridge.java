@@ -66,6 +66,19 @@ final class NativeGeneratorBridge {
                     field+=induction.totalField();resistance+=block.armatureResistance();rotors++;
                 }
             }
+            if(grid.timelineActive()){
+                grid.traceMechanical(level.getGameTime()+" generator="+d.id()+" complete="+complete+" rotors="+rotors+" collectors="+commutators);
+                for(var member:members){
+                    var entity=NativeLoadedWorld.entity(level,member);
+                    var state=NativeLoadedWorld.state(level,member);
+                    if(state==null)continue;
+                    String detail=" block="+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())+" state="+state;
+                    if(entity instanceof io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.clutch.GeneratorClutchBlockEntity clutch)
+                        detail+=" "+clutch.timelineDiagnostic();
+                    if(entity instanceof InductionRotorBlockEntity induction)detail+=" large="+induction.large()+" field="+induction.totalField();
+                    grid.traceMechanical(level.getGameTime()+" generator="+d.id()+" pos="+member.toShortString()+detail);
+                }
+            }
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
