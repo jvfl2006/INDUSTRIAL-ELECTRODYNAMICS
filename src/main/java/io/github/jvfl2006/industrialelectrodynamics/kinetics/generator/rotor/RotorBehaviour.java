@@ -32,6 +32,7 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.IRotor;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics;
 import io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.IRotorAssemblyPart;
 
+import io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -45,6 +46,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     // Energy values get loaded from NBT.
     protected float totalForce = 0;
     private float committedElectromagneticTorque = 0;
+    private int committedAcTick=Integer.MIN_VALUE;
+    private double committedAcAngle,committedAcPower;
     public float prevForce = 0;
     protected float angularVelocity = 0;
     private final float individualInertia;
@@ -199,6 +202,41 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         return true;
     }
 
+    public record AcCapture(List<IForceSource> suppliers,List<AcShaftDrive.Input> inputs,double frictionNm){
+        public AcCapture{suppliers=List.copyOf(suppliers);inputs=List.copyOf(inputs);}
+    }
+    /** Capture mechanical topology once per server tick, outside Newton trials. */
+    public AcCapture captureAcDrive(){
+        var controller=getControllerOrThis();
+        var suppliers=new ArrayList<IForceSource>();var inputs=new ArrayList<AcShaftDrive.Input>();
+        controller.forEachSegment(segment->{
+            var source=segment.forceSupplier;if(source==null)return;
+            double target=source.forceSpeed(),shaft=source.sampledSourceRpm((float)target);
+            double limit=source.sourceForce(controller.angularVelocity);
+            if(!Double.isFinite(target)||!Double.isFinite(shaft)||!Double.isFinite(limit)||limit<0||
+                Math.abs(shaft)>30000||Math.abs(target)>Math.abs(shaft)+1e-6||
+                target!=0&&Math.signum(target)!=Math.signum(shaft)){shaft=target=limit=0;}
+            suppliers.add(source);inputs.add(new AcShaftDrive.Input(shaft,target,limit));
+        });
+        return new AcCapture(suppliers,inputs,controller.segmentCount*.25);
+    }
+    public boolean applySolvedAcStep(float expectedRpm,float expectedInertia,AcCapture capture,AcShaftDrive.Result result){
+        var controller=getControllerOrThis();
+        if(result==null||result.drives().size()!=capture.suppliers().size()||controller.getWorld()==null||
+            controller.getWorld().getServer()==null)return false;
+        int tick=controller.getWorld().getServer().getTickCount();
+        if(controller.committedAcTick==tick)return false;
+        if(!applySolvedElectromagneticStep(expectedRpm,expectedInertia,result.endRpm(),result.reactionTorque()))return false;
+        controller.committedAcTick=tick;controller.committedAcAngle=result.angleDelta();
+        controller.committedAcPower=0;
+        for(int j=0;j<capture.suppliers().size();j++){
+            var work=result.drives().get(j);
+            capture.suppliers().get(j).receiveSolvedDrive(capture.inputs().get(j),work);
+            controller.committedAcPower+=work.rotorJ()/.05;
+        }
+        return true;
+    }
+
     public float limitForce(float forceIn) {
         var controller = getControllerOrThis();
         if((forceIn > 0 && controller.angularVelocity > 0) || (forceIn < 0 && controller.angularVelocity < 0)) {
@@ -286,6 +324,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
             if (inertia <= 0 || !Float.isFinite(inertia)) { totalForce = 0; return; }
             final double dt=RotationalDynamics.GAME_TICK_SECONDS;
             final float velocity=angularVelocity;
+            boolean acSolved=getWorld().getServer()!=null&&committedAcTick==getWorld().getServer().getTickCount();
             double omega=RotationalDynamics.radiansPerSecond(angularVelocity);
             // Electromagnetic torque is sampled once per game tick. Limit a stale braking
             // sample at zero rather than numerically accelerating backwards. Motor torque
@@ -294,13 +333,13 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
             if (omega!=0 && omega*reaction<0)
                 reaction=Math.copySign(Math.min(Math.abs(reaction),Math.abs(omega)*inertia/dt),reaction);
             omega=RotationalDynamics.step(omega,inertia,reaction,dt).omega();
-            double friction=RotationalDynamics.brakeTorque(omega,inertia,segmentCount*.25,dt);
+            double friction=acSolved?0:RotationalDynamics.brakeTorque(omega,inertia,segmentCount*.25,dt);
             omega=RotationalDynamics.step(omega,inertia,friction,dt).omega();
             angularVelocity=(float)RotationalDynamics.rpm(omega);
             totalForce=(float)(reaction+friction)+committedElectromagneticTorque;
             committedElectromagneticTorque=0;
-            power=0;
-            forEachSegment(segment -> {
+            power=acSolved?(float)committedAcPower:0;
+            if(!acSolved)forEachSegment(segment -> {
                 if(segment.forceSupplier == null) return;
                 double target=RotationalDynamics.radiansPerSecond(segment.forceSupplier.forceSpeed());
                 double current=RotationalDynamics.radiansPerSecond(angularVelocity);
@@ -335,7 +374,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
                 }
             }
 
-            angle = (angle + velocity * 0.3f) % 360;
+            angle = (float)((angle + (acSolved?Math.toDegrees(committedAcAngle):velocity * .3)) % 360);
             if(Float.isNaN(angle))
                 angle = 0;
 
@@ -364,6 +403,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     public interface IForceSource {
         float sourceForce(float velocity);
         float forceSpeed();
+        default float sampledSourceRpm(float targetRpm){return targetRpm;}
+        default void receiveSolvedDrive(AcShaftDrive.Input input,AcShaftDrive.Work work){receiveAppliedTorque((float)work.averageTorque(),(float)input.limitNm());}
         default void receiveUsedForce(float percent) { }
         default void receiveAppliedTorque(float torqueNm, float maximumNm) {
             receiveUsedForce(maximumNm<=0 ? 0 : Math.abs(torqueNm)/maximumNm);
