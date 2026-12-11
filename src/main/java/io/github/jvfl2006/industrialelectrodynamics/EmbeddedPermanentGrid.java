@@ -47,6 +47,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final LinkedHashMap<UUID,EmbeddedPersistentGridDevice> models=new LinkedHashMap<>();
         final Map<Terminal,IElectricNode> nodes=new HashMap<>();
         final Map<UUID,ElectricWire> branches=new HashMap<>();
+        final Map<UUID,EmbeddedCableDynamics> reactiveCables=new HashMap<>();
         final List<EmbeddedLightningPulseWire> lightning=new ArrayList<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
@@ -113,6 +114,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
     private final Map<UUID,RemoteCableThermal.State> thermal=new HashMap<>();
+    private double retiredCableReactiveJ;
     private final Map<UUID,CableVisual> geometry=new HashMap<>();
     private final Map<UUID,Object> cableLifetimes=new HashMap<>();
     private final Map<UUID,CableSavedState> installations=new HashMap<>();
@@ -195,7 +197,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var cable:island.cables.values()){
                 var wire=island.branches.get(cable.id());if(wire==null)continue;
                 branches.append(" cable={id=").append(cable.id()).append(",a=").append(cable.a()).append(",b=").append(cable.b())
-                    .append(",R_ohm=").append(cable.resistance()).append(",I_A=").append(wire.current()).append("}");
+                    .append(",R_ohm=").append(cable.resistance()).append(",I_A=").append(wire.current());
+                var line=island.reactiveCables.get(cable.id());if(line!=null)branches.append(line.diagnostic());branches.append("}");
             }
             if(!island.effects.empty())branches.append(island.effects.timelineDiagnostic());
             if(!branches.isEmpty())timeline.line("BRANCHES "+prefix.substring(2)+" |"+branches);
@@ -322,9 +325,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         .append(" length_m=").append(h.length()).append(" temperature_C=").append(h.temperature())
                         .append(" insulationFailed=").append(h.insulationFailed()).append(" conductorFailed=").append(h.conductorFailed()));
                 }catch(RuntimeException e){out.append(" diagnostic_error=").append(e);}
+                var line=island.reactiveCables.get(cable.id());if(line!=null)out.append(line.diagnostic());
                 out.append("\n");
             }
         }
+        out.append("\nRETIRED CABLE REACTIVE ENERGY J ").append(retiredCableReactiveJ);
         out.append("\nLATEST CONTACTS ").append(effectFrame.contacts()).append("\nLATEST ARCS ").append(effectFrame.arcs())
             .append("\nLATEST DEVICE EFFECTS ").append(deviceEffects).append("\n");
         return out.toString();
@@ -561,7 +566,32 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void replace(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,UUID forceRebuild,boolean worldOnly){
         replaceMany(ds,cs,forceRebuild==null?Set.of():Set.of(forceRebuild),worldOnly);
     }
+    private Map<UUID,EmbeddedCableDynamics.State> cableCheckpoint(Island i){
+        var out=new HashMap<UUID,EmbeddedCableDynamics.State>();i.reactiveCables.forEach((id,model)->out.put(id,model.state()));return out;
+    }
+    private boolean dynamicCable(UUID id){var h=thermal.get(id);return h!=null&&!h.profile().legacy()&&geometry.containsKey(id);}
+    private void addCableBranch(Island i,Cable c,EmbeddedCableDynamics.State history){
+        var a=i.nodes.get(c.a());var b=i.nodes.get(c.b());
+        if(dynamicCable(c.id())){
+            var h=thermal.get(c.id());
+            var p=io.github.jvfl2006.industrialelectrodynamics.physics.CableLinePhysics.forCable(h.profile(),h.length());
+            var line=new EmbeddedCableDynamics(p,c.resistance(),a,b,history==null?EmbeddedCableDynamics.State.ZERO:history);
+            line.bind(i.network);i.reactiveCables.put(c.id(),line);i.branches.put(c.id(),line.series);
+        }else{var w=new ElectricWire(c.resistance(),a,b);i.network.addWire(w);i.branches.put(c.id(),w);}
+    }
+    private void installCableDynamics(Map<UUID,EmbeddedCableDynamics.State> saved){
+        for(var i:islands)for(var c:i.cables.values())if(dynamicCable(c.id())&&!i.reactiveCables.containsKey(c.id())){
+            i.closeInstruments();i.branches.get(c.id()).remove();addCableBranch(i,c,saved.get(c.id()));
+            i.network.setDirty();i.sampled=false;lastCableSamples.remove(c.id());var meter=meters.get(c.id());if(meter!=null)meter.reset();
+        }
+    }
     private void replaceMany(LinkedHashMap<UUID,Device> ds,LinkedHashMap<UUID,Cable> cs,Set<UUID> forceRebuild,boolean worldOnly){
+        var lineHistories=new HashMap<UUID,EmbeddedCableDynamics.State>();
+        double retired=0;
+        for(var old:islands)for(var e:old.reactiveCables.entrySet()){
+            if(cs.containsKey(e.getKey()))lineHistories.put(e.getKey(),e.getValue().state());
+            else retired+=e.getValue().energy();
+        }
         // A multi-terminal device is a single scheduling unit, even when its poles
         // are open. Real conduction remains solely the responsibility of MNA.
         // No orphan virtual junctions after physical removal. A degree-one
@@ -645,8 +675,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         model.bind(island.network,terminals);island.models.put(d.id(),model);
                     }
                     for(var c:links.values()){
-                        var w=new ElectricWire(c.resistance(),island.nodes.get(c.a()),island.nodes.get(c.b()));
-                        island.network.addWire(w);island.branches.put(c.id(),w);
+                        addCableBranch(island,c,lineHistories.get(c.id()));
                     }
                     for(var link:meshLinks)island.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,island.nodes.get(link.a()),island.nodes.get(link.b())));
                     for(var link:metalLinks)island.network.addWire(new ElectricWire(.02f,island.nodes.get(link.a()),island.nodes.get(link.b())));
@@ -661,7 +690,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         boolean rebuilt=!created.isEmpty()||keep.size()!=islands.size();
         if(!worldOnly||rebuilt){deviceEffects=List.of();effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());}
         worldMetal=validMetal;worldContacts=contactGroups;worldInstruments=instrumentGroups;
-        devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);
+        devices=ds;cables=cs;islands=List.copyOf(next);byDevice=Map.copyOf(index);retiredCableReactiveJ+=retired;
         byPosition=Map.copyOf(positions);
         adjacency.replaceAll((id,links)->List.copyOf(links));
         cableIdsByDevice=Map.copyOf(adjacency);
@@ -689,7 +718,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return generator&&supervisor;
     }
-    private Island retryCandidate(Island original,Map<UUID,Device> checkpoint){
+    private Island retryCandidate(Island original,Map<UUID,Device> checkpoint,Map<UUID,EmbeddedCableDynamics.State> lineHistory){
         var next=new Island();
         try{
             next.specs.putAll(original.specs);next.cables.putAll(original.cables);
@@ -707,7 +736,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 }
             }
             for(var c:next.cables.values()){
-                var w=new ElectricWire(c.resistance(),next.nodes.get(c.a()),next.nodes.get(c.b()));next.network.addWire(w);next.branches.put(c.id(),w);
+                addCableBranch(next,c,lineHistory.get(c.id()));
             }
             for(var link:next.meshContacts)next.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,next.nodes.get(link.a()),next.nodes.get(link.b())));
             for(var link:next.metalContacts)next.network.addWire(new ElectricWire(.02f,next.nodes.get(link.a()),next.nodes.get(link.b())));
@@ -757,6 +786,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
+        installCableDynamics(Map.of());
         lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
         committedGeneratorReactions.clear();
         evaluatedIslandPopulationLastTick=islands.size();
@@ -794,6 +824,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 // Capture only persistent device histories before any microstep.
                 // A failed island must not publish partially integrated histories.
                 var before=new LinkedHashMap<UUID,Device>();
+                var beforeLines=cableCheckpoint(i);
                 for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
                 i.effects.expire(solvedTicks);
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
@@ -840,7 +871,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     int finer=Math.min(512,steps*2);
                     Island candidate=null;boolean accepted=false;
                     try{
-                        candidate=retryCandidate(i,before);
+                        candidate=retryCandidate(i,before,beforeLines);
                         candidate.voltageSweep.begin(watched,finer);
                         var trialFieldTraces=beginFieldWaveforms(candidate,trackedFields,finer);
                         var trialBranches=heatEnabled?candidate.branches.entrySet().stream().filter(x->thermal.containsKey(x.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
@@ -873,6 +904,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         Double.isFinite(residual)?OptionalDouble.of(residual):OptionalDouble.empty(),
                         diagnosticEquipment(i),"rollback_then_explicit_resume");
                     if(!traceIds.isEmpty())traceLine("OUTCOME "+gameTick+" "+representative+" ROLLED_BACK "+diagnostic);
+                    for(var entry:beforeLines.entrySet())i.reactiveCables.get(entry.getKey()).restore(entry.getValue());
                     rollback.putAll(before);suspendIsland(representative);
                     for(var id:i.specs.keySet())numericalDiagnostics.put(id,diagnostic);
                     com.mojang.logging.LogUtils.getLogger().warn("IED numerical diagnostic: {}",diagnostic);
@@ -1360,14 +1392,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     CompoundTag save(){
         check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
-        var out=new CompoundTag();out.putInt("Schema",SCHEMA);
+        var out=new CompoundTag();out.putInt("Schema",SCHEMA);out.putDouble("RetiredCableReactiveJ",retiredCableReactiveJ);
         var ds=new ListTag();for(var d:devices.values()){
             var t=new CompoundTag();t.putUUID("Id",d.id());t.putLong("Pos",d.position());
             t.putString("Type",d.type());t.put("State",deviceState(d.id()));ds.add(t);
         }out.put("Devices",ds);
         var cs=new ListTag();for(var c:cables.values()){
             var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
-            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());if(installations.containsKey(c.id()))t.put("Installation",cableView(c.id()).orElseThrow().installation().write());cs.add(t);
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());if(installations.containsKey(c.id()))t.put("Installation",cableView(c.id()).orElseThrow().installation().write());var line=byDevice.get(c.a().device()).reactiveCables.get(c.id());if(line!=null)t.put("Reactive",line.state().save());cs.add(t);
         }out.put("Cables",cs);
         if(!suspendedDevices.isEmpty()){
             var suspended=new ListTag();
@@ -1392,7 +1424,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
             throw new IllegalArgumentException("invalid grid checkpoint schema");
-        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();var visuals=new HashMap<UUID,CableVisual>();var installs=new HashMap<UUID,CableSavedState>();
+        var d=new ArrayList<Device>();var c=new ArrayList<Cable>();var heat=new HashMap<UUID,RemoteCableThermal.State>();var visuals=new HashMap<UUID,CableVisual>();var installs=new HashMap<UUID,CableSavedState>();var lineHistory=new HashMap<UUID,EmbeddedCableDynamics.State>();
         for(var elem:ds){
             if(!(elem instanceof CompoundTag t)||!t.hasUUID("Id")||!t.contains("Pos",Tag.TAG_LONG)||!t.contains("Type",Tag.TAG_STRING)||!t.contains("State",Tag.TAG_COMPOUND))
                 throw new IllegalArgumentException("invalid device checkpoint");
@@ -1404,10 +1436,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             c.add(new Cable(t.getUUID("Id"),new Terminal(t.getUUID("A"),t.getInt("ATerm")),new Terminal(t.getUUID("B"),t.getInt("BTerm")),t.getDouble("R")));
             if(t.contains("Thermal")){if(!t.contains("Thermal",Tag.TAG_COMPOUND))throw new IllegalArgumentException("invalid thermal tag");heat.put(t.getUUID("Id"),EmbeddedCableThermal.load(t.getCompound("Thermal")));}
             if(t.contains("Visual")){if(!t.contains("Visual",Tag.TAG_COMPOUND)||!heat.containsKey(t.getUUID("Id")))throw new IllegalArgumentException("visual without thermal state");var v=CableVisual.read(t.getCompound("Visual"));if(!v.id().equals(t.getUUID("Id")))throw new IllegalArgumentException("visual identity");visuals.put(v.id(),v);}
+            if(t.contains("Reactive")){if(!t.contains("Reactive",10)||!visuals.containsKey(t.getUUID("Id"))||heat.get(t.getUUID("Id")).profile().legacy())throw new IllegalArgumentException("invalid reactive cable state");lineHistory.put(t.getUUID("Id"),EmbeddedCableDynamics.State.load(t.getCompound("Reactive")));}
             if(t.contains("Installation")){if(!t.contains("Installation",Tag.TAG_COMPOUND)||!visuals.containsKey(t.getUUID("Id")))throw new IllegalArgumentException("installation without physical view");installs.put(t.getUUID("Id"),CableSavedState.read(t.getCompound("Installation")));}
         }
         var result=new EmbeddedPermanentGrid();
         try{result.importAll(d,c);for(var e:heat.entrySet())result.attachThermal(e.getKey(),e.getValue());result.geometry.putAll(visuals);for(var e:installs.entrySet())result.attachInstallation(new NativeCableViewState(e.getKey(),e.getValue(),result.physicalCable(e.getKey()).orElseThrow()));
+            result.retiredCableReactiveJ=in.getDouble("RetiredCableReactiveJ");if(!Double.isFinite(result.retiredCableReactiveJ)||result.retiredCableReactiveJ<0)throw new IllegalArgumentException("invalid retired cable energy");
+            result.installCableDynamics(lineHistory);
             if(in.contains("NumericallySuspended")){
                 if(!(in.get("NumericallySuspended") instanceof ListTag suspended))throw new IllegalArgumentException("invalid suspension checkpoint");
                 for(var elem:suspended){
