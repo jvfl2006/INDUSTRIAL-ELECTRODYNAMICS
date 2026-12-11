@@ -116,6 +116,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         private final int phase;private double k,r=1e8,impedance=1e8,historyRhs;
         ArmaturePhase(int phase,IElectricNode positive,IElectricNode negative){this.phase=phase;this.positive=positive;this.negative=negative;}
         @Override public boolean isSource(){return true;}
+        @Override public java.util.List<INode> affectedNodes(){return java.util.List.of(this);}
         @Override public void addStaticResidual(IResidualAdder a){a.add(index,historyRhs);}
         @Override public java.util.Collection<IElectricNode> coupledNodes(){return java.util.List.of(positive,negative);}
         @Override public void couple(IAdmittanceAdder a){
