@@ -1099,6 +1099,64 @@ class EmbeddedPermanentGridTest {
         assertThrows(IllegalArgumentException.class,()->damaged.command(true,false,1000));
         assertThrows(IllegalArgumentException.class,()->damaged.command(false,true,1000));
     }
+    /** Electrical equivalent of the recorded three-stage game build: exact
+     * turns, polarity, core length, winding cells and sampled shaft values.
+     * Direct supervisor terminals bypass the world-block alias geometry. */
+    private static EmbeddedPermanentGrid.Device recordedCascadeStage(long id,int stage){
+        int[] primary={1000,6000,4000},secondary={6000,14000,16000};
+        int s=Math.min(stage,2),sections=5+s;
+        var n=new CompoundTag();
+        n.putBoolean("formed",true);n.putInt("geometryScale",1);
+        n.putInt("p",stage<3?primary[s]:4000);n.putInt("s",stage<3?secondary[s]:4000);
+        n.putInt("segments",20+4*s);n.putDouble("effectiveSegments",20+4*s);n.putInt("minimumLanes",1);
+        var coils=new ListTag();
+        for(int j=0;j<2;j++){
+            var c=new CompoundTag();c.putInt("sign",j==0||stage==0?1:-1);
+            c.putBoolean("secondary",j==0);c.putInt("sections",sections);
+            c.putString("insulationClass","EXPERIMENTAL");
+            c.putLong("pos",new BlockPos((int)id*8+j,64,5).asLong());
+            var cells=new int[sections];var lanes=new int[sections];
+            Arrays.fill(cells,s==0?3:6);Arrays.fill(lanes,1);
+            c.putIntArray("windingCells",cells);c.putIntArray("windingLanes",lanes);
+            coils.add(c);
+        }
+        n.put("coils",coils);
+        return new EmbeddedPermanentGrid.Device(id(id),new BlockPos((int)id*8,64,0).asLong(),"supervisor",state("IEDSupervisor",n));
+    }
+    @ParameterizedTest @ValueSource(ints={1,2,3,5,10,20})
+    void recordedCascadeDoesNotGenerateShaftClampOvervoltage(int stages){
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var links=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        devices.add(new EmbeddedPermanentGrid.Device(id(1),new BlockPos(0,64,0).asLong(),EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag()));
+        for(int s=0;s<stages;s++){
+            devices.add(recordedCascadeStage(2+s,s));
+            links.add(cable(100+2*s,1+s,0,2+s,2,.002));
+            links.add(cable(101+2*s,1+s,1,2+s,3,.002));
+        }
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(devices,links);
+            int ticks=stages<=3?200:20;
+            double priorShaft=0,priorOutput=0,priorLoss=0;
+            for(int tick=0;tick<ticks;tick++){
+                grid.generatorDrive(id(1),-103.3099136352539,16.2,-211.10090157605867,8);
+                grid.tick(tick,128);
+                assertFalse(grid.suspended(id(1)),"cascade "+stages+" tick "+tick+" "+grid.numericalDiagnostic(id(1)));
+                var generator=grid.livePanel(id(1));
+                double shaft=generator.getDouble("mechanicalJ"),output=generator.getDouble("electricalJ"),loss=generator.getDouble("lossJ");
+                double w=shaft-priorShaft,e=output-priorOutput,h=loss-priorLoss;
+                assertEquals(w,e+h,1e-5*Math.max(1,Math.abs(w)+Math.abs(e)+Math.abs(h)));
+                priorShaft=shaft;priorOutput=output;priorLoss=loss;
+                assertTrue(generator.getDouble("energyResidualJ")<.01,"armature residual "+generator);
+                assertTrue(generator.getDouble("peakVoltage")<40_000,"recorded clamp regression: "+generator);
+                for(int s=0;s<stages;s++){
+                    var transformer=grid.livePanel(id(2+s));
+                    assertFalse(transformer.getBoolean("insulationTripped"));
+                    double peak=transformer.getDouble("insulationPeak");
+                    assertTrue(Double.isFinite(peak)&&peak<2_000_000,"cascade "+stages+" stage "+s+" peak="+peak);
+                }
+            }
+        }
+    }
     @Test void fortySixKvCollectorDrivingTenToEightHundredTurnsPreservesIndependentIsland(){
         var supervisor = new CompoundTag();
         supervisor.putBoolean("formed", true);
