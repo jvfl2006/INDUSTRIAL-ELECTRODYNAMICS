@@ -36,7 +36,7 @@ final class AcGeneratorScreen extends Screen {
         renderBackground(g);g.fill(x,y,x+W,y+H,0xff26333c);g.fill(x,y,x+W,y+21,0xff46545c);line(g,title.getString(),7,FG);
         line(g,!fresh()?t("stale"):data.getBoolean("numericalSuspended")?t("suspended"):data.getBoolean("active")?t("active"):data.getString("fault").isEmpty()?t("off"):data.getString("fault"),48,fresh()&&data.getBoolean("active")&&!data.getBoolean("numericalSuspended")?OK:BAD);
         if(fresh())switch(tab){
-        case 0->{line(g,n("rpm")+" RPM / "+n("hz")+t("calculated"),68,FG);for(int j=0;j<data.getInt("phases");j++)line(g,t("winding")+(char)('A'+j)+": "+n("v"+j)+" V rms / "+n("i"+j)+" A / "+n("w"+j)+" W",88+j*15,OK);line(g,t("torque")+n("reactionTorque")+" N m / "+n("temperature")+" C",143,FG);}
+        case 0->{line(g,n("rpm")+" RPM / "+n("hz")+t("calculated"),68,FG);for(int j=0;j<data.getInt("phases");j++)line(g,t("winding")+(char)('A'+j)+": "+n("v"+j)+" V rms / "+n("i"+j)+" A / "+n("w"+j)+" W",88+j*15,OK);line(g,t("torque")+n("meanReactionTorque")+" N m avg / "+n("temperature")+" C",143,FG);}
         case 1->{line(g,t("field_effective")+n("field"),70,FG);line(g,t("resistance")+n("resistance")+" ohm",89,FG);line(g,t("field_note"),110,MUTED);}
         case 2,4->{var trip=data.getCompound("tripSample");
             line(g,t("temperature")+n("temperature")+" C / "+n("temperatureLimit")+" C",63,FG);

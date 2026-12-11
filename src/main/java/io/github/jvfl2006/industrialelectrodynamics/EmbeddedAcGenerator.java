@@ -12,6 +12,8 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private double rpm,field,inertia,resistance=.5,angle,temperature=25,shaftJ,outputJ,lossJ,reaction;
     private double voltageLimit=36000,currentLimit=800,temperatureLimit=160;
     private double peakVoltage,peakCurrent,lastStepSeconds;
+    private final CyclePowerWindow cycleWindow=new CyclePowerWindow();
+    private CyclePowerWindow.Result cycleReading;
     private CompoundTag tripSample=new CompoundTag();
     private CompoundTag thermalTripSample=new CompoundTag();
     private EmbeddedInverterPortWire[] wires;private final SignalSampler[] meters=new SignalSampler[3];private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[3];private double virtualOmega,startOmega,unresolvedJ;
@@ -43,6 +45,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<=0)throw new IllegalArgumentException("Invalid shaft sample");
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;virtualOmega=startOmega=AlternatorPhysics.omega(rpm);
     }
+    void substepExcitation(double value){if(!Double.isFinite(value)||Math.abs(value)>1e5)throw new ArithmeticException("invalid substep field");field=value;}
     double reactionTorque(){return reaction;}
     String timelineSample(){var s=new StringBuilder("rpm=").append(rpm).append(" virtual_rpm=").append(virtualOmega*30/Math.PI).append(" field=").append(field).append(" angle_rad=").append(angle).append(" torque_Nm=").append(reaction).append(" enabled=").append(enabled).append(" active=").append(active).append(" temperature_C=").append(temperature).append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);if(wires!=null)for(int j=0;j<phases;j++){var w=wires[j];double v=w.getNode1()==w.referencePositive?w.potentialDifference():-w.potentialDifference();s.append(" phase").append(j).append("_V=").append(v).append(" phase").append(j).append("_A=").append(w.orientedCurrent()).append(" phase").append(j).append("_emf_V=").append(w.target());}return s.toString();}
     @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
@@ -116,14 +119,16 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                     outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/12000;
                 }
                 if(!isConverged())angle=previousAngle;
-                for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}return;
+                for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}cycleWindow.reset();cycleReading=null;return;
             }
             double work=0,output=0,heat=0;
+            double[] volts=new double[phases],amps=new double[phases];
             for(int j=0;j<phases;j++){
                 var wire=wires[j];double v=wire.getNode1()==wire.referencePositive?wire.potentialDifference():-wire.potentialDifference();
                 double i=wire.orientedCurrent(),shaft=-wire.target()*(i-AveragedInverterPort.LEAK*v)*dt,export=-v*i*dt;
                 if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(shaft)||!Double.isFinite(export)||!Double.isFinite(shaft-export))throw new ArithmeticException("Invalid armature solver sample");
                 work+=shaft;output+=export;heat+=Math.max(0,shaft-export);
+                volts[j]=v;amps[j]=-i;
                 var next=meters[j].add(v,-i,dt);if(next!=null)readings[j]=next;
                 peakVoltage=Math.max(peakVoltage,Math.abs(v));peakCurrent=Math.max(peakCurrent,Math.abs(i));lastStepSeconds=dt;
                 if(Math.abs(v)/Math.sqrt(2)>voltageLimit){recordElectricalTrip("OVERVOLTAGE",j,v,i,wire.target());trip("OVERVOLTAGE");}
@@ -138,7 +143,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                 !Double.isFinite(lossJ+heat)||!Double.isFinite(nextTemperature))
                 throw new ArithmeticException("Nonfinite virtual armature ledger");
             if(next< -1e-5)throw new ArithmeticException("Armature shaft energy deficit");
+            double oldOmega=virtualOmega;
             virtualOmega=Math.copySign(Math.sqrt(2*Math.max(0,next)/inertia),virtualOmega);
+            double torque= inertia*(virtualOmega-oldOmega)/dt;
+            var cycle=cycleWindow.add(volts,amps,torque,work/dt,dt,Math.abs(oldOmega*poles*.5*dt));
+            if(cycle!=null)cycleReading=cycle;
             reaction=inertia*(virtualOmega-startOmega)/.05;
             shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
             if(temperature>=temperatureLimit){
@@ -163,6 +172,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         var n=new CompoundTag();n.putString("kind","generator_ac");n.putString("connection",phases==1?"1~":delta?"DELTA":"STAR");n.putString("fault",fault);n.putInt("poles",poles);n.putInt("phases",phases);n.putBoolean("enabled",enabled);n.putBoolean("active",active&&enabled&&fault.isEmpty());n.putDouble("rpm",rpm);n.putDouble("hz",AlternatorPhysics.hz(rpm,poles));n.putDouble("field",field);n.putDouble("angle",Math.toDegrees(angle));n.putDouble("reactionTorque",reaction);n.putDouble("resistance",resistance/phases);n.putDouble("temperature",temperature);n.putDouble("mechanicalJ",shaftJ);n.putDouble("electricalJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("voltageLimit",voltageLimit);n.putDouble("currentLimit",currentLimit);n.putDouble("temperatureLimit",temperatureLimit);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);n.putString("sequence",rpm>=0?"ABC":"ACB");
         n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("inertia",inertia);n.putDouble("stepSeconds",lastStepSeconds);n.putDouble("rotorEnergyJ",active?.5*inertia*virtualOmega*virtualOmega:0);if(wires!=null)for(int j=0;j<phases;j++){n.putDouble("emf"+j,wires[j].target());n.putDouble("effectiveCurrentLimit"+j,wires[j].currentLimit());}
         if(wires!=null)for(int j=0;j<wires.length;j++){var reading=readings[j];if(reading!=null){var m=reading.reading();n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());if(Double.isFinite(reading.frequency()))n.putDouble("measuredHz"+j,reading.frequency());}}
+        if(cycleReading!=null){n.putDouble("meanReactionTorque",cycleReading.torqueNm());n.putDouble("meanShaftW",cycleReading.shaftW());n.putDouble("cycleWindowSeconds",cycleReading.seconds());for(int j=0;j<phases;j++){var m=cycleReading.phases()[j];n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());n.putDouble("va"+j,m.apparentVA());n.putDouble("pf"+j,m.powerFactor());n.putDouble("nonActiveVA"+j,Math.sqrt(Math.max(0,m.apparentVA()*m.apparentVA()-m.activeWatts()*m.activeWatts())));}}
         return n;
     }
 }
