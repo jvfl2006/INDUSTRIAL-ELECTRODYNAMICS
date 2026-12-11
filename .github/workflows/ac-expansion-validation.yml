@@ -41,6 +41,14 @@ jobs:
           python3 scripts/verify_large_section_variants.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_educational_coverage.py build/libs/*-native-candidate-all.jar
           python3 scripts/verify_lot_e_presentation.py build/libs/*-native-candidate-all.jar --strict
+      # Preserve a clearly labeled experimental JAR once compilation, regression
+      # tests and packaging checks pass, even if the subsequent world tests fail.
+      - name: Publish experimental JAR (native world validation pending)
+        uses: actions/upload-artifact@v4
+        with:
+          name: IED-EXPERIMENTAL-172.13-NOT-FULLY-VALIDATED
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
       - name: Prepare disposable native-only world
         run: |
           mkdir -p run
