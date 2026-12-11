@@ -24,6 +24,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         String legacyFault=n.getString("fault");tripSample=n.getCompound("tripSample").copy();thermalTripSample=n.getCompound("thermalTripSample").copy();
         // Migrate collectors latched by the removed automatic protections.
         if(java.util.Set.of("OVERVOLTAGE","OVERCURRENT","OVERHEAT","TIME STEP / FREQUENCY").contains(legacyFault))enabled=true;
+        else if(!legacyFault.isEmpty()){fault=legacyFault;enabled=false;}
         if(temperature< -100||lossJ<0||peakVoltage<0||peakCurrent<0)throw new IllegalArgumentException("Invalid armature state");
         if(temperature>=160){
             if(thermalTripSample.isEmpty()){
@@ -43,11 +44,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     double reactionTorque(){return reaction;}
     @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
     @Override void configurePanel(CompoundTag n){
-        if(n.getBoolean("reset")){tripSample=new CompoundTag();thermalTripSample=new CompoundTag();peakVoltage=peakCurrent=0;return;}
+        if(n.getBoolean("reset")){if(!fault.isEmpty()){if(Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before clearing numerical fault");fault="";enabled=false;}tripSample=new CompoundTag();thermalTripSample=new CompoundTag();peakVoltage=peakCurrent=0;return;}
         int next=n.getInt("poles");
         if(!AlternatorPhysics.validPoles(next))throw new IllegalArgumentException("Invalid pole count");
         if(next!=poles&&Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before changing pole count");
-        poles=next;enabled=n.getBoolean("enabled");
+        poles=next;enabled=n.getBoolean("enabled")&&fault.isEmpty();
     }
     @Override void build(EmbeddedCircuitAccess b){
         b.setTerminalCount(EmbeddedGeneratorDevices.terminals(type));wires=new EmbeddedInverterPortWire[phases];
@@ -59,11 +60,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     }
     /** One hook for all phases: hook iteration order cannot change rotor state. */
     private final class Coordinator extends EmbeddedInverterPortWire implements IOuterHook {
-        private double dt,reserved;private boolean on;
+        private double dt,previousAngle;private boolean on;
         Coordinator(IElectricNode a,IElectricNode b){super(a,b);}
         @Override public boolean safeguardedNewton(){return phases==1;}
         @Override public void preSolve(){
-            dt=network.getDeltaTime();on=active&&enabled&&dt>0&&Double.isFinite(dt);reserved=0;
+            dt=network.getDeltaTime();on=active&&enabled&&fault.isEmpty()&&dt>0&&Double.isFinite(dt);previousAngle=angle;
             if(on&&AlternatorPhysics.hz(virtualOmega*30/Math.PI,poles)*dt>.05)throw new ArithmeticException("Armature sampling interval inadequate");
             if(active&&dt>0&&Double.isFinite(dt))angle=Math.IEEEremainder(angle+virtualOmega*poles*.5*dt,2*Math.PI);
             double budget=active?.5*inertia*virtualOmega*virtualOmega:0;
@@ -77,7 +78,6 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                 // branch. Shaft-energy exhaustion is not an electrical disconnect.
                 if(on)wires[j].configureArmature(emf[j],r,limit);
                 else wires[j].configure(0,r,0);
-                reserved+=Math.abs(emf[j])*limit*dt;
             }
         }
         @Override public void postUpperSolve(){
@@ -88,7 +88,9 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                     if(!Double.isFinite(leakageJ)||leakageJ<0||!Double.isFinite(lossJ+leakageJ)||!Double.isFinite(outputJ-leakageJ))throw new ArithmeticException("Invalid idle armature leakage");
                     outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/12000;
                 }
-                if(on&&active){double energy=.5*inertia*virtualOmega*virtualOmega,next=Math.max(0,energy-reserved);unresolvedJ+=energy-next;shaftJ+=energy-next;virtualOmega=Math.copySign(Math.sqrt(2*next/inertia),virtualOmega);reaction=inertia*(virtualOmega-startOmega)/.05;}
+                // Warm-up and rejected solver candidates are not physical work.
+                // Native authority rolls failed islands back; never spend a whole rotor budget on an unaccepted candidate.
+                if(!isConverged())angle=previousAngle;
                 for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}return;
             }
             double work=0,output=0,heat=0;
