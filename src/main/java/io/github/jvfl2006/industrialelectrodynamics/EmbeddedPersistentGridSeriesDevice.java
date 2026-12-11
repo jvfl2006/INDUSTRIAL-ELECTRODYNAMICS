@@ -77,6 +77,7 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             if(reading!=null)primaryVoltageReading=reading;
             boolean failed=state.failed()||dividerExposure.sample(volts,dt);
             if(failed&&!state.failed()){
+                captureFailure("DIVIDER_INSULATION_FAILURE",volts,amps,dt);
                 // Discard the pre-trip tap window; it is not a live post-trip measurement.
                 output.sampler.reset();auxReading=null;
             }
@@ -104,7 +105,9 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
                     double dt=network.getDeltaTime(),v=potentialDifference(),i=current();if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(dt)||dt<=0)return;
                     double e=GridProtection.dissipated(v,i,dt),loss=Math.min(1e15,state.loss()+e);
                     double t=Math.max(0,state.temperature()+e/kind.thermalCapacity()-state.temperature()*dt*.03);
+                    boolean previouslyFailed=state.failed();
                     state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed()||loss>=clamp.energyLimit()||t>350,state.flashLatched(),t,state.stress(),state.fuseHeat(),loss,state.wear());
+                    if(!previouslyFailed&&state.failed())captureFailure(loss>=clamp.energyLimit()?"ARRESTER_ENERGY_LIMIT":"ARRESTER_THERMAL_FAILURE",v,i,dt);
                 }
             
     }
