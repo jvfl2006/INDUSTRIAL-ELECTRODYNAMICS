@@ -29,10 +29,8 @@ jobs:
           python3 scripts/verify_educational_coverage.py
       - name: Standalone solver regression suite
         run: gradle --no-daemon -p solver-lab test
-      - name: Compile Forge sources and execute regression tests
-        run: gradle --no-daemon --stacktrace test verifyStandaloneRuntime
-      - name: Package only after the regression tests pass
-        run: gradle --no-daemon --stacktrace jarJar verifyStandaloneRuntime
+      - name: Compile, test and package in one Gradle invocation
+        run: gradle --no-daemon --stacktrace test jarJar verifyStandaloneRuntime
       - name: Verify new packaged content and original visual resources
         run: |
           python3 scripts/verify_multichemistry_assets.py build/libs/*-native-candidate-all.jar
@@ -46,7 +44,7 @@ jobs:
       - name: Publish experimental JAR (native world validation pending)
         uses: actions/upload-artifact@v4
         with:
-          name: IED-EXPERIMENTAL-172.13-NOT-FULLY-VALIDATED
+          name: IED-EXPERIMENTAL-172.14-NOT-FULLY-VALIDATED
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - name: Prepare disposable native-only world

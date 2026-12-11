@@ -79,9 +79,17 @@ public abstract class IedDeviceBlockEntity extends IedBaseBlockEntity {
     }
     private CompoundTag transformerAudio=new CompoundTag();
     private int transformerAudioAge=100;
+    private double lastAudioFrequency;
+    private int audioFrequencyMisses;
     final boolean hasTransformerAudio(){return this instanceof NativeSupervisorEntity||this instanceof NativeTransformerEntity;}
     final void updateTransformerAudio(CompoundTag panel){
-        transformerAudio=TransformerAcoustics.snapshot(panel,worldPosition);
+        var measured=TransformerAcoustics.snapshot(panel,worldPosition);
+        if(!measured.isEmpty()){
+            lastAudioFrequency=measured.getDouble("frequency");audioFrequencyMisses=0;transformerAudio=measured;
+        }else{
+            audioFrequencyMisses++;
+            transformerAudio=audioFrequencyMisses<=3?TransformerAcoustics.snapshot(panel,worldPosition,lastAudioFrequency):measured;
+        }
     }
     final CompoundTag transformerAudio(){return transformerAudioAge<=65?transformerAudio:TransformerAcoustics.SILENT_TAG;}
     @Override public CompoundTag getUpdateTag(){

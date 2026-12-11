@@ -13,7 +13,10 @@ final class ArcEffects{
  static void corona(ServerLevel level,Vec3 p,double joules,int tick){
   if(!Double.isFinite(joules)||joules<=0||tick%2!=0)return;
   RuntimeTelemetry.arc(level,io.github.jvfl2006.industrialelectrodynamics.api.RuntimeReadAccess.EventKind.CORONA_EMISSION,p,joules,false);
-  level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,Math.min(4,1+(int)Math.log1p(joules)),.05,.04,.05,.015);
+  float intensity=(float)Math.min(1,Math.log1p(joules)/8);
+  var violet=new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(.42f,.24f,1f),.35f+.35f*intensity);
+  level.sendParticles(violet,p.x,p.y,p.z,1+(int)(3*intensity),.07,.04,.07,.005);
+  if(tick%4==0){level.sendParticles(ParticleTypes.ELECTRIC_SPARK,p.x,p.y,p.z,1,.05,.04,.05,.015);LabNetwork.corona(level,p,intensity);}
  }
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal){emit(level,owner,a,b,joules,tick,thermal,-1);}
  static void emit(ServerLevel level,BlockPos owner,Vec3 a,Vec3 b,double joules,int tick,boolean thermal,int directEntity){emit(level,owner,a,b,joules,tick,thermal,directEntity,false);}

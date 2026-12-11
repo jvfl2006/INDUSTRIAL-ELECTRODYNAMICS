@@ -14,8 +14,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class TransformerClientAudio {
-    private static final Map<IedDeviceBlockEntity,Loop> fundamental=new IdentityHashMap<>();
-    private static final Map<IedDeviceBlockEntity,Loop> harmonics=new IdentityHashMap<>();
+    private static final IndustrialAudioLoops<IedDeviceBlockEntity,Loop> fundamental=new IndustrialAudioLoops<>(true);
+    private static final IndustrialAudioLoops<IedDeviceBlockEntity,Loop> harmonics=new IndustrialAudioLoops<>(true);
     private TransformerClientAudio(){}
     @SubscribeEvent public static void setup(FMLClientSetupEvent event){
         event.enqueueWork(()->TransformerAudioHooks.install(TransformerClientAudio::play));
@@ -23,27 +23,28 @@ public final class TransformerClientAudio {
     private static void play(IedDeviceBlockEntity view){
         var data=view.transformerAudio();
         float v=data.getFloat("volume"),r=data.getFloat("roughness");
-        if(v>.005f)start(view,false,fundamental);
-        if(v*r>.02f)start(view,true,harmonics);
+        update(view,false,fundamental,v);
+        update(view,true,harmonics,v*r*.35f);
     }
-    private static void start(IedDeviceBlockEntity view,boolean harmonic,Map<IedDeviceBlockEntity,Loop> map){
-        if(map.containsKey(view)||view.getLevel()==null)return;
-        var sound=new Loop(view,harmonic,map);
-        map.put(view,sound);Minecraft.getInstance().getSoundManager().play(sound);
+    private static void update(IedDeviceBlockEntity view,boolean harmonic,IndustrialAudioLoops<IedDeviceBlockEntity,Loop> map,float target){
+        if(view.getLevel()==null)return;
+        if(!IndustrialAudioLoops.enabled(SoundSource.BLOCKS)){map.remove(view);return;}
+        var old=map.get(view);
+        if(target>(old==null?.005f:.003f))map.ensure(view,()->new Loop(view,harmonic));
+        else if(old!=null){if(old.isStopped())map.remove(view);else map.touch(view);}
     }
     private static final class Loop extends AbstractTickableSoundInstance {
         final IedDeviceBlockEntity view;
         final boolean harmonic;
-        final Map<IedDeviceBlockEntity,Loop> owner;
         int age;
-        Loop(IedDeviceBlockEntity view,boolean harmonic,Map<IedDeviceBlockEntity,Loop> owner){
+        Loop(IedDeviceBlockEntity view,boolean harmonic){
             super(ElectricalSounds.TRANSFORMER.get(),SoundSource.BLOCKS,view.getLevel().random);
-            this.view=view;this.harmonic=harmonic;this.owner=owner;
+            this.view=view;this.harmonic=harmonic;
             looping=true;delay=0;attenuation=Attenuation.LINEAR;volume=.001f;
-            var p=view.getBlockPos().getCenter();x=p.x;y=p.y;z=p.z;
+            position(view.transformerAudio());
         }
         @Override public boolean canStartSilent(){return true;}
-        private void finish(){owner.remove(view,this);stop();}
+        private void finish(){stop();}
         @Override public void tick(){
             var mc=Minecraft.getInstance();var world=view.getLevel();var pos=view.getBlockPos();
             if(world==null||mc.level!=world||view.isRemoved()||!world.hasChunkAt(pos)||world.getBlockEntity(pos)!=view){finish();return;}
@@ -56,6 +57,10 @@ public final class TransformerClientAudio {
             float attack=age++<8?1.12f:1;
             volume=Mth.lerp(.25f,volume,Mth.clamp(target*attack,0,1));
             pitch=Mth.lerp(.25f,pitch,Mth.clamp(f*(harmonic?2f:1f),.5f,2f));
+            position(data);
+        }
+        private void position(net.minecraft.nbt.CompoundTag data){
+            var mc=Minecraft.getInstance();var pos=view.getBlockPos();var center=pos.getCenter();x=center.x;y=center.y;z=center.z;
             if(mc.player!=null){
                 var listener=mc.player.position();var nearest=pos.getCenter();double distance=Double.POSITIVE_INFINITY;
                 for(long packed:data.getLongArray("positions")){

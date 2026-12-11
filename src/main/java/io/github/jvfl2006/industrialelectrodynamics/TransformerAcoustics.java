@@ -38,7 +38,8 @@ final class TransformerAcoustics {
         if(!Double.isFinite(volts)||!Double.isFinite(hz)||!Double.isFinite(area)||hz<=0||turns<=0||area<=0)return 0;
         return volts/(4.44*hz*turns*area);
     }
-    static CompoundTag snapshot(CompoundTag panel,BlockPos origin){
+    static CompoundTag snapshot(CompoundTag panel,BlockPos origin){return snapshot(panel,origin,0);}
+    static CompoundTag snapshot(CompoundTag panel,BlockPos origin,double fallbackHz){
         if(!panel.getBoolean("formed")||panel.getBoolean("insulationTripped")||panel.getBoolean("numericalSuspended"))return new CompoundTag();
         double hz=0,b=0,load=0;int cells=1;
         if(panel.getString("kind").equals("supervisor")){
@@ -49,6 +50,7 @@ final class TransformerAcoustics {
                 var coil=(CompoundTag)entry;
                 if(!coil.getBoolean("measured"))continue;
                 double f=coil.getDouble("hz"),v=acRms(coil.getDouble("vrms"),coil.getDouble("vdc"));
+                if(!Double.isFinite(f)||f<=0)f=fallbackHz;
                 double density=flux(v,f,coil.getInt("turns"),area);
                 if(density>b){b=density;hz=f;}
                 if(Double.isFinite(coil.getDouble("irms")))load=Math.max(load,Math.abs(coil.getDouble("irms")));
@@ -59,6 +61,7 @@ final class TransformerAcoustics {
             for(String prefix:new String[]{"p","s"}){
                 if(!panel.getBoolean(prefix+"measured"))continue;
                 double f=panel.getDouble(prefix+"f"),v=panel.getDouble(prefix+"v");
+                if(!Double.isFinite(f)||f<=0)f=fallbackHz;
                 double density=flux(v,f,panel.getInt("n"+prefix),area);
                 if(density>b){b=density;hz=f;}
                 if(Double.isFinite(panel.getDouble(prefix+"i")))load=Math.max(load,Math.abs(panel.getDouble(prefix+"i")));
@@ -67,7 +70,7 @@ final class TransformerAcoustics {
         var tone=tone(hz,b,load,cells,panel.getBoolean("saturated"));
         if(tone.volume()<.001f)return new CompoundTag();
         var tag=new CompoundTag();
-        tag.putFloat("volume",tone.volume());tag.putFloat("pitch",tone.pitch());tag.putFloat("roughness",tone.roughness());
+        tag.putDouble("frequency",hz);tag.putFloat("volume",tone.volume());tag.putFloat("pitch",tone.pitch());tag.putFloat("roughness",tone.roughness());
         var positions=new ArrayList<Long>();
         if(panel.contains("root",4)){
             var root=BlockPos.of(panel.getLong("root"));

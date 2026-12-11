@@ -30,7 +30,9 @@ final class EmbeddedTransientEffects implements AutoCloseable {
         }
     }
     record ContactSample(UUID entity,double joules,double bodyJ,double hz,ContactPhysics.Path path,ExposureProfile.Gear gear){}
-    record ArcSample(UUID id,double channelJ,double returnJ,boolean live){}
+    record ArcSample(UUID id,double channelJ,double returnJ,boolean live){
+        boolean emits(){return Double.isFinite(channelJ)&&channelJ>0;}
+    }
     record Frame(List<ContactSample> contacts,List<ArcSample> arcs){
         Frame{contacts=List.copyOf(contacts);arcs=List.copyOf(arcs);}
     }

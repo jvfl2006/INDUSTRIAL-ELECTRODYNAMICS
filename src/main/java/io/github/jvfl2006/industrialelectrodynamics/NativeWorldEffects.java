@@ -223,7 +223,7 @@ public final class NativeWorldEffects {
             if(out.size()>=4096)break;
             var view=NativeWorldConductors.cable(l,grid,id);if(view==null||!NativeWorldConductors.exposed(view))continue;
             var cable=grid.cableSpec(id).orElseThrow();var segs=NativeWorldConductors.segments(l,view);
-            int stride=Math.max(1,(segs.size()+15)/16);
+            int stride=Math.max(1,(segs.size()+31)/32);
             for(int j=0;j<segs.size()&&out.size()<4096;j+=stride){
                 var seg=segs.get(j);var p=seg.a().lerp(seg.b(),.5);var terminal=NativeWorldConductors.cableTerminal(cable,view.visual(),p);
                 out.add(new NativeWorldConductors.Port(terminal,p,BlockPos.containing(p)));
@@ -272,15 +272,17 @@ public final class NativeWorldEffects {
             var e=it.next();var next=refresh(l,grid,ports,e.getValue(),false);
             if(next==null){grid.removeArcEffect(e.getKey());it.remove();}else e.setValue(next);
         }
-        if(ports.isEmpty()||l.getGameTime()%2!=0)return;
-        for(int i=0;i<Math.min(6,ports.size())&&state.arcs.size()<64;i++){
+        if(ports.isEmpty())return;
+        // Bounded terminal scan every tick; retain the former average earth-scan budget.
+        for(int i=0;i<Math.min(12,ports.size())&&state.arcs.size()<64;i++){
             var from=ports.get(Math.floorMod(state.cursor++,ports.size()));
             if(state.arcs.values().stream().anyMatch(a->a.from().terminal().equals(from.terminal())))continue;
             var candidates=new ArrayList<Target>();
             ports.stream().filter(p->!from.terminal().equals(p.terminal())&&p.point().distanceToSqr(from.point())<=36&&grid.effectConnected(from.terminal(),p.terminal()))
-                .sorted(Comparator.comparingDouble(p->p.point().distanceToSqr(from.point()))).limit(24).forEach(p->candidates.add(new Target(p,null,null)));
+                .sorted(Comparator.<NativeWorldConductors.Port>comparingInt(p->p.terminal().device().equals(from.terminal().device())?0:1)
+                    .thenComparingDouble(p->p.point().distanceToSqr(from.point()))).limit(24).forEach(p->candidates.add(new Target(p,null,null)));
             var ground=grid.effectPeak(from.terminal(),null);
-            if(ground.isPresent()&&Math.abs(ground.getAsDouble())>=250){
+            if(i<3&&ground.isPresent()&&Math.abs(ground.getAsDouble())>=250){
                 double reach=DischargeDynamics.airReach(Math.abs(ground.getAsDouble()),l.isRainingAt(BlockPos.containing(from.point()).above()));
                 if(reach>=.015){
                     var start=BlockPos.containing(from.point());int range=Math.min(6,(int)Math.ceil(reach));var earth=new ArrayList<BlockPos>();
@@ -319,7 +321,7 @@ public final class NativeWorldEffects {
         for(var sample:frame.arcs()){
             var link=s.arcs.get(sample.id());if(link==null)continue;
             var entity=link.to().entity()==null?null:l.getEntity(link.to().entity());
-            if(sample.channelJ()>0&&sample.live())ArcEffects.emit(l,link.from().anchor(),link.from().point(),link.end(),sample.channelJ(),(int)l.getGameTime(),true,entity==null?-1:entity.getId());
+            if(sample.emits())ArcEffects.emit(l,link.from().anchor(),link.from().point(),link.end(),sample.channelJ(),(int)l.getGameTime(),true,entity==null?-1:entity.getId());
             if(sample.returnJ()>0&&entity instanceof LivingEntity e&&EntityArcTarget.eligible(e)){
                 var gear=SafetyGear.profile(e);var path=ContactPhysics.Path.HAND_GROUND;
                 ElectricalContactEngine.contact(l,e,sample.returnJ(),ExposureProfile.bodyShare(sample.returnJ(),gear,false,path),Double.NaN,path,gear);

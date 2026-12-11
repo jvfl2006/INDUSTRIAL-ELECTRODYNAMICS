@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class LabNetwork {
-    private static final String VERSION="14";
+    private static final String VERSION="15";
     interface LegacyPanel {
         CompoundTag read(BlockEntity be);
         void apply(BlockEntity be,CompoundTag t,ServerPlayer p);
@@ -35,6 +35,7 @@ public final class LabNetwork {
         CHANNEL.registerMessage(1,Panel.class,Panel::encode,Panel::decode,LabNetwork::handlePanel,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2,Arc.class,Arc::encode,Arc::decode,LabNetwork::handleArc,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(3,Hum.class,Hum::encode,Hum::decode,LabNetwork::handleHum,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4,Corona.class,Corona::encode,Corona::decode,LabNetwork::handleCorona,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
     public record Request(BlockPos pos,boolean apply,CompoundTag config){
         static void encode(Request m,FriendlyByteBuf b){b.writeBlockPos(m.pos);b.writeBoolean(m.apply);b.writeNbt(m.config);}
@@ -59,6 +60,15 @@ public final class LabNetwork {
     static void hum(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 pos,float amplitude){
         CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(pos.x,pos.y,pos.z,32,l.dimension())),new Hum(owner.asLong(),pos,amplitude));
     }
+    public record Corona(long key,net.minecraft.world.phys.Vec3 pos,float amplitude){
+        static void encode(Corona m,FriendlyByteBuf b){b.writeLong(m.key);b.writeDouble(m.pos.x);b.writeDouble(m.pos.y);b.writeDouble(m.pos.z);b.writeFloat(m.amplitude);}
+        static Corona decode(FriendlyByteBuf b){return new Corona(b.readLong(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());}
+    }
+    static void corona(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 pos,float amplitude){
+        long key=Double.doubleToLongBits(pos.x)^Long.rotateLeft(Double.doubleToLongBits(pos.y),21)^Long.rotateLeft(Double.doubleToLongBits(pos.z),42);
+        CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(pos.x,pos.y,pos.z,24,l.dimension())),new Corona(key,pos,amplitude));
+    }
+    private static void handleCorona(Corona m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.corona(m)));c.setPacketHandled(true);}
     private static void handleHum(Hum m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.hum(m)));c.setPacketHandled(true);}
     private static void handleArc(Arc m,Supplier<NetworkEvent.Context> ctx){var c=ctx.get();c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->ClientArcRenderer.accept(m)));c.setPacketHandled(true);}
     private static BlockEntity nearby(ServerPlayer p,BlockPos pos){

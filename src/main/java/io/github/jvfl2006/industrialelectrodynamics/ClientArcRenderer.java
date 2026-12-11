@@ -21,7 +21,8 @@ import java.util.*;
 public final class ClientArcRenderer{
  private record Visual(Vec3 a,Vec3 b,Vec3 previousA,Vec3 previousB,float intensity,long received,long seed){}
  private static final Map<Long,Visual> ACTIVE=new LinkedHashMap<>();
- private static final Map<Long,Voice> VOICES=new HashMap<>();
+ private static final IndustrialAudioLoops<Long,Voice> VOICES=new IndustrialAudioLoops<>(false);
+ private static final Map<Long,Hum> CORONAS=new LinkedHashMap<>();
  private static final Map<Long,Hum> HUMS=new LinkedHashMap<>();
  private record Hum(Vec3 pos,float level,long received){}
  private static net.minecraft.client.multiplayer.ClientLevel world;
@@ -29,7 +30,7 @@ public final class ClientArcRenderer{
  private static long packets,drawn,lastDebug;
  private static final MultiBufferSource.BufferSource ARC_BUFFER=MultiBufferSource.immediate(new BufferBuilder(65536));
  private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
- private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ACTIVE.clear();HUMS.clear();packets=drawn=lastDebug=0;for(var v:VOICES.values())v.finish();VOICES.clear();world=level;}
+ private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ACTIVE.clear();HUMS.clear();CORONAS.clear();packets=drawn=lastDebug=0;VOICES.clear();world=level;}
  static void accept(LabNetwork.Arc m){
    var mc=Minecraft.getInstance();var l=mc.level;reset(l);if(l==null||!finite(m.a())||!finite(m.b())||!Float.isFinite(m.intensity())||m.a().distanceToSqr(m.b())>64)return;
    if(ACTIVE.size()>=96&&!ACTIVE.containsKey(m.key()))ACTIVE.remove(ACTIVE.keySet().iterator().next());
@@ -40,9 +41,15 @@ public final class ClientArcRenderer{
    if(HUMS.size()>=32&&!HUMS.containsKey(m.key()))HUMS.remove(HUMS.keySet().iterator().next());
    HUMS.put(m.key(),new Hum(m.pos(),Math.max(0,Math.min(1,m.amplitude())),l.getGameTime()));
  }
+ static void corona(LabNetwork.Corona m){
+   var l=Minecraft.getInstance().level;reset(l);if(l==null||!finite(m.pos())||!Float.isFinite(m.amplitude()))return;
+   if(CORONAS.size()>=32&&!CORONAS.containsKey(m.key()))CORONAS.remove(CORONAS.keySet().iterator().next());
+   CORONAS.put(m.key(),new Hum(m.pos(),Math.max(0,Math.min(1,m.amplitude())),l.getGameTime()));
+ }
  private static final class Voice extends AbstractTickableSoundInstance{
    private float targetVolume,targetPitch;
    Voice(boolean hum,Vec3 pos){super(hum?ElectricalSounds.HUM.get():ElectricalSounds.ARC.get(),SoundSource.BLOCKS,RandomSource.create());looping=true;delay=0;volume=.001f;pitch=1;move(pos);}
+   @Override public boolean canStartSilent(){return true;}
    void move(Vec3 p){x=p.x;y=p.y;z=p.z;}
    void update(Vec3 p,float volume,float pitch){move(p);targetVolume=volume;targetPitch=pitch;}
    void finish(){stop();}
@@ -50,18 +57,21 @@ public final class ClientArcRenderer{
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
    if(event.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();reset(mc.level);if(world==null||mc.player==null)return;
-   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);
+   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->now-a.received>8);
    var desired=new HashSet<Long>();var listener=mc.player.position();
    var arcs=new ArrayList<>(ACTIVE.entrySet());arcs.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().a.lerp(e.getValue().b,.5))));
    for(var e:arcs){var a=e.getValue();Vec3 pos=a.a.lerp(a.b,.5);if(desired.size()>=12||listener.distanceToSqr(pos)>576)break;
     voice(e.getKey(),false,pos,(.10f+.52f*a.intensity),.88f+.2f*a.intensity,desired);}
    for(var e:HUMS.entrySet()){var h=e.getValue();if(desired.size()>=16)break;if(h.level<.02||listener.distanceToSqr(h.pos)>576)continue;
     voice(e.getKey()^0x7d4a25b6f0c1e593L,true,h.pos,.10f+.25f*h.level,.85f+.25f*h.level,desired);}
-   for(var it=VOICES.entrySet().iterator();it.hasNext();){var e=it.next();if(!desired.contains(e.getKey())){e.getValue().finish();it.remove();}}
+   var corona=new ArrayList<>(CORONAS.entrySet());corona.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().pos)));
+   for(var e:corona){var h=e.getValue();if(desired.size()>=16||listener.distanceToSqr(h.pos)>256)break;
+    voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,.025f+.11f*h.level,1.5f+.25f*h.level,desired);}
+   VOICES.retain(desired);
  }
  private static void voice(long key,boolean hum,Vec3 pos,float volume,float pitch,Set<Long> wanted){
-   volume*=IedClientSettings.audioGain();if(volume<=0)return;wanted.add(key);var mc=Minecraft.getInstance();var v=VOICES.get(key);
-   if(v==null||v.isStopped()){v=new Voice(hum,pos);VOICES.put(key,v);v.update(pos,volume,pitch);mc.getSoundManager().play(v);}else v.update(pos,volume,pitch);
+   volume*=IedClientSettings.audioGain();if(volume<=0||!IndustrialAudioLoops.enabled(SoundSource.BLOCKS))return;wanted.add(key);
+   var v=VOICES.ensure(key,()->new Voice(hum,pos));if(v!=null)v.update(pos,volume,pitch);
  }
  @SubscribeEvent public static void render(RenderLevelStageEvent event){
    // Forge 1.20.1 passes the projection PoseStack at AFTER_LEVEL, not the
