@@ -44,6 +44,7 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
 
     // Energy values get loaded from NBT.
     protected float totalForce = 0;
+    private float committedElectromagneticTorque = 0;
     public float prevForce = 0;
     protected float angularVelocity = 0;
     private final float individualInertia;
@@ -185,6 +186,19 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
         }
     }
 
+    /** Apply an already solved AC electromagnetic momentum step once, before
+     * the world tick applies friction and external drive torque. Unlike the
+     * legacy queued DC torque this must not be integrated or clipped again. */
+    public boolean applySolvedElectromagneticStep(float expectedRpm,float expectedInertia,double finalRpm,double torque) {
+        var controller=getControllerOrThis();
+        float next=(float)finalRpm,force=(float)torque;
+        if(!Float.isFinite(next)||!Float.isFinite(force)||controller.inertia<=0||
+            controller.inertia!=expectedInertia||controller.angularVelocity!=expectedRpm)return false;
+        controller.angularVelocity=next;
+        controller.committedElectromagneticTorque+=force;
+        return true;
+    }
+
     public float limitForce(float forceIn) {
         var controller = getControllerOrThis();
         if((forceIn > 0 && controller.angularVelocity > 0) || (forceIn < 0 && controller.angularVelocity < 0)) {
@@ -283,7 +297,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
             double friction=RotationalDynamics.brakeTorque(omega,inertia,segmentCount*.25,dt);
             omega=RotationalDynamics.step(omega,inertia,friction,dt).omega();
             angularVelocity=(float)RotationalDynamics.rpm(omega);
-            totalForce=(float)(reaction+friction);
+            totalForce=(float)(reaction+friction)+committedElectromagneticTorque;
+            committedElectromagneticTorque=0;
             power=0;
             forEachSegment(segment -> {
                 if(segment.forceSupplier == null) return;
