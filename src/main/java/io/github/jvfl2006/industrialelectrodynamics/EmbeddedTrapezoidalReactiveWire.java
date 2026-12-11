@@ -19,6 +19,10 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
     private State previous;
     private final io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard guard;
     private boolean backwardEuler;
+    private double stepEnergyResidual,stepNumericalLoss;
+    final double stepEnergyResidual(){return stepEnergyResidual;}
+    final double stepNumericalLoss(){return stepNumericalLoss;}
+    final boolean usesBackwardEuler(){return backwardEuler;}
     public EmbeddedTrapezoidalReactiveWire(Kind kind, double value, double resistance, State initial, IElectricNode a, IElectricNode b) {
         this(kind,value,resistance,initial,a,b,false);
     }
@@ -93,6 +97,13 @@ public class EmbeddedTrapezoidalReactiveWire extends AbstractElectricWire implem
         if(!Double.isFinite(v)||!next.finite()||!Double.isFinite(dt)||dt<=0){onInvalid();throw new ArithmeticException("invalid virtual reactive history");}
         // Do not recompute the Norton source after committing the state: current()
         // remains the just-solved current until the next RHS is assembled.
+        State old=ReactiveCompanion.initialState(previous);
+        double iBar=backwardEuler?next.current():.5*(old.current()+next.current());
+        double vBar=backwardEuler?next.voltage():.5*(old.voltage()+next.voltage());
+        double delta=ReactiveCompanion.energy(kind,value,next)-ReactiveCompanion.energy(kind,value,old);
+        stepNumericalLoss=backwardEuler?.5*value*Math.pow(next.current()-old.current(),2):0;
+        stepEnergyResidual=vBar*iBar*dt-delta-stepNumericalLoss;
+        if(!Double.isFinite(stepEnergyResidual)||!Double.isFinite(stepNumericalLoss))throw new ArithmeticException("nonfinite reactive integration audit");
         previous=next;
         if(guard!=null)guard.sample(next.voltage());
         onSolved(v,i,dt,next);
