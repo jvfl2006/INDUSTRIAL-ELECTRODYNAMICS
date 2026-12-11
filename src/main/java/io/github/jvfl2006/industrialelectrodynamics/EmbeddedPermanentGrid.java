@@ -53,7 +53,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
-    private record DriveSample(double rpm,double inertia,double field,double resistance){}
+    private record DriveSample(double rpm,double inertia,double field,double resistance,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction){}
     private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
     private final Thread owner=Thread.currentThread();
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
@@ -218,6 +218,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
     // Historical diagnostics travel with the durable suspension, never live samples.
     private final Map<UUID,Double> committedGeneratorReactions=new HashMap<>();
+    private final Map<UUID,io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Result> committedAcDrives=new HashMap<>();
     private final Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostics=new HashMap<>();
     Optional<io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostic(UUID device){
         check();if(!suspended(device))return Optional.empty();
@@ -693,7 +694,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(int n=0;n<terminals.length;n++)terminals[n]=next.nodes.get(new Terminal(d.id(),n));
                 model.bind(next.network,terminals);next.models.put(d.id(),model);
                 if(model instanceof EmbeddedAcGenerator ac){
-                    var drive=driveSamples.get(d.id());ac.mechanicalSample(drive.rpm(),drive.inertia(),drive.field(),drive.resistance());
+                    var drive=driveSamples.get(d.id());ac.mechanicalSample(drive.rpm(),drive.inertia(),drive.field(),drive.resistance());ac.configureDrive(drive.inputs(),drive.friction());
                 }
             }
             for(var c:next.cables.values()){
@@ -717,7 +718,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
         lastTick=gameTick;convergedIslandsLastTick=0;validIslandsLastTick=0;activeIslandsValidatedLastTick=false;
-        committedGeneratorReactions.clear();
+        committedGeneratorReactions.clear();committedAcDrives.clear();
         evaluatedIslandPopulationLastTick=islands.size();
         effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
         var deviceSamples=new ArrayList<DeviceEffect>();
@@ -841,7 +842,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     var model=entry.getValue();
                     if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
                     model.endTick(gameTick);
-                    if(model instanceof EmbeddedAcGenerator ac)committedGeneratorReactions.put(entry.getKey(),ac.reactionTorque());
+                    if(model instanceof EmbeddedAcGenerator ac){committedGeneratorReactions.put(entry.getKey(),ac.reactionTorque());if(driveSamples.containsKey(entry.getKey()))committedAcDrives.put(entry.getKey(),ac.driveResult());}
                     else if(model instanceof EmbeddedGeneratorDevices.Commutator dc)committedGeneratorReactions.put(entry.getKey(),dc.reactionTorque());
                 }
                 if(!traceIds.isEmpty())traceLine("OUTCOME "+gameTick+" "+i.specs.keySet().iterator().next()+" ACCEPTED");
@@ -981,8 +982,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
     int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
-    void clearGeneratorSamples(){editable();driveSamples.clear();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
-    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);driveSamples.put(id,new DriveSample(rpm,inertia,field,r));}
+    void clearGeneratorSamples(){editable();driveSamples.clear();committedGeneratorReactions.clear();committedAcDrives.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){generatorDrive(id,rpm,inertia,field,r,List.of(),0);}
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r,List<io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input> inputs,double friction){
+        editable();var m=model(id);if(m instanceof EmbeddedAcGenerator ac){ac.mechanicalSample(rpm,inertia,field,r);ac.configureDrive(inputs,friction);}else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);
+        driveSamples.put(id,new DriveSample(rpm,inertia,field,r,List.copyOf(inputs),friction));
+    }
+    io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Result committedAcDrive(UUID id){check();return suspended(id)?null:committedAcDrives.get(id);}
     double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
     double generatorField(UUID id){return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
