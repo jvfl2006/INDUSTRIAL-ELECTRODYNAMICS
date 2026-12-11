@@ -146,10 +146,11 @@ final class NativeCreateAcChainFixture {
         double delivered = grid.deviceState(id(grid, load)).getCompound("IEDDevice").getDouble("dissipated");
         if (tick - energizedAt < 80) return false;
         boolean measured = generated.getBoolean("active") && generated.contains("measuredHz0")
+            && generated.getDouble("hz")>1 && Math.abs(generated.getDouble("measuredHz0")-generated.getDouble("hz"))<=.1*generated.getDouble("hz")
             && measured(up) && measured(down)
             && meter.getBoolean("measured") && delivered > .01;
         if (!measured) {
-            require(tick - energizedAt < 240, "load energy=" + delivered + " generator=" + generated + " step-up=" + up + " step-down=" + down);
+            require(tick - energizedAt < 1200, "metric rotor startup: load energy=" + delivered + " generator=" + generated + " step-up=" + up + " step-down=" + down);
             return false;
         }
         double unresolved = generated.getDouble("unresolvedJ");

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CreativeCatalogTest {
     @Test void allCurrentItemsAssignedExactlyOnce() {
         Set<String> ids=new java.util.HashSet<>(Set.of("mechanical_shaft","mechanical_gearbox","mechanical_test_drive","mechanical_dynamometer","create_kinetic_adapter",
-            "generator_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing",
+            "generator_clutch", "generator_heavy_clutch", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing",
             "generator_commutator", "generator_vertical_commutator", "generator_winding", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile", "generator_copper_coil", "generator_device_connector",
             "wire_cutters", "dm300", "ammeter", "arc_helmet", "arc_jacket", "arc_leggings", "earth_mesh", "ehv_anchor",
             "ehv_arrester", "ehv_breaker", "ehv_bushing", "ehv_current_transformer", "ehv_disconnector", "ehv_earth_switch",

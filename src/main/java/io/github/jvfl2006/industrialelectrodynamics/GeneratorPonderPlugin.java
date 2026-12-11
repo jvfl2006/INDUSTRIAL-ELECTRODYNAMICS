@@ -9,7 +9,7 @@ final class GeneratorPonderPlugin implements PonderPlugin{
     static void registerOptional(){net.createmod.ponder.foundation.PonderIndex.addPlugin(new GeneratorPonderPlugin());}
     @Override public String getModId(){return IndustrialElectrodynamics.MOD_ID;}
     @Override public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> h){
-        for(String id:new String[]{"generator_clutch","generator_induction_rotor","generator_large_induction_rotor","generator_commutator","generator_vertical_commutator","generator_winding","generator_copper_coil","generator_rheostat","generator_carbon_pile_coil","generator_carbon_pile","generator_housing","vertical_generator_housing","generator_device_connector"})
+        for(String id:new String[]{"generator_clutch","generator_heavy_clutch","generator_induction_rotor","generator_large_induction_rotor","generator_commutator","generator_vertical_commutator","generator_winding","generator_copper_coil","generator_rheostat","generator_carbon_pile_coil","generator_carbon_pile","generator_housing","vertical_generator_housing","generator_device_connector"})
             h.addStoryBoard(new ResourceLocation(getModId(),id),"generator/native_assembly",GeneratorPonderPlugin::assembly);
     }
     @Override public void registerTags(PonderTagRegistrationHelper<ResourceLocation> h){}

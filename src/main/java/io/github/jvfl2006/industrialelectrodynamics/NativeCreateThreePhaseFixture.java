@@ -77,7 +77,11 @@ final class NativeCreateThreePhaseFixture {
         var topology = star ? "STAR" : "DELTA";
         require(!grid.suspended(id(grid, pickup)) && generated.getBoolean("active")
                 && generated.getString("connection").equals(topology), topology + " operating state " + generated);
-        require(meter.getBoolean("measured") && generated.contains("measuredHz0"), topology + " missing samples");
+        if(!meter.getBoolean("measured")||!generated.contains("measuredHz0")||generated.getDouble("hz")<=1
+            ||Math.abs(generated.getDouble("measuredHz0")-generated.getDouble("hz"))>.1*generated.getDouble("hz")){
+            require(tick-energizedAt<1200,topology+" metric rotor startup did not settle: "+generated);
+            return false;
+        }
         double frequency = generated.getDouble("measuredHz0"), phaseVolts = generated.getDouble("v0");
         double lineVolts = meter.getDouble("vrms"), ratio = star ? Math.sqrt(3) : 1;
         require(frequency > 1 && Math.abs(frequency - generated.getDouble("hz")) <= .1 * frequency

@@ -39,7 +39,7 @@ final class GeneratorMachineRenderer {
             var rotor=be.getBehaviour(RotorBehaviour.TYPE);if(rotor==null)return;
             var s=be.getBlockState();var face=s.getValue(BlockStateProperties.FACING);
             p.pushPose();rotate(p,face.getAxis(),be.sourceVisualAngle(partial));orientSouth(p,face);part(p,b,s,"shaft_bit",light,overlay);p.popPose();
-            p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face.getOpposite());part(p,b,s,"generator/clutch_shaft",light,overlay);p.popPose();
+            p.pushPose();rotate(p,face.getAxis(),angle(rotor,partial));orientSouth(p,face.getOpposite());if(s.getBlock() instanceof io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.clutch.GeneratorClutchBlock clutch&&clutch.rating()==io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.HEAVY){p.translate(.5,.5,0);p.scale(3,3,1);p.translate(-.5,-.5,0);}part(p,b,s,"generator/clutch_shaft",light,overlay);p.popPose();
         }
     }
     static final class Commutator implements BlockEntityRenderer<GeneratorElectricalEntity>{
