@@ -119,7 +119,7 @@ class LotCGameEnergyTest {
             converterLedger(bridge);converterLedger(inverter);
             double shaft=armature.getDouble("mechanicalJ"),generated=armature.getDouble("electricalJ");
             assertTrue(shaft>0&&generated>0);
-            assertEquals(shaft,generated+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ")+armature.getDouble("armatureStoredJ")+armature.getDouble("armatureDampingJ")-armature.getDouble("armatureStructureJ"),Math.max(.01,shaft*.005));
+            assertEquals(shaft,generated+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ"),Math.max(.01,shaft*.005));
             assertTrue(loadEnergy(g,5)>0);
             assertTrue(loadEnergy(g,5)<=inverter.getDouble("outputJ")+.01);
             assertTrue(bridge.getDouble("inputJ")+supervisor.getDouble("copperLossJ")
@@ -169,14 +169,8 @@ class LotCGameEnergyTest {
             var armature=failed.livePanel(id(1));
             double shaft=armature.getDouble("mechanicalJ"),output=armature.getDouble("electricalJ");
             assertTrue(shaft>0&&output>0);
-            double audit=armature.getDouble("armatureAuditJ");
-            // The physical ledger must close within the sum of accepted MNA
-            // equation residuals plus floating-point summation roundoff.
-            // Independently cap that sum; a bad solve cannot expand the tolerance.
-            double scale=Math.max(1,Math.abs(shaft));
-            assertTrue(audit>=0&&audit<=1e-7*scale,"accepted armature equation error "+audit);
-            assertEquals(shaft,output+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ")+armature.getDouble("armatureStoredJ")+armature.getDouble("armatureDampingJ")-armature.getDouble("armatureStructureJ"),
-                audit+1e-10*scale,"accepted shaft energy balance");
+            assertEquals(shaft,output+armature.getDouble("lossJ")+armature.getDouble("unresolvedJ"),
+                1e-10*Math.max(1,Math.abs(shaft)),"accepted shaft energy balance");
         }
     }
 

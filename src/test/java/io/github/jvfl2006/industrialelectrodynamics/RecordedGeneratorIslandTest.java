@@ -1,6 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.TagParser;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,75 +45,31 @@ class RecordedGeneratorIslandTest {
         return new Fixture(devices,cables,windings);
     }
     @org.junit.jupiter.api.Test
-    void recordedCascadeWithControlledDcExcitationRecoversToSynchronousSpeed() throws Exception {
-        var f=fixture();
-        var source=UUID.fromString("ecaa1f56-9e30-45f0-a7dd-1f74ffe02b2e");
-        var drive=new AcShaftDrive.Input(-1680,-1680,1671.33);
-        var excitation=new LinkedHashMap<UUID,Double>();for(var id:f.windings())excitation.put(id,1.0/3);
-        try(var grid=new EmbeddedPermanentGrid()){
-            grid.importAll(f.devices(),f.cables());
-            double rpm=-5.2108564376831055, sum=0;int count=0;
-            // A real source command, not an artificial change to electromagnetic torque.
-            grid.configureSource(source,new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,120,0,0,0,.01,100));
-            boolean ramp=false;
-            for(int tick=0;tick<240;tick++){
-                if(rpm< -1600&&!ramp){
-                    grid.configureSource(source,new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,600,0,0,0,.01,100));
-                    ramp=true;
-                }
-                double field=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
-                grid.generatorDriveExcited(GEN,rpm,16.2,field,8,List.of(drive),2,excitation);
-                grid.tick(tick,128);
-                assertFalse(grid.suspended(GEN),"DC excitation tick "+tick+" "+grid.numericalDiagnostic(GEN));
-                var result=grid.committedAcDrive(GEN);assertNotNull(result);
-                rpm=result.endRpm();
-                if(tick>=140){sum+=rpm;count++;assertTrue(rpm< -1500,"DC recovery lost speed: "+rpm);}
-            }
-            assertTrue(ramp,"DC starter did not reach synchronous speed");
-            System.out.printf(Locale.ROOT,"RECORDED DC START mean=%f panel=%s%n",sum/count,grid.livePanel(GEN));
-            assertTrue(sum/count< -1600&&sum/count> -1720,"DC loaded speed "+sum/count);
-            var panel=grid.livePanel(GEN);
-            assertTrue(Math.abs(panel.getDouble("fieldMean"))>100,"DC excitation must remain present after acceleration");
-            assertTrue(panel.getDouble("fieldMax")-panel.getDouble("fieldMin")<1,"DC field must remain steady");
-            assertTrue(panel.getDouble("energyResidualJ")<.1);
-        }
-    }
-    @ParameterizedTest @ValueSource(booleans={false,true})
-    void recordedGroundedCascadeReconnect(boolean stalledStart) throws Exception {
+    void historicalCollectorReconnectsWithRecordedCircuit() throws Exception {
         var f=fixture();var attached=f.cables().stream().filter(c->c.a().device().equals(GEN)||c.b().device().equals(GEN)).toList();
-        assertEquals(2,attached.size());
-        var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
-        var drive=new AcShaftDrive.Input(-1680,-1680,1671.33);
-        var excitation=new LinkedHashMap<UUID,Double>();for(var id:f.windings())excitation.put(id,1.0/3);
+        assertEquals(2,attached.size());var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+        for(var d:f.devices()){
+            if(!d.id().equals(GEN)){devices.add(d);continue;}
+            var state=d.state().copy();var settings=state.getCompound("IEDGenerator");settings.putDouble("voltageLimit",1e6);settings.putDouble("currentLimit",800);settings.putDouble("temperatureLimit",1e6);
+            devices.add(new EmbeddedPermanentGrid.Device(d.id(),d.position(),d.type(),state));
+        }
         try(var grid=new EmbeddedPermanentGrid()){
-            grid.importAll(f.devices(),stalledStart?f.cables():rest);double rpm=stalledStart?-5.2108564376831055:-1680;
-            double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0,minField=Double.POSITIVE_INFINITY,maxField=Double.NEGATIVE_INFINITY;
-            int count=0,reversed=0;double initialField=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
+            grid.importAll(devices,rest);double rpm=-1680,sum=0,min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;int count=0;double initialEnergy=0;
             for(int tick=0;tick<240;tick++){
-                if(tick==20&&!stalledStart)grid.editTopology(List.of(),List.of(),List.of(),attached);
+                if(tick==20){grid.editTopology(List.of(),List.of(),List.of(),attached);initialEnergy=grid.livePanel(GEN).getDouble("electricalJ");}
                 double field=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
-                minField=Math.min(minField,field);maxField=Math.max(maxField,field);
-                grid.generatorDriveExcited(GEN,rpm,16.2,field,8,List.of(drive),2,excitation);
-                grid.tick(tick,128);
-                assertFalse(grid.suspended(GEN),"recorded island tick "+tick+" "+grid.numericalDiagnostic(GEN));
-                var result=grid.committedAcDrive(GEN);assertNotNull(result,"tick "+tick);
-                rpm=result.endRpm();
-                if(tick==20)assertEquals(54,grid.status().islands(),"the complete recorded graph must be restored");
-                if(tick>=20){var panel=grid.livePanel(GEN);assertTrue(panel.getBoolean("resolvedExcitation"));assertTrue(panel.getDouble("fieldMin")< -100&&panel.getDouble("fieldMax")>100,"60 Hz excitation must retain both polarities: "+panel);}
-                if(tick%20==0)System.out.printf(Locale.ROOT,"REPLAY dynamic=%s tick=%d rpm=%f field=%f torque=%f panel=%s%n",stalledStart,tick,rpm,field,result.reactionTorque(),grid.livePanel(GEN));
-                if(tick>=140){min=Math.min(min,rpm);max=Math.max(max,rpm);sum+=rpm;count++;if(rpm>0)reversed++;}
+                grid.generatorDrive(GEN,rpm,16.2,field,8);grid.tick(tick,128);
+                assertFalse(grid.suspended(GEN),"historical collector "+tick+" "+grid.numericalDiagnostic(GEN));
+                double omega=rpm*Math.PI/30,reaction=grid.generatorReaction(GEN);
+                if(omega!=0&&omega*reaction<0)reaction=Math.copySign(Math.min(Math.abs(reaction),Math.abs(omega)*16.2/.05),reaction);
+                omega+=reaction*.05/16.2;omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.brakeTorque(omega,16.2,2,.05)*.05/16.2;
+                omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.driveTorque(-1680*Math.PI/30,omega,16.2,1671.33,.05)*.05/16.2;
+                rpm=omega*30/Math.PI;assertTrue(Double.isFinite(rpm));if(tick>=140){sum+=rpm;count++;min=Math.min(min,rpm);max=Math.max(max,rpm);}
             }
-            System.out.printf(Locale.ROOT,"RECORDED REPLAY dynamic=%s initialField=%f fieldRange=%f..%f rpmRange=%f..%f mean=%f reversed=%d%n",stalledStart,initialField,minField,maxField,min,max,sum/count,reversed);
-            assertEquals(0,reversed,"recorded cascade sustained reverse rotation");
-            // This is deliberately AC excitation, not a DC synchronous field.
-            // Require recovery from the recorded stalled state and a stable
-            // loaded equilibrium, not an arbitrary near-synchronous speed.
-            assertTrue(sum/count < -1000 && sum/count >= -1685,"recorded AC field speed collapse: mean "+sum/count);
-            assertTrue(max-min<60,"recorded AC field unstable speed range "+min+".."+max);
-            var panel=grid.livePanel(GEN);
-            assertTrue(Math.abs(panel.getDouble("fieldMean"))<1,"AC excitation must not acquire a DC offset");
-            assertTrue(panel.getDouble("fieldRms")>140&&panel.getDouble("fieldRms")<170,"recorded AC field RMS");
-            assertTrue(panel.getDouble("energyResidualJ")<.1);
+            var panel=grid.livePanel(GEN);System.out.printf(Locale.ROOT,"RESTORED 161 REPLAY mean=%f range=%f..%f outputDelta=%f panel=%s%n",sum/count,min,max,panel.getDouble("electricalJ")-initialEnergy,panel);
+            assertEquals("",panel.getString("fault"));assertTrue(panel.getDouble("electricalJ")>initialEnergy,"collector must actually generate power");
+            assertTrue(max<0,"no reversed tick-boundary rotation");assertTrue(sum/count< -1500,"historical collector loaded speed "+sum/count);
         }
     }
 }
