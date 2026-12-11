@@ -9,12 +9,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.LivingEntity;
 
 /** Bounded, transient observation. No persistence, network packet changes, or user callbacks.
- * Journal is opt-in per dimension, and is off by default. Server-thread only.
+ * Journal is on by default per dimension; explicit stop opts out. Server-thread only.
  */
 final class RuntimeTelemetry {
     private RuntimeTelemetry(){}
-    private static final int CAP=128;
+    private static final int CAP=1024;
     private static final Map<ServerLevel,Journal> JOURNALS=new WeakHashMap<>();
+    private static final Set<ServerLevel> DISABLED=Collections.newSetFromMap(new WeakHashMap<>());
+    private static Journal journal(ServerLevel level){return DISABLED.contains(level)?null:JOURNALS.computeIfAbsent(level,k->new Journal());}
     private record Published(InstrumentReading reading,UUID instrument,String dimension){}
     private static final Map<ServerPlayer,Published> METERS=new WeakHashMap<>();
     private static final class Journal {
@@ -26,22 +28,22 @@ final class RuntimeTelemetry {
         }
     }
     static void enable(ServerLevel level,boolean enabled){
-        if(enabled)JOURNALS.computeIfAbsent(level,k->new Journal());else JOURNALS.remove(level);
+        if(enabled){DISABLED.remove(level);journal(level);}else{DISABLED.add(level);JOURNALS.remove(level);}
     }
     static EventLog events(ServerLevel level){
-        var j=JOURNALS.get(level);
+        var j=journal(level);
         return j==null?new EventLog(false,0,List.of()):new EventLog(true,j.discarded,List.copyOf(j.events));
     }
     private static OptionalDouble finite(double n){return Double.isFinite(n)?OptionalDouble.of(n):OptionalDouble.empty();}
     static void arc(ServerLevel level,EventKind kind,Vec3 pos,double joules,boolean rf){
         if(!level.getServer().isSameThread())return;
-        var j=JOURNALS.get(level);if(j==null)return;
+        var j=journal(level);if(j==null)return;
         j.add(new ElectricalEvent(level.getGameTime(),kind,pos.x,pos.y,pos.z,Optional.empty(),finite(joules),
             OptionalDouble.empty(),OptionalDouble.empty(),rf));
     }
     static void exposure(ServerLevel level,EventKind kind,LivingEntity entity,double j,double body,double damage,boolean rf){
         if(!level.getServer().isSameThread())return;
-        var log=JOURNALS.get(level);if(log==null)return;
+        var log=journal(level);if(log==null)return;
         log.add(new ElectricalEvent(level.getGameTime(),kind,entity.getX(),entity.getY(),entity.getZ(),Optional.of(entity.getUUID()),
             finite(j),finite(body),finite(damage),rf));
     }
