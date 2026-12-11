@@ -13,7 +13,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private double peakVoltage,peakCurrent;
     private CompoundTag tripSample=new CompoundTag();
     private CompoundTag thermalTripSample=new CompoundTag();
-    private EmbeddedInverterPortWire[] wires;private final SignalSampler[] meters=new SignalSampler[3];private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[3];private double virtualOmega,startOmega,unresolvedJ;
+    private ArmaturePhase[] wires;private RotorEquation rotor;private double midpointOmega,kineticDeltaJ;private final SignalSampler[] meters=new SignalSampler[3];private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[3];private double virtualOmega,startOmega,unresolvedJ;
     EmbeddedAcGenerator(String type,CompoundTag root){
         super(root);this.type=type;phases=type.equals(EmbeddedGeneratorDevices.AC_SINGLE)?1:3;delta=type.equals(EmbeddedGeneratorDevices.AC_DELTA);
         var n=root.getCompound("IEDGenerator");
@@ -47,10 +47,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             .append(" field=").append(field).append(" angle_rad=").append(angle).append(" torque_Nm=").append(reaction)
             .append(" enabled=").append(enabled).append(" active=").append(active).append(" temperature_C=").append(temperature)
             .append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);
+        s.append(" midpoint_rpm=").append(midpointOmega*30/Math.PI).append(" kinetic_delta_J=").append(kineticDeltaJ);
         if(wires!=null)for(int j=0;j<wires.length;j++){
-            var w=wires[j];double v=w.getNode1()==w.referencePositive?w.potentialDifference():-w.potentialDifference();
-            s.append(" phase").append(j).append("_V=").append(v).append(" phase").append(j).append("_A=").append(w.orientedCurrent())
-                .append(" phase").append(j).append("_emf_V=").append(w.target());
+            var w=wires[j];
+            s.append(" phase").append(j).append("_V=").append(w.voltage()).append(" phase").append(j).append("_A=").append(-w.exportCurrent())
+                .append(" phase").append(j).append("_emf_V=").append(w.k*midpointOmega);
         }return s.toString();
     }
 
@@ -63,79 +64,101 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         poles=next;enabled=n.getBoolean("enabled")&&fault.isEmpty();
     }
     @Override void build(EmbeddedCircuitAccess b){
-        b.setTerminalCount(EmbeddedGeneratorDevices.terminals(type));wires=new EmbeddedInverterPortWire[phases];
+        b.setTerminalCount(EmbeddedGeneratorDevices.terminals(type));
+        rotor=new RotorEquation(b.terminals());wires=new ArmaturePhase[phases];
+        b.addComponent(rotor);
         for(int j=0;j<phases;j++){
             var end=b.terminalNode(phases==1?1:delta?(j+1)%3:3);
-            wires[j]=j==0?new Coordinator(b.terminalNode(j),end):new EmbeddedInverterPortWire(b.terminalNode(j),end);
-            meters[j]=new SignalSampler();b.addWire(wires[j]);
+            wires[j]=new ArmaturePhase(b.terminalNode(j),end);
+            meters[j]=new SignalSampler();b.addComponent(wires[j]);
         }
     }
-    /** One hook for all phases: hook iteration order cannot change rotor state. */
-    private final class Coordinator extends EmbeddedInverterPortWire implements IOuterHook {
-        private double dt,previousAngle;private boolean on;
-        Coordinator(IElectricNode a,IElectricNode b){super(a,b);}
-        @Override public boolean safeguardedNewton(){return phases==1;}
+    /** Current unknown x>0 exports electrical power. The winding equation is
+     * V=k*omega_mid-R*x, and all phases share one mechanical momentum equation.
+     * Eliminating omega_mid gives a passive positive-semidefinite reflected
+     * impedance dt/(2J)*k*k^T, not a switched current clamp. */
+    private final class ArmaturePhase extends CouplingNode {
+        private final IElectricNode positive,negative;
+        private double k,r=1e8;
+        ArmaturePhase(IElectricNode positive,IElectricNode negative){this.positive=positive;this.negative=negative;}
+        @Override public java.util.Collection<IElectricNode> coupledNodes(){return java.util.List.of(positive,negative);}
+        @Override public void couple(IAdmittanceAdder a){
+            a.add(index,index,-r);
+            a.add(index,positive.getIndex(),-1);a.add(index,negative.getIndex(),1);
+            a.add(positive.getIndex(),index,-1);a.add(negative.getIndex(),index,1);
+            a.add(index,rotor.getIndex(),k);a.add(rotor.getIndex(),index,k);
+        }
+        void configure(double nextK,double nextR){
+            if(network!=null){
+                network.alterConductanceMatrix(index,index,r-nextR);
+                network.alterConductanceMatrix(index,rotor.getIndex(),nextK-k);
+                network.alterConductanceMatrix(rotor.getIndex(),index,nextK-k);
+            }
+            k=nextK;r=nextR;
+        }
+        double voltage(){return positive.getVoltage()-negative.getVoltage();}
+        double exportCurrent(){return getStateValue();}
+    }
+    /** Implicit midpoint rotor: J*(omega1-omega0)=-dt*sum(k*x).
+     * The MNA solution satisfies kinetic energy change = -dt*omega_mid*sum(k*x),
+     * including regeneration and signed reversal through zero RPM. */
+    private final class RotorEquation extends CouplingNode implements IOuterHook,IStaticResidual {
+        private final java.util.List<IElectricNode> terminals;
+        private double diagonal=1,rhs,dt,previousAngle,omega0;
+        private boolean on;
+        RotorEquation(java.util.List<IElectricNode> terminals){this.terminals=java.util.List.copyOf(terminals);}
+        @Override public boolean isSource(){return true;}
+        @Override public java.util.Collection<IElectricNode> coupledNodes(){return terminals;}
+        @Override public java.util.List<INode> affectedNodes(){return java.util.List.of(this);}
+        @Override public void couple(IAdmittanceAdder a){a.add(index,index,diagonal);}
+        @Override public void addStaticResidual(IResidualAdder a){a.add(index,rhs);}
         @Override public void preSolve(){
             dt=network.getDeltaTime();on=active&&enabled&&fault.isEmpty()&&dt>0&&Double.isFinite(dt);previousAngle=angle;
-            if(on&&AlternatorPhysics.hz(virtualOmega*30/Math.PI,poles)*dt>.05)throw new ArithmeticException("Armature sampling interval inadequate");
-            if(active&&dt>0&&Double.isFinite(dt))angle=Math.IEEEremainder(angle+virtualOmega*poles*.5*dt,2*Math.PI);
-            double budget=active?.5*inertia*virtualOmega*virtualOmega:0;
-            double[] emf=new double[phases];double sum=0;
-            for(int j=0;j<phases;j++){emf[j]=on?AlternatorPhysics.coefficient(field,phases,j,angle)*virtualOmega:0;sum+=Math.abs(emf[j]);}
-            // No nameplate current ceiling: only available physical shaft work bounds export.
-            double limit=on&&sum>0?Math.min(Double.MAX_VALUE,budget/(sum*dt)):0;
-            for(int j=0;j<phases;j++){
-                double r=Math.max(1e-6,resistance/phases);
-                // A stopped but connected winding must remain a passive copper
-                // branch. Shaft-energy exhaustion is not an electrical disconnect.
-                if(on)wires[j].configureArmature(emf[j],r,limit);
-                else wires[j].configure(0,r,0);
-            }
+            omega0=active?virtualOmega:0;
+            if(on&&AlternatorPhysics.hz(omega0*30/Math.PI,poles)*dt>.05)throw new ArithmeticException("Armature sampling interval inadequate");
+            // Freeze electromagnetic coefficient at a predicted mid-angle;
+            // electrical current and angular velocity themselves solve together.
+            double midAngle=Math.IEEEremainder(angle+omega0*poles*.25*dt,2*Math.PI);
+            double nextDiagonal=on?2*inertia/dt:1;
+            rhs=on?nextDiagonal*omega0:0;
+            if(!Double.isFinite(nextDiagonal)||!Double.isFinite(rhs))throw new ArithmeticException("Invalid implicit rotor equation");
+            network.alterConductanceMatrix(index,index,nextDiagonal-diagonal);diagonal=nextDiagonal;
+            for(int j=0;j<phases;j++)wires[j].configure(on?AlternatorPhysics.coefficient(field,phases,j,midAngle):0,on?resistance/phases:1e8);
         }
         @Override public void postUpperSolve(){
-            if(!on||!isConverged()){
-                if(!on&&isConverged()){
-                    double leakageJ=0;
-                    for(var wire:wires){double v=wire.potentialDifference();double i=wire.current();leakageJ+=v*i*dt;}
-                    if(!Double.isFinite(leakageJ)||leakageJ<0||!Double.isFinite(lossJ+leakageJ)||!Double.isFinite(outputJ-leakageJ))throw new ArithmeticException("Invalid idle armature leakage");
-                    outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/12000;
-                }
-                // Warm-up and rejected solver candidates are not physical work.
-                // Native authority rolls failed islands back; never spend a whole rotor budget on an unaccepted candidate.
-                if(!isConverged())angle=previousAngle;
+            if(!network.isConverged()){
+                angle=previousAngle;
                 for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}return;
             }
-            double work=0,output=0,heat=0;
+            midpointOmega=on?getStateValue():omega0;
+            double work=0,output=0,heat=0,torque=0;
             for(int j=0;j<phases;j++){
-                var wire=wires[j];double v=wire.getNode1()==wire.referencePositive?wire.potentialDifference():-wire.potentialDifference();
-                double i=wire.orientedCurrent(),shaft=-wire.target()*(i-AveragedInverterPort.LEAK*v)*dt,export=-v*i*dt;
-                if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(shaft)||!Double.isFinite(export)||!Double.isFinite(shaft-export))throw new ArithmeticException("Invalid armature solver sample");
-                work+=shaft;output+=export;heat+=Math.max(0,shaft-export);
-                var next=meters[j].add(v,-i,dt);if(next!=null)readings[j]=next;
-                peakVoltage=Math.max(peakVoltage,Math.abs(v));peakCurrent=Math.max(peakCurrent,Math.abs(i));
+                var w=wires[j];double v=w.voltage(),x=w.exportCurrent();
+                double copper=w.r*x*x*dt,shaft=w.k*midpointOmega*x*dt,export=v*x*dt;
+                if(!Double.isFinite(v)||!Double.isFinite(x)||!Double.isFinite(copper)||!Double.isFinite(shaft)||!Double.isFinite(export))throw new ArithmeticException("Invalid implicit armature sample");
+                work+=shaft;output+=export;heat+=copper;torque+=w.k*x;
+                if(on){var next=meters[j].add(v,x,dt);if(next!=null)readings[j]=next;
+                    peakVoltage=Math.max(peakVoltage,Math.abs(v));peakCurrent=Math.max(peakCurrent,Math.abs(x));}
+                else {meters[j].reset();readings[j]=null;}
             }
-            double energy=.5*inertia*virtualOmega*virtualOmega,next=energy-work;
+            double omega1=on?omega0-dt*torque/inertia:omega0;
+            double deltaK=on?.5*inertia*(omega1-omega0)*(omega1+omega0):0;
+            double error=Math.abs(deltaK+work)+Math.abs(work-output-heat);
+            double scale=Math.max(1,Math.abs(deltaK)+Math.abs(work)+Math.abs(output)+heat);
+            if(!Double.isFinite(error)||!Double.isFinite(omega1)||error>1e-5*scale+1e-6)
+                throw new ArithmeticException("Implicit armature energy residual "+error+" J");
             double oldTemperature=temperature,nextTemperature=temperature+heat/12000;
-            double nextUnresolved=unresolvedJ+(next< -1e-5?-next:0);
-            // Reject invalid aggregate game state before committing any ledger.
-            if(!Double.isFinite(next)||!Double.isFinite(nextUnresolved)||
-                !Double.isFinite(shaftJ+work)||!Double.isFinite(outputJ+output)||
-                !Double.isFinite(lossJ+heat)||!Double.isFinite(nextTemperature))
+            if(!Double.isFinite(nextTemperature)||!Double.isFinite(shaftJ+work)||!Double.isFinite(outputJ+output)||!Double.isFinite(lossJ+heat))
                 throw new ArithmeticException("Nonfinite virtual armature ledger");
-            if(next< -1e-5)throw new ArithmeticException("Armature shaft energy deficit");
-            virtualOmega=Math.copySign(Math.sqrt(2*Math.max(0,next)/inertia),virtualOmega);
-            reaction=inertia*(virtualOmega-startOmega)/.05;
-            shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
-            if(temperature>=160){
-                // Temperature is diagnostic only; never disable the collector.
-                if(thermalTripSample.isEmpty()){
-                    thermalTripSample.putString("origin","solved_game_step");
-                    thermalTripSample.putDouble("temperatureBefore",oldTemperature);
-                    thermalTripSample.putDouble("temperatureAfter",temperature);
-                    thermalTripSample.putDouble("lossDeltaJ",heat);
-                    thermalTripSample.putDouble("lossTotalJ",lossJ);
-                    thermalTripSample.putDouble("stepSeconds",dt);
-                }
+            if(active){virtualOmega=omega1;angle=Math.IEEEremainder(angle+midpointOmega*poles*.5*dt,2*Math.PI);reaction=inertia*(virtualOmega-startOmega)/.05;}
+            kineticDeltaJ=deltaK;shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
+            if(temperature>=160&&thermalTripSample.isEmpty()){
+                thermalTripSample.putString("origin","solved_game_step");
+                thermalTripSample.putDouble("temperatureBefore",oldTemperature);
+                thermalTripSample.putDouble("temperatureAfter",temperature);
+                thermalTripSample.putDouble("lossDeltaJ",heat);
+                thermalTripSample.putDouble("lossTotalJ",lossJ);
+                thermalTripSample.putDouble("stepSeconds",dt);
             }
         }
     }
