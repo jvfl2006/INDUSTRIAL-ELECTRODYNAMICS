@@ -68,7 +68,8 @@ class EmbeddedPermanentGridTest {
             g.tick(5,32);
             assertTrue(g.suspended(id(1)));assertTrue(g.suspended(id(2)));assertFalse(g.suspended(id(3)));
             var diagnosis=g.numericalDiagnostic(id(1)).orElseThrow();
-            assertEquals(exception?"arithmetic_exception":"invalid_residual",diagnosis.reason());
+            assertEquals(exception?"arithmetic_exception: test-only arithmetic failure":"invalid_residual",diagnosis.reason());
+            assertTrue(g.diagnosticReport().contains(diagnosis.reason()));
             assertEquals(5,diagnosis.gameTick());assertEquals(32,diagnosis.plannedSubsteps());
             assertTrue(diagnosis.attemptedSubsteps()>=2);assertFalse(diagnosis.equipment().isEmpty());
             assertEquals(diagnosis,g.numericalDiagnostic(id(2)).orElseThrow());
