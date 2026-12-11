@@ -50,7 +50,7 @@ jobs:
       - name: Publish experimental JAR (native world validation pending)
         uses: actions/upload-artifact@v4
         with:
-          name: IED-EXPERIMENTAL-172.16-NOT-FULLY-VALIDATED
+          name: IED-EXPERIMENTAL-172.17-NOT-FULLY-VALIDATED
           path: build/libs/*-native-candidate-all.jar
           if-no-files-found: error
       - name: Prepare disposable native-only world

@@ -5,17 +5,17 @@ FS=44100
 TAU=math.tau
 OUT=pathlib.Path(sys.argv[1])/'assets/industrialelectrodynamics/sounds'
 OUT.mkdir(parents=True, exist_ok=True)
-SPECS={'arc_snap':(4,.32,.70),'arc_impact':(4,.78,.72),'arc_tail':(3,1.65,.56),'arc_sustain':(3,2.4,.60),'corona_hiss':(3,1.8,.40)}
+SPECS={'arc_snap':(6,.18,.65),'arc_impact':(6,.27,.83),'arc_tail':(5,1.65,.45),'arc_sustain':(6,4.,.77),'arc_roar':(5,4.,.79),'corona_hiss':(4,2.,.40)}
 def synth(kind,variant,duration,peak):
     rng=random.Random(1721500+100*list(SPECS).index(kind)+variant)
     count=round(duration*FS)
-    low=mid=fast=pop=slowpop=phase=0.
+    low=mid=fast=pop=slowpop=phase=body=0.
     raw=[]
     base=48+rng.uniform(-8,8)
-    ripple=92+rng.uniform(-16,16)
+    ripple=120
     for i in range(count):
         t=i/FS;n=rng.uniform(-1,1)
-        low+=.013*(n-low);mid+=.09*(n-mid);fast+=.55*(n-fast)
+        low+=.013*(n-low);mid+=.09*(n-mid);fast+=.55*(n-fast);body+=.035*(n-body)
         high=n-fast;band=fast-mid
         phase+=TAU*(ripple+16*math.sin(TAU*3.7*t))/FS
         plasma=.38+.62*(.5+.5*math.sin(phase))**3
@@ -28,24 +28,41 @@ def synth(kind,variant,duration,peak):
             x=(1.10*high+.85*band+.16*low)*math.exp(-t*47)+rasp*.60*math.exp(-t*12)*plasma
             x+=.15*math.sin(TAU*(290*t-90*t*t))*math.exp(-t*18)
         elif kind=='arc_impact':
-            press=(math.sin(TAU*(base*t+35*(1-math.exp(-8*t))/8))+.32*math.sin(TAU*2*base*t))*math.exp(-t*8)
-            x=.70*press+.95*low*math.exp(-t*5)+.46*rasp*plasma*math.exp(-t*7)+.35*band*math.exp(-t*35)
+            # Dry broadband rupture, compact pressure pulse, no long TNT-like boom.
+            x=(1.35*n+.65*band+.24*high)*math.exp(-t*170)
+            x+=.85*math.sin(TAU*(94*t+35*(1-math.exp(-45*t))/45))*math.exp(-t*40)
+            x+=.62*body*math.exp(-t*45)+.26*mid*math.exp(-t*22)
         elif kind=='arc_tail':
             x=(1-math.exp(-t*16))*math.exp(-t*3.2)*(1.8*low+.38*mid+.18*rasp*plasma+.14*math.sin(TAU*(base+10)*t))
-        elif kind=='arc_sustain':
-            x=(.72+.18*math.sin(TAU*1.25*t)+.10*math.sin(TAU*3.75*t+.8))*(rasp*plasma+.22*low+.12*math.sin(phase))
+        elif kind in ('arc_sustain','arc_roar'):
+            # Dominant electrical harmonics, amplitude roughness, low-mid turbulence.
+            # Fixed periodic carriers; independent variants differ in phase/noise.
+            phi=TAU*120*t;mod=.77+.15*math.sin(TAU*47*t+variant)+.08*math.sin(TAU*83*t+.4*variant)
+            drift=.88+.08*math.sin(TAU*1.25*t+variant)+.04*math.cos(TAU*3.5*t)
+            tone=.48*math.sin(phi)+.25*math.sin(2*phi+.5*variant)+.15*math.sin(3*phi+.7)+.07*math.sin(5*phi)
+            if kind=='arc_roar':
+                tone+=.44*math.sin(TAU*60*t+.3*variant)+.26*math.sin(TAU*42*t)+.12*math.sin(TAU*84*t)
+                x=drift*mod*(tone+1.05*body+.36*mid+.08*band)
+            else:x=drift*mod*(tone+.52*body+.20*mid+.06*band)
         else:x=.35*high+.45*band+.045*pop+.055*math.sin(phase*1.8)
         raw.append(x)
-    if kind in ('arc_impact','arc_tail'):
+    if kind=='arc_tail':
         original=raw[:]
         for delay,decay in ((.037,.24),(.079,.15),(.131,.11),(.211,.07)):
             k=round((delay+variant*.003)*FS)
             for i in range(k,count):raw[i]+=decay*original[i-k]
-    edge=.006 if kind in ('arc_sustain','corona_hiss') else .002
-    release=edge if kind in ('arc_sustain','corona_hiss') else .065
-    for i in range(count):
-        fade=min(1.,i/(FS*edge),(count-1-i)/(FS*release))
-        raw[i]=math.tanh(raw[i]*1.25)*(.5-.5*math.cos(math.pi*max(0.,fade)))
+    if kind in ('arc_sustain','arc_roar','corona_hiss'):
+        # Crossfade a circular seam rather than inserting silence each loop.
+        seam=round(.04*FS)
+        for i in range(seam):
+            u=.5-.5*math.cos(math.pi*i/(seam-1))
+            raw[i]=raw[count-seam+i]*(1-u)+raw[i]*u
+        raw=raw[:-seam]
+        raw=[math.tanh(v*1.25) for v in raw]
+    else:
+        for i in range(count):
+            fade=min(1.,i/(FS*.0008),(count-1-i)/(FS*.035))
+            raw[i]=math.tanh(raw[i]*1.25)*(.5-.5*math.cos(math.pi*max(0.,fade)))
     gain=peak/max(1e-9,max(map(abs,raw)))
     return [round(v*gain*32767) for v in raw]
 def verify(path):

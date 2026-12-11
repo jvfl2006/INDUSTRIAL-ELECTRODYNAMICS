@@ -53,7 +53,7 @@ public final class LabNetwork {
     static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity){arc(l,owner,a,b,intensity,Math.expm1(Math.max(0,Math.min(1,intensity))*8));}
     static void arc(net.minecraft.server.level.ServerLevel l,BlockPos owner,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,float intensity,double joules){
         long key=owner.asLong()^Long.rotateLeft(BlockPos.containing(b).asLong(),7);
-        var mid=a.lerp(b,.5);CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(mid.x,mid.y,mid.z,48,l.dimension())),new Arc(key,a,b,intensity,joules));
+        var mid=a.lerp(b,.5);CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(mid.x,mid.y,mid.z,96,l.dimension())),new Arc(key,a,b,intensity,joules));
     }
     public record Hum(long key,net.minecraft.world.phys.Vec3 pos,float amplitude){
         static void encode(Hum m,FriendlyByteBuf b){b.writeLong(m.key);b.writeDouble(m.pos.x);b.writeDouble(m.pos.y);b.writeDouble(m.pos.z);b.writeFloat(m.amplitude);}

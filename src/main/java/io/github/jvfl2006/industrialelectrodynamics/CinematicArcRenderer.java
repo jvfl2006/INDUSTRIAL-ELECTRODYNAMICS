@@ -56,15 +56,25 @@ final class CinematicArcRenderer {
             renderer.halo(soft,pose,cam,s.main(),d.radius()*(4.2+2.6*e),91,109,255,alpha(100,d.fade()));
             renderer.halo(soft,pose,cam,s.main(),d.radius()*2.6,160,187,255,alpha(150,d.fade()));
             for(var f:s.filaments())renderer.halo(soft,pose,cam,f.path(),d.radius()*f.scale()*3.1,117,113,255,alpha(70,d.fade()));
-            // Local luminous terminal contact clouds, not a global screen flash.
-            double size=(.06+.42*e)*(.85+.15*CinematicArcGeometry.pulse(d.arc().seed(),d.arc().time(),e));
-            renderer.billboard(soft,pose,cam,d.arc().a(),size,151,194,255,alpha(170,d.fade()));
-            renderer.billboard(soft,pose,cam,d.arc().b(),size,187,201,255,alpha(180,d.fade()));
+            // Contact luminosity follows the actual channel tangent; no circular endpoint sprites.
+            Vec3[] pts=s.main().centers();int k=Math.min(3,pts.length-1);
+            for(int side=0;side<2;side++){
+                int i=side==0?0:pts.length-1,j=side==0?k:pts.length-1-k;
+                Vec3 root=pts[i],tip=root.lerp(pts[j],.65);
+                var contact=ArcVolumeGeometry.path(new Vec3[]{root,root.lerp(tip,.36),tip},new double[]{.70,1,.12});
+                renderer.halo(soft,pose,cam,contact,d.radius()*2.2,176,207,255,alpha(120,d.fade()));
+            }
         }
         if(sparks)for(Corona c:coronas){
             double fade=Math.max(0,1-c.age()/8);
             if(c.pos().distanceToSqr(cam)>1024||fade<=0)continue;
-            renderer.billboard(soft,pose,cam,c.pos(),.04+.17*c.intensity(),139,91,255,alpha(110,c.intensity()*fade));
+            // Corona uses short violet filaments rather than spherical billboards.
+            for(int i=0;i<4;i++){
+                Vec3 dir=new Vec3(CinematicArcGeometry.random(c.seed(),i,31,0),CinematicArcGeometry.random(c.seed(),i,32,0),CinematicArcGeometry.random(c.seed(),i,33,0)).normalize();
+                if(dir.lengthSqr()<1e-9)continue;
+                var path=ArcVolumeGeometry.path(new Vec3[]{c.pos(),c.pos().add(dir.scale(.025+.065*c.intensity()))},new double[]{.8,.05});
+                renderer.halo(soft,pose,cam,path,.009+.012*c.intensity(),149,91,255,alpha(105,c.intensity()*fade));
+            }
         }
         buffers.endBatch(SOFT);
         return draws.size();

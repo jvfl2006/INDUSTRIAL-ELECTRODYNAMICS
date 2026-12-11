@@ -59,22 +59,32 @@
       {
         "name": "industrialelectrodynamics:arc_snap_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 20
       },
       {
         "name": "industrialelectrodynamics:arc_snap_2",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 20
       },
       {
         "name": "industrialelectrodynamics:arc_snap_3",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 20
       },
       {
         "name": "industrialelectrodynamics:arc_snap_4",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 20
+      },
+      {
+        "name": "industrialelectrodynamics:arc_snap_5",
+        "stream": false,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "industrialelectrodynamics:arc_snap_6",
+        "stream": false,
+        "attenuation_distance": 20
       }
     ]
   },
@@ -84,22 +94,32 @@
       {
         "name": "industrialelectrodynamics:arc_impact_1",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
       },
       {
         "name": "industrialelectrodynamics:arc_impact_2",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
       },
       {
         "name": "industrialelectrodynamics:arc_impact_3",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
       },
       {
         "name": "industrialelectrodynamics:arc_impact_4",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_impact_5",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_impact_6",
+        "stream": false,
+        "attenuation_distance": 96
       }
     ]
   },
@@ -109,17 +129,27 @@
       {
         "name": "industrialelectrodynamics:arc_tail_1",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
       },
       {
         "name": "industrialelectrodynamics:arc_tail_2",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
       },
       {
         "name": "industrialelectrodynamics:arc_tail_3",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_tail_4",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_tail_5",
+        "stream": false,
+        "attenuation_distance": 96
       }
     ]
   },
@@ -129,17 +159,32 @@
       {
         "name": "industrialelectrodynamics:arc_sustain_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       },
       {
         "name": "industrialelectrodynamics:arc_sustain_2",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       },
       {
         "name": "industrialelectrodynamics:arc_sustain_3",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 80
+      },
+      {
+        "name": "industrialelectrodynamics:arc_sustain_4",
+        "stream": false,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "industrialelectrodynamics:arc_sustain_5",
+        "stream": false,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "industrialelectrodynamics:arc_sustain_6",
+        "stream": false,
+        "attenuation_distance": 80
       }
     ]
   },
@@ -160,6 +205,41 @@
         "name": "industrialelectrodynamics:corona_hiss_3",
         "stream": false,
         "attenuation_distance": 16
+      },
+      {
+        "name": "industrialelectrodynamics:corona_hiss_4",
+        "stream": false,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "arc_roar": {
+    "subtitle": "subtitles.industrialelectrodynamics.arc_crackle",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:arc_roar_1",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_roar_2",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_roar_3",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_roar_4",
+        "stream": false,
+        "attenuation_distance": 96
+      },
+      {
+        "name": "industrialelectrodynamics:arc_roar_5",
+        "stream": false,
+        "attenuation_distance": 96
       }
     ]
   }

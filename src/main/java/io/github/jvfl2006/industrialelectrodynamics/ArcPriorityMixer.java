@@ -29,11 +29,9 @@ public final class ArcPriorityMixer {
     }
     private static float floor(SoundSource source){
         return switch(source){
-            case WEATHER -> .15f;
-            case MUSIC, RECORDS -> .20f;
-            case AMBIENT, NEUTRAL, HOSTILE -> .20f;
-            case BLOCKS -> .25f;
-            case PLAYERS -> .65f;
+            case WEATHER, MUSIC, RECORDS -> .025f;
+            case AMBIENT, NEUTRAL, HOSTILE, BLOCKS -> .04f;
+            case PLAYERS -> .12f;
             default -> 1f;
         };
     }
