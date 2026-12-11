@@ -31,7 +31,7 @@ final class IedClientSettings {
     private static LocaleChoice locale=LocaleChoice.MINECRAFT;
     private static Education education=Education.BASIC;
     private static boolean loaded;
-    private static boolean arcs=true, sparks=true, arcPriority=true;
+    private static boolean arcs=true, sparks=true, arcPriority=true, cinematicArcs=true;
     private static int volume=100;
     private static Overlay installed;
     private static String hovered;
@@ -46,6 +46,7 @@ final class IedClientSettings {
     static Education education(){load();return education;}
     static boolean arcs(){load();return arcs;}
     static boolean sparks(){load();return sparks;}
+    static boolean cinematicArcs(){load();return cinematicArcs;}
     static boolean arcPriority(){load();return arcPriority;}
     static int volume(){load();return volume;}
     static float audioGain(){return volume()/100f;}
@@ -62,7 +63,7 @@ final class IedClientSettings {
         try(var in=Files.newInputStream(path())){data.load(in);
             locale=parse(LocaleChoice.class,data.getProperty("language"),LocaleChoice.MINECRAFT);
             education=parse(Education.class,data.getProperty("education"),Education.BASIC);
-            arcs=!"false".equalsIgnoreCase(data.getProperty("arcs"));sparks=!"false".equalsIgnoreCase(data.getProperty("sparks"));arcPriority=!"false".equalsIgnoreCase(data.getProperty("arcPriority"));
+            arcs=!"false".equalsIgnoreCase(data.getProperty("arcs"));sparks=!"false".equalsIgnoreCase(data.getProperty("sparks"));arcPriority=!"false".equalsIgnoreCase(data.getProperty("arcPriority"));cinematicArcs=!"false".equalsIgnoreCase(data.getProperty("cinematicArcs"));
             try{volume=Math.max(0,Math.min(100,Integer.parseInt(data.getProperty("volume","100"))));}catch(NumberFormatException ignored){volume=100;}
         }catch(Exception ex){LogUtils.getLogger().warn("Unable to load IED presentation preferences",ex);}
     }
@@ -70,9 +71,10 @@ final class IedClientSettings {
         return apply(next,detail,arcs(),sparks(),volume());
     }
     static boolean apply(LocaleChoice next,Education detail,boolean showArcs,boolean showSparks,int gain){return apply(next,detail,showArcs,showSparks,gain,arcPriority());}
-    static boolean apply(LocaleChoice next,Education detail,boolean showArcs,boolean showSparks,int gain,boolean priority){
+    static boolean apply(LocaleChoice next,Education detail,boolean showArcs,boolean showSparks,int gain,boolean priority){return apply(next,detail,showArcs,showSparks,gain,priority,cinematicArcs());}
+    static boolean apply(LocaleChoice next,Education detail,boolean showArcs,boolean showSparks,int gain,boolean priority,boolean cinematic){
         load();gain=Math.max(0,Math.min(100,gain));var data=new Properties();data.setProperty("language",next.name());data.setProperty("education",detail.name());
-        data.setProperty("arcs",Boolean.toString(showArcs));data.setProperty("sparks",Boolean.toString(showSparks));data.setProperty("volume",Integer.toString(gain));data.setProperty("arcPriority",Boolean.toString(priority));
+        data.setProperty("arcs",Boolean.toString(showArcs));data.setProperty("sparks",Boolean.toString(showSparks));data.setProperty("volume",Integer.toString(gain));data.setProperty("arcPriority",Boolean.toString(priority));data.setProperty("cinematicArcs",Boolean.toString(cinematic));
         Path temp=null;
         try{
             Files.createDirectories(path().getParent());
@@ -81,9 +83,9 @@ final class IedClientSettings {
             try{Files.move(temp,path(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
             catch(AtomicMoveNotSupportedException ex){Files.move(temp,path(),StandardCopyOption.REPLACE_EXISTING);}
         }catch(Exception ex){LogUtils.getLogger().warn("Unable to save IED presentation preferences",ex);if(temp!=null)try{Files.deleteIfExists(temp);}catch(Exception ignored){}return false;}
-        locale=next;education=detail;arcs=showArcs;sparks=showSparks;volume=gain;arcPriority=priority;refresh(true);return true;
+        locale=next;education=detail;arcs=showArcs;sparks=showSparks;volume=gain;arcPriority=priority;cinematicArcs=cinematic;refresh(true);return true;
     }
-    static void reloadForFixture(){loaded=false;locale=LocaleChoice.MINECRAFT;education=Education.BASIC;arcs=sparks=arcPriority=true;volume=100;load();refresh(true);}
+    static void reloadForFixture(){loaded=false;locale=LocaleChoice.MINECRAFT;education=Education.BASIC;arcs=sparks=arcPriority=cinematicArcs=true;volume=100;load();refresh(true);}
     private static void readLocale(Map<String,String> map,String code){
         var resources=Minecraft.getInstance().getResourceManager().getResourceStack(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"lang/"+code+".json"));
         for(var resource:resources)try(var reader=resource.openAsReader()){

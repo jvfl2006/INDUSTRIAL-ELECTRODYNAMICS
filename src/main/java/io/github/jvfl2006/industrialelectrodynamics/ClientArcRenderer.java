@@ -19,7 +19,7 @@ import java.util.*;
  * bounded to 96 visible channels and 16 active sound voices. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClientArcRenderer{
- private record Visual(Vec3 a,Vec3 b,Vec3 previousA,Vec3 previousB,float intensity,long received,long seed){}
+ private record Visual(Vec3 a,Vec3 b,Vec3 previousA,Vec3 previousB,float intensity,double joules,long received,long seed){}
  private static final Map<Long,Visual> ACTIVE=new LinkedHashMap<>();
  private static final IndustrialAudioLoops<Long,Voice> VOICES=new IndustrialAudioLoops<>(false);
  private static final Map<Long,Hum> CORONAS=new LinkedHashMap<>();
@@ -35,7 +35,7 @@ public final class ClientArcRenderer{
    var mc=Minecraft.getInstance();var l=mc.level;reset(l);if(l==null||!finite(m.a())||!finite(m.b())||!Float.isFinite(m.intensity())||m.a().distanceToSqr(m.b())>64)return;
    if(ACTIVE.size()>=96&&!ACTIVE.containsKey(m.key()))ACTIVE.remove(ACTIVE.keySet().iterator().next());
    packets++;long now=l.getGameTime();var old=ACTIVE.get(m.key());boolean continuous=old!=null&&now-old.received<=3;
-   ACTIVE.put(m.key(),new Visual(m.a(),m.b(),continuous?old.a:m.a(),continuous?old.b:m.b(),Math.max(0,Math.min(1,m.intensity())),now,m.key()));
+   ACTIVE.put(m.key(),new Visual(m.a(),m.b(),continuous?old.a:m.a(),continuous?old.b:m.b(),Math.max(0,Math.min(1,m.intensity())),Double.isFinite(m.joules())?Math.max(0,m.joules()):0,now,m.key()));
    ArcClientAudio.accept(m);
  }
  static void hum(LabNetwork.Hum m){var l=Minecraft.getInstance().level;reset(l);if(l==null||!finite(m.pos())||!Float.isFinite(m.amplitude()))return;
@@ -76,9 +76,26 @@ public final class ClientArcRenderer{
    // Forge 1.20.1 passes the projection PoseStack at AFTER_LEVEL, not the
    // view PoseStack passed to LevelRenderer. Render in the actual world pass.
    if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
-   var mc=Minecraft.getInstance();reset(mc.level);if(world==null||ACTIVE.isEmpty()||!IedClientSettings.arcs())return;
+   var mc=Minecraft.getInstance();reset(mc.level);if(world==null||!IedClientSettings.arcs())return;
+   var pipeline=ArcShaderBridge.state();if(pipeline==ArcShaderBridge.State.SHADOW)return;
+   boolean enhanced=pipeline==ArcShaderBridge.State.ENHANCED&&IedClientSettings.cinematicArcs();
+   if(ACTIVE.isEmpty()&&(!enhanced||CORONAS.isEmpty()))return;
    long tick=world.getGameTime();double partial=event.getPartialTick();Vec3 cam=event.getCamera().getPosition();
    var pose=event.getPoseStack().last();var buf=ARC_BUFFER;int count=0;
+   if(enhanced){
+    var channels=new ArrayList<CinematicArcRenderer.Arc>();var corona=new ArrayList<CinematicArcRenderer.Corona>();
+    for(var arc:ACTIVE.values()){
+      double age=tick-arc.received+partial;if(age>4)continue;
+      double u=Math.max(0,Math.min(1,age)),fade=Math.max(0,Math.min(1,1-Math.max(0,age-2)/2));
+      Vec3 a=arc.previousA.lerp(arc.a,u),b=arc.previousB.lerp(arc.b,u);double len=a.distanceTo(b);
+      if(len<.015||len>8||fade<=0)continue;
+      Vec3 axis=b.subtract(a);double along=Math.max(0,Math.min(1,cam.subtract(a).dot(axis)/axis.lengthSqr()));
+      channels.add(new CinematicArcRenderer.Arc(a,b,arc.seed,tick%100000L+partial,age,arc.joules,fade,cam.distanceTo(a.add(axis.scale(along)))));
+    }
+    for(var e:CORONAS.entrySet()){var h=e.getValue();corona.add(new CinematicArcRenderer.Corona(h.pos,e.getKey(),h.level,tick-h.received+partial));}
+    count=CinematicArcRenderer.render(buf,pose,cam,channels,corona,IedClientSettings.sparks());drawn+=count;
+    if(DEBUG&&tick-lastDebug>=40){lastDebug=tick;LogUtils.getLogger().info("IED cinematic arcs: packets={}, active={}, submitted={}, stage={}",packets,ACTIVE.size(),count,event.getStage());}return;
+   }
    var volumes=new ArrayList<Draw>();
    for(var arc:ACTIVE.values()){
     double age=tick-arc.received+partial;if(age>4)continue;
