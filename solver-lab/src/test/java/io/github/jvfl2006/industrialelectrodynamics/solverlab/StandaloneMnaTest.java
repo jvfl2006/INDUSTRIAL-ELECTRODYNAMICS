@@ -169,6 +169,15 @@ class StandaloneMnaTest {
         e.zeroRHS();e.rhsAdd(0,10);e.singleTick();
         assertTrue(e.isConverged());assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
+    @Test void nativePrecisionDoesNotFreezeMicroampereInstrumentRows(){
+        var h=new Host(2);h.nativePrecision=true;var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();
+        e.jacobianAdd(0,0,1e-6);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        e.zeroRHS();e.rhsAdd(0,23.5e-6);e.rhsAdd(1,24000);e.singleTick();
+        assertTrue(e.lastSolveValid());assertEquals(23.5,e.stateVector().get(0,0),1e-4);
+        e.zeroRHS();e.rhsAdd(0,24e-6);e.rhsAdd(1,24000);e.singleTick();
+        assertTrue(e.lastSolveValid());assertEquals(24,e.stateVector().get(0,0),1e-4);
+    }
     @Test void nativePrecisionKeepsIndependentSmallSignalsAtExtremeScale(){
         for(int size:new int[]{2,12}){
             var h=new Host(size);h.nativePrecision=true;var e=h.engine;

@@ -51,6 +51,12 @@ public class JavaMNA implements IMNA {
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
     private static final double ROUND_OFF_ULPS=16;
+    // Native circuits include gigaohm instruments. A 1 uA absolute floor can
+    // accept a several-percent error in a physical 24 uA divider branch.
+    private static final double NATIVE_ABSOLUTE_RESIDUAL=1e-10;
+    private double nativeResidualBudget(double scale){
+        return Math.min(minimumAllowedPrecision,NATIVE_ABSOLUTE_RESIDUAL)+ROUND_OFF_ULPS*Math.ulp(scale);
+    }
 
     private final StateAccess stateAccess = new StateAccess();
     private final ResidualAccess residualAccess = new ResidualAccess();
@@ -246,12 +252,12 @@ public class JavaMNA implements IMNA {
         rawResidual=CommonOps_DDRM.elementMaxAbs(ErrorVector);
         if(!network.scaleAwareResiduals())return rawResidual;
         // Use the actual contributions to each equation, not the island's maximum voltage.
-        // Only a small floating-point roundoff allowance is added to the old absolute floor.
+        // Retain a tight instrument-scale absolute floor plus a row-local roundoff allowance.
         double worst=0;worstResidualRow=-1;worstResidualBudget=Double.NaN;
         for(int row=0;row<ErrorVector.getNumRows();row++){
             double scale=residualMagnitude[row];
             if(!Double.isFinite(scale))return Double.POSITIVE_INFINITY;
-            double budget=minimumAllowedPrecision+ROUND_OFF_ULPS*Math.ulp(scale);
+            double budget=nativeResidualBudget(scale);
             double ratio=Math.abs(ErrorVector.data[row])/budget;
             if(!Double.isFinite(ratio))return Double.POSITIVE_INFINITY;
             if(ratio>worst){worst=ratio;worstResidualRow=row;worstResidualBudget=budget;}
@@ -365,7 +371,7 @@ public class JavaMNA implements IMNA {
             if(rescue){
                 baseTrial.setTo(StateVector);
                 for(int row=0;row<ErrorVector.getNumRows();row++)
-                    meritBudget[row]=minimumAllowedPrecision+ROUND_OFF_ULPS*Math.ulp(residualMagnitude[row]);
+                    meritBudget[row]=nativeResidualBudget(residualMagnitude[row]);
                 initialMerit=fixedMerit();
                 scalesAge=MAX_SCALE_REUSE_COUNT;
             }
