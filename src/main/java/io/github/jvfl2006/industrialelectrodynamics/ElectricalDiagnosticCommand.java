@@ -13,7 +13,34 @@ import net.minecraft.world.level.storage.LevelResource;
 final class ElectricalDiagnosticCommand {
     private ElectricalDiagnosticCommand(){}
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
-        return Commands.literal("diagnose").requires(s->s.hasPermission(2)).executes(c->run(c.getSource()));
+        return Commands.literal("diagnose").requires(s->s.hasPermission(2)).executes(c->run(c.getSource()))
+            .then(Commands.literal("record").executes(c->record(c.getSource())));
+    }
+    private static int record(CommandSourceStack source){
+        var level=source.getLevel();
+        var grid=NativeAuthorityRuntime.active(level);
+        if(grid==null||grid.status().faulted()){source.sendFailure(Component.literal("IED native grid unavailable"));return 0;}
+        if(grid.timelineActive()){source.sendFailure(Component.literal("IED recording already active"));return 0;}
+        try{
+            var dir=level.getServer().getWorldPath(LevelResource.ROOT).resolve("ied-diagnostics");
+            Files.createDirectories(dir);
+            var file=Files.createTempFile(dir,"timeline-"+level.getGameTime()+"-",".txt.gz");
+            var recorder=new ElectricalTimeline(file,status->{
+                var msg=Component.literal("IED timeline: "+status+" ");
+                msg.append(Component.literal("[COPY FILE PATH]").withStyle(s->s.withUnderlined(true)
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,file.toAbsolutePath().toString()))));
+                source.sendSuccess(()->msg,false);
+            });
+            grid.startTimeline(recorder);
+            recorder.line("UTC "+Instant.now()+" dimension="+level.dimension().location()+" game_tick="+level.getGameTime());
+            recorder.line("INITIAL SNAPSHOT BEGIN");
+            try{recorder.line(grid.diagnosticReport());}catch(RuntimeException e){recorder.line("INITIAL SNAPSHOT ERROR "+e);}
+            recorder.line("INITIAL SNAPSHOT END");
+            source.sendSuccess(()->Component.literal("IED recording started: 200 simulation ticks. Keep the circuit unchanged and wait for the completion message."),false);
+            return 1;
+        }catch(java.io.IOException|RuntimeException ex){
+            source.sendFailure(Component.literal("IED cannot start recording: "+ex));return 0;
+        }
     }
     private static int run(CommandSourceStack source){
         var level=source.getLevel();
