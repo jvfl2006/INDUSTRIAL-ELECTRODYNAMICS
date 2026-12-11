@@ -74,7 +74,7 @@ final class NativeGeneratorBridge {
                 }
             }
             if(!complete)continue;
-            double field=0,resistance=0;int rotors=0,commutators=0;
+            double field=0,resistance=0;int rotors=0,commutators=0,largeRotors=0;
             var excitation=new LinkedHashMap<UUID,Double>();
             for(var p:members){
                 var state=NativeLoadedWorld.state(level,p);var entity=NativeLoadedWorld.entity(level,p);
@@ -82,7 +82,7 @@ final class NativeGeneratorBridge {
                 if(behavior==null||!behavior.assemblyReady()||behavior.getControllerOrThis()!=rotor.getControllerOrThis()){complete=false;break;}
                 if(state.getBlock() instanceof GeneratorElectricalBlock b&&EmbeddedGeneratorDevices.output(b.type))commutators++;
                 if(state.getBlock() instanceof InductionRotorBlock block&&entity instanceof InductionRotorBlockEntity induction){
-                    field+=induction.totalField();resistance+=block.armatureResistance();rotors++;
+                    field+=induction.totalField();resistance+=block.armatureResistance();rotors++;if(induction.large())largeRotors++;
                     if(EmbeddedGeneratorDevices.acOutput(d.type()))collectExcitation(level,grid,p,state.getValue(InductionRotorBlock.AXIS),induction.large(),excitation);
                 }
             }
@@ -102,7 +102,9 @@ final class NativeGeneratorBridge {
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
-            grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);active.add(new Drive(d.id(),rotor));
+            grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);
+            if(EmbeddedGeneratorDevices.acOutput(d.type()))grid.generatorThermal(d.id(),io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal.forAssembly(rotors-largeRotors,largeRotors));
+            active.add(new Drive(d.id(),rotor));
         }
         return active;
     }

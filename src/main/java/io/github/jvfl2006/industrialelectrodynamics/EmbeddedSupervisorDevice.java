@@ -12,7 +12,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  record Coil(int turns,int sign,boolean secondary,int sections,long position,double copperLength,boolean thermalCopper,int capacity,double conductorMm2){
   Coil {if(turns<10||turns>capacity||(sign!=1&&sign!=-1)||sections<1||sections>CoreMagnetics.MAX_SEGMENTS)throw new IllegalArgumentException("invalid winding");}
  }
- private double copperLossJ,magnetizingLossJ;
+ private double copperLossJ,magnetizingLossJ,laminationLossJ;
  private final double heatCapacity;
  private final boolean metricGeometry;
  private final SupervisorHeatLedger thermal;
@@ -46,6 +46,8 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   SupervisorVolumeMetadata.validate(settings);
   copperLossJ=settings.contains("copperLossJ")?number(settings,"copperLossJ"):0;
   magnetizingLossJ=settings.contains("magnetizingLossJ")?number(settings,"magnetizingLossJ"):0;
+  laminationLossJ=settings.contains("laminationLossJ")?number(settings,"laminationLossJ"):0;
+  if(laminationLossJ<0||laminationLossJ>magnetizingLossJ+1e-6)throw new IllegalArgumentException("invalid core loss breakdown");
   if(copperLossJ<0||magnetizingLossJ<0)throw new IllegalArgumentException("invalid supervisor losses");
   thermal=new SupervisorHeatLedger(settings.getCompound("thermalLedger"));
   int p=settings.getInt("p"),s=settings.getInt("s");if(p<10||p>WindingGeometry.MAX_TURNS||s<10||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("invalid supervisor turns");
@@ -226,6 +228,14 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    };
    wire.restore(history.getDouble(historyKey("flux",j)),history.getDouble(historyKey("voltage",j)));
    magnetizing.add(wire);b.addWire(wire);
+   if(metricGeometry){
+    double mass=CoreMagnetics.thermalCapacity(segments+settings.getInt("reinforcementCount"),true,settings.getInt("solidCoreCells"))/450/cores.size();
+    var loss=new LaminatedCoreLoss(mass,cores.get(j).knee()/CoreMagnetics.SATURATION_TESLA);
+    b.addWire(new EmbeddedLaminatedCoreLossWire(loss,wire,commonA[j],commonB[j],heat->{
+     if(!Double.isFinite(magnetizingLossJ+heat)||!Double.isFinite(laminationLossJ+heat))throw new ArithmeticException("invalid lamination loss ledger");
+     thermal.accept(heat);magnetizingLossJ+=heat;laminationLossJ+=heat;
+    }));
+   }
   }
   for(int j=0;j<coils.size();j++){
    int path=pathByCoil[j],reference=referenceByPath[path];var ref=coils.get(reference);
@@ -245,7 +255,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
 
  String timelineSample(){
   var s=new StringBuilder("energy_J=").append(energy()).append(" copper_loss_J=").append(copperLossJ)
-    .append(" core_loss_J=").append(magnetizingLossJ).append(" temperature_C=").append(temperature())
+    .append(" core_loss_J=").append(magnetizingLossJ).append(" lamination_loss_J=").append(laminationLossJ).append(" temperature_C=").append(temperature())
     .append(" insulation_tripped=").append(insulationTripped).append(" trip_pending=").append(insulationTripPending);
   for(int j=0;j<ports.size();j++){
    var w=ports.get(j);var c=coils.get(j);
@@ -285,7 +295,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   return root;
  }
  @Override CompoundTag snapshot(){
-  var n=settings.copy();n.putDouble("insulationPeak",insulationPeak);n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
+  var n=settings.copy();n.putDouble("insulationPeak",insulationPeak);n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.putDouble("laminationLossJ",laminationLossJ);n.put("thermalLedger",thermal.save());var h=n.getCompound("history");
   for(int j=0;j<magnetizing.size();j++){var wire=magnetizing.get(j);h.putDouble(historyKey("flux",j),wire.fluxLinkage());h.putDouble(historyKey("voltage",j),wire.previousVoltage());}
   for(int j=0;j<ports.size();j++){var state=ports.get(j).history();h.putDouble("v"+j,state.voltage());h.putDouble("i"+j,state.current());}
   n.put("history",h);saved.put("IEDSupervisor",n);return saved.copy();
@@ -294,7 +304,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  @Override CompoundTag livePanel(boolean wired){
   var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
   n.putDouble("insulationLimit",insulationLimit);n.putDouble("insulationPeak",insulationPeak);n.putBoolean("insulationTripped",insulationTripped);n.putInt("insulationTripWinding",tripWinding);
-  n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);
+  n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.putDouble("laminationLossJ",laminationLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
   if(core!=null){
    n.putInt("geometryScale",metricGeometry?1:0);

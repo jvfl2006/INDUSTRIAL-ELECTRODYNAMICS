@@ -1044,6 +1044,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);
         driveSamples.put(id,new DriveSample(rpm,inertia,field,r,Map.copyOf(excitation)));
     }
+    void generatorThermal(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal thermal){editable();if(model(id) instanceof EmbeddedAcGenerator ac)ac.configureThermal(thermal);}
     double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
     double generatorField(UUID id){return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}

@@ -12,6 +12,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private double rpm,field,inertia,resistance=.5,angle,temperature=25,shaftJ,outputJ,lossJ,reaction;
     private double voltageLimit=36000,currentLimit=800,temperatureLimit=160;
     private double peakVoltage,peakCurrent,lastStepSeconds;
+    private IndustrialCollectorThermal thermal=new IndustrialCollectorThermal(12000,12000.0/180);
     private final CyclePowerWindow cycleWindow=new CyclePowerWindow();
     private CyclePowerWindow.Result cycleReading;
     private CompoundTag tripSample=new CompoundTag();
@@ -24,6 +25,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         if(n.contains("enabled",1))enabled=n.getBoolean("enabled");
         unresolvedJ=read(n,"unresolvedJ",0);angle=read(n,"angle",0);temperature=read(n,"temperature",25);shaftJ=read(n,"shaftJ",0);outputJ=read(n,"outputJ",0);lossJ=read(n,"lossJ",0);
         voltageLimit=read(n,"voltageLimit",36000);currentLimit=read(n,"currentLimit",800);fault=n.getString("fault");tripSample=n.getCompound("tripSample").copy();thermalTripSample=n.getCompound("thermalTripSample").copy();
+        thermal=new IndustrialCollectorThermal(read(n,"thermalCapacity",12000),read(n,"thermalCooling",12000.0/180));
         temperatureLimit=read(n,"temperatureLimit",160);peakVoltage=read(n,"peakVoltage",0);peakCurrent=read(n,"peakCurrent",0);
         if(n.contains("armatureL",99)&&!saved.contains("IEDPreviousCollector"))saved.put("IEDPreviousCollector",n.copy());
         if(temperature< -100||lossJ<0||!validLimit(voltageLimit)||!validLimit(currentLimit)||!validTemperature(temperatureLimit))throw new IllegalArgumentException("Invalid armature state");
@@ -44,6 +46,9 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     void mechanicalSample(double rpm,double inertia,double field,double resistance){
         if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<=0)throw new IllegalArgumentException("Invalid shaft sample");
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;virtualOmega=startOmega=AlternatorPhysics.omega(rpm);
+    }
+    void configureThermal(IndustrialCollectorThermal next){
+        if(!thermal.equals(next)){double energy=(temperature-25)*thermal.capacityJPerK();temperature=25+energy/next.capacityJPerK();thermal=next;}
     }
     void substepExcitation(double value){if(!Double.isFinite(value)||Math.abs(value)>1e5)throw new ArithmeticException("invalid substep field");field=value;}
     double reactionTorque(){return reaction;}
@@ -116,7 +121,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                     double leakageJ=0;
                     for(var wire:wires){double v=wire.potentialDifference();double i=wire.current();leakageJ+=v*i*dt;}
                     if(!Double.isFinite(leakageJ)||leakageJ<0||!Double.isFinite(lossJ+leakageJ)||!Double.isFinite(outputJ-leakageJ))throw new ArithmeticException("Invalid idle armature leakage");
-                    outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/12000;
+                    outputJ-=leakageJ;lossJ+=leakageJ;temperature+=leakageJ/thermal.capacityJPerK();
                 }
                 if(!isConverged())angle=previousAngle;
                 for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}cycleWindow.reset();cycleReading=null;return;
@@ -135,7 +140,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                 else if(Math.abs(i)/(Math.sqrt(2)*1.05)>currentLimit){recordElectricalTrip("OVERCURRENT",j,v,i,wire.target());trip("OVERCURRENT");}
             }
             double energy=.5*inertia*virtualOmega*virtualOmega,next=energy-work;
-            double oldTemperature=temperature,nextTemperature=temperature+heat/12000;
+            double oldTemperature=temperature,nextTemperature=temperature+heat/thermal.capacityJPerK();
             double nextUnresolved=unresolvedJ+(next< -1e-5?-next:0);
             // Reject invalid aggregate game state before committing any ledger.
             if(!Double.isFinite(next)||!Double.isFinite(nextUnresolved)||
@@ -163,14 +168,14 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             }
         }
     }
-    @Override void endTick(long tick){temperature=25+(temperature-25)*Math.exp(-.05/180);}
+    @Override void endTick(long tick){temperature=thermal.cool(temperature,.05);}
     @Override CompoundTag snapshot(){
         var n=new CompoundTag();n.putInt("poles",poles);n.putBoolean("enabled",enabled);n.putString("fault",fault);n.putDouble("angle",angle);n.putDouble("temperature",temperature);n.putDouble("shaftJ",shaftJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("outputJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("voltageLimit",voltageLimit);n.putDouble("currentLimit",currentLimit);n.putDouble("temperatureLimit",temperatureLimit);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);
-        n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());saved.put("IEDGenerator",n);return saved.copy();
+        n.putDouble("thermalCapacity",thermal.capacityJPerK());n.putDouble("thermalCooling",thermal.coolingWPerK());n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());saved.put("IEDGenerator",n);return saved.copy();
     }
     @Override CompoundTag apiPanel(){
         var n=new CompoundTag();n.putString("kind","generator_ac");n.putString("connection",phases==1?"1~":delta?"DELTA":"STAR");n.putString("fault",fault);n.putInt("poles",poles);n.putInt("phases",phases);n.putBoolean("enabled",enabled);n.putBoolean("active",active&&enabled&&fault.isEmpty());n.putDouble("rpm",rpm);n.putDouble("hz",AlternatorPhysics.hz(rpm,poles));n.putDouble("field",field);n.putDouble("angle",Math.toDegrees(angle));n.putDouble("reactionTorque",reaction);n.putDouble("resistance",resistance/phases);n.putDouble("temperature",temperature);n.putDouble("mechanicalJ",shaftJ);n.putDouble("electricalJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("voltageLimit",voltageLimit);n.putDouble("currentLimit",currentLimit);n.putDouble("temperatureLimit",temperatureLimit);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);n.putString("sequence",rpm>=0?"ABC":"ACB");
-        n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("inertia",inertia);n.putDouble("stepSeconds",lastStepSeconds);n.putDouble("rotorEnergyJ",active?.5*inertia*virtualOmega*virtualOmega:0);if(wires!=null)for(int j=0;j<phases;j++){n.putDouble("emf"+j,wires[j].target());n.putDouble("effectiveCurrentLimit"+j,wires[j].currentLimit());}
+        n.putDouble("thermalCapacity",thermal.capacityJPerK());n.putDouble("thermalCooling",thermal.coolingWPerK());n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("inertia",inertia);n.putDouble("stepSeconds",lastStepSeconds);n.putDouble("rotorEnergyJ",active?.5*inertia*virtualOmega*virtualOmega:0);if(wires!=null)for(int j=0;j<phases;j++){n.putDouble("emf"+j,wires[j].target());n.putDouble("effectiveCurrentLimit"+j,wires[j].currentLimit());}
         if(wires!=null)for(int j=0;j<wires.length;j++){var reading=readings[j];if(reading!=null){var m=reading.reading();n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());if(Double.isFinite(reading.frequency()))n.putDouble("measuredHz"+j,reading.frequency());}}
         if(cycleReading!=null){n.putDouble("meanReactionTorque",cycleReading.torqueNm());n.putDouble("meanShaftW",cycleReading.shaftW());n.putDouble("cycleWindowSeconds",cycleReading.seconds());for(int j=0;j<phases;j++){var m=cycleReading.phases()[j];n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());n.putDouble("va"+j,m.apparentVA());n.putDouble("pf"+j,m.powerFactor());n.putDouble("nonActiveVA"+j,Math.sqrt(Math.max(0,m.apparentVA()*m.apparentVA()-m.activeWatts()*m.activeWatts())));}}
         return n;
