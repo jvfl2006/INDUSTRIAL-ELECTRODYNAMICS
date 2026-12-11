@@ -11,6 +11,9 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private int poles=4;private boolean enabled=true,active;private String fault="";
     private double rpm,field,inertia,resistance=.5,angle,temperature=25,shaftJ,outputJ,lossJ,reaction;
     private double peakVoltage,peakCurrent;
+    private java.util.List<AcShaftDrive.Input> driveInputs=java.util.List.of();
+    private AcShaftDrive.Work[] driveWork=new AcShaftDrive.Work[0];
+    private double frictionNm,tickFrictionJ,tickAngle,driveSourceJ,driveRotorJ,clutchSlipJ,frictionJ;
     private CompoundTag tripSample=new CompoundTag();
     private CompoundTag thermalTripSample=new CompoundTag();
     private ArmaturePhase[] wires;private RotorEquation rotor;private double midpointOmega,kineticDeltaJ,integrationLossJ,energyResidualJ,shaftSyncJ,shaftReferenceJ,angularImpulse;private final SignalSampler[] meters=new SignalSampler[3];private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[3];private double virtualOmega,startOmega,unresolvedJ;
@@ -20,6 +23,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         if(n.contains("poles",3)){poles=n.getInt("poles");if(!AlternatorPhysics.validPoles(poles))throw new IllegalArgumentException("Invalid poles");}
         if(n.contains("enabled",1))enabled=n.getBoolean("enabled");
         unresolvedJ=read(n,"unresolvedJ",0);integrationLossJ=read(n,"integrationLossJ",0);shaftSyncJ=read(n,"shaftSyncJ",0);shaftReferenceJ=read(n,"shaftReferenceJ",0);angle=read(n,"angle",0);temperature=read(n,"temperature",25);shaftJ=read(n,"shaftJ",0);outputJ=read(n,"outputJ",0);lossJ=read(n,"lossJ",0);
+        driveSourceJ=read(n,"driveSourceJ",0);driveRotorJ=read(n,"driveRotorJ",0);clutchSlipJ=read(n,"clutchSlipJ",0);frictionJ=read(n,"frictionJ",0);
         peakVoltage=read(n,"peakVoltage",0);peakCurrent=read(n,"peakCurrent",0);
         String legacyFault=n.getString("fault");tripSample=n.getCompound("tripSample").copy();thermalTripSample=n.getCompound("thermalTripSample").copy();
         // Migrate collectors latched by the removed automatic protections.
@@ -36,7 +40,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         }
     }
     private static double read(CompoundTag n,String k,double fallback){if(!n.contains(k,99))return fallback;return number(n,k);}
-    void clearMechanicalSample(){active=false;rpm=field=reaction=0;}
+    void clearMechanicalSample(){active=false;rpm=field=reaction=0;driveInputs=java.util.List.of();driveWork=new AcShaftDrive.Work[0];frictionNm=0;}
     void mechanicalSample(double rpm,double inertia,double field,double resistance){
         if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5||!Double.isFinite(resistance)||resistance<=0)throw new IllegalArgumentException("Invalid shaft sample");
         double nextOmega=AlternatorPhysics.omega(rpm);
@@ -47,7 +51,14 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         shaftReferenceJ=sampledEnergy;angularImpulse=0;
         if(!Double.isFinite(shaftSyncJ))throw new ArithmeticException("Invalid shaft synchronization");
         this.rpm=rpm;this.inertia=inertia;this.field=field;this.resistance=resistance;active=true;reaction=0;virtualOmega=startOmega=nextOmega;
+        configureDrive(java.util.List.of(),0);
     }
+    void configureDrive(java.util.List<AcShaftDrive.Input> inputs,double friction){
+        if(!Double.isFinite(friction)||friction<0||inputs.size()>16)throw new IllegalArgumentException("Invalid shaft friction or source count");
+        driveInputs=java.util.List.copyOf(inputs);driveWork=new AcShaftDrive.Work[inputs.size()];java.util.Arrays.fill(driveWork,AcShaftDrive.Work.ZERO);
+        frictionNm=friction;tickFrictionJ=tickAngle=0;
+    }
+    AcShaftDrive.Result driveResult(){return new AcShaftDrive.Result(virtualOmega*30/Math.PI,reaction,java.util.Arrays.asList(driveWork.clone()),tickFrictionJ,tickAngle);}
     double reactionTorque(){return reaction;}
     String timelineSample(){
         var s=new StringBuilder("rpm=").append(rpm).append(" virtual_rpm=").append(virtualOmega*30/Math.PI)
@@ -56,6 +67,8 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             .append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);
         s.append(" midpoint_rpm=").append(midpointOmega*30/Math.PI).append(" kinetic_delta_J=").append(kineticDeltaJ)
             .append(" shaft_sync_J=").append(shaftSyncJ).append(" numerical_dissipation_J=").append(integrationLossJ).append(" energy_residual_J=").append(energyResidualJ);
+        s.append(" drive_source_J=").append(driveSourceJ).append(" drive_rotor_J=").append(driveRotorJ).append(" clutch_slip_J=").append(clutchSlipJ).append(" friction_J=").append(frictionJ);
+        for(int j=0;j<driveInputs.size();j++){var d=driveInputs.get(j);var w=driveWork[j];s.append(" drive").append(j).append("_source_rpm=").append(d.sourceRpm()).append(" drive").append(j).append("_target_rpm=").append(d.targetRpm()).append(" drive").append(j).append("_limit_Nm=").append(d.limitNm()).append(" drive").append(j).append("_impulse_Nms=").append(w.impulse()).append(" drive").append(j).append("_slip_J=").append(w.slipJ());}
         if(wires!=null)for(int j=0;j<wires.length;j++){
             var w=wires[j];
             s.append(" phase").append(j).append("_V=").append(w.voltage()).append(" phase").append(j).append("_A=").append(-w.exportCurrent())
@@ -63,7 +76,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         }return s.toString();
     }
 
-    @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
+    @Override int requiredSubsteps(){double speed=Math.abs(rpm);for(var d:driveInputs)speed=Math.max(speed,Math.abs(d.targetRpm()));return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(speed,poles)*1.00001)):1;}
     @Override void configurePanel(CompoundTag n){
         if(n.getBoolean("reset")){if(!fault.isEmpty()){if(Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before clearing numerical fault");fault="";enabled=false;}tripSample=new CompoundTag();thermalTripSample=new CompoundTag();peakVoltage=peakCurrent=0;return;}
         int next=n.getInt("poles");
@@ -110,9 +123,9 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     /** Implicit midpoint rotor: J*(omega1-omega0)=-dt*sum(k*x).
      * The MNA solution satisfies kinetic energy change = -dt*omega_mid*sum(k*x),
      * including regeneration and signed reversal through zero RPM. */
-    private final class RotorEquation extends CouplingNode implements IOuterHook,IStaticResidual {
+    private final class RotorEquation extends CouplingNode implements IOuterHook,IStaticResidual,ISolverHook {
         private final java.util.List<IElectricNode> terminals;
-        private double diagonal=1,rhs,dt,previousAngle,omega0,theta=.5;
+        private double diagonal=1,rhs,dt,previousAngle,omega0,theta=.5,driveSlope,extraSlope;
         private boolean on;
         RotorEquation(java.util.List<IElectricNode> terminals){this.terminals=java.util.List.copyOf(terminals);}
         @Override public boolean isSource(){return true;}
@@ -120,6 +133,9 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         @Override public java.util.List<INode> affectedNodes(){return java.util.List.of(this);}
         @Override public void couple(IAdmittanceAdder a){a.add(index,index,diagonal);}
         @Override public void addStaticResidual(IResidualAdder a){a.add(index,rhs);}
+        @Override public boolean safeguardedNewton(){return true;}
+        private double shaftTorque(double omega){double t=AcShaftDrive.brake(omega,frictionNm,driveSlope);for(var d:driveInputs)t+=AcShaftDrive.torque(d,omega,driveSlope);return t;}
+        @Override public void addResidual(IResidualAdder a){if(active&&extraSlope>0){double omega=getStateValue();a.add(index,-(shaftTorque(omega)+extraSlope*omega));}}
         @Override public void preSolve(){
             dt=network.getDeltaTime();on=active&&enabled&&fault.isEmpty()&&dt>0&&Double.isFinite(dt);previousAngle=angle;
             omega0=active?virtualOmega:0;
@@ -135,8 +151,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             // reported separately, never silently added to copper heat.
             double gamma=on?dt*stiffness/inertia:0;
             theta=gamma>2?1-1/gamma:.5;
-            double nextDiagonal=on?inertia/(theta*dt):1;
-            rhs=on?nextDiagonal*omega0:0;
+            double base=active?inertia/(theta*dt):1;
+            int count=frictionNm>0?1:0;for(var d:driveInputs)if(d.limitNm()>0&&d.targetRpm()!=0)count++;
+            driveSlope=active&&count>0?base/count:0;extraSlope=driveSlope*count;
+            double nextDiagonal=base+extraSlope;
+            rhs=active?base*omega0:0;
             if(!Double.isFinite(nextDiagonal)||!Double.isFinite(rhs))throw new ArithmeticException("Invalid implicit rotor equation");
             network.alterConductanceMatrix(index,index,nextDiagonal-diagonal);diagonal=nextDiagonal;
             for(int j=0;j<phases;j++)wires[j].configure(coefficients[j],r);
@@ -146,7 +165,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                 angle=previousAngle;
                 for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}return;
             }
-            midpointOmega=on?getStateValue():omega0;
+            midpointOmega=active?getStateValue():omega0;
             double work=0,output=0,heat=0,torque=0;
             for(int j=0;j<phases;j++){
                 var w=wires[j];double v=w.voltage(),x=w.exportCurrent();
@@ -159,19 +178,27 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             }
             // Never recover a tiny momentum change by subtracting two nearly
             // equal large angular velocities (catastrophic cancellation).
-            double impulse=on?-dt*torque:0;
-            double deltaOmega=on?impulse/inertia:0;
+            double electromagneticImpulse=on?-dt*torque:0;
+            double driveImpulse=0,sourceWork=0,rotorWork=0,slipWork=0;
+            var accepted=new AcShaftDrive.Work[driveInputs.size()];
+            for(int j=0;j<accepted.length;j++){var w=AcShaftDrive.work(driveInputs.get(j),midpointOmega,driveSlope,dt);accepted[j]=w;driveImpulse+=w.impulse();sourceWork+=w.sourceJ();rotorWork+=w.rotorJ();slipWork+=w.slipJ();}
+            double brakeImpulse=active?AcShaftDrive.brake(midpointOmega,frictionNm,driveSlope)*dt:0;
+            double brakeWork=-brakeImpulse*midpointOmega;
+            double impulse=electromagneticImpulse+driveImpulse+brakeImpulse;
+            double deltaOmega=active?impulse/inertia:0;
             double omega1=omega0+deltaOmega;
-            double deltaK=on?impulse*Math.fma(.5,deltaOmega,omega0):0;
-            double numericLoss=on?(theta-.5)*impulse*deltaOmega:0;
-            double error=Math.abs(deltaK+work+numericLoss)+Math.abs(work-output-heat);
-            double scale=Math.max(1,Math.abs(deltaK)+Math.abs(work)+Math.abs(output)+heat);
+            double deltaK=active?impulse*Math.fma(.5,deltaOmega,omega0):0;
+            double numericLoss=active?(theta-.5)*impulse*deltaOmega:0;
+            double error=Math.abs(deltaK+work+numericLoss+brakeWork-rotorWork)+Math.abs(work-output-heat)+Math.abs(sourceWork-rotorWork-slipWork);
+            double scale=Math.max(1,Math.abs(deltaK)+Math.abs(work)+Math.abs(output)+heat+Math.abs(rotorWork)+brakeWork+Math.abs(sourceWork));
             if(!Double.isFinite(error)||!Double.isFinite(omega1)||error>1e-5*scale+1e-6)
                 throw new ArithmeticException("Implicit armature energy residual "+error+" J");
             double oldTemperature=temperature,nextTemperature=temperature+heat/12000;
             if(!Double.isFinite(nextTemperature)||!Double.isFinite(shaftJ+work)||!Double.isFinite(outputJ+output)||!Double.isFinite(lossJ+heat))
                 throw new ArithmeticException("Nonfinite virtual armature ledger");
-            if(active){virtualOmega=omega1;angle=Math.IEEEremainder(angle+.5*(omega0+omega1)*poles*.5*dt,2*Math.PI);angularImpulse+=impulse;reaction=angularImpulse/.05;shaftReferenceJ=.5*inertia*virtualOmega*virtualOmega;}
+            if(active){virtualOmega=omega1;double motion=.5*(omega0+omega1)*dt;tickAngle+=motion;angle=Math.IEEEremainder(angle+motion*poles*.5,2*Math.PI);angularImpulse+=electromagneticImpulse;reaction=angularImpulse/.05;shaftReferenceJ=.5*inertia*virtualOmega*virtualOmega;}
+            for(int j=0;j<accepted.length;j++)driveWork[j]=driveWork[j].add(accepted[j]);
+            driveSourceJ+=sourceWork;driveRotorJ+=rotorWork;clutchSlipJ+=slipWork;frictionJ+=brakeWork;tickFrictionJ+=brakeWork;
             kineticDeltaJ=deltaK;energyResidualJ=error;integrationLossJ+=numericLoss;shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
             if(temperature>=160&&thermalTripSample.isEmpty()){
                 thermalTripSample.putString("origin","solved_game_step");
@@ -185,11 +212,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     }
     @Override void endTick(long tick){temperature=25+(temperature-25)*Math.exp(-.05/180);}
     @Override CompoundTag snapshot(){
-        var n=new CompoundTag();n.putInt("poles",poles);n.putBoolean("enabled",enabled);n.putString("fault",fault);n.putDouble("angle",angle);n.putDouble("temperature",temperature);n.putDouble("shaftJ",shaftJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("shaftReferenceJ",shaftReferenceJ);n.putDouble("outputJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);
+        var n=new CompoundTag();n.putInt("poles",poles);n.putBoolean("enabled",enabled);n.putString("fault",fault);n.putDouble("angle",angle);n.putDouble("temperature",temperature);n.putDouble("shaftJ",shaftJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("driveSourceJ",driveSourceJ);n.putDouble("driveRotorJ",driveRotorJ);n.putDouble("clutchSlipJ",clutchSlipJ);n.putDouble("frictionJ",frictionJ);n.putDouble("shaftReferenceJ",shaftReferenceJ);n.putDouble("outputJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);
         n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());saved.put("IEDGenerator",n);return saved.copy();
     }
     @Override CompoundTag apiPanel(){
-        var n=new CompoundTag();n.putString("kind","generator_ac");n.putString("connection",phases==1?"1~":delta?"DELTA":"STAR");n.putString("fault",fault);n.putInt("poles",poles);n.putInt("phases",phases);n.putBoolean("enabled",enabled);n.putBoolean("active",active&&enabled&&fault.isEmpty());n.putDouble("rpm",rpm);n.putDouble("hz",AlternatorPhysics.hz(rpm,poles));n.putDouble("field",field);n.putDouble("angle",Math.toDegrees(angle));n.putDouble("reactionTorque",reaction);n.putDouble("resistance",resistance/phases);n.putDouble("temperature",temperature);n.putDouble("mechanicalJ",shaftJ);n.putDouble("electricalJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("energyResidualJ",energyResidualJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);n.putString("sequence",rpm>=0?"ABC":"ACB");
+        var n=new CompoundTag();n.putString("kind","generator_ac");n.putString("connection",phases==1?"1~":delta?"DELTA":"STAR");n.putString("fault",fault);n.putInt("poles",poles);n.putInt("phases",phases);n.putBoolean("enabled",enabled);n.putBoolean("active",active&&enabled&&fault.isEmpty());n.putDouble("rpm",rpm);n.putDouble("hz",AlternatorPhysics.hz(rpm,poles));n.putDouble("field",field);n.putDouble("angle",Math.toDegrees(angle));n.putDouble("reactionTorque",reaction);n.putDouble("resistance",resistance/phases);n.putDouble("temperature",temperature);n.putDouble("mechanicalJ",shaftJ);n.putDouble("electricalJ",outputJ);n.putDouble("lossJ",lossJ);n.putDouble("unresolvedJ",unresolvedJ);n.putDouble("integrationLossJ",integrationLossJ);n.putDouble("shaftSyncJ",shaftSyncJ);n.putDouble("driveSourceJ",driveSourceJ);n.putDouble("driveRotorJ",driveRotorJ);n.putDouble("clutchSlipJ",clutchSlipJ);n.putDouble("frictionJ",frictionJ);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("energyResidualJ",energyResidualJ);n.putDouble("peakVoltage",peakVoltage);n.putDouble("peakCurrent",peakCurrent);n.putString("sequence",rpm>=0?"ABC":"ACB");
         n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);
         if(wires!=null)for(int j=0;j<wires.length;j++){var reading=readings[j];if(reading!=null){var m=reading.reading();n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());if(Double.isFinite(reading.frequency()))n.putDouble("measuredHz"+j,reading.frequency());}}
         return n;
