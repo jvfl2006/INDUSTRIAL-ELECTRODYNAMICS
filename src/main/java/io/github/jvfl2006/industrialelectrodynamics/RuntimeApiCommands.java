@@ -33,7 +33,7 @@ final class RuntimeApiCommands {
                     e.joules().isPresent()?Double.toString(e.joules().getAsDouble()):"n/a"));
             }
             return reply(c,out.toString());
-        }).then(Commands.literal("start").executes(c->{RuntimeTelemetry.enable(c.getSource().getLevel(),true);return reply(c,"IED API event journal enabled (128 entries).");}))
+        }).then(Commands.literal("start").executes(c->{RuntimeTelemetry.enable(c.getSource().getLevel(),true);return reply(c,"IED API event journal enabled (1024 entries).");}))
           .then(Commands.literal("stop").executes(c->{RuntimeTelemetry.enable(c.getSource().getLevel(),false);return reply(c,"IED API event journal disabled and cleared.");}));
     }
 }
