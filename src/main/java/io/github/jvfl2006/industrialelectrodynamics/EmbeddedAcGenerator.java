@@ -17,6 +17,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     private final double[] armatureCurrent=new double[3],emfs=new double[3];
     private double armatureL,armatureDampingJ,armatureStructureJ,armatureAuditJ,protectionDumpJ,clampLossJ,stepResistance;
     private CyclePowerWindow.Result cycleReading;
+    private long completedCycleWindows;
     private CompoundTag tripSample=new CompoundTag();
     private CompoundTag thermalTripSample=new CompoundTag();
     private EmbeddedInverterPortWire[] wires;private final SignalSampler[] meters=new SignalSampler[3];private final SignalSampler.Snapshot[] readings=new SignalSampler.Snapshot[3];private double virtualOmega,startOmega,unresolvedJ;
@@ -87,6 +88,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     }
     @Override void build(EmbeddedCircuitAccess b){
         b.setTerminalCount(EmbeddedGeneratorDevices.terminals(type));wires=new EmbeddedInverterPortWire[phases];
+        cycleWindow.reset();cycleReading=null;completedCycleWindows=0;java.util.Arrays.fill(readings,null);
         for(int j=0;j<phases;j++){
             var end=b.terminalNode(phases==1?1:delta?(j+1)%3:3);
             wires[j]=j==0?new Coordinator(b.terminalNode(j),end):new EmbeddedInverterPortWire(b.terminalNode(j),end);
@@ -140,10 +142,12 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
                     protectionDumpJ+=dump;outputJ-=leakageJ;lossJ+=leakageJ+dump;temperature+=(leakageJ+dump)/thermal.capacityJPerK();
                 }
                 if(!isConverged())angle=previousAngle;
-                for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}cycleWindow.reset();cycleReading=null;return;
+                for(int j=0;j<phases;j++){meters[j].reset();readings[j]=null;}cycleWindow.reset();cycleReading=null;completedCycleWindows=0;return;
             }
             double work=0,output=0,heat=0,damping=0,audit=0,clamp=0;
-            double[] volts=new double[phases],amps=new double[phases],nextCurrent=new double[phases];
+            // Record actual terminal line voltages in the same integration window as the windings.
+            // The extra channels have no current: they are voltage-only observations, not energy branches.
+            double[] volts=new double[phases==3?6:phases],amps=new double[volts.length],nextCurrent=new double[phases];
             for(int j=0;j<phases;j++){
                 var wire=wires[j];double v=wire.getNode1()==wire.referencePositive?wire.potentialDifference():-wire.potentialDifference();
                 double i=wire.orientedCurrent(),copperI=i-AveragedInverterPort.LEAK*v;
@@ -170,8 +174,11 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
             double sumOmega=virtualOmega+oldOmega;
             double impulse=Math.abs(sumOmega)>1e-12?-2*work/sumOmega:inertia*(virtualOmega-oldOmega);
             double torque=impulse/dt;
-            var cycle=cycleWindow.add(volts,amps,torque,work/dt,dt,Math.abs(oldOmega*poles*.5*dt));
-            if(cycle!=null)cycleReading=cycle;
+            if(phases==3)for(int j=0;j<3;j++)volts[3+j]=delta?volts[j]:volts[j]-volts[(j+1)%3];
+            double traveled=Math.abs(oldOmega*poles*.5*dt);
+            if(traveled<1e-12){cycleReading=null;completedCycleWindows=0;}
+            var cycle=cycleWindow.add(volts,amps,torque,work/dt,dt,traveled);
+            if(cycle!=null){cycleReading=cycle;completedCycleWindows++;}
             reaction+=impulse/.05;
             System.arraycopy(nextCurrent,0,armatureCurrent,0,phases);armatureDampingJ+=damping;armatureAuditJ+=audit;clampLossJ+=clamp;
             shaftJ+=work;outputJ+=output;lossJ+=heat;temperature=nextTemperature;
@@ -200,7 +207,7 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
         n.putDouble("armatureInductance",armatureL);n.putDouble("armatureStoredJ",armatureEnergy());n.putDouble("armatureDampingJ",armatureDampingJ);n.putDouble("armatureStructureJ",armatureStructureJ);n.putDouble("armatureAuditJ",armatureAuditJ);n.putDouble("protectionDumpJ",protectionDumpJ);n.putDouble("clampLossJ",clampLossJ);n.putDouble("operatingResistance",stepResistance);
         n.putDouble("thermalCapacity",thermal.capacityJPerK());n.putDouble("thermalCooling",thermal.coolingWPerK());n.put("tripSample",tripSample.copy());n.put("thermalTripSample",thermalTripSample.copy());n.putDouble("openCircuitRms",Math.abs(field*AlternatorPhysics.omega(rpm))/phases);n.putDouble("virtualRpm",virtualOmega*30/Math.PI);n.putDouble("inertia",inertia);n.putDouble("stepSeconds",lastStepSeconds);n.putDouble("rotorEnergyJ",active?.5*inertia*virtualOmega*virtualOmega:0);if(wires!=null)for(int j=0;j<phases;j++){n.putDouble("emf"+j,emfs[j]);n.putDouble("effectiveCurrentLimit"+j,wires[j].currentLimit());}
         if(wires!=null)for(int j=0;j<wires.length;j++){var reading=readings[j];if(reading!=null){var m=reading.reading();n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());if(Double.isFinite(reading.frequency()))n.putDouble("measuredHz"+j,reading.frequency());}}
-        if(cycleReading!=null){n.putDouble("meanReactionTorque",cycleReading.torqueNm());n.putDouble("meanShaftW",cycleReading.shaftW());n.putDouble("cycleWindowSeconds",cycleReading.seconds());for(int j=0;j<phases;j++){var m=cycleReading.phases()[j];n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());n.putDouble("va"+j,m.apparentVA());n.putDouble("pf"+j,m.powerFactor());n.putDouble("nonActiveVA"+j,Math.sqrt(Math.max(0,m.apparentVA()*m.apparentVA()-m.activeWatts()*m.activeWatts())));}}
+        if(cycleReading!=null){n.putDouble("meanReactionTorque",cycleReading.torqueNm());n.putDouble("meanShaftW",cycleReading.shaftW());n.putDouble("cycleWindowSeconds",cycleReading.seconds());n.putLong("completedCycleWindows",completedCycleWindows);if(phases==3)for(int j=0;j<3;j++)n.putDouble("lineRms"+j,cycleReading.phases()[3+j].rmsVolts());for(int j=0;j<phases;j++){var m=cycleReading.phases()[j];n.putDouble("v"+j,m.rmsVolts());n.putDouble("i"+j,m.rmsAmps());n.putDouble("w"+j,m.activeWatts());n.putDouble("va"+j,m.apparentVA());n.putDouble("pf"+j,m.powerFactor());n.putDouble("nonActiveVA"+j,Math.sqrt(Math.max(0,m.apparentVA()*m.apparentVA()-m.activeWatts()*m.activeWatts())));}}
         return n;
     }
 }

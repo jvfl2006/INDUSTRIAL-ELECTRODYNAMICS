@@ -20,6 +20,7 @@ final class NativeCreateThreePhaseFixture {
     private final int originalDevices, originalCables;
     private final long placedAt;
     private long energizedAt = -1;
+    private long frequencyReadyWindow = -1;
 
     NativeCreateThreePhaseFixture(ServerLevel level, BlockPos base, EmbeddedPermanentGrid grid, long tick, boolean star) {
         this.star = star;
@@ -79,11 +80,27 @@ final class NativeCreateThreePhaseFixture {
                 && generated.getString("connection").equals(topology), topology + " operating state " + generated);
         if(!meter.getBoolean("measured")||!generated.contains("measuredHz0")||generated.getDouble("hz")<=1
             ||Math.abs(generated.getDouble("measuredHz0")-generated.getDouble("hz"))>.1*generated.getDouble("hz")){
+            frequencyReadyWindow=-1;
             require(tick-energizedAt<1200,topology+" metric rotor startup did not settle: "+generated);
+            return false;
+        }
+        // The quality recorder updates each second, while the collector integrates at least ten cycles.
+        // Discard the in-flight startup window and require a complete subsequent window before comparison.
+        long windows=generated.getLong("completedCycleWindows");
+        if(frequencyReadyWindow<0||windows<frequencyReadyWindow)frequencyReadyWindow=windows;
+        if(windows-frequencyReadyWindow<2){
+            require(tick-energizedAt<1200,topology+" complete cycle measurement timeout: "+generated);
             return false;
         }
         double frequency = generated.getDouble("measuredHz0"), phaseVolts = generated.getDouble("v0");
         double lineVolts = meter.getDouble("vrms"), ratio = star ? Math.sqrt(3) : 1;
+        for(int phase=0;phase<3;phase++){
+            double phaseRms=generated.getDouble("v"+phase),lineRms=generated.getDouble("lineRms"+phase);
+            require(phaseRms>1&&lineRms>1&&Math.abs(lineRms-phaseRms*ratio)<.05*lineRms,
+                topology+" synchronous cycle line/phase relationship "+phase+": "+lineRms+" / "+phaseRms);
+        }
+        require(Math.abs(lineVolts-generated.getDouble("lineRms0"))<.05*lineVolts,
+            topology+" external recorder disagrees with settled line measurement: "+lineVolts+" / "+generated.getDouble("lineRms0"));
         require(frequency > 1 && Math.abs(frequency - generated.getDouble("hz")) <= .1 * frequency
                 && phaseVolts > 1 && Math.abs(lineVolts - phaseVolts * ratio) < .05 * lineVolts,
                 topology + " line/phase relationship " + lineVolts + " / " + phaseVolts + " at " + frequency + " Hz");
