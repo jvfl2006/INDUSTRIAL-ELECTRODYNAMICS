@@ -13,6 +13,7 @@ final class ElectricalApiCommands {
     private ElectricalApiCommands() {}
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return Commands.literal("api")
+            .then(ElectricalDiagnosticCommand.tree())
             .then(RuntimeApiCommands.meter()).then(RuntimeApiCommands.events())
             .then(EmbeddedSolverCommands.tree())
             .then(DeviceApiCommands.device()).then(DeviceApiCommands.terminal())
