@@ -42,6 +42,25 @@ class AcExpansionNativeTest {
         assertTrue(reversed.rotorJ()<0);assertTrue(reversed.sourceJ()>0);
         assertEquals(reversed.sourceJ(),reversed.rotorJ()+reversed.slipJ(),1e-9);
     }
+    @Test void armatureMagneticHistorySurvivesRebuildAndAccountsItsEnergy(){
+        var n=new ElectricalNetwork(true,true);
+        var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
+        var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
+        m.bind(n,new IElectricNode[]{a,b});
+        n.addWire(new ElectricWire(20,a,b));
+        try{
+            m.mechanicalSample(-1680,16.2,-211.1,8);n.calculate(128);
+            var p=m.apiPanel();var saved=m.snapshot();
+            assertTrue(p.getDouble("armatureInductance")>0);
+            assertTrue(p.getDouble("armatureStoredJ")>0);
+            assertTrue(p.getDouble("armatureDampingJ")>=0);
+            assertEquals(p.getDouble("mechanicalJ"),p.getDouble("electricalJ")+p.getDouble("lossJ")+p.getDouble("armatureStoredJ")+p.getDouble("armatureDampingJ")-p.getDouble("armatureStructureJ"),1e-4);
+            var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,saved);
+            assertEquals(p.getDouble("armatureStoredJ"),restored.apiPanel().getDouble("armatureStoredJ"),0);
+            assertEquals(p.getDouble("armatureDampingJ"),restored.apiPanel().getDouble("armatureDampingJ"),0);
+            assertFalse(restored.apiPanel().getBoolean("active"));
+        }finally{m.unbind();n.cleanup();}
+    }
     @Test void acPickupCannotExportMoreThanRotorEnergy(){
         var n=new ElectricalNetwork(true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());m.bind(n,new IElectricNode[]{a,b});n.addWire(new ElectricWire(2,a,b));
@@ -50,7 +69,7 @@ class AcExpansionNativeTest {
         var s=m.snapshot().getCompound("IEDGenerator");double energy=.5*Math.pow(1800*Math.PI/30,2);
         assertTrue(s.getDouble("shaftJ")<=energy+1e-4);
         assertTrue(s.getDouble("outputJ")>0);
-        assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ"),1e-4);
+        assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ")+s.getDouble("armatureDampingJ")+.5*s.getDouble("armatureL")*Math.pow(s.getDouble("armatureCurrent0"),2)-s.getDouble("armatureStructureJ"),1e-4);
         var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());assertFalse(restored.apiPanel().getBoolean("active"));m.unbind();n.cleanup();
     }
     @Test void commonImplicitRotorConservesEnergyForAllWindingConnections(){
@@ -73,7 +92,7 @@ class AcExpansionNativeTest {
                 double initial=.5*16.2*Math.pow(-103.3099136352539*Math.PI/30,2);
                 double finalEnergy=.5*16.2*Math.pow(p.getDouble("virtualRpm")*Math.PI/30,2);
                 assertEquals(initial,finalEnergy+p.getDouble("mechanicalJ")+p.getDouble("integrationLossJ"),1e-4);
-                assertEquals(p.getDouble("mechanicalJ"),p.getDouble("electricalJ")+p.getDouble("lossJ"),1e-4);
+                assertEquals(p.getDouble("mechanicalJ"),p.getDouble("electricalJ")+p.getDouble("lossJ")+p.getDouble("armatureStoredJ")+p.getDouble("armatureDampingJ")-p.getDouble("armatureStructureJ"),1e-4);
                 assertTrue(p.getDouble("electricalJ")>0);
                 assertTrue(Math.abs(p.getDouble("virtualRpm"))<=103.3099136352539+1e-6);
                 assertTrue(p.getDouble("peakVoltage")<4000,type+" "+p);
@@ -94,7 +113,7 @@ class AcExpansionNativeTest {
             assertEquals("",p.getString("fault"));
             assertEquals(0,p.getDouble("mechanicalJ"),1e-8);
             assertTrue(p.getDouble("electricalJ")< -100,"stationary connected winding must absorb returned energy");
-            assertEquals(-p.getDouble("electricalJ"),p.getDouble("lossJ"),1e-6);
+            assertEquals(-p.getDouble("electricalJ"),p.getDouble("lossJ")+p.getDouble("armatureStoredJ")+p.getDouble("armatureDampingJ")-p.getDouble("armatureStructureJ"),1e-6);
         }finally{m.unbind();n.cleanup();}
     }
     private static EmbeddedAcGenerator trippedAc(String type,String fault,double temperature,double limit){
