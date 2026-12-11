@@ -255,7 +255,15 @@ class NativeCableViewTest {
             assertEquals(4,plan.recovered());
             assertNotEquals(plan.leftEnd().id(),plan.rightEnd().id());
             assertTrue(owner.cutSegment(lease,plan));assertFalse(owner.cutSegment(lease,plan));assertEquals(Set.of(id(10)),retired);
-            for(int tick=2;tick<=10;tick++)data.tick(tick,32);assertEquals(0,data.grid().cableCurrent(plan.left().id()).orElseThrow(),1e-7);assertEquals(0,data.grid().cableCurrent(plan.right().id()).orElseThrow(),1e-7);
+            for(int tick=2;tick<=10;tick++)data.tick(tick,32);
+            // Each disconnected end now has real shunt capacitance. At settled
+            // DC the residual must be negligible relative to the intact 24 V
+            // / 10 ohm branch (below one part per million of its current).
+            // Topology checks below independently prove that neither end rejoins the other.
+            assertEquals(0,data.grid().cableCurrent(plan.left().id()).orElseThrow(),2.4e-6);
+            assertEquals(0,data.grid().cableCurrent(plan.right().id()).orElseThrow(),2.4e-6);
+            assertEquals(1,data.grid().incidentCables(plan.leftEnd().id()).size());
+            assertEquals(1,data.grid().incidentCables(plan.rightEnd().id()).size());
             try(var restored=EmbeddedGridSavedData.load(data.save(new CompoundTag()))){
                 assertFalse(restored.quarantined(),restored.error());
                 assertEquals(plan.leftEnd().id(),restored.grid().resolveCableEndpoint(plan.left().installation().b()).device());
