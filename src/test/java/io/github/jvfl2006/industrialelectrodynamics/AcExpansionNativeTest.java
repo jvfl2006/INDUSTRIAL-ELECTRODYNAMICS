@@ -15,6 +15,33 @@ class AcExpansionNativeTest {
         assertEquals(s.getDouble("shaftJ"),s.getDouble("outputJ")+s.getDouble("lossJ")+s.getDouble("unresolvedJ"),1e-4);
         var restored=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,m.snapshot());assertFalse(restored.apiPanel().getBoolean("active"));m.unbind();n.cleanup();
     }
+    @Test void commonImplicitRotorConservesEnergyForAllWindingConnections(){
+        for(String type:new String[]{EmbeddedGeneratorDevices.AC_SINGLE,EmbeddedGeneratorDevices.AC_STAR,EmbeddedGeneratorDevices.AC_DELTA}){
+            var n=new ElectricalNetwork(true,true);
+            var terminals=new IElectricNode[EmbeddedGeneratorDevices.terminals(type)];
+            for(int j=0;j<terminals.length;j++){terminals[j]=new FloatingNode();n.addNode(terminals[j]);}
+            var m=new EmbeddedAcGenerator(type,new CompoundTag());
+            m.bind(n,terminals);
+            int phases=type.equals(EmbeddedGeneratorDevices.AC_SINGLE)?1:3;
+            for(int j=0;j<phases;j++)n.addWire(new ElectricWire(8+2*j,terminals[j],
+                terminals[phases==1?1:type.equals(EmbeddedGeneratorDevices.AC_DELTA)?(j+1)%3:3]));
+            try{
+                m.mechanicalSample(-103.3099136352539,16.2,-211.10090157605867,8);
+                for(int j=0;j<20;j++){
+                    n.calculate(128);
+                    assertTrue(n.lastSolveValid(),type+" tick "+j);
+                }
+                var p=m.apiPanel();
+                double initial=.5*16.2*Math.pow(-103.3099136352539*Math.PI/30,2);
+                double finalEnergy=.5*16.2*Math.pow(p.getDouble("virtualRpm")*Math.PI/30,2);
+                assertEquals(initial,finalEnergy+p.getDouble("mechanicalJ")+p.getDouble("integrationLossJ"),1e-4);
+                assertEquals(p.getDouble("mechanicalJ"),p.getDouble("electricalJ")+p.getDouble("lossJ"),1e-4);
+                assertTrue(p.getDouble("electricalJ")>0);
+                assertTrue(Math.abs(p.getDouble("virtualRpm"))<=103.3099136352539+1e-6);
+                assertTrue(p.getDouble("peakVoltage")<4000,type+" "+p);
+            }finally{m.unbind();n.cleanup();}
+        }
+    }
     @Test void enabledStationaryArmatureAcceptsReturnedEnergyWithoutInventingShaftWork(){
         var n=new ElectricalNetwork(true,true);var a=new FloatingNode();var b=new FloatingNode();n.addNodes(a,b);
         var m=new EmbeddedAcGenerator(EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag());
