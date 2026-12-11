@@ -241,6 +241,59 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private void editable(){check();if(faulted)throw new IllegalStateException("grid faulted; restore from a verified checkpoint");}
     Status status(){check();return new Status(devices.size(),cables.size(),islands.size(),resident.size(),solvedTicks,faulted);}
+    /** Read-only full diagnostic of the authoritative graph; no solve, reset or chunk load. */
+    String diagnosticReport(){
+        check();
+        var out=new StringBuilder();
+        out.append("GRID ").append(status()).append("\nWORKLOAD ").append(lastWorkload)
+            .append("\nSUSPENDED ISLANDS ").append(suspendedIslandCount()).append("\n");
+        int index=0;
+        for(var island:islands){
+            out.append("\nISLAND ").append(++index).append(" devices=").append(island.specs.size())
+                .append(" cables=").append(island.cables.size()).append(" sampled=").append(island.sampled)
+                .append(" grounded=").append(physicallyGrounded(island))
+                .append(" dt=").append(island.network.getDeltaTime())
+                .append(" converged=").append(island.network.isConverged())
+                .append(" residual=").append(island.network.lastSolveResidual())
+                .append(" iterations=").append(island.network.lastSolveIterations()).append("\n");
+            out.append("EARTH MESH CONTACTS ").append(island.meshContacts).append("\nMETAL CONTACTS ").append(island.metalContacts).append("\n");
+            for(var d:island.specs.values()){
+                boolean suspended=suspended(d.id());
+                out.append("DEVICE ").append(d.type()).append(" @ ").append(net.minecraft.core.BlockPos.of(d.position()).toShortString())
+                    .append(" id=").append(d.id()).append(" resident=").append(resident.contains(d.id()))
+                    .append(" suspended=").append(suspended).append("\n");
+                try{
+                    if(suspended)out.append("NUMERICAL ").append(numericalDiagnostic(d.id())).append("\n");
+                    if(!faulted&&!suspended){
+                        var model=island.models.get(d.id());
+                        var panel=model instanceof EmbeddedPersistentGridSeriesDevice series?series.livePanel():model.apiPanel();
+                        out.append("PANEL ").append(panel==null?"unavailable":panel.toString()).append("\n");
+                        out.append("OBSERVATION ").append(observeDevice(d.id())).append("\n");
+                    }else out.append("LIVE MEASUREMENTS unavailable (suspended/faulted)\n");
+                    out.append("CHECKPOINT ").append(d.state()).append("\n");
+                }catch(RuntimeException e){out.append("DEVICE DIAGNOSTIC ERROR ").append(e).append("\n");}
+            }
+            for(var cable:island.cables.values()){
+                out.append("CABLE ").append(cable.id()).append(" ").append(cable.a()).append(" -> ").append(cable.b())
+                    .append(" R_ohm=").append(cable.resistance());
+                try{
+                    if(!faulted&&!suspended(cable.a().device())){
+                        var current=cableCurrent(cable.id());
+                        out.append(" instant_A=").append(current);
+                        if(current.isPresent())out.append(" drop_V=").append(current.getAsDouble()*cable.resistance());
+                    }
+                    cableThermal(cable.id()).ifPresent(h->out.append(" profile=").append(h.profile().id)
+                        .append(" length_m=").append(h.length()).append(" temperature_C=").append(h.temperature())
+                        .append(" insulationFailed=").append(h.insulationFailed()).append(" conductorFailed=").append(h.conductorFailed()));
+                }catch(RuntimeException e){out.append(" diagnostic_error=").append(e);}
+                out.append("\n");
+            }
+        }
+        out.append("\nLATEST CONTACTS ").append(effectFrame.contacts()).append("\nLATEST ARCS ").append(effectFrame.arcs())
+            .append("\nLATEST DEVICE EFFECTS ").append(deviceEffects).append("\n");
+        return out.toString();
+    }
+
     void viewPresent(UUID device,boolean present){
         check();if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
         if(present)resident.add(device);else resident.remove(device);
@@ -736,7 +789,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     var representative=i.specs.keySet().iterator().next();
                     double residual=numericalFailure==null?i.network.lastSolveResidual():Double.NaN;
                     var diagnostic=new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
-                        representative,numericalFailure==null?"invalid_residual":"arithmetic_exception",gameTick,steps,islandAttempts,
+                        representative,numericalFailure==null?"invalid_residual":"arithmetic_exception: "+numericalFailure.getMessage(),gameTick,steps,islandAttempts,
                         numericalFailure==null?i.network.lastSolveIterations():-1,
                         Double.isFinite(residual)?OptionalDouble.of(residual):OptionalDouble.empty(),
                         diagnosticEquipment(i),"rollback_then_explicit_resume");
