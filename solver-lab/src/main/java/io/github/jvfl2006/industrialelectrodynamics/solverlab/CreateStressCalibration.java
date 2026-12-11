@@ -18,7 +18,7 @@ public final class CreateStressCalibration {
         return NM_PER_IMPACT * RotationalDynamics.RAD_PER_RPM;
     }
     /** Adjustable SI convention; Create itself has no physical torque unit. */
-    public static final double DEFAULT_INDUSTRIAL_SCALE=100;
+    public static final double DEFAULT_INDUSTRIAL_SCALE=156;
     public static double impactForTorque(double torqueNm,double scale){return impactForTorque(torqueNm)/checkedScale(scale);}
     public static double torqueForImpact(double impact,double scale){return torqueForImpact(impact)*checkedScale(scale);}
     public static double availableTorque(double capacitySU,double demandSU,double ownImpact,double rpm,double scale){
