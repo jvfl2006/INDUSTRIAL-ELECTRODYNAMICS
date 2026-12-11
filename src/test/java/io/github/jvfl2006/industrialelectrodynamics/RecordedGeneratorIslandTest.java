@@ -44,8 +44,9 @@ class RecordedGeneratorIslandTest {
         assertEquals(182,devices.size());assertEquals(18,cables.size());assertEquals(96,windings.size());
         return new Fixture(devices,cables,windings);
     }
-    @org.junit.jupiter.api.Test
-    void historicalCollectorReconnectsWithRecordedCircuit() throws Exception {
+    @ParameterizedTest @ValueSource(booleans={false,true})
+    void historicalCollectorReconnectsWithRecordedCircuit(boolean metricInertia) throws Exception {
+        final double inertia=metricInertia?8*io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialRotorGeometry.inertiaKgM2(3)+.2:16.2;
         var f=fixture();var attached=f.cables().stream().filter(c->c.a().device().equals(GEN)||c.b().device().equals(GEN)).toList();
         assertEquals(2,attached.size());var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
         var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
@@ -59,15 +60,15 @@ class RecordedGeneratorIslandTest {
             for(int tick=0;tick<240;tick++){
                 if(tick==20){grid.editTopology(List.of(),List.of(),List.of(),attached);initialEnergy=grid.livePanel(GEN).getDouble("electricalJ");}
                 double field=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
-                grid.generatorDrive(GEN,rpm,16.2,field,8);grid.tick(tick,128);
+                grid.generatorDrive(GEN,rpm,inertia,field,8);grid.tick(tick,128);
                 assertFalse(grid.suspended(GEN),"historical collector "+tick+" "+grid.numericalDiagnostic(GEN));
                 double omega=rpm*Math.PI/30,reaction=grid.generatorReaction(GEN);
-                if(omega!=0&&omega*reaction<0)reaction=Math.copySign(Math.min(Math.abs(reaction),Math.abs(omega)*16.2/.05),reaction);
-                omega+=reaction*.05/16.2;omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.brakeTorque(omega,16.2,2,.05)*.05/16.2;
-                omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.driveTorque(-1680*Math.PI/30,omega,16.2,1671.33,.05)*.05/16.2;
+                if(omega!=0&&omega*reaction<0)reaction=Math.copySign(Math.min(Math.abs(reaction),Math.abs(omega)*inertia/.05),reaction);
+                omega+=reaction*.05/inertia;omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.brakeTorque(omega,inertia,2,.05)*.05/inertia;
+                omega+=io.github.jvfl2006.industrialelectrodynamics.solverlab.RotationalDynamics.driveTorque(-1680*Math.PI/30,omega,inertia,1671.33,.05)*.05/inertia;
                 rpm=omega*30/Math.PI;assertTrue(Double.isFinite(rpm));if(tick>=140){sum+=rpm;count++;min=Math.min(min,rpm);max=Math.max(max,rpm);}
             }
-            var panel=grid.livePanel(GEN);System.out.printf(Locale.ROOT,"RESTORED 161 REPLAY mean=%f range=%f..%f outputDelta=%f panel=%s%n",sum/count,min,max,panel.getDouble("electricalJ")-initialEnergy,panel);
+            var panel=grid.livePanel(GEN);System.out.printf(Locale.ROOT,"RESTORED 161 REPLAY inertia=%f mean=%f range=%f..%f outputDelta=%f panel=%s%n",inertia,sum/count,min,max,panel.getDouble("electricalJ")-initialEnergy,panel);
             assertEquals("",panel.getString("fault"));assertTrue(panel.getDouble("electricalJ")>initialEnergy,"collector must actually generate power");
             assertTrue(max<0,"no reversed tick-boundary rotation");assertTrue(sum/count< -1500,"historical collector loaded speed "+sum/count);
         }

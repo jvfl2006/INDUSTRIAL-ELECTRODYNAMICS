@@ -49,7 +49,7 @@ public class InductionRotorBlock extends AbstractRotorBlock implements IedEntity
 
     @Override
     public float getInertia() {
-        return 0.5f;
+        return io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialRotorGeometry.segmentInertia(false);
     }
 
     @Override

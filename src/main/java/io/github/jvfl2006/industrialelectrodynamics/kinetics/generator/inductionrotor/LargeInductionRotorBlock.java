@@ -18,7 +18,7 @@ package io.github.jvfl2006.industrialelectrodynamics.kinetics.generator.inductio
 import net.minecraft.world.level.block.entity.BlockEntityType;
 public class LargeInductionRotorBlock extends InductionRotorBlock {
     public LargeInductionRotorBlock(Properties properties, java.util.function.Supplier<BlockEntityType<? extends InductionRotorBlockEntity>> entityType) { super(properties,entityType); }
-    @Override public float getInertia() { return 2f; }
+    @Override public float getInertia() { return io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialRotorGeometry.segmentInertia(true); }
     @Override public double armatureResistance() { return 1; }
     @Override public boolean large() { return true; }
 }

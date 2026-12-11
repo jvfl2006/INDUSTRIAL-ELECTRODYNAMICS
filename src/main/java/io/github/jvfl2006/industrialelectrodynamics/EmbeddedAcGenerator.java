@@ -47,18 +47,21 @@ final class EmbeddedAcGenerator extends EmbeddedPersistentGridDevice.Built {
     String timelineSample(){var s=new StringBuilder("rpm=").append(rpm).append(" virtual_rpm=").append(virtualOmega*30/Math.PI).append(" field=").append(field).append(" angle_rad=").append(angle).append(" torque_Nm=").append(reaction).append(" enabled=").append(enabled).append(" active=").append(active).append(" temperature_C=").append(temperature).append(" shaft_J=").append(shaftJ).append(" output_J=").append(outputJ).append(" loss_J=").append(lossJ).append(" unresolved_J=").append(unresolvedJ);if(wires!=null)for(int j=0;j<phases;j++){var w=wires[j];double v=w.getNode1()==w.referencePositive?w.potentialDifference():-w.potentialDifference();s.append(" phase").append(j).append("_V=").append(v).append(" phase").append(j).append("_A=").append(w.orientedCurrent()).append(" phase").append(j).append("_emf_V=").append(w.target());}return s.toString();}
     @Override int requiredSubsteps(){return active?Math.min(512,(int)Math.ceil(AlternatorPhysics.hz(rpm,poles)*1.00001)):1;}
     @Override void configurePanel(CompoundTag n){
-        if(n.getBoolean("reset")){if(temperature>70||temperature>=temperatureLimit||Math.abs(rpm)>1)throw new IllegalArgumentException("Stop and cool armature before reset");fault="";tripSample=new CompoundTag();thermalTripSample=new CompoundTag();enabled=false;return;}
+        if(n.getBoolean("reset")){fault="";tripSample=new CompoundTag();thermalTripSample=new CompoundTag();enabled=false;return;}
         int next=n.getInt("poles");double v=number(n,"voltageLimit"),i=number(n,"currentLimit"),t=n.contains("temperatureLimit")?number(n,"temperatureLimit"):temperatureLimit;
         if(!AlternatorPhysics.validPoles(next)||!validLimit(v)||!validLimit(i)||!validTemperature(t))throw new IllegalArgumentException("Invalid output configuration");
-        if(next!=poles&&Math.abs(rpm)>1)throw new IllegalArgumentException("Stop shaft before changing pole count");
         poles=next;voltageLimit=v;currentLimit=i;temperatureLimit=t;
         boolean requestEnable=n.getBoolean("enabled");
         // Explicit Apply / enable acknowledges an overvoltage trip and retries with
         // the current limits, even if a previous Apply already saved them.
         // The solver checks terminal peaks again on every energized substep.
-        // No automatic restart, and no bypass of thermal or other latched faults.
-        if(temperature>=temperatureLimit)trip("OVERHEAT");
-        if(requestEnable&&"OVERVOLTAGE".equals(fault)){fault="";tripSample=new CompoundTag();}
+        // A deliberate live Apply may rearm electrical or thermal protection.
+        // It never alters shaft speed, temperature, phase angle or energy history.
+        // Numerical failures still require explicit Reset / grid recovery.
+        if(requestEnable&&("OVERVOLTAGE".equals(fault)||"OVERCURRENT".equals(fault)||"OVERHEAT".equals(fault))){
+            if(!"OVERHEAT".equals(fault)||temperature<temperatureLimit){fault="";tripSample=new CompoundTag();thermalTripSample=new CompoundTag();}
+        }
+        if(requestEnable&&temperature>=temperatureLimit)trip("OVERHEAT");
         enabled=requestEnable&&fault.isEmpty();
     }
     @Override void build(EmbeddedCircuitAccess b){
