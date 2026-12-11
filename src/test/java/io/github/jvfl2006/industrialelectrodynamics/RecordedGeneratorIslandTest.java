@@ -1,0 +1,76 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.TagParser;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.regex.Pattern;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Replay the full electrical island rather than a synthetic transformer cascade.
+ * Source: recorded timeline 426628, initial island 8 (125 devices, 18 cables).
+ * Original physical cable resistances and persisted device states; world-level
+ * shaft sampling is reproduced explicitly, not claimed as a graphical game test.
+ */
+class RecordedGeneratorIslandTest {
+    private static final UUID GEN=UUID.fromString("81aa5c4d-ed82-4e09-9926-479a09c2bb4f");
+    private static final Pattern DEVICE=Pattern.compile("DEVICE (\\S+) @ (-?\\d+), (-?\\d+), (-?\\d+) id=([0-9a-f-]+) resident=.*");
+    private static final Pattern CABLE=Pattern.compile("CABLE ([0-9a-f-]+) Terminal\\[device=([0-9a-f-]+), index=(\\d+)\\] -> Terminal\\[device=([0-9a-f-]+), index=(\\d+)\\] R_ohm=([^ ]+).*");
+    private record Fixture(List<EmbeddedPermanentGrid.Device> devices,List<EmbeddedPermanentGrid.Cable> cables,List<UUID> windings){}
+    private static Fixture fixture() throws Exception {
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var cables=new ArrayList<EmbeddedPermanentGrid.Cable>();var windings=new ArrayList<UUID>();
+        var resource=Objects.requireNonNull(RecordedGeneratorIslandTest.class.getResourceAsStream("/regression/recorded-grounded-generator-island.txt"));
+        try(var in=new BufferedReader(new InputStreamReader(resource,StandardCharsets.UTF_8))){
+            for(String line;(line=in.readLine())!=null;){
+                if(line.startsWith("DEVICE ")){
+                    var m=DEVICE.matcher(line);assertTrue(m.matches(),line);
+                    var type=m.group(1);var pos=new BlockPos(Integer.parseInt(m.group(2)),Integer.parseInt(m.group(3)),Integer.parseInt(m.group(4)));
+                    var id=UUID.fromString(m.group(5));String next=in.readLine();assertNotNull(next);assertTrue(next.startsWith("CHECKPOINT "));
+                    var state=TagParser.parseTag(next.substring("CHECKPOINT ".length()));
+                    devices.add(new EmbeddedPermanentGrid.Device(id,pos.asLong(),type,state));
+                    if(type.equals(EmbeddedGeneratorDevices.WINDING))windings.add(id);
+                }else if(line.startsWith("CABLE ")){
+                    var m=CABLE.matcher(line);assertTrue(m.matches(),line);
+                    cables.add(new EmbeddedPermanentGrid.Cable(UUID.fromString(m.group(1)),
+                        new EmbeddedPermanentGrid.Terminal(UUID.fromString(m.group(2)),Integer.parseInt(m.group(3))),
+                        new EmbeddedPermanentGrid.Terminal(UUID.fromString(m.group(4)),Integer.parseInt(m.group(5))),Double.parseDouble(m.group(6))));
+                }
+            }
+        }
+        assertEquals(125,devices.size());assertEquals(18,cables.size());assertEquals(96,windings.size());
+        return new Fixture(devices,cables,windings);
+    }
+    @ParameterizedTest @ValueSource(booleans={false,true})
+    void recordedGroundedCascadeReconnect(boolean dynamicExcitation) throws Exception {
+        var f=fixture();var attached=f.cables().stream().filter(c->c.a().device().equals(GEN)||c.b().device().equals(GEN)).toList();
+        assertEquals(2,attached.size());
+        var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
+        var drive=new AcShaftDrive.Input(-1680,-1680,1671.33);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(f.devices(),rest);double rpm=-1680;
+            double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0,minField=Double.POSITIVE_INFINITY,maxField=Double.NEGATIVE_INFINITY;
+            int count=0,reversed=0;double initialField=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
+            for(int tick=0;tick<240;tick++){
+                if(tick==20)grid.editTopology(List.of(),List.of(),List.of(),attached);
+                double field=dynamicExcitation?f.windings().stream().mapToDouble(grid::generatorField).sum()/3:-211.10090159194183;
+                minField=Math.min(minField,field);maxField=Math.max(maxField,field);
+                grid.generatorDrive(GEN,rpm,16.2,field,8,List.of(drive),2);
+                grid.tick(tick,128);
+                assertFalse(grid.suspended(GEN),"recorded island tick "+tick+" "+grid.numericalDiagnostic(GEN));
+                var result=grid.committedAcDrive(GEN);assertNotNull(result,"tick "+tick);
+                rpm=result.endRpm();
+                if(tick==20)assertEquals(1,grid.status().islands(),"the recorded grounded island must be restored with its actual alias links");
+                if(tick%20==0)System.out.printf(Locale.ROOT,"REPLAY dynamic=%s tick=%d rpm=%f field=%f torque=%f panel=%s%n",dynamicExcitation,tick,rpm,field,result.reactionTorque(),grid.livePanel(GEN));
+                if(tick>=140){min=Math.min(min,rpm);max=Math.max(max,rpm);sum+=rpm;count++;if(rpm>0)reversed++;}
+            }
+            System.out.printf(Locale.ROOT,"RECORDED REPLAY dynamic=%s initialField=%f fieldRange=%f..%f rpmRange=%f..%f mean=%f reversed=%d%n",dynamicExcitation,initialField,minField,maxField,min,max,sum/count,reversed);
+            assertEquals(0,reversed,"recorded cascade sustained reverse rotation");
+            assertTrue(sum/count< -1200,"recorded cascade speed collapse: mean "+sum/count+" min "+min+" max "+max);
+        }
+    }
+}
