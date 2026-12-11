@@ -241,6 +241,23 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    }else if(j!=reference)b.couple((double)c.turns()/ref.turns()*c.sign()*ref.sign(),.001,commonA[path],commonB[path],inner,z);
   }
  }
+
+ String timelineSample(){
+  var s=new StringBuilder("energy_J=").append(energy()).append(" copper_loss_J=").append(copperLossJ)
+    .append(" core_loss_J=").append(magnetizingLossJ).append(" temperature_C=").append(temperature())
+    .append(" insulation_tripped=").append(insulationTripped).append(" trip_pending=").append(insulationTripPending);
+  for(int j=0;j<ports.size();j++){
+   var w=ports.get(j);var c=coils.get(j);
+   s.append(" winding").append(j).append("_turns=").append(c.turns()).append(" winding").append(j).append("_secondary=").append(c.secondary())
+    .append(" winding").append(j).append("_V=").append(w.terminal.getVoltage()-w.returnTerminal.getVoltage())
+    .append(" winding").append(j).append("_A=").append(w.getNode1()==w.terminal?w.current():-w.current());
+  }
+  for(int j=0;j<magnetizing.size();j++){
+   double linkage=magnetizing.get(j).fluxLinkage();
+   s.append(" core").append(j).append("_flux_Wb=").append(linkage/coils.get(referenceByPath[j]).turns())
+    .append(" core").append(j).append("_saturated=").append(Math.abs(linkage)>=cores.get(j).knee());
+  }return s.toString();
+ }
  double energy(){
   if(core==null||insulationTripped)return 0;var history=settings.getCompound("history");double e=0;
   for(int j=0;j<cores.size();j++)e+=magnetizing.size()>j?magnetizing.get(j).energy():cores.get(j).energy(history.getDouble(historyKey("flux",j)));
