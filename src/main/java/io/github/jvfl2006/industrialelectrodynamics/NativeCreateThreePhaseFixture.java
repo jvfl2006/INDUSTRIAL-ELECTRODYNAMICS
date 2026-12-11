@@ -96,7 +96,7 @@ final class NativeCreateThreePhaseFixture {
         double shaft = generated.getDouble("mechanicalJ"), output = generated.getDouble("electricalJ");
         double loss = generated.getDouble("lossJ"), unresolved = generated.getDouble("unresolvedJ");
         require(shaft > 0 && output > 0 && loss > 0 && unresolved >= 0 && unresolved < .005 * shaft
-                && Math.abs(shaft - output - loss - unresolved) <= .005 * shaft && loadEnergy <= output * 1.005,
+                && Math.abs(shaft - output - loss - unresolved - generated.getDouble("armatureStoredJ") - generated.getDouble("armatureDampingJ") + generated.getDouble("armatureStructureJ")) <= .005 * shaft && loadEnergy <= output * 1.005,
                 topology + " energy ledger " + generated + ", load=" + loadEnergy);
         source.setEnabled(false);
         for (int i = devices.size() - 1; i >= 0; i--) require(level.removeBlock(devices.get(i), false), "cleanup " + devices.get(i));

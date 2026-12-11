@@ -166,7 +166,7 @@ final class NativeCreateAcChainFixture {
         double losses = generated.getDouble("lossJ");
         double tolerance = .005 * mechanical;
         require(mechanical > 0 && electrical > 0 && losses >= 0 && unresolved >= 0, "invalid generator work ledger: " + generated);
-        require(Math.abs(mechanical - electrical - losses - unresolved) <= tolerance, "generator energy residual: " + generated);
+        require(Math.abs(mechanical - electrical - losses - unresolved - generated.getDouble("armatureStoredJ") - generated.getDouble("armatureDampingJ") + generated.getDouble("armatureStructureJ")) <= tolerance, "generator energy residual: " + generated);
         require(delivered <= electrical + tolerance, "load energy exceeds generated electrical energy");
         double measuredFrequency = generated.getDouble("measuredHz0");
         require(measuredFrequency > 1 && Math.abs(measuredFrequency - generated.getDouble("hz")) <= generated.getDouble("hz") * .1, "AC frequency does not follow actual shaft speed");
