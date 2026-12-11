@@ -250,12 +250,18 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
    var w=ports.get(j);var c=coils.get(j);
    s.append(" winding").append(j).append("_turns=").append(c.turns()).append(" winding").append(j).append("_secondary=").append(c.secondary())
     .append(" winding").append(j).append("_V=").append(w.terminal.getVoltage()-w.returnTerminal.getVoltage())
-    .append(" winding").append(j).append("_A=").append(w.getNode1()==w.terminal?w.current():-w.current());
+    .append(" winding").append(j).append("_A=").append(w.getNode1()==w.terminal?w.current():-w.current())
+    .append(" winding").append(j).append("_integration_error_J=").append(w.stepEnergyResidual())
+    .append(" winding").append(j).append("_numerical_loss_J=").append(w.stepNumericalLoss())
+    .append(" winding").append(j).append("_backward_euler=").append(w.usesBackwardEuler());
   }
   for(int j=0;j<magnetizing.size();j++){
    double linkage=magnetizing.get(j).fluxLinkage();
    s.append(" core").append(j).append("_flux_Wb=").append(linkage/coils.get(referenceByPath[j]).turns())
-    .append(" core").append(j).append("_saturated=").append(Math.abs(linkage)>=cores.get(j).knee());
+    .append(" core").append(j).append("_saturated=").append(Math.abs(linkage)>=cores.get(j).knee())
+    .append(" core").append(j).append("_integration_error_J=").append(magnetizing.get(j).stepEnergyResidual())
+    .append(" core").append(j).append("_numerical_loss_J=").append(magnetizing.get(j).stepNumericalLoss())
+    .append(" core").append(j).append("_backward_euler=").append(magnetizing.get(j).usesBackwardEuler());
   }return s.toString();
  }
  double energy(){
