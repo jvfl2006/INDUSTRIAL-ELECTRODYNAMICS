@@ -8,6 +8,10 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
  private double flux,lastVoltage,stepFlux,stepVoltage,intercept,stepL;
  private final io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard guard=new io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard();
  private boolean backwardEuler;
+ private double stepEnergyResidual,stepNumericalLoss;
+ double stepEnergyResidual(){return stepEnergyResidual;}
+ double stepNumericalLoss(){return stepNumericalLoss;}
+ boolean usesBackwardEuler(){return backwardEuler;}
  private double theta(){return backwardEuler?1:.5;}
  private static final double R=.001;
  EmbeddedSaturableCoreWire(CoreMagnetics c,IElectricNode a,IElectricNode z){super(a,z);core=c;stepL=c.inductance();}
@@ -35,6 +39,14 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
   var p=candidate(potentialDifference());double i=p.current(),v=potentialDifference()-R*i,dt=getDeltaTime();
   double heat=i*(R*i*dt);
   if(!Double.isFinite(v)||!Double.isFinite(heat))throw new ArithmeticException("invalid virtual magnetic ledger");
+  double delta=core.energy(p.flux())-core.energy(stepFlux);
+  double deltaFlux=p.flux()-stepFlux;
+  double trapezoidalWork=.5*(core.current(stepFlux)+i)*deltaFlux;
+  // Across a saturation knee, the trapezoidal current quadrature is not
+  // exact; retain the signed defect for diagnosis instead of clipping it.
+  stepEnergyResidual=trapezoidalWork-delta;
+  stepNumericalLoss=backwardEuler?Math.max(0,i*deltaFlux-delta):0;
+  if(!Double.isFinite(stepEnergyResidual)||!Double.isFinite(stepNumericalLoss))throw new ArithmeticException("nonfinite magnetic integration audit");
   flux=p.flux();lastVoltage=v;guard.sample(v);onDissipated(heat);
  }
  protected void onDissipated(double joules){}
