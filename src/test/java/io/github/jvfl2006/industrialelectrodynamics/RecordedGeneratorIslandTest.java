@@ -12,12 +12,12 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Replay the full electrical island rather than a synthetic transformer cascade.
- * Source: recorded timeline 426628, initial island 8 (125 devices, 18 cables).
+ * Source: recorded timeline 433533, entire initial graph (182 devices, 18 cables).
  * Original physical cable resistances and persisted device states; world-level
  * shaft sampling is reproduced explicitly, not claimed as a graphical game test.
  */
 class RecordedGeneratorIslandTest {
-    private static final UUID GEN=UUID.fromString("81aa5c4d-ed82-4e09-9926-479a09c2bb4f");
+    private static final UUID GEN=UUID.fromString("d1437cf3-7502-481c-b356-48abcbf5db44");
     private static final Pattern DEVICE=Pattern.compile("DEVICE (\\S+) @ (-?\\d+), (-?\\d+), (-?\\d+) id=([0-9a-f-]+) resident=.*");
     private static final Pattern CABLE=Pattern.compile("CABLE ([0-9a-f-]+) Terminal\\[device=([0-9a-f-]+), index=(\\d+)\\] -> Terminal\\[device=([0-9a-f-]+), index=(\\d+)\\] R_ohm=([^ ]+).*");
     private record Fixture(List<EmbeddedPermanentGrid.Device> devices,List<EmbeddedPermanentGrid.Cable> cables,List<UUID> windings){}
@@ -42,33 +42,33 @@ class RecordedGeneratorIslandTest {
                 }
             }
         }
-        assertEquals(125,devices.size());assertEquals(18,cables.size());assertEquals(96,windings.size());
+        assertEquals(182,devices.size());assertEquals(18,cables.size());assertEquals(96,windings.size());
         return new Fixture(devices,cables,windings);
     }
     @ParameterizedTest @ValueSource(booleans={false,true})
-    void recordedGroundedCascadeReconnect(boolean dynamicExcitation) throws Exception {
+    void recordedGroundedCascadeReconnect(boolean stalledStart) throws Exception {
         var f=fixture();var attached=f.cables().stream().filter(c->c.a().device().equals(GEN)||c.b().device().equals(GEN)).toList();
         assertEquals(2,attached.size());
         var rest=f.cables().stream().filter(c->!attached.contains(c)).toList();
         var drive=new AcShaftDrive.Input(-1680,-1680,1671.33);
         try(var grid=new EmbeddedPermanentGrid()){
-            grid.importAll(f.devices(),rest);double rpm=-1680;
+            grid.importAll(f.devices(),stalledStart?f.cables():rest);double rpm=stalledStart?-5.2108564376831055:-1680;
             double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0,minField=Double.POSITIVE_INFINITY,maxField=Double.NEGATIVE_INFINITY;
             int count=0,reversed=0;double initialField=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
             for(int tick=0;tick<240;tick++){
-                if(tick==20)grid.editTopology(List.of(),List.of(),List.of(),attached);
-                double field=dynamicExcitation?f.windings().stream().mapToDouble(grid::generatorField).sum()/3:-211.10090159194183;
+                if(tick==20&&!stalledStart)grid.editTopology(List.of(),List.of(),List.of(),attached);
+                double field=f.windings().stream().mapToDouble(grid::generatorField).sum()/3;
                 minField=Math.min(minField,field);maxField=Math.max(maxField,field);
                 grid.generatorDrive(GEN,rpm,16.2,field,8,List.of(drive),2);
                 grid.tick(tick,128);
                 assertFalse(grid.suspended(GEN),"recorded island tick "+tick+" "+grid.numericalDiagnostic(GEN));
                 var result=grid.committedAcDrive(GEN);assertNotNull(result,"tick "+tick);
                 rpm=result.endRpm();
-                if(tick==20)assertEquals(1,grid.status().islands(),"the recorded grounded island must be restored with its actual alias links");
-                if(tick%20==0)System.out.printf(Locale.ROOT,"REPLAY dynamic=%s tick=%d rpm=%f field=%f torque=%f panel=%s%n",dynamicExcitation,tick,rpm,field,result.reactionTorque(),grid.livePanel(GEN));
+                if(tick==20)assertEquals(54,grid.status().islands(),"the complete recorded graph must be restored");
+                if(tick%20==0)System.out.printf(Locale.ROOT,"REPLAY dynamic=%s tick=%d rpm=%f field=%f torque=%f panel=%s%n",stalledStart,tick,rpm,field,result.reactionTorque(),grid.livePanel(GEN));
                 if(tick>=140){min=Math.min(min,rpm);max=Math.max(max,rpm);sum+=rpm;count++;if(rpm>0)reversed++;}
             }
-            System.out.printf(Locale.ROOT,"RECORDED REPLAY dynamic=%s initialField=%f fieldRange=%f..%f rpmRange=%f..%f mean=%f reversed=%d%n",dynamicExcitation,initialField,minField,maxField,min,max,sum/count,reversed);
+            System.out.printf(Locale.ROOT,"RECORDED REPLAY dynamic=%s initialField=%f fieldRange=%f..%f rpmRange=%f..%f mean=%f reversed=%d%n",stalledStart,initialField,minField,maxField,min,max,sum/count,reversed);
             assertEquals(0,reversed,"recorded cascade sustained reverse rotation");
             assertTrue(sum/count< -1200,"recorded cascade speed collapse: mean "+sum/count+" min "+min+" max "+max);
         }
