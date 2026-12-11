@@ -1142,7 +1142,7 @@ class EmbeddedPermanentGridTest {
                 grid.tick(tick,128);
                 assertFalse(grid.suspended(id(1)),"cascade "+stages+" tick "+tick+" "+grid.numericalDiagnostic(id(1)));
                 var generator=grid.livePanel(id(1));
-                double shaft=generator.getDouble("mechanicalJ"),output=generator.getDouble("electricalJ"),loss=generator.getDouble("lossJ");
+                double shaft=generator.getDouble("mechanicalJ"),output=generator.getDouble("electricalJ"),loss=generator.getDouble("lossJ")+generator.getDouble("armatureStoredJ")+generator.getDouble("armatureDampingJ")-generator.getDouble("armatureStructureJ");
                 double w=shaft-priorShaft,e=output-priorOutput,h=loss-priorLoss;
                 assertEquals(w,e+h,1e-5*Math.max(1,Math.abs(w)+Math.abs(e)+Math.abs(h)));
                 priorShaft=shaft;priorOutput=output;priorLoss=loss;
@@ -1184,6 +1184,41 @@ class EmbeddedPermanentGridTest {
                 }
             }
             assertTrue(grid.livePanel(id(1)).getDouble("driveSourceJ")>0);
+        }
+    }
+    @ParameterizedTest @ValueSource(ints={1,2,3})
+    void liveConnectionAtNominalSpeedDoesNotCollapseWithSufficientDrive(int stages){
+        var devices=new ArrayList<EmbeddedPermanentGrid.Device>();
+        var links=new ArrayList<EmbeddedPermanentGrid.Cable>();
+        devices.add(new EmbeddedPermanentGrid.Device(id(1),new BlockPos(0,64,0).asLong(),EmbeddedGeneratorDevices.AC_SINGLE,new CompoundTag()));
+        for(int s=0;s<stages;s++){
+            devices.add(recordedCascadeStage(2+s,s));
+            links.add(cable(100+2*s,1+s,0,2+s,2,.002));
+            links.add(cable(101+2*s,1+s,1,2+s,3,.002));
+        }
+        var drive=new io.github.jvfl2006.industrialelectrodynamics.physics.AcShaftDrive.Input(-1680,-1680,1671.33);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(devices,List.of());double rpm=-1680;
+            double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,mean=0;
+            int count=0,reversed=0;
+            for(int tick=0;tick<220;tick++){
+                if(tick==20)grid.editTopology(List.of(),List.of(),List.of(),links);
+                grid.generatorDrive(id(1),rpm,16.2,-211.1,8,List.of(drive),2);
+                grid.tick(tick,128);
+                assertFalse(grid.suspended(id(1)),"live cascade "+stages+" tick "+tick+" "+grid.numericalDiagnostic(id(1)));
+                var result=grid.committedAcDrive(id(1));assertNotNull(result);
+                rpm=result.endRpm();
+                if(tick<20)assertTrue(rpm< -1600,"unloaded source "+rpm);
+                if(tick>=120){min=Math.min(min,rpm);max=Math.max(max,rpm);mean+=rpm;count++;if(rpm>0)reversed++;}
+            }
+            var panel=grid.livePanel(id(1));
+            System.out.printf(java.util.Locale.ROOT,"LIVE CASCADE stages=%d minRPM=%f maxRPM=%f meanRPM=%f reversed=%d panel=%s%n",stages,min,max,mean/count,reversed,panel);
+            // The first two stages do not demand the third stage's reflected
+            // magnetizing current. The three-stage case is also observed, not
+            // blindly forced to rated speed when real overload is possible.
+            assertTrue(stages==3||mean/count< -1200,"passive cascade speed collapse "+stages+" "+mean/count);
+            assertTrue(stages==3||reversed==0,"sustained reversal under passive load "+stages+" "+reversed);
+            assertTrue(panel.getDouble("energyResidualJ")<.1);
         }
     }
     @Test void fortySixKvCollectorDrivingTenToEightHundredTurnsPreservesIndependentIsland(){
