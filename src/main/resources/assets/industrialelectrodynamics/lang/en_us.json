@@ -700,7 +700,7 @@
   "item.industrialelectrodynamics.mechanical_governor": "Mechanical Speed Governor",
   "ied.catalog.mechanical_governor.description": "Regulates clutch torque to hold target RPM or Hz; cannot boost prime mover speed.",
   "item.industrialelectrodynamics.generator_clutch": "Generator Shaft Clutch",
-  "ied.catalog.generator_clutch.description": "Transfers available drive torque to the assembled rotor and returns mechanical load.",
+  "ied.catalog.generator_clutch.description": "5,000 N m clutch; transmits available torque and heats during slip.",
   "item.industrialelectrodynamics.mechanical_dynamometer": "Mechanical Load Dynamometer",
   "ied.catalog.mechanical_dynamometer.description": "Applies adjustable resisting torque and reports shaft power and work.",
   "item.industrialelectrodynamics.generator_induction_rotor": "Modular Generator Rotor",
@@ -3001,5 +3001,8 @@
   "ied.generator.ui.diag_emf": "EMF / A limit: ",
   "ied.generator.ui.diag_kinetic": "Kinetic energy: ",
   "ied.generator.ui.diag_step": "Substep: ",
-  "ied.generator.ui.diag_trip": "Last trip: "
+  "ied.generator.ui.diag_trip": "Last trip: ",
+  "block.industrialelectrodynamics.generator_heavy_clutch": "Heavy Industrial Shaft Clutch",
+  "item.industrialelectrodynamics.generator_heavy_clutch": "Heavy Industrial Shaft Clutch",
+  "ied.catalog.generator_heavy_clutch.description": "500,000 N m clutch for industrial rotors; transmits only available torque and heats during slip."
 }

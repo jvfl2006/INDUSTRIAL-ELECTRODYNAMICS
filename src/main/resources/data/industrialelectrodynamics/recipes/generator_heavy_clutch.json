@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "SCS",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "industrialelectrodynamics:generator_clutch"
+    },
+    "S": {
+      "item": "industrialelectrodynamics:mechanical_shaft"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:generator_heavy_clutch",
+    "count": 1
+  }
+}

@@ -608,7 +608,7 @@
   "item.industrialelectrodynamics.mechanical_governor": "Governador mecânico de rotação",
   "ied.catalog.mechanical_governor.description": "Regula o torque da embreagem para manter RPM ou Hz; não aumenta a rotação da fonte.",
   "item.industrialelectrodynamics.generator_clutch": "Embreagem do eixo do gerador",
-  "ied.catalog.generator_clutch.description": "Transmite torque disponível ao rotor montado e devolve a carga mecânica.",
+  "ied.catalog.generator_clutch.description": "Embreagem de 5.000 N·m; transmite torque disponível e aquece por escorregamento.",
   "item.industrialelectrodynamics.mechanical_dynamometer": "Dinamômetro de carga mecânica",
   "ied.catalog.mechanical_dynamometer.description": "Aplica torque resistente ajustável e informa potência e trabalho no eixo.",
   "item.industrialelectrodynamics.generator_induction_rotor": "Rotor modular do gerador",
@@ -3001,5 +3001,8 @@
   "ied.generator.ui.diag_emf": "FEM / limite A: ",
   "ied.generator.ui.diag_kinetic": "Energia cinética: ",
   "ied.generator.ui.diag_step": "Subpasso: ",
-  "ied.generator.ui.diag_trip": "Último disparo: "
+  "ied.generator.ui.diag_trip": "Último disparo: ",
+  "block.industrialelectrodynamics.generator_heavy_clutch": "Embreagem industrial pesada",
+  "item.industrialelectrodynamics.generator_heavy_clutch": "Embreagem industrial pesada",
+  "ied.catalog.generator_heavy_clutch.description": "Embreagem de 500.000 N·m para rotores industriais; transmite apenas o torque disponível e aquece por escorregamento."
 }

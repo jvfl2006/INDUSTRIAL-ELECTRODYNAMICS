@@ -32,7 +32,7 @@ with zipfile.ZipFile(Path(sys.argv[1])) as z:
         matching=[r for r in mp if all(s.get(k)==v for k,v in r.get('when',{}).items())]
         assert len(matching)==(1+(left=='true')+(right=='true') if series=='true' and axis!=series_axis else 1),(s,matching)
         for r in matching:apply(r['apply'])
-    for name,count in [('generator_housing',8),('vertical_generator_housing',4),('generator_device_connector',72),('generator_carbon_pile',2),('generator_clutch',12),('mechanical_shaft',6),('mechanical_test_drive',6),('mechanical_dynamometer',6),('mechanical_gearbox',6),('create_kinetic_adapter',6)]:
+    for name,count in [('generator_housing',8),('vertical_generator_housing',4),('generator_device_connector',72),('generator_carbon_pile',2),('generator_clutch',12),('generator_heavy_clutch',12),('mechanical_shaft',6),('mechanical_test_drive',6),('mechanical_dynamometer',6),('mechanical_gearbox',6),('create_kinetic_adapter',6)]:
         vs=load('blockstates/'+name+'.json')['variants'];assert len(vs)==count,(name,len(vs))
         for a in vs.values():apply(a)
     for k,v in load('sounds.json').items():

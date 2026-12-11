@@ -351,5 +351,6 @@
   "ehv_junction": "ied.education.grid.ied_junction.",
   "uhv_junction": "ied.education.grid.ied_junction.",
   "uhvplus_junction": "ied.education.grid.ied_junction.",
-  "experimental_junction": "ied.education.grid.ied_junction."
+  "experimental_junction": "ied.education.grid.ied_junction.",
+  "generator_heavy_clutch": "ied.education.guide.clutch."
 }

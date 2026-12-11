@@ -33,6 +33,9 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private float load,appliedTorque;
     private double sourceRpm,governedTorque,governedTarget,lastVisualRpm=Double.NaN;
     private float sourceAngle;
+    private double temperature=25,slipJ,slipW,sourceW,rotorW;
+    private boolean thermalTrip;
+    private io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch rating(){return ((GeneratorClutchBlock)getBlockState().getBlock()).rating();}
     public float sourceVisualAngle(float partial){
         if(motor)return rotorBehaviour.getAngle()+rotorBehaviour.getAngularVelocity()*.3f*partial;
         return (float)((sourceAngle+sourceRpm*.3*Math.max(0,Math.min(1,partial)))%360);
@@ -40,14 +43,13 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     private NativeMechanicalTransmission.Link link;
     public GeneratorClutchBlockEntity(BlockEntityType<?> t,BlockPos p,BlockState s){super(t,p,s);}
     @Override public void addBehaviours(List<IedEntityBehaviour> b){
-        rotorBehaviour=new RotorBehaviour(this,.1f,0);rotorBehaviour.forceSource(this);b.add(rotorBehaviour);
+        rotorBehaviour=new RotorBehaviour(this,(float)rating().inertia,0);rotorBehaviour.forceSource(this);b.add(rotorBehaviour);
     }
     public void rebuildRotor(){if(level!=null&&!level.isClientSide&&rotorBehaviour!=null)rotorBehaviour.checkConnectivity(null);}
     public void updateStrength(int p){currentRedstonePower=Math.max(0,Math.min(15,p));setChanged();}
     public void toggleMode(){motor=!motor;load=0;appliedTorque=0;notifyUpdate();}
     private double nominalTorque(){
-        final double[] sum={0};rotorBehaviour.forEachSegment(s->sum[0]+=s.nominalStressImpact());
-        return sum[0]*(Math.PI/2)*(15-currentRedstonePower)/15;
+        return rating().capacity(currentRedstonePower,thermalTrip);
     }
     private NativeMechanicalTransmission.Link resolve(){
         return NativeMechanicalTransmission.resolve(level,worldPosition,getBlockState().getValue(GeneratorClutchBlock.FACING));
@@ -65,14 +67,24 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     @Override public float sourceForce(float velocity){
         if(motor||link==null)return 0;
         if(link.governor()!=null)return (float)governedTorque;
-        return (float)Math.min(nominalTorque(),Math.max(0,link.drive().torqueLimitNm()));
+        return (float)rating().transmittedLimit(currentRedstonePower,thermalTrip,Math.max(0,link.drive().torqueLimitNm()));
     }
     @Override public void receiveAppliedTorque(float torque,float limit){
         if(motor)return;
         appliedTorque=Math.abs(torque);double nominal=nominalTorque();load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
+        double dt=.05,end=RotationalDynamics.radiansPerSecond(rotorBehaviour.getAngularVelocity());
+        double start=end-torque*dt/rotorBehaviour.getInertia();
+        double input=RotationalDynamics.radiansPerSecond(sourceRpm);
+        double clutchInput=link!=null&&link.governor()!=null?RotationalDynamics.radiansPerSecond(governedTarget):input;
+        double heat=io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.slipWork(torque,clutchInput,start,end,dt);
+        double governorHeat=io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.slipWork(torque,input,start,end,dt)-heat;
+        slipJ+=heat;slipW=heat/dt;sourceW=torque*input;rotorW=torque*(start+end)*.5;
+        temperature=rating().heat(temperature,heat);
+        if(temperature>=rating().tripC)thermalTrip=true;
         if(link!=null){link.draw(appliedTorque,sourceRpm);
-            if(link.governor()!=null)link.governor().governorSlip(Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rotorBehaviour.getAngularVelocity()))*Math.PI/30*.05));
+            if(link.governor()!=null)link.governor().governorSlip(Math.max(0,governorHeat));
         }
+        setChanged();
     }
     public int getRedstoneOutput(){return Math.min(15,(int)Math.ceil(load*15));}
     @Override public void tick(){
@@ -82,6 +94,11 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             sourceAngle=(float)((sourceAngle+sourceRpm*.3)%360);return;
         }
         currentRedstonePower=level.getBestNeighborSignal(worldPosition);
+        temperature=rating().cool(temperature,.05);
+        // Rearm only after cooling and explicit full disengagement.
+        if(thermalTrip&&temperature<rating().tripC-30&&currentRedstonePower==15)thermalTrip=false;
+        if(motor||!rotorBehaviour.assemblyReady()||thermalTrip){slipW=0;sourceW=0;rotorW=0;if(thermalTrip){appliedTorque=0;load=0;}}
+        setChanged();
         if(motor&&rotorBehaviour.assemblyReady()){
             var path=resolve();double rpm=rotorBehaviour.getAngularVelocity(),limit=nominalTorque();
             double demand=path==null?0:path.load(rpm,limit);
@@ -99,11 +116,11 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
     }
     public String report(){
         double rpm=rotorBehaviour.getAngularVelocity();
-        return String.format(Locale.ROOT,"%s | shaft %.1f RPM | rotor %.1f RPM | %.2f N m | %.1f W | slip %.1f W",
-            motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,Math.abs(appliedTorque*rpm*Math.PI/30),
-            motor?0:Math.max(0,appliedTorque*(Math.abs(sourceRpm)-Math.abs(rpm))*Math.PI/30));
+        return String.format(Locale.ROOT,"%s %s | shaft %.1f RPM | rotor %.1f RPM | %.2f / %.0f N m | %.1f W | slip %.1f W | %.1f C | %.1f J%s",
+            rating().name(),motor?"Motor":"Generator",sourceRpm,rpm,appliedTorque,rating().torqueNm,
+            motor?Math.abs(appliedTorque*rpm*Math.PI/30):rotorW,motor?0:slipW,temperature,slipJ,thermalTrip?" | THERMAL TRIP":"");
     }
     @Override public void remove(){rotorBehaviour.remove();super.remove();}
-    @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");if(client){double rpm=t.getDouble("IEDSourceVisualRPM");sourceRpm=Double.isFinite(rpm)&&Math.abs(rpm)<=30000?rpm:0;}}
-    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putBoolean("IEDMotorMode",motor);t.putByte("Power",(byte)currentRedstonePower);if(client)t.putDouble("IEDSourceVisualRPM",sourceRpm);}
+    @Override protected void read(CompoundTag t,boolean client){super.read(t,client);motor=t.getBoolean("IEDMotorMode")||!t.contains("IEDMotorMode")&&t.getInt("ScrollValue")==1;currentRedstonePower=t.getByte("Power");temperature=t.contains("IEDClutchTemperature")?t.getDouble("IEDClutchTemperature"):25;if(!Double.isFinite(temperature)||temperature<25)temperature=25;slipJ=t.getDouble("IEDClutchSlipJ");if(!Double.isFinite(slipJ)||slipJ<0)slipJ=0;thermalTrip=t.getBoolean("IEDClutchThermalTrip")||temperature>=rating().tripC;if(client){double rpm=t.getDouble("IEDSourceVisualRPM");sourceRpm=Double.isFinite(rpm)&&Math.abs(rpm)<=30000?rpm:0;}}
+    @Override protected void write(CompoundTag t,boolean client){super.write(t,client);t.putBoolean("IEDMotorMode",motor);t.putByte("Power",(byte)currentRedstonePower);t.putDouble("IEDClutchTemperature",temperature);t.putDouble("IEDClutchSlipJ",slipJ);t.putBoolean("IEDClutchThermalTrip",thermalTrip);if(client)t.putDouble("IEDSourceVisualRPM",sourceRpm);}
 }

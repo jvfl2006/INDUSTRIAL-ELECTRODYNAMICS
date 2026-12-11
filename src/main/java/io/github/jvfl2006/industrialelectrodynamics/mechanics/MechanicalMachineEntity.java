@@ -12,7 +12,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.GovernorControl;
 public final class MechanicalMachineEntity extends IedBaseBlockEntity implements MechanicalEndpoint {
     private static final double[] RATIOS={1,2,4,8,16,32,.5,.25,.125,.0625};
     private static final double[] SPEEDS={0,64,128,256,512,1200,1800,3600,7200};
-    private static final double[] TORQUES={100,250,500,1000,2500,5000};
+    private static final double[] TORQUES={100,250,500,1000,2500,5000,10000,30000,100000,250000,500000};
     private int ratioIndex, speedIndex=3, torqueIndex=2;
     private boolean reverse;
     private UUID governorToken=UUID.randomUUID();

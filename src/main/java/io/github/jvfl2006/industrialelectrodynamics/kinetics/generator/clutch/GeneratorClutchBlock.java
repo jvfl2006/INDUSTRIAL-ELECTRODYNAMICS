@@ -39,8 +39,10 @@ public class GeneratorClutchBlock extends Block implements IedEntityBlock<Genera
         .withVerticalShapes(Shapes.or(box(0,6,0,16,16,16),box(4,0,4,12,6,12)),
                             Shapes.or(box(0,0,0,16,10,16),box(4,10,4,12,16,12)));
     private final java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type;
-    public GeneratorClutchBlock(Properties p,java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type){
-        super(p);this.type=type;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(POWERED,false));
+    private final boolean heavy;
+    public GeneratorClutchBlock(Properties p,java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type){this(p,type,false);}
+    public GeneratorClutchBlock(Properties p,java.util.function.Supplier<BlockEntityType<? extends GeneratorClutchBlockEntity>> type,boolean heavy){
+        super(p);this.type=type;this.heavy=heavy;registerDefaultState(defaultBlockState().setValue(FACING,Direction.NORTH).setValue(POWERED,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,POWERED);}
     @Override public BlockState getStateForPlacement(BlockPlaceContext c){
@@ -49,11 +51,21 @@ public class GeneratorClutchBlock extends Block implements IedEntityBlock<Genera
             var n=c.getLevel().getBlockState(c.getClickedPos().relative(d));
             if(n.getBlock() instanceof IRotorAssemblyPart a&&a.canConnect(n,d.getOpposite())){facing=d.getOpposite();break;}
         }
+        if(heavy)for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+            if(i==0&&j==0)continue;
+            BlockPos offset=switch(facing.getAxis()){case X->new BlockPos(0,i,j);case Y->new BlockPos(i,0,j);case Z->new BlockPos(i,j,0);};
+            if(!c.getLevel().getBlockState(c.getClickedPos().offset(offset)).canBeReplaced())return null;
+        }
         return defaultBlockState().setValue(FACING,facing).setValue(POWERED,c.getLevel().hasNeighborSignal(c.getClickedPos()));
     }
-    @Override public VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return SHAPER.get(s.getValue(FACING));}
+    public io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch rating(){return heavy?io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.HEAVY:io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.STANDARD;}
+    private static final IedVoxelShaper HEAVY_SHAPER=IedVoxelShaper.forHorizontal(Shapes.or(
+        box(-16,-16,0,32,32,10),box(2,2,10,14,14,16)),Direction.NORTH)
+        .withVerticalShapes(Shapes.or(box(-16,6,-16,32,16,32),box(2,0,2,14,6,14)),
+                            Shapes.or(box(-16,0,-16,32,10,32),box(2,10,2,14,16,14)));
+    @Override public VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return (heavy?HEAVY_SHAPER:SHAPER).get(s.getValue(FACING));}
     @Override public boolean canConnect(BlockState s,Direction d){return s.getValue(FACING)==d.getOpposite();}
-    @Override public float getInertia(){return .1f;}
+    @Override public float getInertia(){return (float)rating().inertia;}
     @Override public Class<GeneratorClutchBlockEntity> getBlockEntityClass(){return GeneratorClutchBlockEntity.class;}
     @Override public BlockEntityType<? extends GeneratorClutchBlockEntity> getBlockEntityType(){return type.get();}
     @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
