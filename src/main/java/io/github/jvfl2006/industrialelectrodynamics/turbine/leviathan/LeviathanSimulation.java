@@ -17,6 +17,28 @@ public final class LeviathanSimulation {
  private LeviathanRotorDynamics.State rotor=new LeviathanRotorDynamics.State(0);
  private LeviathanGovernor.State control=new LeviathanGovernor.State(0,0);
  private double rpm;private boolean tripped;
+ public record Persistent(LeviathanSteamCircuit.Snapshot fluids,LeviathanWorkLedger.Persistent energy,LeviathanGovernor.State control,boolean tripped){}
+ public Persistent persist(){return new Persistent(circuit.snapshot(),ledger.persist(),control,tripped);}
+ public void restore(Persistent saved){
+  Objects.requireNonNull(saved);Objects.requireNonNull(saved.energy());Objects.requireNonNull(saved.control());
+  double nextRpm=Math.sqrt(saved.energy().kineticJ()/limits.inertia()*2)*30/Math.PI;
+  if(!Double.isFinite(nextRpm)||nextRpm>limits.maxRpm()+1e-6)throw new IllegalArgumentException("saved rotor beyond game limit");
+  if(saved.tripped()&&saved.control().opening()!=0)throw new IllegalArgumentException("tripped with open admission");
+  circuit.restore(saved.fluids());ledger.restore(saved.energy());rotor=new LeviathanRotorDynamics.State(saved.energy().kineticJ());
+  rpm=nextRpm;control=saved.control();tripped=saved.tripped();admission.reset();
+ }
+ public double rpm(){return rpm;}
+ public double kineticJ(){return rotor.kineticJ();}
+ public double availableTorque(double maximumNm,double dt){
+  if(!Double.isFinite(maximumNm)||maximumNm<0||!Double.isFinite(dt)||dt<=0)throw new IllegalArgumentException("shaft limits");
+  double omega=rpm*Math.PI/30;
+  return omega>1e-9?Math.min(maximumNm,rotor.kineticJ()/(omega*dt)):0;
+ }
+ /** Immediate actual work withdrawal, without spending another batch of steam. */
+ public double drawWork(double demandJ){
+  var step=LeviathanRotorDynamics.step(rotor,limits.inertia(),0,demandJ,0,limits.maxRpm());
+  ledger.record(null,step);rotor=step.next();rpm=step.rpm();return step.deliveredWorkJ();
+ }
  public LeviathanSimulation(LeviathanSteamCircuit circuit,SteamProfile profile,Limits limits){
   this.circuit=Objects.requireNonNull(circuit);this.profile=profile;this.limits=Objects.requireNonNull(limits);
  }

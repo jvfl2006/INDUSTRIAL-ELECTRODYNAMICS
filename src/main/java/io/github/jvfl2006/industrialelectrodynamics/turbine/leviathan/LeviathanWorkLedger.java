@@ -14,6 +14,19 @@ public final class LeviathanWorkLedger {
  public record Snapshot(double deliveredJ,double rejectedJ,double exhaustJ,double kineticJ){
   public double accountedJ(){return deliveredJ+rejectedJ+exhaustJ+kineticJ;}
  }
+ public record Persistent(double deliveredJ,double deliveredCorrection,double rejectedJ,double rejectedCorrection,double exhaustJ,double exhaustCorrection,double kineticJ){
+  public Persistent{
+   valid(deliveredJ,deliveredCorrection);valid(rejectedJ,rejectedCorrection);valid(exhaustJ,exhaustCorrection);
+   if(!Double.isFinite(kineticJ)||kineticJ<0||!Double.isFinite(deliveredJ+rejectedJ+exhaustJ+kineticJ))throw new IllegalArgumentException("invalid ledger total");
+  }
+  private static void valid(double total,double correction){
+   if(!Double.isFinite(total)||total<0||!Double.isFinite(correction)||Math.abs(correction)>Math.max(Math.ulp(total)*2,Double.MIN_VALUE))throw new IllegalArgumentException("invalid compensated reservoir");
+  }
+ }
+ public Persistent persist(){return new Persistent(delivered.value(),delivered.correction(),rejected.value(),rejected.correction(),exhaust.value(),exhaust.correction(),kinetic);}
+ public void restore(Persistent s){
+  java.util.Objects.requireNonNull(s);delivered=new Sum(s.deliveredJ(),s.deliveredCorrection());rejected=new Sum(s.rejectedJ(),s.rejectedCorrection());exhaust=new Sum(s.exhaustJ(),s.exhaustCorrection());kinetic=s.kineticJ();
+ }
  public Snapshot snapshot(){return new Snapshot(delivered.value(),rejected.value(),exhaust.value(),kinetic);}
  public void record(SteamExpansion.Budget steam,LeviathanRotorDynamics.Step step){
   double input=steam==null?0:steam.inputJ(),out=steam==null?0:steam.exhaustJ();
