@@ -21,6 +21,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private LeviathanWorldOperation operation;
  private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad;
  private boolean visualMaintenance,visualTripped;
+ private long lastVisualSync=Long.MIN_VALUE;
  private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
@@ -294,7 +295,13 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    }else{var link=outputLink();if(link!=null)link.load(0,0);}
   }catch(RuntimeException ex){op.fail(ex);var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
   setChanged();
-  if(level.getGameTime()%5==0){
+  long now=level.getGameTime();
+  if(now%5==0&&(lastVisualSync==Long.MIN_VALUE||now-lastVisualSync>=40||now<lastVisualSync||
+   visualTripped!=op.tripped()||visualMaintenance!=op.maintenance()||
+   (visualRpm==0)!=(op.rpm()==0)||Math.abs(visualRpm-op.rpm())>.25||
+   Math.abs(visualOpening-op.opening())>.002||Math.abs(visualFlow-op.visualFlow())>.005||
+   Math.abs(visualLoad-op.visualLoad())>.005)){
+   lastVisualSync=now;
    visualTripped=op.tripped();visualMaintenance=op.maintenance();visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();visualFlow=op.visualFlow();visualLoad=op.visualLoad();sendData();
    for(var r:LeviathanBlueprint.required(turns(),groundLayout)){
     if(r.part()!=LeviathanBlueprint.Part.HP_ROTOR&&r.part()!=LeviathanBlueprint.Part.LP_ROTOR&&r.part()!=LeviathanBlueprint.Part.COUPLING&&r.part()!=LeviathanBlueprint.Part.INLET&&r.part()!=LeviathanBlueprint.Part.BEARING)continue;
@@ -311,7 +318,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  @Override protected void read(CompoundTag tag,boolean client){
   super.read(tag,client);
   if(tag.hasUUID("Identity"))identity=tag.getUUID("Identity");
-  formed=isSupervisor()&&tag.getBoolean("Formed");groundLayout=isSupervisor()&&tag.getBoolean("GroundLayout");chunkSamples=null;ready=false;
+  formed=isSupervisor()&&tag.getBoolean("Formed");groundLayout=isSupervisor()&&tag.getBoolean("GroundLayout");chunkSamples=null;ready=false;lastVisualSync=Long.MIN_VALUE;
   owner=tag.contains("Owner",4)&&tag.hasUUID("OwnerIdentity")?BlockPos.of(tag.getLong("Owner")):null;
   ownerIdentity=owner==null?null:tag.getUUID("OwnerIdentity");
   if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");visualFlow=Math.max(0,Math.min(1,tag.getDouble("VisualFlow")));visualLoad=Math.max(0,Math.min(1,tag.getDouble("VisualLoad")));}
