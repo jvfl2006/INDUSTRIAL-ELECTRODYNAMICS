@@ -32,3 +32,14 @@ jobs:
           name: leviathan-mesh-study-not-game-ready
           path: build/leviathan-study/
           if-no-files-found: error
+      - name: Install pinned IF97 table generation dependency
+        run: |
+          python3 -m venv /tmp/leviathan-if97
+          /tmp/leviathan-if97/bin/pip install iapws==1.5.5
+      - name: Generate and verify nominal IF97 game profile
+        run: /tmp/leviathan-if97/bin/python tools/generate_leviathan_steam_profile.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leviathan-if97-profile-study
+          path: build/leviathan-profile/
+          if-no-files-found: error
