@@ -98,7 +98,15 @@ public final class LeviathanServerFixture{
     check(level.getBlockEntity(commandBase) instanceof LeviathanPartEntity commandEntity&&commandEntity.visualFormed(),"administrative command formation failed");
     LOG.info("IED_LEVIATHAN_COMMAND_PASS: explicit orientation and rejected deployment rollback");
    }
-   if(mode.equals("3")){LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;}
+   if(mode.equals("3")){
+    int index=0;for(var role:LeviathanBlueprint.Part.values()){
+     var p=new BlockPos(128+4*index++,100,151);level.getChunk(p);level.getChunk(p.below());
+     check(level.isEmptyBlock(p)&&level.isEmptyBlock(p.below()),"component gallery occupied");
+     check(level.setBlock(p.below(),Blocks.SMOOTH_STONE.defaultBlockState(),3),"gallery floor");
+     check(level.setBlock(p,LeviathanRegistry.part(role).defaultBlockState().setValue(LeviathanPartBlock.FACING,Direction.EAST),3),"gallery component "+role);
+    }
+    LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;
+   }
    LOG.info("IED_LEVIATHAN_WORLD_PASS: mode={} orientations=4",mode);
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_WORLD_FAIL",e);}
   finally{if(!mode.equals("3"))server.halt(false);}
