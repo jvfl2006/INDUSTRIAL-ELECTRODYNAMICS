@@ -3,6 +3,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraftforge.fml.ModList;
 import java.util.*;
 import java.util.function.Consumer;
@@ -20,6 +21,8 @@ final class LeviathanGpuCache {
  private static long bytes,uploads,draws;
  private static BufferBuilder scratch;
  private static boolean failed;
+ private static ShaderInstance shader;
+ static void installShader(ShaderInstance next){shader=next;failed=false;}
  private static final boolean LEGACY=Boolean.getBoolean("ied.leviathan.legacyRenderer");
  private static java.lang.reflect.Method shaderActive;
  private static Object shaderApi;
@@ -39,10 +42,11 @@ final class LeviathanGpuCache {
   try{return Boolean.TRUE.equals(shaderActive.invoke(shaderApi));}
   catch(ReflectiveOperationException|RuntimeException ex){shaderProbeFailed=true;return true;}
  }
- static boolean enabled(){return !LEGACY&&!failed&&!ModList.get().isLoaded("optifine")&&!shaderPackActive();}
+ static boolean enabled(){return shader!=null&&!LEGACY&&!failed&&!ModList.get().isLoaded("optifine")&&!shaderPackActive();}
  static long uploads(){return uploads;}
  static long draws(){return draws;}
  static void clear(){
+  if(!RenderSystem.isOnRenderThread()){RenderSystem.recordRenderCall(LeviathanGpuCache::clear);return;}
   RenderSystem.assertOnRenderThread();
   for(var value:CACHE.values())value.buffer().close();
   CACHE.clear();bytes=0;BufferUploader.reset();
@@ -74,9 +78,11 @@ final class LeviathanGpuCache {
   Entry e=get(mesh,batch,light,overlay,quads,write);
   BufferUploader.reset();type.setupRenderState();
   try{
-   var shader=RenderSystem.getShader();
-   if(shader==null)throw new IllegalStateException("missing entity cutout shader");
-   e.buffer().bind();e.buffer().drawWithShader(pose.pose(),RenderSystem.getProjectionMatrix(),shader);draws++;
+   if(shader==null)throw new IllegalStateException("missing Leviathan GPU shader");
+   var matrix=shader.getUniform("LeviathanPose");var normal=shader.getUniform("LeviathanNormal");
+   if(matrix==null||normal==null)throw new IllegalStateException("missing rigid-pose shader uniforms");
+   matrix.set(pose.pose());normal.set(pose.normal());
+   e.buffer().bind();e.buffer().drawWithShader(RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),shader);draws++;
   }finally{VertexBuffer.unbind();BufferUploader.reset();type.clearRenderState();}
  }
 }
