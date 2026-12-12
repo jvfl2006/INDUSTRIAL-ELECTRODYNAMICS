@@ -25,7 +25,7 @@ public final class LeviathanBlueprint {
   var map=new LinkedHashMap<Cell,Part>();
   for(int x=0;x<LeviathanGeometry.LENGTH;x++)for(int z:new int[]{1,9})put(map,x,0,z,Part.FOUNDATION);
   put(map,0,1,5,Part.SUPERVISOR);
-  for(double x:LeviathanGeometry.BEARINGS)put(map,(int)x,5,5,Part.BEARING);
+  for(double x:LeviathanGeometry.BEARINGS)put(map,Math.min((int)x,41),5,5,Part.BEARING);
   for(var body:LeviathanGeometry.BODIES){
    int center=(int)body.center();
    put(map,center,5,5,body.doubleFlow()?Part.LP_ROTOR:Part.HP_ROTOR);
@@ -35,7 +35,7 @@ public final class LeviathanBlueprint {
    }
    if(body.doubleFlow())put(map,center,1,5,Part.EXHAUST);
   }
-  put(map,5,10,5,Part.INLET);put(map,42,5,6,Part.COUPLING);
+  put(map,5,10,5,Part.INLET);put(map,42,5,5,Part.COUPLING);
   return map.entrySet().stream().map(e->new Required(e.getKey(),e.getValue())).toList();
  }
  private static void put(Map<Cell,Part> m,int x,int y,int z,Part part){
