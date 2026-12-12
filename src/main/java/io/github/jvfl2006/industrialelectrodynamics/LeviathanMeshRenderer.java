@@ -68,7 +68,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
  }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
-  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();});
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();LeviathanStaticGeometryCache.clear();});
  }
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
@@ -186,8 +186,25 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
     if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),builder->{
      for(var group:batch.groups())draw(null,builder,group,0,0);
     });
-    else for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
+    else for(var group:batch.groups()){
+     if((transform==0||transform==3)&&LeviathanStaticGeometryCache.enabled())drawPrepared(stack.last(),consumer,group,light,overlay,shadow);
+     else draw(stack.last(),consumer,group,light,overlay);
+    }
    }finally{stack.popPose();}
+  }
+ }
+ private static void drawPrepared(PoseStack.Pose pose,VertexConsumer consumer,Group group,int light,int overlay,boolean shadow){
+  float[] a=LeviathanStaticGeometryCache.prepare(group.data(),pose,shadow);
+  if(a==null){draw(pose,consumer,group,light,overlay);return;}
+  var m=pose.pose();float tx=m.m30(),ty=m.m31(),tz=m.m32();
+  int tile=group.material();float u0=(tile%8*64+1.5f)/512,u1=(tile%8*64+62.5f)/512;
+  float v0=(tile/8*64+1.5f)/256,v1=(tile/8*64+62.5f)/256;
+  for(int i=0;i<a.length;i+=15){
+   float nx=a[i+12],ny=a[i+13],nz=a[i+14];
+   for(int j=0;j<4;j++){
+    int k=i+j*3;float u=(j==0||j==3)?u0:u1,v=j<2?v1:v0;
+    consumer.vertex(a[k]+tx,a[k+1]+ty,a[k+2]+tz,1,1,1,1,u,v,overlay,light,nx,ny,nz);
+   }
   }
  }
  private static void draw(PoseStack.Pose pose,VertexConsumer consumer,Group group,int light,int overlay){
