@@ -56,7 +56,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   return c!=null&&c.isSupervisor()&&c.formed&&c.identity.equals(ownerIdentity)?c:null;
  }
  public boolean hasPanel(){return controller()!=null;}
- private LeviathanWorldOperation operation(){
+ LeviathanWorldOperation operation(){
   if(!isSupervisor())throw new IllegalStateException("not supervisor");
   if(operation==null)operation=new LeviathanWorldOperation();
   return operation;
