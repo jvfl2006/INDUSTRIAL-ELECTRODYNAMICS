@@ -3,7 +3,7 @@ import java.util.Locale;
 /** Pure policy shared by both rendering backends. Distances are squared game blocks. */
 final class LeviathanRenderPolicy {
  enum Quality { HIGH, BALANCED, FAST }
- static final Quality QUALITY=parse(System.getProperty("ied.leviathan.renderQuality","balanced"));
+ static Quality quality(){return LeviathanClientQuality.get();}
  static Quality parse(String name){
   try{return Quality.valueOf(name.trim().toUpperCase(Locale.ROOT));}catch(IllegalArgumentException ex){return Quality.BALANCED;}
  }
@@ -35,7 +35,17 @@ final class LeviathanRenderPolicy {
  static int batchId(String name){
   int visibility=name.startsWith("inside_")?1:name.startsWith("cover_")?2:0;
   int transform=name.startsWith("rotating_")||name.startsWith("inside_rotating_")?1:name.startsWith("valve_stem")?2:0;
-  return visibility+4*transform;
+  int variant=name.equals("inside_rotating_blades")?16:name.equals("inside_rotating_sweep")?32:0;
+  return visibility+4*transform+variant;
+ }
+ static boolean swept(boolean previous,double rpm,Quality quality,boolean maintenance){
+  return quality!=Quality.HIGH&&!maintenance&&Double.isFinite(rpm)&&rpm>=(previous?360:480);
+ }
+ static boolean variantVisible(int batch,boolean sweep){
+  return (batch&16)==0||!sweep;
+ }
+ static boolean renderVariant(int batch,boolean sweep){
+  return variantVisible(batch,sweep)&&((batch&32)==0||sweep);
  }
  static boolean visible(int batch,boolean cut,boolean maintenance){
   int visibility=batch&3;return !(visibility==1&&!cut||visibility==2&&cut&&!maintenance);
