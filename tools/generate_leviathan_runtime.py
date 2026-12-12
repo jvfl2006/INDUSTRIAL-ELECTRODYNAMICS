@@ -172,10 +172,10 @@ def body(m,label,a,b,lod,n):
         shell(m,'cover_rib','flange',x-.075,x+.075,r+.07,r-.025,-math.pi/2,math.pi/2,n)
     for z in (AX-r,AX+r):
         box(m,'outside_split_flange','flange',a,b,AX-.14,AX+.045,z-.22,z+.22)
-        for k in range(20 if lod==0 else 10 if lod==1 else 4):
+        for k in range((20,10,4,3,2)[lod]):
             count=20 if lod==0 else 10 if lod==1 else 4
             x=a+.23+(b-a-.46)*k/(count-1)
-            bolt(m,'cover_flange_fasteners',x,AX+.045,z,n=12 if lod==0 else 6)
+            if lod<4:bolt(m,'cover_flange_fasteners',x,AX+.045,z,n=12 if lod==0 else 6)
         for x in (a+.9,b-.9):
             zz=AX+math.copysign(r*.60,z-AX)
             box(m,'outside_support_plate','flange',x-.65,x+.65,.82,1.03,2.05,8.95)
@@ -219,13 +219,13 @@ def body(m,label,a,b,lod,n):
         box(m,'valve_stem','guard',5.22,5.78,9.0,9.34,AX+1.54,AX+1.73)
         tube(m,'outside_hp_discharge','insulation',(9,AX+r-.1,AX),(9,10.25,AX),.32,n)
     # Rows of original three-dimensional curved blades. LP flow is double-sided.
-    rows=10 if lod==0 else 8 if lod==1 else 4
+    rows=(10,8,4,3,2)[lod]
     for i in range(rows):
         x=a+.65+i*(b-a-1.3)/(rows-1)
         q=abs(x-center)/((b-a)/2) if lp else i/(rows-1)
         tip=r*(.48+.47*q);root=max(.72,tip*.51)
         select(m,'inside_rotating_discs','steel');m.shell(x-.135,x+.135,root,.39,n=n)
-        count=(48+int(16*q)) if lod==0 else (24+int(8*q)) if lod==1 else 12
+        count=(48+int(16*q)) if lod==0 else (24+int(8*q)) if lod==1 else (12,8,4)[lod-2]
         select(m,'inside_rotating_blades','blade')
         for j in range(count):
             m.blade(x,root,tip,j*2*math.pi/count,.27,.16 if x>center else -.16)
@@ -238,7 +238,7 @@ def body(m,label,a,b,lod,n):
                 angle=math.pi/2+(j+.5)*math.pi/(count//2)
                 m.blade(sx,root+.08,r-.22,angle,.22,-.09 if x>center else .09)
 def build(section,lod):
-    label,a,b,anchor=section;n=(48,24,12)[lod];m=Mesh()
+    label,a,b,anchor=section;n=(48,24,12,8,6)[lod];m=Mesh()
     foundation(m,a,b,lod);shaft(m,a,b,n);header(m,a,b,n)
     if label.startswith('bearing'):bearing(m,label,a,b,anchor,lod,n)
     else:body(m,label,a,b,lod,n)
@@ -269,9 +269,9 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--obj',type=Path);a=p.parse_args()
     root=a.output/'assets/industrialelectrodynamics'
     atlas(root/'textures/leviathan/material_atlas.png')
-    totals=[0,0,0]
+    totals=[0]*5
     for section in SECTIONS:
-        for lod in range(3):
+        for lod in range(5):
             m=build(section,lod);totals[lod]+=write_binary(m,root/'leviathan/mesh'/f'{section[0]}_{lod}.bin.gz')
             if a.obj and lod==0:
                 # Existing Mesh.write uses the source palette, so supply the new
@@ -279,6 +279,6 @@ def main():
                 import generate_leviathan_study as study
                 study.PALETTE.update({k:tuple(c/255 for c in rgb) for k,rgb in MATERIALS})
                 m.write(a.obj/(section[0]+'.obj'))
-    assert totals[0]>totals[1]>totals[2],totals
-    print('LVT segmented quads (high/medium/low):',totals)
+    assert all(a>b for a,b in zip(totals,totals[1:])),totals
+    print('LVT segmented quads (high/medium/low/distant/silhouette):',totals)
 if __name__=='__main__':main()
