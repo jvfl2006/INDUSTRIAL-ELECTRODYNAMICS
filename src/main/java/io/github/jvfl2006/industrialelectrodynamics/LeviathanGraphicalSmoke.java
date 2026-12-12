@@ -22,7 +22,7 @@ public final class LeviathanGraphicalSmoke{
  private static UUID owner;private static int phase,age,settle,tab;
  private static final ArrayList<Long> FRAME_NS=new ArrayList<>();private static long previousFrame;private static int framePhase=-1;
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
-  if(!ENABLED||event.phase!=TickEvent.Phase.END||(phase!=1&&phase!=3))return;
+  if(!ENABLED||event.phase!=TickEvent.Phase.END||(phase!=1&&phase!=3)||settle<5)return;
   if(framePhase!=phase){FRAME_NS.clear();previousFrame=0;framePhase=phase;}
   long now=System.nanoTime();if(previousFrame!=0&&FRAME_NS.size()<10000)FRAME_NS.add(now-previousFrame);previousFrame=now;
  }
