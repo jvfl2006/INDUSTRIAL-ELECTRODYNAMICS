@@ -3241,5 +3241,6 @@
   "subtitles.industrialelectrodynamics.leviathan_shaft": "Rotor da Leviathan",
   "subtitles.industrialelectrodynamics.leviathan_steam": "Admissão de vapor",
   "subtitles.industrialelectrodynamics.leviathan_bearing": "Mancais da turbina",
-  "subtitles.industrialelectrodynamics.leviathan_alarm": "Alarme de desarme da turbina"
+  "subtitles.industrialelectrodynamics.leviathan_alarm": "Alarme de desarme da turbina",
+  "ied.leviathan.ui.return_inlet": "Retornar vapor de entrada"
 }

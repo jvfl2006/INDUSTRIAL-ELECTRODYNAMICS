@@ -167,6 +167,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    case "resetFault"->c.operation().resetLocalFault();
    case "maintenance"->{if(!c.formed||!c.ready)throw new IllegalArgumentException("structure not ready");c.operation().toggleMaintenance();}
    case "service"->c.operation().service();
+   case "returnInlet"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().toggleReturnInlet();}
    default->throw new IllegalArgumentException("unknown Leviathan command");
   }
   c.notifyUpdate();

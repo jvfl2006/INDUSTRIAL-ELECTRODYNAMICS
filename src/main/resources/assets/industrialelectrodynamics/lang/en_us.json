@@ -3241,5 +3241,6 @@
   "subtitles.industrialelectrodynamics.leviathan_shaft": "Leviathan rotor",
   "subtitles.industrialelectrodynamics.leviathan_steam": "Steam admission",
   "subtitles.industrialelectrodynamics.leviathan_bearing": "Turbine bearings",
-  "subtitles.industrialelectrodynamics.leviathan_alarm": "Turbine trip alarm"
+  "subtitles.industrialelectrodynamics.leviathan_alarm": "Turbine trip alarm",
+  "ied.leviathan.ui.return_inlet": "Return inlet steam"
 }

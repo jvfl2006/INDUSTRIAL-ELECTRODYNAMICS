@@ -34,6 +34,15 @@ public final class LeviathanSteamCircuit {
         if(!simulate&&accepted>0)current=new Snapshot(grade,current.inletMb()+accepted,current.exhaustGrade(),current.exhaustMb(),Math.incrementExact(current.revision()));
         return accepted;
     }
+    /** Return unused admission fluid with its original grade, not converted exhaust. */
+    public int returnInlet(SteamGrade grade,int mb,boolean simulate){
+        Objects.requireNonNull(grade);
+        if(mb<0)throw new IllegalArgumentException("negative return");
+        if(grade!=current.inletGrade())return 0;
+        int drained=Math.min(mb,current.inletMb()),left=current.inletMb()-drained;
+        if(!simulate&&drained>0)current=new Snapshot(left==0?null:grade,left,current.exhaustGrade(),current.exhaustMb(),Math.incrementExact(current.revision()));
+        return drained;
+    }
     public int drain(SteamGrade grade,int mb,boolean simulate){
         Objects.requireNonNull(grade);
         if(mb<0)throw new IllegalArgumentException("negative drain");
