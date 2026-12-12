@@ -18,13 +18,14 @@ public final class LeviathanAssemblyItem extends BlockItem {
   return null;
  }
  public static String footprintProblem(Level level,BlockPos base,int turns,Player player){
+  var origin=LeviathanBlueprint.origin(turns,true);
   for(var r:LeviathanBlueprint.required(turns,true)){
    if(r.part()==LeviathanBlueprint.Part.SUPERVISOR)continue;
-   var cell=r.cell();String issue=cellProblem(level,base.offset(cell.x(),cell.y(),cell.z()),player);
+   var cell=r.cell();String issue=cellProblem(level,base.offset(cell.x()-origin.x(),cell.y()-origin.y(),cell.z()-origin.z()),player);
    if(issue!=null)return issue;
   }
   for(var cell:LeviathanBlueprint.proxies(turns,true)){
-   String issue=cellProblem(level,base.offset(cell.x(),cell.y(),cell.z()),player);
+   String issue=cellProblem(level,base.offset(cell.x()-origin.x(),cell.y()-origin.y(),cell.z()-origin.z()),player);
    if(issue!=null)return issue;
   }
   return null;
