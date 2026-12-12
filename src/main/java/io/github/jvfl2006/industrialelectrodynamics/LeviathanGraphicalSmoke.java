@@ -102,7 +102,10 @@ public final class LeviathanGraphicalSmoke{
     var method=net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab",net.minecraft.world.item.CreativeModeTab.class);
     method.setAccessible(true);method.invoke(mc.screen,LabRegistry.HBM_TAB.get());phase=7;settle=0;return;}
    if(phase==7){if(++settle<30)return;shot(mc,"creative-hbm");phase=8;return;}
-   if(phase==8){if(!exists(mc,"creative-hbm"))return;LOG.info("IED_LEVIATHAN_GRAPHICAL_PASS: drawn={} external, cutaway, seven read-only tabs and creative inventory",DRAWN);phase=9;mc.stop();}
+   if(phase==8){if(!exists(mc,"creative-hbm"))return;
+    require(LeviathanGpuCache.enabled()&&LeviathanGpuCache.draws()>0&&LeviathanGpuCache.uploads()>0,"GPU cache never executed");
+    LOG.info("IED_LEVIATHAN_GPU_PASS: draws={} uploads={}",LeviathanGpuCache.draws(),LeviathanGpuCache.uploads());
+    LOG.info("IED_LEVIATHAN_GRAPHICAL_PASS: drawn={} external, cutaway, seven read-only tabs and creative inventory",DRAWN);phase=9;mc.stop();}
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_GRAPHICAL_FAIL",e);phase=9;mc.stop();}
  }
 }
