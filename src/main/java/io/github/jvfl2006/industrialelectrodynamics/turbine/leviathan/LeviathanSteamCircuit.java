@@ -68,6 +68,27 @@ public final class LeviathanSteamCircuit {
         if(stage==null)return null;
         return prepare(maxInputMb,profile.kgPerMassUnit(),stage.inlet(),stage.outlet(),stage.isentropicOutletH(),stage.efficiency(),stage.mechanicalEfficiency());
     }
+    /** Complete expansion to a lower grade in one atomic transaction. */
+    public Plan prepare(int maxInputMb,SteamProfile profile,SteamGrade target){
+        Objects.requireNonNull(profile);pending=null;
+        var before=current;var grade=before.inletGrade();
+        if(grade==null||target==null||grade.ordinal()>=target.ordinal()||(before.exhaustGrade()!=null&&before.exhaustGrade()!=target))return null;
+        var transfer=grade.planTo(target,before.inletMb(),exhaustCapacity-before.exhaustMb(),maxInputMb);
+        if(transfer.consumedMb()==0)return null;
+        double mass=transfer.massUnits()*profile.kgPerMassUnit(),input=0,out=0,work=0;
+        for(var stageGrade=grade;stageGrade!=target;stageGrade=stageGrade.next()){
+            var stage=profile.stage(stageGrade);
+            var budget=SteamExpansion.budget(mass,stage.inlet(),stage.outlet(),stage.isentropicOutletH(),stage.efficiency(),stage.mechanicalEfficiency());
+            if(stageGrade==grade)input=budget.inputJ();out=budget.exhaustJ();work+=budget.shaftAvailableJ();
+        }
+        double difference=input-out;
+        if(!Double.isFinite(difference)||!Double.isFinite(work)||work<0||difference<0)throw new IllegalArgumentException("invalid multi-stage budget");
+        work=Math.min(work,difference);
+        var budget=new SteamExpansion.Budget(input,out,work,difference-work);
+        int left=before.inletMb()-transfer.consumedMb();
+        var after=new Snapshot(left==0?null:grade,left,target,before.exhaustMb()+transfer.producedMb(),Math.incrementExact(before.revision()));
+        pending=new Plan(before,after,transfer,budget);return pending;
+    }
     public boolean commit(Plan plan){
         if(plan==null||plan!=pending||plan.before()!=current)return false;
         pending=null;current=plan.after();return true;

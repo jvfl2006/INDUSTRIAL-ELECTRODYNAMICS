@@ -45,13 +45,22 @@ public final class LeviathanSimulation {
  public void trip(){tripped=true;control=new LeviathanGovernor.State(0,0);admission.reset();}
  public boolean resetTrip(){if(rpm>1)return false;tripped=false;return true;}
  public Reading tick(LeviathanGovernor.Settings settings,double demandJ,double dragJ,boolean formed){
+  var grade=circuit.snapshot().inletGrade();return tick(settings,demandJ,dragJ,formed,grade==null?null:grade.next(),limits.maxMbPerTick(),1e12);
+ }
+ public Reading tick(LeviathanGovernor.Settings settings,double demandJ,double dragJ,boolean formed,SteamGrade target,double maxMbPerTick,double maxTorqueNm){
+  if(!Double.isFinite(maxTorqueNm)||maxTorqueNm<0||!Double.isFinite(maxMbPerTick)||maxMbPerTick<0||maxMbPerTick>limits.maxMbPerTick())throw new IllegalArgumentException("shaft limits");
   Objects.requireNonNull(settings);
   if(settings.mode()==LeviathanGovernor.Mode.TRIP)trip();
   if(!formed||profile==null){control=new LeviathanGovernor.State(0,0);admission.reset();}
   else if(!tripped)control=LeviathanGovernor.step(settings,control,rpm,.05);
-  int quota=admission.allowance(circuit.snapshot().inletGrade(),control.opening(),limits.maxMbPerTick());
-  var plan=formed&&profile!=null&&!tripped&&quota>0?circuit.prepare(quota,profile):null;
+  int quota=admission.allowance(circuit.snapshot().inletGrade(),target,control.opening(),maxMbPerTick);
+  var plan=formed&&profile!=null&&!tripped&&quota>0?circuit.prepare(quota,profile,target):null;
   var budget=plan==null?null:plan.budget();
+  if(budget!=null){
+   double dt=.05,omega=rpm*Math.PI/30;
+   double available=Math.min(budget.shaftAvailableJ(),maxTorqueNm*(omega*dt+.5*maxTorqueNm/limits.inertia()*dt*dt));
+   budget=new SteamExpansion.Budget(budget.inputJ(),budget.exhaustJ(),available,budget.rejectedJ()+budget.shaftAvailableJ()-available);
+  }
   double previous=rpm;
   var step=LeviathanRotorDynamics.step(rotor,limits.inertia(),budget==null?0:budget.shaftAvailableJ(),formed?demandJ:0,dragJ,limits.maxRpm());
   // Single-thread owner: no callbacks between ledger acceptance and reservoir commit.

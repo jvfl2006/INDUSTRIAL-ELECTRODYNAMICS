@@ -19,6 +19,20 @@ public enum SteamGrade {
         if(mb<0)throw new IllegalArgumentException("negative amount");
         return (long)mb*massUnitsPerMb;
     }
+    public int batchTo(SteamGrade target){
+        if(target==null||target.ordinal()<=ordinal())return 0;
+        int a=massUnitsPerMb,b=target.massUnitsPerMb;
+        while(b!=0){int r=a%b;a=b;b=r;}
+        return target.massUnitsPerMb/a;
+    }
+    public Transfer planTo(SteamGrade target,int availableMb,int freeOutputMb,int maxInputMb){
+        if(availableMb<0||freeOutputMb<0||maxInputMb<0)throw new IllegalArgumentException("negative transfer bound");
+        int batch=batchTo(target);if(batch==0)return new Transfer(0,0,0);
+        int outBatch=(int)(massUnits(batch)/target.massUnitsPerMb);
+        int batches=Math.min(Math.min(availableMb,maxInputMb)/batch,freeOutputMb/outBatch);
+        int in=batches*batch,out=batches*outBatch;
+        return new Transfer(in,out,massUnits(in));
+    }
     public record Transfer(int consumedMb,int producedMb,long massUnits){}
     public Transfer plan(int availableMb,int freeOutputMb,int maxInputMb){
         if(availableMb<0||freeOutputMb<0||maxInputMb<0)throw new IllegalArgumentException("negative transfer bound");
