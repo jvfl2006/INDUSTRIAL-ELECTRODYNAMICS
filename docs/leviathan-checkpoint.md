@@ -30,3 +30,7 @@ artistic references, not manufacturing dimensions.
 
 The development CI tests only the dependency-free foundation and is not
 a substitute for Forge/Create/HBM and graphical validation.
+
+## Second checkpoint
+
+First CI (49002035285): compileJava completed, generateArcAudio failed because ffmpeg was missing. Install the same audio dependency as the urban CI. Adds a pure Java transactional inlet/exhaust reservoir, snapshot validation, simulated fill/drain, and one-use stale-plan rejection. No Forge/HBM world connection yet. New tests verify capacity, revision invalidation and restoration.
