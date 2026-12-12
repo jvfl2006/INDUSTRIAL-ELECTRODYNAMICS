@@ -1,8 +1,8 @@
-name: Leviathan dedicated performance benchmark
+name: Leviathan 172.36 GPU performance benchmark
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-17235-performance]
+    branches: [test-leviathan-17236-performance]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
