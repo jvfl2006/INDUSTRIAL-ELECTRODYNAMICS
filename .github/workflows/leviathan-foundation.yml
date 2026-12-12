@@ -81,6 +81,7 @@ jobs:
           timeout 420s gradle --no-daemon runServer 2>&1 | tee leviathan-restart.log
           grep -F 'IED_LEVIATHAN_WORLD_PASS: mode=2 orientations=4' leviathan-restart.log
           ! grep -F 'IED_LEVIATHAN_WORLD_FAIL' leviathan-restart.log
+          test "$(grep -c 'IED_LEVIATHAN_SINGLE_ITEM_PASS: orientation=' leviathan-restart.log)" -eq 4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
