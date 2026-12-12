@@ -2,18 +2,17 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraftforge.fml.ModList;
 import java.util.*;
 import java.util.function.Consumer;
 
 /** Render-thread-only LRU of immutable entity-format meshes. No ownership by a world or a machine.
- * Light and overlay are part of the key: changing illumination never reuses stale packed light.
+ * Light and overlay are draw uniforms: no buffer duplication across differently lit machines.
  * All instances share buffers; only matrices vary with rotor/cover/valve motion. */
 final class LeviathanGpuCache {
  private LeviathanGpuCache(){}
- private record Key(String mesh,int batch,int light,int overlay){}
+ private record Key(String mesh,int batch){}
  private record Entry(VertexBuffer buffer,long bytes){}
  private static final LinkedHashMap<Key,Entry> CACHE=new LinkedHashMap<>(32,.75f,true);
  private static final long MAX_BYTES=96L*1024*1024;
@@ -55,8 +54,8 @@ final class LeviathanGpuCache {
   if(!failed)com.mojang.logging.LogUtils.getLogger().error("IED Leviathan VBO disabled; using compatibility renderer",e);
   failed=true;clear();
  }
- private static Entry get(String mesh,int batch,int light,int overlay,int quads,Consumer<BufferBuilder> write){
-  Key key=new Key(mesh,batch,light,overlay);Entry found=CACHE.get(key);if(found!=null)return found;
+ private static Entry get(String mesh,int batch,int quads,Consumer<BufferBuilder> write){
+  Key key=new Key(mesh,batch);Entry found=CACHE.get(key);if(found!=null)return found;
   // NEW_ENTITY stores 36 bytes per vertex. Shared sequential indices are not charged per batch.
   long cost=(long)quads*4*DefaultVertexFormat.NEW_ENTITY.getVertexSize();
   while(!CACHE.isEmpty()&&(bytes+cost>MAX_BYTES||CACHE.size()>=MAX_ENTRIES)){
@@ -74,15 +73,19 @@ final class LeviathanGpuCache {
   }catch(RuntimeException ex){if(buffer!=null)buffer.close();throw ex;}
   finally{VertexBuffer.unbind();BufferUploader.reset();}
  }
- static void draw(String mesh,int batch,int light,int overlay,int quads,PoseStack.Pose pose,RenderType type,Consumer<BufferBuilder> write){
-  Entry e=get(mesh,batch,light,overlay,quads,write);
-  BufferUploader.reset();type.setupRenderState();
+ static void draw(String mesh,int batch,int light,int overlay,int quads,PoseStack.Pose pose,Consumer<BufferBuilder> write){
+  Entry e=get(mesh,batch,quads,write);
+  BufferUploader.reset();
   try{
    if(shader==null)throw new IllegalStateException("missing Leviathan GPU shader");
    var matrix=shader.getUniform("LeviathanPose");var normal=shader.getUniform("LeviathanNormal");
    if(matrix==null||normal==null)throw new IllegalStateException("missing rigid-pose shader uniforms");
    matrix.set(pose.pose());normal.set(pose.normal());
+   var packedLight=shader.getUniform("LeviathanLight");var packedOverlay=shader.getUniform("LeviathanOverlay");
+   if(packedLight==null||packedOverlay==null)throw new IllegalStateException("missing per-draw illumination uniforms");
+   packedLight.set((float)(light&65535),(float)(light>>>16));
+   packedOverlay.set((float)(overlay&65535),(float)(overlay>>>16));
    e.buffer().bind();e.buffer().drawWithShader(RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),shader);draws++;
-  }finally{VertexBuffer.unbind();BufferUploader.reset();type.clearRenderState();}
+  }finally{VertexBuffer.unbind();BufferUploader.reset();}
  }
 }
