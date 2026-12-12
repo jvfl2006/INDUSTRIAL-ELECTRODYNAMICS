@@ -33,7 +33,7 @@ public final class LeviathanGraphicalSmoke {
   double p50=percentile(INTERVAL,.50)/1e6,p95=percentile(INTERVAL,.95)/1e6,p99=percentile(INTERVAL,.99)/1e6;
   double avg=INTERVAL.stream().mapToLong(Long::longValue).average().orElseThrow()/1e6;
   if(EXPECTED>0&&percentile(QUADS,.50)==0){LOG.error("IED_LEVIATHAN_BENCH_FAIL: no geometry submitted");phase=9;Minecraft.getInstance().stop();return;}
-  if(EXPECTED>0&&(!LeviathanGpuCache.enabled()||LeviathanGpuCache.draws()==startDraws)){LOG.error("IED_LEVIATHAN_BENCH_FAIL: accelerated backend inactive");phase=9;Minecraft.getInstance().stop();return;}
+  if(EXPECTED>0&&(LeviathanGpuCache.enabled()||LeviathanGpuCache.draws()!=startDraws)){LOG.error("IED_LEVIATHAN_BENCH_FAIL: compatibility backend not selected");phase=9;Minecraft.getInstance().stop();return;}
   LOG.info("IED_LEVIATHAN_GPU_BENCH: machines={} mode={} draws={} uploads={}",EXPECTED,MODES[mode],LeviathanGpuCache.draws()-startDraws,LeviathanGpuCache.uploads()-startUploads);
   LOG.info("IED_LEVIATHAN_BENCH: machines={} view={} samples={} avg_ms={} p50_ms={} p95_ms={} p99_ms={} quads_p50={}",EXPECTED,mode==0?"closed":MODES[mode],INTERVAL.size(),avg,p50,p95,p99,percentile(QUADS,.50));
   if(++mode<(EXPECTED==0?1:MODES.length)){nextMode();return;}
