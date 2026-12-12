@@ -54,6 +54,11 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  }
  public static String inspection(UUID id){return INSPECTION.getOrDefault(id,"");}
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){event.registerBlockEntityRenderer(LeviathanRegistry.ENTITY.get(),ctx->new LeviathanMeshRenderer());}
+ @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event){
+  LeviathanGpuCache.installShader(null);
+  try{event.registerShader(new ShaderInstance(event.getResourceProvider(),new ResourceLocation(NS,"leviathan_gpu"),DefaultVertexFormat.NEW_ENTITY),LeviathanGpuCache::installShader);}
+  catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
+ }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
   event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LeviathanGpuCache.clear();});
  }
