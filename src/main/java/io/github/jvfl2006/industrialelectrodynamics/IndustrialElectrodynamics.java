@@ -36,6 +36,7 @@ public final class IndustrialElectrodynamics {
             SourceBlockGeometry.initialize(LabRegistry.SOURCE.get());LeadChargerGeometry.initialize(LabRegistry.LEAD_CHARGER.get());LabRegistry.CELL_CHARGERS.values().forEach(b->LeadChargerGeometry.initialize(b.get()));TeslaGeometry.initialize(LabRegistry.TESLA.get());LabRegistry.HVDC.values().forEach(r->r.get().initializeTerminals());
             SourceBlockGeometry.initialize(LabRegistry.WIDE_SOURCE.get());
             LabRegistry.DEVICES.values().forEach(b -> LabDeviceGeometry.initialize(b.get()));
+            LabRegistry.URBAN_TRANSFORMERS.values().forEach(b->((UrbanPoleTransformer.BlockView)b.get()).initialize());
             TransformerGeometry.initialize(LabRegistry.TRANSFORMER.get());
             TransformerGeometry.initialize(LabRegistry.CONTROLLER.get());
             LabRegistry.GRID.forEach((k,b)->GridGeometry.initialize(b.get(),k));

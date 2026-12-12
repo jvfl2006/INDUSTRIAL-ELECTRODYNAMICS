@@ -1406,6 +1406,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }return t;
         }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
+        if(type.startsWith("urban_transformer:"))return m.apiPanel();
         if(type.equals("supervisor"))return m.livePanel(supervisorWired(id));
         if(EmbeddedGeneratorDevices.supports(type)||supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("EXPERIMENTAL_RECORDER")||type.equals("QUALITY_RECORDER")||type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();

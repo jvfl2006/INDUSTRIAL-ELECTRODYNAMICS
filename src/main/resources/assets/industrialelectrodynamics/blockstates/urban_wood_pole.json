@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/urban_wood_pole"},"facing=east":{"model":"industrialelectrodynamics:block/urban_wood_pole","y":90},"facing=south":{"model":"industrialelectrodynamics:block/urban_wood_pole","y":180},"facing=west":{"model":"industrialelectrodynamics:block/urban_wood_pole","y":270}}}

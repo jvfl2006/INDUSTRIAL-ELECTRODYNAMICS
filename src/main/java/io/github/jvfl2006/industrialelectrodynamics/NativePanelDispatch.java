@@ -27,6 +27,7 @@ final class NativePanelDispatch {
         validate(level,view,config);
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         var type=spec.type();
+        if(type.startsWith("urban_transformer:"))throw new IllegalArgumentException("Fixed ratio distribution transformer");
         if(type.equals("source")){
             boolean ac=config.getBoolean("ac");double v=config.getDouble("volts");
             if(!NativeAuthorityRuntime.configureSource(level,view,new SourceSettings(config.getBoolean("enabled"),ac?0:v,ac?v:0,ac?config.getDouble("hz"):0,ac?config.getDouble("phase"):0,config.getDouble("resistance"),config.getDouble("trip"))))

@@ -1,0 +1,92 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.util.*;
+import io.github.jvfl2006.industrialelectrodynamics.base.*;
+import io.github.jvfl2006.industrialelectrodynamics.physics.*;
+import io.github.jvfl2006.industrialelectrodynamics.api.CircuitConstruction;
+import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.Shapes;
+/** Dedicated native passive distribution transformer. Wye-wye uses explicit neutrals.
+ * Game-scale ratings; same MNA coupled winding model as the existing transformer. */
+final class UrbanPoleTransformer {
+ enum Rating{
+ SINGLE("urban_pole_transformer_single",1,25000),THREE("urban_pole_transformer_three",3,75000);
+ final String id;final int phases,va;
+ Rating(String id,int phases,int va){this.id=id;this.phases=phases;this.va=va;}
+ int ports(){return phases==1?4:8;}
+ TransformerDesign design(){return new TransformerDesign(1255,20,.075,1.4,.6,8e-5);}
+ }
+ static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
+ final Rating rating;
+ BlockView(Properties p,Rating r){super(p);rating=r;}
+ void initialize(){
+  var terms=new IedTerminalBox[rating.ports()];int n=rating.phases==1?2:4;
+  var shape=Shapes.or(Block.box(2,2,2,14,11,14),Block.box(1,1,1,15,2,15),Block.box(1,11,1,15,12,15));
+  for(int side=0;side<2;side++)for(int i=0;i<n;i++){
+   int x=n==2?4+i*8:2+i*4,z=side==0?4:12;
+   String label=rating.phases==1?(side==0?"P":"S")+(i+1):(side==0?"P":"S")+(i==3?"N":String.valueOf((char)('A'+i)));
+   terms[side*n+i]=new IedTerminalBox(Component.literal(label),x-1,12,z-1,x+1,16,z+1).withColor(side==0?0xb87343:0x79b8e0);
+   shape=Shapes.or(shape,Block.box(x-1,12,z-1,x+1,16,z+1));
+  }
+  setTerminalCollection(horizontalNorthTerminals(this,terms,shape));
+ }
+ @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
+ @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.URBAN_TRANSFORMER_ENTITY.get();}
+ @Override public InteractionResult use(BlockState state,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
+  if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
+  if(!l.isClientSide&&player instanceof ServerPlayer sp)LabNetwork.open(sp,p);
+  return InteractionResult.sidedSuccess(l.isClientSide);
+ }
+ }
+ static final class EntityView extends IedDeviceBlockEntity{
+ private UUID token;private CompoundTag seed=new CompoundTag();
+ EntityView(BlockPos p,BlockState s){super(LabRegistry.URBAN_TRANSFORMER_ENTITY.get(),p,s);}
+ Rating rating(){return ((BlockView)getBlockState().getBlock()).rating;}
+ @Override public void addBehaviours(List<IedEntityBehaviour> b){}
+ @Override String nativeDeviceType(){return "urban_transformer:"+rating().name();}
+ @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
+ @Override void writeNativeInitialState(CompoundTag t){t.put("IEDUrbanTransformer",seed.copy());}
+ @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(!client&&t.hasUUID("IEDGridToken"))token=t.getUUID("IEDGridToken");seed=t.getCompound("IEDUrbanTransformer").copy();}
+ @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDUrbanTransformer"))writeNativeInitialState(t);}
+ }
+ static final class Model extends EmbeddedPersistentGridDevice.Built{
+ final Rating rating;final EmbeddedTransformerCircuitModel[] windings;
+ Model(Rating r,CompoundTag state){super(state);rating=r;windings=new EmbeddedTransformerCircuitModel[r.phases];var n=saved.getCompound("IEDUrbanTransformer");
+  for(int i=0;i<windings.length;i++){windings[i]=new EmbeddedTransformerCircuitModel();windings[i].read(n.getCompound("phase"+i));}}
+ @Override void build(EmbeddedCircuitAccess b){
+  b.setTerminalCount(rating.ports());
+  for(int i=0;i<windings.length;i++){
+   int[] ports=rating.phases==1?new int[]{0,1,2,3}:new int[]{i,3,i+4,7};
+   windings[i].build(new CircuitConstruction<IElectricNode,AbstractElectricWire,INode>(){
+    public void setTerminalCount(int n){if(n!=4)throw new IllegalArgumentException("winding terminal count");}
+    public IElectricNode terminalNode(int j){return b.terminalNode(ports[j]);}
+    public IElectricNode addInternalNode(){return b.addInternalNode();}
+    public void addWire(AbstractElectricWire w){b.addWire(w);}
+    public void addComponent(INode n){b.addComponent(n);}
+    public void connect(double r,IElectricNode a,IElectricNode z){b.connect(r,a,z);}
+    public void couple(double r,double loss,IElectricNode p1,IElectricNode p2,IElectricNode s1,IElectricNode s2){b.couple(r,loss,p1,p2,s1,s2);}
+   },rating.design(),true);
+  }
+ }
+ @Override CompoundTag apiPanel(){
+  var t=new CompoundTag();t.putString("kind","urban_transformer");t.putString("rating",rating.id);t.putInt("phases",rating.phases);t.putInt("ratedVA",rating.va);t.putDouble("ratio",rating.design().ratio());
+  double p=0,s=0,va=0;boolean measured=false;
+  for(int i=0;i<windings.length;i++){
+   var w=windings[i];var a=DeviceObservationMapper.transformerValues(rating.design(),false,w.magEnergy,w.primaryReading,w.secondaryReading);
+   t.put("phase"+i,a);p+=a.getDouble("pp");s+=a.getDouble("sp");va+=a.getDouble("ss");measured|=a.getBoolean("pmeasured")&&a.getBoolean("smeasured");
+  }
+  t.putDouble("inputW",p);t.putDouble("outputW",s);t.putDouble("outputVA",va);t.putBoolean("measured",measured);return t;
+ }
+ @Override CompoundTag snapshot(){var n=new CompoundTag();for(int i=0;i<windings.length;i++)n.put("phase"+i,windings[i].state());saved.put("IEDUrbanTransformer",n);return saved.copy();}
+ }
+}
