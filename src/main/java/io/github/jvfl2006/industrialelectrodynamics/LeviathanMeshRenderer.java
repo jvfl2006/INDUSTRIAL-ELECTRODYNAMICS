@@ -22,7 +22,27 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static final String NS=IndustrialElectrodynamics.MOD_ID;
  private static final ResourceLocation ATLAS=new ResourceLocation(NS,"textures/leviathan/material_atlas.png");
  private record Group(String name,int material,float[] data){}
- private record Section(List<Group> groups){}
+ private record Batch(int id,List<Group> groups,int quads){}
+ private record Section(List<Batch> batches){}
+ // Visibility and transform are independent: bit 0 inside, bit 1 cover;
+ // transform 0 static, 1 rotor, 2 valve. Group once at mesh load, not each frame.
+
+ private static Section batch(List<Group> groups){
+  Map<Integer,List<Group>> sorted=new TreeMap<>();
+  for(Group g:groups)sorted.computeIfAbsent(LeviathanRenderPolicy.batchId(g.name()),k->new ArrayList<>()).add(g);
+  var batches=new ArrayList<Batch>();
+  for(var e:sorted.entrySet())batches.add(new Batch(e.getKey(),List.copyOf(e.getValue()),e.getValue().stream().mapToInt(g->g.data().length/15).sum()));
+  return new Section(List.copyOf(batches));
+ }
+ private static final RenderType TYPE=RenderType.entityCutoutNoCull(ATLAS);
+ private static net.minecraft.client.renderer.culling.Frustum frustum;
+ @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+ public static final class WorldRenderEvents{
+  @SubscribeEvent public static void stage(net.minecraftforge.client.event.RenderLevelStageEvent event){
+   if(event.getStage()==net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY)frustum=event.getFrustum();
+   if(event.getStage()==net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL)frustum=null;
+  }
+ }
  private static final Map<String,Section> CACHE=new HashMap<>();
  private static final Map<UUID,Clock> CLOCKS=new LinkedHashMap<>();
  private static final Set<String> MISSING=new HashSet<>();
@@ -34,8 +54,13 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  }
  public static String inspection(UUID id){return INSPECTION.getOrDefault(id,"");}
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event){event.registerBlockEntityRenderer(LeviathanRegistry.ENTITY.get(),ctx->new LeviathanMeshRenderer());}
+ @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event){
+  LeviathanGpuCache.installShader(null);
+  try{event.registerShader(new ShaderInstance(event.getResourceProvider(),new ResourceLocation(NS,"leviathan_gpu"),DefaultVertexFormat.NEW_ENTITY),LeviathanGpuCache::installShader);}
+  catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
+ }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
-  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();});
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LeviathanGpuCache.clear();});
  }
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
@@ -51,7 +76,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
     groups.add(new Group(name,material,data));
    }
    if(input.read()!=-1)throw new IOException("trailing mesh data");
-   var result=new Section(List.copyOf(groups));CACHE.put(key,result);return result;
+   var result=batch(groups);CACHE.put(key,result);return result;
   }catch(Exception e){MISSING.add(key);com.mojang.logging.LogUtils.getLogger().error("IED: cannot load Leviathan mesh {}",key,e);return null;}
  }
  private static String section(LeviathanPartEntity e){
@@ -83,40 +108,64 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
   LeviathanSoundscape.observe(e,section);
+  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
+  if(frustum!=null&&!frustum.isVisible(e.getRenderBoundingBox()))return;
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
-  int lod=distance<24*24?0:distance<58*58?1:2;
-  var mesh=mesh(section+"_"+lod);if(mesh==null)return;
-  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
+  boolean gpu=LeviathanGpuCache.enabled();
+  int lod=LeviathanRenderPolicy.exterior(distance,LeviathanRenderPolicy.QUALITY);
+  String chosen=inspection(e.visualOwner());
+  String key=section+"_"+lod;
+  var mesh=mesh(key);if(mesh==null)return;
   var animation=animation(e,partial);
-  String chosen=inspection(e.visualOwner());boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
+  boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
   double angle=animation.phase*360;
-  var consumer=buffers.getBuffer(RenderType.entityCutoutNoCull(ATLAS));
-  for(var group:mesh.groups()){
-   String name=group.name();boolean inside=name.startsWith("inside_"),cover=name.startsWith("cover_");
-   if(inside&&!cut||cover&&cut&&!maintenance)continue;
-   stack.pushPose();
-   if(cover&&maintenance)stack.translate(0,1.5*animation.cover,0);
-   if(name.startsWith("rotating_")||name.startsWith("inside_rotating_")){
-    stack.translate(0,5.5,5.5);stack.mulPose(Axis.XP.rotationDegrees((float)angle));stack.translate(0,-5.5,-5.5);
+  int innerLod=LeviathanRenderPolicy.interior(distance,chosen.equals("all"),!gpu,LeviathanRenderPolicy.QUALITY);
+  String innerKey=section+"_"+innerLod;
+  Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
+  try{
+   if(gpu){
+    try{renderBatches(key,mesh,cut,maintenance,animation,angle,stack,null,light,overlay,true,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,stack,null,light,overlay,true,1);return;}
+    catch(RuntimeException ex){LeviathanGpuCache.fail(ex);}
    }
-   if(name.startsWith("valve_stem"))stack.translate(0,0,.22*animation.opening);
-   draw(stack.last(),consumer,group,light,overlay);stack.popPose();
+   var consumer=buffers.getBuffer(TYPE);
+   renderBatches(key,mesh,cut,maintenance,animation,angle,stack,consumer,light,overlay,false,inner!=null?0:-1);
+   if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,stack,consumer,light,overlay,false,1);
+  }finally{stack.popPose();}
+ }
+ private static void renderBatches(String key,Section mesh,boolean cut,boolean maintenance,Clock animation,double angle,PoseStack stack,VertexConsumer consumer,int light,int overlay,boolean gpu,int filter){
+  for(var batch:mesh.batches()){
+   int visibility=batch.id()&3,transform=batch.id()>>2;
+   if(!LeviathanRenderPolicy.visible(batch.id(),cut,maintenance)||batch.quads()==0||filter==0&&visibility==1||filter==1&&visibility!=1)continue;
+   LeviathanGraphicalSmoke.submitted(batch.quads());
+   stack.pushPose();
+   try{
+    if(visibility==2&&maintenance)stack.translate(0,1.5*animation.cover,0);
+    if(transform==1){stack.translate(0,5.5,5.5);stack.mulPose(Axis.XP.rotationDegrees((float)angle));stack.translate(0,-5.5,-5.5);}
+    if(transform==2)stack.translate(0,0,.22*animation.opening);
+    if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),TYPE,builder->{
+     for(var group:batch.groups())draw(null,builder,group,light,overlay);
+    });
+    else for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
+   }finally{stack.popPose();}
   }
-  stack.popPose();
  }
  private static void draw(PoseStack.Pose pose,VertexConsumer consumer,Group group,int light,int overlay){
   int tile=group.material();float u0=(tile%8*64+1.5f)/512,u1=(tile%8*64+62.5f)/512;
   float v0=(tile/8*64+1.5f)/256,v1=(tile/8*64+62.5f)/256;
-  var a=group.data();LeviathanGraphicalSmoke.submitted(a.length/15);
+  var a=group.data();
+  var matrix=pose==null?null:pose.pose();var normal=pose==null?null:pose.normal();
   for(int i=0;i<a.length;i+=15){
    float nx=a[i+12],ny=a[i+13],nz=a[i+14];
+   if(normal!=null){float x=nx,y=ny,z=nz;nx=normal.m00()*x+normal.m10()*y+normal.m20()*z;ny=normal.m01()*x+normal.m11()*y+normal.m21()*z;nz=normal.m02()*x+normal.m12()*y+normal.m22()*z;}
    for(int j=0;j<4;j++){
     int k=i+j*3;float u=(j==0||j==3)?u0:u1,v=j<2?v1:v0;
-    consumer.vertex(pose.pose(),a[k],a[k+1],a[k+2]).color(255,255,255,255).uv(u,v).overlayCoords(overlay).uv2(light).normal(pose.normal(),nx,ny,nz).endVertex();
+    float x=a[k],y=a[k+1],z=a[k+2];
+    if(matrix!=null){float xx=x,yy=y,zz=z;x=matrix.m00()*xx+matrix.m10()*yy+matrix.m20()*zz+matrix.m30();y=matrix.m01()*xx+matrix.m11()*yy+matrix.m21()*zz+matrix.m31();z=matrix.m02()*xx+matrix.m12()*yy+matrix.m22()*zz+matrix.m32();}
+    consumer.vertex(x,y,z,1,1,1,1,u,v,overlay,light,nx,ny,nz);
    }
   }
  }
