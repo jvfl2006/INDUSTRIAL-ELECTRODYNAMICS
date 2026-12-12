@@ -3245,5 +3245,8 @@
   "ied.leviathan.ui.return_inlet": "Retornar vapor de entrada",
   "ied.leviathan.deploy_unloaded": "A área inteira deve estar carregada. Aproxime-se e tente novamente.",
   "ied.leviathan.deploy_obstructed": "Montagem bloqueada: libere o espaço, saia da estrutura ou verifique a permissão. Nenhum bloco foi substituído.",
-  "ied.leviathan.deploy_cost": "Faltam %s × %s para a montagem."
+  "ied.leviathan.deploy_cost": "Faltam %s × %s para a montagem.",
+  "ied.leviathan.ui.quality.high": "Gráfico: Alto",
+  "ied.leviathan.ui.quality.balanced": "Gráfico: Equilibrado",
+  "ied.leviathan.ui.quality.fast": "Gráfico: Rápido"
 }
