@@ -38,12 +38,12 @@ public final class LeviathanFluidPort implements IFluidHandler {
   // substitutes the first nonempty enumerated tank fluid for the duct's actual grade.
   // The admission manifold is therefore an empty virtual transfer slot, not
   // the internal reservoir. Its physical inventory is visible on the console.
-  return side==Side.INLET?FluidStack.EMPTY:stack(s.exhaustGrade(),s.exhaustMb());
+  return side==Side.INLET?(returning.getAsBoolean()?stack(s.inletGrade(),s.inletMb()):FluidStack.EMPTY):stack(s.exhaustGrade(),s.exhaustMb());
  }
  @Override public int getTankCapacity(int tank){return tank==0?capacity:0;}
  @Override public boolean isFluidValid(int tank,FluidStack resource){
   if(tank!=0||side!=Side.INLET||returning.getAsBoolean()||resource.isEmpty()||resource.hasTag())return false;
-  var grade=grade(resource.getFluid());return grade!=null&&grade!=SteamGrade.SPENT&&filter.test(grade);
+  var grade=grade(resource.getFluid());var current=circuit.snapshot().inletGrade();return grade!=null&&grade!=SteamGrade.SPENT&&filter.test(grade)&&(current==null||current==grade);
  }
  @Override public int fill(FluidStack resource,FluidAction action){
   if(!isFluidValid(0,resource))return 0;
