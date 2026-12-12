@@ -15,6 +15,19 @@ final class LeviathanRenderPolicyTest {
   assertEquals(1,interior(8*8,true,true,Quality.HIGH));
   assertEquals(2,interior(24*24,true,true,Quality.BALANCED));
  }
+ @Test void fiveTiersScreenScaleAndDeadBand(){
+  assertEquals(3,exterior(90*90,Quality.BALANCED));
+  assertEquals(4,exterior(120*120,Quality.BALANCED));
+  assertEquals(3,interior(64*64,true,false,Quality.BALANCED));
+  assertEquals(4,interior(96*96,true,false,Quality.BALANCED));
+  assertEquals(1600,screenDistance(1600,1080,70),1e-8);
+  assertTrue(screenDistance(1600,2160,70)<1600);
+  assertTrue(screenDistance(1600,720,90)>1600);
+  assertEquals(0,stable(0,1,0,1));
+  assertEquals(1,stable(0,1,1,1));
+  assertEquals(1,stable(1,0,0,1));
+  assertEquals(0,stable(1,0,0,0));
+ }
  @Test void visibilityAndMotionKeepOriginalSemantics(){
   assertEquals(0,batchId("outside_foundation"));assertEquals(2,batchId("cover_shell"));
   assertEquals(1,batchId("inside_stators"));assertEquals(4,batchId("rotating_shaft"));
@@ -28,7 +41,7 @@ final class LeviathanRenderPolicyTest {
   assertEquals(Quality.BALANCED,parse("invalid"));assertEquals(Quality.HIGH,parse("high"));
   for(Quality q:Quality.values())for(boolean all:new boolean[]{false,true})for(boolean compat:new boolean[]{false,true})for(int d=0;d<145;d++){
    int ex=exterior(d*d,q),in=interior(d*d,all,compat,q);
-   assertTrue(ex>=0&&ex<=2&&in>=ex&&in<=2);
+   assertTrue(ex>=0&&ex<=4&&in>=ex&&in<=4);
   }
  }
 }
