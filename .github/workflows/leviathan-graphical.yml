@@ -1,8 +1,8 @@
-name: Leviathan Complementary Oculus baseline
+name: Leviathan Complementary paired shadow optimization
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-complementary-baseline]
+    branches: [test-leviathan-complementary-optimization]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -21,9 +21,10 @@ permissions:
 jobs:
   graphical:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         machines: [0, 1, 4]
         shader: ['false', 'true']
@@ -126,7 +127,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
+          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 2300s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 240); do
@@ -136,17 +137,22 @@ jobs:
           done
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
           (cd "$RUNNER_TEMP/leviathan-client" && gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 verifyStandaloneRuntime --stacktrace > "$GITHUB_WORKSPACE/leviathan-remap.log" 2>&1) || { tail -100 leviathan-remap.log; exit 1; }
-          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
+          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 1600s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
           grep -F IED_LEVIATHAN_BENCH_PASS leviathan-graphical-client.log
           grep -F "IED_SHADER_STATE_PASS: active=$IED_SHADER_ACTIVE" leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_SHADER_MODE:' leviathan-graphical-client.log
           ! grep -F IED_LEVIATHAN_BENCH_FAIL leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_BENCH:' leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_PAIRED:' leviathan-graphical-client.log
+          if [ "$IED_SHADER_ACTIVE" = true ] && [ '${{ matrix.machines }}' != '0' ]; then
+            test "$(grep -c 'IED_LEVIATHAN_PAIRED: variant=reference ' leviathan-graphical-client.log)" -eq 4
+            test "$(grep -c 'IED_LEVIATHAN_PAIRED: variant=optimized ' leviathan-graphical-client.log)" -eq 4
+          fi
           if [ '${{ matrix.machines }}' != '0' ]; then grep -F 'view=all_synthetic_1500rpm' leviathan-graphical-client.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-complementary-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-paired-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
