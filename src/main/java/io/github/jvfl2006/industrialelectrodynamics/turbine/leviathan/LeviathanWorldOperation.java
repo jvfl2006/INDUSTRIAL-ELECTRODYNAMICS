@@ -31,7 +31,7 @@ public final class LeviathanWorldOperation {
  private final LeviathanTelemetry history=new LeviathanTelemetry(600,2);
  private LeviathanGovernor.Settings settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,1500,.5,1,.15,.1);
  private SteamGrade target=SteamGrade.SPENT;
- private double lastDeliveredJ,previousTotal,offerRpm,offerTorque,phase;
+ private double lastDeliveredJ,previousTotal,offerRpm,offerTorque,phase,lastSteamMassUnits;
  private long lastTick=Long.MIN_VALUE,lastDrawTick=Long.MIN_VALUE,offerTick=Long.MIN_VALUE;
  private boolean pushing,maintenance,returnInlet;
  private long operatingTicks;
@@ -47,6 +47,8 @@ public final class LeviathanWorldOperation {
  public double rpm(){return simulation.rpm();}
  public double opening(){return simulation.persist().control().opening();}
  public double phase(){return phase;}
+ public double visualFlow(){return available()&&!maintenance?Math.min(1,Math.sqrt(Math.max(0,lastSteamMassUnits)/MAX_MASS_UNITS_TICK)):0;}
+ public double visualLoad(){return available()&&!maintenance?Math.min(1,Math.max(0,lastDeliveredJ/DT)/(MAX_TORQUE*1500*Math.PI/30)):0;}
  public boolean pushing(){return pushing;}
  public boolean tripped(){return simulation.persist().tripped();}
  public boolean maintenance(){return maintenance;}
@@ -71,7 +73,7 @@ public final class LeviathanWorldOperation {
  public void resetLocalFault(){if(rawFault!=null||simulation.rpm()>1)throw new IllegalArgumentException("repair invalid saved data or stop rotor first");fault="";simulation.resetTrip();status=LeviathanSimulation.Status.STOPPED;}
  public void emergencyStop(){simulation.trip();settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.TRIP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());}
  public void structureLost(){
-  emergencyStop();pushing=false;
+  emergencyStop();pushing=false;lastSteamMassUnits=0;lastDeliveredJ=0;
   if(rawFault==null){
    try{simulation.tick(settings,0,simulation.kineticJ(),false);}
    catch(RuntimeException e){fail(e);}
@@ -89,6 +91,7 @@ public final class LeviathanWorldOperation {
   double omega=simulation.rpm()*Math.PI/30;
   double drag=Math.min(simulation.kineticJ(),(1000+5*omega)*omega*DT);
   var r=simulation.tick(settings,0,drag,true,target,limit,MAX_TORQUE);
+  lastSteamMassUnits=grade==null?0:grade.massUnits(Math.max(0,snapshot.inletMb()-r.fluids().inletMb()));
   status=r.status();if(r.rpm()>1){operatingTicks++;wear=Math.min(1,wear+DT*Math.pow(r.rpm()/MAX_RPM,2)/360000.0);}
   bearingK=Math.max(293.15,Math.min(650,bearingK+(drag/DT-(bearingK-293.15)*2400)*DT/2e6));if(bearingK>390||wear>=1)emergencyStop();double total=r.energy().deliveredJ();lastDeliveredJ=Math.max(0,total-previousTotal);previousTotal=total;
   history.record(tick,new LeviathanSimulation.Reading(r.status(),r.rpm(),r.opening(),lastDeliveredJ,r.fluids(),r.energy()));
