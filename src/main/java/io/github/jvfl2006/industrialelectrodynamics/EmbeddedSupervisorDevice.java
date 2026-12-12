@@ -38,7 +38,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   metricGeometry=scale==1;
   var family=SupervisorAssemblyClass.saved(saved,settings);
   double legacyLimit=family==null?0:family.gameInsulationPeak();
-  insulationTripped=settings.getBoolean("insulationTripped");
+  
   insulationPeak=settings.getDouble("insulationPeak");
   if(!Double.isFinite(insulationPeak)||insulationPeak<0)
    throw new IllegalArgumentException("invalid virtual insulation state");
@@ -49,7 +49,8 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
   laminationLossJ=settings.contains("laminationLossJ")?number(settings,"laminationLossJ"):0;
   if(laminationLossJ<0||laminationLossJ>magnetizingLossJ+1e-6)throw new IllegalArgumentException("invalid core loss breakdown");
   if(copperLossJ<0||magnetizingLossJ<0)throw new IllegalArgumentException("invalid supervisor losses");
-  thermal=new SupervisorHeatLedger(settings.getCompound("thermalLedger"));
+  thermal=SupervisorHeatLedger.restoreForSupervisor(settings.getCompound("thermalLedger"));
+   insulationTripped=settings.getBoolean("insulationTripped")||thermal.faulted();
   int p=settings.getInt("p"),s=settings.getInt("s");if(p<10||p>WindingGeometry.MAX_TURNS||s<10||s>WindingGeometry.MAX_TURNS)throw new IllegalArgumentException("invalid supervisor turns");
   segments=settings.getInt("segments");var parsed=new ArrayList<Coil>();var tags=settings.getList("coils",10);
   if(tags.size()>MAX_COILS)throw new IllegalArgumentException("too many windings");
@@ -302,7 +303,7 @@ final class EmbeddedSupervisorDevice extends EmbeddedPersistentGridDevice.Built 
  }
  @Override CompoundTag apiPanel(){return livePanel(false);}
  @Override CompoundTag livePanel(boolean wired){
-  var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",core==null?"No validated magnetic loop":"FORMED");n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
+  var n=new CompoundTag();n.putString("kind","supervisor");n.putBoolean("formed",core!=null);n.putBoolean("wired",wired);n.putInt("p",settings.getInt("p"));n.putInt("s",settings.getInt("s"));n.putInt("segments",segments);n.putString("diagnosis",thermal.faulted()?"Thermal ledger fault - supervisor isolated":core==null?"No validated magnetic loop":"FORMED");n.putBoolean("thermalLedgerFault",thermal.faulted());n.putDouble("structureLossJ",settings.getDouble("structureLossJ"));if(settings.contains("root",4))n.putLong("root",settings.getLong("root"));if(settings.contains("selected",4))n.putLong("selected",settings.getLong("selected"));n.put("path",settings.getList("path",10).copy());n.put("reinforcements",settings.getList("reinforcements",10).copy());n.put("windingExtensions",settings.getList("windingExtensions",10).copy());
   n.putDouble("insulationLimit",insulationLimit);n.putDouble("insulationPeak",insulationPeak);n.putBoolean("insulationTripped",insulationTripped);n.putInt("insulationTripWinding",tripWinding);
   n.putDouble("copperLossJ",copperLossJ);n.putDouble("magnetizingLossJ",magnetizingLossJ);n.putDouble("laminationLossJ",laminationLossJ);
   n.putDouble("retainedHeatJ",thermal.retained());n.putDouble("releasedHeatJ",thermal.released());n.putDouble("trackedHeatJ",thermal.accepted());n.putInt("thermalServices",core==null?0:thermal.serviceUnits());
