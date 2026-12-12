@@ -10,9 +10,15 @@ import net.minecraft.util.RandomSource;
 final class LeviathanSoundscape{
  private record Key(UUID owner,int anchor,int layer){}
  private static final Map<Key,Loop> ACTIVE=new HashMap<>();
+ private static final Map<LeviathanPartEntity,Long> LAST_OBSERVED=new WeakHashMap<>();
+ private static long lastCleanup=Long.MIN_VALUE;
  static void observe(LeviathanPartEntity e,String section){
-  var mc=Minecraft.getInstance();if(mc.player==null||e.visualOwner()==null||mc.player.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5)>64*64)return;
-  ACTIVE.entrySet().removeIf(v->v.getValue().isStopped());
+  if(!section.equals("hp_ip")&&!section.equals("lp_b")&&!section.equals("bearing_2"))return;
+  var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||e.visualOwner()==null||mc.player.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5)>64*64)return;
+  long tick=mc.level.getGameTime();Long last=LAST_OBSERVED.get(e);
+  if(last!=null&&tick>=last&&tick-last<4)return;
+  LAST_OBSERVED.put(e,tick);
+  if(lastCleanup!=tick){ACTIVE.entrySet().removeIf(v->v.getValue().isStopped());lastCleanup=tick;}
   if(section.equals("hp_ip")){start(e,0,ElectricalSounds.LEVIATHAN_SHAFT.get());start(e,1,ElectricalSounds.LEVIATHAN_STEAM.get());start(e,3,ElectricalSounds.LEVIATHAN_ALARM.get());}
   else if(section.equals("lp_b"))start(e,0,ElectricalSounds.LEVIATHAN_SHAFT.get());
   else if(section.equals("bearing_2"))start(e,2,ElectricalSounds.LEVIATHAN_BEARING.get());
