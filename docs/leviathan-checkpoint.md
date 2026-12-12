@@ -42,3 +42,7 @@ Adds deterministic original OBJ/MTL generation for a four-body closed and inspec
 ## Integrated headless prototype checkpoint
 
 Nine new implementation commits add explicit grade profiles, fractional admission, bounded governor, profile-bound steam transactions, compensated energy ledger, headless simulation loop, sided Forge IFluidHandler adapter, sparse oriented structure blueprint, and bounded telemetry/phase. This tenth commit adds regression tests for their interaction. Synthetic profiles in tests are not IF97 calibration. The adapter is not registered on an in-world block and its registry identifiers and tag compatibility have not been verified in HBM. No formed collision structure, world tick integration, Create load coupling, GUI, animations, final mesh or release JAR is claimed. Test results are pending CI. No published build version is reused because no new mod JAR is released by this foundation workflow.
+
+## Construction frame registration
+
+Previous headless CI 49003466243 succeeded. This checkpoint registers ten real construction blocks in the dedicated HBM tab, adds bilingual catalog entries, recoverable item drops, persistent UUID ownership and four-direction validation. Shift-use the empty-handed supervisor to claim or release a complete frame. Models in this checkpoint are explicitly construction markers, not the final turbine. Operational fluid, mechanical and client rendering integration are not enabled. No release JAR is published.

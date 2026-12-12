@@ -190,9 +190,9 @@ public final class LabRegistry {
         for(var r:HvdcModuleBlock.Role.values()){HVDC_MODULES.put(r,BLOCKS.register(r.id,()->new HvdcModuleBlock(BlockBehaviour.Properties.of().strength(5).noOcclusion(),r)));ITEMS.register(r.id,()->new BlockItem(HVDC_MODULES.get(r).get(),new Item.Properties()));}
     }
     static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> HVDC_ENTITY=ENTITIES.register("hvdc_controller",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeHvdcEntity::new,HVDC.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
-    static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
+    static { GeneratorRegistry.register(); MechanicalRegistry.register(); LeviathanRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
-    static {for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN)
+    static {for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN&&section!=CreativeCatalog.Section.HBM)
         ITEMS.register("handbook_"+section.id,()->new EngineeringHandbookItem(section));
     }
     private static RegistryObject<Item> creativeItem(String id) {
@@ -223,5 +223,6 @@ public final class LabRegistry {
     public static final RegistryObject<CreativeModeTab> URBAN_TAB=creativeTab(CreativeCatalog.Section.URBAN,CreativeCatalog.Section.INFRASTRUCTURE);
     public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.URBAN);
     public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
+    public static final RegistryObject<CreativeModeTab> HBM_TAB=creativeTab(CreativeCatalog.Section.HBM,CreativeCatalog.Section.TOOLS);
     private LabRegistry() {}
 }

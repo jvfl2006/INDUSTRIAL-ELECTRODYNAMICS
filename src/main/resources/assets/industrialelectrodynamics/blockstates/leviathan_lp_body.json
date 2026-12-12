@@ -1,0 +1,1 @@
+{"variants":{"facing=east":{"model":"industrialelectrodynamics:block/leviathan_lp_body"},"facing=south":{"model":"industrialelectrodynamics:block/leviathan_lp_body","y":90},"facing=west":{"model":"industrialelectrodynamics:block/leviathan_lp_body","y":180},"facing=north":{"model":"industrialelectrodynamics:block/leviathan_lp_body","y":270}}}

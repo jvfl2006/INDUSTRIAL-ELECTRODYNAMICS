@@ -21,11 +21,12 @@ public final class CreativeCatalog {
         INFRASTRUCTURE("substation", "hv_busbar", 0x9ab8c8),
         URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
-        TOOLS("tools_safety", "hot_stick", 0xf6bbdf);
+        TOOLS("tools_safety", "hot_stick", 0xf6bbdf),
+        HBM("hbm_integration", "leviathan_lp_rotor", 0x80b6da);
         public final String id, icon;public final int color;
         Section(String id,String icon,int color){this.id=id;this.icon=icon;this.color=color;}
     }
-    static Section handbookSection(Section section){return section==Section.URBAN?Section.INFRASTRUCTURE:section;}
+    static Section handbookSection(Section section){return section==Section.URBAN?Section.INFRASTRUCTURE:section==Section.HBM?Section.GENERATION:section;}
     public record Family(String label,List<String> items){public Family{items=List.copyOf(items);}}
     private static Family family(String label,String... ids){return new Family(label,List.of(ids));}
     public static List<Family> families(Section section){return switch(section){
@@ -126,6 +127,9 @@ public final class CreativeCatalog {
             family("Protection relays", "hv_overcurrent_relay", "hv_pilot_relay", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
             family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester", "lv_arrester", "uhv_arrester", "uhvplus_arrester", "experimental_arrester"),
             family("Engineering handbook", "handbook_protection_control")
+        );
+        case HBM -> List.of(
+            family("Leviathan construction", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust")
         );
         case TOOLS -> List.of(
             family("Tools", "wire_cutters", "hot_stick", "protection_link"),

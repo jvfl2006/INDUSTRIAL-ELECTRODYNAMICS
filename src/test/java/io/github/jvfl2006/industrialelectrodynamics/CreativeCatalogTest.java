@@ -44,10 +44,11 @@ class CreativeCatalogTest {
         ids.addAll(List.of("lab_extended_rectifier_single","lab_extended_inverter_single","lab_extended_frequency_single","lab_extended_rectifier_three","lab_extended_inverter_three","lab_extended_frequency_three"));
         ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","converter_pause_module","three_phase_observation_panel","uhv_voltage_divider","uhv_disconnector"));
         ids.addAll(List.of("urban_street_led","urban_street_sodium","urban_floodlight","urban_high_bay","urban_ceiling_led","urban_tube_light","urban_concrete_pole","urban_wood_pole","urban_crossarm","urban_street_bracket","urban_transformer_bracket","urban_pole_transformer_single","urban_pole_transformer_three","urban_distribution_board","urban_energy_bridge"));
-        for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN)ids.add("handbook_"+section.id);
+        ids.addAll(List.of("leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust"));
+        for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN&&section!=CreativeCatalog.Section.HBM)ids.add("handbook_"+section.id);
         for(var k:GridKind.values())if(k.name().startsWith("CLASS_"))ids.add(k.id);
         assertEquals(ids,CreativeCatalog.validate(ids));
-        assertEquals(11,CreativeCatalog.Section.values().length);
+        assertEquals(12,CreativeCatalog.Section.values().length);
         assertEquals(15,CreativeCatalog.items(CreativeCatalog.Section.URBAN).size());
     }
     @Test void monumentalAccessAndStationEventFamilies(){
