@@ -608,6 +608,14 @@ public final class NativeAuthorityRuntime {
                 var grid=data.grid();
                 view.updateTransformerAudio(grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id()));
             }
+            if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire()){
+                var grid=data.grid();var state=lab.getBlockState();
+                if(grid.suspended(spec.id())||Math.floorMod(level.getGameTime()+pos.asLong(),4)==0){
+                    var panel=grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id());
+                    int light=UrbanLighting.light(panel.getDouble("watts"),lab.kind().resistor.watts(),UrbanLighting.maximum(lab.kind()),panel.getBoolean("measured")&&!panel.getBoolean("failed"));
+                    if(state.getValue(NativeUrbanLampBlock.LIGHT)!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
+                }
+            }
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
         }
     }

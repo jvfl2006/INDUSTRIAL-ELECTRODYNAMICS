@@ -52,6 +52,7 @@ final class NativePanelDispatch {
         }
         if(!type.contains(":")&&!type.equals("lead_charger")&&!type.equals("tesla")){
             var kind=LabKind.valueOf(type);boolean applied;
+            if(kind.luminaire())throw new IllegalArgumentException("Luminaire has fixed load; use external switching");
             if(kind.resistive())applied=NativeAuthorityRuntime.configureResistor(level,view,config.getDouble("resistance"));
             else if(kind.passive())applied=NativeAuthorityRuntime.configureReactive(level,view,config.getDouble("value"),config.getDouble("resistance"));
             else throw new IllegalArgumentException("native panel control not implemented for "+type);

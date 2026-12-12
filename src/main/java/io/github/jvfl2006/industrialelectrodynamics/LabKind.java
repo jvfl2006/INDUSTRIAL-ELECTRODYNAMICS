@@ -61,7 +61,13 @@ public enum LabKind {
     RESISTOR_CERAMIC("resistor_ceramic",new ResistorPhysics.Profile(0.1,10000,10,1000,1000,100,900,260,650,0.0004,"Nichrome")),
     RESISTOR_INDUSTRIAL("resistor_industrial",new ResistorPhysics.Profile(0.1,10000,10,10000,3600,300,12000,150,400,0.0004,"Nichrome")),
     RESISTOR_BRAKING("resistor_braking",new ResistorPhysics.Profile(0.01,1000,1,100000,15000,1000,55000,350,750,0.00015,"FeCrAl")),
-    RESISTOR_BANK("resistor_bank_module",new ResistorPhysics.Profile(0.1,100000,100,500000,36000,2400,180000,300,850,0.00015,"FeCrAl"));
+    RESISTOR_BANK("resistor_bank_module",new ResistorPhysics.Profile(0.1,100000,100,500000,36000,2400,180000,300,850,0.00015,"FeCrAl")),
+    URBAN_STREET_LED("urban_street_led",UrbanLighting.load(220,100)),
+    URBAN_STREET_SODIUM("urban_street_sodium",UrbanLighting.load(220,150)),
+    URBAN_FLOODLIGHT("urban_floodlight",UrbanLighting.load(220,400)),
+    URBAN_HIGH_BAY("urban_high_bay",UrbanLighting.load(220,200)),
+    URBAN_CEILING_LED("urban_ceiling_led",UrbanLighting.load(220,24)),
+    URBAN_TUBE_LIGHT("urban_tube_light",UrbanLighting.load(220,72));
     public final String id;
     public final double defaultValue, defaultResistance;
     public final ResistorPhysics.Profile resistor;
@@ -84,6 +90,7 @@ public enum LabKind {
         return io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidDesign.Case.valueOf(id.substring(prefix.length()).toUpperCase(java.util.Locale.ROOT));
     }
     public boolean battery(){return this==BATTERY_TEST||constructedBattery();}
+    public boolean luminaire(){return id.startsWith("urban_");}
     public boolean resistive(){return resistor!=null;}
     public boolean recorder(){return this==EXPERIMENTAL_RECORDER||this==QUALITY_RECORDER;}
     public boolean meter(){return recorder()||this==MULTIMETER||this==AMMETER||this==OSCILLOSCOPE;}

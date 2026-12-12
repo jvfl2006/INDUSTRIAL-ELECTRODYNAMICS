@@ -93,6 +93,7 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_wiring")
         );
         case INFRASTRUCTURE -> List.of(
+            family("Urban lighting", "urban_street_led", "urban_street_sodium", "urban_floodlight", "urban_high_bay", "urban_ceiling_led", "urban_tube_light"),
             family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
             family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar", "lv_busbar", "mv_busbar", "hv245_busbar", "ehv_busbar", "uhv_busbar", "uhvplus_busbar", "experimental_busbar", "lv_aluminium_busbar", "mv_aluminium_busbar", "hv145_aluminium_busbar", "ehv_aluminium_busbar", "uhv_aluminium_busbar", "uhvplus_aluminium_busbar", "experimental_aluminium_busbar", "lv_busbar_junction", "mv_busbar_junction", "hv245_busbar_junction", "ehv_busbar_junction", "uhv_busbar_junction", "uhvplus_busbar_junction", "experimental_busbar_junction"),
             family("Three-phase line", "three_phase_line"),

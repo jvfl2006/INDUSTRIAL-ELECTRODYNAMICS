@@ -44,6 +44,11 @@ public final class PanelData {
             t.putDouble("thermalJ",io.github.jvfl2006.industrialelectrodynamics.physics.ResistorPhysics.thermalEnergy(p,state));t.putDouble("energy",state.energy());t.putDouble("damage",state.damage());
             t.putString("state",state.failed()?"FAILED":state.celsius()>=525?"GLOWING":state.celsius()>20+p.nominalRise()?"OVERHEAT":m==null?"IDLE":"ON");
             if(m!=null){putReading(t,m.reading());t.putDouble("dt",m.dt());t.putDouble("frequency",m.frequency());t.putDouble("instantV",m.instantaneousV());t.putDouble("instantI",m.instantaneousI());}
+            if(k.luminaire()){
+                t.putBoolean("luminaire",true);t.putInt("kelvin",UrbanLighting.kelvin(k));t.putInt("maximumLight",UrbanLighting.maximum(k));
+                int light=UrbanLighting.light(t.getDouble("watts"),p.watts(),UrbanLighting.maximum(k),t.getBoolean("measured")&&!state.failed());
+                t.putInt("light",light);t.putString("state",state.failed()?"FAILED":light>0?"ON":"IDLE");
+            }
             return t;
         }
     }

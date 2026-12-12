@@ -43,6 +43,7 @@ final class NativeLabDeviceEntity extends IedDeviceBlockEntity{
     }
     @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
         super.nativeVisualTick(server,state);var s=getBlockState();var k=kind();var n=state.getCompound(key());visualTicks++;
+        if(k.luminaire())return; // Brightness is applied from the committed measurement, not temperature.
         if(k.resistive()){
             double temp=n.getDouble("temperature");var next=s.setValue(ResistorVisualProperties.HOT,temp>=525).setValue(ResistorVisualProperties.FAILED,n.getBoolean("failed"));
             if(next!=s){server.setBlock(worldPosition,next,3);setChanged();}

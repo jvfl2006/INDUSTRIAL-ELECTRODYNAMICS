@@ -54,7 +54,7 @@ public final class LabScreen extends Screen {
             addRenderableWidget(Button.builder(tr("apply"),b->apply()).bounds(x+12,y+133,140,20).build()).active=data.getBoolean("editable");
             addRenderableWidget(Button.builder(tr("reset"),b->reset()).bounds(x+160,y+133,137,20).build());
             updateFields();
-        }else if(resistor()){
+        }else if(resistor()&&!data.getBoolean("luminaire")){
             field("resistance",12,54,90);
             addRenderableWidget(Button.builder(tr("apply_short"),b->apply()).bounds(x+108,y+54,91,19).build()).active=data.getBoolean("editable")&&!data.getBoolean("failed");
             addRenderableWidget(Button.builder(tr("reset_short"),b->reset()).bounds(x+205,y+54,92,19).build());
@@ -133,6 +133,19 @@ public final class LabScreen extends Screen {
             row(g,163,"V RMS  "+num("vrms","V"),"I RMS  "+num("irms","A"));
             row(g,175,"P  "+num("watts","W"),"S  "+num("va","VA"));
             row(g,187,"PF  "+num("pf",""),String.format(Locale.ROOT,"dt %.4f ms",data.getDouble("dt")*1000));
+        }else if(data.getBoolean("luminaire")){
+            boolean valid=sinceReply<=100&&!data.getBoolean("numericalSuspended")&&!data.getBoolean("failed");
+            int light=valid?data.getInt("light"):0;
+            g.fill(x+10,y+31,x+300,y+86,0xff102027);
+            g.drawString(font,tr("urban_light_level"),x+16,y+37,MUTED,false);
+            g.drawString(font,light+" / "+data.getInt("maximumLight"),x+16,y+50,ACCENT,false);
+            for(int i=0;i<15;i++)g.fill(x+16+i*18,y+66,x+32+i*18,y+77,i<light?0xffefcb78:0xff32414a);
+            row(g,98,"V RMS "+num("vrms","V"),"I RMS "+num("irms","A"));
+            row(g,113,"P "+num("watts","W"),"Rated "+fmt(data.getDouble("ratedP"))+" W");
+            row(g,128,"T "+fmt(data.getDouble("temperature"))+" C",data.getInt("kelvin")+" K");
+            row(g,143,"E "+fmt(data.getDouble("energy"))+" J","Vn "+fmt(data.getDouble("ratedV"))+" V");
+            g.drawString(font,tr("urban_fixed_load"),x+12,y+165,MUTED,false);
+            g.drawString(font,tr("urban_control_external"),x+12,y+180,MUTED,false);
         }else if(resistor()){
             g.drawString(font,"Set resistance (ohm)  |  "+data.getString("material"),x+12,y+34,MUTED,false);
             g.drawString(font,"Range "+fmt(data.getDouble("minR"))+" - "+fmt(data.getDouble("maxR"))+" ohm",x+12,y+76,MUTED,false);
