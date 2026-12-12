@@ -1,8 +1,8 @@
-name: Leviathan actual client evidence
+name: Leviathan 172.38 extended performance benchmark
 on:
   workflow_dispatch:
   push:
-    branches: [wip-project-leviathan]
+    branches: [test-leviathan-17238-performance]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -12,7 +12,6 @@ on:
       - 'tools/generate_leviathan_runtime.py'
       - 'gradle.properties'
       - 'src/main/resources/assets/industrialelectrodynamics/models/**'
-      - 'src/main/resources/assets/industrialelectrodynamics/shaders/**'
       - 'tools/generate_leviathan_part_textures.py'
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,9 +21,14 @@ permissions:
 jobs:
   graphical:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        machines: [0, 1, 2, 4, 8, 16]
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
+      IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -46,7 +50,7 @@ jobs:
           EOF
           printf "\nminecraft { accessTransformer = file('ied-client-smoke-at.cfg') }\n" >> "$RUNNER_TEMP/leviathan-client/build.gradle"
           mkdir -p run "$RUNNER_TEMP/leviathan-client/run"
-          printf 'lang:pt_br\ntutorialStep:none\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
+          printf 'lang:pt_br\ntutorialStep:none\nrenderDistance:12\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
           printf 'eula=true\n' > run/eula.txt
           cat > run/server.properties <<'EOF'
           level-name=ied_leviathan_graphical_world
@@ -55,7 +59,7 @@ jobs:
           enforce-secure-profile=false
           server-ip=127.0.0.1
           server-port=25571
-          view-distance=6
+          view-distance=12
           simulation-distance=4
           spawn-protection=0
           difficulty=peaceful
@@ -75,27 +79,14 @@ jobs:
           done
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
           (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1)
-          grep -F IED_LEVIATHAN_GRAPHICAL_PASS leviathan-graphical-client.log
-          ! grep -F IED_LEVIATHAN_GRAPHICAL_FAIL leviathan-graphical-client.log
-          grep -F IED_LEVIATHAN_CATALOG_PASS leviathan-graphical-client.log
-          grep -F IED_LEVIATHAN_GPU_PASS leviathan-graphical-client.log
-          for n in external cutaway tab-0 tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 creative-hbm; do
-            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-$n.png"
-          done
-          for n in hp-detail lp-detail coupling opposite top rotor-detail; do
-            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-machine-$n.png"
-          done
-          for part in supervisor foundation bearing hp_body lp_body hp_rotor lp_rotor coupling inlet exhaust; do
-            for side in front rear; do
-              test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-part-$part-$side.png"
-            done
-          done
-          grep -F 'IED_LEVIATHAN_FRAME_TIMING: view=external' leviathan-graphical-client.log
-          grep -F 'IED_LEVIATHAN_FRAME_TIMING: view=cutaway' leviathan-graphical-client.log
+          grep -F IED_LEVIATHAN_BENCH_PASS leviathan-graphical-client.log
+          ! grep -F IED_LEVIATHAN_BENCH_FAIL leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_BENCH:' leviathan-graphical-client.log
+          if [ '${{ matrix.machines }}' != '0' ]; then grep -F 'view=all_synthetic_1500rpm' leviathan-graphical-client.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-actual-client-evidence
+          name: leviathan-performance-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
