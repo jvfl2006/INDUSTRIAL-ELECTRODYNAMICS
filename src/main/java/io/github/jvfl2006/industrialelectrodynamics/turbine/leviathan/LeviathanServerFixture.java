@@ -87,7 +87,30 @@ public final class LeviathanServerFixture{
      check(level.destroyBlock(origin,false),"complete root break");
      for(var r:LeviathanBlueprint.required(turns,true))check(level.isEmptyBlock(pos(base,r.cell())),"root break left marker");
      for(var cell:LeviathanBlueprint.proxies(turns,true))check(level.isEmptyBlock(pos(base,cell)),"root break left proxy");
-     LOG.info("IED_LEVIATHAN_SINGLE_ITEM_PASS: orientation={} removal and redeployment",turns);
+     // Exercise the actual survival item and mining-event path, not only the administrative deployment.
+     var fake=net.minecraftforge.common.util.FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(("ied-leviathan-"+turns).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"IEDFixture"+turns));
+     fake.setPos(origin.getX()+30,origin.getY()+30,origin.getZ()+30);
+     fake.setYRot(facing.toYRot());
+     fake.getAbilities().instabuild=false;
+     var item=LeviathanRegistry.part(LeviathanBlueprint.Part.SUPERVISOR).asItem();
+     var stack=new net.minecraft.world.item.ItemStack(item);fake.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,stack);
+     level.setBlock(origin.below(),Blocks.STONE.defaultBlockState(),3);
+     var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(origin.below()),Direction.UP,origin.below(),false);
+     var ctx=new net.minecraft.world.item.context.BlockPlaceContext(fake,net.minecraft.world.InteractionHand.MAIN_HAND,stack,hit);
+     check(((net.minecraft.world.item.BlockItem)item).place(ctx).consumesAction(),"survival item placement rejected");
+     check(stack.isEmpty(),"survival placement must consume exactly one item");
+     check(level.getBlockEntity(origin) instanceof LeviathanPartEntity placedEntity&&placedEntity.visualFormed(),"survival deployment did not form");
+     var anchor=pos(base,LeviathanBlueprint.required(turns,true).stream().filter(r->r.part()==LeviathanBlueprint.Part.HP_ROTOR).findFirst().orElseThrow().cell());
+     var breakEvent=new net.minecraftforge.event.level.BlockEvent.BreakEvent(level,anchor,level.getBlockState(anchor),fake);
+     LeviathanPickupEvents.breakMachine(breakEvent);
+     check(breakEvent.isCanceled(),"component mining not intercepted");
+     for(var r:LeviathanBlueprint.required(turns,true))check(level.isEmptyBlock(pos(base,r.cell())),"pickup left marker");
+     for(var cell:LeviathanBlueprint.proxies(turns,true))check(level.isEmptyBlock(pos(base,cell)),"pickup left collision proxy");
+     var drops=level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,new net.minecraft.world.phys.AABB(origin).inflate(2),e->e.getItem().is(item));
+     check(drops.stream().mapToInt(e->e.getItem().getCount()).sum()==1,"pickup must return exactly one turbine item");
+     drops.forEach(net.minecraft.world.entity.Entity::discard);
+     level.removeBlock(origin.below(),false);
+     LOG.info("IED_LEVIATHAN_SINGLE_ITEM_PASS: orientation={} removal, survival deployment and one-item pickup",turns);
     }
    }
    if(mode.equals("1")){
