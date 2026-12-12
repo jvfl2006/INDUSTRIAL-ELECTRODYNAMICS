@@ -111,7 +111,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static void draw(PoseStack.Pose pose,VertexConsumer consumer,Group group,int light,int overlay){
   int tile=group.material();float u0=(tile%8*64+1.5f)/512,u1=(tile%8*64+62.5f)/512;
   float v0=(tile/8*64+1.5f)/256,v1=(tile/8*64+62.5f)/256;
-  var a=group.data();
+  var a=group.data();LeviathanGraphicalSmoke.submitted(a.length/15);
   for(int i=0;i<a.length;i+=15){
    float nx=a[i+12],ny=a[i+13],nz=a[i+14];
    for(int j=0;j<4;j++){
