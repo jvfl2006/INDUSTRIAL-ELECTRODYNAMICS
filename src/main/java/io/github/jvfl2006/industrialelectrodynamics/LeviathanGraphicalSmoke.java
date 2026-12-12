@@ -14,7 +14,9 @@ public final class LeviathanGraphicalSmoke {
  private static final int EXPECTED=Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1"));
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static final Map<UUID,Set<String>> SEEN=new HashMap<>();
- private static final List<Long> INTERVAL=new ArrayList<>(),QUADS=new ArrayList<>();
+ private static final List<Long> INTERVAL=new ArrayList<>(),QUADS=new ArrayList<>(),MAIN_QUADS=new ArrayList<>(),SHADOW_QUADS=new ArrayList<>(),MAIN_NS=new ArrayList<>(),SHADOW_NS=new ArrayList<>();
+ private static final int SAMPLES=180,WARMUP=60;
+ private static boolean candidate;
  private static final String[] MODES={"","lp_a","all","all"};
  static double visualRpm(double actual){return ENABLED&&phase==2&&mode==3?1500:actual;}
  private static final boolean SHADERS="true".equals(System.getenv("IED_SHADER_ACTIVE"));
@@ -32,19 +34,21 @@ public final class LeviathanGraphicalSmoke {
   return Boolean.TRUE.equals(shaderCheck.invoke(shaderApi));
  }
  private static int phase,age,settle,mode,frames;
- private static long previous,submitted,startDraws,startUploads;
+ private static long previous,submitted,startDraws,startUploads,mainQuads,shadowQuads,mainNs,shadowNs;
+ static boolean profiling(){return ENABLED;}
+ static void renderTime(boolean shadow,long nanos){if(ENABLED){if(shadow)shadowNs+=nanos;else mainNs+=nanos;}}
  static void drawn(UUID id,String section){if(ENABLED&&id!=null)SEEN.computeIfAbsent(id,k->new HashSet<>()).add(section);}
- static void submitted(long count){if(ENABLED)submitted+=count;}
- private static void nextMode(){for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();startDraws=LeviathanGpuCache.draws();startUploads=LeviathanGpuCache.uploads();}
+ static void submitted(long count,boolean shadow){if(ENABLED){submitted+=count;if(shadow)shadowQuads+=count;else mainQuads+=count;}}
+ private static void nextMode(){LeviathanShaderPass.benchmarkOptimization(candidate);for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();MAIN_QUADS.clear();SHADOW_QUADS.clear();MAIN_NS.clear();SHADOW_NS.clear();startDraws=LeviathanGpuCache.draws();startUploads=LeviathanGpuCache.uploads();}
  private static double percentile(List<Long> list,double p){var sorted=list.stream().sorted().toList();return sorted.get((int)Math.ceil(p*sorted.size())-1);}
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
   if(!ENABLED||event.phase!=TickEvent.Phase.END)return;
-  long count=submitted;submitted=0;
+  long count=submitted,mq=mainQuads,sq=shadowQuads,mn=mainNs,sn=shadowNs;submitted=mainQuads=shadowQuads=mainNs=shadowNs=0;
   if(phase!=2)return;
   long now=System.nanoTime();long elapsed=previous==0?0:now-previous;previous=now;
-  if(++frames<=60)return;
-  if(elapsed>0){INTERVAL.add(elapsed);QUADS.add(count);}
-  if(INTERVAL.size()<180)return;
+  if(++frames<=WARMUP)return;
+  if(elapsed>0){INTERVAL.add(elapsed);QUADS.add(count);MAIN_QUADS.add(mq);SHADOW_QUADS.add(sq);MAIN_NS.add(mn);SHADOW_NS.add(sn);}
+  if(INTERVAL.size()<SAMPLES)return;
   double p50=percentile(INTERVAL,.50)/1e6,p95=percentile(INTERVAL,.95)/1e6,p99=percentile(INTERVAL,.99)/1e6;
   double avg=INTERVAL.stream().mapToLong(Long::longValue).average().orElseThrow()/1e6;
   if(EXPECTED>0&&percentile(QUADS,.50)==0){LOG.error("IED_LEVIATHAN_BENCH_FAIL: no geometry submitted");phase=9;Minecraft.getInstance().stop();return;}
@@ -54,11 +58,15 @@ public final class LeviathanGraphicalSmoke {
   }catch(Exception ex){LOG.error("IED_LEVIATHAN_BENCH_FAIL: shader state changed",ex);phase=9;Minecraft.getInstance().stop();return;}
   var mc=Minecraft.getInstance();
   String label=mode==0?"closed":mode==3?"all_synthetic_1500rpm":MODES[mode];
-  net.minecraft.client.Screenshot.grab(mc.gameDirectory,"leviathan-"+label+".png",mc.getMainRenderTarget(),msg->LOG.info("Shader evidence: {}",msg.getString()));
+  String variant=candidate?"optimized":"reference";
+  net.minecraft.client.Screenshot.grab(mc.gameDirectory,"leviathan-"+variant+"-"+label+".png",mc.getMainRenderTarget(),msg->LOG.info("Shader evidence: {}",msg.getString()));
   LOG.info("IED_LEVIATHAN_SHADER_MODE: active={} accelerated={} machines={} mode={}",SHADERS,LeviathanGpuCache.enabled(),EXPECTED,label);
   LOG.info("IED_LEVIATHAN_GPU_BENCH: machines={} mode={} draws={} uploads={}",EXPECTED,MODES[mode],LeviathanGpuCache.draws()-startDraws,LeviathanGpuCache.uploads()-startUploads);
   LOG.info("IED_LEVIATHAN_BENCH: machines={} view={} samples={} avg_ms={} p50_ms={} p95_ms={} p99_ms={} quads_p50={}",EXPECTED,mode==0?"closed":mode==3?"all_synthetic_1500rpm":MODES[mode],INTERVAL.size(),avg,p50,p95,p99,percentile(QUADS,.50));
-  if(++mode<(EXPECTED==0?1:MODES.length)){nextMode();return;}
+  LOG.info("IED_LEVIATHAN_PAIRED: variant={} machines={} shaders={} view={} p50_ms={} p95_ms={} p99_ms={} main_quads={} shadow_quads={} main_cpu_ms={} shadow_cpu_ms={}",variant,EXPECTED,SHADERS,label,p50,p95,p99,percentile(MAIN_QUADS,.50),percentile(SHADOW_QUADS,.50),percentile(MAIN_NS,.50)/1e6,percentile(SHADOW_NS,.50)/1e6);
+  // Counterbalance pair ordering by mode to reduce thermal/cache drift.
+  if(EXPECTED>0&&SHADERS&&candidate==(mode%2==1)){candidate=!candidate;nextMode();return;}
+  if(++mode<(EXPECTED==0?1:MODES.length)){candidate=EXPECTED>0&&SHADERS&&mode%2==1;nextMode();return;}
   LOG.info("IED_LEVIATHAN_BENCH_PASS: machines={}",EXPECTED);phase=9;Minecraft.getInstance().stop();
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
