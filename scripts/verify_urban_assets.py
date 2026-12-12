@@ -19,6 +19,7 @@ for id_ in ids:
             assert all(0<=x<y<=16 for x,y in zip(e["from"],e["to"])),(id_,e)
             for face in e["faces"].values():
                 assert face["texture"][1:] in m["textures"],(id_,face)
+                if "uv" in face:assert len(face["uv"])==4 and all(0<=v<=16 for v in face["uv"]),(id_,face)
         for value in m["textures"].values():
             if value.startswith(ns+":"):
                 p=a/"textures"/(value.split(":",1)[1]+".png")

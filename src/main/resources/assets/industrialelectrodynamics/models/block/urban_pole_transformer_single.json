@@ -8,7 +8,7 @@
     "wood": "industrialelectrodynamics:block/urban/treated_wood",
     "ceramic": "industrialelectrodynamics:block/urban/porcelain",
     "copper": "industrialelectrodynamics:block/urban/copper",
-    "plate": "industrialelectrodynamics:block/urban/plate"
+    "plate": "industrialelectrodynamics:block/urban/cabinet_nameplate"
   },
   "elements": [
     {
@@ -894,10 +894,22 @@
           "texture": "#plate"
         },
         "north": {
-          "texture": "#plate"
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "south": {
-          "texture": "#plate"
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "west": {
           "texture": "#plate"
