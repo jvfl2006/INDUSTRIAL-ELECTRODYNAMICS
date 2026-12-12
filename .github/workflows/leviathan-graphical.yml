@@ -12,6 +12,7 @@ on:
       - 'tools/generate_leviathan_runtime.py'
       - 'gradle.properties'
       - 'src/main/resources/assets/industrialelectrodynamics/models/**'
+      - 'src/main/resources/assets/industrialelectrodynamics/shaders/**'
       - 'tools/generate_leviathan_part_textures.py'
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
