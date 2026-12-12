@@ -112,11 +112,22 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   if(dt>0){double blend=-Math.expm1(-dt/3);double previous=clock.display;clock.display+=(display-clock.display)*blend;clock.opening+=(opening-clock.opening)*blend;clock.cover+=Math.max(-dt/20,Math.min(dt/20,cover-clock.cover));clock.phase+=(previous+clock.display)*.5*dt/1200;clock.phase-=Math.floor(clock.phase);clock.time=now;}
   return clock;
  }
+ // Actual local section extent, including raised maintenance cover. Conservative across all LODs.
+ private static net.minecraft.world.phys.AABB sectionBounds(LeviathanPartEntity e,String section){
+  int anchor=e.visualAnchorX();
+  double lo=switch(section){case "bearing_0"->0;case "hp_ip"->3;case "bearing_1"->11;case "lp_a"->13;case "bearing_2"->21;case "lp_b"->23;case "bearing_3"->31;case "lp_c"->33;default->41;};
+  double hi=switch(section){case "bearing_0"->3;case "hp_ip"->11;case "bearing_1"->13;case "lp_a"->21;case "bearing_2"->23;case "lp_b"->31;case "bearing_3"->33;case "lp_c"->41;default->43;};
+  double x=e.getBlockPos().getX()+.5,z=e.getBlockPos().getZ()+.5,y=e.getBlockPos().getY()-5;
+  int dx=e.facing().getStepX(),dz=e.facing().getStepZ();
+  double a=lo-anchor-.5,b=hi-anchor-.5;
+  return new net.minecraft.world.phys.AABB(x+Math.min(dx*a,dx*b)-Math.abs(dz)*5.5-.1,y-.1,z+Math.min(dz*a,dz*b)-Math.abs(dx)*5.5-.1,
+    x+Math.max(dx*a,dx*b)+Math.abs(dz)*5.5+.1,y+12.6,z+Math.max(dz*a,dz*b)+Math.abs(dx)*5.5+.1);
+ }
  @Override public void render(LeviathanPartEntity e,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
   LeviathanSoundscape.observe(e,section);
-  if(frustum!=null&&!frustum.isVisible(e.getRenderBoundingBox()))return;
+  if(frustum!=null&&!frustum.isVisible(sectionBounds(e,section)))return;
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   boolean gpu=LeviathanGpuCache.enabled();
