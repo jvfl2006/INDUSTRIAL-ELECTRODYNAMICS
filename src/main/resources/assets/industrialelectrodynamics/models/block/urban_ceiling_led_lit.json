@@ -4,7 +4,7 @@
     "particle": "industrialelectrodynamics:block/urban/galvanized",
     "metal": "industrialelectrodynamics:block/urban/cast_aluminium",
     "dark": "industrialelectrodynamics:block/urban/rubber",
-    "lens": "industrialelectrodynamics:block/urban/lens_cool",
+    "lens": "industrialelectrodynamics:block/urban/panel_diffuser_on",
     "ceramic": "industrialelectrodynamics:block/urban/porcelain",
     "copper": "industrialelectrodynamics:block/urban/copper"
   },
@@ -89,22 +89,58 @@
       "shade": false,
       "faces": {
         "down": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "up": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "north": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
         },
         "south": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
         },
         "west": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
         },
         "east": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
         }
       }
     },
