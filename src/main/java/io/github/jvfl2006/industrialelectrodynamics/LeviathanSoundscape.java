@@ -29,10 +29,14 @@ final class LeviathanSoundscape{
  }
  private static final class Loop extends AbstractTickableSoundInstance{
   private final LeviathanPartEntity source;private final int layer;
-  Loop(LeviathanPartEntity e,int layer,SoundEvent event){super(event,SoundSource.BLOCKS,RandomSource.create());source=e;this.layer=layer;looping=true;delay=0;relative=false;x=e.getBlockPos().getX()+.5;y=e.getBlockPos().getY()+.5;z=e.getBlockPos().getZ()+.5;volume=gain(e,layer);pitch=.8f;}
+  Loop(LeviathanPartEntity e,int layer,SoundEvent event){super(event,SoundSource.BLOCKS,RandomSource.create());source=e;this.layer=layer;looping=true;delay=0;relative=false;x=e.getBlockPos().getX()+.5;y=e.getBlockPos().getY()+.5;z=e.getBlockPos().getZ()+.5;volume=.001f;pitch=.65f;}
   @Override public void tick(){
-   var mc=Minecraft.getInstance();if(mc.level!=source.getLevel()||source.isRemoved()||!source.visualFormed()||mc.player==null||mc.player.distanceToSqr(x,y,z)>80*80||gain(source,layer)<.005){stop();return;}
-   volume+=(gain(source,layer)-volume)*.15f;pitch=layer==3?1f:(float)(.65+.65*Math.min(1,source.visualRpm()/1500));
+   var mc=Minecraft.getInstance();if(mc.level!=source.getLevel()||source.isRemoved()||!source.visualFormed()||mc.player==null||mc.player.distanceToSqr(x,y,z)>80*80 ){stop();return;}
+   float target=gain(source,layer);
+   volume+=(target-volume)*.15f;
+   float targetPitch=layer==3?1f:(float)(.65+.65*Math.max(0,Math.min(1,source.visualRpm()/1500)));
+   pitch+=(targetPitch-pitch)*.12f;
+   if(target<.005f&&volume<.002f)stop();
   }
  }
 }
