@@ -84,11 +84,21 @@ def tube(m,g,mat,a,b,r,n=24,inner=0):
             m.polygon([b,rb[i],rb[j]])
 def shell(m,g,mat,a,b,r,inner,start,stop,n):
     select(m,g,mat)
-    # Split long painted surfaces along the shaft to avoid one stretched UV.
     count=max(1,math.ceil((b-a)/1.3))
-    for j in range(count):
-        x=a+(b-a)*j/count;xx=a+(b-a)*(j+1)/count
-        m.shell(x,xx,r,inner,start,stop,n)
+    def point(x,rad,theta):return (x,AX+rad*math.cos(theta),AX+rad*math.sin(theta))
+    for i in range(n):
+        t=start+(stop-start)*i/n;u=start+(stop-start)*(i+1)/n
+        for j in range(count):
+            x=a+(b-a)*j/count;xx=a+(b-a)*(j+1)/count
+            m.polygon([point(x,r,t),point(x,r,u),point(xx,r,u),point(xx,r,t)])
+            if inner:m.polygon([point(xx,inner,t),point(xx,inner,u),point(x,inner,u),point(x,inner,t)])
+        if inner:
+            m.polygon([point(a,inner,t),point(a,inner,u),point(a,r,u),point(a,r,t)])
+            m.polygon([point(b,r,t),point(b,r,u),point(b,inner,u),point(b,inner,t)])
+    if inner and stop-start<2*math.pi-1e-8:
+        for theta,reverse in ((start,True),(stop,False)):
+            q=[point(a,inner,theta),point(a,r,theta),point(b,r,theta),point(b,inner,theta)]
+            m.polygon(q[::-1] if reverse else q)
 def bolt(m,g,x,y,z,n=12):
     tube(m,g,'flange',(x,y,z),(x,y+.035,z),.105,n)
     tube(m,g,'bolt',(x,y+.035,z),(x,y+.135,z),.077,6)
@@ -111,12 +121,11 @@ def header(m,a,b,n):
         tube(m,'outside_header','insulation',(start,10.25,AX),(end,10.25,AX),.32,n)
         for x in (start,end-.08):
             tube(m,'outside_header_flange','flange',(x,10.25,AX),(x+.08,10.25,AX),.4,n)
-        if end-start>1.5:
+        if a>=13 and b-a>=8:
             x=(start+end)/2
-            box(m,'outside_header_bracket','base',x-.12,x+.12,9.45,10.03,AX-.25,AX+.25)
+            box(m,'cover_header_bracket','base',x-.12,x+.12,9.53,10.03,AX-.25,AX+.25)
 def bearing(m,label,a,b,anchor,lod,n):
-    x=anchor+.5 if label!='bearing_4' else 41.75
-    x=min(b-.8,max(a+.8,x))
+    x=(a+b)/2
     box(m,'outside_bearing_base','flange',max(a,x-1),min(b,x+1),.82,1.02,2.05,8.95)
     box(m,'outside_pedestal','base',x-.75,x+.75,1.02,4.82,4.45,6.55)
     box(m,'outside_pedestal','flange',x-.9,x+.9,4.45,4.82,4.28,6.72)
@@ -137,7 +146,7 @@ def bearing(m,label,a,b,anchor,lod,n):
         if hi>lo:
             tube(m,'rotating_coupling','steel',(lo,AX,AX),(hi,AX,AX),.75,n,.43)
             for i in range(8 if lod<2 else 4):
-                angle=i*math.pi/4;yy=AX+.62*math.cos(angle);zz=AX+.62*math.sin(angle)
+                angle=i*2*math.pi/(8 if lod<2 else 4);yy=AX+.62*math.cos(angle);zz=AX+.62*math.sin(angle)
                 tube(m,'rotating_coupling','bolt',(lo,yy,zz),(hi,yy,zz),.055,6)
         if label=='bearing_0':
             box(m,'outside_turning_gear','paint',.18,1.2,1.05,2.15,6.65,8.05)
@@ -194,6 +203,10 @@ def body(m,label,a,b,lod,n):
         for x in (a+.4,center,b-.4):
             box(m,'outside_exhaust_rib','flange',x-.075,x+.075,1.02,AX-r*.72,z0-.06,z0+.15)
             box(m,'outside_exhaust_rib','flange',x-.075,x+.075,1.02,AX-r*.72,z1-.15,z1+.06)
+        for lo,hi in ((a+.4,center-.4),(center+.4,b-.4)):
+            box(m,'outside_exhaust_floor','flange',lo,hi,1.02,1.2,z0,z1)
+        for lo,hi in ((z0,AX-.4),(AX+.4,z1)):
+            box(m,'outside_exhaust_floor','flange',center-.4,center+.4,1.02,1.2,lo,hi)
         tube(m,'outside_exhaust_flange','flange',(center,1,AX),(center,1.28,AX),.48,n,.32)
         tube(m,'outside_distribution_branch','insulation',(center,AX+r-.1,AX),(center,10.25,AX),.37,n)
         tube(m,'outside_distribution_flange','flange',(center,AX+r-.08,AX),(center,AX+r+.06,AX),.46,n,.30)
