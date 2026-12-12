@@ -34,6 +34,10 @@ public final class LeviathanPartBlock extends Block implements IedEntityBlock<Le
   super.setPlacedBy(level,pos,state,placer,stack);
   if(!level.isClientSide&&role==LeviathanBlueprint.Part.SUPERVISOR&&placer instanceof Player p&&level.getBlockEntity(pos) instanceof LeviathanPartEntity part){part.enableGroundLayout();part.deploy(p);}
  }
+ @Override public java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockState state,net.minecraft.world.level.storage.loot.LootParams.Builder params){
+  if(role!=LeviathanBlueprint.Part.SUPERVISOR&&state.getValue(FORMED))return java.util.List.of();
+  return super.getDrops(state,params);
+ }
  @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moved){
   if(!s.is(next.getBlock())&&!l.isClientSide&&l.getBlockEntity(p) instanceof LeviathanPartEntity part)part.onBroken();
   IedEntityBlock.onRemove(s,l,p,next);super.onRemove(s,l,p,next,moved);
