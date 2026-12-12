@@ -143,7 +143,7 @@ public final class CreativeCatalog {
     private static Map<String,Section> buildIndex(){var m=new LinkedHashMap<String,Section>();for(var s:Section.values())for(var id:items(s))if(m.putIfAbsent(id,s)!=null)throw new IllegalStateException("Duplicate catalog item "+id);return Map.copyOf(m);}
     public static Section section(String id){return BY_ID.get(id);}
     // Preserve old registry IDs for decoding existing saves, but retire them from creative selection.
-    public static boolean retired(String id){return Set.of("transformer_controller","module_winding","module_secondary_winding","heavy_copper_cable","insulated_control_cable","overhead_aluminium","hv_industrial_supervisor","ehv_industrial_supervisor","uhv_supervisor","experimental_supervisor").contains(id);}
+    public static boolean retired(String id){return Set.of("transformer_controller","module_winding","module_secondary_winding","heavy_copper_cable","insulated_control_cable","overhead_aluminium","hv_industrial_supervisor","ehv_industrial_supervisor","uhv_supervisor","experimental_supervisor","leviathan_foundation","leviathan_bearing","leviathan_hp_body","leviathan_lp_body","leviathan_hp_rotor","leviathan_lp_rotor","leviathan_coupling","leviathan_inlet","leviathan_exhaust").contains(id);}
     public static List<String> items(Section section) {
         return families(section).stream().flatMap(f->f.items().stream()).toList();
     }
