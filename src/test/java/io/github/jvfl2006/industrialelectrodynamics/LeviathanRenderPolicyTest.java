@@ -1,0 +1,34 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static io.github.jvfl2006.industrialelectrodynamics.LeviathanRenderPolicy.*;
+final class LeviathanRenderPolicyTest {
+ @Test void originalExteriorAndIndependentInspectionLod(){
+  assertEquals(0,exterior(23*23,Quality.BALANCED));
+  assertEquals(1,exterior(24*24,Quality.BALANCED));
+  assertEquals(2,exterior(58*58,Quality.BALANCED));
+  assertEquals(0,interior(15*15,true,false,Quality.BALANCED));
+  assertEquals(1,interior(16*16,true,false,Quality.BALANCED));
+  assertEquals(2,interior(40*40,true,false,Quality.BALANCED));
+  assertEquals(0,interior(23*23,false,false,Quality.BALANCED));
+  assertEquals(0,interior(23*23,true,false,Quality.HIGH));
+  assertEquals(1,interior(8*8,true,true,Quality.HIGH));
+  assertEquals(2,interior(24*24,true,true,Quality.BALANCED));
+ }
+ @Test void visibilityAndMotionKeepOriginalSemantics(){
+  assertEquals(0,batchId("outside_foundation"));assertEquals(2,batchId("cover_shell"));
+  assertEquals(1,batchId("inside_stators"));assertEquals(4,batchId("rotating_shaft"));
+  assertEquals(5,batchId("inside_rotating_blades"));assertEquals(8,batchId("valve_stem"));
+  for(int batch:new int[]{0,1,2,4,5,8})for(boolean cut:new boolean[]{false,true})for(boolean maintenance:new boolean[]{false,true}){
+   boolean inside=(batch&3)==1,cover=(batch&3)==2;
+   assertEquals(!(inside&&!cut||cover&&cut&&!maintenance),visible(batch,cut,maintenance));
+  }
+ }
+ @Test void qualityIsBoundedAndInvalidValuesFallBack(){
+  assertEquals(Quality.BALANCED,parse("invalid"));assertEquals(Quality.HIGH,parse("high"));
+  for(Quality q:Quality.values())for(boolean all:new boolean[]{false,true})for(boolean compat:new boolean[]{false,true})for(int d=0;d<145;d++){
+   int ex=exterior(d*d,q),in=interior(d*d,all,compat,q);
+   assertTrue(ex>=0&&ex<=2&&in>=ex&&in<=2);
+  }
+ }
+}
