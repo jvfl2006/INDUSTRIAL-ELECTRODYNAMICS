@@ -27,14 +27,14 @@ public final class LeviathanServerFixture{
   var consume=adapter.getMethod("useUpFluid",fluidType,int.class,long.class);
   check(((Number)demand.invoke(inlet,normal,0)).longValue()>0,"HBM admission demand");
   check(((Number)demand.invoke(inlet,normal,1)).longValue()==0,"nonzero HBM pressure class");
-  check(((Number)transfer.invoke(inlet,normal,0,100000L)).longValue()==100000,"HBM fill amount");
-  check(((Number)transfer.invoke(other,dense,0,1000L)).longValue()==0,"grade substitution or mixing");
+  check(((Number)transfer.invoke(inlet,normal,0,100000L)).longValue()==0,"HBM fill remainder");
+  check(((Number)transfer.invoke(other,dense,0,1000L)).longValue()==1000,"grade substitution or mixing");
   check(c.panel().getInt("inletMb")==100000,"admission inventory");
   op.toggleReturnInlet();check(((Number)available.invoke(inlet,normal,0)).longValue()==100000,"HBM original grade return availability");
   consume.invoke(inlet,normal,0,100000L);check(c.panel().getInt("inletMb")==0,"HBM return drain");op.toggleReturnInlet();
-  check(((Number)transfer.invoke(inlet,normal,0,10000000L)).longValue()==10000000,"operational fill");
+  check(((Number)transfer.invoke(inlet,normal,0,10000000L)).longValue()==0,"operational fill remainder");
   var settings=c.panel();settings.putString("mode","MANUAL");settings.putDouble("manualOpening",1);settings.putDouble("ramp",1);op.configure(settings);
-  for(long t=1;t<=400;t++){op.tick(t);var drive=op.offer(t);if(op.rpm()>1)op.draw(t,Math.min(1000,drive.torqueNm()),drive.rpm());}
+  for(long t=1;t<=400;t++){op.tick(t);var drive=op.offer(t);if(op.rpm()>1)op.draw(t,Math.min(1000,drive.torqueLimitNm()),drive.rpm());}
   var reading=c.panel();check(reading.getDouble("rpm")>0&&reading.getDouble("deliveredJ")>0,"loaded rotor work");
   var spent=registry.getValue(new net.minecraft.resources.ResourceLocation(SteamGrade.SPENT.fluidId()));
   var exhaust=constructor.newInstance(level,base.offset(17,1,5),Direction.DOWN,spent);
