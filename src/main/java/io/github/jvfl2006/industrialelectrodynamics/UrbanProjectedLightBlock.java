@@ -18,5 +18,7 @@ final class UrbanProjectedLightBlock extends Block {
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(LEVEL);}
  @Override public RenderShape getRenderShape(BlockState s){return RenderShape.INVISIBLE;}
  @Override public VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return Shapes.empty();}
+ @Override public int getLightBlock(BlockState s,BlockGetter w,BlockPos p){return 0;}
+ @Override public boolean propagatesSkylightDown(BlockState s,BlockGetter w,BlockPos p){return true;}
  @Override public void tick(BlockState s,ServerLevel w,BlockPos p,RandomSource r){UrbanLightProjection.reconcile(w,p);}
 }
