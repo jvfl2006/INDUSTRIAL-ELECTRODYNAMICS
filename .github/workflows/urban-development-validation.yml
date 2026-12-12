@@ -1,4 +1,4 @@
-name: Urban Electrification development tests (no JAR release)
+name: Urban Electrification experimental build
 on:
   push:
     branches: [wip-urban-electrification]
@@ -32,7 +32,29 @@ jobs:
       - name: Standalone solver
         run: gradle --no-daemon -p solver-lab test
       - name: Compile and test all modules
-        run: gradle --no-daemon --stacktrace test
+        run: gradle --no-daemon --stacktrace test jarJar verifyStandaloneRuntime
+      - name: Verify packaged urban resources and audio
+        run: |
+          python3 tools/verify_arc_audio.py build/libs/*-native-candidate-all.jar
+          python3 scripts/verify_educational_coverage.py build/libs/*-native-candidate-all.jar
+          python3 - <<'PY'
+          import pathlib, zipfile
+          jars = list(pathlib.Path('build/libs').glob('*-native-candidate-all.jar'))
+          assert len(jars) == 1, jars
+          with zipfile.ZipFile(jars[0]) as jar:
+              names = set(jar.namelist())
+              for folder in ('assets', 'data'):
+                  base = pathlib.Path('src/main/resources') / folder / 'industrialelectrodynamics'
+                  for file in base.rglob('*urban*'):
+                      if file.is_file():
+                          assert file.relative_to('src/main/resources').as_posix() in names, file
+          PY
+      - name: Publish experimental urban JAR (runtime and visual validation pending)
+        uses: actions/upload-artifact@v4
+        with:
+          name: IED-URBAN-EXPERIMENTAL-172.19-ci${{ github.run_id }}.${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
