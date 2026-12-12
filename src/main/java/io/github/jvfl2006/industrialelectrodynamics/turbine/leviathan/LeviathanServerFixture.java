@@ -25,12 +25,13 @@ public final class LeviathanServerFixture{
     var base=new BlockPos(128+turns*64,100,128);
     var origin=pos(base,new LeviathanBlueprint.Cell(0,1,5).rotated(turns));
     var facing=new Direction[]{Direction.EAST,Direction.SOUTH,Direction.WEST,Direction.NORTH}[turns];
-    for(var r:LeviathanBlueprint.required(turns)){var p=pos(base,r.cell());level.getChunk(p);if(!mode.equals("2")){check(level.isEmptyBlock(p),"fixture cell occupied");check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"marker placement");}}
+    for(var r:LeviathanBlueprint.required(turns)){var p=pos(base,r.cell());level.getChunk(p);if(!mode.equals("2")){check(level.isEmptyBlock(p),"fixture cell occupied");if(r.part()==LeviathanBlueprint.Part.SUPERVISOR)check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"supervisor placement");}}
     for(var r:LeviathanBlueprint.proxies(turns))level.getChunk(pos(base,r));
     check(level.getBlockEntity(origin) instanceof LeviathanPartEntity,"supervisor missing");var c=(LeviathanPartEntity)level.getBlockEntity(origin);
     if(!mode.equals("2")){
-     var obstruction=pos(base,LeviathanBlueprint.proxies(turns).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);c.form(null);check(!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
-     level.removeBlock(obstruction,false);c.form(null);
+     var obstruction=pos(base,LeviathanBlueprint.proxies(turns).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);check(!c.deploy(null)&&!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
+     for(var r:LeviathanBlueprint.required(turns))if(r.part()!=LeviathanBlueprint.Part.SUPERVISOR)check(level.isEmptyBlock(pos(base,r.cell())),"partial automatic deployment");
+     level.removeBlock(obstruction,false);check(c.deploy(null),"single supervisor automatic deployment");
     }
     check(c.visualFormed(),"formation or restart failed "+turns);
     for(var r:LeviathanBlueprint.proxies(turns))check(level.getBlockState(pos(base,r)).is(LeviathanRegistry.PROXY.get()),"proxy absent");

@@ -160,7 +160,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var c=controller();
   if(c==null||level==null||level.isClientSide||player.isSpectator()||!player.mayBuild()||!level.mayInteract(player,worldPosition)||!level.mayInteract(player,c.worldPosition)||!tag.hasUUID("token")||!c.identity.equals(tag.getUUID("token")))throw new IllegalArgumentException("invalid Leviathan command");
   switch(tag.getString("action")){
-   case "form"->{if(!c.formed)c.form(player);}
+   case "form"->{if(!c.formed)c.deploy(player);}
    case "release"->{if(c.formed)c.release();}
    case "apply"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().configure(tag);}
    case "trip"->c.operation().emergencyStop();
@@ -172,6 +172,65 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   c.notifyUpdate();
  }
+ /** Deploy from one supervisor. Existing correct markers are reused.
+  * Creative is free; survival consumes exactly the missing construction items.
+  * No forced chunk loading, no replacement of terrain, no partial structure on failure. */
+ boolean deploy(Player player){
+  if(level==null||level.isClientSide||!isSupervisor()||formed)return false;
+  if(player!=null&&(!player.mayBuild()||player.isSpectator()))return false;
+  if(!footprintLoaded()){message(player,"ied.leviathan.deploy_unloaded");return false;}
+  var missing=new LinkedHashMap<BlockPos,LeviathanBlueprint.Part>();
+  var cost=new EnumMap<LeviathanBlueprint.Part,Integer>(LeviathanBlueprint.Part.class);
+  for(var r:LeviathanBlueprint.required(turns())){
+   var pos=position(r.cell());
+   if(pos.equals(worldPosition))continue;
+   if(!level.isInWorldBounds(pos)||!level.getWorldBorder().isWithinBounds(pos)||player!=null&&!level.mayInteract(player,pos)){
+    message(player,"ied.leviathan.deploy_obstructed");return false;
+   }
+   var part=resident(pos);
+   if(part!=null&&part.role()==r.part()&&part.turns()==turns()&&part.availableTo(this))continue;
+   if(!level.getBlockState(pos).isAir()||player!=null&&player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))){
+    message(player,"ied.leviathan.deploy_obstructed");return false;
+   }
+   missing.put(pos,r.part());cost.merge(r.part(),1,Integer::sum);
+  }
+  for(var cell:LeviathanBlueprint.proxies(turns())){
+   var pos=position(cell);
+   if(!level.isInWorldBounds(pos)||!level.getWorldBorder().isWithinBounds(pos)||player!=null&&(!level.mayInteract(player,pos)||player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos)))){
+    message(player,"ied.leviathan.deploy_obstructed");return false;
+   }
+   if(level.getBlockEntity(pos) instanceof LeviathanProxyEntity proxy&&proxy.ownedBy(worldPosition,identity))continue;
+   if(!level.getBlockState(pos).isAir()){message(player,"ied.leviathan.deploy_obstructed");return false;}
+  }
+  boolean pay=player!=null&&!player.getAbilities().instabuild;
+  if(pay)for(var need:cost.entrySet()){
+   var item=io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.part(need.getKey()).asItem();
+   int count=0;for(var stack:player.getInventory().items)if(stack.is(item))count+=stack.getCount();
+   if(count<need.getValue()){
+    player.displayClientMessage(Component.translatable("ied.leviathan.deploy_cost",need.getValue()-count,item.getDescription()),false);return false;
+   }
+  }
+  var placed=new ArrayList<BlockPos>();
+  try{
+   for(var entry:missing.entrySet()){
+    var pos=entry.getKey();var state=io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.part(entry.getValue()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing());
+    if(!level.getBlockState(pos).isAir()||!level.setBlock(pos,state,2))throw new IllegalStateException("construction cell changed");
+    placed.add(pos);
+   }
+   form(player);if(!formed)throw new IllegalStateException("formation rejected");
+   if(pay)for(var need:cost.entrySet()){
+    var item=io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.part(need.getKey()).asItem();
+    int remaining=need.getValue();for(var stack:player.getInventory().items)if(stack.is(item)&&remaining>0){int n=Math.min(remaining,stack.getCount());stack.shrink(n);remaining-=n;}
+   }
+   if(pay)player.getInventory().setChanged();
+   return true;
+  }catch(RuntimeException ex){
+   if(formed)release();
+   for(var pos:placed)if(resident(pos)!=null)level.removeBlock(pos,false);
+   message(player,"ied.leviathan.formation_failed");return false;
+  }
+ }
+ private static void message(Player p,String key){if(p!=null)p.displayClientMessage(Component.translatable(key),false);}
  void form(Player player){
   var report=inspect();
   if(!report.formed()||!footprintLoaded()||proxyProblems(false)>0){
@@ -202,7 +261,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(level==null||level.isClientSide)return;
   var c=controller();
   if(c==null){player.displayClientMessage(Component.translatable("ied.leviathan.unclaimed"),false);return;}
-  if(isSupervisor()&&player.mayBuild()&&player.isShiftKeyDown()&&level.mayInteract(player,worldPosition)){if(formed)release();else form(player);return;}
+  if(isSupervisor()&&player.mayBuild()&&player.isShiftKeyDown()&&level.mayInteract(player,worldPosition)){if(formed)release();else deploy(player);return;}
   if(player instanceof net.minecraft.server.level.ServerPlayer sp)io.github.jvfl2006.industrialelectrodynamics.LabNetwork.open(sp,worldPosition);
  }
  public void onBroken(){

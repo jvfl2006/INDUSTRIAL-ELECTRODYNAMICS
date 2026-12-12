@@ -22,7 +22,7 @@ public final class CreativeCatalog {
         URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
         TOOLS("tools_safety", "hot_stick", 0xf6bbdf),
-        HBM("hbm_integration", "leviathan_lp_rotor", 0x80b6da);
+        HBM("hbm_integration", "leviathan_supervisor", 0x80b6da);
         public final String id, icon;public final int color;
         Section(String id,String icon,int color){this.id=id;this.icon=icon;this.color=color;}
     }
@@ -129,7 +129,7 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_protection_control")
         );
         case HBM -> List.of(
-            family("Leviathan construction", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust")
+            family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust")
         );
         case TOOLS -> List.of(
             family("Tools", "wire_cutters", "hot_stick", "protection_link"),

@@ -213,7 +213,8 @@ public final class LabRegistry {
         });
     }
     public static final RegistryObject<CreativeModeTab> LAB_TAB=creativeTab(CreativeCatalog.Section.LABORATORY,null);
-    public static final RegistryObject<CreativeModeTab> GENERATION_TAB=creativeTab(CreativeCatalog.Section.GENERATION,CreativeCatalog.Section.LABORATORY);
+    public static final RegistryObject<CreativeModeTab> HBM_TAB=creativeTab(CreativeCatalog.Section.HBM,CreativeCatalog.Section.LABORATORY);
+    public static final RegistryObject<CreativeModeTab> GENERATION_TAB=creativeTab(CreativeCatalog.Section.GENERATION,CreativeCatalog.Section.HBM);
     public static final RegistryObject<CreativeModeTab> TRANSFORMERS_TAB=creativeTab(CreativeCatalog.Section.TRANSFORMERS,CreativeCatalog.Section.GENERATION);
     public static final RegistryObject<CreativeModeTab> CONVERSION_TAB=creativeTab(CreativeCatalog.Section.CONVERSION,CreativeCatalog.Section.TRANSFORMERS);
     public static final RegistryObject<CreativeModeTab> STORAGE_TAB=creativeTab(CreativeCatalog.Section.STORAGE,CreativeCatalog.Section.CONVERSION);
@@ -223,6 +224,5 @@ public final class LabRegistry {
     public static final RegistryObject<CreativeModeTab> URBAN_TAB=creativeTab(CreativeCatalog.Section.URBAN,CreativeCatalog.Section.INFRASTRUCTURE);
     public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.URBAN);
     public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
-    public static final RegistryObject<CreativeModeTab> HBM_TAB=creativeTab(CreativeCatalog.Section.HBM,CreativeCatalog.Section.TOOLS);
     private LabRegistry() {}
 }
