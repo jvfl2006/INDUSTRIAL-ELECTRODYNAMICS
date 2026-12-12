@@ -3058,5 +3058,19 @@
   "block.industrialelectrodynamics.urban_pole_transformer_three": "Pole transformer — three phase",
   "item.industrialelectrodynamics.urban_pole_transformer_three": "Pole transformer — three phase",
   "ied.catalog.urban_pole_transformer_three.description": "IED urban distribution infrastructure component.",
-  "ied.part.urban_pole_transformer_three": "Modular structural part. Does not conduct electricity by itself."
+  "ied.part.urban_pole_transformer_three": "Modular structural part. Does not conduct electricity by itself.",
+  "item.industrialelectrodynamics.urban_distribution_board": "Residential distribution board",
+  "block.industrialelectrodynamics.urban_distribution_board": "Residential distribution board",
+  "ied.catalog.urban_distribution_board.description": "Four real protected circuits with commissioned concealed wiring.",
+  "ied.urban.board.title": "Distribution board",
+  "ied.urban.board.on": "Close circuit",
+  "ied.urban.board.off": "Open circuit",
+  "ied.urban.board.reset": "Reset trip",
+  "ied.urban.board.link": "Link nearby lights",
+  "ied.urban.board.unlink": "Unlink lights",
+  "ied.urban.board.tripped": "TRIPPED",
+  "ied.urban.board.closed": "CLOSED",
+  "ied.urban.board.open": "OPEN",
+  "ied.urban.board.linked": "Lights",
+  "ied.urban.board.radius": "16-block range; unconnected fixtures only."
 }

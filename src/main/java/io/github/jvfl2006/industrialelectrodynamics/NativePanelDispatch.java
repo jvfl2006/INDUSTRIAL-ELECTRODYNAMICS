@@ -27,6 +27,10 @@ final class NativePanelDispatch {
         validate(level,view,config);
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         var type=spec.type();
+        if(type.equals(UrbanDistributionBoard.TYPE)&&config.contains("linkAction",3)){
+            if(actor==null)throw new IllegalArgumentException("Player required");
+            UrbanDistributionBoard.linkArea(level,NativeAuthorityRuntime.durable(level),spec,config,actor);return;
+        }
         if(type.startsWith("urban_transformer:"))throw new IllegalArgumentException("Fixed ratio distribution transformer");
         if(type.equals("source")){
             boolean ac=config.getBoolean("ac");double v=config.getDouble("volts");

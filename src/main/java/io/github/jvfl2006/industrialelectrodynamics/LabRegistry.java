@@ -54,6 +54,9 @@ public final class LabRegistry {
             () -> TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_ENTITY = ENTITIES.register("transformer",
             () -> BlockEntityType.Builder.of(TransformerViewFactory::entity, TRANSFORMER.get(), CONTROLLER.get()).build(null));
+    static final RegistryObject<UrbanDistributionBoard.BlockView> URBAN_BOARD=BLOCKS.register("urban_distribution_board",()->new UrbanDistributionBoard.BlockView(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    static final RegistryObject<Item> URBAN_BOARD_ITEM=ITEMS.register("urban_distribution_board",()->new BlockItem(URBAN_BOARD.get(),new Item.Properties()));
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> URBAN_BOARD_ENTITY=ENTITIES.register("urban_distribution_board",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(UrbanDistributionBoard.EntityView::new,URBAN_BOARD.get()).build(null));
     static final java.util.Map<UrbanPoleTransformer.Rating,RegistryObject<IedDeviceBlock>> URBAN_TRANSFORMERS=new java.util.EnumMap<>(UrbanPoleTransformer.Rating.class);
     static {for(var r:UrbanPoleTransformer.Rating.values()){
         URBAN_TRANSFORMERS.put(r,BLOCKS.register(r.id,()->new UrbanPoleTransformer.BlockView(BlockBehaviour.Properties.of().strength(4).noOcclusion(),r)));

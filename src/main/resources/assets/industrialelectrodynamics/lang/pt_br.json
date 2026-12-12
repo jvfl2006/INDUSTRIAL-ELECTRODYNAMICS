@@ -3058,5 +3058,19 @@
   "block.industrialelectrodynamics.urban_pole_transformer_three": "Transformador de poste trifásico",
   "item.industrialelectrodynamics.urban_pole_transformer_three": "Transformador de poste trifásico",
   "ied.catalog.urban_pole_transformer_three.description": "Componente da infraestrutura de distribuição urbana do IED.",
-  "ied.part.urban_pole_transformer_three": "Peça estrutural modular. Não conduz eletricidade por si só."
+  "ied.part.urban_pole_transformer_three": "Peça estrutural modular. Não conduz eletricidade por si só.",
+  "item.industrialelectrodynamics.urban_distribution_board": "Quadro de distribuição residencial",
+  "block.industrialelectrodynamics.urban_distribution_board": "Quadro de distribuição residencial",
+  "ied.catalog.urban_distribution_board.description": "Quatro circuitos reais com proteção e ramais embutidos por comissionamento.",
+  "ied.urban.board.title": "Quadro de distribuição",
+  "ied.urban.board.on": "Ligar circuito",
+  "ied.urban.board.off": "Desligar circuito",
+  "ied.urban.board.reset": "Rearmar",
+  "ied.urban.board.link": "Vincular luminárias",
+  "ied.urban.board.unlink": "Desvincular",
+  "ied.urban.board.tripped": "DESARMADO",
+  "ied.urban.board.closed": "LIGADO",
+  "ied.urban.board.open": "DESLIGADO",
+  "ied.urban.board.linked": "Luminárias",
+  "ied.urban.board.radius": "Alcance: 16 blocos; apenas cargas livres."
 }

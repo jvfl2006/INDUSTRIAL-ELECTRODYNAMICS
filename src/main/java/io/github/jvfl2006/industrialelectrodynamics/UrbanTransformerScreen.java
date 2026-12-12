@@ -18,7 +18,7 @@ final class UrbanTransformerScreen extends Screen{
   renderBackground(g);g.fill(x-1,y-1,x+311,y+221,0xff75858a);g.fill(x,y,x+310,y+220,0xff253238);g.fill(x,y,x+310,y+26,0xff3c5159);
   line(g,title.getString(),10,9,0xffe7ecef);
   boolean valid=age<100&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured");
-  line(g,"13.8 kV / 220 V (L-L / L-L) | "+data.getInt("ratedVA")/1000+" kVA",10,35,0xffe0c58c);
+  line(g,(data.getInt("phases")==3?"13.8 kV / 380 V (L-L) | ":"13.8 kV / 220 V | ")+data.getInt("ratedVA")/1000+" kVA",10,35,0xffe0c58c);
   int n=data.getInt("phases");
   for(int i=0;i<n;i++){var p=data.getCompound("phase"+i);int yy=56+i*31;g.fill(x+9,y+yy,x+301,y+yy+27,0xff15242a);
    line(g,String.valueOf((char)('A'+i))+"  P "+(valid&&p.getBoolean("pmeasured")?EngineeringDisplay.quantity(p.getDouble("pv"),"V")+"   "+EngineeringDisplay.quantity(p.getDouble("pi"),"A"):"--"),15,yy+3,0xffdfb683);

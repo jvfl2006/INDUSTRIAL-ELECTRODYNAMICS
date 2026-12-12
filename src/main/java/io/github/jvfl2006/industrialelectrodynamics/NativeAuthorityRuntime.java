@@ -27,7 +27,7 @@ public final class NativeAuthorityRuntime {
     private NativeAuthorityRuntime(){}
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean eligible(String kind){
-        if(kind.equals("source")||EmbeddedGeneratorDevices.supports(kind))return true;
+        if(kind.equals("source")||kind.startsWith("urban_transformer:")||kind.equals(UrbanDistributionBoard.TYPE)||EmbeddedGeneratorDevices.supports(kind))return true;
         try{var k=LabKind.valueOf(kind);return k.resistive()||k.passive()||k.meter();}
         catch(IllegalArgumentException ex){return false;}
     }
@@ -361,6 +361,7 @@ public final class NativeAuthorityRuntime {
         return read(level,view,(grid,id)->{
             var panel=grid.livePanel(id);
             panel.putBoolean("numericalSuspended",grid.suspended(id));
+            if(view instanceof UrbanDistributionBoard.EntityView)UrbanDistributionBoard.linkCounts(grid,id,panel);
             if("supervisor".equals(view.nativeDeviceType())){
                 var family=WindingViewFactory.assemblyClass(view.getBlockState().getBlock());
                 panel.putBoolean("monumentalConsole",family!=SupervisorAssemblyClass.STANDARD);

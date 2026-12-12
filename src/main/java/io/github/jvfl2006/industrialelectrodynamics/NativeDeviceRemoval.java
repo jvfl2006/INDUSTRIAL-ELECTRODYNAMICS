@@ -13,7 +13,10 @@ record NativeDeviceRemoval(UUID device,List<NativeCableViewState> cables){
     }
     static NativeDeviceRemoval prepare(EmbeddedPermanentGrid grid,UUID device){
         var cables=new ArrayList<NativeCableViewState>();
-        for(var edge:grid.incidentCables(device))cables.add(grid.cableView(edge.id()).orElseThrow(()->new IllegalStateException("missing physical installation for "+edge.id())));
+        for(var edge:grid.incidentCables(device)){
+            if(UrbanDistributionBoard.virtualLink(grid,edge))continue;
+            cables.add(grid.cableView(edge.id()).orElseThrow(()->new IllegalStateException("missing physical installation for "+edge.id())));
+        }
         return new NativeDeviceRemoval(device,cables);
     }
     List<UUID> ids(){return cables.stream().map(NativeCableViewState::id).toList();}

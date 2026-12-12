@@ -29,7 +29,7 @@ abstract class EmbeddedPersistentGridDevice {
     CompoundTag apiPanel(){return null;}
     void configurePanel(CompoundTag t){throw new IllegalArgumentException("unsupported native device configuration");}
     CompoundTag livePanel(boolean wired){return apiPanel();}
-    static int terminals(String type){if(type.startsWith("urban_transformer:"))return UrbanPoleTransformer.Rating.valueOf(type.substring(18)).ports();if(type.startsWith("hvdc:"))return 5;if(EmbeddedGeneratorDevices.supports(type))return EmbeddedGeneratorDevices.terminals(type);if(type.equals(NativeCableJunction.TYPE))return 1;if(type.equals("supervisor"))return 32;if(type.equals("lead_charger")||type.startsWith("cell_charger:"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
+    static int terminals(String type){if(type.equals(UrbanDistributionBoard.TYPE))return UrbanDistributionBoard.PORTS;if(type.startsWith("urban_transformer:"))return UrbanPoleTransformer.Rating.valueOf(type.substring(18)).ports();if(type.startsWith("hvdc:"))return 5;if(EmbeddedGeneratorDevices.supports(type))return EmbeddedGeneratorDevices.terminals(type);if(type.equals(NativeCableJunction.TYPE))return 1;if(type.equals("supervisor"))return 32;if(type.equals("lead_charger")||type.startsWith("cell_charger:"))return 4;if(type.startsWith("phase:"))return PhaseKind.valueOf(type.substring(6)).count;if(type.startsWith("transformer:"))return 4;if(type.startsWith("grid:"))return GridKind.valueOf(type.substring(5)).terminals;if(type.startsWith("converter:"))return ConverterKind.valueOf(type.substring(10)).terminals();if(type.startsWith("protection:"))return ProtectionKind.valueOf(type.substring(11)).terminals();return 2;}
     /** Builder-based multi-terminal adapters share the same native circuit constructor as loaded views. */
     abstract static class Built extends EmbeddedPersistentGridDevice {
         private EmbeddedCircuitAccess circuit;
@@ -47,6 +47,7 @@ abstract class EmbeddedPersistentGridDevice {
         }
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
+        if(type.equals(UrbanDistributionBoard.TYPE))return new UrbanDistributionBoard.Model(state);
         if(type.startsWith("urban_transformer:"))return new UrbanPoleTransformer.Model(UrbanPoleTransformer.Rating.valueOf(type.substring(18)),state);
         if(EmbeddedGeneratorDevices.supports(type))return EmbeddedGeneratorDevices.create(type,state);
         if(type.equals(NativeCableJunction.TYPE)){

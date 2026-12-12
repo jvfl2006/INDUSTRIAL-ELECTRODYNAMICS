@@ -24,7 +24,7 @@ final class UrbanPoleTransformer {
  final String id;final int phases,va;
  Rating(String id,int phases,int va){this.id=id;this.phases=phases;this.va=va;}
  int ports(){return phases==1?4:8;}
- TransformerDesign design(){return new TransformerDesign(1255,20,.075,1.4,.6,8e-5);}
+ TransformerDesign design(){return new TransformerDesign(1380,phases==1?22:38,.075,1.4,.6,8e-5);}
  }
  static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
  final Rating rating;
