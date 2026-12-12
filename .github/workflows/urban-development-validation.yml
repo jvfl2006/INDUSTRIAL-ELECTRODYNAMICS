@@ -1,0 +1,43 @@
+name: Urban Electrification development tests (no JAR release)
+on:
+  push:
+    branches: [wip-urban-electrification]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-urban-dev-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Asset and bilingual catalog checks
+        run: |
+          python3 scripts/verify_urban_assets.py
+          python3 scripts/verify_catalog_presentation.py
+          python3 scripts/verify_educational_coverage.py
+      - name: Original audio toolchain
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+      - name: Standalone solver
+        run: gradle --no-daemon -p solver-lab test
+      - name: Compile and test all modules
+        run: gradle --no-daemon --stacktrace test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IED-urban-development-test-reports
+          path: |
+            solver-lab/build/test-results/test/
+            build/test-results/test/
+          if-no-files-found: warn

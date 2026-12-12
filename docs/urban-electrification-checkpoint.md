@@ -16,3 +16,5 @@ Fifth code slice: client-only arc surface illumination (bounded collision surfac
 Sixth code slice A: bilingual guides for all 15 urban items; catalog test and API kind mapping updated. Unique internal development version 172.18, not published.
 
 Sixth code slice B: 15 original procedural 32x32 material textures, 21 refined block models, connected street lamp mounts, ribbed porcelain terminals, vertical transformer radiator fins and instrument plates. Model dimensions checked in generation; actual Minecraft visual quality and shader behavior still need screenshots, full world/persistence tests and FE compatibility checks.
+
+Development gate: unique urban recipes, model coordinates/texture references/PNG checks, bilingual catalog and guide checks, standalone solver and full Gradle tests on urban branch. No intermediate JAR upload. Release requires passing CI plus dedicated runtime and shader client validation.
