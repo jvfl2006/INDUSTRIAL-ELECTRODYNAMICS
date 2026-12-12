@@ -34,3 +34,7 @@ a substitute for Forge/Create/HBM and graphical validation.
 ## Second checkpoint
 
 First CI (49002035285): compileJava completed, generateArcAudio failed because ffmpeg was missing. Install the same audio dependency as the urban CI. Adds a pure Java transactional inlet/exhaust reservoir, snapshot validation, simulated fill/drain, and one-use stale-plan rejection. No Forge/HBM world connection yet. New tests verify capacity, revision invalidation and restoration.
+
+## Geometry study
+
+Adds deterministic original OBJ/MTL generation for a four-body closed and inspection study. Groups include shaft, five bearing pedestals, casings, split flanges, fasteners, rotors and partial stationary rings. It is an initial visual study, not a final model: valves, steam manifolds, full stators, true open exhaust geometry, materials/UVs, runtime animations, collision, LOD, renderer and in-game visual review remain outstanding. CI checks finite coordinates and envelope; these are not visual approval. No player-facing release.
