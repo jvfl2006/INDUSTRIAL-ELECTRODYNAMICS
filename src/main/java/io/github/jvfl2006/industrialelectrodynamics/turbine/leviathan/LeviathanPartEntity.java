@@ -51,6 +51,17 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity {
   }
   notifyUpdate();
  }
+ public boolean isSupervisor(){return supervisor();}
+ public CompoundTag panel(){
+  if(!supervisor()||level==null||level.isClientSide)throw new IllegalStateException("not a supervisor");
+  var s=inspect();var tag=new CompoundTag();tag.putString("kind","leviathan_structure");tag.putUUID("token",identity);
+  tag.putBoolean("formed",formed);tag.putBoolean("complete",s.formed());tag.putInt("present",s.present());tag.putInt("missing",s.missing());
+  tag.putInt("wrong",s.wrong());tag.putInt("unloaded",s.unloaded());return tag;
+ }
+ public void configurePanel(Player player,CompoundTag tag){
+  if(!supervisor()||level==null||level.isClientSide||player.isSpectator()||!player.mayBuild()||!level.mayInteract(player,worldPosition)||!tag.hasUUID("token")||!identity.equals(tag.getUUID("token")))throw new IllegalArgumentException("invalid Leviathan structure command");
+  switch(tag.getString("action")){case "form"->{if(!formed)form(player);}case "release"->{if(formed)release();}default->throw new IllegalArgumentException("unknown Leviathan command");}
+ }
  private void form(Player player){
   var report=inspect();
   if(!report.formed()){
@@ -68,6 +79,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity {
   if(level==null||level.isClientSide)return;
   if(supervisor()){
    if(player.mayBuild()&&player.isShiftKeyDown()){if(formed)release();else form(player);return;}
+   if(player instanceof net.minecraft.server.level.ServerPlayer sp){io.github.jvfl2006.industrialelectrodynamics.LabNetwork.open(sp,worldPosition);return;}
    var s=inspect();player.displayClientMessage(Component.translatable("ied.leviathan.structure",s.present(),s.missing(),s.wrong(),s.unloaded()),false);
    if(formed)player.displayClientMessage(Component.translatable("ied.leviathan.formed_preview"),false);
   }else{

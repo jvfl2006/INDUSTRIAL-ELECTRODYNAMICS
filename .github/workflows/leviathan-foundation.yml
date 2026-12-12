@@ -22,7 +22,9 @@ jobs:
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
       - name: Compile and test foundation
-        run: gradle --no-daemon --stacktrace test --tests '*Leviathan*Test' --tests '*SupervisorHeatLedgerTest'
+        run: gradle --no-daemon --stacktrace test --tests '*Leviathan*Test' --tests '*SupervisorHeatLedgerTest' --tests '*CreativeCatalogTest'
+      - name: Check bilingual catalog
+        run: python3 scripts/verify_catalog_presentation.py
       - name: Generate and verify original mesh studies
         run: python3 tools/generate_leviathan_study.py
       - uses: actions/upload-artifact@v4

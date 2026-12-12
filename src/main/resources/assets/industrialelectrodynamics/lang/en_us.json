@@ -3178,5 +3178,15 @@
   "itemGroup.industrialelectrodynamics.hbm_integration": "IED — HBM Integration",
   "ied.leviathan.structure": "LVT-1700: %s present, %s missing, %s incorrect, %s unloaded.",
   "ied.leviathan.formed_preview": "Construction frame formed; operational integration not available yet.",
-  "ied.leviathan.unclaimed": "Unclaimed Leviathan component."
+  "ied.leviathan.unclaimed": "Unclaimed Leviathan component.",
+  "ied.leviathan.ui.formed": "Formed frame",
+  "ied.leviathan.ui.unformed": "Unformed frame",
+  "ied.leviathan.ui.stale": "No recent update",
+  "ied.leviathan.ui.present": "Present: %s",
+  "ied.leviathan.ui.missing": "Missing: %s",
+  "ied.leviathan.ui.wrong": "Incorrect: %s",
+  "ied.leviathan.ui.unloaded": "Unloaded: %s",
+  "ied.leviathan.ui.form": "Form structure",
+  "ied.leviathan.ui.release": "Release structure",
+  "ied.leviathan.ui.offline": "Operational integration unavailable"
 }
