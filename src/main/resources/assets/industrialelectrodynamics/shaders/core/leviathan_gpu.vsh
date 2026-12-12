@@ -16,6 +16,8 @@ uniform mat4 ProjMat;
 uniform mat3 IViewRotMat;
 uniform mat4 LeviathanPose;
 uniform mat3 LeviathanNormal;
+uniform vec2 LeviathanLight;
+uniform vec2 LeviathanOverlay;
 uniform int FogShape;
 uniform vec3 Light0_Direction;
 uniform vec3 Light1_Direction;
@@ -33,7 +35,7 @@ void main() {
     gl_Position = ProjMat * ModelViewMat * posed;
     distanceToCamera = fog_distance(ModelViewMat, IViewRotMat * posed.xyz, FogShape);
     litVertex = minecraft_mix_light(Light0_Direction, Light1_Direction, n, Color);
-    worldLight = texelFetch(Sampler2, UV2 / 16, 0);
-    damageOverlay = texelFetch(Sampler1, UV1, 0);
+    worldLight = texelFetch(Sampler2, ivec2(LeviathanLight) / 16, 0);
+    damageOverlay = texelFetch(Sampler1, ivec2(LeviathanOverlay), 0);
     atlasUV = UV0;
 }
