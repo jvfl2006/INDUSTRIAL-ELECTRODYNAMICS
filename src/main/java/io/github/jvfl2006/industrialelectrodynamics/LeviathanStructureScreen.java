@@ -33,7 +33,7 @@ final class LeviathanStructureScreen extends Screen{
     String[] keys={"targetRpm","manualOpening","kp","ki","ramp"};for(int i=0;i<keys.length;i++){String k=keys[i];int a=x+8+(i%2)*(half+2),b=y+85+(i/2)*30;var f=new EditBox(font,a,b,half-1,17,tr(k));f.setMaxLength(14);f.setValue(Double.toString(data.getDouble(k)));fields.put(k,addRenderableWidget(f));}
     apply=button("apply",x+8,bottom,half,()->sendApply(false));controls.add(apply);controls.add(button("reset_apply",x+10+half,bottom,half,()->sendApply(true)));
    }
-   case 4->{form=button("form",x+8,bottom,half,()->send("form"));release=button("release",x+10+half,bottom,half,()->send("release"));}
+   case 4->{form=button("form",x+8,bottom,half,()->send("form"));release=button("release",x+10+half,bottom,half,()->{send("release");onClose();});}
    case 5->{maintenance=button("maintenance_toggle",x+8,y+h-45,half,()->send("maintenance"));service=button("service",x+10+half,y+h-45,half,()->send("service"));controls.add(button("reset_fault",x+8,bottom,half,()->send("resetFault")));controls.add(button("return_inlet",x+10+half,bottom,half,()->send("returnInlet")));}
    case 0->{controls.add(button("trip",x+8,bottom,half,()->send("trip")));}
   }
