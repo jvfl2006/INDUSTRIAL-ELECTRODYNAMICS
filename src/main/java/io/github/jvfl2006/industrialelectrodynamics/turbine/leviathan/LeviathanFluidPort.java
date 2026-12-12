@@ -10,9 +10,12 @@ import net.minecraftforge.registries.ForgeRegistries;
  * Does not depend on HBM classes or expose an internal tank for arbitrary mutation. */
 public final class LeviathanFluidPort implements IFluidHandler {
  public enum Side{INLET,EXHAUST}
- private final LeviathanSteamCircuit circuit;private final Side side;private final int capacity;
+ private final LeviathanSteamCircuit circuit;private final Side side;private final int capacity;private final java.util.function.Predicate<SteamGrade> filter;
  public LeviathanFluidPort(LeviathanSteamCircuit circuit,Side side,int capacity){
-  this.circuit=Objects.requireNonNull(circuit);this.side=Objects.requireNonNull(side);
+  this(circuit,side,capacity,g->true);
+ }
+ public LeviathanFluidPort(LeviathanSteamCircuit circuit,Side side,int capacity,java.util.function.Predicate<SteamGrade> filter){
+  this.filter=Objects.requireNonNull(filter);this.circuit=Objects.requireNonNull(circuit);this.side=Objects.requireNonNull(side);
   if(capacity<=0)throw new IllegalArgumentException("capacity");this.capacity=capacity;
  }
  private static SteamGrade grade(Fluid fluid){
@@ -33,7 +36,7 @@ public final class LeviathanFluidPort implements IFluidHandler {
  @Override public int getTankCapacity(int tank){return tank==0?capacity:0;}
  @Override public boolean isFluidValid(int tank,FluidStack resource){
   if(tank!=0||side!=Side.INLET||resource.isEmpty()||resource.hasTag())return false;
-  var grade=grade(resource.getFluid());return grade!=null&&grade!=SteamGrade.SPENT;
+  var grade=grade(resource.getFluid());return grade!=null&&grade!=SteamGrade.SPENT&&filter.test(grade);
  }
  @Override public int fill(FluidStack resource,FluidAction action){
   if(!isFluidValid(0,resource))return 0;

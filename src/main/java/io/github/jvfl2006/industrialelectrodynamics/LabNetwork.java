@@ -78,7 +78,7 @@ public final class LabNetwork {
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p,BlockEntity be){
-        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.isSupervisor())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.hasPanel())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof UrbanPoleTransformer.EntityView||be instanceof UrbanEnergyBridge.EntityView||be instanceof UrbanDistributionBoard.EntityView)return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof IedDeviceBlockEntity view&&"MULTIMETER".equals(view.nativeDeviceType()))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
@@ -88,7 +88,7 @@ public final class LabNetwork {
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
         var be=nearby(p,pos);CompoundTag data;
-        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.isSupervisor())data=lv.panel();
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.hasPanel())data=lv.panel();
         else if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())data=m.governorPanel();
         else if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
             try{data=NativePanelDispatch.read(p.serverLevel(),view);}
@@ -134,7 +134,7 @@ public final class LabNetwork {
                 if(!editable(p,be)||m.config==null)return;
                 try{
                     var t=m.config;
-                    if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.isSupervisor())lv.configurePanel(p,t);
+                    if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.hasPanel())lv.configurePanel(p,t);
                     else if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m2&&m2.governor())m2.configureGovernor(t);
                     else if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level()))NativePanelDispatch.apply(p.serverLevel(),view,t,p);
                     else if(legacyPanel!=null)legacyPanel.apply(be,t,p);
