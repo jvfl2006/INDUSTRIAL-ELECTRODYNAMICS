@@ -69,6 +69,9 @@ class CreativeCatalogTest {
         assertFalse(CreativeCatalog.retired("linked_primary_coil"));
         assertFalse(CreativeCatalog.retired("wire_cutters"));
     }
+    @Test void leviathanIsOneVisibleInventoryItem(){
+        assertEquals(List.of("leviathan_supervisor"),CreativeCatalog.items(CreativeCatalog.Section.HBM).stream().filter(id->!CreativeCatalog.retired(id)).toList());
+    }
     @Test void familyOrderAndNoOrphans() {
         var infrastructure=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);
         assertEquals(List.of("mv_bushing","hv145_bushing","hv_bushing","ehv_bushing"),infrastructure.subList(infrastructure.indexOf("mv_bushing"),infrastructure.indexOf("mv_bushing")+4));
