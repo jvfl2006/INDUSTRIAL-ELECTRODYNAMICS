@@ -187,6 +187,24 @@
       "values": [
         0
       ]
+    },
+    {
+      "name": "LeviathanLight",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LeviathanOverlay",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
     }
   ]
 }
