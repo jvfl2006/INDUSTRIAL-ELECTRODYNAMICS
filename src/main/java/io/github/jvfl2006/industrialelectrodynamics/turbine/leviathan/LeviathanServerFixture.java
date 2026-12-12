@@ -51,6 +51,21 @@ public final class LeviathanServerFixture{
      for(var r:LeviathanBlueprint.required(turns,true))check(level.getBlockState(pos(base,r.cell())).is(LeviathanRegistry.part(r.part())),"lost marker");
     }
    }
+   if(mode.equals("1")){
+    var commandBase=new BlockPos(400,100,128);
+    for(var cell:LeviathanBlueprint.proxies(0,true))level.getChunk(pos(commandBase,cell));
+    for(var cell:LeviathanBlueprint.required(0,true))level.getChunk(pos(commandBase,cell.cell()));
+    var obstruction=pos(commandBase,LeviathanBlueprint.proxies(0,true).get(0));
+    check(level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3),"command test obstruction placement");
+    var command="ied leviathan spawn 400 100 128 east";
+    var source=server.createCommandSourceStack().withLevel(level);
+    server.getCommands().performPrefixedCommand(source,command);
+    check(level.isEmptyBlock(commandBase)&&level.getBlockState(obstruction).is(Blocks.STONE),"command rollback failed");
+    level.removeBlock(obstruction,false);
+    server.getCommands().performPrefixedCommand(source,command);
+    check(level.getBlockEntity(commandBase) instanceof LeviathanPartEntity commandEntity&&commandEntity.visualFormed(),"administrative command formation failed");
+    LOG.info("IED_LEVIATHAN_COMMAND_PASS: explicit orientation and rejected deployment rollback");
+   }
    if(mode.equals("3")){LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;}
    LOG.info("IED_LEVIATHAN_WORLD_PASS: mode={} orientations=4",mode);
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_WORLD_FAIL",e);}
