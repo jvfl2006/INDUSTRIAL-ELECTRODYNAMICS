@@ -73,25 +73,49 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/leviathan-client"
-          cat >> build.gradle <<'EOF'
-          dependencies {
-              runtimeOnly fg.deobf('maven.modrinth:GchcoXML:iQ1SwGc3')
-              runtimeOnly fg.deobf('maven.modrinth:sk9rgfiA:UTbfe5d1')
-          }
-          EOF
           mkdir -p run/config run/shaderpacks
           python3 - <<'PY'
-          import json, urllib.request, hashlib, pathlib
+          import json, urllib.request, hashlib, pathlib, time
           headers = {"User-Agent":"IED-Leviathan-CI/1.0 (github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS)"}
           def fetch(url):
-              return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60).read()
-          meta=json.loads(fetch("https://api.modrinth.com/v2/version/Bqen1mJX"))
+              for attempt in range(4):
+                  try:
+                      return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=90).read()
+                  except Exception:
+                      if attempt==3: raise
+                      time.sleep(2**attempt)
+          def pinned(version):
+              meta=json.loads(fetch("https://api.modrinth.com/v2/version/"+version))
+              file=next(f for f in meta["files"] if f["primary"])
+              data=fetch(file["url"])
+              assert hashlib.sha512(data).hexdigest()==file["hashes"]["sha512"],file["filename"]
+              print("Verified",meta["version_number"],file["filename"],file["hashes"]["sha512"])
+              return meta,data
+          group="ied.shader.fixture"
+          for name,project,version in [("oculus","GchcoXML","iQ1SwGc3"),("embeddium","sk9rgfiA","UTbfe5d1")]:
+              meta,data=pinned(version)
+              assert meta["project_id"]==project and "1.20.1" in meta["game_versions"] and "forge" in meta["loaders"],meta
+              base=pathlib.Path("shader-fixture-maven")/group.replace(".","/")/name/version
+              base.mkdir(parents=True,exist_ok=True)
+              (base/f"{name}-{version}.jar").write_bytes(data)
+              (base/f"{name}-{version}.pom").write_text(f"<project><modelVersion>4.0.0</modelVersion><groupId>{group}</groupId><artifactId>{name}</artifactId><version>{version}</version><packaging>jar</packaging></project>")
+          meta,data=pinned("Bqen1mJX")
           assert meta["version_number"]=="r5.9.3",meta["version_number"]
-          file=next(f for f in meta["files"] if f["primary"])
-          data=fetch(file["url"])
-          assert hashlib.sha512(data).hexdigest()==file["hashes"]["sha512"],"shader checksum mismatch"
           pathlib.Path("run/shaderpacks/ComplementaryReimagined_r5.9.3.zip").write_bytes(data)
-          print("Pinned shader",file["filename"],file["hashes"]["sha512"])
+          build=pathlib.Path("build.gradle")
+          source=build.read_text()
+          source=source.replace("repositories {", """repositories {
+              exclusiveContent {
+                  forRepository { maven { url = uri('shader-fixture-maven') } }
+                  filter { includeGroup 'ied.shader.fixture' }
+              }""",1)
+          source += """
+          dependencies {
+              runtimeOnly(fg.deobf('ied.shader.fixture:oculus:iQ1SwGc3')) { transitive = false }
+              runtimeOnly(fg.deobf('ied.shader.fixture:embeddium:UTbfe5d1')) { transitive = false }
+          }
+          """
+          build.write_text(source)
           PY
           printf 'enableShaders=%s\nshaderPack=ComplementaryReimagined_r5.9.3.zip\n' "$IED_SHADER_ACTIVE" > run/config/oculus.properties
           cp run/config/oculus.properties run/config/iris.properties
@@ -108,7 +132,7 @@ jobs:
             sleep 2
           done
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
-          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1)
+          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
           grep -F IED_LEVIATHAN_BENCH_PASS leviathan-graphical-client.log
           grep -F "IED_SHADER_STATE_PASS: active=$IED_SHADER_ACTIVE" leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_SHADER_MODE:' leviathan-graphical-client.log
