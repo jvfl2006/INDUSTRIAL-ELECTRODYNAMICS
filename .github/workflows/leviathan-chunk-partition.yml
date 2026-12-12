@@ -1,0 +1,30 @@
+name: Leviathan static chunk partition study
+on:
+  workflow_dispatch:
+  push:
+    branches: [test-leviathan-chunk-partition]
+    paths:
+      - '.github/workflows/leviathan-chunk-partition.yml'
+      - 'tools/study_leviathan_chunk_baking.py'
+      - 'tools/generate_leviathan_runtime.py'
+      - 'tools/generate_leviathan_study.py'
+permissions:
+  contents: read
+jobs:
+  partition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        lod: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit static mesh clipping, winding, texture interpolation and area
+        run: python3 tools/study_leviathan_chunk_baking.py --lod ${{ matrix.lod }} --output partition-${{ matrix.lod }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-static-partition-lod-${{ matrix.lod }}
+          path: partition-${{ matrix.lod }}.json
+          if-no-files-found: error
