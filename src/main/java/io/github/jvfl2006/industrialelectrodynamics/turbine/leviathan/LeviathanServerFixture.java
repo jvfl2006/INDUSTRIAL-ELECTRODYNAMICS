@@ -53,8 +53,9 @@ public final class LeviathanServerFixture{
   String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode)&&!"4".equals(mode))return;
   var server=event.getServer();var level=server.overworld();
   try{
-   for(int turns=0;turns<((mode.equals("3")||mode.equals("4"))?1:4);turns++){
-    var base=new BlockPos(128+turns*64,100,128);
+   for(int index=0;index<(mode.equals("3")?Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1")):mode.equals("4")?1:4);index++){
+    int turns=mode.equals("3")?0:index;
+    var base=mode.equals("3")?new BlockPos(128,100,128-index*16):new BlockPos(128+turns*64,100,128);
     // Grounded photographic fixture; keep the three underside exhaust connections accessible.
     if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
      if(z==5&&(x==17||x==27||x==37))continue;
@@ -98,15 +99,7 @@ public final class LeviathanServerFixture{
     check(level.getBlockEntity(commandBase) instanceof LeviathanPartEntity commandEntity&&commandEntity.visualFormed(),"administrative command formation failed");
     LOG.info("IED_LEVIATHAN_COMMAND_PASS: explicit orientation and rejected deployment rollback");
    }
-   if(mode.equals("3")){
-    int index=0;for(var role:LeviathanBlueprint.Part.values()){
-     var p=new BlockPos(128+4*index++,100,151);level.getChunk(p);level.getChunk(p.below());
-     check(level.isEmptyBlock(p)&&level.isEmptyBlock(p.below()),"component gallery occupied");
-     check(level.setBlock(p.below(),Blocks.SMOOTH_STONE.defaultBlockState(),3),"gallery floor");
-     check(level.setBlock(p,LeviathanRegistry.part(role).defaultBlockState().setValue(LeviathanPartBlock.FACING,Direction.EAST),3),"gallery component "+role);
-    }
-    LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;
-   }
+   if(mode.equals("3")){LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;}
    LOG.info("IED_LEVIATHAN_WORLD_PASS: mode={} orientations=4",mode);
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_WORLD_FAIL",e);}
   finally{if(!mode.equals("3"))server.halt(false);}
