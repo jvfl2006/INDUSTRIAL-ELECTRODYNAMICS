@@ -36,6 +36,7 @@ public final class LabCommands {
         event.getDispatcher().register(Commands.literal("ied")
             .requires(s -> s.hasPermission(2))
             .then(ElectricalApiCommands.tree())
+            .then(io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanAdminCommand.tree())
             .then(Commands.literal("cables").executes(c->{
                 for(String line:ElectricalReadBackend.cables(c.getSource().getLevel(),c.getSource().getPosition()))
                     c.getSource().sendSuccess(()->Component.literal(line),false);
