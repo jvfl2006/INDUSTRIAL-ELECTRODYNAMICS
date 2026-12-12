@@ -21,12 +21,16 @@ class UrbanLightProjectionTest {
  @Test void tallStreetPoleIlluminatesRoadRatherThanAir(){
   var origin=new net.minecraft.core.BlockPos(0,16,0);
   var points=UrbanLightProjection.plan(origin,LabKind.URBAN_STREET_LED,Direction.NORTH,15,p->p.getY()<=0?UrbanLightProjection.Cell.OBSTACLE:UrbanLightProjection.Cell.OPEN);
-  var ground=points.entrySet().stream().filter(e->e.getKey().getY()==1&&e.getValue()>=12).toList();
-  assertTrue(ground.size()>=20,"road coverage: "+ground.size());
-  for(int x=-8;x<=8;x+=4)for(int z=-8;z<=8;z+=4){
-   int brightest=0;for(var e:ground)brightest=Math.max(brightest,e.getValue()-Math.abs(x-e.getKey().getX())-Math.abs(z-e.getKey().getZ()));
-   assertTrue(brightest>=7,"dark road at "+x+","+z+": "+brightest);
+  var ground=points.entrySet().stream().filter(e->e.getKey().getY()==3&&e.getValue()>=12).toList();
+  assertTrue(ground.size()>=70,"raised road coverage: "+ground.size());
+  assertTrue(points.keySet().stream().noneMatch(p->p.getY()==1),"no hotspots sitting on the road");
+  int min=15,max=0;
+  for(int x=-6;x<=6;x++)for(int z=-9;z<=3;z++){
+   int brightest=0;for(var e:ground)brightest=Math.max(brightest,e.getValue()-Math.abs(x-e.getKey().getX())-Math.abs(z-e.getKey().getZ())-Math.abs(1-e.getKey().getY()));
+   min=Math.min(min,brightest);max=Math.max(max,brightest);
   }
+  assertTrue(min>=10,"dark central road: "+min);
+  assertTrue(max-min<=3,"nonuniform central road: "+min+".."+max);
   assertTrue(points.size()<=UrbanLightProjection.MAX_POINTS);
   assertTrue(UrbanLightProjection.plan(origin,LabKind.URBAN_STREET_LED,Direction.NORTH,0,p->UrbanLightProjection.Cell.OPEN).isEmpty());
  }
@@ -34,6 +38,6 @@ class UrbanLightProjectionTest {
   var origin=new net.minecraft.core.BlockPos(0,16,0);
   var points=UrbanLightProjection.plan(origin,LabKind.URBAN_STREET_LED,Direction.NORTH,15,p->p.getY()<=9?UrbanLightProjection.Cell.OBSTACLE:UrbanLightProjection.Cell.OPEN);
   assertTrue(points.keySet().stream().noneMatch(p->p.getY()<=9));
-  assertTrue(points.keySet().stream().anyMatch(p->p.getY()==10));
+  assertTrue(points.keySet().stream().anyMatch(p->p.getY()==11||p.getY()==12));
  }
 }

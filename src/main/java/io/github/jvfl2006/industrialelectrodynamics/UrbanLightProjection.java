@@ -9,8 +9,10 @@ import net.minecraft.world.phys.Vec3;
  * Never replaces solid blocks, never forces chunks. Leases expire if a lamp stops refreshing.
  * The vanilla engine still diffuses around each sample; this is not a shadow-map renderer. */
 final class UrbanLightProjection {
- static final int REFRESH=20, LEASE=45, MAX_POINTS=72;
+ static final int REFRESH=20, LEASE=45, MAX_POINTS=160, GEOMETRY_REFRESH=80;
  private record Lease(int level,long expires){}
+ private record Cached(LabKind kind,Direction facing,int brightness,long created,Map<BlockPos,Integer> points){}
+ private static final Map<ServerLevel,Map<BlockPos,Cached>> PLANS=new WeakHashMap<>();
  private static final Map<ServerLevel,Map<BlockPos,Map<BlockPos,Lease>>> CELLS=new WeakHashMap<>();
  private static final Map<ServerLevel,Map<BlockPos,Set<BlockPos>>> SOURCES=new WeakHashMap<>();
  private static final Map<ServerLevel,Long> LAST_SWEEP=new WeakHashMap<>();
@@ -24,7 +26,7 @@ final class UrbanLightProjection {
   double fraction=distance/range;
   // Game-calibrated surface brightness: hold useful light at road height,
   // then taper near the edge. Native propagation still falls by one per block.
-  return Math.max(0,Math.min(15,(int)Math.round(brightness*(1-.30*fraction*fraction))));
+  return Math.max(0,Math.min(15,(int)Math.round(brightness*(1-.12*fraction*fraction))));
  }
  static List<Vec3> directions(LabKind kind,Direction facing){
   Vec3 forward=new Vec3(facing.getStepX(),0,facing.getStepZ());
@@ -36,7 +38,7 @@ final class UrbanLightProjection {
   double wide=flood?.58:street?1.05:kind==LabKind.URBAN_HIGH_BAY?.80:.65;
   double deep=flood?.48:street?.75:wide;
   var rays=new ArrayList<Vec3>();rays.add(axis);
-  int divisions=street||flood?3:2;
+  int divisions=street||flood?6:kind==LabKind.URBAN_HIGH_BAY?4:3;
   // A filled footprint instead of only eight rays around its perimeter.
   for(int i=-divisions;i<=divisions;i++)for(int j=-divisions;j<=divisions;j++){
    if(i==0&&j==0)continue;double u=(double)i/divisions,v=(double)j/divisions;
@@ -53,20 +55,32 @@ final class UrbanLightProjection {
   int reach=range(kind);if(reach<=0)return hits;
   Vec3 origin=source.getCenter().add(0,-.40,0);
   if(kind==LabKind.URBAN_FLOODLIGHT)origin=source.getCenter().add(facing.getStepX()*.40,-.05,facing.getStepZ()*.40);
-  for(Vec3 ray:directions(kind,facing)){
-   BlockPos last=null;double lastDistance=0;boolean hit=false;
+  var rays=directions(kind,facing);Vec3 axis=rays.get(0);
+  for(Vec3 ray:rays){
+   BlockPos last=null;double lastDistance=0;boolean hit=false;var path=new ArrayList<BlockPos>();
    for(double d=.5;d<=reach;d+=.5){
     BlockPos pos=BlockPos.containing(origin.add(ray.scale(d)));
     if(pos.equals(source)||pos.equals(last))continue;
     Cell cell=sample.apply(pos);
     if(cell==Cell.UNAVAILABLE)break;
     if(cell==Cell.OBSTACLE){hit=true;break;}
-    last=pos.immutable();lastDistance=d;
-    if(d>=5&&Math.floor(d)%8==5)add(fill,last,Math.max(1,levelAt(brightness,d,reach)-3));
+    last=pos.immutable();lastDistance=d;path.add(last);
    }
    if(last==null||lastDistance<1)continue;
-   if(hit)add(hits,last,levelAt(brightness,lastDistance,reach));
-   else add(fill,last,levelAt(brightness,lastDistance,reach));
+   if(hit){
+    // Suspend emitters two cells back from the receiving surface. Keep every
+    // emitter on its unobstructed ray; do not tunnel through ceilings/walls.
+    BlockPos emitter=path.get(0);
+    boolean downward=ray.y<-.5&&sample.apply(last.below())==Cell.OBSTACLE;
+    int clearance=Math.min(2,Math.max(0,(int)(lastDistance/4)));
+    for(int i=path.size()-1;i>=0;i--){var candidate=path.get(i);int separation=downward?candidate.getY()-last.getY():candidate.distManhattan(last);if(separation>=clearance){emitter=candidate;break;}}
+    double edge=Math.max(0,Math.min(1,(.90-ray.dot(axis))/.25));
+    int level=Math.max(1,(int)Math.round(levelAt(brightness,lastDistance,reach)*(1-.16*edge*edge)));
+    add(hits,emitter,level);
+   }else if(lastDistance>=5){
+    // Do not create a constellation of high-intensity spots in empty air.
+    add(fill,last,Math.max(1,levelAt(brightness,lastDistance,reach)-4));
+   }
   }
   // Prioritize the cell touching a road/floor/wall over light suspended in the air.
   for(var e:fill.entrySet())if(!hits.containsKey(e.getKey()))add(hits,e.getKey(),e.getValue());
@@ -76,16 +90,22 @@ final class UrbanLightProjection {
   source=source.immutable();long now=world.getGameTime();
   var cells=CELLS.computeIfAbsent(world,w->new HashMap<>());
   var sources=SOURCES.computeIfAbsent(world,w->new HashMap<>());
+  var plans=PLANS.computeIfAbsent(world,w->new HashMap<>());
   if(now-LAST_SWEEP.getOrDefault(world,now-200)>=200){
    LAST_SWEEP.put(world,now);
    cells.entrySet().removeIf(e->{e.getValue().values().removeIf(l->l.expires<=now);return e.getValue().isEmpty();});
    sources.entrySet().removeIf(e->e.getValue().stream().noneMatch(p->cells.containsKey(p)&&cells.get(p).containsKey(e.getKey())));
+   plans.keySet().retainAll(sources.keySet());
   }
-  Map<BlockPos,Integer> next=plan(source,kind,facing,brightness,pos->{
+  var cached=plans.get(source);
+  Map<BlockPos,Integer> next;
+  if(brightness<=0){next=Map.of();plans.remove(source);}
+  else if(cached!=null&&cached.kind==kind&&cached.facing==facing&&cached.brightness==brightness&&now-cached.created<GEOMETRY_REFRESH)next=cached.points;
+  else {next=plan(source,kind,facing,brightness,pos->{
    if(world.isOutsideBuildHeight(pos)||!world.hasChunkAt(pos))return Cell.UNAVAILABLE;
    var state=world.getBlockState(pos);
    return state.isAir()||state.is(LabRegistry.URBAN_PROJECTED_LIGHT.get())?Cell.OPEN:Cell.OBSTACLE;
-  });
+  });plans.put(source,new Cached(kind,facing,brightness,now,Map.copyOf(next)));}
   Set<BlockPos> old=sources.getOrDefault(source,Set.of());var touched=new HashSet<>(old);touched.addAll(next.keySet());
   for(BlockPos p:old)if(!next.containsKey(p)){var leases=cells.get(p);if(leases!=null)leases.remove(source);}
   for(var entry:next.entrySet())cells.computeIfAbsent(entry.getKey(),p->new HashMap<>()).put(source,new Lease(entry.getValue(),now+LEASE));
@@ -103,5 +123,5 @@ final class UrbanLightProjection {
   if(!state.is(block)||state.getValue(UrbanProjectedLightBlock.LEVEL)!=value)world.setBlock(p,block.defaultBlockState().setValue(UrbanProjectedLightBlock.LEVEL,value),2);
   world.scheduleTick(p,block,10);
  }
- static void unload(ServerLevel w){CELLS.remove(w);SOURCES.remove(w);LAST_SWEEP.remove(w);}
+ static void unload(ServerLevel w){CELLS.remove(w);SOURCES.remove(w);LAST_SWEEP.remove(w);PLANS.remove(w);}
 }
