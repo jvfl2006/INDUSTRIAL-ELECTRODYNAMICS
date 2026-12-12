@@ -45,7 +45,7 @@ jobs:
           EOF
           printf "\nminecraft { accessTransformer = file('ied-client-smoke-at.cfg') }\n" >> "$RUNNER_TEMP/leviathan-client/build.gradle"
           mkdir -p run "$RUNNER_TEMP/leviathan-client/run"
-          printf 'lang:pt_br\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
+          printf 'lang:pt_br\ntutorialStep:none\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
           printf 'eula=true\n' > run/eula.txt
           cat > run/server.properties <<'EOF'
           level-name=ied_leviathan_graphical_world
