@@ -3127,5 +3127,19 @@
   "ied.catalog.urban_fe_spec": "%s V CC | %s FE/t",
   "ied.catalog.urban_fe_buffer": "Buffer: %s J | rendimento: %s%%",
   "ied.catalog.urban_structural": "Suporte estrutural, sem condução elétrica.",
-  "ied.part.urban_structural": "Estrutura urbana"
+  "ied.part.urban_structural": "Estrutura urbana",
+  "ied.urban.tx.monitor": "Monitorar",
+  "ied.urban.tx.settings": "Configurar",
+  "ied.urban.tx.apply": "Aplicar",
+  "ied.urban.tx.primary": "Primário (V)",
+  "ied.urban.tx.secondary": "Secundário (V)",
+  "ied.urban.tx.capacity": "Potência (kVA)",
+  "ied.urban.tx.connection": "Ligação das bobinas",
+  "ied.urban.tx.overload": "Sobrecarga",
+  "ied.urban.tx.enabled": "Ativa",
+  "ied.urban.tx.disabled": "Desativada",
+  "ied.urban.tx.disconnect": "Desconecte e descarregue antes de editar.",
+  "ied.urban.tx.range": "Primário 4–34,5 kV; secundário 110–1000 V",
+  "ied.urban.tx.range2": "10–150 kVA (1f); 10–300 kVA (3f)",
+  "ied.urban.tx.hardProtection": "Proteção severa / óleo sempre ativa."
 }

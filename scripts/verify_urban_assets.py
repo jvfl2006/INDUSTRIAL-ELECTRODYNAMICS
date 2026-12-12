@@ -16,7 +16,8 @@ for id_ in ids:
         checked.add(model)
         m=json.loads((a/"models"/(model+".json")).read_text())
         for e in m["elements"]:
-            assert all(0<=x<y<=16 for x,y in zip(e["from"],e["to"])),(id_,e)
+            lo,hi=(-16,32) if id_.startswith("urban_pole_transformer_") else (0,16)
+            assert all(lo<=x<y<=hi for x,y in zip(e["from"],e["to"])),(id_,e)
             for face in e["faces"].values():
                 assert face["texture"][1:] in m["textures"],(id_,face)
                 if "uv" in face:assert len(face["uv"])==4 and all(0<=v<=16 for v in face["uv"]),(id_,face)

@@ -1347,6 +1347,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             new EmbeddedSupervisorDevice(root); // validate candidate before publishing
             var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),type,root));replace(next,new LinkedHashMap<>(cables),id);
+        }else if(type.startsWith("urban_transformer:")&&config.getBoolean("configure")){
+            if(config.getBoolean("reset")||!incidentCables(id).isEmpty())throw new IllegalArgumentException("Disconnect transformer before configuration");
+            var root=((UrbanPoleTransformer.Model)m).reconfigured(config);
+            EmbeddedPersistentGridDevice.create(type,root);
+            var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),type,root));replace(next,new LinkedHashMap<>(cables),id);
         }else if(type.startsWith("transformer:")){
             if(!incidentCables(id).isEmpty()||m.apiPanel().getDouble("energy")>1e-5)throw new IllegalArgumentException("Disconnect and discharge before changing turns");
             var nextState=m.snapshot();var t=nextState.getCompound("IEDTransformer");
@@ -1407,7 +1412,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }return t;
         }
         if(m instanceof EmbeddedPersistentGridDevice.Reactive){var t=m.apiPanel();t.putString("kind",LabKind.valueOf(type).id);return t;}
-        if(type.startsWith("urban_transformer:"))return m.apiPanel();
+        if(type.startsWith("urban_transformer:")){var t=m.apiPanel();t.putBoolean("wired",!incidentCables(id).isEmpty());return t;}
         if(type.equals("supervisor"))return m.livePanel(supervisorWired(id));
         if(EmbeddedGeneratorDevices.supports(type)||supportsFamilyPanel(type)||batteryType(type)||type.startsWith("conductor:")||type.startsWith("coil:"))return m.livePanel(!incidentCables(id).isEmpty());
         if(type.equals("EXPERIMENTAL_RECORDER")||type.equals("QUALITY_RECORDER")||type.equals("MULTIMETER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE"))return m.apiPanel();

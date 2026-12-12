@@ -3127,5 +3127,19 @@
   "ied.catalog.urban_fe_spec": "%s V DC | %s FE/t",
   "ied.catalog.urban_fe_buffer": "Buffer: %s J | efficiency: %s%%",
   "ied.catalog.urban_structural": "Structural support, no electrical conduction.",
-  "ied.part.urban_structural": "Urban structure"
+  "ied.part.urban_structural": "Urban structure",
+  "ied.urban.tx.monitor": "Monitor",
+  "ied.urban.tx.settings": "Settings",
+  "ied.urban.tx.apply": "Apply",
+  "ied.urban.tx.primary": "Primary (V)",
+  "ied.urban.tx.secondary": "Secondary (V)",
+  "ied.urban.tx.capacity": "Rating (kVA)",
+  "ied.urban.tx.connection": "Winding connection",
+  "ied.urban.tx.overload": "Overload trip",
+  "ied.urban.tx.enabled": "Enabled",
+  "ied.urban.tx.disabled": "Disabled",
+  "ied.urban.tx.disconnect": "Disconnect and discharge before editing.",
+  "ied.urban.tx.range": "Primary 4–34.5 kV; secondary 110–1000 V",
+  "ied.urban.tx.range2": "10–150 kVA (1ph); 10–300 kVA (3ph)",
+  "ied.urban.tx.hardProtection": "Hard fault / oil protection always active."
 }
