@@ -72,15 +72,15 @@ public final class LeviathanGraphicalSmoke{
     net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(),true,mc.level.registryAccess());
     var hbm=LabRegistry.HBM_TAB.get();
     require(net.minecraft.world.item.CreativeModeTabs.tabs().contains(hbm),"HBM tab not visible in actual client");
-    require(hbm.getDisplayItems().size()==10,"HBM tab does not contain all ten entries");
+    require(hbm.getDisplayItems().size()==1,"HBM tab must expose exactly one complete turbine");
     for(var part:io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanBlueprint.Part.values()){
      var item=LeviathanRegistry.part(part).asItem();
-     require(hbm.getDisplayItems().stream().anyMatch(s->s.is(item)),"missing creative entry "+part);
+     require(hbm.getDisplayItems().stream().anyMatch(s->s.is(item))==(part==io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanBlueprint.Part.SUPERVISOR),"unexpected creative visibility "+part);
      var model=mc.getItemRenderer().getModel(new net.minecraft.world.item.ItemStack(item),mc.level,mc.player,0);
      require(model!=mc.getModelManager().getMissingModel(),"missing component model "+part);
      require(model.getQuads(null,null,net.minecraft.util.RandomSource.create()).size()>6,"placeholder cube "+part);
     }
-    LOG.info("IED_LEVIATHAN_CATALOG_PASS: visible HBM tab and ten non-placeholder baked item models");
+    LOG.info("IED_LEVIATHAN_CATALOG_PASS: one complete turbine in HBM tab and ten compatible non-placeholder internal models");
     reportFrames("external");shot(mc,"external");phase=2;settle=0;return;
    }
    if(phase==2){if(!exists(mc,"external"))return;LeviathanMeshRenderer.setInspection(owner,"all");phase=3;settle=0;return;}
