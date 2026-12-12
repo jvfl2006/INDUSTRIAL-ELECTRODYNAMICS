@@ -25,6 +25,7 @@ final class NativeUrbanLampBlock extends NativeLabDeviceBlock {
   case URBAN_TUBE_LIGHT -> new double[][]{{1,5,3,15,11,13},{4,11,6,12,12,10}};
   default -> throw new IllegalStateException("Not a luminaire");};
   for(double[] b:parts)shape=Shapes.or(shape,Block.box(b[0],b[1],b[2],b[3],b[4],b[5]));
+  if(kind==LabKind.URBAN_STREET_LED||kind==LabKind.URBAN_STREET_SODIUM)shape=Shapes.or(shape,Block.box(3,9,6,13,12,10));
   setTerminalCollection(horizontalNorthTerminals(this,new IedTerminalBox[]{a,n},shape));
  }
 }
