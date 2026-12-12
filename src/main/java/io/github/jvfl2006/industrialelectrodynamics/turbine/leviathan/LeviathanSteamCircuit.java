@@ -24,7 +24,7 @@ public final class LeviathanSteamCircuit {
             !validTank(snapshot.exhaustGrade(),snapshot.exhaustMb(),exhaustCapacity)||
             snapshot.inletGrade()==SteamGrade.SPENT||snapshot.revision()<0)
             throw new IllegalArgumentException("invalid circuit snapshot");
-        current=snapshot;
+        pending=null;current=snapshot;
     }
     public int fill(SteamGrade grade,int mb,boolean simulate){
         Objects.requireNonNull(grade);
@@ -60,6 +60,13 @@ public final class LeviathanSteamCircuit {
         pending=null;
         pending=plan(maxInputMb,kgPerMassUnit,inlet,outlet,isentropicOutletH,efficiency,mechanicalEfficiency);
         return pending;
+    }
+    public Plan prepare(int maxInputMb,SteamProfile profile){
+        Objects.requireNonNull(profile);pending=null;
+        if(current.inletGrade()==null)return null;
+        var stage=profile.stage(current.inletGrade());
+        if(stage==null)return null;
+        return prepare(maxInputMb,profile.kgPerMassUnit(),stage.inlet(),stage.outlet(),stage.isentropicOutletH(),stage.efficiency(),stage.mechanicalEfficiency());
     }
     public boolean commit(Plan plan){
         if(plan==null||plan!=pending||plan.before()!=current)return false;
