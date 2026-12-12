@@ -27,6 +27,10 @@ final class NativePanelDispatch {
         validate(level,view,config);
         var spec=NativeAuthorityRuntime.controlTarget(level,view);
         var type=spec.type();
+        if(type.equals(UrbanDistributionBoard.TYPE)&&config.contains("linkAction",3)){
+            if(actor==null)throw new IllegalArgumentException("Player required");
+            UrbanDistributionBoard.linkArea(level,NativeAuthorityRuntime.durable(level),spec,config,actor);return;
+        }
         if(type.equals("source")){
             boolean ac=config.getBoolean("ac");double v=config.getDouble("volts");
             if(!NativeAuthorityRuntime.configureSource(level,view,new SourceSettings(config.getBoolean("enabled"),ac?0:v,ac?v:0,ac?config.getDouble("hz"):0,ac?config.getDouble("phase"):0,config.getDouble("resistance"),config.getDouble("trip"))))
@@ -52,6 +56,7 @@ final class NativePanelDispatch {
         }
         if(!type.contains(":")&&!type.equals("lead_charger")&&!type.equals("tesla")){
             var kind=LabKind.valueOf(type);boolean applied;
+            if(kind.luminaire())throw new IllegalArgumentException("Luminaire has fixed load; use external switching");
             if(kind.resistive())applied=NativeAuthorityRuntime.configureResistor(level,view,config.getDouble("resistance"));
             else if(kind.passive())applied=NativeAuthorityRuntime.configureReactive(level,view,config.getDouble("value"),config.getDouble("resistance"));
             else throw new IllegalArgumentException("native panel control not implemented for "+type);

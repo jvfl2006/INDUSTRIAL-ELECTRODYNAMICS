@@ -19,11 +19,13 @@ public final class CreativeCatalog {
         COMPONENTS("electrical_components", "industrial_capacitor", 0xffe18a),
         WIRING("wiring", "ied_copper_16_insulated", 0xe8b08a),
         INFRASTRUCTURE("substation", "hv_busbar", 0x9ab8c8),
+        URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
         TOOLS("tools_safety", "hot_stick", 0xf6bbdf);
         public final String id, icon;public final int color;
         Section(String id,String icon,int color){this.id=id;this.icon=icon;this.color=color;}
     }
+    static Section handbookSection(Section section){return section==Section.URBAN?Section.INFRASTRUCTURE:section;}
     public record Family(String label,List<String> items){public Family{items=List.copyOf(items);}}
     private static Family family(String label,String... ids){return new Family(label,List.of(ids));}
     public static List<Family> families(Section section){return switch(section){
@@ -106,6 +108,15 @@ public final class CreativeCatalog {
             family("Machine foundations", "module_base", "module_frame"),
             family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace"),
             family("Engineering handbook", "handbook_substation")
+        );
+        case URBAN -> List.of(
+            family("Public lighting", "urban_street_led", "urban_street_sodium"),
+            family("Industrial lighting", "urban_floodlight", "urban_high_bay", "urban_tube_light"),
+            family("Residential lighting", "urban_ceiling_led"),
+            family("Urban distribution transformers", "urban_pole_transformer_single", "urban_pole_transformer_three"),
+            family("External energy bridge", "urban_energy_bridge"),
+            family("Urban structures", "urban_concrete_pole", "urban_wood_pole", "urban_crossarm", "urban_street_bracket", "urban_transformer_bracket"),
+            family("Residential distribution", "urban_distribution_board")
         );
         case PROTECTION -> List.of(
             family("Fuses and BT breakers", "industrial_fuse", "thermal_magnetic_breaker", "three_phase_breaker"),

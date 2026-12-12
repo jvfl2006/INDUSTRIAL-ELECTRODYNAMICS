@@ -1,0 +1,32 @@
+# Project Leviathan LVT-1700 — foundation checkpoint
+
+Development only. Not a playable machine or a release candidate.
+
+Base: urban 172.24 (71900df) plus thermal ledger changes from 172.18
+(910c12f). The latter's AC validation succeeded but its Lot B gameplay
+validation failed; it is not fully validated. Keep the original branches intact.
+
+The supplied HBM Modernized 0.3.0-beta.2 JAR was inspected with javap.
+Its ForgeFluidHandlerAdapter exposes getDemand, transferFluid, getFluidAvailable,
+useUpFluid and pressure-range methods; its native turbine implements the
+standard sender and receiver interfaces. FT_Coolable exposes coolsTo,
+amountReq, amountProduced and heatEnergy. These are integration candidates,
+not evidence that in-game interoperability works.
+
+This checkpoint adds discrete equivalent-mass batch accounting (including
+normal -> spent at 100:1), a conservative externally supplied enthalpy budget,
+bounded rotor energy bookkeeping, and the shared 43 x 11 x 11 geometry anchors.
+No calibrated IF97 profile, runtime steam tank, HBM capability adapter, actual
+shaft endpoint, governor, multiblock formation, model, screen, audio or creative
+tab is implemented here. No production registry changes. No JAR is advertised.
+
+Next: verify actual fluid identifiers and all trait values at runtime; define
+and validate a thermodynamic boundary profile; implement transactions,
+bidirectional mechanical load feedback and persistence; construct the four-body
+machine and validate the full visual and gameplay requirements from the user
+specification. Rotor work inputs must be bounded by a real simulated torque
+characteristic and time step before world integration. Geometry anchors are
+artistic references, not manufacturing dimensions.
+
+The development CI tests only the dependency-free foundation and is not
+a substitute for Forge/Create/HBM and graphical validation.

@@ -40,6 +40,9 @@ final class DeviceObservationMapper {
         }
     }
     static String kindId(String type){
+        if(type.equals(UrbanDistributionBoard.TYPE))return "urban_distribution_board";
+        if(type.equals(UrbanEnergyBridge.TYPE))return type;
+        if(type.startsWith("urban_transformer:"))return UrbanPoleTransformer.Rating.valueOf(type.substring(18)).id;
         if(type.startsWith("coil:")||type.startsWith("conductor:")||type.equals("supervisor")||type.equals("source")||type.equals("lead_charger")||type.equals("tesla")||type.startsWith("transformer:"))return type;
         if(EmbeddedGeneratorDevices.acOutput(type))return "generator_ac_pickup_"+type.substring("generator:ac_".length());
         if(type.startsWith("generator:"))return type;

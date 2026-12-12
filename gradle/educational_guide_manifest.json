@@ -352,5 +352,20 @@
   "uhv_junction": "ied.education.grid.ied_junction.",
   "uhvplus_junction": "ied.education.grid.ied_junction.",
   "experimental_junction": "ied.education.grid.ied_junction.",
-  "generator_heavy_clutch": "ied.education.guide.clutch."
+  "generator_heavy_clutch": "ied.education.guide.clutch.",
+  "urban_street_led": "ied.education.guide.urban_lamp.",
+  "urban_street_sodium": "ied.education.guide.urban_lamp.",
+  "urban_floodlight": "ied.education.guide.urban_lamp.",
+  "urban_high_bay": "ied.education.guide.urban_lamp.",
+  "urban_ceiling_led": "ied.education.guide.urban_lamp.",
+  "urban_tube_light": "ied.education.guide.urban_lamp.",
+  "urban_concrete_pole": "ied.education.guide.urban_structure.",
+  "urban_wood_pole": "ied.education.guide.urban_structure.",
+  "urban_crossarm": "ied.education.guide.urban_structure.",
+  "urban_street_bracket": "ied.education.guide.urban_structure.",
+  "urban_transformer_bracket": "ied.education.guide.urban_structure.",
+  "urban_pole_transformer_single": "ied.education.guide.urban_transformer.",
+  "urban_pole_transformer_three": "ied.education.guide.urban_transformer.",
+  "urban_distribution_board": "ied.education.guide.urban_board.",
+  "urban_energy_bridge": "ied.education.guide.urban_fe."
 }

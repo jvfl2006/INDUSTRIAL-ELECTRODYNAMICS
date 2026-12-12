@@ -27,7 +27,7 @@ public final class NativeAuthorityRuntime {
     private NativeAuthorityRuntime(){}
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean eligible(String kind){
-        if(kind.equals("source")||EmbeddedGeneratorDevices.supports(kind))return true;
+        if(kind.equals("source")||kind.startsWith("urban_transformer:")||kind.equals(UrbanDistributionBoard.TYPE)||kind.equals(UrbanEnergyBridge.TYPE)||EmbeddedGeneratorDevices.supports(kind))return true;
         try{var k=LabKind.valueOf(kind);return k.resistive()||k.passive()||k.meter();}
         catch(IllegalArgumentException ex){return false;}
     }
@@ -361,6 +361,8 @@ public final class NativeAuthorityRuntime {
         return read(level,view,(grid,id)->{
             var panel=grid.livePanel(id);
             panel.putBoolean("numericalSuspended",grid.suspended(id));
+            if(view instanceof UrbanDistributionBoard.EntityView)UrbanDistributionBoard.linkCounts(grid,id,panel);
+            if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire())panel.putInt("light",grid.suspended(id)?0:lab.getBlockState().getValue(NativeUrbanLampBlock.LIGHT));
             if("supervisor".equals(view.nativeDeviceType())){
                 var family=WindingViewFactory.assemblyClass(view.getBlockState().getBlock());
                 panel.putBoolean("monumentalConsole",family!=SupervisorAssemblyClass.STANDARD);
@@ -608,6 +610,17 @@ public final class NativeAuthorityRuntime {
                 var grid=data.grid();
                 view.updateTransformerAudio(grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id()));
             }
+            if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire()){
+                var grid=data.grid();var state=lab.getBlockState();
+                if(grid.suspended(spec.id())||Math.floorMod(level.getGameTime()+pos.asLong(),4)==0){
+                    var panel=grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id());
+                    int light=lab.updateLamp(panel,state.getValue(NativeUrbanLampBlock.LIGHT));
+                    int oldLight=state.getValue(NativeUrbanLampBlock.LIGHT);
+                    if(oldLight!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
+                    if(oldLight!=light||Math.floorMod(level.getGameTime()+pos.asLong(),UrbanLightProjection.REFRESH)==0)
+                        UrbanLightProjection.update(level,pos,lab.kind(),state.getValue(IedHorizontalDeviceBlock.HORIZONTAL_FACING),light);
+                }
+            }
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
         }
     }
@@ -656,6 +669,7 @@ public final class NativeAuthorityRuntime {
             })){
                 // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
                 NativeGeneratorBridge.settle(data.grid(),generatorDrives);
+                UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
                 data.recordRuntimeTiming(data.totalTicks(),validated-began,System.nanoTime()-began);
@@ -691,6 +705,6 @@ public final class NativeAuthorityRuntime {
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
     }
 }

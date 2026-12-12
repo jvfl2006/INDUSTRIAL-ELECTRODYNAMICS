@@ -11,6 +11,11 @@ final class ArcRenderType extends RenderType {
    .setTransparencyState(LIGHTNING_TRANSPARENCY).setCullState(CULL)
    .setDepthTestState(LEQUAL_DEPTH_TEST).setWriteMaskState(COLOR_WRITE)
    .setOutputState(MAIN_TARGET).createCompositeState(false));
+ static final RenderType SURFACE=create("ied_arc_surface",DefaultVertexFormat.POSITION_COLOR,VertexFormat.Mode.QUADS,65536,false,false,
+  CompositeState.builder().setShaderState(POSITION_COLOR_SHADER)
+   .setTransparencyState(LIGHTNING_TRANSPARENCY).setCullState(CULL)
+   .setDepthTestState(LEQUAL_DEPTH_TEST).setWriteMaskState(COLOR_WRITE)
+   .setOutputState(MAIN_TARGET).createCompositeState(false));
  static final RenderType CORE=create("ied_arc_core",DefaultVertexFormat.POSITION_COLOR,VertexFormat.Mode.QUADS,65536,false,false,
   CompositeState.builder().setShaderState(POSITION_COLOR_SHADER)
    .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(CULL)

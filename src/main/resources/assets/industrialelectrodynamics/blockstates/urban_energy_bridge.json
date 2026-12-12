@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/urban_energy_bridge"},"facing=east":{"model":"industrialelectrodynamics:block/urban_energy_bridge","y":90},"facing=south":{"model":"industrialelectrodynamics:block/urban_energy_bridge","y":180},"facing=west":{"model":"industrialelectrodynamics:block/urban_energy_bridge","y":270}}}

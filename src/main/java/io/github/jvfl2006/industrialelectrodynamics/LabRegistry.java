@@ -54,11 +54,28 @@ public final class LabRegistry {
             () -> TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_ENTITY = ENTITIES.register("transformer",
             () -> BlockEntityType.Builder.of(TransformerViewFactory::entity, TRANSFORMER.get(), CONTROLLER.get()).build(null));
+    static final RegistryObject<UrbanProjectedLightBlock> URBAN_PROJECTED_LIGHT=BLOCKS.register("urban_projected_light",()->new UrbanProjectedLightBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(s->s.getValue(UrbanProjectedLightBlock.LEVEL))));
+    static final RegistryObject<UrbanEnergyBridge.BlockView> URBAN_FE=BLOCKS.register("urban_energy_bridge",()->new UrbanEnergyBridge.BlockView(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
+    static final RegistryObject<Item> URBAN_FE_ITEM=ITEMS.register("urban_energy_bridge",()->new BlockItem(URBAN_FE.get(),new Item.Properties()));
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> URBAN_FE_ENTITY=ENTITIES.register("urban_energy_bridge",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(UrbanEnergyBridge.EntityView::new,URBAN_FE.get()).build(null));
+    static final RegistryObject<UrbanDistributionBoard.BlockView> URBAN_BOARD=BLOCKS.register("urban_distribution_board",()->new UrbanDistributionBoard.BlockView(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    static final RegistryObject<Item> URBAN_BOARD_ITEM=ITEMS.register("urban_distribution_board",()->new BlockItem(URBAN_BOARD.get(),new Item.Properties()));
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> URBAN_BOARD_ENTITY=ENTITIES.register("urban_distribution_board",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(UrbanDistributionBoard.EntityView::new,URBAN_BOARD.get()).build(null));
+    static final java.util.Map<UrbanPoleTransformer.Rating,RegistryObject<IedDeviceBlock>> URBAN_TRANSFORMERS=new java.util.EnumMap<>(UrbanPoleTransformer.Rating.class);
+    static {for(var r:UrbanPoleTransformer.Rating.values()){
+        URBAN_TRANSFORMERS.put(r,BLOCKS.register(r.id,()->new UrbanPoleTransformer.BlockView(BlockBehaviour.Properties.of().strength(4).noOcclusion(),r)));
+        ITEMS.register(r.id,()->new BlockItem(URBAN_TRANSFORMERS.get(r).get(),new Item.Properties()));
+    }}
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> URBAN_TRANSFORMER_ENTITY=ENTITIES.register("urban_pole_transformer",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(UrbanPoleTransformer.EntityView::new,URBAN_TRANSFORMERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final java.util.Map<String,RegistryObject<Block>> PARTS = new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Item>> INDUSTRIAL_ITEMS = new java.util.LinkedHashMap<>();
     static {
         INDUSTRIAL_ITEMS.put("transformer_compact", ITEMS.register("transformer_compact", () -> new BlockItem(TRANSFORMER.get(),new Item.Properties())));
         INDUSTRIAL_ITEMS.put("transformer_controller", ITEMS.register("transformer_controller", () -> new BlockItem(CONTROLLER.get(),new Item.Properties())));
+        for(String id : new String[]{"urban_concrete_pole","urban_wood_pole","urban_crossarm","urban_street_bracket","urban_transformer_bracket"}){
+            PARTS.put(id,BLOCKS.register(id,()->new UrbanPolePart(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id)));
+            INDUSTRIAL_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(PARTS.get(id).get(),new Item.Properties())));
+        }
         for(String id : new String[]{"conversion_operations_console","substation_operations_console","station_alarm_beacon","station_event_logger","three_phase_observation_panel","converter_pause_module","uhv_core_pack","uhv_magnetic_volume","uhv_winding_extension","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","module_core_straight","module_winding","module_secondary_winding","module_tank_panel","module_radiator","module_bushing","module_base","module_stator","module_rotor","module_bearing","module_busbar","module_frame"}) {
             PARTS.put(id,BLOCKS.register(id,()->id.equals("three_phase_observation_panel")?new ThreePhaseObservationBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):id.equals("converter_pause_module")?new ConverterPauseModuleBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):id.equals("station_event_logger")?new StationEventLoggerBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):id.equals("station_alarm_beacon")?new StationAlarmBeacon(BlockBehaviour.Properties.of().strength(3).noOcclusion().lightLevel(StationAlarmBeacon::light)):GameOperationsConsole.supports(id)?new GameOperationsConsole(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id):id.equals("uhv_thermal_service")?new SupervisorServiceBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):(id.equals("uhv_core_pack")||id.equals("uhv_magnetic_volume")||id.equals("uhv_winding_extension"))?new UhvCorePackBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):id.equals("module_core_straight")?new MagneticCoreBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):(id.equals("module_bushing")||id.equals("module_busbar"))?TransformerConductorViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id.equals("module_bushing")):ServiceAccessBlock.supports(id)?new ServiceAccessBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id):MonumentalDecorBlock.supports(id)?new MonumentalDecorBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id):new IndustrialPartBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),id)));
             INDUSTRIAL_ITEMS.put(id,ITEMS.register(id,()->new BlockItem(PARTS.get(id).get(),new Item.Properties())));
@@ -175,7 +192,7 @@ public final class LabRegistry {
     static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> HVDC_ENTITY=ENTITIES.register("hvdc_controller",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeHvdcEntity::new,HVDC.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
-    static {for(var section:CreativeCatalog.Section.values())
+    static {for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN)
         ITEMS.register("handbook_"+section.id,()->new EngineeringHandbookItem(section));
     }
     private static RegistryObject<Item> creativeItem(String id) {
@@ -203,7 +220,8 @@ public final class LabRegistry {
     public static final RegistryObject<CreativeModeTab> COMPONENTS_TAB=creativeTab(CreativeCatalog.Section.COMPONENTS,CreativeCatalog.Section.STORAGE);
     public static final RegistryObject<CreativeModeTab> WIRING_TAB=creativeTab(CreativeCatalog.Section.WIRING,CreativeCatalog.Section.COMPONENTS);
     public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.WIRING);
-    public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.INFRASTRUCTURE);
+    public static final RegistryObject<CreativeModeTab> URBAN_TAB=creativeTab(CreativeCatalog.Section.URBAN,CreativeCatalog.Section.INFRASTRUCTURE);
+    public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.URBAN);
     public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
     private LabRegistry() {}
 }

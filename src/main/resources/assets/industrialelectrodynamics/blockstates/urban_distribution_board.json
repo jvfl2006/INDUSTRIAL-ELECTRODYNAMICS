@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/urban_distribution_board"},"facing=east":{"model":"industrialelectrodynamics:block/urban_distribution_board","y":90},"facing=south":{"model":"industrialelectrodynamics:block/urban_distribution_board","y":180},"facing=west":{"model":"industrialelectrodynamics:block/urban_distribution_board","y":270}}}

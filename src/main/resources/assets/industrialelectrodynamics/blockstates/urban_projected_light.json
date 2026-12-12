@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "level=1": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=2": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=3": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=4": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=5": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=6": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=7": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=8": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=9": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=10": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=11": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=12": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=13": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=14": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    },
+    "level=15": {
+      "model": "industrialelectrodynamics:block/urban_projected_light"
+    }
+  }
+}
