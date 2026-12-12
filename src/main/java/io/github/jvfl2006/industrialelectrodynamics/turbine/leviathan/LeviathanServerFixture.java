@@ -11,6 +11,37 @@ import net.minecraftforge.fml.common.Mod;
 public final class LeviathanServerFixture{
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static BlockPos pos(BlockPos base,LeviathanBlueprint.Cell c){return base.offset(c.x(),c.y(),c.z());}
+ private static void validateHbm(ServerLevel level,BlockPos base,LeviathanPartEntity c)throws Exception{
+  var op=c.operation();var fluidType=net.minecraft.world.level.material.Fluid.class;
+  var adapter=Class.forName("com.hbm_m.api.fluids.ForgeFluidHandlerAdapter");
+  var constructor=adapter.getConstructor(net.minecraft.world.level.Level.class,BlockPos.class,Direction.class,fluidType);
+  var registry=net.minecraftforge.registries.ForgeRegistries.FLUIDS;
+  var normal=registry.getValue(new net.minecraft.resources.ResourceLocation(SteamGrade.NORMAL.fluidId()));
+  var dense=registry.getValue(new net.minecraft.resources.ResourceLocation(SteamGrade.DENSE.fluidId()));
+  check(normal!=null&&dense!=null,"missing steam grades");
+  var inlet=constructor.newInstance(level,base.offset(5,10,5),Direction.UP,normal);
+  var other=constructor.newInstance(level,base.offset(5,10,5),Direction.UP,dense);
+  var demand=adapter.getMethod("getDemand",fluidType,int.class);
+  var transfer=adapter.getMethod("transferFluid",fluidType,int.class,long.class);
+  var available=adapter.getMethod("getFluidAvailable",fluidType,int.class);
+  var consume=adapter.getMethod("useUpFluid",fluidType,int.class,long.class);
+  check(((Number)demand.invoke(inlet,normal,0)).longValue()>0,"HBM admission demand");
+  check(((Number)demand.invoke(inlet,normal,1)).longValue()==0,"nonzero HBM pressure class");
+  check(((Number)transfer.invoke(inlet,normal,0,100000L)).longValue()==100000,"HBM fill amount");
+  check(((Number)transfer.invoke(other,dense,0,1000L)).longValue()==0,"grade substitution or mixing");
+  check(c.panel().getInt("inletMb")==100000,"admission inventory");
+  op.toggleReturnInlet();check(((Number)available.invoke(inlet,normal,0)).longValue()==100000,"HBM original grade return availability");
+  consume.invoke(inlet,normal,0,100000L);check(c.panel().getInt("inletMb")==0,"HBM return drain");op.toggleReturnInlet();
+  check(((Number)transfer.invoke(inlet,normal,0,10000000L)).longValue()==10000000,"operational fill");
+  var settings=c.panel();settings.putString("mode","MANUAL");settings.putDouble("manualOpening",1);settings.putDouble("ramp",1);op.configure(settings);
+  for(long t=1;t<=400;t++){op.tick(t);var drive=op.offer(t);if(op.rpm()>1)op.draw(t,Math.min(1000,drive.torqueNm()),drive.rpm());}
+  var reading=c.panel();check(reading.getDouble("rpm")>0&&reading.getDouble("deliveredJ")>0,"loaded rotor work");
+  var spent=registry.getValue(new net.minecraft.resources.ResourceLocation(SteamGrade.SPENT.fluidId()));
+  var exhaust=constructor.newInstance(level,base.offset(17,1,5),Direction.DOWN,spent);
+  long exhausted=((Number)available.invoke(exhaust,spent,0)).longValue();check(exhausted>0,"HBM exhaust availability");
+  check((long)reading.getInt("inletMb")+exhausted*SteamGrade.SPENT.massUnitsPerMb==10000000L,"mass equivalent conservation");
+  consume.invoke(exhaust,spent,0,exhausted);check(c.panel().getInt("exhaustMb")==0,"HBM exhaust drain");
+ }
  private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
  @SubscribeEvent public static void login(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event){
   if(!"3".equals(System.getenv("IED_LEVIATHAN_FIXTURE"))||!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
@@ -19,10 +50,10 @@ public final class LeviathanServerFixture{
   p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
  }
  @SubscribeEvent public static void run(ServerStartedEvent event){
-  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode))return;
+  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode)&&!"4".equals(mode))return;
   var server=event.getServer();var level=server.overworld();
   try{
-   for(int turns=0;turns<(mode.equals("3")?1:4);turns++){
+   for(int turns=0;turns<((mode.equals("3")||mode.equals("4"))?1:4);turns++){
     var base=new BlockPos(128+turns*64,100,128);
     // Grounded photographic fixture; keep the three underside exhaust connections accessible.
     if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
@@ -44,7 +75,8 @@ public final class LeviathanServerFixture{
     }
     check(c.visualFormed(),"formation or restart failed "+turns);
     for(var r:LeviathanBlueprint.proxies(turns,true))check(level.getBlockState(pos(base,r)).is(LeviathanRegistry.PROXY.get()),"proxy absent");
-    c.tick();var panel=c.panel();check(panel.getBoolean("ready"),"formed machine not ready");check(!panel.getBoolean("available"),"HBM absence must not create steam");
+    c.tick();var panel=c.panel();check(panel.getBoolean("ready"),"formed machine not ready");if(mode.equals("4")){check(panel.getBoolean("available"),"exact HBM runtime required");validateHbm(level,base,c);LOG.info("IED_LEVIATHAN_HBM_ADAPTER_PASS");return;}
+    check(!panel.getBoolean("available"),"HBM absence must not create steam");
     if(mode.equals("2")){
      c.release();check(!c.visualFormed(),"release failed");
      for(var r:LeviathanBlueprint.proxies(turns,true))check(level.isEmptyBlock(pos(base,r)),"orphan proxy");
