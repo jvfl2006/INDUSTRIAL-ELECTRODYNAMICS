@@ -34,12 +34,12 @@ public final class LeviathanGraphicalSmoke {
   return Boolean.TRUE.equals(shaderCheck.invoke(shaderApi));
  }
  private static int phase,age,settle,mode,frames;
- private static long previous,submitted,startDraws,startUploads,mainQuads,shadowQuads,mainNs,shadowNs;
+ private static long previous,submitted,startDraws,startUploads,mainQuads,shadowQuads,mainNs,shadowNs,startCacheHits,startCacheMisses;
  static boolean profiling(){return ENABLED;}
  static void renderTime(boolean shadow,long nanos){if(ENABLED){if(shadow)shadowNs+=nanos;else mainNs+=nanos;}}
  static void drawn(UUID id,String section){if(ENABLED&&id!=null)SEEN.computeIfAbsent(id,k->new HashSet<>()).add(section);}
  static void submitted(long count,boolean shadow){if(ENABLED){submitted+=count;if(shadow)shadowQuads+=count;else mainQuads+=count;}}
- private static void nextMode(){LeviathanShaderPass.benchmarkOptimization(candidate);for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();MAIN_QUADS.clear();SHADOW_QUADS.clear();MAIN_NS.clear();SHADOW_NS.clear();startDraws=LeviathanGpuCache.draws();startUploads=LeviathanGpuCache.uploads();}
+ private static void nextMode(){LeviathanShaderPass.benchmarkOptimization(false);LeviathanStaticGeometryCache.benchmarkEnabled(candidate);for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();MAIN_QUADS.clear();SHADOW_QUADS.clear();MAIN_NS.clear();SHADOW_NS.clear();startDraws=LeviathanGpuCache.draws();startUploads=LeviathanGpuCache.uploads();startCacheHits=LeviathanStaticGeometryCache.hits();startCacheMisses=LeviathanStaticGeometryCache.misses();}
  private static double percentile(List<Long> list,double p){var sorted=list.stream().sorted().toList();return sorted.get((int)Math.ceil(p*sorted.size())-1);}
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
   if(!ENABLED||event.phase!=TickEvent.Phase.END)return;
@@ -64,6 +64,8 @@ public final class LeviathanGraphicalSmoke {
   LOG.info("IED_LEVIATHAN_GPU_BENCH: machines={} mode={} draws={} uploads={}",EXPECTED,MODES[mode],LeviathanGpuCache.draws()-startDraws,LeviathanGpuCache.uploads()-startUploads);
   LOG.info("IED_LEVIATHAN_BENCH: machines={} view={} samples={} avg_ms={} p50_ms={} p95_ms={} p99_ms={} quads_p50={}",EXPECTED,mode==0?"closed":mode==3?"all_synthetic_1500rpm":MODES[mode],INTERVAL.size(),avg,p50,p95,p99,percentile(QUADS,.50));
   LOG.info("IED_LEVIATHAN_PAIRED: variant={} machines={} shaders={} view={} p50_ms={} p95_ms={} p99_ms={} main_quads={} shadow_quads={} main_cpu_ms={} shadow_cpu_ms={}",variant,EXPECTED,SHADERS,label,p50,p95,p99,percentile(MAIN_QUADS,.50),percentile(SHADOW_QUADS,.50),percentile(MAIN_NS,.50)/1e6,percentile(SHADOW_NS,.50)/1e6);
+  LOG.info("IED_LEVIATHAN_STATIC_CACHE: variant={} hits={} misses={}",variant,LeviathanStaticGeometryCache.hits()-startCacheHits,LeviathanStaticGeometryCache.misses()-startCacheMisses);
+  if(candidate&&EXPECTED>0&&SHADERS&&LeviathanStaticGeometryCache.hits()==startCacheHits){LOG.error("IED_LEVIATHAN_BENCH_FAIL: static cache unused");phase=9;mc.stop();return;}
   // Counterbalance pair ordering by mode to reduce thermal/cache drift.
   if(EXPECTED>0&&SHADERS&&candidate==(mode%2==1)){candidate=!candidate;nextMode();return;}
   if(++mode<(EXPECTED==0?1:MODES.length)){candidate=EXPECTED>0&&SHADERS&&mode%2==1;nextMode();return;}
