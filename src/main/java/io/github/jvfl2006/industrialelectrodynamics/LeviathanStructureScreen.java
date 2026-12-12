@@ -37,9 +37,12 @@ final class LeviathanStructureScreen extends Screen{
    case 5->{maintenance=button("maintenance_toggle",x+8,y+h-45,half,()->send("maintenance"));service=button("service",x+10+half,y+h-45,half,()->send("service"));controls.add(button("reset_fault",x+8,bottom,half,()->send("resetFault")));controls.add(button("return_inlet",x+10+half,bottom,half,()->send("returnInlet")));}
    case 0->{controls.add(button("trip",x+8,bottom,half,()->send("trip")));}
   }
-  if(tab==3){String[] bodies={"","hp_ip","lp_a","lp_b","lp_c","all"};var bt=Button.builder(tr("cutaway"),b->{var id=data.getUUID("token");String old=LeviathanMeshRenderer.inspection(id);String next=bodies[(Arrays.asList(bodies).indexOf(old)+1)%bodies.length];LeviathanMeshRenderer.setInspection(id,next);b.setMessage(Component.literal(tr("cutaway").getString()+": "+(next.isEmpty()?"OFF":next)));}).bounds(x+8,bottom,w-16,18).build();addRenderableWidget(bt);}
+  if(tab==3){String[] bodies={"","hp_ip","lp_a","lp_b","lp_c","all"};var bt=Button.builder(tr("cutaway"),b->{var id=data.getUUID("token");String old=LeviathanMeshRenderer.inspection(id);String next=bodies[(Arrays.asList(bodies).indexOf(old)+1)%bodies.length];LeviathanMeshRenderer.setInspection(id,next);b.setMessage(Component.literal(tr("cutaway").getString()+": "+(next.isEmpty()?"OFF":next)));}).bounds(x+8,bottom,half,18).build();addRenderableWidget(bt);
+   var qualityButton=Button.builder(qualityLabel(),b->{LeviathanClientQuality.cycle();b.setMessage(qualityLabel());}).bounds(x+10+half,bottom,half,18).build();
+   qualityButton.active=!LeviathanClientQuality.locked();addRenderableWidget(qualityButton);}
   refresh();
  }
+ private static Component qualityLabel(){return Component.translatable("ied.leviathan.ui.quality."+LeviathanClientQuality.get().name().toLowerCase(Locale.ROOT));}
  private void refresh(){boolean edit=age<100&&data.getBoolean("editable");for(var b:controls)b.active=edit;
   if(form!=null)form.active=edit&&!data.getBoolean("formed");
   if(release!=null)release.active=edit&&data.getBoolean("formed");
