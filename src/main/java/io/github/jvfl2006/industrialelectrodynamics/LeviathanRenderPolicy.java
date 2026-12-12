@@ -7,19 +7,30 @@ final class LeviathanRenderPolicy {
  static Quality parse(String name){
   try{return Quality.valueOf(name.trim().toUpperCase(Locale.ROOT));}catch(IllegalArgumentException ex){return Quality.BALANCED;}
  }
+ // Match angular screen size at 1080p / 70 degrees; clamp unusual windows and zoom.
+ static double screenDistance(double squared,int height,double fov){
+  if(!Double.isFinite(squared)||squared<0)return Double.MAX_VALUE;
+  double scale=Math.max(.65,Math.min(2.5,Math.max(1,height)/1080.0*Math.tan(Math.toRadians(35))/Math.tan(Math.toRadians(Math.max(30,Math.min(110,fov))/2))));
+  return squared/(scale*scale);
+ }
+ private static int tier(double d,double a,double b,double c,double e){
+  return d<a*a?0:d<b*b?1:d<c*c?2:d<e*e?3:4;
+ }
  static int exterior(double distance,Quality quality){
-  double near=quality==Quality.FAST?12:24,far=quality==Quality.FAST?36:58;
-  return distance<near*near?0:distance<far*far?1:2;
+  return quality==Quality.FAST?tier(distance,12,36,64,96):tier(distance,24,58,90,120);
  }
  static int interior(double distance,boolean all,boolean compatibility,Quality quality){
   int exterior=exterior(distance,quality);
   if(quality==Quality.HIGH&&!compatibility)return exterior;
-  if(all){
-   double near=compatibility||quality==Quality.FAST?8:16;
-   double far=compatibility||quality==Quality.FAST?24:40;
-   return Math.max(exterior,distance<near*near?0:distance<far*far?1:2);
-  }
+  if(all)return Math.max(exterior,compatibility||quality==Quality.FAST?tier(distance,8,24,48,72):tier(distance,16,40,64,96));
   return exterior;
+ }
+ // Dead band prevents repeated switching at a threshold while the player walks.
+ static int stable(int previous,int target,int nearer,int farther){
+  if(previous<0||previous>4)return target;
+  if(target>previous&&nearer<=previous)return previous;
+  if(target<previous&&farther>=previous)return previous;
+  return target;
  }
  static int batchId(String name){
   int visibility=name.startsWith("inside_")?1:name.startsWith("cover_")?2:0;
