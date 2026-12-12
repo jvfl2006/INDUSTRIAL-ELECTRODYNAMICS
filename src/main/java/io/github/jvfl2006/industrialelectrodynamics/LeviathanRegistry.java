@@ -17,7 +17,7 @@ public final class LeviathanRegistry {
  static void register(){
   for(var role:LeviathanBlueprint.Part.values()){
    String id="leviathan_"+role.name().toLowerCase(Locale.ROOT);
-   var block=LabRegistry.BLOCKS.register(id,()->new LeviathanPartBlock(BlockBehaviour.Properties.of().strength(5),role,LeviathanRegistry::entityType));
+   var block=LabRegistry.BLOCKS.register(id,()->new LeviathanPartBlock(BlockBehaviour.Properties.of().strength(5).noOcclusion(),role,LeviathanRegistry::entityType));
    PARTS.put(role,block);LabRegistry.ITEMS.register(id,()->new BlockItem(block.get(),new Item.Properties()));
   }
  }
