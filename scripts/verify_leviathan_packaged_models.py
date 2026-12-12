@@ -79,7 +79,7 @@ def mesh(data, section):
     if section.startswith('bearing'):
         required |= {'outside_pedestal','outside_bearing_housing','cover_bearing_housing'}
     else:
-        required |= {'outside_lower_casing','cover_upper_casing','inside_rotating_blades','inside_rotating_discs','inside_stator_ring'}
+        required |= {'outside_lower_casing','cover_upper_casing','inside_rotating_blades','inside_rotating_sweep','inside_rotating_discs','inside_stator_ring'}
     assert required <= names, (section,required-names)
     return total
 
