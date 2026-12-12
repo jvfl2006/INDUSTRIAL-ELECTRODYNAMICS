@@ -93,7 +93,7 @@ final class UrbanEnergyBridge {
   int exchange(int request,boolean receive,boolean simulate,long tick){
    if(!enabled||fault||receive!=importMode||request<=0)return 0;
    int budget=MAX_FE_TICK-(exchangeTick==tick?used:0);
-   int available=receive?(int)Math.floor((CAPACITY-stored)/EFF):(int)Math.floor(stored);
+   int available=receive?(int)Math.floor(Math.max(0,CAPACITY-stored)/EFF):(int)Math.floor(Math.max(0,stored));
    int n=Math.max(0,Math.min(request,Math.min(budget,available)));
    if(!simulate&&n>0){if(exchangeTick!=tick){exchangeTick=tick;used=0;}used+=n;if(receive){stored+=n*EFF;inJ+=n;loss+=n*(1-EFF);}else{stored-=n;outJ+=n;}}
    return n;
@@ -122,7 +122,7 @@ final class UrbanEnergyBridge {
     var s=sampler.add(v,i,dt);if(s!=null)reading=s;
    }
   }
-  @Override void configurePanel(CompoundTag c){if(!c.contains("enabled",1)||!c.contains("import",1)||!c.contains("reset",1))throw new IllegalArgumentException("Incomplete FE bridge settings");if(c.getBoolean("reset")){fault=false;enabled=false;return;}boolean next=c.getBoolean("import");if(next!=importMode&&stored>=1)throw new IllegalArgumentException("Empty buffer before reversing");if(next!=importMode){loss+=stored;stored=0;}importMode=next;enabled=c.getBoolean("enabled")&&!fault;}
+  @Override void configurePanel(CompoundTag c){if(!c.contains("enabled",1)||!c.contains("import",1)||!c.contains("reset",1))throw new IllegalArgumentException("Incomplete FE bridge settings");if(c.getBoolean("reset")){fault=false;enabled=false;return;}boolean next=c.getBoolean("import");if(next!=importMode&&(stored>=1||enabled))throw new IllegalArgumentException("Empty buffer before reversing");if(next!=importMode){loss+=stored;stored=0;}importMode=next;enabled=c.getBoolean("enabled")&&!fault;}
   private CompoundTag ledger(){var t=new CompoundTag();t.putBoolean("enabled",enabled);t.putBoolean("import",importMode);t.putBoolean("fault",fault);t.putDouble("stored",stored);t.putDouble("loss",loss);t.putDouble("input",inJ);t.putDouble("output",outJ);t.putLong("tick",exchangeTick);t.putInt("used",used);return t;}
   @Override CompoundTag apiPanel(){var t=ledger();t.putString("kind",TYPE);t.putInt("capacity",CAPACITY);t.putInt("rate",MAX_FE_TICK);DeviceObservationMapper.signal(t,reading);return t;}
   @Override CompoundTag snapshot(){saved.put("IEDUrbanFE",ledger());return saved.copy();}

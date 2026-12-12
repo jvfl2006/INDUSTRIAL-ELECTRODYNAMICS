@@ -3085,5 +3085,6 @@
   "ied.urban.fe.fault": "FALHA",
   "ied.urban.fe.active": "ATIVO",
   "ied.urban.fe.inactive": "DESLIGADO",
-  "ied.urban.fe.loss": "Perdas"
+  "ied.urban.fe.loss": "Perdas",
+  "ied.urban.tx.oil": "Óleo"
 }

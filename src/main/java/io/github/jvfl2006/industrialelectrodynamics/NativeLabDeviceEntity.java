@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
 final class NativeLabDeviceEntity extends IedDeviceBlockEntity{
     private UUID token;private CompoundTag seed;private int visualTicks;
     NativeLabDeviceEntity(BlockPos p,BlockState s){super(LabRegistry.DEVICE_ENTITY.get(),p,s);}
+    private double lampWarm;
+    int updateLamp(CompoundTag panel,int old){var k=kind();int target=UrbanLighting.target(k,panel.getDouble("watts"),panel.getDouble("vrms"),panel.getBoolean("measured"),panel.getBoolean("failed"));lampWarm=UrbanLighting.warm(k,lampWarm,target,.2);return UrbanLighting.stable(old,lampWarm);}
     LabKind kind(){return ((NativeLabDeviceBlock)getBlockState().getBlock()).kind;}
     private String key(){return kind().cellBattery()?"IEDCellPack":kind().battery()?"IEDBattery":"IEDDevice";}
     @Override public void addBehaviours(List<IedEntityBehaviour> behaviours){}

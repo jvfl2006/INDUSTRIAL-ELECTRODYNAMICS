@@ -24,6 +24,10 @@ final class UrbanPoleTransformer {
  final String id;final int phases,va;
  Rating(String id,int phases,int va){this.id=id;this.phases=phases;this.va=va;}
  int ports(){return phases==1?4:8;}
+  double primaryV(){return phases==1?13800:13800/Math.sqrt(3);}
+  double secondaryV(){return phases==1?220:380/Math.sqrt(3);}
+  double primaryA(){return va/(phases*primaryV());}
+  double secondaryA(){return va/(phases*secondaryV());}
  TransformerDesign design(){return new TransformerDesign(1380,phases==1?22:38,.075,1.4,.6,8e-5);}
  }
  static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
@@ -61,15 +65,22 @@ final class UrbanPoleTransformer {
  }
  static final class Model extends EmbeddedPersistentGridDevice.Built{
  final Rating rating;final EmbeddedTransformerCircuitModel[] windings;
+ boolean tripped;double oilC=20,stress,lossJ;double thermalSeconds,stepPrimaryLoss;
+ private static final double OIL_CAPACITY=120000,THERMAL_RISE=55;
+ private static double valid(double v,double min,double max){if(!Double.isFinite(v)||v<min||v>max)throw new IllegalArgumentException("invalid pole transformer state");return v;}
  Model(Rating r,CompoundTag state){super(state);rating=r;windings=new EmbeddedTransformerCircuitModel[r.phases];var n=saved.getCompound("IEDUrbanTransformer");
+  tripped=n.getBoolean("tripped");oilC=n.contains("oilC",99)?valid(n.getDouble("oilC"),20,1e6):20;stress=valid(n.getDouble("stress"),0,1e12);lossJ=valid(n.getDouble("lossJ"),0,1e18);
   for(int i=0;i<windings.length;i++){windings[i]=new EmbeddedTransformerCircuitModel();windings[i].read(n.getCompound("phase"+i));}}
  @Override void build(EmbeddedCircuitAccess b){
   b.setTerminalCount(rating.ports());
   for(int i=0;i<windings.length;i++){
    int[] ports=rating.phases==1?new int[]{0,1,2,3}:new int[]{i,3,i+4,7};
+   var primary=b.addInternalNode();var secondary=b.addInternalNode();
+   b.addWire(new ProtectionPort(b.terminalNode(ports[0]),primary,b.terminalNode(ports[1]),true,i));
+   b.addWire(new ProtectionPort(b.terminalNode(ports[2]),secondary,b.terminalNode(ports[3]),false,i));
    windings[i].build(new CircuitConstruction<IElectricNode,AbstractElectricWire,INode>(){
     public void setTerminalCount(int n){if(n!=4)throw new IllegalArgumentException("winding terminal count");}
-    public IElectricNode terminalNode(int j){return b.terminalNode(ports[j]);}
+    public IElectricNode terminalNode(int j){return j==0?primary:j==2?secondary:b.terminalNode(ports[j]);}
     public IElectricNode addInternalNode(){return b.addInternalNode();}
     public void addWire(AbstractElectricWire w){b.addWire(w);}
     public void addComponent(INode n){b.addComponent(n);}
@@ -78,6 +89,22 @@ final class UrbanPoleTransformer {
    },rating.design(),true);
   }
  }
+ final class ProtectionPort extends EmbeddedMonitoredResistance implements IOuterHook{
+  final IElectricNode terminal,neutral;final boolean primary;final int phase;boolean closed;
+  ProtectionPort(IElectricNode a,IElectricNode b,IElectricNode neutral,boolean primary,int phase){super(GridProtection.OPEN_R,a,b);this.terminal=a;this.neutral=neutral;this.primary=primary;this.phase=phase;}
+  @Override public void preSolve(){closed=!tripped;setResistance(closed?.0005:GridProtection.OPEN_R);}
+  @Override public void postUpperSolve(){if(getNetwork()==null||!isConverged()||!closed)return;double dt=getNetwork().getDeltaTime(),amps=Math.abs(current()),volts=Math.abs(terminal.getVoltage()-neutral.getVoltage());if(!Double.isFinite(dt)||dt<=0||!Double.isFinite(amps)||!Double.isFinite(volts))return;
+   double nominalA=primary?rating.primaryA():rating.secondaryA(),nominalV=primary?rating.primaryV():rating.secondaryV();
+   if(amps>nominalA*9||volts>nominalV*Math.sqrt(2)*1.8)tripped=true;
+   double loss=amps*amps*((primary?rating.design().primaryR():rating.design().secondaryR())+.0005)*dt;
+   if(Double.isFinite(loss)){lossJ=Math.min(1e18,lossJ+loss);oilC=Math.min(1e6,oilC+loss/OIL_CAPACITY);}
+   if(!primary){stress=Math.max(0,stress+(Math.pow(amps/nominalA,2)-1)*dt/rating.phases);if(stress>8)tripped=true;if(phase==rating.phases-1){cool(dt);thermalSeconds+=dt;}}
+   if(oilC>=120)tripped=true;
+  }
+ }
+ private void cool(double dt){oilC=20+(oilC-20)*Math.exp(-dt*rating.va*.015/(THERMAL_RISE*OIL_CAPACITY));}
+ @Override void endTick(long tick){cool(Math.max(0,.05-thermalSeconds));thermalSeconds=0;}
+ @Override void configurePanel(CompoundTag t){if(!t.getBoolean("reset"))throw new IllegalArgumentException("Reset only");if(oilC>80)throw new IllegalArgumentException("Transformer oil too hot");tripped=false;stress=0;}
  @Override CompoundTag apiPanel(){
   var t=new CompoundTag();t.putString("kind","urban_transformer");t.putString("rating",rating.id);t.putInt("phases",rating.phases);t.putInt("ratedVA",rating.va);t.putDouble("ratio",rating.design().ratio());
   double p=0,s=0,va=0;boolean measured=false;
@@ -85,8 +112,8 @@ final class UrbanPoleTransformer {
    var w=windings[i];var a=DeviceObservationMapper.transformerValues(rating.design(),false,w.magEnergy,w.primaryReading,w.secondaryReading);
    t.put("phase"+i,a);p+=a.getDouble("pp");s+=a.getDouble("sp");va+=a.getDouble("ss");measured|=a.getBoolean("pmeasured")&&a.getBoolean("smeasured");
   }
-  t.putDouble("inputW",p);t.putDouble("outputW",s);t.putDouble("outputVA",va);t.putBoolean("measured",measured);return t;
+  t.putDouble("inputW",p);t.putDouble("outputW",s);t.putDouble("outputVA",va);t.putBoolean("measured",measured&&!tripped);t.putBoolean("tripped",tripped);t.putDouble("oilC",oilC);t.putDouble("lossJ",lossJ);return t;
  }
- @Override CompoundTag snapshot(){var n=new CompoundTag();for(int i=0;i<windings.length;i++)n.put("phase"+i,windings[i].state());saved.put("IEDUrbanTransformer",n);return saved.copy();}
+ @Override CompoundTag snapshot(){var n=new CompoundTag();n.putBoolean("tripped",tripped);n.putDouble("oilC",oilC);n.putDouble("stress",stress);n.putDouble("lossJ",lossJ);for(int i=0;i<windings.length;i++)n.put("phase"+i,windings[i].state());saved.put("IEDUrbanTransformer",n);return saved.copy();}
  }
 }

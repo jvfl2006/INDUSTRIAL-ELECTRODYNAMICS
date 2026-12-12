@@ -3085,5 +3085,6 @@
   "ied.urban.fe.fault": "FAULT",
   "ied.urban.fe.active": "ACTIVE",
   "ied.urban.fe.inactive": "OFF",
-  "ied.urban.fe.loss": "Losses"
+  "ied.urban.fe.loss": "Losses",
+  "ied.urban.tx.oil": "Oil"
 }

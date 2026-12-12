@@ -29,5 +29,22 @@ final class UrbanLighting {
   double ratio=Math.max(0,Math.min(1,measuredW/ratedW));
   return Math.max(0,Math.min(max,(int)Math.round(max*Math.sqrt(ratio))));
  }
- static int stable(int previous,int desired){return previous==desired?previous:desired;}
+ static int target(LabKind k,double watts,double vrms,boolean measured,boolean failed){
+  if(!measured||failed||!Double.isFinite(vrms)||vrms<0)return 0;
+  double nominal=k.resistor.volts(),ratio=vrms/nominal;
+  // Effective ignition/dropout behavior, without claiming a real electronic ballast.
+  double threshold=k==LabKind.URBAN_STREET_SODIUM?.75:k==LabKind.URBAN_TUBE_LIGHT?.55:.35;
+  if(ratio<threshold)return 0;
+  return light(watts,k.resistor.watts(),maximum(k),true);
+ }
+ static double warm(LabKind k,double old,int target,double dt){
+  if(target<=0)return 0;
+  double tau=k==LabKind.URBAN_STREET_SODIUM?4:k==LabKind.URBAN_TUBE_LIGHT?.5:.06;
+  return Math.max(0,Math.min(15,old+(target-old)*(-Math.expm1(-Math.max(0,dt)/tau))));
+ }
+ static int stable(int previous,double desired){
+  if(desired<=0)return 0;
+  int next=(int)Math.round(desired);
+  return Math.abs(desired-previous)<.68?previous:Math.max(0,Math.min(15,next));
+ }
 }

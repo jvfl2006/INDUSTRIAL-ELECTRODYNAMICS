@@ -30,7 +30,7 @@ public final class ClientArcRenderer{
  private static long packets,drawn,lastDebug;
  private static final MultiBufferSource.BufferSource ARC_BUFFER=MultiBufferSource.immediate(new BufferBuilder(65536));
  private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
- private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ACTIVE.clear();HUMS.clear();CORONAS.clear();packets=drawn=lastDebug=0;VOICES.clear();ArcClientAudio.reset(level);world=level;}
+ private static void reset(net.minecraft.client.multiplayer.ClientLevel level){if(world==level)return;ArcSurfaceLighting.clear();ACTIVE.clear();HUMS.clear();CORONAS.clear();packets=drawn=lastDebug=0;VOICES.clear();ArcClientAudio.reset(level);world=level;}
  static void accept(LabNetwork.Arc m){
    var mc=Minecraft.getInstance();var l=mc.level;reset(l);if(l==null||!finite(m.a())||!finite(m.b())||!Float.isFinite(m.intensity())||m.a().distanceToSqr(m.b())>64)return;
    if(ACTIVE.size()>=96&&!ACTIVE.containsKey(m.key()))ACTIVE.remove(ACTIVE.keySet().iterator().next());
@@ -82,6 +82,9 @@ public final class ClientArcRenderer{
    if(ACTIVE.isEmpty()&&(!enhanced||CORONAS.isEmpty()))return;
    long tick=world.getGameTime();double partial=event.getPartialTick();Vec3 cam=event.getCamera().getPosition();
    var pose=event.getPoseStack().last();var buf=ARC_BUFFER;int count=0;
+   var lights=new ArrayList<ArcSurfaceLighting.Light>();
+   for(var e:ACTIVE.entrySet()){var arc=e.getValue();double age=tick-arc.received+partial;if(age>4)continue;double u=Math.max(0,Math.min(1,age)),fade=Math.max(0,Math.min(1,1-Math.max(0,age-2)/2));if(fade>0)lights.add(new ArcSurfaceLighting.Light(e.getKey(),arc.previousA.lerp(arc.a,u),arc.previousB.lerp(arc.b,u),arc.joules,fade));}
+   ArcSurfaceLighting.render(world,mc.player,buf,pose,cam,tick,lights,enhanced);
    if(enhanced){
     var channels=new ArrayList<CinematicArcRenderer.Arc>();var corona=new ArrayList<CinematicArcRenderer.Corona>();
     for(var arc:ACTIVE.values()){

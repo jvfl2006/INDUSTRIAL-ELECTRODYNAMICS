@@ -95,9 +95,9 @@ final class UrbanDistributionBoard {
     double dt=getNetwork().getDeltaTime(),amp=(getNode2()==output?current():-current()),v=output.getVoltage()-neutral.getVoltage();
     if(!Double.isFinite(dt)||dt<=0||!Double.isFinite(amp)||!Double.isFinite(v))return;
     if(enabled[i]&&!tripped[i]){
-     double relative=Math.abs(amp)/(limit[i]*Math.sqrt(2));stress[i]=Math.max(0,stress[i]+(relative*relative-1)*dt);
-     if(relative>6||stress[i]>=3){tripped[i]=true;enabled[i]=false;}
-     double e=Math.max(0,v*amp*dt);if(Double.isFinite(e)&&Double.isFinite(joules[i]+e))joules[i]+=e;
+     double relative=Math.abs(amp)/limit[i];stress[i]=Math.max(0,stress[i]+(relative*relative-1)*dt);
+     if(relative>8.5||stress[i]>=3){tripped[i]=true;enabled[i]=false;}
+     double e=v*amp*dt;if(Double.isFinite(e)&&Double.isFinite(joules[i]+e))joules[i]=Math.max(0,joules[i]+e);
     }
     var read=sampler.add(v,amp,dt);if(read!=null)readings[i]=read;
    }

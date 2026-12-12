@@ -362,6 +362,7 @@ public final class NativeAuthorityRuntime {
             var panel=grid.livePanel(id);
             panel.putBoolean("numericalSuspended",grid.suspended(id));
             if(view instanceof UrbanDistributionBoard.EntityView)UrbanDistributionBoard.linkCounts(grid,id,panel);
+            if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire())panel.putInt("light",grid.suspended(id)?0:lab.getBlockState().getValue(NativeUrbanLampBlock.LIGHT));
             if("supervisor".equals(view.nativeDeviceType())){
                 var family=WindingViewFactory.assemblyClass(view.getBlockState().getBlock());
                 panel.putBoolean("monumentalConsole",family!=SupervisorAssemblyClass.STANDARD);
@@ -613,7 +614,7 @@ public final class NativeAuthorityRuntime {
                 var grid=data.grid();var state=lab.getBlockState();
                 if(grid.suspended(spec.id())||Math.floorMod(level.getGameTime()+pos.asLong(),4)==0){
                     var panel=grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id());
-                    int light=UrbanLighting.light(panel.getDouble("watts"),lab.kind().resistor.watts(),UrbanLighting.maximum(lab.kind()),panel.getBoolean("measured")&&!panel.getBoolean("failed"));
+                    int light=lab.updateLamp(panel,state.getValue(NativeUrbanLampBlock.LIGHT));
                     if(state.getValue(NativeUrbanLampBlock.LIGHT)!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
                 }
             }
