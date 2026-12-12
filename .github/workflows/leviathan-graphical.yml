@@ -1,8 +1,8 @@
-name: Leviathan 172.38 extended performance benchmark
+name: Leviathan Complementary Oculus baseline
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-17238-performance]
+    branches: [test-leviathan-complementary-baseline]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -25,9 +25,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machines: [0, 1, 2, 4, 8, 16]
+        machines: [0, 1, 4]
+        shader: ['false', 'true']
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
+      IED_SHADER_ACTIVE: '${{ matrix.shader }}'
+      IED_SHADER_FIXTURE: '1'
       IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +68,33 @@ jobs:
           difficulty=peaceful
           generate-structures=false
           EOF
+      - name: Install pinned client-only shader stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/leviathan-client"
+          cat >> build.gradle <<'EOF'
+          dependencies {
+              runtimeOnly fg.deobf('maven.modrinth:GchcoXML:iQ1SwGc3')
+              runtimeOnly fg.deobf('maven.modrinth:sk9rgfiA:UTbfe5d1')
+          }
+          EOF
+          mkdir -p run/config run/shaderpacks
+          python3 - <<'PY'
+          import json, urllib.request, hashlib, pathlib
+          headers = {"User-Agent":"IED-Leviathan-CI/1.0 (github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS)"}
+          def fetch(url):
+              return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60).read()
+          meta=json.loads(fetch("https://api.modrinth.com/v2/version/Bqen1mJX"))
+          assert meta["version_number"]=="r5.9.3",meta["version_number"]
+          file=next(f for f in meta["files"] if f["primary"])
+          data=fetch(file["url"])
+          assert hashlib.sha512(data).hexdigest()==file["hashes"]["sha512"],"shader checksum mismatch"
+          pathlib.Path("run/shaderpacks/ComplementaryReimagined_r5.9.3.zip").write_bytes(data)
+          print("Pinned shader",file["filename"],file["hashes"]["sha512"])
+          PY
+          printf 'enableShaders=%s\nshaderPack=ComplementaryReimagined_r5.9.3.zip\n' "$IED_SHADER_ACTIVE" > run/config/oculus.properties
+          cp run/config/oculus.properties run/config/iris.properties
       - name: Launch real client and capture rendered machine
         shell: bash
         run: |
@@ -80,16 +110,20 @@ jobs:
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
           (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1)
           grep -F IED_LEVIATHAN_BENCH_PASS leviathan-graphical-client.log
+          grep -F "IED_SHADER_STATE_PASS: active=$IED_SHADER_ACTIVE" leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_SHADER_MODE:' leviathan-graphical-client.log
           ! grep -F IED_LEVIATHAN_BENCH_FAIL leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_BENCH:' leviathan-graphical-client.log
           if [ '${{ matrix.machines }}' != '0' ]; then grep -F 'view=all_synthetic_1500rpm' leviathan-graphical-client.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-performance-${{ matrix.machines }}
+          name: leviathan-complementary-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
             ${{ runner.temp }}/leviathan-client/run/screenshots/leviathan-*.png
             ${{ runner.temp }}/leviathan-client/run/crash-reports/
+            ${{ runner.temp }}/leviathan-client/run/config/oculus.properties
+            ${{ runner.temp }}/leviathan-client/run/logs/latest.log
           if-no-files-found: warn
