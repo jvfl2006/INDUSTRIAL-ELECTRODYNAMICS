@@ -16,7 +16,7 @@ final class LeviathanGpuCache {
  private record Entry(VertexBuffer buffer,long bytes){}
  private static final LinkedHashMap<Key,Entry> CACHE=new LinkedHashMap<>(32,.75f,true);
  private static final long MAX_BYTES=96L*1024*1024;
- private static final int MAX_ENTRIES=256;
+ private static final int MAX_ENTRIES=512;
  private static long bytes,uploads,draws;
  private static BufferBuilder scratch;
  private static boolean failed;
