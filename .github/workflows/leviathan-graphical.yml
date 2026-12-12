@@ -5,7 +5,7 @@ on:
     branches: [wip-project-leviathan]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
-      - 'src/main/java/**/LeviathanGraphicalSmoke.java'
+      - 'src/main/java/**/Leviathan*.java'
       - 'src/main/java/**/LeviathanMeshRenderer.java'
       - 'src/main/java/**/leviathan/**'
       - 'src/main/java/**/LeviathanStructureScreen.java'
@@ -80,6 +80,16 @@ jobs:
           for n in external cutaway tab-0 tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 creative-hbm; do
             test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-$n.png"
           done
+          for n in hp-detail lp-detail coupling opposite top rotor-detail; do
+            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-machine-$n.png"
+          done
+          for part in supervisor foundation bearing hp_body lp_body hp_rotor lp_rotor coupling inlet exhaust; do
+            for side in front rear; do
+              test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-part-$part-$side.png"
+            done
+          done
+          grep -F 'IED_LEVIATHAN_FRAME_TIMING: view=external' leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_FRAME_TIMING: view=cutaway' leviathan-graphical-client.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
