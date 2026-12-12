@@ -47,6 +47,7 @@ abstract class EmbeddedPersistentGridDevice {
         }
     }
     static EmbeddedPersistentGridDevice create(String type,CompoundTag state){
+        if(type.equals(UrbanEnergyBridge.TYPE))return new UrbanEnergyBridge.Model(state);
         if(type.equals(UrbanDistributionBoard.TYPE))return new UrbanDistributionBoard.Model(state);
         if(type.startsWith("urban_transformer:"))return new UrbanPoleTransformer.Model(UrbanPoleTransformer.Rating.valueOf(type.substring(18)),state);
         if(EmbeddedGeneratorDevices.supports(type))return EmbeddedGeneratorDevices.create(type,state);

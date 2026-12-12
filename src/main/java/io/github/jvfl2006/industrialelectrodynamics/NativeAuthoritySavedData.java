@@ -133,6 +133,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     void editUrbanLinks(java.util.List<UUID> remove,java.util.List<EmbeddedPermanentGrid.Cable> add){
         mutate(d->{var g=d.grid();for(var id:remove){var edge=g.cableSpec(id).orElseThrow();if(!UrbanDistributionBoard.virtualLink(g,edge))throw new IllegalArgumentException("not an embedded building circuit");}for(var edge:add)if(!UrbanDistributionBoard.validLink(g,edge))throw new IllegalArgumentException("invalid building circuit");d.editTopology(java.util.List.of(),remove,java.util.List.of(),add);});
     }
+    int exchangeForgeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
+        if(!healthy()||grid().suspended(id)||requested<=0)return 0;
+        if(simulate)return grid().energyBridge(id).exchange(requested,receive,true,tick);
+        int[] accepted={0};mutate(d->accepted[0]=d.grid().energyBridge(id).exchange(requested,receive,false,tick));return accepted[0];
+    }
     void configureFamily(UUID id,CompoundTag config){mutate(d->d.configureFamily(id,config));}
     void createDevice(EmbeddedPermanentGrid.Device device){
         if(retiredMasters.containsKey(device.id()))throw new IllegalArgumentException("retired device identity reused");

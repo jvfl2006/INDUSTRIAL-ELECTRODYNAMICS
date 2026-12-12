@@ -3072,5 +3072,18 @@
   "ied.urban.board.closed": "CLOSED",
   "ied.urban.board.open": "OPEN",
   "ied.urban.board.linked": "Lights",
-  "ied.urban.board.radius": "16-block range; unconnected fixtures only."
+  "ied.urban.board.radius": "16-block range; unconnected fixtures only.",
+  "item.industrialelectrodynamics.urban_energy_bridge": "Bidirectional FE bridge",
+  "block.industrialelectrodynamics.urban_energy_bridge": "Bidirectional FE bridge",
+  "ied.catalog.urban_energy_bridge.description": "IED DC to Forge Energy bridge. Rear FE port, finite buffer and conversion loss.",
+  "ied.urban.fe.title": "IED / FE bridge",
+  "ied.urban.fe.on": "Enable",
+  "ied.urban.fe.off": "Disable",
+  "ied.urban.fe.import": "FE → IED",
+  "ied.urban.fe.export": "IED → FE",
+  "ied.urban.fe.reset": "Reset",
+  "ied.urban.fe.fault": "FAULT",
+  "ied.urban.fe.active": "ACTIVE",
+  "ied.urban.fe.inactive": "OFF",
+  "ied.urban.fe.loss": "Losses"
 }

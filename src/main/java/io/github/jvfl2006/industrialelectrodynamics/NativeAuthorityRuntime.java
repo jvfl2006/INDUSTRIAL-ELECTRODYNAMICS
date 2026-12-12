@@ -27,7 +27,7 @@ public final class NativeAuthorityRuntime {
     private NativeAuthorityRuntime(){}
     private static void check(ServerLevel level){if(!level.getServer().isSameThread())throw new IllegalStateException("server thread required");}
     static boolean eligible(String kind){
-        if(kind.equals("source")||kind.startsWith("urban_transformer:")||kind.equals(UrbanDistributionBoard.TYPE)||EmbeddedGeneratorDevices.supports(kind))return true;
+        if(kind.equals("source")||kind.startsWith("urban_transformer:")||kind.equals(UrbanDistributionBoard.TYPE)||kind.equals(UrbanEnergyBridge.TYPE)||EmbeddedGeneratorDevices.supports(kind))return true;
         try{var k=LabKind.valueOf(kind);return k.resistive()||k.passive()||k.meter();}
         catch(IllegalArgumentException ex){return false;}
     }
@@ -665,6 +665,7 @@ public final class NativeAuthorityRuntime {
             })){
                 // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
                 NativeGeneratorBridge.settle(data.grid(),generatorDrives);
+                UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
                 data.recordRuntimeTiming(data.totalTicks(),validated-began,System.nanoTime()-began);

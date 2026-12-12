@@ -55,6 +55,7 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_transformers")
         );
         case CONVERSION -> List.of(
+            family("External energy bridge", "urban_energy_bridge"),
             family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase", "mv_rectifier_3k3", "mv_rectifier_6k6", "mv_rectifier_13k8", "mv_rectifier_34k5", "lab_extended_rectifier_single", "lab_extended_rectifier_three"),
             family("Twelve-pulse rectifiers", "mv_rectifier_12_3k3", "mv_rectifier_12_6k6", "mv_rectifier_12_13k8", "mv_rectifier_12_34k5"),
             family("Inverters", "inverter_single_phase", "inverter_three_phase", "mv_inverter_3k3", "mv_inverter_6k6", "mv_inverter_13k8", "mv_inverter_34k5", "lab_extended_inverter_single", "lab_extended_inverter_three"),

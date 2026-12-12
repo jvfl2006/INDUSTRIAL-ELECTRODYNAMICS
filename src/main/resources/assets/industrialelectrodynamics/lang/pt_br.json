@@ -3072,5 +3072,18 @@
   "ied.urban.board.closed": "LIGADO",
   "ied.urban.board.open": "DESLIGADO",
   "ied.urban.board.linked": "Luminárias",
-  "ied.urban.board.radius": "Alcance: 16 blocos; apenas cargas livres."
+  "ied.urban.board.radius": "Alcance: 16 blocos; apenas cargas livres.",
+  "item.industrialelectrodynamics.urban_energy_bridge": "Conversor bidirecional FE",
+  "block.industrialelectrodynamics.urban_energy_bridge": "Conversor bidirecional FE",
+  "ied.catalog.urban_energy_bridge.description": "Ponte entre CC IED e Forge Energy. Porta FE traseira; buffer e perdas reais.",
+  "ied.urban.fe.title": "Conversor IED / FE",
+  "ied.urban.fe.on": "Ligar",
+  "ied.urban.fe.off": "Desligar",
+  "ied.urban.fe.import": "FE → IED",
+  "ied.urban.fe.export": "IED → FE",
+  "ied.urban.fe.reset": "Rearmar",
+  "ied.urban.fe.fault": "FALHA",
+  "ied.urban.fe.active": "ATIVO",
+  "ied.urban.fe.inactive": "DESLIGADO",
+  "ied.urban.fe.loss": "Perdas"
 }
