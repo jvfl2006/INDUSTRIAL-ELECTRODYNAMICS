@@ -90,6 +90,7 @@ public final class ItemCatalogTooltips {
             var layout=LargeEquipmentLayout.of(k);if(layout!=null)dim(out,layout.width,layout.height,layout.depth);return;
         }
         for(var k:LabKind.values())if(k.id.equals(id)){
+            if(k.luminaire()){var r=k.resistor;line(out,"urban_lamp_spec",n(r.volts()),n(r.watts()),n(r.amps()));line(out,"urban_light_spec",UrbanLighting.kelvin(k),UrbanLighting.maximum(k));line(out,"urban_lamp_equivalent",n(r.defaultOhms()),n(r.failureC()));terminals(out,2);return;}
             if(k.recorder())line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));
             if(k.resistive()){var r=k.resistor;line(out,"resistor",n(r.minOhms()),n(r.maxOhms()),n(r.watts()));line(out,"resistor_limits",n(r.volts()),n(r.amps()),n(r.failureC()));}
             if(k.constructedBattery()){
@@ -123,7 +124,11 @@ public final class ItemCatalogTooltips {
             terminals(out,k.terminals());var layout=CabinetLayout.of(k);if(layout!=null)dim(out,layout.width,layout.height,layout.depth);return;
         }
         for(var k:PhaseKind.values())if(k.id.equals(id)){terminals(out,k.count);var layout=CabinetLayout.of(k);if(layout!=null)dim(out,layout.width,layout.height,layout.depth);return;}
+        for(var r:UrbanPoleTransformer.Rating.values())if(r.id.equals(id)){line(out,"urban_tx_spec",n(13800),n(r.phases==1?220:380),n(r.va/1000.0),r.phases);line(out,"urban_tx_current",n(r.primaryA()),n(r.secondaryA()));terminals(out,r.ports());return;}
         switch(id){
+            case "urban_distribution_board"->{line(out,"urban_board_spec",UrbanDistributionBoard.CIRCUITS,16);line(out,"urban_board_links",UrbanDistributionBoard.RADIUS,UrbanDistributionBoard.MAX_LAMPS);terminals(out,UrbanDistributionBoard.PORTS);}
+            case "urban_energy_bridge"->{line(out,"urban_fe_spec",n(UrbanEnergyBridge.VOLTS),n(UrbanEnergyBridge.MAX_FE_TICK));line(out,"urban_fe_buffer",n(UrbanEnergyBridge.CAPACITY),n(UrbanEnergyBridge.EFF*100));terminals(out,2);}
+            case "urban_concrete_pole","urban_wood_pole","urban_crossarm","urban_street_bracket","urban_transformer_bracket"->{line(out,"urban_structural");terminals(out,0);}
             case "programmable_source"->{line(out,"source");line(out,"source_r");terminals(out,2);}
             case "lead_acid_charger"->{line(out,"charger_input",n(LeadChargerControl.MIN_INPUT_V),n(LeadChargerControl.MAX_INPUT_V),n(LeadChargerControl.MAX_INPUT_A));line(out,"charger_output",n(LeadChargerControl.MAX_OUTPUT_V),n(LeadChargerControl.MAX_OUTPUT_A));terminals(out,4);}
             case "cell_charger_bench","cell_charger_industrial"->{var r=id.endsWith("bench")?CellChargerModel.Rating.BENCH:CellChargerModel.Rating.INDUSTRIAL;line(out,"charger_input",n(r.inMin),n(r.inMax),n(r.inA));line(out,"charger_output",n(r.outV),n(r.outA));line(out,"power",n(r.watts));terminals(out,4);}

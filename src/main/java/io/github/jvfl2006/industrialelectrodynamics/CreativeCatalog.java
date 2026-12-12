@@ -46,6 +46,7 @@ public final class CreativeCatalog {
         );
         case TRANSFORMERS -> List.of(
             family("Compact transformer", "transformer_compact"),
+            family("Urban distribution transformers", "urban_pole_transformer_single", "urban_pole_transformer_three"),
             family("Modular transformer", "transformer_supervisor", "module_core_straight", "linked_primary_coil", "linked_secondary_coil", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
             family("Industrial magnetic assembly", "hv_industrial_supervisor", "ehv_industrial_supervisor"),
             family("UHV magnetic expansion", "uhv_supervisor", "experimental_supervisor", "uhv_core_pack", "uhv_magnetic_volume", "uhv_winding_extension", "uhv_thermal_service"),
@@ -95,9 +96,10 @@ public final class CreativeCatalog {
         );
         case INFRASTRUCTURE -> List.of(
             family("Urban structures", "urban_concrete_pole", "urban_wood_pole", "urban_crossarm", "urban_street_bracket", "urban_transformer_bracket"),
-            family("Urban distribution transformers", "urban_pole_transformer_single", "urban_pole_transformer_three"),
             family("Residential distribution", "urban_distribution_board"),
-            family("Urban lighting", "urban_street_led", "urban_street_sodium", "urban_floodlight", "urban_high_bay", "urban_ceiling_led", "urban_tube_light"),
+            family("Public lighting", "urban_street_led", "urban_street_sodium"),
+            family("Industrial lighting", "urban_floodlight", "urban_high_bay", "urban_tube_light"),
+            family("Residential lighting", "urban_ceiling_led"),
             family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
             family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar", "lv_busbar", "mv_busbar", "hv245_busbar", "ehv_busbar", "uhv_busbar", "uhvplus_busbar", "experimental_busbar", "lv_aluminium_busbar", "mv_aluminium_busbar", "hv145_aluminium_busbar", "ehv_aluminium_busbar", "uhv_aluminium_busbar", "uhvplus_aluminium_busbar", "experimental_aluminium_busbar", "lv_busbar_junction", "mv_busbar_junction", "hv245_busbar_junction", "ehv_busbar_junction", "uhv_busbar_junction", "uhvplus_busbar_junction", "experimental_busbar_junction"),
             family("Three-phase line", "three_phase_line"),

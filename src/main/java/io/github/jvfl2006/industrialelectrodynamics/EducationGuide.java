@@ -8,6 +8,21 @@ final class EducationGuide {
  static String key(String id){
   for(var k:GridKind.values())if(k.id.equals(id))return "ied.education.grid."+k.family.name().toLowerCase(Locale.ROOT)+".";
   String guide=switch(id){
+   case "urban_street_led" -> "urban_lamp";
+   case "urban_street_sodium" -> "urban_lamp";
+   case "urban_floodlight" -> "urban_lamp";
+   case "urban_high_bay" -> "urban_lamp";
+   case "urban_ceiling_led" -> "urban_lamp";
+   case "urban_tube_light" -> "urban_lamp";
+   case "urban_concrete_pole" -> "urban_structure";
+   case "urban_wood_pole" -> "urban_structure";
+   case "urban_crossarm" -> "urban_structure";
+   case "urban_street_bracket" -> "urban_structure";
+   case "urban_transformer_bracket" -> "urban_structure";
+   case "urban_pole_transformer_single" -> "urban_transformer";
+   case "urban_pole_transformer_three" -> "urban_transformer";
+   case "urban_distribution_board" -> "urban_board";
+   case "urban_energy_bridge" -> "urban_fe";
    case "programmable_source","wide_span_programmable_source" -> "source";
    case "three_phase_test_source" -> "phase_source";
    case "dm300" -> "dm300";
@@ -94,6 +109,8 @@ final class EducationGuide {
   for(var k:ConverterKind.values())if(k.id.equals(id))return ElectricalClass.containing(k.acRating);
   for(var k:HvdcRating.values())if(k.id.equals(id))return ElectricalClass.containing(k.ac);
   for(var k:LabKind.values())if(k.id.equals(id)&&k.resistive())return ElectricalClass.containing(k.resistor.volts());
+  if(id.startsWith("urban_pole_transformer_"))return ElectricalClass.MV;
+  if(id.equals("urban_distribution_board")||id.equals("urban_energy_bridge"))return ElectricalClass.LV;
   if(id.equals("sync_check_breaker_mv"))return ElectricalClass.MV;
   return null;
  }

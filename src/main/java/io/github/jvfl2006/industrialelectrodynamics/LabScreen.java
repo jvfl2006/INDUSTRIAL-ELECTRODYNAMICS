@@ -112,7 +112,7 @@ public final class LabScreen extends Screen {
     @Override public void tick(){super.tick();sinceReply++;if(++ticks%20==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
     private void label(GuiGraphics g,String key,int dx,int dy){g.drawString(font,tr(key),x+dx,y+dy,MUTED,false);}
-    private String num(String key,String suffix){return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&!data.getBoolean("rangeExceeded")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
+    private String num(String key,String suffix){return (!(recorder()||data.getBoolean("luminaire"))||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&!data.getBoolean("rangeExceeded")&&data.getBoolean("measured")&&data.contains(key,99)?EngineeringDisplay.quantity(data.getDouble(key),suffix):"--";}
     private void row(GuiGraphics g,int dy,String left,String right){g.drawString(font,left,x+12,y+dy,TEXT,false);g.drawString(font,right,x+160,y+dy,TEXT,false);}
     @Override public void render(GuiGraphics g,int mx,int my,float pt){
         renderBackground(g);
@@ -191,7 +191,7 @@ public final class LabScreen extends Screen {
         super.render(g,mx,my,pt);
     }
     private static String fmt(double v){return String.format(Locale.ROOT,"%.2f",v);}
-    private String frequency(){double f=data.getDouble("frequency");return (!recorder()||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
+    private String frequency(){double f=data.getDouble("frequency");return (!(recorder()||data.getBoolean("luminaire"))||sinceReply<=100)&&!data.getBoolean("numericalSuspended")&&data.getBoolean("measured")&&Double.isFinite(f)&&f>0?String.format(Locale.ROOT,"%.2f Hz",f):"-- Hz";}
     private void drawQuality(GuiGraphics g){
         g.fill(x+10,y+30,x+300,y+190,0xff102027);
         g.drawString(font,tr("quality_note"),x+15,y+36,MUTED,false);

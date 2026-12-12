@@ -32,6 +32,8 @@ final class EngineeringHandbookScreen extends Screen {
             var content=Component.translatable("ied.education.appendix",name).append("\n\n")
                 .append(Component.translatable("ied.catalog."+id+".description")).append("\n");
             for(String field:EducationGuide.FIELDS)content.append("\n").append(Component.translatable("ied.education."+field)).append(": ").append(Component.translatable(key+field)).append("\n");
+            var specs=new ArrayList<Component>();ItemCatalogTooltips.specifications(id,specs);
+            if(!specs.isEmpty()){content.append("\n").append(Component.translatable("ied.education.specifications")).append("\n");for(var spec:specs)content.append(spec).append("\n");}
             addPage(content,lineLimit);
         }
         page=Math.max(0,Math.min(page,pages.size()-1));
