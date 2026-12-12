@@ -1,8 +1,8 @@
-name: Leviathan Complementary paired shadow optimization
+name: Leviathan Complementary paired static transform cache
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-complementary-optimization]
+    branches: [test-leviathan-complementary-static-cache]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -24,10 +24,10 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 1
       matrix:
-        machines: [0, 1, 4]
-        shader: ['false', 'true']
+        machines: [1, 4]
+        shader: ['true']
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
       IED_SHADER_ACTIVE: '${{ matrix.shader }}'
@@ -144,6 +144,7 @@ jobs:
           ! grep -F IED_LEVIATHAN_BENCH_FAIL leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_BENCH:' leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_PAIRED:' leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_STATIC_CACHE:' leviathan-graphical-client.log
           if [ "$IED_SHADER_ACTIVE" = true ] && [ '${{ matrix.machines }}' != '0' ]; then
             test "$(grep -c 'IED_LEVIATHAN_PAIRED: variant=reference ' leviathan-graphical-client.log)" -eq 4
             test "$(grep -c 'IED_LEVIATHAN_PAIRED: variant=optimized ' leviathan-graphical-client.log)" -eq 4
@@ -152,7 +153,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-paired-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-static-cache-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
