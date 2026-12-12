@@ -13,12 +13,13 @@ import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.BlockHitResult;
 public final class LeviathanPartBlock extends Block implements IedEntityBlock<LeviathanPartEntity>{
  public static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
+ public static final BooleanProperty FORMED=BooleanProperty.create("formed");
  public final LeviathanBlueprint.Part role;
  private final Supplier<BlockEntityType<LeviathanPartEntity>> type;
  public LeviathanPartBlock(Properties properties,LeviathanBlueprint.Part role,Supplier<BlockEntityType<LeviathanPartEntity>> type){
-  super(properties);this.role=role;this.type=type;registerDefaultState(defaultBlockState().setValue(FACING,Direction.EAST));
+  super(properties);this.role=role;this.type=type;registerDefaultState(defaultBlockState().setValue(FACING,Direction.EAST).setValue(FORMED,false));
  }
- @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING);}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,FORMED);}
  @Override public BlockState getStateForPlacement(BlockPlaceContext context){return defaultBlockState().setValue(FACING,context.getHorizontalDirection());}
  @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
  @Override public BlockState mirror(BlockState s,Mirror m){return rotate(s,m.getRotation(s.getValue(FACING)));}
