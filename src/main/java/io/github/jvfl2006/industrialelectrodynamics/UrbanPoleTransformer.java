@@ -35,7 +35,7 @@ final class UrbanPoleTransformer {
  BlockView(Properties p,Rating r){super(p);rating=r;}
  void initialize(){
   var terms=new IedTerminalBox[rating.ports()];int n=rating.phases==1?2:4;
-  var shape=Shapes.or(Block.box(2,2,2,14,11,14),Block.box(1,1,1,15,2,15),Block.box(1,11,1,15,12,15));
+  var shape=Shapes.or(Block.box(2,2,2,14,11,14),Block.box(1,1,0,15,2,15),Block.box(1,11,1,15,12,15),Block.box(.5,3,3,2,10.5,13),Block.box(14,3,3,15.5,10.5,13),Block.box(5,4,0,11,8,2));
   for(int side=0;side<2;side++)for(int i=0;i<n;i++){
    int x=n==2?4+i*8:2+i*4,z=side==0?4:12;
    String label=rating.phases==1?(side==0?"P":"S")+(i+1):(side==0?"P":"S")+(i==3?"N":String.valueOf((char)('A'+i)));
