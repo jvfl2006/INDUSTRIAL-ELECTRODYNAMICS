@@ -17,10 +17,10 @@ public final class LeviathanGraphicalSmoke {
  private static final List<Long> INTERVAL=new ArrayList<>(),QUADS=new ArrayList<>();
  private static final String[] MODES={"","lp_a","all"};
  private static int phase,age,settle,mode,frames;
- private static long previous,submitted;
+ private static long previous,submitted,startDraws,startUploads;
  static void drawn(UUID id,String section){if(ENABLED&&id!=null)SEEN.computeIfAbsent(id,k->new HashSet<>()).add(section);}
  static void submitted(long count){if(ENABLED)submitted+=count;}
- private static void nextMode(){for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();}
+ private static void nextMode(){for(UUID id:SEEN.keySet())LeviathanMeshRenderer.setInspection(id,MODES[mode]);frames=0;previous=0;INTERVAL.clear();QUADS.clear();startDraws=LeviathanGpuCache.draws();startUploads=LeviathanGpuCache.uploads();}
  private static double percentile(List<Long> list,double p){var sorted=list.stream().sorted().toList();return sorted.get((int)Math.ceil(p*sorted.size())-1);}
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
   if(!ENABLED||event.phase!=TickEvent.Phase.END)return;
@@ -33,6 +33,8 @@ public final class LeviathanGraphicalSmoke {
   double p50=percentile(INTERVAL,.50)/1e6,p95=percentile(INTERVAL,.95)/1e6,p99=percentile(INTERVAL,.99)/1e6;
   double avg=INTERVAL.stream().mapToLong(Long::longValue).average().orElseThrow()/1e6;
   if(EXPECTED>0&&percentile(QUADS,.50)==0){LOG.error("IED_LEVIATHAN_BENCH_FAIL: no geometry submitted");phase=9;Minecraft.getInstance().stop();return;}
+  if(EXPECTED>0&&(!LeviathanGpuCache.enabled()||LeviathanGpuCache.draws()==startDraws)){LOG.error("IED_LEVIATHAN_BENCH_FAIL: accelerated backend inactive");phase=9;Minecraft.getInstance().stop();return;}
+  LOG.info("IED_LEVIATHAN_GPU_BENCH: machines={} mode={} draws={} uploads={}",EXPECTED,MODES[mode],LeviathanGpuCache.draws()-startDraws,LeviathanGpuCache.uploads()-startUploads);
   LOG.info("IED_LEVIATHAN_BENCH: machines={} view={} samples={} avg_ms={} p50_ms={} p95_ms={} p99_ms={} quads_p50={}",EXPECTED,mode==0?"closed":MODES[mode],INTERVAL.size(),avg,p50,p95,p99,percentile(QUADS,.50));
   if(++mode<(EXPECTED==0?1:MODES.length)){nextMode();return;}
   LOG.info("IED_LEVIATHAN_BENCH_PASS: machines={}",EXPECTED);phase=9;Minecraft.getInstance().stop();
