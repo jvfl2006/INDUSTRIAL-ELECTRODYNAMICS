@@ -173,7 +173,7 @@ def body(m,label,a,b,lod,n):
     for z in (AX-r,AX+r):
         box(m,'outside_split_flange','flange',a,b,AX-.14,AX+.045,z-.22,z+.22)
         for k in range((20,10,4,3,2)[lod]):
-            count=20 if lod==0 else 10 if lod==1 else 4
+            count=(20,10,4,3,2)[lod]
             x=a+.23+(b-a-.46)*k/(count-1)
             if lod<4:bolt(m,'cover_flange_fasteners',x,AX+.045,z,n=12 if lod==0 else 6)
         for x in (a+.9,b-.9):
@@ -229,6 +229,8 @@ def body(m,label,a,b,lod,n):
         select(m,'inside_rotating_blades','blade')
         for j in range(count):
             m.blade(x,root,tip,j*2*math.pi/count,.27,.16 if x>center else -.16)
+        # Alternative visual-only annular sweep for fast rotors; original blades remain intact.
+        tube(m,'inside_rotating_sweep','blade',(x-.09,AX,AX),(x+.09,AX,AX),tip,max(12,n),root)
         if i<rows-1:
             sx=x+.32
             shell(m,'inside_stator_ring','stator',sx-.05,sx+.07,r-.19,r-.35,math.pi/2,3*math.pi/2,n)
