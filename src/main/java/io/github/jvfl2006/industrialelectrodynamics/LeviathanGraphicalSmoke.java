@@ -20,6 +20,17 @@ public final class LeviathanGraphicalSmoke{
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static final Set<String> DRAWN=new HashSet<>();
  private static UUID owner;private static int phase,age,settle,tab;
+ private static final ArrayList<Long> FRAME_NS=new ArrayList<>();private static long previousFrame;private static int framePhase=-1;
+ @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
+  if(!ENABLED||event.phase!=TickEvent.Phase.END||(phase!=1&&phase!=3))return;
+  if(framePhase!=phase){FRAME_NS.clear();previousFrame=0;framePhase=phase;}
+  long now=System.nanoTime();if(previousFrame!=0&&FRAME_NS.size()<10000)FRAME_NS.add(now-previousFrame);previousFrame=now;
+ }
+ private static void reportFrames(String label){
+  require(FRAME_NS.size()>=2,"insufficient rendered frames for "+label);
+  var sorted=FRAME_NS.stream().sorted().toList();double p50=sorted.get((sorted.size()-1)/2)/1e6,p95=sorted.get((int)Math.floor((sorted.size()-1)*.95))/1e6;
+  LOG.info("IED_LEVIATHAN_FRAME_TIMING: view={} samples={} p50_ms={} p95_ms={} (client frame interval, not GPU timing)",label,sorted.size(),p50,p95);
+ }
  static void drawn(UUID id,String section){if(ENABLED&&id!=null){owner=id;DRAWN.add(section);}}
  private static void require(boolean value,String message){if(!value)throw new IllegalStateException(message);}
  private static void shot(Minecraft mc,String name){Screenshot.grab(mc.gameDirectory,"leviathan-"+name+".png",mc.getMainRenderTarget(),msg->LOG.info("Leviathan screenshot: {}",msg.getString()));}
@@ -48,10 +59,10 @@ public final class LeviathanGraphicalSmoke{
      require(model.getQuads(null,null,net.minecraft.util.RandomSource.create()).size()>6,"placeholder cube "+part);
     }
     LOG.info("IED_LEVIATHAN_CATALOG_PASS: visible HBM tab and ten non-placeholder baked item models");
-    shot(mc,"external");phase=2;settle=0;return;
+    reportFrames("external");shot(mc,"external");phase=2;settle=0;return;
    }
    if(phase==2){if(!exists(mc,"external"))return;LeviathanMeshRenderer.setInspection(owner,"all");phase=3;settle=0;return;}
-   if(phase==3){if(++settle<30)return;shot(mc,"cutaway");phase=4;settle=0;return;}
+   if(phase==3){if(++settle<30)return;reportFrames("cutaway");shot(mc,"cutaway");phase=4;settle=0;return;}
    if(phase==4){if(!exists(mc,"cutaway"))return;
     // Exercise the actual seven tab renderer from synchronized structure identity.
     // The screenshot payload is explicitly read-only: operational controls are disabled.
