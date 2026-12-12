@@ -176,7 +176,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(c==null||level==null||level.isClientSide||player.isSpectator()||!player.mayBuild()||!level.mayInteract(player,worldPosition)||!level.mayInteract(player,c.worldPosition)||!tag.hasUUID("token")||!c.identity.equals(tag.getUUID("token")))throw new IllegalArgumentException("invalid Leviathan command");
   switch(tag.getString("action")){
    case "form"->{if(!c.formed)c.deploy(player);}
-   case "release"->{if(c.formed)c.release();}
+   case "release"->{if(c.formed&&c.groundLayout){c.pickUp(player);return;}if(c.formed)c.release();}
    case "apply"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().configure(tag);}
    case "trip"->c.operation().emergencyStop();
    case "resetFault"->c.operation().resetLocalFault();
