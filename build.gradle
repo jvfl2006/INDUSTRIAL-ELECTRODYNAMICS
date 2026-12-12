@@ -139,3 +139,15 @@ tasks.named('processResources') {
     dependsOn 'generateArcAudio'
     from(arcAudioResources)
 }
+
+def leviathanMeshResources = layout.buildDirectory.dir('generated/iedLeviathanMeshes')
+tasks.register('generateLeviathanMeshes', Exec) {
+    inputs.files('tools/generate_leviathan_runtime.py', 'tools/generate_leviathan_study.py')
+    outputs.dir(leviathanMeshResources)
+    commandLine(System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3',
+        'tools/generate_leviathan_runtime.py', '--output', leviathanMeshResources.get().asFile.absolutePath)
+}
+tasks.named('processResources') {
+    dependsOn 'generateLeviathanMeshes'
+    from(leviathanMeshResources)
+}
