@@ -615,7 +615,10 @@ public final class NativeAuthorityRuntime {
                 if(grid.suspended(spec.id())||Math.floorMod(level.getGameTime()+pos.asLong(),4)==0){
                     var panel=grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id());
                     int light=lab.updateLamp(panel,state.getValue(NativeUrbanLampBlock.LIGHT));
-                    if(state.getValue(NativeUrbanLampBlock.LIGHT)!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
+                    int oldLight=state.getValue(NativeUrbanLampBlock.LIGHT);
+                    if(oldLight!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
+                    if(oldLight!=light||Math.floorMod(level.getGameTime()+pos.asLong(),UrbanLightProjection.REFRESH)==0)
+                        UrbanLightProjection.update(level,pos,lab.kind(),state.getValue(IedHorizontalDeviceBlock.HORIZONTAL_FACING),light);
                 }
             }
             view.nativeVisualTick(level,data.projectDevice(spec.position(),spec.id(),spec.type()).orElseThrow());
@@ -702,6 +705,6 @@ public final class NativeAuthorityRuntime {
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
     }
 }

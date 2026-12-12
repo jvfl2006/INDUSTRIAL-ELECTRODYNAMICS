@@ -8,7 +8,7 @@ class UrbanEducationTest{
   int count=0;
   for(var section:CreativeCatalog.Section.values())for(String id:CreativeCatalog.items(section))if(id.startsWith("urban_")){
    count++;assertEquals("ied.education.guide."+expected.get(id)+".",EducationGuide.key(id),id);
-   assertSame(id.startsWith("urban_pole_transformer_")?CreativeCatalog.Section.TRANSFORMERS:id.equals("urban_energy_bridge")?CreativeCatalog.Section.CONVERSION:CreativeCatalog.Section.INFRASTRUCTURE,section,id);
+   assertSame(CreativeCatalog.Section.URBAN,section,id);
   }
   assertEquals(expected.size(),count);
   assertEquals(ElectricalClass.MV,EducationGuide.acClass("urban_pole_transformer_three"));

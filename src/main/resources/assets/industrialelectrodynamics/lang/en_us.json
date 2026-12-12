@@ -3141,5 +3141,8 @@
   "ied.urban.tx.disconnect": "Disconnect and discharge before editing.",
   "ied.urban.tx.range": "Primary 4–34.5 kV; secondary 110–1000 V",
   "ied.urban.tx.range2": "10–150 kVA (1ph); 10–300 kVA (3ph)",
-  "ied.urban.tx.hardProtection": "Hard fault / oil protection always active."
+  "ied.urban.tx.hardProtection": "Hard fault / oil protection always active.",
+  "itemGroup.industrialelectrodynamics.urban_electrification": "Urban electrification",
+  "ied.catalog.urban_projection_range": "Nominal projection reach: %s m (white light, unobstructed)",
+  "block.industrialelectrodynamics.urban_projected_light": "Internal projected light"
 }

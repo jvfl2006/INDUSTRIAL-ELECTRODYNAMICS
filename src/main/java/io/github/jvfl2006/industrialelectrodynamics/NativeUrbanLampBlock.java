@@ -12,6 +12,11 @@ final class NativeUrbanLampBlock extends NativeLabDeviceBlock {
  NativeUrbanLampBlock(Properties p,LabKind kind){super(p,kind);registerDefaultState(defaultBlockState().setValue(LIGHT,0));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(LIGHT);}
  static int light(BlockState s){return s.getValue(LIGHT);}
+ @Override public void onRemove(BlockState old,net.minecraft.world.level.Level w,net.minecraft.core.BlockPos p,BlockState next,boolean moving){
+  if(!old.is(next.getBlock())&&w instanceof net.minecraft.server.level.ServerLevel server)
+   UrbanLightProjection.update(server,p,kind,old.getValue(IedHorizontalDeviceBlock.HORIZONTAL_FACING),0);
+  super.onRemove(old,w,p,next,moving);
+ }
  void initialize(){
   var a=new IedTerminalBox(Component.translatable("ied.urban.line"),10,12,6,14,16,10).withColor(0xffb87343);
   var n=new IedTerminalBox(Component.translatable("ied.urban.return"),2,12,6,6,16,10).withColor(0x5577ff);

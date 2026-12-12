@@ -54,7 +54,7 @@ public final class ItemCatalogTooltips {
                 if(info.size()+part.size()+2>maxLines)break;
                 info.addAll(part);
             }
-            wrapped(info,Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+section.id)),ChatFormatting.YELLOW);
+            wrapped(info,Component.translatable("ied.education.manual",Component.translatable("item.industrialelectrodynamics.handbook_"+CreativeCatalog.handbookSection(section).id)),ChatFormatting.YELLOW);
             info.add(Component.translatable("ied.education.control").withStyle(ChatFormatting.DARK_GRAY));
         }else info.add(Component.translatable(KEY+"hold").withStyle(ChatFormatting.DARK_GRAY));
         if(EducationGuide.key(name)!=null)info.add(Component.translatable("ied.settings.guide_hint",IedClientSettings.GUIDE.getTranslatedKeyMessage()).withStyle(ChatFormatting.YELLOW));
@@ -90,7 +90,7 @@ public final class ItemCatalogTooltips {
             var layout=LargeEquipmentLayout.of(k);if(layout!=null)dim(out,layout.width,layout.height,layout.depth);return;
         }
         for(var k:LabKind.values())if(k.id.equals(id)){
-            if(k.luminaire()){var r=k.resistor;line(out,"urban_lamp_spec",n(r.volts()),n(r.watts()),n(r.amps()));line(out,"urban_light_spec",UrbanLighting.kelvin(k),UrbanLighting.maximum(k));line(out,"urban_lamp_equivalent",n(r.defaultOhms()),n(r.failureC()));terminals(out,2);return;}
+            if(k.luminaire()){var r=k.resistor;line(out,"urban_lamp_spec",n(r.volts()),n(r.watts()),n(r.amps()));line(out,"urban_light_spec",UrbanLighting.kelvin(k),UrbanLighting.maximum(k));line(out,"urban_projection_range",UrbanLightProjection.range(k));line(out,"urban_lamp_equivalent",n(r.defaultOhms()),n(r.failureC()));terminals(out,2);return;}
             if(k.recorder())line(out,"experimental_recorder_range",n(k.defaultValue),n(k.defaultResistance));
             if(k.resistive()){var r=k.resistor;line(out,"resistor",n(r.minOhms()),n(r.maxOhms()),n(r.watts()));line(out,"resistor_limits",n(r.volts()),n(r.amps()),n(r.failureC()));}
             if(k.constructedBattery()){

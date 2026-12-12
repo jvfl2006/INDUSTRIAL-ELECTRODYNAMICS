@@ -26,7 +26,8 @@ final class EngineeringHandbookScreen extends Screen {
             String heading=content.getString().split("\\n",2)[0];
             index.add(new IndexEntry(Component.literal((chapter+1)+". "+heading),pages.size()));addPage(content,lineLimit);
         }
-        for(String id:CreativeCatalog.items(section)){
+        var appendix=new ArrayList<>(CreativeCatalog.items(section));if(section==CreativeCatalog.Section.INFRASTRUCTURE)appendix.addAll(CreativeCatalog.items(CreativeCatalog.Section.URBAN));
+        for(String id:appendix){
             String key=EducationGuide.key(id);if(key==null||CreativeCatalog.retired(id))continue;
             var name=Component.translatable("item.industrialelectrodynamics."+id);index.add(new IndexEntry(name,pages.size()));
             var content=Component.translatable("ied.education.appendix",name).append("\n\n")

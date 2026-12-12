@@ -54,6 +54,7 @@ public final class LabRegistry {
             () -> TransformerViewFactory.block(BlockBehaviour.Properties.of().strength(3).noOcclusion(), true));
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> TRANSFORMER_ENTITY = ENTITIES.register("transformer",
             () -> BlockEntityType.Builder.of(TransformerViewFactory::entity, TRANSFORMER.get(), CONTROLLER.get()).build(null));
+    static final RegistryObject<UrbanProjectedLightBlock> URBAN_PROJECTED_LIGHT=BLOCKS.register("urban_projected_light",()->new UrbanProjectedLightBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().replaceable().noLootTable().lightLevel(s->s.getValue(UrbanProjectedLightBlock.LEVEL))));
     static final RegistryObject<UrbanEnergyBridge.BlockView> URBAN_FE=BLOCKS.register("urban_energy_bridge",()->new UrbanEnergyBridge.BlockView(BlockBehaviour.Properties.of().strength(4).noOcclusion()));
     static final RegistryObject<Item> URBAN_FE_ITEM=ITEMS.register("urban_energy_bridge",()->new BlockItem(URBAN_FE.get(),new Item.Properties()));
     static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> URBAN_FE_ENTITY=ENTITIES.register("urban_energy_bridge",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(UrbanEnergyBridge.EntityView::new,URBAN_FE.get()).build(null));
@@ -191,7 +192,7 @@ public final class LabRegistry {
     static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> HVDC_ENTITY=ENTITIES.register("hvdc_controller",()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeHvdcEntity::new,HVDC.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     static { GeneratorRegistry.register(); MechanicalRegistry.register(); }
     // Catalog order is independent of item registry order; retain both original tab IDs.
-    static {for(var section:CreativeCatalog.Section.values())
+    static {for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN)
         ITEMS.register("handbook_"+section.id,()->new EngineeringHandbookItem(section));
     }
     private static RegistryObject<Item> creativeItem(String id) {
@@ -219,7 +220,8 @@ public final class LabRegistry {
     public static final RegistryObject<CreativeModeTab> COMPONENTS_TAB=creativeTab(CreativeCatalog.Section.COMPONENTS,CreativeCatalog.Section.STORAGE);
     public static final RegistryObject<CreativeModeTab> WIRING_TAB=creativeTab(CreativeCatalog.Section.WIRING,CreativeCatalog.Section.COMPONENTS);
     public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.WIRING);
-    public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.INFRASTRUCTURE);
+    public static final RegistryObject<CreativeModeTab> URBAN_TAB=creativeTab(CreativeCatalog.Section.URBAN,CreativeCatalog.Section.INFRASTRUCTURE);
+    public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.URBAN);
     public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
     private LabRegistry() {}
 }

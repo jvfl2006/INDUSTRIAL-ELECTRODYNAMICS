@@ -19,11 +19,13 @@ public final class CreativeCatalog {
         COMPONENTS("electrical_components", "industrial_capacitor", 0xffe18a),
         WIRING("wiring", "ied_copper_16_insulated", 0xe8b08a),
         INFRASTRUCTURE("substation", "hv_busbar", 0x9ab8c8),
+        URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
         TOOLS("tools_safety", "hot_stick", 0xf6bbdf);
         public final String id, icon;public final int color;
         Section(String id,String icon,int color){this.id=id;this.icon=icon;this.color=color;}
     }
+    static Section handbookSection(Section section){return section==Section.URBAN?Section.INFRASTRUCTURE:section;}
     public record Family(String label,List<String> items){public Family{items=List.copyOf(items);}}
     private static Family family(String label,String... ids){return new Family(label,List.of(ids));}
     public static List<Family> families(Section section){return switch(section){
@@ -46,7 +48,6 @@ public final class CreativeCatalog {
         );
         case TRANSFORMERS -> List.of(
             family("Compact transformer", "transformer_compact"),
-            family("Urban distribution transformers", "urban_pole_transformer_single", "urban_pole_transformer_three"),
             family("Modular transformer", "transformer_supervisor", "module_core_straight", "linked_primary_coil", "linked_secondary_coil", "module_bushing", "module_busbar", "module_tank_panel", "module_radiator"),
             family("Industrial magnetic assembly", "hv_industrial_supervisor", "ehv_industrial_supervisor"),
             family("UHV magnetic expansion", "uhv_supervisor", "experimental_supervisor", "uhv_core_pack", "uhv_magnetic_volume", "uhv_winding_extension", "uhv_thermal_service"),
@@ -56,7 +57,6 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_transformers")
         );
         case CONVERSION -> List.of(
-            family("External energy bridge", "urban_energy_bridge"),
             family("Rectifiers", "rectifier_single_phase", "rectifier_three_phase", "mv_rectifier_3k3", "mv_rectifier_6k6", "mv_rectifier_13k8", "mv_rectifier_34k5", "lab_extended_rectifier_single", "lab_extended_rectifier_three"),
             family("Twelve-pulse rectifiers", "mv_rectifier_12_3k3", "mv_rectifier_12_6k6", "mv_rectifier_12_13k8", "mv_rectifier_12_34k5"),
             family("Inverters", "inverter_single_phase", "inverter_three_phase", "mv_inverter_3k3", "mv_inverter_6k6", "mv_inverter_13k8", "mv_inverter_34k5", "lab_extended_inverter_single", "lab_extended_inverter_three"),
@@ -95,11 +95,6 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_wiring")
         );
         case INFRASTRUCTURE -> List.of(
-            family("Urban structures", "urban_concrete_pole", "urban_wood_pole", "urban_crossarm", "urban_street_bracket", "urban_transformer_bracket"),
-            family("Residential distribution", "urban_distribution_board"),
-            family("Public lighting", "urban_street_led", "urban_street_sodium"),
-            family("Industrial lighting", "urban_floodlight", "urban_high_bay", "urban_tube_light"),
-            family("Residential lighting", "urban_ceiling_led"),
             family("Station operation", "substation_operations_console", "station_alarm_beacon", "station_event_logger"),
             family("Busbars", "hv_busbar", "hv_busbar_junction", "hv_aluminium_busbar", "lv_busbar", "mv_busbar", "hv245_busbar", "ehv_busbar", "uhv_busbar", "uhvplus_busbar", "experimental_busbar", "lv_aluminium_busbar", "mv_aluminium_busbar", "hv145_aluminium_busbar", "ehv_aluminium_busbar", "uhv_aluminium_busbar", "uhvplus_aluminium_busbar", "experimental_aluminium_busbar", "lv_busbar_junction", "mv_busbar_junction", "hv245_busbar_junction", "ehv_busbar_junction", "uhv_busbar_junction", "uhvplus_busbar_junction", "experimental_busbar_junction"),
             family("Three-phase line", "three_phase_line"),
@@ -113,6 +108,15 @@ public final class CreativeCatalog {
             family("Machine foundations", "module_base", "module_frame"),
             family("Lattice towers", "tower_foundation", "tower_column", "tower_crossarm", "tower_brace"),
             family("Engineering handbook", "handbook_substation")
+        );
+        case URBAN -> List.of(
+            family("Public lighting", "urban_street_led", "urban_street_sodium"),
+            family("Industrial lighting", "urban_floodlight", "urban_high_bay", "urban_tube_light"),
+            family("Residential lighting", "urban_ceiling_led"),
+            family("Urban distribution transformers", "urban_pole_transformer_single", "urban_pole_transformer_three"),
+            family("External energy bridge", "urban_energy_bridge"),
+            family("Urban structures", "urban_concrete_pole", "urban_wood_pole", "urban_crossarm", "urban_street_bracket", "urban_transformer_bracket"),
+            family("Residential distribution", "urban_distribution_board")
         );
         case PROTECTION -> List.of(
             family("Fuses and BT breakers", "industrial_fuse", "thermal_magnetic_breaker", "three_phase_breaker"),
