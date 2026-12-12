@@ -44,6 +44,8 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   }
  }
  private static final Map<String,Section> CACHE=new HashMap<>();
+ private static final Map<LeviathanPartEntity,LodState> LODS=new WeakHashMap<>();
+ private static final class LodState{int exterior=-1,interior=-1;boolean all,compat;}
  private static final Map<UUID,Clock> CLOCKS=new LinkedHashMap<>();
  private static final Set<String> MISSING=new HashSet<>();
  private static final class Clock{double time,phase,display,opening,cover;boolean initialized;}
@@ -60,7 +62,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
  }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
-  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LeviathanGpuCache.clear();});
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();});
  }
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
@@ -112,7 +114,11 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   boolean gpu=LeviathanGpuCache.enabled();
-  int lod=LeviathanRenderPolicy.exterior(distance,LeviathanRenderPolicy.QUALITY);
+  var mc=Minecraft.getInstance();var quality=LeviathanRenderPolicy.QUALITY;
+  distance=LeviathanRenderPolicy.screenDistance(distance,mc.getWindow().getHeight(),mc.options.fov().get());
+  var state=LODS.computeIfAbsent(e,k->new LodState());
+  int lod=LeviathanRenderPolicy.stable(state.exterior,LeviathanRenderPolicy.exterior(distance,quality),LeviathanRenderPolicy.exterior(distance*.81,quality),LeviathanRenderPolicy.exterior(distance*1.21,quality));
+  state.exterior=lod;
   String chosen=inspection(e.visualOwner());
   String key=section+"_"+lod;
   var mesh=mesh(key);if(mesh==null)return;
@@ -123,12 +129,16 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
   double angle=animation.phase*360;
-  int innerLod=LeviathanRenderPolicy.interior(distance,chosen.equals("all"),!gpu,LeviathanRenderPolicy.QUALITY);
+  boolean all=chosen.equals("all"),compat=!gpu;
+  if(state.all!=all||state.compat!=compat)state.interior=-1;
+  state.all=all;state.compat=compat;
+  int innerLod=Math.max(lod,LeviathanRenderPolicy.stable(state.interior,LeviathanRenderPolicy.interior(distance,all,compat,quality),LeviathanRenderPolicy.interior(distance*.81,all,compat,quality),LeviathanRenderPolicy.interior(distance*1.21,all,compat,quality)));
+  state.interior=innerLod;
   String innerKey=section+"_"+innerLod;
   Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
   try{
    if(gpu){
-    try{renderBatches(key,mesh,cut,maintenance,animation,angle,stack,null,light,overlay,true,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,stack,null,light,overlay,true,1);return;}
+    try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,stack,null,light,overlay,true,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,stack,null,light,overlay,true,1);return;}finally{TYPE.clearRenderState();}}
     catch(RuntimeException ex){LeviathanGpuCache.fail(ex);}
    }
    var consumer=buffers.getBuffer(TYPE);
@@ -145,8 +155,8 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
     if(visibility==2&&maintenance)stack.translate(0,1.5*animation.cover,0);
     if(transform==1){stack.translate(0,5.5,5.5);stack.mulPose(Axis.XP.rotationDegrees((float)angle));stack.translate(0,-5.5,-5.5);}
     if(transform==2)stack.translate(0,0,.22*animation.opening);
-    if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),TYPE,builder->{
-     for(var group:batch.groups())draw(null,builder,group,light,overlay);
+    if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),builder->{
+     for(var group:batch.groups())draw(null,builder,group,0,0);
     });
     else for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
    }finally{stack.popPose();}
