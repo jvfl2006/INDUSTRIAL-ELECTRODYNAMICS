@@ -84,6 +84,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   int lod=distance<24*24?0:distance<58*58?1:2;
   var mesh=mesh(section+"_"+lod);if(mesh==null)return;
+  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
   String chosen=inspection(e.visualOwner());boolean maintenance=e.visualMaintenance();boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};

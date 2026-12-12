@@ -1,0 +1,52 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+import java.nio.file.Files;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.*;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity;
+/** Explicit opt-in disposable graphical fixture; never connects during normal play. */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class LeviathanGraphicalSmoke{
+ private static final boolean ENABLED="1".equals(System.getenv("IED_LEVIATHAN_CLIENT"));
+ private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+ private static final Set<String> DRAWN=new HashSet<>();
+ private static UUID owner;private static int phase,age,settle,tab;
+ static void drawn(UUID id,String section){if(ENABLED&&id!=null){owner=id;DRAWN.add(section);}}
+ private static void require(boolean value,String message){if(!value)throw new IllegalStateException(message);}
+ private static void shot(Minecraft mc,String name){Screenshot.grab(mc.gameDirectory,"leviathan-"+name+".png",mc.getMainRenderTarget(),msg->LOG.info("Leviathan screenshot: {}",msg.getString()));}
+ private static boolean exists(Minecraft mc,String name)throws Exception{var p=mc.gameDirectory.toPath().resolve("screenshots/leviathan-"+name+".png");return Files.isRegularFile(p)&&Files.size(p)>1024;}
+ @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
+  if(!ENABLED||event.phase!=TickEvent.Phase.END||phase==9)return;var mc=Minecraft.getInstance();
+  try{
+   require(++age<6000,"graphical timeout phase "+phase+" drawn="+DRAWN);
+   if(phase==0){if(mc.getOverlay()!=null||mc.screen==null)return;if(++settle<40)return;ConnectScreen.startConnecting(new TitleScreen(),mc,ServerAddress.parseString("127.0.0.1:25571"),new ServerData("Leviathan graphical fixture","127.0.0.1:25571",false),false);phase=1;settle=0;return;}
+   if(mc.screen instanceof DisconnectedScreen)throw new IllegalStateException("fixture disconnected");
+   if(mc.level==null||mc.player==null)return;
+   if(phase==1){
+    if(owner==null||!DRAWN.containsAll(List.of("hp_ip","lp_a","lp_b","lp_c")))return;
+    if(++settle<50)return;shot(mc,"external");phase=2;settle=0;return;
+   }
+   if(phase==2){if(!exists(mc,"external"))return;LeviathanMeshRenderer.setInspection(owner,"all");phase=3;settle=0;return;}
+   if(phase==3){if(++settle<30)return;shot(mc,"cutaway");phase=4;settle=0;return;}
+   if(phase==4){if(!exists(mc,"cutaway"))return;
+    // Exercise the actual seven tab renderer from synchronized structure identity.
+    // The screenshot payload is explicitly read-only: operational controls are disabled.
+    var p=new BlockPos(128,101,133);if(!(mc.level.getBlockEntity(p) instanceof LeviathanPartEntity))return;
+    var n=new CompoundTag();n.putUUID("token",owner);n.putString("kind","leviathan_structure");n.putBoolean("formed",true);n.putBoolean("ready",true);n.putString("mode","STOP");n.putString("targetGrade","SPENT");
+    LeviathanStructureScreen.receive(new LabNetwork.Panel(p,true,n));phase=5;tab=0;settle=0;return;
+   }
+   if(phase==5){require(mc.screen instanceof LeviathanStructureScreen,"panel did not open");if(++settle<20)return;shot(mc,"tab-"+tab);phase=6;return;}
+   if(phase==6){if(!exists(mc,"tab-"+tab))return;if(++tab<7){((LeviathanStructureScreen)mc.screen).fixtureTab(tab);phase=5;settle=0;return;}
+    LOG.info("IED_LEVIATHAN_GRAPHICAL_PASS: drawn={} external, cutaway and seven read-only tabs",DRAWN);phase=9;mc.stop();}
+  }catch(Throwable e){LOG.error("IED_LEVIATHAN_GRAPHICAL_FAIL",e);phase=9;mc.stop();}
+ }
+}

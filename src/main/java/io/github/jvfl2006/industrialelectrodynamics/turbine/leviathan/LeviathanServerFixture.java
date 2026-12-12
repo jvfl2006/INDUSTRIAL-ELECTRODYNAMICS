@@ -12,18 +12,23 @@ public final class LeviathanServerFixture{
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static BlockPos pos(BlockPos base,LeviathanBlueprint.Cell c){return base.offset(c.x(),c.y(),c.z());}
  private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
+ @SubscribeEvent public static void login(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event){
+  if(!"3".equals(System.getenv("IED_LEVIATHAN_FIXTURE"))||!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
+  p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+  p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
+ }
  @SubscribeEvent public static void run(ServerStartedEvent event){
-  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode))return;
+  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode))return;
   var server=event.getServer();var level=server.overworld();
   try{
-   for(int turns=0;turns<4;turns++){
+   for(int turns=0;turns<(mode.equals("3")?1:4);turns++){
     var base=new BlockPos(128+turns*64,100,128);
     var origin=pos(base,new LeviathanBlueprint.Cell(0,1,5).rotated(turns));
     var facing=new Direction[]{Direction.EAST,Direction.SOUTH,Direction.WEST,Direction.NORTH}[turns];
-    for(var r:LeviathanBlueprint.required(turns)){var p=pos(base,r.cell());level.getChunk(p);if(mode.equals("1")){check(level.isEmptyBlock(p),"fixture cell occupied");check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"marker placement");}}
+    for(var r:LeviathanBlueprint.required(turns)){var p=pos(base,r.cell());level.getChunk(p);if(!mode.equals("2")){check(level.isEmptyBlock(p),"fixture cell occupied");check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"marker placement");}}
     for(var r:LeviathanBlueprint.proxies(turns))level.getChunk(pos(base,r));
     check(level.getBlockEntity(origin) instanceof LeviathanPartEntity,"supervisor missing");var c=(LeviathanPartEntity)level.getBlockEntity(origin);
-    if(mode.equals("1")){
+    if(!mode.equals("2")){
      var obstruction=pos(base,LeviathanBlueprint.proxies(turns).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);c.form(null);check(!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
      level.removeBlock(obstruction,false);c.form(null);
     }
@@ -36,8 +41,9 @@ public final class LeviathanServerFixture{
      for(var r:LeviathanBlueprint.required(turns))check(level.getBlockState(pos(base,r.cell())).is(LeviathanRegistry.part(r.part())),"lost marker");
     }
    }
+   if(mode.equals("3")){LOG.info("IED_LEVIATHAN_GRAPHICAL_READY");return;}
    LOG.info("IED_LEVIATHAN_WORLD_PASS: mode={} orientations=4",mode);
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_WORLD_FAIL",e);}
-  finally{server.halt(false);}
+  finally{if(!mode.equals("3"))server.halt(false);}
  }
 }

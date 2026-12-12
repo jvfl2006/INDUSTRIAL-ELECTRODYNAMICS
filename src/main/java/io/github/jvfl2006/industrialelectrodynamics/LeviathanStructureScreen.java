@@ -18,6 +18,7 @@ final class LeviathanStructureScreen extends Screen{
  static void receive(LabNetwork.Panel p){var mc=Minecraft.getInstance();if(p.open())mc.setScreen(new LeviathanStructureScreen(p.pos(),p.data()));else if(mc.screen instanceof LeviathanStructureScreen s&&s.pos.equals(p.pos())&&s.data.getUUID("token").equals(p.data().getUUID("token"))){s.data=p.data();s.age=0;s.refresh();}}
  private static Component tr(String k){return Component.translatable("ied.leviathan.ui."+k);}
  private Button button(String k,int a,int b,int ww,Runnable action){return addRenderableWidget(Button.builder(tr(k),q->action.run()).bounds(a,b,ww,18).build());}
+ void fixtureTab(int t){changeTab(t);}
  private void changeTab(int t){tab=t;rebuildWidgets();}
  @Override protected void init(){
   w=Math.min(362,width-12);h=Math.min(228,height-12);x=(width-w)/2;y=(height-h)/2;

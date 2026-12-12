@@ -1,0 +1,82 @@
+name: Leviathan actual client evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [wip-project-leviathan]
+    paths:
+      - '.github/workflows/leviathan-graphical.yml'
+      - 'src/main/java/**/LeviathanGraphicalSmoke.java'
+      - 'src/main/java/**/LeviathanMeshRenderer.java'
+permissions:
+  contents: read
+jobs:
+  graphical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Install graphical and audio dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg
+      - name: Prepare disposable server and client
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/leviathan-client" HEAD
+          cat > "$RUNNER_TEMP/leviathan-client/ied-client-smoke-at.cfg" <<'EOF'
+          public net.minecraft.world.level.Level m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.client.multiplayer.ClientLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.server.level.ServerLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          EOF
+          printf "\nminecraft { accessTransformer = file('ied-client-smoke-at.cfg') }\n" >> "$RUNNER_TEMP/leviathan-client/build.gradle"
+          mkdir -p run "$RUNNER_TEMP/leviathan-client/run"
+          printf 'lang:pt_br\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_leviathan_graphical_world
+          level-type=minecraft:flat
+          online-mode=false
+          enforce-secure-profile=false
+          server-ip=127.0.0.1
+          server-port=25571
+          view-distance=6
+          simulation-distance=4
+          spawn-protection=0
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Launch real client and capture rendered machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 1100s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 240); do
+            if grep -q IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then tail -100 leviathan-graphical-server.log; exit 1; fi
+            sleep 2
+          done
+          grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
+          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1)
+          grep -F IED_LEVIATHAN_GRAPHICAL_PASS leviathan-graphical-client.log
+          ! grep -F IED_LEVIATHAN_GRAPHICAL_FAIL leviathan-graphical-client.log
+          for n in external cutaway tab-0 tab-1 tab-2 tab-3 tab-4 tab-5 tab-6; do
+            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-$n.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-actual-client-evidence
+          path: |
+            leviathan-graphical-server.log
+            leviathan-graphical-client.log
+            ${{ runner.temp }}/leviathan-client/run/screenshots/leviathan-*.png
+            ${{ runner.temp }}/leviathan-client/run/crash-reports/
+          if-no-files-found: warn
