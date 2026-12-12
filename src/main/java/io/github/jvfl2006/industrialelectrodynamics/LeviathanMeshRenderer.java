@@ -102,7 +102,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   while(CLOCKS.size()>128)CLOCKS.remove(CLOCKS.keySet().iterator().next());
   double now=e.getLevel().getGameTime()+partial;
   boolean reset=!clock.initialized||now<clock.time||now-clock.time>20;
-  double rpm=Math.max(0,e.visualRpm());
+  double rpm=Math.max(0,LeviathanGraphicalSmoke.visualRpm(e.visualRpm()));
   // Compress high-speed visual rotation to avoid reverse strobing at common FPS.
   // The authoritative SI RPM and physical energy are not modified.
   double display=rpm<=120?rpm:Math.min(420,120+Math.sqrt(rpm-120)*6);
@@ -127,6 +127,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
   LeviathanSoundscape.observe(e,section);
+  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
   if(frustum!=null&&!frustum.isVisible(sectionBounds(e,section)))return;
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
@@ -140,14 +141,13 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   String chosen=inspection(e.visualOwner());
   String key=section+"_"+lod;
   var mesh=mesh(key);if(mesh==null)return;
-  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
   var animation=animation(e,partial);
   boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
   double angle=animation.phase*360;
-  state.sweep=LeviathanRenderPolicy.swept(state.sweep,e.visualRpm(),quality,maintenance);
+  state.sweep=LeviathanRenderPolicy.swept(state.sweep,LeviathanGraphicalSmoke.visualRpm(e.visualRpm()),quality,maintenance);
   boolean all=chosen.equals("all"),compat=!gpu;
   if(state.all!=all||state.compat!=compat)state.interior=-1;
   state.all=all;state.compat=compat;
@@ -169,6 +169,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   for(var batch:cut?mesh.batches():mesh.closed()){
    int visibility=batch.id()&3,transform=(batch.id()>>2)&3;
    if(!LeviathanRenderPolicy.renderVariant(batch.id(),sweep)||!LeviathanRenderPolicy.visible(batch.id(),cut,maintenance)||batch.quads()==0||filter==0&&visibility==1||filter==1&&visibility!=1)continue;
+   LeviathanGraphicalSmoke.submitted(batch.quads());
    stack.pushPose();
    try{
     if(visibility==2&&maintenance)stack.translate(0,1.5*animation.cover,0);
