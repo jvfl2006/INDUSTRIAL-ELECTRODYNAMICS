@@ -107,7 +107,10 @@ jobs:
           source=source.replace("repositories {", """repositories {
               exclusiveContent {
                   forRepository { maven { url = uri('shader-fixture-maven') } }
-                  filter { includeGroup 'ied.shader.fixture' }
+                  filter {
+                      includeVersion 'ied.shader.fixture', 'oculus', 'iQ1SwGc3'
+                      includeVersion 'ied.shader.fixture', 'embeddium', 'UTbfe5d1'
+                  }
               }""",1)
           source += """
           dependencies {
@@ -132,6 +135,7 @@ jobs:
             sleep 2
           done
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
+          (cd "$RUNNER_TEMP/leviathan-client" && gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 verifyStandaloneRuntime --stacktrace > "$GITHUB_WORKSPACE/leviathan-remap.log" 2>&1) || { tail -100 leviathan-remap.log; exit 1; }
           (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
           grep -F IED_LEVIATHAN_BENCH_PASS leviathan-graphical-client.log
           grep -F "IED_SHADER_STATE_PASS: active=$IED_SHADER_ACTIVE" leviathan-graphical-client.log
@@ -146,6 +150,7 @@ jobs:
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
+            leviathan-remap.log
             ${{ runner.temp }}/leviathan-client/run/screenshots/leviathan-*.png
             ${{ runner.temp }}/leviathan-client/run/crash-reports/
             ${{ runner.temp }}/leviathan-client/run/config/oculus.properties
