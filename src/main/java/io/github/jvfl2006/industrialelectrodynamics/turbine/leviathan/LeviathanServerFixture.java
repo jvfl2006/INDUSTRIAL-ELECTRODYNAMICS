@@ -69,9 +69,9 @@ public final class LeviathanServerFixture{
     check(level.getBlockEntity(origin) instanceof LeviathanPartEntity,"supervisor missing");var c=(LeviathanPartEntity)level.getBlockEntity(origin);
     if(!mode.equals("2")){
      c.enableGroundLayout();
-     var obstruction=pos(base,LeviathanBlueprint.proxies(turns,true).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);check(!c.deploy(null)&&!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
+     var obstruction=pos(base,LeviathanBlueprint.proxies(turns,true).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);check(LeviathanAssemblyItem.footprintProblem(level,origin,turns,null)!=null,"item preflight must reject obstruction");check(!c.deploy(null)&&!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
      for(var r:LeviathanBlueprint.required(turns,true))if(r.part()!=LeviathanBlueprint.Part.SUPERVISOR)check(level.isEmptyBlock(pos(base,r.cell())),"partial automatic deployment");
-     level.removeBlock(obstruction,false);check(c.deploy(null),"single supervisor automatic deployment");
+     level.removeBlock(obstruction,false);check(LeviathanAssemblyItem.footprintProblem(level,origin,turns,null)==null,"item preflight must accept clear footprint");check(c.deploy(null),"single supervisor automatic deployment");
     }
     check(c.visualFormed(),"formation or restart failed "+turns);
     for(var r:LeviathanBlueprint.proxies(turns,true))check(level.getBlockState(pos(base,r)).is(LeviathanRegistry.PROXY.get()),"proxy absent");
@@ -80,7 +80,14 @@ public final class LeviathanServerFixture{
     if(mode.equals("2")){
      c.release();check(!c.visualFormed(),"release failed");
      for(var r:LeviathanBlueprint.proxies(turns,true))check(level.isEmptyBlock(pos(base,r)),"orphan proxy");
-     for(var r:LeviathanBlueprint.required(turns,true))check(level.getBlockState(pos(base,r.cell())).is(LeviathanRegistry.part(r.part())),"lost marker");
+     for(var r:LeviathanBlueprint.required(turns,true))if(r.part()!=LeviathanBlueprint.Part.SUPERVISOR)check(level.isEmptyBlock(pos(base,r.cell())),"orphan generated marker");
+     check(level.destroyBlock(origin,false),"cabinet removal");check(level.isEmptyBlock(origin),"cabinet orphan");
+     check(level.setBlock(origin,LeviathanRegistry.part(LeviathanBlueprint.Part.SUPERVISOR).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"reposition fixture");
+     var replacement=(LeviathanPartEntity)level.getBlockEntity(origin);replacement.enableGroundLayout();check(replacement.deploy(null),"redeployment after clean removal");
+     check(level.destroyBlock(origin,false),"complete root break");
+     for(var r:LeviathanBlueprint.required(turns,true))check(level.isEmptyBlock(pos(base,r.cell())),"root break left marker");
+     for(var cell:LeviathanBlueprint.proxies(turns,true))check(level.isEmptyBlock(pos(base,cell)),"root break left proxy");
+     LOG.info("IED_LEVIATHAN_SINGLE_ITEM_PASS: orientation={} removal and redeployment",turns);
     }
    }
    if(mode.equals("1")){
