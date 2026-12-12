@@ -8,6 +8,8 @@ on:
       - 'tools/study_leviathan_chunk_baking.py'
       - 'tools/generate_leviathan_runtime.py'
       - 'tools/generate_leviathan_study.py'
+      - 'tools/LeviathanChunkGeometryAudit.java'
+      - 'src/main/java/**/LeviathanChunkGeometry.java'
 permissions:
   contents: read
 jobs:
@@ -28,3 +30,17 @@ jobs:
           name: leviathan-static-partition-lod-${{ matrix.lod }}
           path: partition-${{ matrix.lod }}.json
           if-no-files-found: error
+  java-partition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test the Java geometry core without Forge dependencies
+        run: |
+          mkdir -p /tmp/leviathan-geometry-audit
+          javac -d /tmp/leviathan-geometry-audit src/main/java/io/github/jvfl2006/industrialelectrodynamics/LeviathanChunkGeometry.java tools/LeviathanChunkGeometryAudit.java
+          java -cp /tmp/leviathan-geometry-audit io.github.jvfl2006.industrialelectrodynamics.LeviathanChunkGeometryAudit
