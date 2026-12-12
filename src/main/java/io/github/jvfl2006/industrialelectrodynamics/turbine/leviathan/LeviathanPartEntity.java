@@ -20,7 +20,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private java.util.List<BlockPos> chunkSamples;private int sampleTurns=-1;
  private LeviathanWorldOperation operation;
  private double visualRpm,visualOpening,visualPhase;
- private boolean visualMaintenance;
+ private boolean visualMaintenance,visualTripped;
  private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
@@ -29,6 +29,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  public UUID visualOwner(){return isSupervisor()?identity:ownerIdentity;}
  public int visualAnchorX(){return owner==null?0:(worldPosition.getX()-owner.getX())*facing().getStepX()+(worldPosition.getZ()-owner.getZ())*facing().getStepZ();}
  @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){return new net.minecraft.world.phys.AABB(worldPosition).inflate(7);}
+ public boolean visualTripped(){return visualTripped;}
  public boolean visualMaintenance(){return visualMaintenance;}
  public double visualRpm(){return visualRpm;}
  public double visualOpening(){return visualOpening;}
@@ -231,17 +232,17 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }catch(RuntimeException ex){op.fail(ex);var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
   setChanged();
   if(level.getGameTime()%5==0){
-   visualMaintenance=op.maintenance();visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();sendData();
+   visualTripped=op.tripped();visualMaintenance=op.maintenance();visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();sendData();
    for(var r:LeviathanBlueprint.required(turns())){
     if(r.part()!=LeviathanBlueprint.Part.HP_ROTOR&&r.part()!=LeviathanBlueprint.Part.LP_ROTOR&&r.part()!=LeviathanBlueprint.Part.COUPLING&&r.part()!=LeviathanBlueprint.Part.INLET&&r.part()!=LeviathanBlueprint.Part.BEARING)continue;
-    var e=resident(position(r.cell()));if(e!=null&&owns(e)){e.visualRpm=visualRpm;e.visualOpening=visualOpening;e.visualPhase=visualPhase;e.visualMaintenance=visualMaintenance;e.sendData();}
+    var e=resident(position(r.cell()));if(e!=null&&owns(e)){e.visualRpm=visualRpm;e.visualOpening=visualOpening;e.visualPhase=visualPhase;e.visualMaintenance=visualMaintenance;e.visualTripped=visualTripped;e.sendData();}
    }
   }
  }
  @Override protected void write(CompoundTag tag,boolean client){
   super.write(tag,client);tag.putUUID("Identity",identity);tag.putBoolean("Formed",formed);
   if(owner!=null&&ownerIdentity!=null){tag.putLong("Owner",owner.asLong());tag.putUUID("OwnerIdentity",ownerIdentity);}
-  if(client){tag.putBoolean("VisualMaintenance",visualMaintenance);tag.putDouble("VisualRpm",visualRpm);tag.putDouble("VisualOpening",visualOpening);tag.putDouble("VisualPhase",visualPhase);}
+  if(client){tag.putBoolean("VisualTripped",visualTripped);tag.putBoolean("VisualMaintenance",visualMaintenance);tag.putDouble("VisualRpm",visualRpm);tag.putDouble("VisualOpening",visualOpening);tag.putDouble("VisualPhase",visualPhase);}
   else if(isSupervisor()&&operation!=null)tag.put("LeviathanOperation",operation.save());
  }
  @Override protected void read(CompoundTag tag,boolean client){
@@ -250,7 +251,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   formed=isSupervisor()&&tag.getBoolean("Formed");ready=false;
   owner=tag.contains("Owner",4)&&tag.hasUUID("OwnerIdentity")?BlockPos.of(tag.getLong("Owner")):null;
   ownerIdentity=owner==null?null:tag.getUUID("OwnerIdentity");
-  if(client){visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");}
+  if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");}
   else if(isSupervisor()&&tag.contains("LeviathanOperation",10)){operation().load(tag.getCompound("LeviathanOperation"));if(!formed)operation().structureLost();}
  }
 }

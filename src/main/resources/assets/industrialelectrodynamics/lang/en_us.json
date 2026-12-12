@@ -3237,5 +3237,9 @@
   "ied.leviathan.ui.manualOpening": "Manual fraction 0–1",
   "ied.leviathan.ui.kp": "Kp",
   "ied.leviathan.ui.ki": "Ki",
-  "ied.leviathan.ui.ramp": "Ramp / s"
+  "ied.leviathan.ui.ramp": "Ramp / s",
+  "subtitles.industrialelectrodynamics.leviathan_shaft": "Leviathan rotor",
+  "subtitles.industrialelectrodynamics.leviathan_steam": "Steam admission",
+  "subtitles.industrialelectrodynamics.leviathan_bearing": "Turbine bearings",
+  "subtitles.industrialelectrodynamics.leviathan_alarm": "Turbine trip alarm"
 }

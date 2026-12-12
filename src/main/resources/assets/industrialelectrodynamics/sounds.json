@@ -242,5 +242,45 @@
         "attenuation_distance": 96
       }
     ]
+  },
+  "leviathan_shaft": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_shaft",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_shaft",
+        "stream": false,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "leviathan_steam": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_steam",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_steam",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "leviathan_bearing": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_bearing",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_bearing",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "leviathan_alarm": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_alarm",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_alarm",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
   }
 }

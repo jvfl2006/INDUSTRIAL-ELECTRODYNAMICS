@@ -3237,5 +3237,9 @@
   "ied.leviathan.ui.manualOpening": "Abertura manual 0–1",
   "ied.leviathan.ui.kp": "Kp",
   "ied.leviathan.ui.ki": "Ki",
-  "ied.leviathan.ui.ramp": "Rampa / s"
+  "ied.leviathan.ui.ramp": "Rampa / s",
+  "subtitles.industrialelectrodynamics.leviathan_shaft": "Rotor da Leviathan",
+  "subtitles.industrialelectrodynamics.leviathan_steam": "Admissão de vapor",
+  "subtitles.industrialelectrodynamics.leviathan_bearing": "Mancais da turbina",
+  "subtitles.industrialelectrodynamics.leviathan_alarm": "Alarme de desarme da turbina"
 }

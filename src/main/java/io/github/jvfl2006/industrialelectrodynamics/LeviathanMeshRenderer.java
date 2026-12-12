@@ -79,6 +79,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  @Override public void render(LeviathanPartEntity e,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
+  LeviathanSoundscape.observe(e,section);
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   int lod=distance<24*24?0:distance<58*58?1:2;

@@ -47,6 +47,7 @@ public final class LeviathanWorldOperation {
  public double opening(){return simulation.persist().control().opening();}
  public double phase(){return phase;}
  public boolean pushing(){return pushing;}
+ public boolean tripped(){return simulation.persist().tripped();}
  public boolean maintenance(){return maintenance;}
  public boolean canMaintain(){return rpm()<=1&&opening()==0&&circuit.snapshot().inletMb()==0&&circuit.snapshot().exhaustMb()==0;}
  public void toggleMaintenance(){if(maintenance){maintenance=false;return;}if(!canMaintain())throw new IllegalArgumentException("stop rotor and empty both tanks first");emergencyStop();maintenance=true;}
