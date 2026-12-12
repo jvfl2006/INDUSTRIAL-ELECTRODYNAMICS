@@ -16,7 +16,7 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 public final class LeviathanPartEntity extends IedBaseBlockEntity implements MechanicalEndpoint {
  private UUID identity=UUID.randomUUID(),ownerIdentity;
  private BlockPos owner;
- private boolean formed,ready,groundLayout;
+ private boolean formed,ready,groundLayout,generatedPart;
  private java.util.List<BlockPos> chunkSamples;private int sampleTurns=-1;
  private LeviathanWorldOperation operation;
  private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad;
@@ -109,6 +109,16 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  public boolean validProxyOwner(UUID id){return isSupervisor()&&formed&&identity.equals(id);}
  public void proxyBroken(UUID id,BlockPos broken){if(validProxyOwner(id))release(broken);}
+ public boolean singleAssembly(){return groundLayout;}
+ public LeviathanPartEntity assemblyController(){return controller();}
+ public boolean pickUp(Player player){
+  if(!isSupervisor()||!groundLayout||!formed||level==null||level.isClientSide||!player.mayBuild()||player.isSpectator())return false;
+  if(!footprintLoaded()){message(player,"ied.leviathan.deploy_unloaded");return false;}
+  for(var r:LeviathanBlueprint.required(turns(),groundLayout))if(!level.mayInteract(player,position(r.cell()))){message(player,"ied.leviathan.deploy_obstructed");return false;}
+  for(var cell:LeviathanBlueprint.proxies(turns(),groundLayout))if(!level.mayInteract(player,position(cell))){message(player,"ied.leviathan.deploy_obstructed");return false;}
+  // Discharge the rotor to the loss ledger before producing the one portable item.
+  release();return level.destroyBlock(worldPosition,!player.getAbilities().instabuild,player);
+ }
 
  private LeviathanFluidPort activeFluidPort(){
   if(level==null||level.isClientSide||isRemoved())return null;
@@ -137,6 +147,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  void release(){release(null);}
  private void release(BlockPos skip){
+  boolean removeMarkers=formed&&groundLayout;
   if(formed){
    var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}
    operation().structureLost();
@@ -149,7 +160,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(!worldPosition.equals(skip))markFormed(false);
   for(var r:LeviathanBlueprint.required(turns(),groundLayout)){
    var e=resident(position(r.cell()));
-   if(e!=null&&owns(e)&&!e.worldPosition.equals(skip)){e.owner=null;e.ownerIdentity=null;e.visualRpm=0;e.visualOpening=0;e.markFormed(false);e.notifyUpdate();}
+   if(e!=null&&owns(e)&&!e.worldPosition.equals(skip)){e.owner=null;e.ownerIdentity=null;e.visualRpm=0;e.visualOpening=0;if(removeMarkers){level.removeBlock(e.worldPosition,false);}else{e.generatedPart=false;e.markFormed(false);e.notifyUpdate();}}
   }
   notifyUpdate();
  }
@@ -206,7 +217,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    if(level.getBlockEntity(pos) instanceof LeviathanProxyEntity proxy&&proxy.ownedBy(worldPosition,identity))continue;
    if(!level.getBlockState(pos).isAir()){message(player,"ied.leviathan.deploy_obstructed");return false;}
   }
-  boolean pay=player!=null&&!player.getAbilities().instabuild;
+  boolean pay=!groundLayout&&player!=null&&!player.getAbilities().instabuild;
   if(pay)for(var need:cost.entrySet()){
    var item=io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.part(need.getKey()).asItem();
    int count=0;for(var stack:player.getInventory().items)if(stack.is(item))count+=stack.getCount();
@@ -252,7 +263,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    }
    for(var r:LeviathanBlueprint.required(turns(),groundLayout)){
     var e=resident(position(r.cell()));if(e==null)throw new IllegalStateException("part unloaded during formation");
-    if(e!=this){e.owner=worldPosition;e.ownerIdentity=identity;e.markFormed(true);e.notifyUpdate();}
+    if(e!=this){e.owner=worldPosition;e.ownerIdentity=identity;e.generatedPart=groundLayout;e.markFormed(true);e.notifyUpdate();}
    }
    formed=true;ready=false;markFormed(true);notifyUpdate();
   }catch(RuntimeException ex){
@@ -265,7 +276,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(level==null||level.isClientSide)return;
   var c=controller();
   if(c==null){player.displayClientMessage(Component.translatable("ied.leviathan.unclaimed"),false);return;}
-  if(isSupervisor()&&player.mayBuild()&&player.isShiftKeyDown()&&level.mayInteract(player,worldPosition)){if(formed)release();else deploy(player);return;}
+  if(isSupervisor()&&player.mayBuild()&&player.isShiftKeyDown()&&level.mayInteract(player,worldPosition)){if(formed&&groundLayout)pickUp(player);else if(formed)release();else deploy(player);return;}
   if(player instanceof net.minecraft.server.level.ServerPlayer sp)io.github.jvfl2006.industrialelectrodynamics.LabNetwork.open(sp,worldPosition);
  }
  public void onBroken(){
@@ -277,7 +288,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(level==null||level.isClientSide)return;
   if(!isSupervisor()){
    if(owner!=null&&level.getGameTime()%20==Math.floorMod(worldPosition.asLong(),20)&&level.hasChunkAt(owner)&&controller()==null){
-    owner=null;ownerIdentity=null;visualRpm=0;markFormed(false);notifyUpdate();
+    owner=null;ownerIdentity=null;visualRpm=0;if(generatedPart){level.removeBlock(worldPosition,false);return;}markFormed(false);notifyUpdate();
    }
    return;
   }
@@ -310,7 +321,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
  }
  @Override protected void write(CompoundTag tag,boolean client){
-  super.write(tag,client);tag.putUUID("Identity",identity);tag.putBoolean("Formed",formed);tag.putBoolean("GroundLayout",groundLayout);
+  super.write(tag,client);tag.putUUID("Identity",identity);tag.putBoolean("Formed",formed);tag.putBoolean("GroundLayout",groundLayout);tag.putBoolean("GeneratedPart",generatedPart);
   if(owner!=null&&ownerIdentity!=null){tag.putLong("Owner",owner.asLong());tag.putUUID("OwnerIdentity",ownerIdentity);}
   if(client){tag.putBoolean("VisualTripped",visualTripped);tag.putBoolean("VisualMaintenance",visualMaintenance);tag.putDouble("VisualRpm",visualRpm);tag.putDouble("VisualOpening",visualOpening);tag.putDouble("VisualPhase",visualPhase);tag.putDouble("VisualFlow",visualFlow);tag.putDouble("VisualLoad",visualLoad);}
   else if(isSupervisor()&&operation!=null)tag.put("LeviathanOperation",operation.save());
@@ -318,7 +329,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  @Override protected void read(CompoundTag tag,boolean client){
   super.read(tag,client);
   if(tag.hasUUID("Identity"))identity=tag.getUUID("Identity");
-  formed=isSupervisor()&&tag.getBoolean("Formed");groundLayout=isSupervisor()&&tag.getBoolean("GroundLayout");chunkSamples=null;ready=false;lastVisualSync=Long.MIN_VALUE;
+  formed=isSupervisor()&&tag.getBoolean("Formed");groundLayout=isSupervisor()&&tag.getBoolean("GroundLayout");generatedPart=!isSupervisor()&&tag.getBoolean("GeneratedPart");chunkSamples=null;ready=false;lastVisualSync=Long.MIN_VALUE;
   owner=tag.contains("Owner",4)&&tag.hasUUID("OwnerIdentity")?BlockPos.of(tag.getLong("Owner")):null;
   ownerIdentity=owner==null?null:tag.getUUID("OwnerIdentity");
   if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");visualFlow=Math.max(0,Math.min(1,tag.getDouble("VisualFlow")));visualLoad=Math.max(0,Math.min(1,tag.getDouble("VisualLoad")));}
