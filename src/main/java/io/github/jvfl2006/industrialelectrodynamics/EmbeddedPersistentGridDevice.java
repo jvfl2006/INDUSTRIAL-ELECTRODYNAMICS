@@ -213,7 +213,7 @@ abstract class EmbeddedPersistentGridDevice {
         Resistor(LabKind kind,CompoundTag state){
             super(state);var c=saved.getCompound("IEDDevice");var p=kind.resistor;model=new PersistentResistorModel(p);
             var h=ResistorPhysics.restore(number(c,"temperature"),number(c,"dissipated"),number(c,"damage"),c.getBoolean("failed"),p);
-            model.restore(new PersistentResistorModel.Snapshot(number(c,"resistance"),h,c.contains("resistorSolvedSeconds")?number(c,"resistorSolvedSeconds"):0));
+            model.restore(new PersistentResistorModel.Snapshot(UrbanLighting.migrateResistance(kind,number(c,"resistance")),h,c.contains("resistorSolvedSeconds")?number(c,"resistorSolvedSeconds"):0));
         }
         void bind(ElectricalNetwork n,IElectricNode a,IElectricNode b){if(wire!=null)throw new IllegalStateException("duplicate resistor");wire=new EmbeddedPersistentResistorBranch(model,a,b);n.addWire(wire);}
         void unbind(){if(wire!=null){wire.remove();wire=null;}}

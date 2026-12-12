@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class UrbanRefinementTest{
  @Test void lampsNeedVoltageAndSodiumWarmsMoreSlowly(){
   var k=LabKind.URBAN_STREET_SODIUM;
-  assertEquals(0,UrbanLighting.target(k,150,100,true,false));
-  assertEquals(15,UrbanLighting.target(k,150,220,true,false));
+  assertEquals(0,UrbanLighting.target(k,k.resistor.watts(),100,true,false));
+  assertEquals(15,UrbanLighting.target(k,k.resistor.watts(),220,true,false));
   assertTrue(UrbanLighting.warm(k,0,15,.2)<UrbanLighting.warm(LabKind.URBAN_STREET_LED,0,15,.2));
   assertEquals(0,UrbanLighting.warm(k,15,0,.2));
  }

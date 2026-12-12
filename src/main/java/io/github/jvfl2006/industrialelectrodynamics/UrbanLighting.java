@@ -8,6 +8,22 @@ final class UrbanLighting {
   double r=v*v/w;
   return new ResistorPhysics.Profile(r,r,r,w,v,w/v,Math.max(180,w*4),35,145,0,"Luminaire");
  }
+ /** Only recognized legacy fixed profiles are migrated; unrelated/corrupt values still fail normal validation. */
+ static double migrateResistance(LabKind k,double saved){
+  if(!k.luminaire())return saved;
+  double oldWatts=switch(k){
+   case URBAN_STREET_LED -> 100;
+   case URBAN_STREET_SODIUM -> 150;
+   case URBAN_FLOODLIGHT -> 400;
+   case URBAN_HIGH_BAY -> 200;
+   case URBAN_CEILING_LED -> 24;
+   case URBAN_TUBE_LIGHT -> 72;
+   default -> throw new IllegalArgumentException("Not a luminaire");
+  };
+  double old=k.resistor.volts()*k.resistor.volts()/oldWatts;
+  if(Double.isFinite(saved)&&Math.abs(saved-old)<=1e-9*Math.max(1,old))return k.resistor.defaultOhms();
+  return saved;
+ }
  static int maximum(LabKind k){return switch(k){
  case URBAN_STREET_LED -> 15;
  case URBAN_STREET_SODIUM -> 15;
