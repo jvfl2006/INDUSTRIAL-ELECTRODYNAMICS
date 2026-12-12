@@ -14,7 +14,8 @@ public final class LeviathanServerFixture{
  private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
  @SubscribeEvent public static void login(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event){
   if(!"3".equals(System.getenv("IED_LEVIATHAN_FIXTURE"))||!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
-  p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+  p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+  p.getAbilities().flying=true;p.onUpdateAbilities();
   p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
  }
  @SubscribeEvent public static void run(ServerStartedEvent event){

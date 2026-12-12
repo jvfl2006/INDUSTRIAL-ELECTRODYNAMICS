@@ -41,7 +41,7 @@ final class LeviathanStructureScreen extends Screen{
   refresh();
  }
  private void refresh(){boolean edit=age<100&&data.getBoolean("editable");for(var b:controls)b.active=edit;
-  if(form!=null)form.active=edit&&data.getBoolean("complete")&&!data.getBoolean("formed");
+  if(form!=null)form.active=edit&&!data.getBoolean("formed");
   if(release!=null)release.active=edit&&data.getBoolean("formed");
   if(tab==1){boolean run=edit&&data.getBoolean("formed")&&data.getBoolean("ready")&&data.getBoolean("available")&&!data.getBoolean("maintenance");for(var b:controls)b.active=run;for(var f:fields.values())f.setEditable(run);}
   if(maintenance!=null)maintenance.active=edit&&data.getBoolean("formed")&&data.getBoolean("ready")&&(data.getBoolean("maintenance")||data.getBoolean("canMaintain"));

@@ -11,6 +11,8 @@ on:
       - 'src/main/java/**/LeviathanStructureScreen.java'
       - 'tools/generate_leviathan_runtime.py'
       - 'gradle.properties'
+      - 'src/main/resources/assets/industrialelectrodynamics/models/**'
+      - 'tools/generate_leviathan_part_textures.py'
 permissions:
   contents: read
 jobs:
@@ -71,7 +73,8 @@ jobs:
           (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_CLIENT=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 720s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1)
           grep -F IED_LEVIATHAN_GRAPHICAL_PASS leviathan-graphical-client.log
           ! grep -F IED_LEVIATHAN_GRAPHICAL_FAIL leviathan-graphical-client.log
-          for n in external cutaway tab-0 tab-1 tab-2 tab-3 tab-4 tab-5 tab-6; do
+          grep -F IED_LEVIATHAN_CATALOG_PASS leviathan-graphical-client.log
+          for n in external cutaway tab-0 tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 creative-hbm; do
             test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-$n.png"
           done
       - uses: actions/upload-artifact@v4

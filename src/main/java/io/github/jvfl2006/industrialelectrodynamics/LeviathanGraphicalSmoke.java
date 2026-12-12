@@ -33,7 +33,20 @@ public final class LeviathanGraphicalSmoke{
    if(mc.level==null||mc.player==null)return;
    if(phase==1){
     if(owner==null||!DRAWN.containsAll(List.of("hp_ip","lp_a","lp_b","lp_c")))return;
-    if(++settle<50)return;shot(mc,"external");phase=2;settle=0;return;
+    if(++settle<50)return;
+    net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(),true,mc.level.registryAccess());
+    var hbm=LabRegistry.HBM_TAB.get();
+    require(net.minecraft.world.item.CreativeModeTabs.tabs().contains(hbm),"HBM tab not visible in actual client");
+    require(hbm.getDisplayItems().size()==10,"HBM tab does not contain all ten entries");
+    for(var part:io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanBlueprint.Part.values()){
+     var item=LeviathanRegistry.part(part).asItem();
+     require(hbm.getDisplayItems().stream().anyMatch(s->s.is(item)),"missing creative entry "+part);
+     var model=mc.getItemRenderer().getModel(new net.minecraft.world.item.ItemStack(item),mc.level,mc.player,0);
+     require(model!=mc.getModelManager().getMissingModel(),"missing component model "+part);
+     require(model.getQuads(null,null,net.minecraft.util.RandomSource.create()).size()>6,"placeholder cube "+part);
+    }
+    LOG.info("IED_LEVIATHAN_CATALOG_PASS: visible HBM tab and ten non-placeholder baked item models");
+    shot(mc,"external");phase=2;settle=0;return;
    }
    if(phase==2){if(!exists(mc,"external"))return;LeviathanMeshRenderer.setInspection(owner,"all");phase=3;settle=0;return;}
    if(phase==3){if(++settle<30)return;shot(mc,"cutaway");phase=4;settle=0;return;}
@@ -46,7 +59,11 @@ public final class LeviathanGraphicalSmoke{
    }
    if(phase==5){require(mc.screen instanceof LeviathanStructureScreen,"panel did not open");if(++settle<20)return;shot(mc,"tab-"+tab);phase=6;return;}
    if(phase==6){if(!exists(mc,"tab-"+tab))return;if(++tab<7){((LeviathanStructureScreen)mc.screen).fixtureTab(tab);phase=5;settle=0;return;}
-    LOG.info("IED_LEVIATHAN_GRAPHICAL_PASS: drawn={} external, cutaway and seven read-only tabs",DRAWN);phase=9;mc.stop();}
+    mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player,mc.level.enabledFeatures(),true));
+    var method=net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab",net.minecraft.world.item.CreativeModeTab.class);
+    method.setAccessible(true);method.invoke(mc.screen,LabRegistry.HBM_TAB.get());phase=7;settle=0;return;}
+   if(phase==7){if(++settle<30)return;shot(mc,"creative-hbm");phase=8;return;}
+   if(phase==8){if(!exists(mc,"creative-hbm"))return;LOG.info("IED_LEVIATHAN_GRAPHICAL_PASS: drawn={} external, cutaway, seven read-only tabs and creative inventory",DRAWN);phase=9;mc.stop();}
   }catch(Throwable e){LOG.error("IED_LEVIATHAN_GRAPHICAL_FAIL",e);phase=9;mc.stop();}
  }
 }
