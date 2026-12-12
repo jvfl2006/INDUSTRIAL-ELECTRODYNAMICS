@@ -38,3 +38,7 @@ First CI (49002035285): compileJava completed, generateArcAudio failed because f
 ## Geometry study
 
 Adds deterministic original OBJ/MTL generation for a four-body closed and inspection study. Groups include shaft, five bearing pedestals, casings, split flanges, fasteners, rotors and partial stationary rings. It is an initial visual study, not a final model: valves, steam manifolds, full stators, true open exhaust geometry, materials/UVs, runtime animations, collision, LOD, renderer and in-game visual review remain outstanding. CI checks finite coordinates and envelope; these are not visual approval. No player-facing release.
+
+## Integrated headless prototype checkpoint
+
+Nine new implementation commits add explicit grade profiles, fractional admission, bounded governor, profile-bound steam transactions, compensated energy ledger, headless simulation loop, sided Forge IFluidHandler adapter, sparse oriented structure blueprint, and bounded telemetry/phase. This tenth commit adds regression tests for their interaction. Synthetic profiles in tests are not IF97 calibration. The adapter is not registered on an in-world block and its registry identifiers and tag compatibility have not been verified in HBM. No formed collision structure, world tick integration, Create load coupling, GUI, animations, final mesh or release JAR is claimed. Test results are pending CI. No published build version is reused because no new mod JAR is released by this foundation workflow.
