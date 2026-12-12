@@ -31,11 +31,23 @@ final class LeviathanRenderPolicyTest {
  @Test void visibilityAndMotionKeepOriginalSemantics(){
   assertEquals(0,batchId("outside_foundation"));assertEquals(2,batchId("cover_shell"));
   assertEquals(1,batchId("inside_stators"));assertEquals(4,batchId("rotating_shaft"));
-  assertEquals(5,batchId("inside_rotating_blades"));assertEquals(8,batchId("valve_stem"));
+  assertEquals(21,batchId("inside_rotating_blades"));assertEquals(37,batchId("inside_rotating_sweep"));assertEquals(8,batchId("valve_stem"));
   for(int batch:new int[]{0,1,2,4,5,8})for(boolean cut:new boolean[]{false,true})for(boolean maintenance:new boolean[]{false,true}){
    boolean inside=(batch&3)==1,cover=(batch&3)==2;
    assertEquals(!(inside&&!cut||cover&&cut&&!maintenance),visible(batch,cut,maintenance));
   }
+ }
+ @Test void sweepIsVisualOnlyAndHasHysteresis(){
+  assertFalse(swept(false,479,Quality.BALANCED,false));
+  assertTrue(swept(false,480,Quality.BALANCED,false));
+  assertTrue(swept(true,360,Quality.BALANCED,false));
+  assertFalse(swept(true,359,Quality.BALANCED,false));
+  assertFalse(swept(true,1500,Quality.HIGH,false));
+  assertFalse(swept(true,1500,Quality.FAST,true));
+  assertTrue(renderVariant(21,false));assertFalse(renderVariant(21,true));
+  assertFalse(renderVariant(37,false));assertTrue(renderVariant(37,true));
+  assertTrue(renderVariant(5,true));assertTrue(renderVariant(5,false));
+  assertTrue(visible(12,false,false));assertFalse(visible(37,false,false));
  }
  @Test void qualityIsBoundedAndInvalidValuesFallBack(){
   assertEquals(Quality.BALANCED,parse("invalid"));assertEquals(Quality.HIGH,parse("high"));
