@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IRI",
+    "CNC",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "C": {
+      "item": "minecraft:copper_block"
+    },
+    "N": {
+      "item": "minecraft:comparator"
+    }
+  },
+  "result": {
+    "item": "industrialelectrodynamics:leviathan_supervisor",
+    "count": 1
+  }
+}

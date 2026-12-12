@@ -46,3 +46,7 @@ Nine new implementation commits add explicit grade profiles, fractional admissio
 ## Construction frame registration
 
 Previous headless CI 49003466243 succeeded. This checkpoint registers ten real construction blocks in the dedicated HBM tab, adds bilingual catalog entries, recoverable item drops, persistent UUID ownership and four-direction validation. Shift-use the empty-handed supervisor to claim or release a complete frame. Models in this checkpoint are explicitly construction markers, not the final turbine. Operational fluid, mechanical and client rendering integration are not enabled. No release JAR is published.
+
+## Integrated implementation checkpoint — 172.25
+
+The original foundation entries above are historical. The current branch now has the registered HBM tab, physical four-orientation structure and collision ownership, versioned steam/energy persistence, server operation, sided fluid capabilities, native mechanical coupling, IF97-based nominal game profile, segmented runtime mesh and texture generator, seven-tab controls, local cutaway, interlocked maintenance and original soundscape. Ten survival recipes and unresolved-part coordinates are included. The dedicated CI world fixture checks formation, obstruction rejection, reload and dismantling with HBM absent. It does not prove HBM native pipe compatibility, loaded Create network behavior, visual quality, or every requested operating regime. The 172.25 package is an internal experimental candidate only; release remains gated on actual HBM/Create integration and visual approval.

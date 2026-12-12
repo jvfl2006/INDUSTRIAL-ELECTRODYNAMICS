@@ -23,6 +23,8 @@ jobs:
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
       - name: Compile and test foundation
         run: gradle --no-daemon --stacktrace test --tests '*Leviathan*Test' --tests '*SupervisorHeatLedgerTest' --tests '*CreativeCatalogTest'
+      - name: Package versioned internal candidate
+        run: gradle --no-daemon --stacktrace jarJar verifyStandaloneRuntime
       - name: Check bilingual catalog
         run: python3 scripts/verify_catalog_presentation.py
       - name: Generate and verify original mesh studies
@@ -42,4 +44,50 @@ jobs:
         with:
           name: leviathan-if97-profile-study
           path: build/leviathan-profile/
+          if-no-files-found: error
+      - name: Prepare isolated Forge world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_leviathan_fixture
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25571
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          generate-structures=false
+          EOF
+      - name: Formation and obstruction transaction in real Forge world
+        env:
+          IED_LEVIATHAN_FIXTURE: '1'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon runServer 2>&1 | tee leviathan-world.log
+          grep -F 'IED_LEVIATHAN_WORLD_PASS: mode=1 orientations=4' leviathan-world.log
+          ! grep -F 'IED_LEVIATHAN_WORLD_FAIL' leviathan-world.log
+      - name: Restart and verify saved structure and dismantling
+        env:
+          IED_LEVIATHAN_FIXTURE: '2'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon runServer 2>&1 | tee leviathan-restart.log
+          grep -F 'IED_LEVIATHAN_WORLD_PASS: mode=2 orientations=4' leviathan-restart.log
+          ! grep -F 'IED_LEVIATHAN_WORLD_FAIL' leviathan-restart.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-world-validation-logs
+          path: |
+            leviathan-world.log
+            leviathan-restart.log
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leviathan-internal-candidate-not-release
+          path: build/libs/*-all.jar
           if-no-files-found: error

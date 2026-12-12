@@ -13,6 +13,7 @@ public final class LeviathanRegistry {
  public static final RegistryObject<LeviathanProxyBlock> PROXY=LabRegistry.BLOCKS.register("leviathan_proxy",()->new LeviathanProxyBlock(BlockBehaviour.Properties.of().strength(5).noOcclusion().noLootTable(),LeviathanRegistry::proxyType));
  static final RegistryObject<BlockEntityType<LeviathanProxyEntity>> PROXY_ENTITY=LabRegistry.ENTITIES.register("leviathan_proxy",()->BlockEntityType.Builder.of((pos,state)->new LeviathanProxyEntity(proxyType(),pos,state),PROXY.get()).build(null));
  private static BlockEntityType<LeviathanProxyEntity> proxyType(){return PROXY_ENTITY.get();}
+ public static LeviathanPartBlock part(LeviathanBlueprint.Part role){return PARTS.get(role).get();}
  static void register(){
   for(var role:LeviathanBlueprint.Part.values()){
    String id="leviathan_"+role.name().toLowerCase(Locale.ROOT);

@@ -131,7 +131,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var port=position(new LeviathanBlueprint.Cell(42,5,5).rotated(turns()));
   return NativeMechanicalTransmission.resolve(level,port,facing());
  }
- private void release(){release(null);}
+ void release(){release(null);}
  private void release(BlockPos skip){
   if(formed){
    var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}
@@ -154,7 +154,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var s=c.inspect();var tag=new CompoundTag();tag.putString("kind","leviathan_structure");tag.putUUID("token",c.identity);
   tag.putBoolean("formed",c.formed);tag.putBoolean("complete",s.formed()&&c.proxyProblems(c.formed)==0);tag.putInt("obstructions",c.proxyProblems(c.formed));tag.putBoolean("ready",c.ready);
   tag.putInt("present",s.present());tag.putInt("missing",s.missing());tag.putInt("wrong",s.wrong());tag.putInt("unloaded",s.unloaded());
-  c.operation().panel(tag);return tag;
+  var missing=new net.minecraft.nbt.ListTag();for(var r:s.unresolved().stream().limit(24).toList()){var p=c.position(r.cell());var row=new CompoundTag();row.putInt("x",p.getX());row.putInt("y",p.getY());row.putInt("z",p.getZ());row.putString("part",r.part().name());missing.add(row);}tag.put("unresolved",missing);c.operation().panel(tag);return tag;
  }
  public void configurePanel(Player player,CompoundTag tag){
   var c=controller();
@@ -171,10 +171,10 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   c.notifyUpdate();
  }
- private void form(Player player){
+ void form(Player player){
   var report=inspect();
   if(!report.formed()||!footprintLoaded()||proxyProblems(false)>0){
-   player.displayClientMessage(Component.translatable("ied.leviathan.structure",report.present(),report.missing(),report.wrong(),report.unloaded()),false);return;
+   if(player!=null)player.displayClientMessage(Component.translatable("ied.leviathan.structure",report.present(),report.missing(),report.wrong(),report.unloaded()),false);return;
   }
   var placed=new ArrayList<BlockPos>();
   try{
@@ -193,9 +193,9 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    formed=true;ready=false;markFormed(true);notifyUpdate();
   }catch(RuntimeException ex){
    for(var pos:placed)if(level.hasChunkAt(pos)&&level.getBlockState(pos).is(io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.PROXY.get()))level.removeBlock(pos,false);
-   release();player.displayClientMessage(Component.translatable("ied.leviathan.formation_failed"),false);return;
+   release();if(player!=null)player.displayClientMessage(Component.translatable("ied.leviathan.formation_failed"),false);return;
   }
-  player.displayClientMessage(Component.translatable("ied.leviathan.formed_preview"),false);
+  if(player!=null)player.displayClientMessage(Component.translatable("ied.leviathan.formed_preview"),false);
  }
  public void interact(Player player){
   if(level==null||level.isClientSide)return;

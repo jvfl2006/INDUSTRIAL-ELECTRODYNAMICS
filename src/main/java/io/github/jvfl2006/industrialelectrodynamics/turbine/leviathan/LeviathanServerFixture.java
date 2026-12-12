@@ -1,0 +1,43 @@
+package io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan;
+import io.github.jvfl2006.industrialelectrodynamics.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+/** Only runs in explicitly requested disposable CI worlds. Never auto-build in player saves. */
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class LeviathanServerFixture{
+ private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+ private static BlockPos pos(BlockPos base,LeviathanBlueprint.Cell c){return base.offset(c.x(),c.y(),c.z());}
+ private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
+ @SubscribeEvent public static void run(ServerStartedEvent event){
+  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode))return;
+  var server=event.getServer();var level=server.overworld();
+  try{
+   for(int turns=0;turns<4;turns++){
+    var base=new BlockPos(128+turns*64,100,128);
+    var origin=pos(base,new LeviathanBlueprint.Cell(0,1,5).rotated(turns));
+    var facing=new Direction[]{Direction.EAST,Direction.SOUTH,Direction.WEST,Direction.NORTH}[turns];
+    for(var r:LeviathanBlueprint.required(turns)){var p=pos(base,r.cell());level.getChunk(p);if(mode.equals("1")){check(level.isEmptyBlock(p),"fixture cell occupied");check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"marker placement");}}
+    for(var r:LeviathanBlueprint.proxies(turns))level.getChunk(pos(base,r));
+    check(level.getBlockEntity(origin) instanceof LeviathanPartEntity,"supervisor missing");var c=(LeviathanPartEntity)level.getBlockEntity(origin);
+    if(mode.equals("1")){
+     var obstruction=pos(base,LeviathanBlueprint.proxies(turns).get(0));level.setBlock(obstruction,Blocks.STONE.defaultBlockState(),3);c.form(null);check(!c.visualFormed()&&level.getBlockState(obstruction).is(Blocks.STONE),"obstruction overwrite");
+     level.removeBlock(obstruction,false);c.form(null);
+    }
+    check(c.visualFormed(),"formation or restart failed "+turns);
+    for(var r:LeviathanBlueprint.proxies(turns))check(level.getBlockState(pos(base,r)).is(LeviathanRegistry.PROXY.get()),"proxy absent");
+    c.tick();var panel=c.panel();check(panel.getBoolean("ready"),"formed machine not ready");check(!panel.getBoolean("available"),"HBM absence must not create steam");
+    if(mode.equals("2")){
+     c.release();check(!c.visualFormed(),"release failed");
+     for(var r:LeviathanBlueprint.proxies(turns))check(level.isEmptyBlock(pos(base,r)),"orphan proxy");
+     for(var r:LeviathanBlueprint.required(turns))check(level.getBlockState(pos(base,r.cell())).is(LeviathanRegistry.part(r.part())),"lost marker");
+    }
+   }
+   LOG.info("IED_LEVIATHAN_WORLD_PASS: mode={} orientations=4",mode);
+  }catch(Throwable e){LOG.error("IED_LEVIATHAN_WORLD_FAIL",e);}
+  finally{server.halt(false);}
+ }
+}
