@@ -31,6 +31,8 @@ public final class LeviathanGraphicalSmoke{
    if(phase==0){if(mc.getOverlay()!=null||mc.screen==null)return;if(++settle<40)return;ConnectScreen.startConnecting(new TitleScreen(),mc,ServerAddress.parseString("127.0.0.1:25571"),new ServerData("Leviathan graphical fixture","127.0.0.1:25571",false),false);phase=1;settle=0;return;}
    if(mc.screen instanceof DisconnectedScreen)throw new IllegalStateException("fixture disconnected");
    if(mc.level==null||mc.player==null)return;
+   // Suppress first-run tutorial and unsigned-chat toasts in disposable evidence only.
+   mc.getToasts().clear();
    if(phase==1){
     if(owner==null||!DRAWN.containsAll(List.of("hp_ip","lp_a","lp_b","lp_c")))return;
     if(++settle<50)return;
