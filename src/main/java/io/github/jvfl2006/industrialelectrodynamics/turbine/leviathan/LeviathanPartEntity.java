@@ -17,13 +17,17 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private UUID identity=UUID.randomUUID(),ownerIdentity;
  private BlockPos owner;
  private boolean formed,ready;
+ private java.util.List<BlockPos> chunkSamples;private int sampleTurns=-1;
  private LeviathanWorldOperation operation;
  private double visualRpm,visualOpening,visualPhase;
  private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
  public boolean isSupervisor(){return role()==LeviathanBlueprint.Part.SUPERVISOR;}
- public boolean visualFormed(){return isSupervisor()?formed:owner!=null;}
+ public boolean visualFormed(){return (isSupervisor()?formed:owner!=null)&&getBlockState().getValue(LeviathanPartBlock.FORMED);}
+ public UUID visualOwner(){return isSupervisor()?identity:ownerIdentity;}
+ public int visualAnchorX(){return owner==null?0:(worldPosition.getX()-owner.getX())*facing().getStepX()+(worldPosition.getZ()-owner.getZ())*facing().getStepZ();}
+ @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){return new net.minecraft.world.phys.AABB(worldPosition).inflate(7);}
  public double visualRpm(){return visualRpm;}
  public double visualOpening(){return visualOpening;}
  public double visualPhase(){return visualPhase;}
@@ -72,7 +76,33 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    }
   });
  }
- private boolean operational(){return formed&&ready&&operation().available();}
+ private boolean operational(){return formed&&ready&&footprintLoaded()&&operation().available();}
+ private boolean footprintLoaded(){
+  if(chunkSamples==null||sampleTurns!=turns()){
+   var samples=new java.util.LinkedHashMap<Long,BlockPos>();
+   for(var cell:LeviathanBlueprint.proxies(turns())){var p=position(cell);samples.putIfAbsent(net.minecraft.world.level.ChunkPos.asLong(p.getX()>>4,p.getZ()>>4),p);}
+   for(var r:LeviathanBlueprint.required(turns())){var p=position(r.cell());samples.putIfAbsent(net.minecraft.world.level.ChunkPos.asLong(p.getX()>>4,p.getZ()>>4),p);}
+   chunkSamples=List.copyOf(samples.values());sampleTurns=turns();
+  }
+  for(var p:chunkSamples)if(!level.hasChunkAt(p))return false;return true;
+ }
+ private int proxyProblems(boolean requireOwned){
+  int bad=0;
+  for(var cell:LeviathanBlueprint.proxies(turns())){
+   var p=position(cell);
+   if(!level.hasChunkAt(p)){bad++;continue;}
+   if(level.getBlockEntity(p) instanceof LeviathanProxyEntity proxy&&proxy.ownedBy(worldPosition,identity))continue;
+   if(requireOwned||!level.getBlockState(p).isAir())bad++;
+  }
+  return bad;
+ }
+ private void markFormed(boolean value){
+  var state=getBlockState();
+  if(state.getValue(LeviathanPartBlock.FORMED)!=value)level.setBlock(worldPosition,state.setValue(LeviathanPartBlock.FORMED,value),2);
+ }
+ public boolean validProxyOwner(UUID id){return isSupervisor()&&formed&&identity.equals(id);}
+ public void proxyBroken(UUID id,BlockPos broken){if(validProxyOwner(id))release(broken);}
+
  private LeviathanFluidPort activeFluidPort(){
   if(level==null||level.isClientSide||isRemoved())return null;
   var c=controller();if(c==null||!c.operational())return null;
@@ -98,22 +128,28 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var port=position(new LeviathanBlueprint.Cell(42,5,5).rotated(turns()));
   return NativeMechanicalTransmission.resolve(level,port,facing());
  }
- private void release(){
+ private void release(){release(null);}
+ private void release(BlockPos skip){
   if(formed){
    var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}
    operation().structureLost();
   }
   formed=false;ready=false;
+  for(var cell:LeviathanBlueprint.proxies(turns())){
+   var p=position(cell);if(p.equals(skip)||!level.hasChunkAt(p))continue;
+   if(level.getBlockEntity(p) instanceof LeviathanProxyEntity proxy&&proxy.ownedBy(worldPosition,identity))level.removeBlock(p,false);
+  }
+  if(!worldPosition.equals(skip))markFormed(false);
   for(var r:LeviathanBlueprint.required(turns())){
    var e=resident(position(r.cell()));
-   if(e!=null&&owns(e)){e.owner=null;e.ownerIdentity=null;e.visualRpm=0;e.visualOpening=0;e.notifyUpdate();}
+   if(e!=null&&owns(e)&&!e.worldPosition.equals(skip)){e.owner=null;e.ownerIdentity=null;e.visualRpm=0;e.visualOpening=0;e.markFormed(false);e.notifyUpdate();}
   }
   notifyUpdate();
  }
  public CompoundTag panel(){
   var c=controller();if(c==null||level==null||level.isClientSide)throw new IllegalStateException("Leviathan controller unavailable");
   var s=c.inspect();var tag=new CompoundTag();tag.putString("kind","leviathan_structure");tag.putUUID("token",c.identity);
-  tag.putBoolean("formed",c.formed);tag.putBoolean("complete",s.formed());tag.putBoolean("ready",c.ready);
+  tag.putBoolean("formed",c.formed);tag.putBoolean("complete",s.formed()&&c.proxyProblems(c.formed)==0);tag.putInt("obstructions",c.proxyProblems(c.formed));tag.putBoolean("ready",c.ready);
   tag.putInt("present",s.present());tag.putInt("missing",s.missing());tag.putInt("wrong",s.wrong());tag.putInt("unloaded",s.unloaded());
   c.operation().panel(tag);return tag;
  }
@@ -132,14 +168,28 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  private void form(Player player){
   var report=inspect();
-  if(!report.formed()){
+  if(!report.formed()||!footprintLoaded()||proxyProblems(false)>0){
    player.displayClientMessage(Component.translatable("ied.leviathan.structure",report.present(),report.missing(),report.wrong(),report.unloaded()),false);return;
   }
-  for(var r:LeviathanBlueprint.required(turns())){
-   var e=resident(position(r.cell()));
-   if(e!=this){e.owner=worldPosition;e.ownerIdentity=identity;e.notifyUpdate();}
+  var placed=new ArrayList<BlockPos>();
+  try{
+   for(var cell:LeviathanBlueprint.proxies(turns())){
+    var pos=position(cell);
+    if(level.getBlockEntity(pos) instanceof LeviathanProxyEntity old&&old.ownedBy(worldPosition,identity))continue;
+    if(!level.getBlockState(pos).isAir()||!level.setBlock(pos,io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.PROXY.get().defaultBlockState(),2))throw new IllegalStateException("collision cell obstructed");
+    placed.add(pos);
+    if(!(level.getBlockEntity(pos) instanceof LeviathanProxyEntity proxy))throw new IllegalStateException("collision cell missing entity");
+    proxy.claim(worldPosition,identity);
+   }
+   for(var r:LeviathanBlueprint.required(turns())){
+    var e=resident(position(r.cell()));if(e==null)throw new IllegalStateException("part unloaded during formation");
+    if(e!=this){e.owner=worldPosition;e.ownerIdentity=identity;e.markFormed(true);e.notifyUpdate();}
+   }
+   formed=true;ready=false;markFormed(true);notifyUpdate();
+  }catch(RuntimeException ex){
+   for(var pos:placed)if(level.hasChunkAt(pos)&&level.getBlockState(pos).is(io.github.jvfl2006.industrialelectrodynamics.LeviathanRegistry.PROXY.get()))level.removeBlock(pos,false);
+   release();player.displayClientMessage(Component.translatable("ied.leviathan.formation_failed"),false);return;
   }
-  formed=true;ready=false;notifyUpdate();
   player.displayClientMessage(Component.translatable("ied.leviathan.formed_preview"),false);
  }
  public void interact(Player player){
@@ -150,19 +200,25 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(player instanceof net.minecraft.server.level.ServerPlayer sp)io.github.jvfl2006.industrialelectrodynamics.LabNetwork.open(sp,worldPosition);
  }
  public void onBroken(){
-  if(isSupervisor())release();
-  else {var c=controller();if(c!=null)c.release();}
+  if(isSupervisor())release(worldPosition);
+  else {var c=controller();if(c!=null)c.release(worldPosition);}
  }
  @Override public void tick(){
   super.tick();
-  if(level==null||level.isClientSide||!isSupervisor())return;
+  if(level==null||level.isClientSide)return;
+  if(!isSupervisor()){
+   if(owner!=null&&level.getGameTime()%20==Math.floorMod(worldPosition.asLong(),20)&&level.hasChunkAt(owner)&&controller()==null){
+    owner=null;ownerIdentity=null;visualRpm=0;markFormed(false);notifyUpdate();
+   }
+   return;
+  }
   if(!formed){ready=false;return;}
   var report=inspect();
-  if(report.unloaded()>0){
+  if(report.unloaded()>0||!footprintLoaded()){
    if(ready){var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
    ready=false;return;
   }
-  if(!report.formed()){release();return;}
+  if(!report.formed()||(!ready||level.getGameTime()%20==0)&&proxyProblems(true)>0){release();return;}
   ready=true;var op=operation();
   try{
    if(op.available()){
@@ -173,7 +229,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(level.getGameTime()%5==0){
    visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();sendData();
    for(var r:LeviathanBlueprint.required(turns())){
-    if(r.part()!=LeviathanBlueprint.Part.HP_ROTOR&&r.part()!=LeviathanBlueprint.Part.LP_ROTOR&&r.part()!=LeviathanBlueprint.Part.COUPLING&&r.part()!=LeviathanBlueprint.Part.INLET)continue;
+    if(r.part()!=LeviathanBlueprint.Part.HP_ROTOR&&r.part()!=LeviathanBlueprint.Part.LP_ROTOR&&r.part()!=LeviathanBlueprint.Part.COUPLING&&r.part()!=LeviathanBlueprint.Part.INLET&&r.part()!=LeviathanBlueprint.Part.BEARING)continue;
     var e=resident(position(r.cell()));if(e!=null&&owns(e)){e.visualRpm=visualRpm;e.visualOpening=visualOpening;e.visualPhase=visualPhase;e.sendData();}
    }
   }

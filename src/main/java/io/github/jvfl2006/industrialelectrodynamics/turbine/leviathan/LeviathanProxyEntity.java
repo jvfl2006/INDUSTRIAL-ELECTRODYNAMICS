@@ -12,7 +12,16 @@ public final class LeviathanProxyEntity extends BlockEntity {
  public boolean ownedBy(BlockPos pos,UUID id){return pos.equals(controller)&&id.equals(identity);}
  public void broken(){
   if(level==null||level.isClientSide||controller==null||!level.hasChunkAt(controller))return;
-  if(level.getBlockEntity(controller) instanceof LeviathanPartEntity e)e.proxyBroken(identity);
+  if(level.getBlockEntity(controller) instanceof LeviathanPartEntity e)e.proxyBroken(identity,worldPosition);
+ }
+ public boolean checkOwner(){
+  if(level==null||level.isClientSide||controller==null||!level.hasChunkAt(controller))return false;
+  var be=level.getBlockEntity(controller);
+  if(!(be instanceof LeviathanPartEntity e)||!e.validProxyOwner(identity))level.removeBlock(worldPosition,false);
+  return true;
+ }
+ @Override public void onLoad(){
+  super.onLoad();if(level!=null&&!level.isClientSide)level.scheduleTick(worldPosition,getBlockState().getBlock(),20+(int)Math.floorMod(worldPosition.asLong(),80));
  }
  @Override protected void saveAdditional(CompoundTag tag){
   super.saveAdditional(tag);if(controller!=null&&identity!=null){tag.putLong("Controller",controller.asLong());tag.putUUID("Identity",identity);}

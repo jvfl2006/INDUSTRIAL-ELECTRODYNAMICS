@@ -3188,5 +3188,6 @@
   "ied.leviathan.ui.unloaded": "Unloaded: %s",
   "ied.leviathan.ui.form": "Form structure",
   "ied.leviathan.ui.release": "Release structure",
-  "ied.leviathan.ui.offline": "Operational integration unavailable"
+  "ied.leviathan.ui.offline": "Operational integration unavailable",
+  "ied.leviathan.formation_failed": "Leviathan assembly was rolled back: occupied or unavailable collision cell."
 }

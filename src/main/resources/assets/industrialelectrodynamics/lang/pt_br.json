@@ -3188,5 +3188,6 @@
   "ied.leviathan.ui.unloaded": "Descarregados: %s",
   "ied.leviathan.ui.form": "Formar estrutura",
   "ied.leviathan.ui.release": "Desmontar estrutura",
-  "ied.leviathan.ui.offline": "Integração operacional indisponível"
+  "ied.leviathan.ui.offline": "Integração operacional indisponível",
+  "ied.leviathan.formation_failed": "Montagem revertida: célula de colisão ocupada ou indisponível."
 }
