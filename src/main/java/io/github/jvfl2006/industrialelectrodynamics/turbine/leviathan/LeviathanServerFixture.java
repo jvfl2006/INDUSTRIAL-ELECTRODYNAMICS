@@ -24,6 +24,13 @@ public final class LeviathanServerFixture{
   try{
    for(int turns=0;turns<(mode.equals("3")?1:4);turns++){
     var base=new BlockPos(128+turns*64,100,128);
+    // Grounded photographic fixture; keep the three underside exhaust connections accessible.
+    if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
+     if(z==5&&(x==17||x==27||x==37))continue;
+     var floor=base.offset(x,-1,z);level.getChunk(floor);
+     check(level.isEmptyBlock(floor),"graphical floor occupied");
+     check(level.setBlock(floor,Blocks.SMOOTH_STONE.defaultBlockState(),3),"graphical floor placement");
+    }
     var origin=pos(base,LeviathanBlueprint.origin(turns,true));
     var facing=new Direction[]{Direction.EAST,Direction.SOUTH,Direction.WEST,Direction.NORTH}[turns];
     for(var r:LeviathanBlueprint.required(turns,true)){var p=pos(base,r.cell());level.getChunk(p);if(!mode.equals("2")){check(level.isEmptyBlock(p),"fixture cell occupied");if(r.part()==LeviathanBlueprint.Part.SUPERVISOR)check(level.setBlock(p,LeviathanRegistry.part(r.part()).defaultBlockState().setValue(LeviathanPartBlock.FACING,facing),3),"supervisor placement");}}
