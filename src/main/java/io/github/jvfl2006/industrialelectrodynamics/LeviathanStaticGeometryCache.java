@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
  * No world/entity ownership; no unsafe memory or shader-format assumptions. */
 final class LeviathanStaticGeometryCache {
  private static final long MAX_BYTES=48L*1024*1024;
- private record Key(float[] source,boolean shadow){}
+ private record Key(float[] source,boolean shadow,int linearHash){}
  private record Prepared(Matrix4f linear,Matrix3f normal,float[] data){}
  private static final LinkedHashMap<Key,Prepared> CACHE=new LinkedHashMap<>(128,.75f,true);
  private static long bytes,hits,misses;
@@ -24,8 +24,18 @@ final class LeviathanStaticGeometryCache {
    &&a.m10()==b.m10()&&a.m11()==b.m11()&&a.m12()==b.m12()
    &&a.m20()==b.m20()&&a.m21()==b.m21()&&a.m22()==b.m22();
  }
+ // Retain distinct rigid orientations instead of replacing the cache entry
+ // every time differently oriented machines are rendered in the same frame.
+ // Translation remains excluded; exact matrices still verify hash collisions.
+ private static int linearHash(Matrix4f m,Matrix3f n){
+  int h=1;
+  h=31*h+Float.floatToIntBits(m.m00());h=31*h+Float.floatToIntBits(m.m01());h=31*h+Float.floatToIntBits(m.m02());
+  h=31*h+Float.floatToIntBits(m.m10());h=31*h+Float.floatToIntBits(m.m11());h=31*h+Float.floatToIntBits(m.m12());
+  h=31*h+Float.floatToIntBits(m.m20());h=31*h+Float.floatToIntBits(m.m21());h=31*h+Float.floatToIntBits(m.m22());
+  return 31*h+n.hashCode();
+ }
  static float[] prepare(float[] source,PoseStack.Pose pose,boolean shadow){
-  var matrix=pose.pose();var normal=pose.normal();var key=new Key(source,shadow);
+  var matrix=pose.pose();var normal=pose.normal();var key=new Key(source,shadow,linearHash(matrix,normal));
   var prior=CACHE.get(key);
   if(prior!=null&&sameLinear(prior.linear(),matrix)&&prior.normal().equals(normal)){hits++;return prior.data();}
   misses++;
