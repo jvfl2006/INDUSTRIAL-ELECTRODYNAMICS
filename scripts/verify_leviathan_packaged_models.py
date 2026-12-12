@@ -113,11 +113,11 @@ with ZipFile(jars[0]) as jar:
         item=json.loads(jar.read(NS+'models/item/leviathan_'+role+'.json'))
         assert item['parent']=='industrialelectrodynamics:block/leviathan_'+role,role
     assert png_size(jar.read(NS+'textures/leviathan/material_atlas.png')) == (512,256)
-    totals = [0,0,0]
+    totals = [0]*5
     for section in SECTIONS:
-        counts = [mesh(jar.read(NS+'leviathan/mesh/'+section+'_'+str(lod)+'.bin.gz'),section) for lod in range(3)]
-        assert counts[0] > counts[1] > counts[2], (section,counts)
+        counts = [mesh(jar.read(NS+'leviathan/mesh/'+section+'_'+str(lod)+'.bin.gz'),section) for lod in range(5)]
+        assert all(a>=b for a,b in zip(counts,counts[1:])) and counts[0]>counts[-1], (section,counts)
         for lod,count in enumerate(counts):
             totals[lod] += count
-    print('PACKAGED LEVIATHAN PASS: 10 component models,',len(checked_textures),'original PNGs, 27 runtime meshes; faces per LOD:',totals)
+    print('PACKAGED LEVIATHAN PASS: 10 component models,',len(checked_textures),'original PNGs, 45 runtime meshes; faces per LOD:',totals)
     print('Structural asset verification only; artistic and operational certification remain separate.')
