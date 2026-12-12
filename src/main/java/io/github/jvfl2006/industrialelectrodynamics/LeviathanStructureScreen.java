@@ -52,7 +52,7 @@ final class LeviathanStructureScreen extends Screen{
  private void sendApply(boolean resetTrip){try{var n=command("apply");for(var e:fields.entrySet()){double v=Double.parseDouble(e.getValue().getValue().replace(',','.'));if(!Double.isFinite(v))return;n.putDouble(e.getKey(),v);}n.putString("mode",mode);n.putString("targetGrade",grade);n.putBoolean("resetTrip",resetTrip);LabNetwork.request(pos,true,n);}catch(NumberFormatException ignored){}}
  @Override public boolean isPauseScreen(){return false;}
  @Override public void tick(){super.tick();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());age++;refresh();}
- private void line(GuiGraphics g,String key,String value,int yy){g.drawString(font,tr(key),x+9,yy,0xff9db3c5,false);g.drawString(font,font.plainSubstrByWidth(value,w/2-8),x+w/2,yy,0xffe2f0f8,false);}
+ private void line(GuiGraphics g,String key,String value,int yy){String label=Component.translatable("ied.leviathan.ui."+key,"").getString().strip();g.drawString(font,font.plainSubstrByWidth(label,w/2-14),x+9,yy,0xff9db3c5,false);g.drawString(font,font.plainSubstrByWidth(value,w/2-8),x+w/2,yy,0xffe2f0f8,false);}
  private String num(String k,String unit,double div){return data.contains(k)?String.format(Locale.ROOT,"%.2f %s",data.getDouble(k)/div,unit):"—";}
  private void tank(GuiGraphics g,String key,int yy){long value=data.getInt(key+"Mb"),cap=Math.max(1,data.getInt(key+"Capacity"));line(g,key,value+" / "+cap+" mB",yy);g.fill(x+9,yy+12,x+w-9,yy+18,0xff40515e);g.fill(x+9,yy+12,x+9+(int)((w-18)*Math.min(1,value/(double)cap)),yy+18,0xff4ba8bf);}
  @Override public void render(GuiGraphics g,int mx,int my,float pt){
