@@ -126,9 +126,16 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  @Override public void render(LeviathanPartEntity e,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
+  boolean shadow=LeviathanShaderPass.shadow();
+  long started=LeviathanGraphicalSmoke.profiling()?System.nanoTime():0;
+  try{renderSection(e,partial,stack,buffers,light,overlay,section,shadow);}
+  finally{if(started!=0)LeviathanGraphicalSmoke.renderTime(shadow,System.nanoTime()-started);}
+ }
+ private void renderSection(LeviathanPartEntity e,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay,String section,boolean shadow){
   LeviathanSoundscape.observe(e,section);
   LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
-  if(frustum!=null&&!frustum.isVisible(sectionBounds(e,section)))return;
+  // The camera frustum is not the light frustum; let Oculus select shadow casters.
+  if(frustum!=null&&!(shadow&&LeviathanShaderPass.optimized())&&!frustum.isVisible(sectionBounds(e,section)))return;
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   boolean gpu=LeviathanGpuCache.enabled();
@@ -139,10 +146,11 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   int lod=LeviathanRenderPolicy.stable(state.exterior,LeviathanRenderPolicy.exterior(distance,quality),LeviathanRenderPolicy.exterior(distance*.81,quality),LeviathanRenderPolicy.exterior(distance*1.21,quality));
   state.exterior=lod;
   String chosen=inspection(e.visualOwner());
-  String key=section+"_"+lod;
-  var mesh=mesh(key);if(mesh==null)return;
   var animation=animation(e,partial);
   boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
+  int drawLod=shadow&&LeviathanShaderPass.optimized()?LeviathanShaderPass.lod(lod,quality,cut):lod;
+  String key=section+"_"+drawLod;
+  var mesh=mesh(key);if(mesh==null)return;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
@@ -157,19 +165,19 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
   try{
    if(gpu){
-    try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,1);return;}finally{TYPE.clearRenderState();}}
+    try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,shadow,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,shadow,1);return;}finally{TYPE.clearRenderState();}}
     catch(RuntimeException ex){LeviathanGpuCache.fail(ex);}
    }
    var consumer=buffers.getBuffer(TYPE);
-   renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,inner!=null?0:-1);
-   if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,1);
+   renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,shadow,inner!=null?0:-1);
+   if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,shadow,1);
   }finally{stack.popPose();}
  }
- private static void renderBatches(String key,Section mesh,boolean cut,boolean maintenance,Clock animation,double angle,boolean sweep,PoseStack stack,VertexConsumer consumer,int light,int overlay,boolean gpu,int filter){
+ private static void renderBatches(String key,Section mesh,boolean cut,boolean maintenance,Clock animation,double angle,boolean sweep,PoseStack stack,VertexConsumer consumer,int light,int overlay,boolean gpu,boolean shadow,int filter){
   for(var batch:cut?mesh.batches():mesh.closed()){
    int visibility=batch.id()&3,transform=(batch.id()>>2)&3;
    if(!LeviathanRenderPolicy.renderVariant(batch.id(),sweep)||!LeviathanRenderPolicy.visible(batch.id(),cut,maintenance)||batch.quads()==0||filter==0&&visibility==1||filter==1&&visibility!=1)continue;
-   LeviathanGraphicalSmoke.submitted(batch.quads());
+   LeviathanGraphicalSmoke.submitted(batch.quads(),shadow);
    stack.pushPose();
    try{
     if(visibility==2&&maintenance)stack.translate(0,1.5*animation.cover,0);
