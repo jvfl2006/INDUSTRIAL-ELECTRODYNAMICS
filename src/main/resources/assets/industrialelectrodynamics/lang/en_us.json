@@ -3245,5 +3245,8 @@
   "ied.leviathan.ui.return_inlet": "Return inlet steam",
   "ied.leviathan.deploy_unloaded": "The whole footprint must be loaded. Move closer and retry.",
   "ied.leviathan.deploy_obstructed": "Deployment obstructed: clear the area, stand outside the footprint or check permissions. No blocks were replaced.",
-  "ied.leviathan.deploy_cost": "Missing %s × %s for deployment."
+  "ied.leviathan.deploy_cost": "Missing %s × %s for deployment.",
+  "ied.leviathan.ui.quality.high": "Graphics: High",
+  "ied.leviathan.ui.quality.balanced": "Graphics: Balanced",
+  "ied.leviathan.ui.quality.fast": "Graphics: Fast"
 }
