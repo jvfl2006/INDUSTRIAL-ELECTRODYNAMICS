@@ -33,7 +33,9 @@ public final class LeviathanWorldOperation {
  private SteamGrade target=SteamGrade.SPENT;
  private double lastDeliveredJ,previousTotal,offerRpm,offerTorque,phase;
  private long lastTick=Long.MIN_VALUE,lastDrawTick=Long.MIN_VALUE,offerTick=Long.MIN_VALUE;
- private boolean pushing;
+ private boolean pushing,maintenance;
+ private long operatingTicks;
+ private double bearingK=293.15,wear;
  private String fault="";
  private CompoundTag rawFault;
  private LeviathanSimulation.Status status=LeviathanSimulation.Status.STOPPED;
@@ -45,8 +47,12 @@ public final class LeviathanWorldOperation {
  public double opening(){return simulation.persist().control().opening();}
  public double phase(){return phase;}
  public boolean pushing(){return pushing;}
+ public boolean maintenance(){return maintenance;}
+ public boolean canMaintain(){return rpm()<=1&&opening()==0&&circuit.snapshot().inletMb()==0&&circuit.snapshot().exhaustMb()==0;}
+ public void toggleMaintenance(){if(maintenance){maintenance=false;return;}if(!canMaintain())throw new IllegalArgumentException("stop rotor and empty both tanks first");emergencyStop();maintenance=true;}
+ public void service(){if(!maintenance||!canMaintain())throw new IllegalArgumentException("maintenance interlock");wear=0;bearingK=293.15;}
  public void configure(CompoundTag tag){
-  if(!available())throw new IllegalArgumentException("Leviathan unavailable");
+  if(!available()||maintenance)throw new IllegalArgumentException("Leviathan unavailable");
   var mode=LeviathanGovernor.Mode.valueOf(tag.getString("mode"));
   double rpm=tag.getDouble("targetRpm"),manual=tag.getDouble("manualOpening"),kp=tag.getDouble("kp"),ki=tag.getDouble("ki"),ramp=tag.getDouble("ramp");
   if(!Double.isFinite(rpm)||rpm<0||rpm>1600||kp>20||ki>20||ramp>10||ramp<.001)throw new IllegalArgumentException("game control outside limits");
@@ -69,7 +75,7 @@ public final class LeviathanWorldOperation {
  }
  public void fail(RuntimeException e){fault=e.getClass().getSimpleName();emergencyStop();pushing=false;status=LeviathanSimulation.Status.TRIPPED;}
  public void tick(long tick){
-  if(!available()||lastTick==tick)return;
+  if(!available()||maintenance||lastTick==tick)return;
   lastTick=tick;pushing=false;
   if(simulation.rpm()>1650)emergencyStop();
   var snapshot=circuit.snapshot();var grade=snapshot.inletGrade();
@@ -79,18 +85,19 @@ public final class LeviathanWorldOperation {
   double omega=simulation.rpm()*Math.PI/30;
   double drag=Math.min(simulation.kineticJ(),(1000+5*omega)*omega*DT);
   var r=simulation.tick(settings,0,drag,true,target,limit,MAX_TORQUE);
-  status=r.status();double total=r.energy().deliveredJ();lastDeliveredJ=Math.max(0,total-previousTotal);previousTotal=total;
+  status=r.status();if(r.rpm()>1){operatingTicks++;wear=Math.min(1,wear+DT*Math.pow(r.rpm()/MAX_RPM,2)/360000.0);}
+  bearingK=Math.max(293.15,Math.min(650,bearingK+(drag/DT-(bearingK-293.15)*2400)*DT/2e6));if(bearingK>390||wear>=1)emergencyStop();double total=r.energy().deliveredJ();lastDeliveredJ=Math.max(0,total-previousTotal);previousTotal=total;
   history.record(tick,new LeviathanSimulation.Reading(r.status(),r.rpm(),r.opening(),lastDeliveredJ,r.fluids(),r.energy()));
   phase=history.phaseTurns();
  }
  public MechanicalEndpoint.Drive offer(long tick){
-  if(!available()||pushing||lastDrawTick==tick)return MechanicalEndpoint.Drive.OFF;
+  if(!available()||maintenance||pushing||lastDrawTick==tick)return MechanicalEndpoint.Drive.OFF;
   double rpm=simulation.rpm(),torque=simulation.availableTorque(MAX_TORQUE,DT)*.95;
   offerTick=tick;offerRpm=rpm;offerTorque=torque;
   return rpm>1e-6?new MechanicalEndpoint.Drive(rpm,torque):MechanicalEndpoint.Drive.OFF;
  }
  public void draw(long tick,double torque,double sourceRpm){
-  if(!available()||pushing||lastDrawTick==tick||offerTick!=tick)return;
+  if(!available()||maintenance||pushing||lastDrawTick==tick||offerTick!=tick)return;
   if(!Double.isFinite(torque)||!Double.isFinite(sourceRpm)||torque<0||Math.abs(sourceRpm-offerRpm)>Math.max(.01,offerRpm*1e-5)||torque>offerTorque*(1+1e-5)){
    fail(new IllegalArgumentException("shaft offer exceeded"));return;
   }
@@ -100,7 +107,7 @@ public final class LeviathanWorldOperation {
  }
  public void push(long tick,NativeMechanicalTransmission.Link link){
   Objects.requireNonNull(link);pushing=true;
-  if(!available()||lastDrawTick==tick){link.load(0,0);return;}
+  if(!available()||maintenance||lastDrawTick==tick){link.load(0,0);return;}
   double rpm=simulation.rpm(),cap=simulation.availableTorque(MAX_TORQUE,DT)*.95;
   double request=link.load(rpm,cap);
   if(!Double.isFinite(request)||request<0){link.load(0,0);fail(new IllegalArgumentException("invalid mechanical load"));return;}
@@ -111,6 +118,7 @@ public final class LeviathanWorldOperation {
  }
  public void panel(CompoundTag tag){
   var p=simulation.persist();var f=p.fluids();var e=p.energy();
+  tag.putBoolean("maintenance",maintenance);tag.putBoolean("canMaintain",canMaintain());tag.putDouble("bearingK",bearingK);tag.putDouble("wear",wear);tag.putLong("operatingTicks",operatingTicks);
   tag.putBoolean("available",available());tag.putString("fault",fault);tag.putString("status",status.name());tag.putBoolean("pushing",pushing);
   tag.putDouble("rpm",rpm());tag.putDouble("opening",opening());tag.putDouble("outputW",lastDeliveredJ/DT);tag.putDouble("kineticJ",simulation.kineticJ());
   tag.putDouble("deliveredJ",e.deliveredJ());tag.putDouble("rejectedJ",e.rejectedJ());tag.putDouble("exhaustJ",e.exhaustJ());
@@ -128,6 +136,7 @@ public final class LeviathanWorldOperation {
  public CompoundTag save(){
   if(rawFault!=null)return rawFault.copy();
   var tag=LeviathanStateCodec.write(simulation.persist());
+  tag.putBoolean("Maintenance",maintenance);tag.putLong("OperatingTicks",operatingTicks);tag.putDouble("BearingK",bearingK);tag.putDouble("Wear",wear);
   tag.putString("Mode",settings.mode().name());tag.putString("TargetGrade",target.name());tag.putDouble("TargetRpm",settings.targetRpm());tag.putDouble("Manual",settings.manualOpening());
   tag.putDouble("Kp",settings.kp());tag.putDouble("Ki",settings.ki());tag.putDouble("Ramp",settings.rampPerSecond());tag.putString("Fault",fault);
   return tag;
@@ -139,7 +148,7 @@ public final class LeviathanWorldOperation {
    var next=new LeviathanGovernor.Settings(mode,tag.getDouble("TargetRpm"),tag.getDouble("Manual"),tag.getDouble("Kp"),tag.getDouble("Ki"),tag.getDouble("Ramp"));
    if(next.targetRpm()>1600||next.kp()>20||next.ki()>20||next.rampPerSecond()<.001||next.rampPerSecond()>10)throw new IllegalArgumentException("invalid saved control");
    var grade=SteamGrade.valueOf(tag.getString("TargetGrade"));if(grade==SteamGrade.ULTRA)throw new IllegalArgumentException("invalid exhaust");
-   simulation.restore(saved);settings=next;target=grade;fault=tag.getString("Fault");previousTotal=saved.energy().deliveredJ();rawFault=null;
+   simulation.restore(saved);settings=next;target=grade;fault=tag.getString("Fault");previousTotal=saved.energy().deliveredJ();rawFault=null;maintenance=tag.getBoolean("Maintenance")&&canMaintain();operatingTicks=Math.max(0,tag.getLong("OperatingTicks"));double k=tag.getDouble("BearingK"),w=tag.getDouble("Wear");bearingK=Double.isFinite(k)&&k>=293.15&&k<=650?k:293.15;wear=Double.isFinite(w)?Math.max(0,Math.min(1,w)):0;
   }catch(RuntimeException e){rawFault=tag.copy();fault="Invalid saved state";status=LeviathanSimulation.Status.TRIPPED;}
  }
 }

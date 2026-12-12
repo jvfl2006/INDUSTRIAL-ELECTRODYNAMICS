@@ -83,7 +83,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   int lod=distance<24*24?0:distance<58*58?1:2;
   var mesh=mesh(section+"_"+lod);if(mesh==null)return;
-  String chosen=inspection(e.visualOwner());boolean cut=chosen.equals("all")||chosen.equals(section);
+  String chosen=inspection(e.visualOwner());boolean maintenance=e.visualMaintenance();boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
@@ -91,8 +91,9 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   var consumer=buffers.getBuffer(RenderType.entityCutoutNoCull(ATLAS));
   for(var group:mesh.groups()){
    String name=group.name();boolean inside=name.startsWith("inside_"),cover=name.startsWith("cover_");
-   if(inside&&!cut||cover&&cut)continue;
+   if(inside&&!cut||cover&&cut&&!maintenance)continue;
    stack.pushPose();
+   if(cover&&maintenance)stack.translate(0,1.5,0);
    if(name.startsWith("rotating_")||name.startsWith("inside_rotating_")){
     stack.translate(0,5.5,5.5);stack.mulPose(Axis.XP.rotationDegrees((float)angle));stack.translate(0,-5.5,-5.5);
    }
