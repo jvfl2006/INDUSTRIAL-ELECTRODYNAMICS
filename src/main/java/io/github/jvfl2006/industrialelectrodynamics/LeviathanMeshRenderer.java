@@ -26,7 +26,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static final Map<String,Section> CACHE=new HashMap<>();
  private static final Map<UUID,Clock> CLOCKS=new LinkedHashMap<>();
  private static final Set<String> MISSING=new HashSet<>();
- private static final class Clock{double time,phase;boolean initialized;}
+ private static final class Clock{double time,phase,display,opening,cover;boolean initialized;}
  private static final Map<UUID,String> INSPECTION=new LinkedHashMap<>();
  public static void setInspection(UUID id,String body){
   if(id==null)return;if(body==null||body.isEmpty())INSPECTION.remove(id);else INSPECTION.put(id,body);
@@ -63,18 +63,21 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
    default->null;
   };
  }
- private static double phase(LeviathanPartEntity e,float partial){
-  UUID id=e.visualOwner();if(id==null||e.getLevel()==null)return 0;
+ private static Clock animation(LeviathanPartEntity e,float partial){
+  UUID id=e.visualOwner();if(id==null||e.getLevel()==null)return new Clock();
   var clock=CLOCKS.computeIfAbsent(id,k->new Clock());
   while(CLOCKS.size()>128)CLOCKS.remove(CLOCKS.keySet().iterator().next());
   double now=e.getLevel().getGameTime()+partial;
-  if(!clock.initialized||now<clock.time||now-clock.time>20){clock.time=now;clock.phase=e.visualPhase();clock.initialized=true;}
+  boolean reset=!clock.initialized||now<clock.time||now-clock.time>20;
   double rpm=Math.max(0,e.visualRpm());
   // Compress high-speed visual rotation to avoid reverse strobing at common FPS.
   // The authoritative SI RPM and physical energy are not modified.
   double display=rpm<=120?rpm:Math.min(420,120+Math.sqrt(rpm-120)*6);
-  double dt=Math.max(0,Math.min(2,now-clock.time));clock.phase+=display*dt/1200;clock.phase-=Math.floor(clock.phase);clock.time=now;
-  return clock.phase*360;
+  double opening=Math.max(0,Math.min(1,e.visualOpening())),cover=e.visualMaintenance()?1:0;
+  if(reset){clock.time=now;clock.phase=e.visualPhase();clock.display=display;clock.opening=opening;clock.cover=cover;clock.initialized=true;return clock;}
+  double dt=Math.max(0,Math.min(2,now-clock.time));
+  if(dt>0){double blend=-Math.expm1(-dt/3);double previous=clock.display;clock.display+=(display-clock.display)*blend;clock.opening+=(opening-clock.opening)*blend;clock.cover+=Math.max(-dt/20,Math.min(dt/20,cover-clock.cover));clock.phase+=(previous+clock.display)*.5*dt/1200;clock.phase-=Math.floor(clock.phase);clock.time=now;}
+  return clock;
  }
  @Override public void render(LeviathanPartEntity e,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
   if(!e.visualFormed())return;
@@ -85,21 +88,22 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   int lod=distance<24*24?0:distance<58*58?1:2;
   var mesh=mesh(section+"_"+lod);if(mesh==null)return;
   LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
-  String chosen=inspection(e.visualOwner());boolean maintenance=e.visualMaintenance();boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
+  var animation=animation(e,partial);
+  String chosen=inspection(e.visualOwner());boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
-  double angle=phase(e,partial);
+  double angle=animation.phase*360;
   var consumer=buffers.getBuffer(RenderType.entityCutoutNoCull(ATLAS));
   for(var group:mesh.groups()){
    String name=group.name();boolean inside=name.startsWith("inside_"),cover=name.startsWith("cover_");
    if(inside&&!cut||cover&&cut&&!maintenance)continue;
    stack.pushPose();
-   if(cover&&maintenance)stack.translate(0,1.5,0);
+   if(cover&&maintenance)stack.translate(0,1.5*animation.cover,0);
    if(name.startsWith("rotating_")||name.startsWith("inside_rotating_")){
     stack.translate(0,5.5,5.5);stack.mulPose(Axis.XP.rotationDegrees((float)angle));stack.translate(0,-5.5,-5.5);
    }
-   if(name.startsWith("valve_stem"))stack.translate(0,0,.22*e.visualOpening());
+   if(name.startsWith("valve_stem"))stack.translate(0,0,.22*animation.opening);
    draw(stack.last(),consumer,group,light,overlay);stack.popPose();
   }
   stack.popPose();
