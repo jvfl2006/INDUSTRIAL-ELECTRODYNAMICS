@@ -24,8 +24,8 @@ final class LeviathanSoundscape{
   var sound=new Loop(e,layer,event);ACTIVE.put(key,sound);Minecraft.getInstance().getSoundManager().play(sound);
  }
  private static float gain(LeviathanPartEntity e,int layer){
-  if(e.visualMaintenance())return 0;double rpm=Math.min(1,e.visualRpm()/1500);
-  return (float)switch(layer){case 0->.42*Math.sqrt(rpm);case 1->.32*Math.max(0,e.visualOpening());case 2->.20*rpm;default->e.visualTripped()?.22:0;};
+  if(e.visualMaintenance())return 0;double rpm=Math.max(0,Math.min(1,e.visualRpm()/1500)),load=e.visualLoad(),flow=e.visualFlow();
+  return (float)switch(layer){case 0->(.30+.12*load)*Math.sqrt(rpm);case 1->.32*flow;case 2->(.12+.08*load)*rpm;default->e.visualTripped()?.22:0;};
  }
  private static final class Loop extends AbstractTickableSoundInstance{
   private final LeviathanPartEntity source;private final int layer;
