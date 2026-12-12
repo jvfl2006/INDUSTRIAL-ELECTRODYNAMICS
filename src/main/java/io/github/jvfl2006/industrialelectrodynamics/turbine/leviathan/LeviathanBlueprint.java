@@ -74,11 +74,21 @@ public final class LeviathanBlueprint {
  }
  private static final List<List<Required>> ROTATED_REQUIRED=java.util.stream.IntStream.range(0,4).mapToObj(q->REQUIRED.stream().map(r->new Required(r.cell().rotated(q),r.part())).toList()).toList();
  private static final List<List<Cell>> ROTATED_OCCUPIED=java.util.stream.IntStream.range(0,4).mapToObj(q->OCCUPIED.stream().map(c->c.rotated(q)).toList()).toList();
+ /** New one-block deployment uses a ground-level cabinet outside the casing.
+  * Legacy saves retain their original origin and required cells. */
+ public static Cell origin(int turns,boolean ground){return (ground?new Cell(0,0,0):new Cell(0,1,5)).rotated(turns);}
+ private static final List<List<Required>> GROUND_REQUIRED=java.util.stream.IntStream.range(0,4).mapToObj(q->ROTATED_REQUIRED.get(q).stream().map(r->r.part()==Part.SUPERVISOR?new Required(origin(q,true),Part.SUPERVISOR):r).toList()).toList();
+ private static final List<List<Cell>> GROUND_PROXIES=java.util.stream.IntStream.range(0,4).mapToObj(q->{
+  var cells=new LinkedHashSet<>(ROTATED_OCCUPIED.get(q));cells.add(origin(q,false));cells.remove(origin(q,true));return List.copyOf(cells);
+ }).toList();
+ public static List<Required> required(int turns,boolean ground){return ground?GROUND_REQUIRED.get(Math.floorMod(turns,4)):required(turns);}
+ public static List<Cell> proxies(int turns,boolean ground){return ground?GROUND_PROXIES.get(Math.floorMod(turns,4)):proxies(turns);}
  public static List<Cell> proxies(int turns){return ROTATED_OCCUPIED.get(Math.floorMod(turns,4));}
  public static List<Required> required(int turns){return ROTATED_REQUIRED.get(Math.floorMod(turns,4));}
- public static Inspection inspect(int turns,WorldView world){
+ public static Inspection inspect(int turns,WorldView world){return inspect(turns,false,world);}
+ public static Inspection inspect(int turns,boolean ground,WorldView world){
   int present=0,missing=0,wrong=0,unloaded=0;var unresolved=new ArrayList<Required>();
-  for(var r:required(turns)){
+  for(var r:required(turns,ground)){
    if(!world.loaded(r.cell())){unloaded++;unresolved.add(r);continue;}
    var found=world.part(r.cell());
    if(found==r.part())present++;

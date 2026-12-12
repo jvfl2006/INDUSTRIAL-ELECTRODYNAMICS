@@ -53,7 +53,7 @@ public final class LeviathanGraphicalSmoke{
    if(phase==4){if(!exists(mc,"cutaway"))return;
     // Exercise the actual seven tab renderer from synchronized structure identity.
     // The screenshot payload is explicitly read-only: operational controls are disabled.
-    var p=new BlockPos(128,101,133);if(!(mc.level.getBlockEntity(p) instanceof LeviathanPartEntity))return;
+    var p=new BlockPos(128,100,128);if(!(mc.level.getBlockEntity(p) instanceof LeviathanPartEntity))return;
     var n=new CompoundTag();n.putUUID("token",owner);n.putString("kind","leviathan_structure");n.putBoolean("formed",true);n.putBoolean("ready",true);n.putString("mode","STOP");n.putString("targetGrade","SPENT");
     LeviathanStructureScreen.receive(new LabNetwork.Panel(p,true,n));phase=5;tab=0;settle=0;return;
    }

@@ -13,6 +13,9 @@ on:
       - 'gradle.properties'
       - 'src/main/resources/assets/industrialelectrodynamics/models/**'
       - 'tools/generate_leviathan_part_textures.py'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
