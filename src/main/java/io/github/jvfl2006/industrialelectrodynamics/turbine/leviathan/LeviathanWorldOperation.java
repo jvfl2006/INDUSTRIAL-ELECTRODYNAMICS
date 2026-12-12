@@ -27,7 +27,7 @@ public final class LeviathanWorldOperation {
  }
  private final LeviathanSteamCircuit circuit=new LeviathanSteamCircuit(INLET_CAPACITY,EXHAUST_CAPACITY);
  private final LeviathanSimulation simulation=new LeviathanSimulation(circuit,PROFILE,new LeviathanSimulation.Limits(INERTIA,MAX_RPM,MAX_MASS_UNITS_TICK));
- private final LeviathanFluidPort inlet=new LeviathanFluidPort(circuit,LeviathanFluidPort.Side.INLET,INLET_CAPACITY,this::acceptGrade,()->returnInlet),exhaust=new LeviathanFluidPort(circuit,LeviathanFluidPort.Side.EXHAUST,EXHAUST_CAPACITY);
+ private final LeviathanFluidPort inlet=new LeviathanFluidPort(circuit,LeviathanFluidPort.Side.INLET,INLET_CAPACITY,this::acceptGrade,this::returningInlet),exhaust=new LeviathanFluidPort(circuit,LeviathanFluidPort.Side.EXHAUST,EXHAUST_CAPACITY);
  private final LeviathanTelemetry history=new LeviathanTelemetry(600,2);
  private LeviathanGovernor.Settings settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,1500,.5,1,.15,.1);
  private SteamGrade target=SteamGrade.SPENT;
@@ -40,6 +40,7 @@ public final class LeviathanWorldOperation {
  private CompoundTag rawFault;
  private LeviathanSimulation.Status status=LeviathanSimulation.Status.STOPPED;
  public boolean available(){return fault.isEmpty()&&hbmAvailable();}
+ private boolean returningInlet(){return returnInlet;}
  private boolean acceptGrade(SteamGrade grade){return grade.ordinal()<target.ordinal();}
  public LeviathanFluidPort inlet(){return inlet;}
  public LeviathanFluidPort exhaust(){return exhaust;}
