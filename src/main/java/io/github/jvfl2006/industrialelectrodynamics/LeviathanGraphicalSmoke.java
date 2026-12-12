@@ -19,7 +19,29 @@ public final class LeviathanGraphicalSmoke{
  private static final boolean ENABLED="1".equals(System.getenv("IED_LEVIATHAN_CLIENT"));
  private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
  private static final Set<String> DRAWN=new HashSet<>();
- private static UUID owner;private static int phase,age,settle,tab;
+ private static UUID owner;private static int phase,age,settle,tab,view;private static boolean galleryDone;
+ private record View(String name,double x,double y,double z,float yaw,float pitch,boolean cut){}
+ private static List<View> views(){
+  var out=new ArrayList<View>();
+  out.add(new View("machine-hp-detail",135,108,146,180,16,false));
+  out.add(new View("machine-lp-detail",155,108,146,180,16,false));
+  out.add(new View("machine-coupling",176,105,136,90,0,false));
+  out.add(new View("machine-opposite",149,118,104,0,22,false));
+  out.add(new View("machine-top",149,143,133,0,90,false));
+  out.add(new View("machine-rotor-detail",145,110,145,180,22,true));
+  int i=0;for(var part:io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanBlueprint.Part.values()){
+   double x=128+4*i+++.5;String name=part.name().toLowerCase(Locale.ROOT);
+   out.add(new View("part-"+name+"-front",x+2.6,100.6,154.1,135,27,false));
+   out.add(new View("part-"+name+"-rear",x-2.6,100.6,148.9,-45,27,false));
+  }
+  return List.copyOf(out);
+ }
+ private static final List<View> VIEWS=views();
+ private static void camera(Minecraft mc,View v){
+  var entity=net.minecraft.world.entity.EntityType.ARMOR_STAND.create(mc.level);require(entity!=null,"fixture camera creation");
+  entity.moveTo(v.x(),v.y(),v.z(),v.yaw(),v.pitch());entity.setYHeadRot(v.yaw());mc.setCameraEntity(entity);
+  LeviathanMeshRenderer.setInspection(owner,v.cut()?"all":"");
+ }
  private static final ArrayList<Long> FRAME_NS=new ArrayList<>();private static long previousFrame;private static int framePhase=-1;
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event){
   if(!ENABLED||event.phase!=TickEvent.Phase.END||(phase!=1&&phase!=3)||settle<5)return;
@@ -63,7 +85,11 @@ public final class LeviathanGraphicalSmoke{
    }
    if(phase==2){if(!exists(mc,"external"))return;LeviathanMeshRenderer.setInspection(owner,"all");phase=3;settle=0;return;}
    if(phase==3){if(++settle<30)return;reportFrames("cutaway");shot(mc,"cutaway");phase=4;settle=0;return;}
+   if(phase==10){if(++settle<12)return;shot(mc,VIEWS.get(view).name());phase=11;return;}
+   if(phase==11){if(!exists(mc,VIEWS.get(view).name()))return;if(++view<VIEWS.size()){camera(mc,VIEWS.get(view));settle=0;phase=10;return;}
+    mc.setCameraEntity(mc.player);LeviathanMeshRenderer.setInspection(owner,"");galleryDone=true;phase=4;settle=0;return;}
    if(phase==4){if(!exists(mc,"cutaway"))return;
+    if(!galleryDone){view=0;camera(mc,VIEWS.get(view));phase=10;settle=0;return;}
     // Exercise the actual seven tab renderer from synchronized structure identity.
     // The screenshot payload is explicitly read-only: operational controls are disabled.
     var p=new BlockPos(128,100,128);if(!(mc.level.getBlockEntity(p) instanceof LeviathanPartEntity))return;
