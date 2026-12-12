@@ -7,6 +7,10 @@ on:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/LeviathanGraphicalSmoke.java'
       - 'src/main/java/**/LeviathanMeshRenderer.java'
+      - 'src/main/java/**/leviathan/**'
+      - 'src/main/java/**/LeviathanStructureScreen.java'
+      - 'tools/generate_leviathan_runtime.py'
+      - 'gradle.properties'
 permissions:
   contents: read
 jobs:
