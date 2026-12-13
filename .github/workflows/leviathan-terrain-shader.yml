@@ -4,7 +4,7 @@ on:
   push:
     branches: [test-leviathan-17241-terrain-runtime]
     paths:
-      - '.github/workflows/leviathan-graphical.yml'
+      - '.github/workflows/leviathan-terrain-shader.yml'
       - 'src/main/java/**/Leviathan*.java'
       - 'src/main/java/**/LeviathanMeshRenderer.java'
       - 'src/main/java/**/leviathan/**'
