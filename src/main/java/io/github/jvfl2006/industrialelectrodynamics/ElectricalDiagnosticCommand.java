@@ -14,29 +14,58 @@ final class ElectricalDiagnosticCommand {
     private ElectricalDiagnosticCommand(){}
     static LiteralArgumentBuilder<CommandSourceStack> tree(){
         return Commands.literal("diagnose").requires(s->s.hasPermission(2)).executes(c->run(c.getSource()))
-            .then(Commands.literal("record").executes(c->record(c.getSource())));
+                .then(recordTree());
     }
-    private static int record(CommandSourceStack source){
+    private static LiteralArgumentBuilder<CommandSourceStack> recordTree(){
+        var root=Commands.literal("record").executes(c->record(c.getSource(),ElectricalDiagnosticObserver.Scope.ALL,10));
+        for(var scope:ElectricalDiagnosticObserver.Scope.values()){
+            final var selected=scope;
+            root.then(Commands.literal(scope.name().toLowerCase(java.util.Locale.ROOT))
+                    .executes(c->record(c.getSource(),selected,10))
+                    .then(Commands.argument("seconds",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,180))
+                            .executes(c->record(c.getSource(),selected,
+                                    com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"seconds")))));
+        }
+        return root;
+    }
+    private static int record(CommandSourceStack source,ElectricalDiagnosticObserver.Scope scope,int seconds){
         var level=source.getLevel();
         var grid=NativeAuthorityRuntime.active(level);
-        if(grid==null||grid.status().faulted()){source.sendFailure(Component.literal("IED native grid unavailable"));return 0;}
-        if(grid.timelineActive()){source.sendFailure(Component.literal("IED recording already active"));return 0;}
+        boolean needElectrical=scope.includes(ElectricalDiagnosticObserver.Scope.ELECTRICAL);
+        boolean gridReady=grid!=null&&!grid.status().faulted();
+        if(scope==ElectricalDiagnosticObserver.Scope.ELECTRICAL&&!gridReady){
+            source.sendFailure(Component.literal("IED native electrical grid unavailable"));return 0;
+        }
+        if(gridReady&&grid.timelineActive()){
+            source.sendFailure(Component.literal("IED electrical recording already active"));return 0;
+        }
+        if(ElectricalDiagnosticObserver.isRunning(level)){
+            source.sendFailure(Component.literal("IED recording already active in this dimension"));return 0;
+        }
         try{
             var dir=level.getServer().getWorldPath(LevelResource.ROOT).resolve("ied-diagnostics");
             Files.createDirectories(dir);
-            var file=Files.createTempFile(dir,"timeline-"+level.getGameTime()+"-",".txt.gz");
+            var file=Files.createTempFile(dir,"timeline-"+scope.name().toLowerCase(java.util.Locale.ROOT)+"-"+level.getGameTime()+"-",".txt.gz");
             var recorder=new ElectricalTimeline(file,status->{
                 var msg=Component.literal("IED timeline: "+status+" ");
                 msg.append(Component.literal("[COPY FILE PATH]").withStyle(s->s.withUnderlined(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,file.toAbsolutePath().toString()))));
                 source.sendSuccess(()->msg,false);
-            });
-            grid.startTimeline(recorder);
-            recorder.line("UTC "+Instant.now()+" dimension="+level.dimension().location()+" game_tick="+level.getGameTime());
-            recorder.line("INITIAL SNAPSHOT BEGIN");
-            try{recorder.line(grid.diagnosticReport());}catch(RuntimeException e){recorder.line("INITIAL SNAPSHOT ERROR "+e);}
-            recorder.line("INITIAL SNAPSHOT END");
-            source.sendSuccess(()->Component.literal("IED recording started: 200 simulation ticks. Keep the circuit unchanged and wait for the completion message."),false);
+            },seconds*20);
+            boolean gridClock=needElectrical&&gridReady;
+            if(gridClock)grid.startTimeline(recorder);
+            ElectricalDiagnosticObserver.begin(level,recorder,scope,gridClock);
+            recorder.line("UTC "+Instant.now()+" dimension="+level.dimension().location()+" game_tick="+level.getGameTime()
+                    +" scope="+scope+" seconds="+seconds+" grid_clock="+gridClock);
+            recorder.line("FLUID records show Forge capability calls at Leviathan ports; external HBM source withdrawals are not observable here.");
+            recorder.line("MASS ledger uses grade-equivalent units; internal turbine expansion is audited separately from external transfers.");
+            if(gridReady&&needElectrical){
+                recorder.line("INITIAL SNAPSHOT BEGIN");
+                try{recorder.line(grid.diagnosticReport());}catch(RuntimeException e){recorder.line("INITIAL SNAPSHOT ERROR "+e);}
+                recorder.line("INITIAL SNAPSHOT END");
+            }else if(needElectrical)recorder.line("ELECTRICAL_UNAVAILABLE: continuing fluid/mechanical/thermal trace");
+            source.sendSuccess(()->Component.literal("IED recording "+scope.name().toLowerCase(java.util.Locale.ROOT)
+                    +" started: "+seconds+" seconds ("+(seconds*20)+" ticks). File: "+file.getFileName()),false);
             return 1;
         }catch(java.io.IOException|RuntimeException ex){
             source.sendFailure(Component.literal("IED cannot start recording: "+ex));return 0;
