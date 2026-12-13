@@ -33,4 +33,5 @@ public final class LeviathanProxyEntity extends BlockEntity {
  @Override public void load(CompoundTag tag){
   super.load(tag);controller=tag.contains("Controller",4)&&tag.hasUUID("Identity")?BlockPos.of(tag.getLong("Controller")):null;identity=controller==null?null:tag.getUUID("Identity");
  }
+ @Override public net.minecraftforge.client.model.data.ModelData getModelData(){return io.github.jvfl2006.industrialelectrodynamics.LeviathanTerrainData.get(this);}
 }
