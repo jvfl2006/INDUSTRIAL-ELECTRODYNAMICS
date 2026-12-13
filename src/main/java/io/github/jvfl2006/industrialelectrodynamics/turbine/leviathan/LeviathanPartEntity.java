@@ -148,7 +148,11 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  @Override public double coupledInertia(){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return 0;
-  var c=controller();return c!=null&&c.operational()?c.operation().shaftInertia():0;
+  var c=controller();return c!=null&&c.operational()?c.operation().shaftInertia(level.getGameTime()):0;
+ }
+ @Override public double coupledRpm(){
+  if(level==null||role()!=LeviathanBlueprint.Part.COUPLING)return 0;
+  var c=controller();return c!=null&&c.operational()?c.operation().coupledRpm():0;
  }
  @Override public void coupledTorque(double generatorTorqueNm,double sourceRpm,double dt){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return;
