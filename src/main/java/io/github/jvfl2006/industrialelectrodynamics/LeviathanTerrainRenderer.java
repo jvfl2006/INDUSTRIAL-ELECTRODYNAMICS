@@ -77,7 +77,10 @@ public final class LeviathanTerrainRenderer {
  }
  private static void world(){
   var current=Minecraft.getInstance().level;
-  if(level!=current){entries.clear();dirty.clear();retry.clear();requests.clear();stableSince.clear();changed=false;level=current;snapshot=new Snapshot(level,Map.of());}
+  if(level!=current){
+   LeviathanGpuCache.clear();LeviathanOculusCache.clear();
+   entries.clear();dirty.clear();retry.clear();requests.clear();stableSince.clear();changed=false;level=current;snapshot=new Snapshot(level,Map.of());
+  }
  }
  @SubscribeEvent public static void models(ModelEvent.ModifyBakingResult event){
   int count=0;

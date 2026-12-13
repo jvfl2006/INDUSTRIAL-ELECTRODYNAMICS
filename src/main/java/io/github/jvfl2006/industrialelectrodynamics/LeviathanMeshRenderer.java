@@ -53,6 +53,9 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static net.minecraft.client.renderer.culling.Frustum frustum;
  @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
  public static final class WorldRenderEvents{
+  @SubscribeEvent public static void frame(net.minecraftforge.event.TickEvent.RenderTickEvent event){
+   if(event.phase==net.minecraftforge.event.TickEvent.Phase.START)LeviathanOculusCache.beginFrame();
+  }
   @SubscribeEvent public static void stage(net.minecraftforge.client.event.RenderLevelStageEvent event){
    if(event.getStage()==net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY)frustum=event.getFrustum();
    if(event.getStage()==net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL)frustum=null;
@@ -80,7 +83,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
  }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
-  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();VERTICES.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();REMAINING.clear();LeviathanTerrainRenderer.clear();});
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();VERTICES.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();LeviathanOculusCache.clear();REMAINING.clear();LeviathanTerrainRenderer.clear();});
  }
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
@@ -129,7 +132,8 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   if(!e.visualFormed())return;
   String section=section(e);if(section==null)return;
   LeviathanSoundscape.observe(e,section);
-  if(frustum!=null&&!frustum.isVisible(sectionBounds(e,section)))return;
+  LeviathanOculusCache.updatePass();
+  if(frustum!=null&&!LeviathanOculusCache.shadowPass()&&!frustum.isVisible(sectionBounds(e,section)))return;
   var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
   double distance=camera.distanceToSqr(e.getBlockPos().getX()+.5,e.getBlockPos().getY()+.5,e.getBlockPos().getZ()+.5);
   boolean gpu=LeviathanGpuCache.enabled();
@@ -164,15 +168,17 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
   try{
    if(gpu){
-    try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,1);return;}finally{TYPE.clearRenderState();}}
+    try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,null,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,null,1);return;}finally{TYPE.clearRenderState();}}
     catch(RuntimeException ex){LeviathanGpuCache.fail(ex);}
    }
-   var consumer=buffers.getBuffer(TYPE);
-   renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,inner!=null?0:-1);
-   if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,consumer,light,overlay,false,1);
+   try(var oculus=LeviathanOculusCache.open(TYPE)){
+    renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,buffers,light,overlay,false,oculus,inner!=null?0:-1);
+    if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,buffers,light,overlay,false,oculus,1);
+   }
   }finally{stack.popPose();}
  }
- private static void renderBatches(String key,Section mesh,boolean cut,boolean maintenance,Clock animation,double angle,boolean sweep,PoseStack stack,VertexConsumer consumer,int light,int overlay,boolean gpu,int filter){
+ private static void renderBatches(String key,Section mesh,boolean cut,boolean maintenance,Clock animation,double angle,boolean sweep,PoseStack stack,MultiBufferSource buffers,int light,int overlay,boolean gpu,LeviathanOculusCache.Scope oculus,int filter){
+  VertexConsumer consumer=null;
   for(var batch:cut?mesh.batches():mesh.closed()){
    int visibility=batch.id()&3,transform=(batch.id()>>2)&3;
    if(!LeviathanRenderPolicy.renderVariant(batch.id(),sweep)||!LeviathanRenderPolicy.visible(batch.id(),cut,maintenance)||batch.quads()==0||filter==0&&visibility==1||filter==1&&visibility!=1)continue;
@@ -184,7 +190,10 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
     if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),builder->{
      for(var group:batch.groups())draw(null,builder,group,0,0);
     });
-    else {
+    else if(oculus==null||!oculus.draw(batch.groups(),batch.quads(),light,overlay,stack.last().pose(),builder->{
+     for(var group:batch.groups())draw(null,builder,group,light,overlay);
+    })){
+     if(consumer==null)consumer=buffers.getBuffer(TYPE);
      long start=PROFILE?System.nanoTime():0;
      for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
      if(PROFILE)profile(start,batch.quads());
