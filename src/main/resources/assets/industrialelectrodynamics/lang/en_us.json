@@ -3250,5 +3250,6 @@
   "ied.leviathan.ui.quality.balanced": "Graphics: Balanced",
   "ied.leviathan.ui.quality.fast": "Graphics: Fast",
   "ied.leviathan.ui.brake": "Brake",
-  "ied.leviathan.ui.vent_exhaust": "Relief valve: VENT EXHAUST STEAM"
+  "ied.leviathan.ui.vent_exhaust": "Relief valve: VENT EXHAUST STEAM",
+  "subtitles.industrialelectrodynamics.leviathan_vent": "Pressure-relief valve hissing"
 }
