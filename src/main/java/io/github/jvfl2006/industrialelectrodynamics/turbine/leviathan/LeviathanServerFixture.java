@@ -56,7 +56,7 @@ public final class LeviathanServerFixture{
   var server=event.getServer();var level=server.overworld();
   try{
    for(int index=0;index<(mode.equals("3")?Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1")):mode.equals("4")?1:4);index++){
-    int turns=mode.equals("3")?0:index;
+    int turns=mode.equals("3")?("1".equals(System.getenv("IED_LEVIATHAN_MIXED_ORIENTATION"))?(index%2)*2:0):index;
     var base=mode.equals("3")?(Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1"))>4?new BlockPos(128+(index%4)*48,100,128-(index/4)*16):new BlockPos(128,100,128-index*16)):new BlockPos(128+turns*64,100,128);
     // Grounded photographic fixture; keep the three underside exhaust connections accessible.
     if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
