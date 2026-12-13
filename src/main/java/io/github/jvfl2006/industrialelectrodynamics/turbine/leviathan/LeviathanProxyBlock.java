@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class LeviathanProxyBlock extends Block implements EntityBlock {
  private final Supplier<BlockEntityType<LeviathanProxyEntity>> type;
  public LeviathanProxyBlock(Properties p,Supplier<BlockEntityType<LeviathanProxyEntity>> type){super(p);this.type=type;}
- @Override public RenderShape getRenderShape(BlockState s){return RenderShape.INVISIBLE;}
+ @Override public RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
  @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return type.get().create(p,s);}
  @Override public void tick(BlockState s,net.minecraft.server.level.ServerLevel level,BlockPos pos,net.minecraft.util.RandomSource random){
   if(level.getBlockEntity(pos) instanceof LeviathanProxyEntity e&&!e.checkOwner())level.scheduleTick(pos,this,200+random.nextInt(100));
