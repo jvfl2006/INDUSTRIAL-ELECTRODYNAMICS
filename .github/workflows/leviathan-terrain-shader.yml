@@ -1,8 +1,8 @@
-name: Leviathan 172.42 terrain shader A-B-A
+name: Leviathan 172.43 terrain shader A-B-A
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-17242-terrain-stability]
+    branches: [test-leviathan-17243-render-optimization]
     paths:
       - '.github/workflows/leviathan-terrain-shader.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-17242-terrain-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-17243-terrain-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
