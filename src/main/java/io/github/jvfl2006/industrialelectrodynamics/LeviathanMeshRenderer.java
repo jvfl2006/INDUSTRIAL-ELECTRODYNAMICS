@@ -49,7 +49,9 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   }
  }
  private static final Map<String,Section> CACHE=new HashMap<>();
- private static final Map<List<Group>,Section> REMAINING=new WeakHashMap<>();
+ private static final Map<List<Group>,Section> REMAINING=new LinkedHashMap<>(64,.75f,true){
+  @Override protected boolean removeEldestEntry(Map.Entry<List<Group>,Section> e){return size()>128;}
+ };
  private static final Map<LeviathanPartEntity,LodState> LODS=new WeakHashMap<>();
  private static final class LodState{int exterior=-1,interior=-1;boolean all,compat,sweep;LeviathanRenderPolicy.Quality quality;}
  private static final Map<UUID,Clock> CLOCKS=new LinkedHashMap<>();
@@ -57,7 +59,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static final class Clock{double time,phase,display,opening,cover;boolean initialized;}
  private static final Map<UUID,String> INSPECTION=new LinkedHashMap<>();
  public static void setInspection(UUID id,String body){
-  if(id==null)return;if(body!=null&&!body.isEmpty())LeviathanTerrainRenderer.clear();if(body==null||body.isEmpty())INSPECTION.remove(id);else INSPECTION.put(id,body);
+  if(id==null)return;if(body!=null&&!body.isEmpty())LeviathanTerrainRenderer.clearOwner(id);if(body==null||body.isEmpty())INSPECTION.remove(id);else INSPECTION.put(id,body);
   while(INSPECTION.size()>64)INSPECTION.remove(INSPECTION.keySet().iterator().next());
  }
  public static String inspection(UUID id){return INSPECTION.getOrDefault(id,"");}
@@ -144,7 +146,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   boolean all=chosen.equals("all"),compat=!gpu;
   if(state.all!=all||state.compat!=compat)state.interior=-1;
   state.all=all;state.compat=compat;
-  int innerLod=Math.max(lod,LeviathanRenderPolicy.stable(state.interior,LeviathanRenderPolicy.interior(distance,all,compat,quality),LeviathanRenderPolicy.interior(distance*.81,all,compat,quality),LeviathanRenderPolicy.interior(distance*1.21,all,compat,quality)));
+  int innerLod=cut?Math.max(lod,LeviathanRenderPolicy.stable(state.interior,LeviathanRenderPolicy.interior(distance,all,compat,quality),LeviathanRenderPolicy.interior(distance*.81,all,compat,quality),LeviathanRenderPolicy.interior(distance*1.21,all,compat,quality))):lod;
   state.interior=innerLod;
   String innerKey=section+"_"+innerLod;
   Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
