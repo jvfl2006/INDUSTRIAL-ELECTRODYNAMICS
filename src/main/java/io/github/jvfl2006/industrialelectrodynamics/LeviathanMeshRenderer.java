@@ -80,7 +80,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   catch(IOException|RuntimeException ex){com.mojang.logging.LogUtils.getLogger().error("IED Leviathan GPU shader unavailable; compatibility renderer selected",ex);}
  }
  @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
-  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();REMAINING.clear();LeviathanTerrainRenderer.clear();});
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->{CACHE.clear();VERTICES.clear();MISSING.clear();CLOCKS.clear();LODS.clear();LeviathanGpuCache.clear();REMAINING.clear();LeviathanTerrainRenderer.clear();});
  }
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
@@ -192,7 +192,37 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
    }finally{stack.popPose();}
   }
  }
+ // Cache immutable local-space vertices; keep Oculus in charge of extended attributes.
+ private static final boolean DISABLE_VERTEX_CACHE=Boolean.getBoolean("ied.leviathan.disableVertexCache");
+ private static final Map<Group,float[]> VERTICES=new WeakHashMap<>();
+ private static float[] vertices(Group group){
+  return VERTICES.computeIfAbsent(group,g->{
+   float[] a=g.data(),out=new float[a.length/15*32];
+   int tile=g.material(),p=0;
+   float u0=(tile%8*64+1.5f)/512,u1=(tile%8*64+62.5f)/512;
+   float v0=(tile/8*64+1.5f)/256,v1=(tile/8*64+62.5f)/256;
+   for(int i=0;i<a.length;i+=15)for(int j=0;j<4;j++){
+    int k=i+j*3;
+    out[p++]=a[k];out[p++]=a[k+1];out[p++]=a[k+2];
+    out[p++]=(j==0||j==3)?u0:u1;out[p++]=j<2?v1:v0;
+    out[p++]=a[i+12];out[p++]=a[i+13];out[p++]=a[i+14];
+   }
+   return out;
+  });
+ }
  private static void draw(PoseStack.Pose pose,VertexConsumer consumer,Group group,int light,int overlay){
+  if(pose!=null&&!DISABLE_VERTEX_CACHE){
+   float[] a=vertices(group);var m=pose.pose();var n=pose.normal();
+   for(int i=0;i<a.length;i+=32){
+    float x=a[i+5],y=a[i+6],z=a[i+7];
+    float nx=n.m00()*x+n.m10()*y+n.m20()*z,ny=n.m01()*x+n.m11()*y+n.m21()*z,nz=n.m02()*x+n.m12()*y+n.m22()*z;
+    for(int j=i;j<i+32;j+=8){
+     x=a[j];y=a[j+1];z=a[j+2];
+     consumer.vertex(m.m00()*x+m.m10()*y+m.m20()*z+m.m30(),m.m01()*x+m.m11()*y+m.m21()*z+m.m31(),m.m02()*x+m.m12()*y+m.m22()*z+m.m32(),1,1,1,1,a[j+3],a[j+4],overlay,light,nx,ny,nz);
+    }
+   }
+   return;
+  }
   int tile=group.material();float u0=(tile%8*64+1.5f)/512,u1=(tile%8*64+62.5f)/512;
   float v0=(tile/8*64+1.5f)/256,v1=(tile/8*64+62.5f)/256;
   var a=group.data();
