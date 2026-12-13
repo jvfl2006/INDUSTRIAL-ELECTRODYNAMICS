@@ -27,6 +27,20 @@ public final class NativeMechanicalTransmission {
             double limit=maxRotorTorque*Math.abs(ratio)*efficiency;
             return endpoint.load(rotorRpm/ratio,limit)/(Math.abs(ratio)*efficiency);
         }
+        /** Inertia reflected to the generator shaft using the gearbox ratio. */
+        public double coupledInertia(){
+            if(ratio<=0||!Double.isFinite(ratio))return 0; // the steam turbine shaft is forward-only
+            double j=endpoint.coupledInertia();
+            return Double.isFinite(j)&&j>0?j/(ratio*ratio):0;
+        }
+        /** Apply the opposite shaft impulse and account for gearbox loss. */
+        public void coupledTorque(double generatorTorque,double generatorRpm,double dt){
+            if(coupledInertia()<=0)return;
+            double sourceTorque=generatorTorque>=0?generatorTorque*ratio/efficiency:generatorTorque*ratio*efficiency;
+            endpoint.coupledTorque(sourceTorque,generatorRpm/ratio,dt);
+            for(var s:stages)s.view().sample(generatorRpm/s.downstreamRatio(),
+                Math.abs(generatorTorque)*Math.abs(s.downstreamRatio()));
+        }
         public void delivered(double torque,double rpm){
             endpoint.delivered(Math.abs(torque)*Math.abs(ratio)*efficiency,rpm/ratio);
             for(var s:stages)s.view().sample(rpm/s.downstreamRatio(),Math.abs(torque)*Math.abs(s.downstreamRatio())*s.downstreamEfficiency());
