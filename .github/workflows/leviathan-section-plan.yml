@@ -1,0 +1,44 @@
+name: Leviathan low-expansion closed casing section plan
+on:
+  workflow_dispatch:
+  push:
+    branches: [test-leviathan-chunk-partition]
+    paths:
+      - '.github/workflows/leviathan-section-plan.yml'
+      - 'src/main/java/**/LeviathanSectionMeshPlan.java'
+      - 'src/main/java/**/LeviathanChunkMeshPlan.java'
+      - 'src/main/java/**/LeviathanChunkGeometry.java'
+      - 'tools/LeviathanSectionMeshPlanAudit.java'
+      - 'tools/generate_leviathan_runtime.py'
+      - 'tools/generate_leviathan_study.py'
+permissions:
+  contents: read
+jobs:
+  section-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lod: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate exact runtime mesh
+        run: python3 tools/generate_leviathan_runtime.py --output /tmp/leviathan-assets
+      - name: Audit closed casing without per-block fragmentation
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/leviathan-plan
+          root=src/main/java/io/github/jvfl2006/industrialelectrodynamics
+          javac -d /tmp/leviathan-plan "$root/LeviathanChunkGeometry.java" "$root/LeviathanChunkMeshPlan.java" "$root/LeviathanSectionMeshPlan.java" "$root/turbine/leviathan/LeviathanBlueprint.java" "$root/turbine/leviathan/LeviathanGeometry.java" tools/LeviathanSectionMeshPlanAudit.java
+          java -Xmx2g -cp /tmp/leviathan-plan io.github.jvfl2006.industrialelectrodynamics.LeviathanSectionMeshPlanAudit /tmp/leviathan-assets/assets/industrialelectrodynamics/leviathan/mesh ${{ matrix.lod }} | tee section-plan-${{ matrix.lod }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-section-plan-${{ matrix.lod }}
+          path: section-plan-${{ matrix.lod }}.log
+          if-no-files-found: warn
