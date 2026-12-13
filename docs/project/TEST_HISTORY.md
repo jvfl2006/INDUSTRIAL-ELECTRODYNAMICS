@@ -134,3 +134,12 @@ Follow-up: comparative workflow 47567081076 completed SUCCESS (376 passed, 0 fai
 Follow-up: e67c90c75dcb237d33df842e1d3c117dcd160d6e comparative CI 47568972387 completed SUCCESS (377 passed, 0 failed/skipped, 247 original identities retained, 130 additional). Strict native A boundary assertions passed; 142/747 PG-marked classes across full transitional mod, A=26 intentionally retained transitional/fixture classes, no unclassified. Migration Forge job SUCCESS. Fresh test progressed past both real chunk-unload phases after NativeLoadedWorld change, then failed when vanilla neighbor propagation from removeBlock loaded adjacent master. 9c021d89ae650e229c49a3a7589113185fd220ba tests actual setBlock/onRemove callback with vanilla neighbor/shape propagation disabled (flags 18; ordinary loaded removal already tested), additionally checks no IED force-loading within remote retirement callback. CI 47569199447 and Forge 47569199464 started; require both terminal results, real remote retirement and fresh restart markers before closing A. Do not imply all concrete equipment adapters are already migrated.
 
 - 2026-12-09: added automated bound-winding insulation-trip topology split, 690 V/10:2000/10 kA reported-settings, and programmable-source recovery regressions in EmbeddedPermanentGridTest; execution pending CI at time of this entry. Exact installed cable and affected-save validation pending.
+
+## Leviathan 172.44
+
+`7a721520`: o run 49144546106 passou compilação, testes e embalagem.
+O Gradle local aprovou 723 testes. O run 49144546090 passou os seis
+jobs do cliente com 0, 1, 4 e 8 máquinas, estados animados e manutenção,
+shaders desligados e Forge sem Oculus. O run 49145744353, no fixture
+`b89787eb`, validou 16 máquinas e o passe explícito de sombras. Logs,
+capturas, métricas e limites estão em [Leviathan Oculus](../leviathan-oculus-cache.md).
