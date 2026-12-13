@@ -55,7 +55,11 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         return NativeMechanicalTransmission.resolve(level,worldPosition,getBlockState().getValue(GeneratorClutchBlock.FACING));
     }
     @Override public float forceSpeed(){
-        link=motor?null:resolve();
+        link=resolve();
+        // A finite-inertia shaft is a genuine two-way coupling regardless of
+        // the legacy clutch motor/generator UI mode. Ordinary one-way sources
+        // retain their historical behavior.
+        if(motor&&(link==null||link.coupledInertia()<=0))link=null;
         var drive=link==null?MechanicalEndpoint.Drive.OFF:link.drive();
         sourceRpm=drive.rpm();availableSourceTorque=Double.isFinite(drive.torqueLimitNm())?Math.max(0,drive.torqueLimitNm()):0;
         if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
@@ -65,17 +69,36 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         }
         return (float)governedTarget;
     }
+    @Override public double coupledInertia(){return link==null||thermalTrip?0:link.coupledInertia();}
     @Override public float sourceForce(float velocity){
-        if(motor||link==null)return 0;
+        if(link==null)return 0;
+        if(link.coupledInertia()>0)return (float)nominalTorque();
+        if(motor)return 0;
         if(link.governor()!=null)return (float)governedTorque;
         return (float)rating().transmittedLimit(currentRedstonePower,thermalTrip,availableSourceTorque);
     }
     @Override public void receiveAppliedTorque(float torque,float limit){
-        if(motor)return;
+        if(motor&&(link==null||link.coupledInertia()<=0))return;
         appliedTorque=Math.abs(torque);double nominal=nominalTorque();load=nominal>0?(float)Math.min(1,appliedTorque/nominal):0;
         double dt=.05,end=RotationalDynamics.radiansPerSecond(rotorBehaviour.getAngularVelocity());
-        double start=end-torque*dt/rotorBehaviour.getInertia();
+        double rotorInertia=rotorBehaviour.getInertia();
+        double start=end-torque*dt/rotorInertia;
         double input=RotationalDynamics.radiansPerSecond(sourceRpm);
+        if(link!=null&&link.coupledInertia()>0){
+            double sourceInertia=link.coupledInertia();
+            double genDelta=.5*rotorInertia*(end*end-start*start);
+            link.coupledTorque(torque,sourceRpm,dt);
+            var next=link.drive();
+            double sourceEnd=RotationalDynamics.radiansPerSecond(next.rpm());
+            double sourceDelta=.5*sourceInertia*(sourceEnd*sourceEnd-input*input);
+            // Dissipated slip work includes gearbox losses and clutch acceleration.
+            double heat=Math.max(0,-genDelta-sourceDelta);
+            if(!Double.isFinite(heat))throw new IllegalStateException("nonfinite clutch loss");
+            slipJ+=heat;slipW=heat/dt;sourceW=-sourceDelta/dt;rotorW=genDelta/dt;
+            temperature=rating().heat(temperature,heat);
+            if(temperature>=rating().tripC)thermalTrip=true;
+            sourceRpm=next.rpm();setChanged();return;
+        }
         double clutchInput=link!=null&&link.governor()!=null?RotationalDynamics.radiansPerSecond(governedTarget):input;
         double heat=io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.slipWork(torque,clutchInput,start,end,dt);
         double governorHeat=io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.slipWork(torque,input,start,end,dt)-heat;
@@ -100,7 +123,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         if(thermalTrip&&temperature<rating().tripC-30&&currentRedstonePower==15)thermalTrip=false;
         if(motor||!rotorBehaviour.assemblyReady()||thermalTrip){slipW=0;sourceW=0;rotorW=0;if(thermalTrip){appliedTorque=0;load=0;}}
         setChanged();
-        if(motor&&rotorBehaviour.assemblyReady()){
+        if(motor&&rotorBehaviour.assemblyReady()&&(resolve()==null||resolve().coupledInertia()<=0)){
             var path=resolve();double rpm=rotorBehaviour.getAngularVelocity(),limit=nominalTorque();
             double demand=path==null?0:path.load(rpm,limit);
             double brake=RotationalDynamics.brakeTorque(RotationalDynamics.radiansPerSecond(rpm),rotorBehaviour.getInertia(),Math.min(limit,Math.max(0,demand)),.05);
@@ -121,7 +144,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             .append(" source_rpm=").append(sourceRpm).append(" rotor_rpm=").append(rotorBehaviour.getAngularVelocity())
             .append(" inertia_kgm2=").append(rotorBehaviour.getInertia())
             .append(" applied_Nm=").append(appliedTorque).append(" source_limit_Nm=").append(availableSourceTorque)
-            .append(" clutch_limit_Nm=").append(nominalTorque()).append(" redstone=").append(currentRedstonePower)
+            .append(" clutch_limit_Nm=").append(nominalTorque()).append(" shared_source_inertia_kgm2=").append(coupledInertia()).append(" redstone=").append(currentRedstonePower)
             .append(" source_W=").append(sourceW).append(" rotor_W=").append(rotorW)
             .append(" slip_W=").append(slipW).append(" slip_J=").append(slipJ)
             .append(" temperature_C=").append(temperature).append(" thermal_trip=").append(thermalTrip);
