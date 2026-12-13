@@ -64,7 +64,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
         sourceRpm=drive.rpm();availableSourceTorque=Double.isFinite(drive.torqueLimitNm())?Math.max(0,drive.torqueLimitNm()):0;
         if(!Double.isFinite(sourceRpm)||Math.abs(sourceRpm)>30000)return 0;
         governedTarget=sourceRpm;governedTorque=0;
-        if(link!=null&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),availableSourceTorque),appliedTorque);
+        if(link!=null&&link.coupledInertia()<=0&&link.governor()!=null){var command=link.governor().regulate(rotorBehaviour.getAngularVelocity(),sourceRpm,Math.min(nominalTorque(),availableSourceTorque),appliedTorque);
             governedTarget=command.targetRpm();governedTorque=command.torqueLimit();
         }
         return (float)governedTarget;
@@ -88,8 +88,8 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             double sourceInertia=link.coupledInertia();
             double genDelta=.5*rotorInertia*(end*end-start*start);
             link.coupledTorque(torque,sourceRpm,dt);
-            var next=link.drive();
-            double sourceEnd=RotationalDynamics.radiansPerSecond(next.rpm());
+            double nextRpm=link.coupledRpm();
+            double sourceEnd=RotationalDynamics.radiansPerSecond(nextRpm);
             double sourceDelta=.5*sourceInertia*(sourceEnd*sourceEnd-input*input);
             // Dissipated slip work includes gearbox losses and clutch acceleration.
             double heat=Math.max(0,-genDelta-sourceDelta);
@@ -97,7 +97,7 @@ public class GeneratorClutchBlockEntity extends IedBaseBlockEntity implements Ro
             slipJ+=heat;slipW=heat/dt;sourceW=-sourceDelta/dt;rotorW=genDelta/dt;
             temperature=rating().heat(temperature,heat);
             if(temperature>=rating().tripC)thermalTrip=true;
-            sourceRpm=next.rpm();setChanged();return;
+            sourceRpm=nextRpm;setChanged();return;
         }
         double clutchInput=link!=null&&link.governor()!=null?RotationalDynamics.radiansPerSecond(governedTarget):input;
         double heat=io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialClutch.slipWork(torque,clutchInput,start,end,dt);
