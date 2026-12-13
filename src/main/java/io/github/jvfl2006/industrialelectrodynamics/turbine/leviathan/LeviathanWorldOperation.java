@@ -97,6 +97,18 @@ public final class LeviathanWorldOperation {
   history.record(tick,new LeviathanSimulation.Reading(r.status(),r.rpm(),r.opening(),lastDeliveredJ,r.fluids(),r.energy()));
   phase=history.phaseTurns();
  }
+ /** Snapshot for opt-in diagnostics; avoids NBT and GUI history allocation each tick. */
+ public String diagnosticSummary(){
+  var fluid=circuit.snapshot();
+  return "status="+status+" target="+target+" mode="+settings.mode()+" rpm="+rpm()
+   +" opening="+opening()+" available_torque_Nm="+simulation.availableTorque(MAX_TORQUE,DT)
+   +" power_W="+(lastDeliveredJ/DT)+" kinetic_J="+simulation.kineticJ()
+   +" last_admitted_mass_units="+lastSteamMassUnits+" pushing="+pushing
+   +" maintenance="+maintenance+" bearing_K="+bearingK+" wear="+wear
+   +" tripped="+tripped()+" fault="+(fault.isEmpty()?"NONE":fault)
+   +" inlet_grade="+fluid.inletGrade()+" inlet_mb="+fluid.inletMb()
+   +" exhaust_grade="+fluid.exhaustGrade()+" exhaust_mb="+fluid.exhaustMb();
+ }
  public MechanicalEndpoint.Drive offer(long tick){
   if(!available()||maintenance||pushing||lastDrawTick==tick)return MechanicalEndpoint.Drive.OFF;
   double rpm=simulation.rpm(),torque=simulation.availableTorque(MAX_TORQUE,DT)*.95;
