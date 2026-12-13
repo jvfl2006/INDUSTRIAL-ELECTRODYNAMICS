@@ -1,4 +1,4 @@
-name: Leviathan 172.45 Oculus buffer candidate
+name: Leviathan 172.47 Oculus buffer candidate
 on:
   workflow_dispatch:
   push:
@@ -30,15 +30,15 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, zipfile, shutil
-          jars=[p for p in pathlib.Path('build/libs').glob('*.jar') if '172.45' in p.name and not any(s in p.name for s in ('-sources','-javadoc','-slim'))]
+          jars=[p for p in pathlib.Path('build/libs').glob('*.jar') if '172.47' in p.name and not any(s in p.name for s in ('-sources','-javadoc','-slim'))]
           assert jars, 'no candidate jar'
           jar=max(jars,key=lambda p:p.stat().st_size)
           with zipfile.ZipFile(jar) as z:
               files=set(z.namelist())
-              for n in ('LeviathanTerrainRenderer','LeviathanSectionMeshPlan','LeviathanMeshRenderer','LeviathanOculusCache','ElectricalDiagnosticObserver'):
+              for n in ('LeviathanTerrainRenderer','LeviathanSectionMeshPlan','LeviathanMeshRenderer','LeviathanOculusCache','ElectricalDiagnosticObserver','kinetics/generator/clutch/GeneratorClutchBlockEntity','turbine/leviathan/LeviathanSimulation'):
                   assert 'io/github/jvfl2006/industrialelectrodynamics/'+n+'.class' in files,n
               assert 'assets/industrialelectrodynamics/textures/block/leviathan_terrain_atlas.png' in files
-              assert '172.45' in z.read('META-INF/mods.toml').decode()
+              assert '172.47' in z.read('META-INF/mods.toml').decode()
               assert 'io/github/jvfl2006/industrialelectrodynamics/ElectricalDiagnosticCommand.class' in files
               assert 'io/github/jvfl2006/industrialelectrodynamics/ElectricalTimeline.class' in files
           dest=pathlib.Path('candidate');dest.mkdir(exist_ok=True)
@@ -47,6 +47,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-leviathan-172.45-oculus-${{ github.run_id }}-${{ github.run_attempt }}
+          name: IED-leviathan-172.47-oculus-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/*.jar
           if-no-files-found: error
