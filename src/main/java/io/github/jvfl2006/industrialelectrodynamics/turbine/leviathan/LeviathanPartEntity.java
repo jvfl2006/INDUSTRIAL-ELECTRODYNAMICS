@@ -307,7 +307,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }catch(RuntimeException ex){op.fail(ex);var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
   setChanged();
   long now=level.getGameTime();
-  if(now%5==0&&(lastVisualSync==Long.MIN_VALUE||now-lastVisualSync>=40||now<lastVisualSync||
+  if(now%5==0&&(lastVisualSync==Long.MIN_VALUE||now-lastVisualSync>=40&&(op.rpm()>0||visualRpm>0)||now<lastVisualSync||
    visualTripped!=op.tripped()||visualMaintenance!=op.maintenance()||
    (visualRpm==0)!=(op.rpm()==0)||Math.abs(visualRpm-op.rpm())>.25||
    Math.abs(visualOpening-op.opening())>.002||Math.abs(visualFlow-op.visualFlow())>.005||
