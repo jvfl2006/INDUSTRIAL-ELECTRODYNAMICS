@@ -34,6 +34,21 @@ public final class LeviathanSimulation {
   double omega=rpm*Math.PI/30;
   return omega>1e-9?Math.min(maximumNm,rotor.kineticJ()/(omega*dt)):0;
  }
+ /** Signed impulse from the remote generator through an engaged shaft coupling.
+  * Positive generator torque drains the turbine, negative torque back-drives it.
+  * Only actual changes in stored turbine energy reach the conserved work ledger. */
+ public void shaftTorque(double torqueOnGeneratorNm,double dt){
+  if(!Double.isFinite(torqueOnGeneratorNm)||!Double.isFinite(dt)||dt<=0)
+   throw new IllegalArgumentException("invalid coupled torque");
+  double omega=rpm*Math.PI/30;
+  double nextOmega=Math.max(0,omega-torqueOnGeneratorNm*dt/limits.inertia());
+  if(nextOmega>limits.maxRpm()*Math.PI/30+1e-9)
+   throw new IllegalArgumentException("shaft backdrive exceeds rated rpm");
+  double nextKinetic=.5*limits.inertia()*nextOmega*nextOmega;
+  ledger.transferShaft(nextKinetic);
+  rotor=new LeviathanRotorDynamics.State(nextKinetic);
+  rpm=nextOmega*30/Math.PI;
+ }
  /** Immediate actual work withdrawal, without spending another batch of steam. */
  public double drawWork(double demandJ){
   var step=LeviathanRotorDynamics.step(rotor,limits.inertia(),0,demandJ,0,limits.maxRpm());
