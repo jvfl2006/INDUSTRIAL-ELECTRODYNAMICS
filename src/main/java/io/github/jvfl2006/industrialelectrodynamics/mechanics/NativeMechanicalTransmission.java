@@ -33,6 +33,7 @@ public final class NativeMechanicalTransmission {
             double j=endpoint.coupledInertia();
             return Double.isFinite(j)&&j>0?j/(ratio*ratio):0;
         }
+        public double coupledRpm(){return endpoint.coupledRpm()*ratio;}
         /** Apply the opposite shaft impulse and account for gearbox loss. */
         public void coupledTorque(double generatorTorque,double generatorRpm,double dt){
             if(coupledInertia()<=0)return;
