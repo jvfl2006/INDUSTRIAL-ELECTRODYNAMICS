@@ -29,6 +29,7 @@ public final class LeviathanTerrainSmoke {
     private static final ArrayList<Long> TIMES = new ArrayList<>();
     private static final String[] VARIANTS = {"buffered", "oculus-vbo", "buffered-recheck"};
     private static final List<Scene> SCENES = SHADER && MACHINES == 1
+        && !Boolean.parseBoolean(System.getenv("IED_LEVIATHAN_SHADOW_PROOF"))
         ? List.of(Scene.values()) : List.of(Scene.CLOSED_STOPPED);
     private static int phase, age, settle, warm, variant, sceneIndex;
     private static long previous, settledBuilds, settledInvalidations;

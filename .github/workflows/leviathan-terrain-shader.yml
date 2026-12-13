@@ -1,26 +1,7 @@
-name: Leviathan 172.44 Oculus buffers A-B-A
+name: Leviathan 172.44 shadows and 16-machine stress
 on:
-  workflow_dispatch:
-    inputs:
-      include_16:
-        description: Include the 16-machine software-rendered stress test
-        type: boolean
-        default: false
   push:
-    branches: [test-leviathan-17243-render-optimization]
-    paths:
-      - '.github/workflows/leviathan-terrain-shader.yml'
-      - 'src/main/java/**/Leviathan*.java'
-      - 'src/main/java/**/LeviathanMeshRenderer.java'
-      - 'src/main/java/**/leviathan/**'
-      - 'src/main/java/**/LeviathanStructureScreen.java'
-      - 'tools/generate_leviathan_runtime.py'
-      - 'gradle.properties'
-      - 'src/main/resources/assets/industrialelectrodynamics/models/**'
-      - 'tools/generate_leviathan_part_textures.py'
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [test-leviathan-17244-shadows-and-stress]
 permissions:
   contents: read
 jobs:
@@ -33,35 +14,16 @@ jobs:
       matrix:
         include:
           - machines: 1
-            shader: 'true'
-            stack: pinned
-            scenes: 5
-          - machines: 4
-            shader: 'true'
-            stack: pinned
-            scenes: 1
-          - machines: 0
-            shader: 'true'
-            stack: pinned
-            scenes: 1
-          - machines: ${{ inputs.include_16 && 16 || 8 }}
-            shader: 'true'
-            stack: pinned
-            scenes: 1
-          - machines: 4
-            shader: 'false'
-            stack: pinned
-            scenes: 1
-          - machines: 4
-            shader: 'false'
-            stack: forge
-            scenes: 1
+            shadow: true
+          - machines: 16
+            shadow: false
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
-      IED_SHADER_ACTIVE: '${{ matrix.shader }}'
+      IED_SHADER_ACTIVE: 'true'
       IED_LEVIATHAN_TERRAIN_BENCH: '1'
-      IED_SHADER_FIXTURE: ${{ matrix.stack != 'forge' && '1' || '0' }}
+      IED_SHADER_FIXTURE: '1'
       IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
+      IED_LEVIATHAN_SHADOW_PROOF: '${{ matrix.shadow }}'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -99,7 +61,6 @@ jobs:
           generate-structures=false
           EOF
       - name: Install pinned client-only shader stack
-        if: matrix.stack != 'forge'
         shell: bash
         run: |
           set -euo pipefail
@@ -153,6 +114,11 @@ jobs:
           PY
           printf 'enableShaders=%s\nshaderPack=ComplementaryReimagined_r5.9.3.zip\n' "$IED_SHADER_ACTIVE" > run/config/oculus.properties
           cp run/config/oculus.properties run/config/iris.properties
+          if [ "$IED_LEVIATHAN_SHADOW_PROOF" = true ]; then
+            printf 'ENTITY_SHADOW=2\n' > run/shaderpacks/ComplementaryReimagined_r5.9.3.zip.txt
+          else
+            printf 'fov:0.5\n' >> run/options.txt
+          fi
       - name: Launch real client and capture rendered machine
         shell: bash
         run: |
@@ -173,15 +139,18 @@ jobs:
           grep -F 'IED_LEVIATHAN_TERRAIN_BENCH scene=' leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_STABILITY scene=' leviathan-graphical-client.log
           grep -F 'IED_LEVIATHAN_SUBMISSIONS scene=' leviathan-graphical-client.log
-          test "$(grep -c 'IED_LEVIATHAN_TERRAIN_BENCH scene=' leviathan-graphical-client.log)" -eq "$((3 * ${{ matrix.scenes }}))"
+          test "$(grep -c 'IED_LEVIATHAN_TERRAIN_BENCH scene=' leviathan-graphical-client.log)" -eq 3
+          if [ "$IED_LEVIATHAN_SHADOW_PROOF" = true ]; then
+            grep -E 'variant=oculus-vbo .*vbo_shadow_draws=[1-9][0-9]*' leviathan-graphical-client.log
+          fi
           shopt -s nullglob
           screenshots=("$RUNNER_TEMP"/leviathan-client/run/screenshots/leviathan-*.png)
-          test "${#screenshots[@]}" -eq "$((3 * ${{ matrix.scenes }}))"
+          test "${#screenshots[@]}" -eq 3
           for image in "${screenshots[@]}"; do test -s "$image"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-17244-${{ matrix.stack }}-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-17244-proof-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log

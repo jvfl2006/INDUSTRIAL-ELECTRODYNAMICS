@@ -50,7 +50,7 @@ public final class LeviathanServerFixture{
   p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
   p.getAbilities().flying=true;p.onUpdateAbilities();
   if(RENDER_BENCH&&BENCH_COUNT>4){
-   p.teleportTo(p.serverLevel(),BENCH_COUNT>8?175.5:149.5,221,79.5,180,90);
+   p.teleportTo(p.serverLevel(),BENCH_COUNT>8?175.5:149.5,183,79.5,180,90);
   }else p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
  }
  @SubscribeEvent public static void run(ServerStartedEvent event){
