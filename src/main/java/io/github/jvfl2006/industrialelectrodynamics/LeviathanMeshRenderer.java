@@ -39,6 +39,16 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   if(quads>0)closed.add(new Batch(12,List.copyOf(fixed),quads));
   return new Section(List.copyOf(batches),List.copyOf(closed),List.copyOf(groups));
  }
+ private static final boolean PROFILE=Boolean.getBoolean("ied.leviathan.profileRenderer");
+ private static long profileCalls,profileQuads,profileNanos,profileSince;
+ private static void profile(long start,long quads){
+  long now=System.nanoTime();if(profileSince==0)profileSince=now;
+  profileCalls++;profileQuads+=quads;profileNanos+=now-start;
+  if(now-profileSince>=5_000_000_000L){
+   com.mojang.logging.LogUtils.getLogger().info("IED_LEVIATHAN_BER_PROFILE: batches={} quads={} cpuNs={}",profileCalls,profileQuads,profileNanos);
+   profileCalls=profileQuads=profileNanos=0;profileSince=now;
+  }
+ }
  private static final RenderType TYPE=RenderType.entityCutoutNoCull(ATLAS);
  private static net.minecraft.client.renderer.culling.Frustum frustum;
  @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
@@ -138,6 +148,8 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   var remainder=LeviathanTerrainRenderer.remaining(e,key,mesh.source(),chosen.isEmpty()&&!maintenance);
   if(remainder!=null){mesh=REMAINING.computeIfAbsent(remainder,LeviathanMeshRenderer::batch);gpu=false;}
 
+  // No BER submission when all visible closed geometry is already in terrain.
+  if(!cut&&mesh.closed().isEmpty())return;
   stack.pushPose();stack.translate(.5,.5,.5);
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
@@ -172,7 +184,11 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
     if(gpu)LeviathanGpuCache.draw(key,batch.id(),light,overlay,batch.quads(),stack.last(),builder->{
      for(var group:batch.groups())draw(null,builder,group,0,0);
     });
-    else for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
+    else {
+     long start=PROFILE?System.nanoTime():0;
+     for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
+     if(PROFILE)profile(start,batch.quads());
+    }
    }finally{stack.popPose();}
   }
  }
