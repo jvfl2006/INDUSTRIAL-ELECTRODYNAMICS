@@ -43,17 +43,6 @@ public final class LeviathanSteamCircuit {
         if(!simulate&&drained>0)current=new Snapshot(left==0?null:grade,left,current.exhaustGrade(),current.exhaustMb(),Math.incrementExact(current.revision()));
         return drained;
     }
-    /** Explicit operator relief to atmosphere, independent of rotor trip/pressure
-     * interlocks. Steam leaves the simulation permanently and the revision
-     * invalidates any previously prepared admission plan. */
-    public int ventExhaust(){
-        var before=current;
-        if(before.exhaustGrade()==null||before.exhaustMb()==0)return 0;
-        int vented=before.exhaustMb();
-        pending=null;
-        current=new Snapshot(before.inletGrade(),before.inletMb(),null,0,Math.incrementExact(before.revision()));
-        return vented;
-    }
     public int drain(SteamGrade grade,int mb,boolean simulate){
         Objects.requireNonNull(grade);
         if(mb<0)throw new IllegalArgumentException("negative drain");
