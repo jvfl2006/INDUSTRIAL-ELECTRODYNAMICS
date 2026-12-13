@@ -40,6 +40,33 @@ public final class RotationalDynamics {
         if (maximumNm < 0) throw new IllegalArgumentException("negative brake");
         return -Math.copySign(Math.min(maximumNm, Math.abs(omega) * inertia / dt), omega);
     }
+    /**
+     * Signed reaction of two finite inertias through a torque-limited friction clutch.
+     * Positive torque accelerates the generator and slows the source; negative torque
+     * motors the source using energy already stored in the generator rotor.
+     * Uncapped equalization conserves angular momentum and can only lose energy.
+     * The turbine shaft has a one-directional speed range, so prevent reverse travel.
+     */
+    public static double coupledTorque(double sourceOmega,double rotorOmega,
+                                       double sourceInertia,double rotorInertia,
+                                       double maximumNm,double dt){
+        requireFinite(sourceOmega,"source speed");
+        requireFinite(rotorOmega,"rotor speed");
+        requirePositive(sourceInertia,"source inertia");
+        requirePositive(rotorInertia,"rotor inertia");
+        requirePositive(dt,"dt");
+        requireFinite(maximumNm,"maximum clutch torque");
+        if(maximumNm<0)throw new IllegalArgumentException("negative clutch capacity");
+        double reduced=sourceInertia/(1+sourceInertia/rotorInertia);
+        double required=(sourceOmega-rotorOmega)*reduced/dt;
+        if(!Double.isFinite(required))throw new IllegalArgumentException("unbounded clutch impulse");
+        double applied=Math.max(-maximumNm,Math.min(maximumNm,required));
+        if(sourceOmega>=0&&applied>0)
+            applied=Math.min(applied,sourceOmega*sourceInertia/dt);
+        if(rotorOmega>=0&&applied<0)
+            applied=Math.max(applied,-rotorOmega*rotorInertia/dt);
+        return applied;
+    }
     /** Source-only friction clutch: no fictitious backfeeding into a non-receptive source. */
     public static double driveTorque(double sourceOmega, double rotorOmega, double inertia,
                                      double maximumNm, double dt) {
