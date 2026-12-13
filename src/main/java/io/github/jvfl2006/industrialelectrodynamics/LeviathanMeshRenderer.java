@@ -130,7 +130,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   String chosen=inspection(e.visualOwner());
   String key=section+"_"+lod;
   var mesh=mesh(key);if(mesh==null)return;
-  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);
+  LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);LeviathanTerrainSmoke.observe(e.visualOwner());
   var animation=animation(e,partial);
   boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   var remainder=LeviathanTerrainRenderer.remaining(e,key,mesh.source(),chosen.isEmpty()&&!maintenance);
