@@ -13,7 +13,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import java.io.*;
 import java.util.*;
-import java.util.zip.GZIPInputStream;
+import io.github.jvfl2006.industrialelectrodynamics.LeviathanChunkMeshPlan.Group;
 
 /** Segmented virtual machine renderer. Each casing/bearing anchor is independent
  * of the supervisor's render chunk. Render data is immutable and never writes physics. */
@@ -21,7 +21,6 @@ import java.util.zip.GZIPInputStream;
 public final class LeviathanMeshRenderer implements BlockEntityRenderer<LeviathanPartEntity>{
  private static final String NS=IndustrialElectrodynamics.MOD_ID;
  private static final ResourceLocation ATLAS=new ResourceLocation(NS,"textures/leviathan/material_atlas.png");
- private record Group(String name,int material,float[] data){}
  private record Batch(int id,List<Group> groups,int quads){}
  private record Section(List<Batch> batches,List<Batch> closed){}
  // Visibility and transform are independent: bit 0 inside, bit 1 cover;
@@ -73,18 +72,8 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  private static Section mesh(String key){
   var cached=CACHE.get(key);if(cached!=null)return cached;if(MISSING.contains(key))return null;
   var resource=new ResourceLocation(NS,"leviathan/mesh/"+key+".bin.gz");
-  try(var input=new DataInputStream(new BufferedInputStream(new GZIPInputStream(Minecraft.getInstance().getResourceManager().getResource(resource).orElseThrow().open())))){
-   if(input.readInt()!=0x4c565431)throw new IOException("mesh magic");
-   int count=input.readInt();if(count<1||count>512)throw new IOException("mesh groups");
-   int total=0;var groups=new ArrayList<Group>(count);
-   for(int i=0;i<count;i++){
-    String name=input.readUTF();int material=input.readUnsignedByte(),quads=input.readInt();
-    if(material>=18||quads<0||quads>300000||(total+=quads)>350000)throw new IOException("mesh bounds");
-    float[] data=new float[quads*15];for(int j=0;j<data.length;j++){data[j]=input.readFloat();if(!Float.isFinite(data[j]))throw new IOException("nonfinite mesh");}
-    groups.add(new Group(name,material,data));
-   }
-   if(input.read()!=-1)throw new IOException("trailing mesh data");
-   var result=batch(groups);CACHE.put(key,result);return result;
+  try(var input=Minecraft.getInstance().getResourceManager().getResource(resource).orElseThrow().open()){
+   var result=batch(LeviathanChunkMeshPlan.read(input));CACHE.put(key,result);return result;
   }catch(Exception e){MISSING.add(key);com.mojang.logging.LogUtils.getLogger().error("IED: cannot load Leviathan mesh {}",key,e);return null;}
  }
  private static String section(LeviathanPartEntity e){
