@@ -121,7 +121,8 @@ public final class LeviathanWorldOperation {
    +" exhaust_grade="+fluid.exhaustGrade()+" exhaust_mb="+fluid.exhaustMb();
  }
  /** Native finite-inertia shaft shared by a connected electrical generator. */
- public double shaftInertia(){return INERTIA;}
+ public double shaftInertia(long tick){return !available()||maintenance||pushing||lastDrawTick==tick?0:INERTIA;}
+ public double coupledRpm(){return rpm();}
  public void couple(long tick,double generatorTorque,double sourceRpm,double dt){
   if(!available()||maintenance||pushing||lastDrawTick==tick||!Double.isFinite(generatorTorque)
       ||!Double.isFinite(sourceRpm)||!Double.isFinite(dt)||dt<=0||Math.abs(generatorTorque)>MAX_TORQUE*1.000001)
