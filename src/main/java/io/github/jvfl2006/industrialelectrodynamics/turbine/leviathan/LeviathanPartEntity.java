@@ -22,7 +22,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad;
  private boolean visualMaintenance,visualTripped;
  private long lastVisualSync=Long.MIN_VALUE;
- private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController));
+ private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
  public boolean isSupervisor(){return role()==LeviathanBlueprint.Part.SUPERVISOR;}
@@ -126,12 +126,21 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   return switch(role()){case INLET->c.operation().inlet();case EXHAUST->c.operation().exhaust();default->null;};
  }
  private void changedController(){var c=controller();if(c!=null)c.setChanged();}
+ private boolean steamRecordingActive(){
+  return io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.active(
+   level,io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.Scope.STEAM);
+ }
+ private void recordSteamPort(String sample){
+  io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.fluid(
+    level,worldPosition,"port="+role()+" "+sample);
+ }
+
  @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){
   if(cap==ForgeCapabilities.FLUID_HANDLER&&!isRemoved()&&(role()==LeviathanBlueprint.Part.INLET&&(side==null||side==Direction.UP)||role()==LeviathanBlueprint.Part.EXHAUST&&(side==null||side==Direction.DOWN)))return fluid.cast();
   return super.getCapability(cap,side);
  }
  @Override public void invalidateCaps(){super.invalidateCaps();fluid.invalidate();}
- @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController));}
+ @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort));}
  @Override public boolean accepts(Direction face){return role()==LeviathanBlueprint.Part.COUPLING&&face==facing();}
  @Override public Drive drive(){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return Drive.OFF;
@@ -300,11 +309,19 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   if(!report.formed()||(!ready||level.getGameTime()%20==0)&&proxyProblems(true)>0){release();return;}
   ready=true;var op=operation();
+  boolean trace=steamRecordingActive()||
+   io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.active(level,
+    io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.Scope.MECHANICAL)||
+   io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.active(level,
+    io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.Scope.THERMAL);
+  var beforeState=trace?op.inlet().diagnosticSnapshot():null;
   try{
    if(op.available()&&!op.maintenance()){
     op.tick(level.getGameTime());var link=outputLink();if(link!=null)op.push(level.getGameTime(),link);
    }else{var link=outputLink();if(link!=null)link.load(0,0);}
   }catch(RuntimeException ex){op.fail(ex);var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
+  if(trace)io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.leviathan(
+    level,worldPosition,op,beforeState,op.inlet().diagnosticSnapshot());
   setChanged();
   long now=level.getGameTime();
   if(now%5==0&&(lastVisualSync==Long.MIN_VALUE||now-lastVisualSync>=40&&(op.rpm()>0||visualRpm>0)||now<lastVisualSync||
