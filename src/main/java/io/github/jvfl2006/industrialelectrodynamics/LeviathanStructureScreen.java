@@ -56,7 +56,13 @@ final class LeviathanStructureScreen extends Screen{
   if(service!=null)service.active=edit&&data.getBoolean("maintenance")&&data.getBoolean("canMaintain");
   if(brake!=null){brake.active=edit&&data.getBoolean("formed")&&data.getBoolean("ready")&&data.getBoolean("available")&&!data.getBoolean("maintenance");brake.setMessage(brakeLabel());}
   // Venting must remain possible while tripped, faulted or otherwise offline.
-  if(vent!=null)vent.active=edit&&data.getBoolean("formed")&&data.getInt("exhaustMb")>0;
+  if(vent!=null){
+   boolean running=data.getBoolean("venting");
+   vent.active=edit&&data.getBoolean("formed")&&data.getInt("exhaustMb")>0&&!running;
+   vent.setMessage(running
+     ?Component.literal("Válvula aberta: "+Math.max(1,(data.getInt("ventRemaining")+19)/20)+" s restantes")
+     :tr("vent_exhaust"));
+  }
  }
  private CompoundTag command(String a){var n=new CompoundTag();n.putUUID("token",data.getUUID("token"));n.putString("action",a);return n;}
  private void send(String a){LabNetwork.request(pos,true,command(a));}
