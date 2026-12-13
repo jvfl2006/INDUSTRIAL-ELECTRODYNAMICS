@@ -43,6 +43,10 @@ public final class LeviathanTerrainRenderer {
  private static volatile Snapshot snapshot=new Snapshot(null,Map.of());
  private static final Map<BlockPos,Entry> entries=new HashMap<>();
  private static final Set<BlockPos> dirty=new HashSet<>();
+ private static final Map<BlockPos,Long> retry=new HashMap<>();
+ private static final java.util.concurrent.atomic.LongAdder terrainQueries=new java.util.concurrent.atomic.LongAdder();
+ static long terrainQueries(){return terrainQueries.sum();}
+ static int activeSections(){return entries.size();}
  private static ClientLevel level;
  private static boolean enabled=Boolean.getBoolean("ied.leviathan.terrainRenderer");
  private static boolean wrapped;
@@ -51,11 +55,11 @@ public final class LeviathanTerrainRenderer {
  static void toggle(){enabled=!enabled;clear();}
  static void clear(){
   for(var e:entries.values())dirty.addAll(e.hosts.keySet());
-  entries.clear();publish();
+  entries.clear();retry.clear();publish();
  }
  private static void world(){
   var current=Minecraft.getInstance().level;
-  if(level!=current){entries.clear();dirty.clear();level=current;snapshot=new Snapshot(level,Map.of());}
+  if(level!=current){entries.clear();dirty.clear();retry.clear();level=current;snapshot=new Snapshot(level,Map.of());}
  }
  @SubscribeEvent public static void models(ModelEvent.ModifyBakingResult event){
   int count=0;
@@ -79,7 +83,8 @@ public final class LeviathanTerrainRenderer {
   @Override public List<BakedQuad> getQuads(BlockState state,Direction side,RandomSource rand,ModelData data,RenderType type){
    var q=data.get(QUADS);
    if(q==null)return super.getQuads(state,side,rand,data,type);
-   return side==null&&(type==null||type==RenderType.cutout())?q:List.of();
+   if(side==null&&(type==null||type==RenderType.cutout())){terrainQueries.increment();return q;}
+   return List.of();
   }
   @Override public ChunkRenderTypeSet getRenderTypes(BlockState state,RandomSource rand,ModelData data){
    return data.has(QUADS)?TYPES:super.getRenderTypes(state,rand,data);
@@ -120,6 +125,8 @@ public final class LeviathanTerrainRenderer {
   if(!enabled||!wrapped||!closed||level==null||e.visualOwner()==null){remove(pos);return null;}
   if(previous!=null&&previous.owner.equals(e.visualOwner())&&previous.mesh.equals(key))return previous.remaining;
   if(previous!=null)remove(pos);
+  long now=level.getGameTime();if(retry.getOrDefault(pos,Long.MIN_VALUE)>now)return null;
+  retry.put(pos.immutable(),now+20);
   // The rotation of a block cell differs by one from the rotation of a vertex.
   int turns=switch(e.facing()){case EAST->0;case SOUTH->1;case WEST->2;default->3;};
   var anchor=new LeviathanBlueprint.Cell(e.visualAnchorX(),5,5).rotated(turns);
@@ -153,7 +160,7 @@ public final class LeviathanTerrainRenderer {
     remaining.add(new Group(g.name(),g.material(),result));
    }
    var entry=new Entry(e.visualOwner(),key,Map.copyOf(hosts),List.copyOf(remaining),plan.baked());
-   entries.put(pos.immutable(),entry);dirty.addAll(hosts.keySet());publish();
+   entries.put(pos.immutable(),entry);retry.remove(pos);dirty.addAll(hosts.keySet());publish();
    LOG.info("IED_LEVIATHAN_TERRAIN_SECTION: {} source={} moved={} emitted={} hosts={}",key,source.stream().mapToInt(g->g.data().length/15).sum(),plan.baked(),plan.emitted(),hosts.size());
    return entry.remaining;
   }catch(RuntimeException ex){LOG.error("IED Leviathan terrain staging failed; using original renderer",ex);return null;}
@@ -167,6 +174,7 @@ public final class LeviathanTerrainRenderer {
     var entry=entries.get(p);
     if(!level.hasChunkAt(p)||!(level.getBlockEntity(p) instanceof LeviathanPartEntity e)||!e.visualFormed()||!entry.owner.equals(e.visualOwner())||e.visualMaintenance()||!LeviathanMeshRenderer.inspection(entry.owner).isEmpty())remove(p);
    }
+   if(level.getGameTime()%100==0)retry.entrySet().removeIf(r->r.getValue()<level.getGameTime());
    if(dirty.isEmpty())return;
    Set<Cell> sections=new HashSet<>();
    for(var p:dirty){
