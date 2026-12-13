@@ -35,7 +35,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   var closed=new ArrayList<Batch>();var fixed=new ArrayList<Group>();int quads=0;
   for(var batch:batches){
    if(batch.id()==0||batch.id()==2){fixed.addAll(batch.groups());quads+=batch.quads();}
-   else closed.add(batch);
+   else if((batch.id()&3)!=1)closed.add(batch);
   }
   if(quads>0)closed.add(new Batch(12,List.copyOf(fixed),quads));
   return new Section(List.copyOf(batches),List.copyOf(closed));
@@ -157,12 +157,15 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   double angle=animation.phase*360;
   state.sweep=LeviathanRenderPolicy.swept(state.sweep,LeviathanGraphicalSmoke.visualRpm(e.visualRpm()),quality,maintenance);
   boolean all=chosen.equals("all"),compat=!gpu;
-  if(state.all!=all||state.compat!=compat)state.interior=-1;
-  state.all=all;state.compat=compat;
-  int innerLod=Math.max(lod,LeviathanRenderPolicy.stable(state.interior,LeviathanRenderPolicy.interior(distance,all,compat,quality),LeviathanRenderPolicy.interior(distance*.81,all,compat,quality),LeviathanRenderPolicy.interior(distance*1.21,all,compat,quality)));
-  state.interior=innerLod;
-  String innerKey=section+"_"+innerLod;
-  Section inner=cut&&innerLod!=lod?mesh(innerKey):null;
+  String innerKey=key;
+  Section inner=null;
+  if(cut){
+   if(state.all!=all||state.compat!=compat)state.interior=-1;
+   state.all=all;state.compat=compat;
+   int innerLod=Math.max(drawLod,LeviathanRenderPolicy.stable(state.interior,LeviathanRenderPolicy.interior(distance,all,compat,quality),LeviathanRenderPolicy.interior(distance*.81,all,compat,quality),LeviathanRenderPolicy.interior(distance*1.21,all,compat,quality)));
+   state.interior=innerLod;
+   if(innerLod!=drawLod){innerKey=section+"_"+innerLod;inner=mesh(innerKey);}
+  }else state.interior=-1;
   try{
    if(gpu){
     try{TYPE.setupRenderState();try{renderBatches(key,mesh,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,shadow,inner!=null?0:-1);if(inner!=null)renderBatches(innerKey,inner,cut,maintenance,animation,angle,state.sweep,stack,null,light,overlay,true,shadow,1);return;}finally{TYPE.clearRenderState();}}
