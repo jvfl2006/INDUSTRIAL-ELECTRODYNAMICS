@@ -3249,5 +3249,6 @@
   "ied.leviathan.ui.quality.high": "Graphics: High",
   "ied.leviathan.ui.quality.balanced": "Graphics: Balanced",
   "ied.leviathan.ui.quality.fast": "Graphics: Fast",
-  "ied.leviathan.ui.brake": "Brake"
+  "ied.leviathan.ui.brake": "Brake",
+  "ied.leviathan.ui.vent_exhaust": "Relief valve: VENT EXHAUST STEAM"
 }
