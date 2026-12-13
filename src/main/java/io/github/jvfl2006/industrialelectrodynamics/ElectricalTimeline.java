@@ -13,18 +13,24 @@ final class ElectricalTimeline {
     private final BufferedWriter writer;
     private final Path file;
     private final Consumer<String> completed;
+    private final int durationTicks;
     private int ticks;
     private long rows;
     private boolean closed;
     ElectricalTimeline(Path file,Consumer<String> completed) throws IOException {
+        this(file,completed,TICKS);
+    }
+    ElectricalTimeline(Path file,Consumer<String> completed,int durationTicks) throws IOException {
+        if(durationTicks<1||durationTicks>3600)throw new IllegalArgumentException("recording ticks must be 1..3600");
+        this.durationTicks=durationTicks;
         this.file=file;this.completed=completed;
         writer=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(file)),StandardCharsets.UTF_8),65536);
-        line("IED TIMELINE v1 | 200 simulation ticks | samples are candidates until OUTCOME and TICK_END");
+        line("IED TIMELINE v2 | "+durationTicks+" simulation ticks | samples are observations, not validated conservation proofs");
         line("S tick island attempt substep dt_s valid converged residual iterations device type position | signed SI values");
         line("Relative time within tick = (substep+1)*dt_s; attempt 0 original, attempt 1 retry.");
     }
     boolean closed(){return closed;}
-    boolean lastTick(){return ticks==TICKS-1;}
+    boolean lastTick(){return ticks>=durationTicks-1;}
     void line(String s){
         if(closed)return;
         try{
@@ -35,7 +41,7 @@ final class ElectricalTimeline {
     void tickEnd(long tick,String status){
         if(closed)return;
         line("TICK_END "+tick+" "+status);
-        if(++ticks>=TICKS)finish("COMPLETE");
+        if(++ticks>=durationTicks)finish("COMPLETE");
     }
     void finish(String reason){
         if(closed)return;closed=true;
