@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** A trapped exhaust must be vented visibly in time, even with the rotor tripped. */
 class LeviathanReliefValveTest {
  private static LeviathanWorldOperation loadedTripped(int steamMb){
-  var fluids=new LeviathanSteamCircuit.Snapshot(SteamGrade.ULTRA,17,SteamGrade.SPENT,steamMb,9);
+  var fluids=new LeviathanSteamCircuit.Snapshot(SteamGrade.ULTRA,17,steamMb==0?null:SteamGrade.SPENT,steamMb,9);
   var ledger=new LeviathanWorkLedger.Persistent(0,0,0,0,0,0,0);
   var state=new LeviathanSimulation.Persistent(fluids,ledger,new LeviathanGovernor.State(0,0),true);
   var t=LeviathanStateCodec.write(state);
