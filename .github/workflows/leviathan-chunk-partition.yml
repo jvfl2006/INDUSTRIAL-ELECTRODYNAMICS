@@ -11,6 +11,7 @@ on:
       - 'tools/LeviathanChunkGeometryAudit.java'
       - 'src/main/java/**/LeviathanChunkGeometry.java'
       - 'src/main/java/**/LeviathanChunkMeshPlan.java'
+      - 'src/main/java/**/LeviathanMeshRenderer.java'
       - 'tools/LeviathanChunkMeshPlanAudit.java'
       - 'src/main/java/**/leviathan/LeviathanBlueprint.java'
       - 'src/main/java/**/leviathan/LeviathanGeometry.java'
@@ -77,3 +78,18 @@ jobs:
           name: leviathan-terrain-plan-${{ matrix.lod }}
           path: terrain-plan-${{ matrix.lod }}.log
           if-no-files-found: warn
+
+  forge-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Compile actual Forge renderer with shared mesh decoder
+        run: gradle --no-daemon --max-workers=2 compileJava
