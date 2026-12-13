@@ -3249,5 +3249,6 @@
   "ied.leviathan.ui.quality.high": "Gráfico: Alto",
   "ied.leviathan.ui.quality.balanced": "Gráfico: Equilibrado",
   "ied.leviathan.ui.quality.fast": "Gráfico: Rápido",
-  "ied.leviathan.ui.brake": "Freio"
+  "ied.leviathan.ui.brake": "Freio",
+  "ied.leviathan.ui.vent_exhaust": "Válvula de alívio: DESCARTAR VAPOR DO ESCAPE"
 }
