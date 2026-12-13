@@ -60,7 +60,13 @@ public final class LeviathanTerrainRenderer {
  static long terrainQueries(){return terrainQueries.sum();}
  static int activeSections(){return entries.size();}
  private static ClientLevel level;
- private static boolean enabled=Boolean.getBoolean("ied.leviathan.terrainRenderer");
+ // Prefer the native chunk VBO path on shader clients; explicit property overrides.
+ private static boolean enabled=initialEnabled();
+ private static boolean initialEnabled(){
+  String override=System.getProperty("ied.leviathan.terrainRenderer");
+  if(override!=null)return Boolean.parseBoolean(override);
+  return net.minecraftforge.fml.ModList.get().isLoaded("oculus")||net.minecraftforge.fml.ModList.get().isLoaded("iris");
+ }
  private static boolean wrapped;
  private LeviathanTerrainRenderer(){}
  static boolean enabled(){return enabled;}
