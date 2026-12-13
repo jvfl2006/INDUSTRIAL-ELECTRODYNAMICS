@@ -42,24 +42,34 @@ public final class LeviathanServerFixture{
   check((long)reading.getInt("inletMb")+exhausted*SteamGrade.SPENT.massUnitsPerMb==10000000L,"mass equivalent conservation");
   consume.invoke(exhaust,spent,0,exhausted);check(c.panel().getInt("exhaustMb")==0,"HBM exhaust drain");
  }
+ private static final boolean RENDER_BENCH="1".equals(System.getenv("IED_LEVIATHAN_TERRAIN_BENCH"));
+ private static final int BENCH_COUNT=Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1"));
  private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
  @SubscribeEvent public static void login(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event){
   if(!"3".equals(System.getenv("IED_LEVIATHAN_FIXTURE"))||!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
   p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
   p.getAbilities().flying=true;p.onUpdateAbilities();
-  p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
+  if(RENDER_BENCH&&BENCH_COUNT>4){
+   p.teleportTo(p.serverLevel(),BENCH_COUNT>8?175.5:149.5,221,79.5,180,90);
+  }else p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
  }
  @SubscribeEvent public static void run(ServerStartedEvent event){
   String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode)&&!"4".equals(mode))return;
   var server=event.getServer();var level=server.overworld();
   try{
-   int count=mode.equals("3")?Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1")):mode.equals("4")?1:4;
+   int count=mode.equals("3")?BENCH_COUNT:mode.equals("4")?1:4;
+   if(mode.equals("3")&&RENDER_BENCH){
+    level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false,server);
+    level.setDayTime(6000);
+   }
    for(int machine=0;machine<count;machine++){
-    int turns=mode.equals("3")?0:machine;
-    var base=mode.equals("3")?new BlockPos(128,100,128-machine*16):new BlockPos(128+turns*64,100,128);
+    boolean wide=mode.equals("3")&&RENDER_BENCH&&count>4;
+    int turns=mode.equals("3")?(wide?(machine%2)*2:0):machine;
+    var base=mode.equals("3")?new BlockPos(128+(wide?machine/8*52:0),100,128-(wide?machine%8:machine)*16):new BlockPos(128+turns*64,100,128);
     // Grounded photographic fixture; keep the three underside exhaust connections accessible.
     if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
-     if(z==5&&(x==17||x==27||x==37))continue;
+     int fixtureX=turns==2?LeviathanGeometry.LENGTH-1-x:x;
+     if(z==5&&(fixtureX==17||fixtureX==27||fixtureX==37))continue;
      var floor=base.offset(x,-1,z);level.getChunk(floor);
      check(level.isEmptyBlock(floor),"graphical floor occupied");
      check(level.setBlock(floor,Blocks.SMOOTH_STONE.defaultBlockState(),3),"graphical floor placement");

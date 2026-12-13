@@ -41,6 +41,9 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
  }
  private static final boolean PROFILE=Boolean.getBoolean("ied.leviathan.profileRenderer");
  private static long profileCalls,profileQuads,profileNanos,profileSince;
+ private static long berBatches,berStatic,berAnimated,berNanos;
+ record BerCounts(long batches,long staticQuads,long animatedQuads,long nanos){}
+ static BerCounts berCounts(){return new BerCounts(berBatches,berStatic,berAnimated,berNanos);}
  private static void profile(long start,long quads){
   long now=System.nanoTime();if(profileSince==0)profileSince=now;
   profileCalls++;profileQuads+=quads;profileNanos+=now-start;
@@ -107,11 +110,11 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   while(CLOCKS.size()>128)CLOCKS.remove(CLOCKS.keySet().iterator().next());
   double now=e.getLevel().getGameTime()+partial;
   boolean reset=!clock.initialized||now<clock.time||now-clock.time>20;
-  double rpm=Math.max(0,e.visualRpm());
+  double rpm=Math.max(0,LeviathanTerrainSmoke.visualRpm(e));
   // Compress high-speed visual rotation to avoid reverse strobing at common FPS.
   // The authoritative SI RPM and physical energy are not modified.
   double display=rpm<=120?rpm:Math.min(420,120+Math.sqrt(rpm-120)*6);
-  double opening=Math.max(0,Math.min(1,e.visualOpening())),cover=e.visualMaintenance()?1:0;
+  double opening=Math.max(0,Math.min(1,LeviathanTerrainSmoke.visualOpening(e))),cover=LeviathanTerrainSmoke.visualMaintenance(e)?1:0;
   if(reset){clock.time=now;clock.phase=e.visualPhase();clock.display=display;clock.opening=opening;clock.cover=cover;clock.initialized=true;return clock;}
   double dt=Math.max(0,Math.min(2,now-clock.time));
   if(dt>0){double blend=-Math.expm1(-dt/3);double previous=clock.display;clock.display+=(display-clock.display)*blend;clock.opening+=(opening-clock.opening)*blend;clock.cover+=Math.max(-dt/20,Math.min(dt/20,cover-clock.cover));clock.phase+=(previous+clock.display)*.5*dt/1200;clock.phase-=Math.floor(clock.phase);clock.time=now;}
@@ -148,7 +151,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   var mesh=mesh(key);if(mesh==null)return;
   LeviathanGraphicalSmoke.drawn(e.visualOwner(),section);LeviathanTerrainSmoke.observe(e.visualOwner());
   var animation=animation(e,partial);
-  boolean maintenance=e.visualMaintenance()||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
+  boolean maintenance=LeviathanTerrainSmoke.visualMaintenance(e)||animation.cover>0;boolean cut=chosen.equals("all")||chosen.equals(section)||maintenance;
   var remainder=LeviathanTerrainRenderer.remaining(e,key,mesh.source(),chosen.isEmpty()&&!maintenance);
   if(remainder!=null){mesh=REMAINING.computeIfAbsent(remainder,LeviathanMeshRenderer::batch);gpu=false;}
 
@@ -158,7 +161,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
   float orient=switch(e.facing()){case EAST->0;case SOUTH->-90;case WEST->180;default->90;};
   stack.mulPose(Axis.YP.rotationDegrees(orient));stack.translate(-e.visualAnchorX()-.5,-5.5,-5.5);
   double angle=animation.phase*360;
-  state.sweep=LeviathanRenderPolicy.swept(state.sweep,e.visualRpm(),quality,maintenance);
+  state.sweep=LeviathanRenderPolicy.swept(state.sweep,LeviathanTerrainSmoke.visualRpm(e),quality,maintenance);
   boolean all=chosen.equals("all"),compat=!gpu;
   if(state.all!=all||state.compat!=compat)state.interior=-1;
   state.all=all;state.compat=compat;
@@ -194,9 +197,14 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
      for(var group:batch.groups())draw(null,builder,group,light,overlay);
     })){
      if(consumer==null)consumer=buffers.getBuffer(TYPE);
-     long start=PROFILE?System.nanoTime():0;
+     boolean measure=PROFILE||LeviathanTerrainSmoke.enabled();
+     long start=measure?System.nanoTime():0;
      for(var group:batch.groups())draw(stack.last(),consumer,group,light,overlay);
-     if(PROFILE)profile(start,batch.quads());
+     if(measure){
+      berBatches++;berNanos+=System.nanoTime()-start;
+      if(transform==0&&!(visibility==2&&maintenance))berStatic+=batch.quads();else berAnimated+=batch.quads();
+      if(PROFILE)profile(start,batch.quads());
+     }
     }
    }finally{stack.popPose();}
   }

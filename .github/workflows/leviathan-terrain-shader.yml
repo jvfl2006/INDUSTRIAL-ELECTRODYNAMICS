@@ -1,6 +1,11 @@
-name: Leviathan 172.43 terrain shader A-B-A
+name: Leviathan 172.44 Oculus buffers A-B-A
 on:
   workflow_dispatch:
+    inputs:
+      include_16:
+        description: Include the 16-machine software-rendered stress test
+        type: boolean
+        default: false
   push:
     branches: [test-leviathan-17243-render-optimization]
     paths:
@@ -21,17 +26,41 @@ permissions:
 jobs:
   graphical:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 4
       matrix:
-        machines: [1, 4]
-        shader: ['true']
+        include:
+          - machines: 1
+            shader: 'true'
+            stack: pinned
+            scenes: 5
+          - machines: 4
+            shader: 'true'
+            stack: pinned
+            scenes: 1
+          - machines: 0
+            shader: 'true'
+            stack: pinned
+            scenes: 1
+          - machines: ${{ inputs.include_16 && 16 || 8 }}
+            shader: 'true'
+            stack: pinned
+            scenes: 1
+          - machines: 4
+            shader: 'false'
+            stack: pinned
+            scenes: 1
+          - machines: 4
+            shader: 'false'
+            stack: forge
+            scenes: 1
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
       IED_SHADER_ACTIVE: '${{ matrix.shader }}'
-      IED_SHADER_FIXTURE: '1'
+      IED_LEVIATHAN_TERRAIN_BENCH: '1'
+      IED_SHADER_FIXTURE: ${{ matrix.stack != 'forge' && '1' || '0' }}
       IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +83,7 @@ jobs:
           EOF
           printf "\nminecraft { accessTransformer = file('ied-client-smoke-at.cfg') }\n" >> "$RUNNER_TEMP/leviathan-client/build.gradle"
           mkdir -p run "$RUNNER_TEMP/leviathan-client/run"
-          printf 'lang:pt_br\ntutorialStep:none\nrenderDistance:12\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
+          printf 'lang:pt_br\ntutorialStep:none\nrenderDistance:12\nenableVsync:false\nmaxFps:260\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
           printf 'eula=true\n' > run/eula.txt
           cat > run/server.properties <<'EOF'
           level-name=ied_leviathan_graphical_world
@@ -70,6 +99,7 @@ jobs:
           generate-structures=false
           EOF
       - name: Install pinned client-only shader stack
+        if: matrix.stack != 'forge'
         shell: bash
         run: |
           set -euo pipefail
@@ -127,7 +157,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 2300s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
+          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 3120s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 240); do
@@ -137,19 +167,21 @@ jobs:
           done
           grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
           (cd "$RUNNER_TEMP/leviathan-client" && gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 verifyStandaloneRuntime --stacktrace > "$GITHUB_WORKSPACE/leviathan-remap.log" 2>&1) || { tail -100 leviathan-remap.log; exit 1; }
-          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_TERRAIN_BENCH=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 1600s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
+          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_TERRAIN_BENCH=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 2700s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
           grep -F IED_LEVIATHAN_TERRAIN_BENCH_PASS leviathan-graphical-client.log || { tail -160 leviathan-graphical-client.log; exit 1; }
           ! grep -F IED_LEVIATHAN_TERRAIN_BENCH_FAIL leviathan-graphical-client.log
-          grep -F 'IED_LEVIATHAN_TERRAIN_BENCH variant=' leviathan-graphical-client.log
-          grep -F 'IED_LEVIATHAN_STABILITY variant=terrain' leviathan-graphical-client.log
-          test "$(grep -c 'IED_LEVIATHAN_TERRAIN_BENCH variant=' leviathan-graphical-client.log)" -eq 3
-          for mode in original terrain original-recheck; do
-            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-terrain-$mode.png"
-          done
+          grep -F 'IED_LEVIATHAN_TERRAIN_BENCH scene=' leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_STABILITY scene=' leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_SUBMISSIONS scene=' leviathan-graphical-client.log
+          test "$(grep -c 'IED_LEVIATHAN_TERRAIN_BENCH scene=' leviathan-graphical-client.log)" -eq "$((3 * ${{ matrix.scenes }}))"
+          shopt -s nullglob
+          screenshots=("$RUNNER_TEMP"/leviathan-client/run/screenshots/leviathan-*.png)
+          test "${#screenshots[@]}" -eq "$((3 * ${{ matrix.scenes }}))"
+          for image in "${screenshots[@]}"; do test -s "$image"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-17243-terrain-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-17244-${{ matrix.stack }}-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log

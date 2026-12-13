@@ -248,7 +248,7 @@ def build(section,lod):
     assert all(a-1e-6<=v[0]<=b+1e-6 and 0<=v[1]<=11+1e-6 and 0<=v[2]<=11 for v in m.vertices),(label,lod)
     return m
 def write_binary(m,path):
-    groups=defaultdict(list)
+    groups=defaultdict(dict)
     for group,mat,indices in m.faces:
         v=[m.vertices[i-1] for i in indices]
         if len(v)==4:quads=[v]
@@ -257,15 +257,18 @@ def write_binary(m,path):
         for quad in quads:
             normal=cross(sub(quad[1],quad[0]),sub(quad[2],quad[0]))
             if dot(normal,normal)<1e-18:continue
-            groups[group,MAT[mat]].append((quad,unit(normal)))
+            # De-duplicate byte-identical oriented faces in the same animation/material group.
+            # Winding, UV corner order and normal are part of the serialized key.
+            face=struct.pack('>15f',*(x for p in quad for x in p),*unit(normal))
+            groups[group,MAT[mat]][face]=None
     path.parent.mkdir(parents=True,exist_ok=True)
     with path.open('wb') as raw, gzip.GzipFile(fileobj=raw,mode='wb',mtime=0) as out:
         out.write(struct.pack('>II',0x4c565431,len(groups)))
         for (group,mat),quads in groups.items():
             name=group.encode('ascii');out.write(struct.pack('>H',len(name))+name)
             out.write(struct.pack('>BI',mat,len(quads)))
-            for quad,normal in quads:
-                out.write(struct.pack('>15f',*(x for p in quad for x in p),*normal))
+            for face in quads:
+                out.write(face)
     return sum(len(v) for v in groups.values())
 def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--obj',type=Path);a=p.parse_args()
