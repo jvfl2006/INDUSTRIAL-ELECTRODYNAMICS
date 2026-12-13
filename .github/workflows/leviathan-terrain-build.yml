@@ -1,8 +1,8 @@
-name: Leviathan 172.41 terrain candidate package
+name: Leviathan 172.42 terrain candidate package
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-17241-terrain-runtime]
+    branches: [test-leviathan-17242-terrain-stability]
 permissions:
   contents: read
 concurrency:
@@ -30,7 +30,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, zipfile, shutil
-          jars=[p for p in pathlib.Path('build/libs').glob('*.jar') if '172.41' in p.name and not any(s in p.name for s in ('-sources','-javadoc','-slim'))]
+          jars=[p for p in pathlib.Path('build/libs').glob('*.jar') if '172.42' in p.name and not any(s in p.name for s in ('-sources','-javadoc','-slim'))]
           assert jars, 'no candidate jar'
           jar=max(jars,key=lambda p:p.stat().st_size)
           with zipfile.ZipFile(jar) as z:
@@ -38,13 +38,13 @@ jobs:
               for n in ('LeviathanTerrainRenderer','LeviathanSectionMeshPlan','LeviathanMeshRenderer'):
                   assert 'io/github/jvfl2006/industrialelectrodynamics/'+n+'.class' in files,n
               assert 'assets/industrialelectrodynamics/textures/block/leviathan_terrain_atlas.png' in files
-              assert '172.41' in z.read('META-INF/mods.toml').decode()
+              assert '172.42' in z.read('META-INF/mods.toml').decode()
           dest=pathlib.Path('candidate');dest.mkdir(exist_ok=True)
           shutil.copy2(jar,dest/jar.name)
           print('IED_LEVIATHAN_PACKAGE_PASS',jar.name)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-leviathan-172.41-terrain-${{ github.run_id }}-${{ github.run_attempt }}
+          name: IED-leviathan-172.42-terrain-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/*.jar
           if-no-files-found: error
