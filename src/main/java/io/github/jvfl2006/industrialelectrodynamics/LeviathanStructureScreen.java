@@ -39,9 +39,11 @@ final class LeviathanStructureScreen extends Screen{
   }
   if(tab==3){String[] bodies={"","hp_ip","lp_a","lp_b","lp_c","all"};var bt=Button.builder(tr("cutaway"),b->{var id=data.getUUID("token");String old=LeviathanMeshRenderer.inspection(id);String next=bodies[(Arrays.asList(bodies).indexOf(old)+1)%bodies.length];LeviathanMeshRenderer.setInspection(id,next);b.setMessage(Component.literal(tr("cutaway").getString()+": "+(next.isEmpty()?"OFF":next)));}).bounds(x+8,bottom,half,18).build();addRenderableWidget(bt);
    var qualityButton=Button.builder(qualityLabel(),b->{LeviathanClientQuality.cycle();b.setMessage(qualityLabel());}).bounds(x+10+half,bottom,half,18).build();
-   qualityButton.active=!LeviathanClientQuality.locked();addRenderableWidget(qualityButton);}
+   qualityButton.active=!LeviathanClientQuality.locked();addRenderableWidget(qualityButton);
+   addRenderableWidget(Button.builder(terrainLabel(),b->{LeviathanTerrainRenderer.toggle();b.setMessage(terrainLabel());}).bounds(x+8,bottom-21,w-16,18).build());}
   refresh();
  }
+ private static Component terrainLabel(){return Component.literal("Renderer: "+(LeviathanTerrainRenderer.enabled()?"Terrain (experimental)":"Original"));}
  private static Component qualityLabel(){return Component.translatable("ied.leviathan.ui.quality."+LeviathanClientQuality.get().name().toLowerCase(Locale.ROOT));}
  private void refresh(){boolean edit=age<100&&data.getBoolean("editable");for(var b:controls)b.active=edit;
   if(form!=null)form.active=edit&&!data.getBoolean("formed");
