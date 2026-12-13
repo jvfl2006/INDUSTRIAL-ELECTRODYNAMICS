@@ -282,5 +282,35 @@
         "attenuation_distance": 40
       }
     ]
+  },
+  "leviathan_vent_open": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_vent",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_vent_open",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "leviathan_vent_hiss": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_vent",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_vent_hiss",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "leviathan_vent_close": {
+    "subtitle": "subtitles.industrialelectrodynamics.leviathan_vent",
+    "sounds": [
+      {
+        "name": "industrialelectrodynamics:leviathan_vent_close",
+        "stream": false,
+        "attenuation_distance": 80
+      }
+    ]
   }
 }
