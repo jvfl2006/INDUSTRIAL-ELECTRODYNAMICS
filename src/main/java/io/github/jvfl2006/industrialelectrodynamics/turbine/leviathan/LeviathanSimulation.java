@@ -41,9 +41,9 @@ public final class LeviathanSimulation {
   if(!Double.isFinite(torqueOnGeneratorNm)||!Double.isFinite(dt)||dt<=0)
    throw new IllegalArgumentException("invalid coupled torque");
   double omega=rpm*Math.PI/30;
-  double nextOmega=Math.max(0,omega-torqueOnGeneratorNm*dt/limits.inertia());
-  if(nextOmega>limits.maxRpm()*Math.PI/30+1e-9)
-   throw new IllegalArgumentException("shaft backdrive exceeds rated rpm");
+  // A generator can overspeed its own shaft, but the turbine cannot accept
+  // more kinetic energy than its rated speed. Excess is dissipated in the clutch.
+  double nextOmega=Math.min(limits.maxRpm()*Math.PI/30,Math.max(0,omega-torqueOnGeneratorNm*dt/limits.inertia()));
   double nextKinetic=.5*limits.inertia()*nextOmega*nextOmega;
   ledger.transferShaft(nextKinetic);
   rotor=new LeviathanRotorDynamics.State(nextKinetic);
@@ -57,7 +57,9 @@ public final class LeviathanSimulation {
  public LeviathanSimulation(LeviathanSteamCircuit circuit,SteamProfile profile,Limits limits){
   this.circuit=Objects.requireNonNull(circuit);this.profile=profile;this.limits=Objects.requireNonNull(limits);
  }
- public void trip(){tripped=true;control=new LeviathanGovernor.State(0,0);admission.reset();}
+ public void trip(){tripped=true;closeAdmission();}
+ /** Immediate stop-valve closure for the shaft brake, without latching the emergency trip. */
+ public void closeAdmission(){control=new LeviathanGovernor.State(0,0);admission.reset();}
  public boolean resetTrip(){if(rpm>1)return false;tripped=false;return true;}
  public Reading tick(LeviathanGovernor.Settings settings,double demandJ,double dragJ,boolean formed){
   var grade=circuit.snapshot().inletGrade();return tick(settings,demandJ,dragJ,formed,grade==null?null:grade.next(),limits.maxMbPerTick(),1e12);
