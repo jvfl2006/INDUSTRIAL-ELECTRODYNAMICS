@@ -3248,5 +3248,6 @@
   "ied.leviathan.deploy_cost": "Missing %s × %s for deployment.",
   "ied.leviathan.ui.quality.high": "Graphics: High",
   "ied.leviathan.ui.quality.balanced": "Graphics: Balanced",
-  "ied.leviathan.ui.quality.fast": "Graphics: Fast"
+  "ied.leviathan.ui.quality.fast": "Graphics: Fast",
+  "ied.leviathan.ui.brake": "Brake"
 }
