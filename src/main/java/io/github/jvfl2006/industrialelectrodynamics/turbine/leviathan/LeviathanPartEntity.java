@@ -146,6 +146,17 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return Drive.OFF;
   var c=controller();return c!=null&&c.operational()?c.operation().offer(level.getGameTime()):Drive.OFF;
  }
+ @Override public double coupledInertia(){
+  if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return 0;
+  var c=controller();return c!=null&&c.operational()?c.operation().shaftInertia():0;
+ }
+ @Override public void coupledTorque(double generatorTorqueNm,double sourceRpm,double dt){
+  if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return;
+  var c=controller();if(c!=null&&c.operational())try{
+   c.operation().couple(level.getGameTime(),generatorTorqueNm,sourceRpm,dt);
+   c.setChanged();
+  }catch(RuntimeException ex){c.operation().fail(ex);c.setChanged();}
+ }
  @Override public void draw(double torqueNm,double rpm){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return;
   var c=controller();if(c!=null&&c.operational())try{c.operation().draw(level.getGameTime(),torqueNm,rpm);c.setChanged();}catch(RuntimeException ex){c.operation().fail(ex);c.setChanged();}
@@ -192,6 +203,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    case "maintenance"->{if(!c.formed||!c.ready)throw new IllegalArgumentException("structure not ready");c.operation().toggleMaintenance();}
    case "service"->c.operation().service();
    case "returnInlet"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().toggleReturnInlet();}
+   case "shaftBrake"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().toggleShaftBrake();}
    default->throw new IllegalArgumentException("unknown Leviathan command");
   }
   c.notifyUpdate();
