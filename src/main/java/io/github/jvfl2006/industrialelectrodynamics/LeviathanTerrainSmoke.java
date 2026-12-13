@@ -20,7 +20,8 @@ public final class LeviathanTerrainSmoke {
  private static final Set<UUID> OWNERS=new HashSet<>();
  private static final ArrayList<Long> TIMES=new ArrayList<>();
  private static int phase,age,settle,warm,variant;
- private static long previous,queries;
+ private static long previous,queries,settledBuilds,settledInvalidations;
+ private static boolean measured;
  private static final String[] LABELS={"original","terrain","original-recheck"};
  static void observe(UUID id){if(ENABLED&&id!=null)OWNERS.add(id);}
  private static void check(boolean v,String msg){if(!v)throw new IllegalStateException(msg);}
@@ -33,7 +34,7 @@ public final class LeviathanTerrainSmoke {
  }
  private static void start(int n){
   variant=n;boolean wanted=n==1;if(LeviathanTerrainRenderer.enabled()!=wanted)LeviathanTerrainRenderer.toggle();
-  queries=LeviathanTerrainRenderer.terrainQueries();TIMES.clear();previous=0;warm=0;phase=2;
+  queries=LeviathanTerrainRenderer.terrainQueries();TIMES.clear();previous=0;warm=0;measured=false;phase=2;
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
   if(!ENABLED||e.phase!=TickEvent.Phase.END||phase==9)return;
@@ -53,13 +54,18 @@ public final class LeviathanTerrainSmoke {
   try{
    long now=System.nanoTime(),elapsed=previous==0?0:now-previous;previous=now;
    if(++warm<=100)return;
-   if(elapsed>0)TIMES.add(elapsed);if(TIMES.size()<180)return;
+   if(!measured){
+    if(variant==1&&(LeviathanTerrainRenderer.activeSections()<MACHINES*9||LeviathanTerrainRenderer.queued()!=0)){check(warm<1800,"terrain did not stabilize");return;}
+    settledBuilds=LeviathanTerrainRenderer.builds();settledInvalidations=LeviathanTerrainRenderer.invalidations();measured=true;return;
+   }
+   if(elapsed>0)TIMES.add(elapsed);if(TIMES.size()<240)return;
    check(shader(),"shader disabled during benchmark");
    int active=LeviathanTerrainRenderer.activeSections();long used=LeviathanTerrainRenderer.terrainQueries()-queries;
-   if(variant==1){check(active>=MACHINES*4,"insufficient terrain sections "+active);check(used>0,"terrain model never queried");}
+   if(variant==1){check(active>=MACHINES*9,"insufficient terrain sections "+active);check(used>0,"terrain model never queried");check(LeviathanTerrainRenderer.builds()==settledBuilds,"stationary terrain rebuilt");check(LeviathanTerrainRenderer.invalidations()==settledInvalidations,"stationary chunks invalidated");}
    else check(active==0,"stale terrain sections in original mode");
    var sorted=TIMES.stream().sorted().toList();
-   LOG.info("IED_LEVIATHAN_TERRAIN_BENCH variant={} machines={} p50_ms={} p95_ms={} sections={} queries={}",LABELS[variant],MACHINES,sorted.get(89)/1e6,sorted.get(170)/1e6,active,used);
+   LOG.info("IED_LEVIATHAN_TERRAIN_BENCH variant={} machines={} p50_ms={} p95_ms={} sections={} queries={}",LABELS[variant],MACHINES,sorted.get(119)/1e6,sorted.get(227)/1e6,active,used);
+   LOG.info("IED_LEVIATHAN_STABILITY variant={} p99_ms={} max_ms={} frames_over_1000ms={} rebuilds={} invalidations={}",LABELS[variant],sorted.get(237)/1e6,sorted.get(239)/1e6,sorted.stream().filter(t->t>1000000000L).count(),LeviathanTerrainRenderer.builds()-settledBuilds,LeviathanTerrainRenderer.invalidations()-settledInvalidations);
    Screenshot.grab(mc.gameDirectory,"leviathan-terrain-"+LABELS[variant]+".png",mc.getMainRenderTarget(),msg->LOG.info("Terrain screenshot: {}",msg.getString()));
    if(variant<2){start(variant+1);return;}
    LOG.info("IED_LEVIATHAN_TERRAIN_BENCH_PASS machines={}",MACHINES);phase=9;mc.stop();
