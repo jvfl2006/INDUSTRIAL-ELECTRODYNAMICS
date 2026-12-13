@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 final class LeviathanStructureScreen extends Screen{
  private final BlockPos pos;private CompoundTag data;private int x,y,w,h,tab,ticks,age;
  private final Map<String,EditBox> fields=new LinkedHashMap<>();
- private final List<Button> controls=new ArrayList<>();private Button form,release,apply,service,maintenance,brake;
+ private final List<Button> controls=new ArrayList<>();private Button form,release,apply,service,maintenance,brake,vent;
  private String mode="STOP",grade="SPENT";private boolean reset;
  private static final String[] TABS={"overview","control","steam","shaft","structure_tab","service_tab","history_tab"};
  private LeviathanStructureScreen(BlockPos p,CompoundTag d){super(Component.literal("LVT-1700 | LEVIATHAN"));pos=p;data=d;mode=d.getString("mode");grade=d.getString("targetGrade");}
@@ -21,8 +21,8 @@ final class LeviathanStructureScreen extends Screen{
  void fixtureTab(int t){changeTab(t);}
  private void changeTab(int t){tab=t;rebuildWidgets();}
  @Override protected void init(){
-  w=Math.min(362,width-12);h=Math.min(228,height-12);x=(width-w)/2;y=(height-h)/2;
-  fields.clear();controls.clear();form=release=apply=service=maintenance=brake=null;
+  w=Math.min(362,width-12);h=Math.min(260,height-12);x=(width-w)/2;y=(height-h)/2;
+  fields.clear();controls.clear();form=release=apply=service=maintenance=brake=vent=null;
   for(int i=0;i<TABS.length;i++){final int t=i;int a=x+6+i*(w-12)/7,b=x+6+(i+1)*(w-12)/7;var bt=button(TABS[i],a,y+26,b-a-1,()->changeTab(t));bt.active=i!=tab;}
   int bottom=y+h-23,half=(w-18)/2;
   switch(tab){
@@ -33,6 +33,7 @@ final class LeviathanStructureScreen extends Screen{
     String[] keys={"targetRpm","manualOpening","kp","ki","ramp"};for(int i=0;i<keys.length;i++){String k=keys[i];int a=x+8+(i%2)*(half+2),b=y+85+(i/2)*30;var f=new EditBox(font,a,b,half-1,17,tr(k));f.setMaxLength(14);f.setValue(Double.toString(data.getDouble(k)));fields.put(k,addRenderableWidget(f));}
     apply=button("apply",x+8,bottom,half,()->sendApply(false));controls.add(apply);controls.add(button("reset_apply",x+10+half,bottom,half,()->sendApply(true)));
    }
+   case 2->{vent=button("vent_exhaust",x+8,bottom,w-16,()->send("ventExhaust"));}
    case 4->{form=button("form",x+8,bottom,half,()->send("form"));release=button("release",x+10+half,bottom,half,()->{send("release");onClose();});}
    case 5->{maintenance=button("maintenance_toggle",x+8,y+h-45,half,()->send("maintenance"));service=button("service",x+10+half,y+h-45,half,()->send("service"));controls.add(button("reset_fault",x+8,bottom,half,()->send("resetFault")));controls.add(button("return_inlet",x+10+half,bottom,half,()->send("returnInlet")));}
    case 0->{controls.add(button("trip",x+8,bottom,half,()->send("trip")));}
@@ -54,6 +55,8 @@ final class LeviathanStructureScreen extends Screen{
   if(maintenance!=null)maintenance.active=edit&&data.getBoolean("formed")&&data.getBoolean("ready")&&(data.getBoolean("maintenance")||data.getBoolean("canMaintain"));
   if(service!=null)service.active=edit&&data.getBoolean("maintenance")&&data.getBoolean("canMaintain");
   if(brake!=null){brake.active=edit&&data.getBoolean("formed")&&data.getBoolean("ready")&&data.getBoolean("available")&&!data.getBoolean("maintenance");brake.setMessage(brakeLabel());}
+  // Venting must remain possible while tripped, faulted or otherwise offline.
+  if(vent!=null)vent.active=edit&&data.getBoolean("formed")&&data.getInt("exhaustMb")>0;
  }
  private CompoundTag command(String a){var n=new CompoundTag();n.putUUID("token",data.getUUID("token"));n.putString("action",a);return n;}
  private void send(String a){LabNetwork.request(pos,true,command(a));}
