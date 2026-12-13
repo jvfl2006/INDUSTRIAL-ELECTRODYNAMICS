@@ -14,6 +14,8 @@ public interface MechanicalEndpoint {
     default void delivered(double torqueNm,double rpm){}
     /** Positive only for a receptive finite-inertia shaft, unlike a fixed speed source. */
     default double coupledInertia(){return 0;}
+    /** Read coupled RPM even after this tick has consumed its torque allowance. */
+    default double coupledRpm(){return drive().rpm();}
     /** Signed reaction impulse, positive generator torque extracts energy from this shaft. */
     default void coupledTorque(double generatorTorqueNm,double sourceRpm,double dt){}
 
