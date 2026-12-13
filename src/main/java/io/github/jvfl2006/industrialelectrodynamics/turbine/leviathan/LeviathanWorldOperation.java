@@ -57,7 +57,7 @@ public final class LeviathanWorldOperation {
  public void toggleShaftBrake(){
   if(maintenance)throw new IllegalArgumentException("release maintenance first");
   shaftBrake=!shaftBrake;
-  if(shaftBrake)settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());
+  if(shaftBrake){simulation.closeAdmission();settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());}
  }
  public void toggleReturnInlet(){if(maintenance||opening()!=0||settings.mode()!=LeviathanGovernor.Mode.STOP&&settings.mode()!=LeviathanGovernor.Mode.TRIP)throw new IllegalArgumentException("close admission first");returnInlet=!returnInlet;}
  public boolean canMaintain(){return rpm()<=1&&opening()==0&&circuit.snapshot().inletMb()==0&&circuit.snapshot().exhaustMb()==0;}
