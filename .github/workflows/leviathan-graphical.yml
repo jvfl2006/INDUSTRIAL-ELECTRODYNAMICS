@@ -1,8 +1,8 @@
-name: Leviathan Complementary paired static transform cache
+name: Leviathan closed casing mixed orientation shader benchmark
 on:
   workflow_dispatch:
   push:
-    branches: [test-leviathan-complementary-static-cache]
+    branches: [test-leviathan-closed-cache-rotation]
     paths:
       - '.github/workflows/leviathan-graphical.yml'
       - 'src/main/java/**/Leviathan*.java'
@@ -26,12 +26,13 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        machines: [1, 4]
+        machines: [4]
         shader: ['true']
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
       IED_SHADER_ACTIVE: '${{ matrix.shader }}'
       IED_SHADER_FIXTURE: '1'
+      IED_LEVIATHAN_MIXED_ORIENTATION: '1'
       IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
     steps:
       - uses: actions/checkout@v4
@@ -153,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: leviathan-static-cache-${{ matrix.shader }}-${{ matrix.machines }}
+          name: leviathan-closed-cache-rotation-${{ matrix.shader }}-${{ matrix.machines }}
           path: |
             leviathan-graphical-server.log
             leviathan-graphical-client.log
