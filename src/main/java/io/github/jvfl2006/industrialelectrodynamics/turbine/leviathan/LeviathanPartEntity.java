@@ -335,4 +335,6 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");visualFlow=Math.max(0,Math.min(1,tag.getDouble("VisualFlow")));visualLoad=Math.max(0,Math.min(1,tag.getDouble("VisualLoad")));}
   else if(isSupervisor()&&tag.contains("LeviathanOperation",10)){operation().load(tag.getCompound("LeviathanOperation"));if(!formed)operation().structureLost();}
  }
+ @Override public net.minecraftforge.client.model.data.ModelData getModelData(){return io.github.jvfl2006.industrialelectrodynamics.LeviathanTerrainData.get(this);}
+ public BlockPos visualOwnerPosition(){return owner;}
 }
