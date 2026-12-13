@@ -291,7 +291,10 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
                 double current=RotationalDynamics.radiansPerSecond(angularVelocity);
                 float maxTorque=segment.forceSupplier.sourceForce(angularVelocity);
                 if (!Float.isFinite(maxTorque) || maxTorque<0) maxTorque=0;
-                double applied=RotationalDynamics.driveTorque(target,current,inertia,maxTorque,dt);
+                double coupledInertia=segment.forceSupplier.coupledInertia();
+                double applied=coupledInertia>0
+                    ?RotationalDynamics.coupledTorque(target,current,coupledInertia,inertia,maxTorque,dt)
+                    :RotationalDynamics.driveTorque(target,current,inertia,maxTorque,dt);
                 var step=RotationalDynamics.step(current,inertia,applied,dt);
                 angularVelocity=(float)RotationalDynamics.rpm(step.omega());
                 segment.forceSupplier.receiveAppliedTorque((float)applied,maxTorque);
@@ -347,6 +350,8 @@ public class RotorBehaviour extends SegmentedBehaviour<RotorBehaviour> implement
     }
 
     public interface IForceSource {
+        /** Finite inertia in kg m² reflected to this rotor, 0 for ideal one-way sources. */
+        default double coupledInertia(){return 0;}
         float sourceForce(float velocity);
         float forceSpeed();
         default void receiveUsedForce(float percent) { }
