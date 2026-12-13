@@ -31,6 +31,8 @@ public final class LeviathanFluidPort implements IFluidHandler {
   var fluid=ForgeRegistries.FLUIDS.getValue(new ResourceLocation(grade.fluidId()));
   return fluid==null?FluidStack.EMPTY:new FluidStack(fluid,mb);
  }
+ /** Exact internal reservoir snapshot, not the intentionally virtual Forge admission slot. */
+ public LeviathanSteamCircuit.Snapshot diagnosticSnapshot(){return circuit.snapshot();}
  @Override public int getTanks(){return 1;}
  @Override public FluidStack getFluidInTank(int tank){
   if(tank!=0)return FluidStack.EMPTY;var s=circuit.snapshot();
