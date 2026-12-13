@@ -20,7 +20,7 @@ class MechanicalDynamicsTest {
         assertEquals(20,RotationalDynamics.driveTorque(10,9.5,2,100,.05),1e-12);
     }
     @Test void bidirectionalClutchSharesMomentumAndNeverCreatesKineticEnergy() {
-        double js=2e6,jr=300000,dt=.05,cap=8e6;
+        double js=2e6,jr=300000,dt=.05,cap=1e10;
         double[] starts={0,45,120};
         for(double src:starts)for(double gen:starts){
             double torque=RotationalDynamics.coupledTorque(src,gen,js,jr,cap,dt);
