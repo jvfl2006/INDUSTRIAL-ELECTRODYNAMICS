@@ -10,6 +10,10 @@ on:
       - 'tools/generate_leviathan_study.py'
       - 'tools/LeviathanChunkGeometryAudit.java'
       - 'src/main/java/**/LeviathanChunkGeometry.java'
+      - 'src/main/java/**/LeviathanChunkMeshPlan.java'
+      - 'tools/LeviathanChunkMeshPlanAudit.java'
+      - 'src/main/java/**/leviathan/LeviathanBlueprint.java'
+      - 'src/main/java/**/leviathan/LeviathanGeometry.java'
 permissions:
   contents: read
 jobs:
@@ -44,3 +48,32 @@ jobs:
           mkdir -p /tmp/leviathan-geometry-audit
           javac -d /tmp/leviathan-geometry-audit src/main/java/io/github/jvfl2006/industrialelectrodynamics/LeviathanChunkGeometry.java tools/LeviathanChunkGeometryAudit.java
           java -cp /tmp/leviathan-geometry-audit io.github.jvfl2006.industrialelectrodynamics.LeviathanChunkGeometryAudit
+
+  terrain-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lod: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate actual runtime mesh assets
+        run: python3 tools/generate_leviathan_runtime.py --output /tmp/leviathan-assets
+      - name: Audit block-hosted geometry without loading Minecraft
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/leviathan-plan
+          root=src/main/java/io/github/jvfl2006/industrialelectrodynamics
+          javac -d /tmp/leviathan-plan "$root/LeviathanChunkGeometry.java" "$root/LeviathanChunkMeshPlan.java" "$root/turbine/leviathan/LeviathanBlueprint.java" "$root/turbine/leviathan/LeviathanGeometry.java" tools/LeviathanChunkMeshPlanAudit.java
+          java -Xmx2g -cp /tmp/leviathan-plan io.github.jvfl2006.industrialelectrodynamics.LeviathanChunkMeshPlanAudit /tmp/leviathan-assets/assets/industrialelectrodynamics/leviathan/mesh ${{ matrix.lod }} | tee terrain-plan-${{ matrix.lod }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-terrain-plan-${{ matrix.lod }}
+          path: terrain-plan-${{ matrix.lod }}.log
+          if-no-files-found: warn
