@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.*;
+import java.util.concurrent.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
@@ -42,7 +43,18 @@ public final class LeviathanTerrainRenderer {
  private record Snapshot(ClientLevel level,Map<BlockPos,ModelData> data){}
  private static volatile Snapshot snapshot=new Snapshot(null,Map.of());
  private static final Map<BlockPos,Entry> entries=new HashMap<>();
- private static final Set<BlockPos> dirty=new HashSet<>();
+ private static final Set<BlockPos> dirty=new LinkedHashSet<>();
+ private static final Map<BlockPos,Request> requests=new LinkedHashMap<>();
+ private static final Map<BlockPos,Long> stableSince=new HashMap<>();
+ private record Request(UUID owner,String key,List<Group> source,int turns,boolean ground,BlockPos aligned,Cell offset,TextureAtlasSprite sprite){}
+ private record Work(BlockPos pos,Request request,CompletableFuture<Entry> result){}
+ private static Work work;
+ private static final ExecutorService WORKER=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"IED-Leviathan-mesh");t.setDaemon(true);t.setPriority(Thread.NORM_PRIORITY-1);return t;});
+ private static boolean changed;
+ private static long builds,invalidations;
+ static long builds(){return builds;}
+ static long invalidations(){return invalidations;}
+ static int queued(){return requests.size()+(work==null?0:1)+dirty.size();}
  private static final Map<BlockPos,Long> retry=new HashMap<>();
  private static final java.util.concurrent.atomic.LongAdder terrainQueries=new java.util.concurrent.atomic.LongAdder();
  static long terrainQueries(){return terrainQueries.sum();}
@@ -55,11 +67,11 @@ public final class LeviathanTerrainRenderer {
  static void toggle(){enabled=!enabled;clear();}
  static void clear(){
   for(var e:entries.values())dirty.addAll(e.hosts.keySet());
-  entries.clear();retry.clear();publish();
+  entries.clear();retry.clear();requests.clear();stableSince.clear();changed=true;publish();
  }
  private static void world(){
   var current=Minecraft.getInstance().level;
-  if(level!=current){entries.clear();dirty.clear();retry.clear();level=current;snapshot=new Snapshot(level,Map.of());}
+  if(level!=current){entries.clear();dirty.clear();retry.clear();requests.clear();stableSince.clear();changed=false;level=current;snapshot=new Snapshot(level,Map.of());}
  }
  @SubscribeEvent public static void models(ModelEvent.ModifyBakingResult event){
   int count=0;
@@ -117,16 +129,21 @@ public final class LeviathanTerrainRenderer {
   snapshot=new Snapshot(level,Map.copyOf(data));
  }
  private static void remove(BlockPos p){
-  var old=entries.remove(p);if(old!=null){dirty.addAll(old.hosts.keySet());publish();}
+  requests.remove(p);stableSince.remove(p);retry.remove(p);
+  var old=entries.remove(p);if(old!=null){dirty.addAll(old.hosts.keySet());changed=true;}
  }
+ static void clearOwner(UUID owner){for(var p:List.copyOf(entries.keySet()))if(entries.get(p).owner.equals(owner))remove(p);requests.entrySet().removeIf(e->e.getValue().owner.equals(owner));}
  /** Returns null for original BER or a filtered immutable group list for the candidate. */
  static List<Group> remaining(LeviathanPartEntity e,String key,List<Group> source,boolean closed){
   world();var pos=e.getBlockPos();var previous=entries.get(pos);
   if(!enabled||!wrapped||!closed||level==null||e.visualOwner()==null){remove(pos);return null;}
-  if(previous!=null&&previous.owner.equals(e.visualOwner())&&previous.mesh.equals(key))return previous.remaining;
-  if(previous!=null)remove(pos);
-  long now=level.getGameTime();if(retry.getOrDefault(pos,Long.MIN_VALUE)>now)return null;
-  retry.put(pos.immutable(),now+20);
+  if(previous!=null&&!previous.owner.equals(e.visualOwner())){remove(pos);previous=null;}
+  if(previous!=null&&previous.mesh.equals(key)){requests.remove(pos);stableSince.remove(pos);return previous.remaining;}
+  long now=level.getGameTime();
+  if(retry.getOrDefault(pos,Long.MIN_VALUE)>now)return previous==null?null:previous.remaining;
+  var existing=requests.get(pos);
+  if(existing!=null&&existing.owner.equals(e.visualOwner())&&existing.key.equals(key))return previous==null?null:previous.remaining;
+  if(requests.size()>=64&&!requests.containsKey(pos))return previous==null?null:previous.remaining;
   // The rotation of a block cell differs by one from the rotation of a vertex.
   int turns=switch(e.facing()){case EAST->0;case SOUTH->1;case WEST->2;default->3;};
   var anchor=new LeviathanBlueprint.Cell(e.visualAnchorX(),5,5).rotated(turns);
@@ -137,21 +154,24 @@ public final class LeviathanTerrainRenderer {
   if(!ground&&!base.offset(legacyOrigin.x(),legacyOrigin.y(),legacyOrigin.z()).equals(e.visualOwnerPosition()))return null;
   var aligned=new BlockPos(Math.floorDiv(base.getX(),16)*16,Math.floorDiv(base.getY(),16)*16,Math.floorDiv(base.getZ(),16)*16);
   var offset=new Cell(base.getX()-aligned.getX(),base.getY()-aligned.getY(),base.getZ()-aligned.getZ());
-  try{
-   var plan=LeviathanSectionMeshPlan.build(source,turns,ground,offset);
-   var sprite=Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(SPRITE);
-   if(!sprite.contents().name().equals(SPRITE))return null;
+  var sprite=Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(SPRITE);
+  if(!sprite.contents().name().equals(SPRITE))return previous==null?null:previous.remaining;
+  var req=new Request(e.visualOwner(),key,source,turns,ground,aligned,offset,sprite);
+  requests.put(pos.immutable(),req);stableSince.put(pos.immutable(),now);
+  return previous==null?null:previous.remaining;
+ }
+ // Pure CPU preparation: no Level, Minecraft, GL calls, or client world reads.
+ private static Entry prepare(Request r){
+   var plan=LeviathanSectionMeshPlan.build(r.source,r.turns,r.ground,r.offset);
    var hosts=new HashMap<BlockPos,List<BakedQuad>>();
    for(var h:plan.hosts().entrySet()){
-    var cell=h.getKey();var p=aligned.offset(cell.x(),cell.y(),cell.z());
-    if(!host(p))return null; // do not suppress any source if any terrain host is missing
-    var quads=new ArrayList<BakedQuad>();
-    for(var face:h.getValue())quads.add(bake(face.quad(),sprite));
+    var cell=h.getKey();var p=r.aligned.offset(cell.x(),cell.y(),cell.z());
+    var quads=new ArrayList<BakedQuad>(h.getValue().size());
+    for(var face:h.getValue())quads.add(bake(face.quad(),r.sprite));
     hosts.put(p,List.copyOf(quads));
    }
-   if(hosts.isEmpty())return null;
    var remaining=new ArrayList<Group>();
-   for(var g:source){
+   for(var g:r.source){
     var a=g.data();int count=0;
     for(int i=0;i<a.length/15;i++)if(plan.fallback().contains(new Face(g.name(),g.material(),i)))count++;
     if(count==0)continue;if(count==a.length/15){remaining.add(g);continue;}
@@ -159,29 +179,54 @@ public final class LeviathanTerrainRenderer {
     for(int i=0;i<a.length/15;i++)if(plan.fallback().contains(new Face(g.name(),g.material(),i))){System.arraycopy(a,i*15,result,k,15);k+=15;}
     remaining.add(new Group(g.name(),g.material(),result));
    }
-   var entry=new Entry(e.visualOwner(),key,Map.copyOf(hosts),List.copyOf(remaining),plan.baked());
-   entries.put(pos.immutable(),entry);retry.remove(pos);dirty.addAll(hosts.keySet());publish();
-   LOG.info("IED_LEVIATHAN_TERRAIN_SECTION: {} source={} moved={} emitted={} hosts={}",key,source.stream().mapToInt(g->g.data().length/15).sum(),plan.baked(),plan.emitted(),hosts.size());
-   return entry.remaining;
-  }catch(RuntimeException ex){LOG.error("IED Leviathan terrain staging failed; using original renderer",ex);return null;}
+   return new Entry(r.owner,r.key,Map.copyOf(hosts),List.copyOf(remaining),plan.baked());
+ }
+ private static boolean valid(BlockPos pos,UUID owner){
+  return level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof LeviathanPartEntity e&&e.visualFormed()&&owner.equals(e.visualOwner())&&!e.visualMaintenance()&&LeviathanMeshRenderer.inspection(owner).isEmpty();
+ }
+ private static void process(){
+  long now=level.getGameTime();
+  if(work!=null&&work.result.isDone()){
+   var done=work;work=null;
+   if(requests.get(done.pos)==done.request){
+    requests.remove(done.pos);stableSince.remove(done.pos);
+    try{
+     var entry=done.result.join();
+     if(enabled&&valid(done.pos,entry.owner)&&!entry.hosts.isEmpty()&&entry.hosts.keySet().stream().allMatch(LeviathanTerrainRenderer::host)){
+      var old=entries.put(done.pos,entry);if(old!=null)dirty.addAll(old.hosts.keySet());
+      dirty.addAll(entry.hosts.keySet());changed=true;builds++;
+      LOG.info("IED_LEVIATHAN_TERRAIN_SECTION: {} moved={} hosts={} builds={}",entry.mesh,entry.moved,entry.hosts.size(),builds);
+     }else retry.put(done.pos,now+200);
+    }catch(RuntimeException ex){retry.put(done.pos,now+200);LOG.warn("IED terrain preparation failed; retained original/previous geometry",ex);}
+   }
+  }
+  if(work==null&&dirty.isEmpty()&&enabled){
+   for(var pending:requests.entrySet()){
+    var pos=pending.getKey();var r=pending.getValue();
+    if(!valid(pos,r.owner)||now-stableSince.getOrDefault(pos,now)<20)continue;
+    work=new Work(pos,r,CompletableFuture.supplyAsync(()->prepare(r),WORKER));break;
+   }
+  }
  }
  @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
  public static final class Events{
   @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
    if(event.phase!=TickEvent.Phase.END)return;world();if(level==null)return;
-   // Remove stale entries on destruction, world/chunk unload or opening even if offscreen.
-   for(var p:List.copyOf(entries.keySet())){
-    var entry=entries.get(p);
-    if(!level.hasChunkAt(p)||!(level.getBlockEntity(p) instanceof LeviathanPartEntity e)||!e.visualFormed()||!entry.owner.equals(e.visualOwner())||e.visualMaintenance()||!LeviathanMeshRenderer.inspection(entry.owner).isEmpty())remove(p);
-   }
+   for(var p:List.copyOf(entries.keySet()))if(!valid(p,entries.get(p).owner))remove(p);
+   for(var p:List.copyOf(requests.keySet()))if(!valid(p,requests.get(p).owner)){requests.remove(p);stableSince.remove(p);}
    if(level.getGameTime()%100==0)retry.entrySet().removeIf(r->r.getValue()<level.getGameTime());
-   if(dirty.isEmpty())return;
-   Set<Cell> sections=new HashSet<>();
-   for(var p:dirty){
+   process();
+   if(changed){publish();changed=false;}
+   // Limit invalidation to two distinct chunk sections per tick.
+   Set<Cell> sections=new LinkedHashSet<>();
+   for(var it=dirty.iterator();it.hasNext();){
+    var p=it.next();var sec=new Cell(Math.floorDiv(p.getX(),16),Math.floorDiv(p.getY(),16),Math.floorDiv(p.getZ(),16));
+    if(!sections.contains(sec)&&sections.size()>=2)continue;
+    sections.add(sec);
     if(level.hasChunkAt(p)){var be=level.getBlockEntity(p);if(be!=null)be.requestModelDataUpdate();}
-    sections.add(new Cell(Math.floorDiv(p.getX(),16),Math.floorDiv(p.getY(),16),Math.floorDiv(p.getZ(),16)));
+    it.remove();
    }
-   dirty.clear();for(var s:sections)Minecraft.getInstance().levelRenderer.setSectionDirtyWithNeighbors(s.x(),s.y(),s.z());
+   for(var sec:sections){Minecraft.getInstance().levelRenderer.setSectionDirtyWithNeighbors(sec.x(),sec.y(),sec.z());invalidations++;}
   }
  }
 }
