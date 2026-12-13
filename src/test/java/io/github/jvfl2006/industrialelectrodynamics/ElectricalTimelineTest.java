@@ -28,6 +28,28 @@ class ElectricalTimelineTest {
             assertFalse(body.contains("not recorded"));
         }
     }
+    @Test void customDurationUsesExactlySelectedTicksAndPreservesFluidEvents() throws Exception {
+        var file=dir.resolve("steam-60-seconds.txt.gz");
+        var notices=new ArrayList<String>();
+        var r=new ElectricalTimeline(file,notices::add,1200);
+        assertFalse(r.lastTick());
+        r.line("FLUID tick=1 pos=1,2,3 op=fill action=EXECUTE requested_mb=10000 actual_mb=10000");
+        for(int i=0;i<1199;i++)r.tickEnd(i,"steam");
+        assertTrue(r.lastTick());
+        assertFalse(r.closed());
+        r.tickEnd(1199,"steam");
+        assertTrue(r.closed());
+        assertEquals(1,notices.size());
+        try(var in=new GZIPInputStream(Files.newInputStream(file))){
+            String body=new String(in.readAllBytes(),StandardCharsets.UTF_8);
+            assertTrue(body.contains("FLUID tick=1"));
+            assertTrue(body.contains("END COMPLETE ticks=1200"));
+            assertEquals(1200,body.lines().filter(x->x.startsWith("TICK_END ")).count());
+        }
+    }
+    @Test void customDurationRejectsUnboundedRecordings() {
+        assertThrows(IllegalArgumentException.class,()->new ElectricalTimeline(dir.resolve("bad.gz"),s->{},3601));
+    }
     @Test void incompleteRecordingIsExplicitAndReadable() throws Exception {
         var file=dir.resolve("partial.txt.gz");
         var messages=new ArrayList<String>();
