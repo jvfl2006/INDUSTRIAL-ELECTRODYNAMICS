@@ -271,6 +271,9 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--obj',type=Path);a=p.parse_args()
     root=a.output/'assets/industrialelectrodynamics'
     atlas(root/'textures/leviathan/material_atlas.png')
+    terrain=root/'textures/block/leviathan_terrain_atlas.png'
+    terrain.parent.mkdir(parents=True,exist_ok=True)
+    terrain.write_bytes((root/'textures/leviathan/material_atlas.png').read_bytes())
     totals=[0]*5
     for section in SECTIONS:
         for lod in range(5):
