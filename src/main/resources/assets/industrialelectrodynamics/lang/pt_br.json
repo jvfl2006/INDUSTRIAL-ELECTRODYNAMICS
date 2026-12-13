@@ -3248,5 +3248,6 @@
   "ied.leviathan.deploy_cost": "Faltam %s × %s para a montagem.",
   "ied.leviathan.ui.quality.high": "Gráfico: Alto",
   "ied.leviathan.ui.quality.balanced": "Gráfico: Equilibrado",
-  "ied.leviathan.ui.quality.fast": "Gráfico: Rápido"
+  "ied.leviathan.ui.quality.fast": "Gráfico: Rápido",
+  "ied.leviathan.ui.brake": "Freio"
 }
