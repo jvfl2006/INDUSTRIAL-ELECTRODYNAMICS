@@ -203,6 +203,12 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    case "release"->{if(c.formed&&c.groundLayout){c.pickUp(player);return;}if(c.formed)c.release();}
    case "apply"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().configure(tag);}
    case "trip"->c.operation().emergencyStop();
+   case "ventExhaust"->{
+    // Explicit player action bypasses operation availability and trip latches;
+    // a disabled shaft must never block physical pressure relief.
+    int mb=c.operation().ventExhaust();
+    player.displayClientMessage(Component.literal("Leviathan: alivio do escape liberou "+mb+" mB de vapor para a atmosfera."),false);
+   }
    case "resetFault"->c.operation().resetLocalFault();
    case "maintenance"->{if(!c.formed||!c.ready)throw new IllegalArgumentException("structure not ready");c.operation().toggleMaintenance();}
    case "service"->c.operation().service();
