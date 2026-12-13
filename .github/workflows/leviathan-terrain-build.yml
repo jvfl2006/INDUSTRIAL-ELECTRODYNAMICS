@@ -1,0 +1,50 @@
+name: Leviathan 172.41 terrain candidate package
+on:
+  workflow_dispatch:
+  push:
+    branches: [test-leviathan-17241-terrain-runtime]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build and test Forge candidate
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+          gradle --no-daemon --max-workers=2 --stacktrace build
+      - name: Verify packaged terrain backend and unique version
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, shutil
+          jars=[p for p in pathlib.Path('build/libs').glob('*.jar') if '172.41' in p.name and not any(s in p.name for s in ('-sources','-javadoc','-slim'))]
+          assert jars, 'no candidate jar'
+          jar=max(jars,key=lambda p:p.stat().st_size)
+          with zipfile.ZipFile(jar) as z:
+              files=set(z.namelist())
+              for n in ('LeviathanTerrainRenderer','LeviathanSectionMeshPlan','LeviathanMeshRenderer'):
+                  assert 'io/github/jvfl2006/industrialelectrodynamics/'+n+'.class' in files,n
+              assert 'assets/industrialelectrodynamics/textures/block/leviathan_terrain_atlas.png' in files
+              assert '172.41' in z.read('META-INF/mods.toml').decode()
+          dest=pathlib.Path('candidate');dest.mkdir(exist_ok=True)
+          shutil.copy2(jar,dest/jar.name)
+          print('IED_LEVIATHAN_PACKAGE_PASS',jar.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-leviathan-172.41-terrain-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate/*.jar
+          if-no-files-found: error
