@@ -1,0 +1,160 @@
+name: Leviathan 172.41 terrain shader A-B-A
+on:
+  workflow_dispatch:
+  push:
+    branches: [test-leviathan-17241-terrain-runtime]
+    paths:
+      - '.github/workflows/leviathan-graphical.yml'
+      - 'src/main/java/**/Leviathan*.java'
+      - 'src/main/java/**/LeviathanMeshRenderer.java'
+      - 'src/main/java/**/leviathan/**'
+      - 'src/main/java/**/LeviathanStructureScreen.java'
+      - 'tools/generate_leviathan_runtime.py'
+      - 'gradle.properties'
+      - 'src/main/resources/assets/industrialelectrodynamics/models/**'
+      - 'tools/generate_leviathan_part_textures.py'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  graphical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        machines: [1, 4]
+        shader: ['true']
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      IED_SHADER_ACTIVE: '${{ matrix.shader }}'
+      IED_SHADER_FIXTURE: '1'
+      IED_LEVIATHAN_BENCH_COUNT: '${{ matrix.machines }}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Install graphical and audio dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg
+      - name: Prepare disposable server and client
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/leviathan-client" HEAD
+          cat > "$RUNNER_TEMP/leviathan-client/ied-client-smoke-at.cfg" <<'EOF'
+          public net.minecraft.world.level.Level m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.client.multiplayer.ClientLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          public net.minecraft.server.level.ServerLevel m_142646_()Lnet/minecraft/world/level/entity/LevelEntityGetter;
+          EOF
+          printf "\nminecraft { accessTransformer = file('ied-client-smoke-at.cfg') }\n" >> "$RUNNER_TEMP/leviathan-client/build.gradle"
+          mkdir -p run "$RUNNER_TEMP/leviathan-client/run"
+          printf 'lang:pt_br\ntutorialStep:none\nrenderDistance:12\n' > "$RUNNER_TEMP/leviathan-client/run/options.txt"
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_leviathan_graphical_world
+          level-type=minecraft:flat
+          online-mode=false
+          enforce-secure-profile=false
+          server-ip=127.0.0.1
+          server-port=25571
+          view-distance=12
+          simulation-distance=4
+          spawn-protection=0
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Install pinned client-only shader stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/leviathan-client"
+          mkdir -p run/config run/shaderpacks
+          python3 - <<'PY'
+          import json, urllib.request, hashlib, pathlib, time
+          headers = {"User-Agent":"IED-Leviathan-CI/1.0 (github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS)"}
+          def fetch(url):
+              for attempt in range(4):
+                  try:
+                      return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=90).read()
+                  except Exception:
+                      if attempt==3: raise
+                      time.sleep(2**attempt)
+          def pinned(version):
+              meta=json.loads(fetch("https://api.modrinth.com/v2/version/"+version))
+              file=next(f for f in meta["files"] if f["primary"])
+              data=fetch(file["url"])
+              assert hashlib.sha512(data).hexdigest()==file["hashes"]["sha512"],file["filename"]
+              print("Verified",meta["version_number"],file["filename"],file["hashes"]["sha512"])
+              return meta,data
+          group="ied.shader.fixture"
+          for name,project,version in [("oculus","GchcoXML","iQ1SwGc3"),("embeddium","sk9rgfiA","UTbfe5d1")]:
+              meta,data=pinned(version)
+              assert meta["project_id"]==project and "1.20.1" in meta["game_versions"] and "forge" in meta["loaders"],meta
+              base=pathlib.Path("shader-fixture-maven")/group.replace(".","/")/name/version
+              base.mkdir(parents=True,exist_ok=True)
+              (base/f"{name}-{version}.jar").write_bytes(data)
+              (base/f"{name}-{version}.pom").write_text(f"<project><modelVersion>4.0.0</modelVersion><groupId>{group}</groupId><artifactId>{name}</artifactId><version>{version}</version><packaging>jar</packaging></project>")
+          meta,data=pinned("Bqen1mJX")
+          assert meta["version_number"]=="r5.9.3",meta["version_number"]
+          pathlib.Path("run/shaderpacks/ComplementaryReimagined_r5.9.3.zip").write_bytes(data)
+          build=pathlib.Path("build.gradle")
+          source=build.read_text()
+          source=source.replace("repositories {", """repositories {
+              exclusiveContent {
+                  forRepository { maven { url = uri('shader-fixture-maven') } }
+                  filter {
+                      includeVersion 'ied.shader.fixture', 'oculus', 'iQ1SwGc3'
+                      includeVersion 'ied.shader.fixture', 'embeddium', 'UTbfe5d1'
+                  }
+              }""",1)
+          source += """
+          dependencies {
+              runtimeOnly(fg.deobf('ied.shader.fixture:oculus:iQ1SwGc3')) { transitive = false }
+              runtimeOnly(fg.deobf('ied.shader.fixture:embeddium:UTbfe5d1')) { transitive = false }
+          }
+          """
+          build.write_text(source)
+          PY
+          printf 'enableShaders=%s\nshaderPack=ComplementaryReimagined_r5.9.3.zip\n' "$IED_SHADER_ACTIVE" > run/config/oculus.properties
+          cp run/config/oculus.properties run/config/iris.properties
+      - name: Launch real client and capture rendered machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          IED_LEVIATHAN_FIXTURE=3 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx3g' timeout 2300s gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runServer > leviathan-graphical-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 240); do
+            if grep -q IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then tail -100 leviathan-graphical-server.log; exit 1; fi
+            sleep 2
+          done
+          grep -F IED_LEVIATHAN_GRAPHICAL_READY leviathan-graphical-server.log
+          (cd "$RUNNER_TEMP/leviathan-client" && gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 verifyStandaloneRuntime --stacktrace > "$GITHUB_WORKSPACE/leviathan-remap.log" 2>&1) || { tail -100 leviathan-remap.log; exit 1; }
+          (cd "$RUNNER_TEMP/leviathan-client" && IED_LEVIATHAN_TERRAIN_BENCH=1 JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Xmx4g' timeout 1600s xvfb-run -a -s '-screen 0 1280x800x24' gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx768m --max-workers=2 runClient > "$GITHUB_WORKSPACE/leviathan-graphical-client.log" 2>&1) || { tail -120 leviathan-graphical-client.log; exit 1; }
+          grep -F IED_LEVIATHAN_TERRAIN_BENCH_PASS leviathan-graphical-client.log || { tail -160 leviathan-graphical-client.log; exit 1; }
+          ! grep -F IED_LEVIATHAN_TERRAIN_BENCH_FAIL leviathan-graphical-client.log
+          grep -F 'IED_LEVIATHAN_TERRAIN_BENCH variant=' leviathan-graphical-client.log
+          test "$(grep -c 'IED_LEVIATHAN_TERRAIN_BENCH variant=' leviathan-graphical-client.log)" -eq 3
+          for mode in original terrain original-recheck; do
+            test -s "$RUNNER_TEMP/leviathan-client/run/screenshots/leviathan-terrain-$mode.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leviathan-17241-terrain-${{ matrix.shader }}-${{ matrix.machines }}
+          path: |
+            leviathan-graphical-server.log
+            leviathan-graphical-client.log
+            leviathan-remap.log
+            ${{ runner.temp }}/leviathan-client/run/screenshots/leviathan-*.png
+            ${{ runner.temp }}/leviathan-client/run/crash-reports/
+            ${{ runner.temp }}/leviathan-client/run/config/oculus.properties
+            ${{ runner.temp }}/leviathan-client/run/logs/latest.log
+          if-no-files-found: warn
