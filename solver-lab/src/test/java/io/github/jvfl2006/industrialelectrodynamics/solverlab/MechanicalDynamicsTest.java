@@ -19,6 +19,25 @@ class MechanicalDynamicsTest {
         assertEquals(-100,RotationalDynamics.driveTorque(-10,0,2,100,.05),1e-12);
         assertEquals(20,RotationalDynamics.driveTorque(10,9.5,2,100,.05),1e-12);
     }
+    @Test void bidirectionalClutchSharesMomentumAndNeverCreatesKineticEnergy() {
+        double js=2e6,jr=300000,dt=.05,cap=8e6;
+        double[] starts={0,45,120};
+        for(double src:starts)for(double gen:starts){
+            double torque=RotationalDynamics.coupledTorque(src,gen,js,jr,cap,dt);
+            double sourceAfter=src-torque*dt/js,genAfter=gen+torque*dt/jr;
+            assertEquals(js*src+jr*gen,js*sourceAfter+jr*genAfter,1e-7);
+            double eBefore=.5*js*src*src+.5*jr*gen*gen;
+            double eAfter=.5*js*sourceAfter*sourceAfter+.5*jr*genAfter*genAfter;
+            assertTrue(eAfter<=eBefore+1e-6);
+            assertEquals(sourceAfter,genAfter,1e-9);
+            assertTrue(sourceAfter>=0);
+        }
+        double limited=RotationalDynamics.coupledTorque(0,100,js,jr,100,.05);
+        assertEquals(-100,limited);
+        double backfed=RotationalDynamics.coupledTorque(0,100,js,jr,cap,dt);
+        assertTrue(backfed<0,"generator must drive stopped steam rotor");
+        assertEquals(0,RotationalDynamics.coupledTorque(0,-100,js,jr,cap,dt));
+    }
     @Test void createCalibrationAndCapacity() {
         double stress=CreateStressCalibration.stressForTorque(312,256);
         assertEquals(312*256*Math.PI/30,stress*CreateStressCalibration.wattsPerStressUnit(),1e-8);
