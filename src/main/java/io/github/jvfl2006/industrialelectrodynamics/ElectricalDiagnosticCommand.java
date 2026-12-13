@@ -31,7 +31,8 @@ final class ElectricalDiagnosticCommand {
     private static int record(CommandSourceStack source,ElectricalDiagnosticObserver.Scope scope,int seconds){
         var level=source.getLevel();
         var grid=NativeAuthorityRuntime.active(level);
-        boolean needElectrical=scope.includes(ElectricalDiagnosticObserver.Scope.ELECTRICAL);
+        boolean needElectrical=scope==ElectricalDiagnosticObserver.Scope.ELECTRICAL;
+        boolean traceNativeGrid=scope!=ElectricalDiagnosticObserver.Scope.STEAM;
         boolean gridReady=grid!=null&&!grid.status().faulted();
         if(scope==ElectricalDiagnosticObserver.Scope.ELECTRICAL&&!gridReady){
             source.sendFailure(Component.literal("IED native electrical grid unavailable"));return 0;
@@ -52,18 +53,18 @@ final class ElectricalDiagnosticCommand {
                     .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,file.toAbsolutePath().toString()))));
                 source.sendSuccess(()->msg,false);
             },seconds*20);
-            boolean gridClock=needElectrical&&gridReady;
+            boolean gridClock=traceNativeGrid&&gridReady;
             if(gridClock)grid.startTimeline(recorder);
             ElectricalDiagnosticObserver.begin(level,recorder,scope,gridClock);
             recorder.line("UTC "+Instant.now()+" dimension="+level.dimension().location()+" game_tick="+level.getGameTime()
                     +" scope="+scope+" seconds="+seconds+" grid_clock="+gridClock);
             recorder.line("FLUID records show Forge capability calls at Leviathan ports; external HBM source withdrawals are not observable here.");
             recorder.line("MASS ledger uses grade-equivalent units; internal turbine expansion is audited separately from external transfers.");
-            if(gridReady&&needElectrical){
+            if(gridClock){
                 recorder.line("INITIAL SNAPSHOT BEGIN");
                 try{recorder.line(grid.diagnosticReport());}catch(RuntimeException e){recorder.line("INITIAL SNAPSHOT ERROR "+e);}
                 recorder.line("INITIAL SNAPSHOT END");
-            }else if(needElectrical)recorder.line("ELECTRICAL_UNAVAILABLE: continuing fluid/mechanical/thermal trace");
+            }else if(traceNativeGrid)recorder.line("NATIVE_GRID_UNAVAILABLE: continuing Leviathan subsystem trace");
             source.sendSuccess(()->Component.literal("IED recording "+scope.name().toLowerCase(java.util.Locale.ROOT)
                     +" started: "+seconds+" seconds ("+(seconds*20)+" ticks). File: "+file.getFileName()),false);
             return 1;
