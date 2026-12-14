@@ -1,15 +1,13 @@
 {
   "variants": {
     "axis=z": {
-      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial"
+      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial_empty"
     },
     "axis=x": {
-      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial",
-      "y": 90
+      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial_empty"
     },
     "axis=y": {
-      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial",
-      "x": 90
+      "model": "industrialelectrodynamics:block/generator_ac_pickup_star_industrial_empty"
     }
   }
 }

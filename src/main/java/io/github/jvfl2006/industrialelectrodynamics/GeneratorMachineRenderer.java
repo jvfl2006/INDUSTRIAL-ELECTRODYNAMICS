@@ -18,7 +18,7 @@ import net.minecraftforge.client.event.ModelEvent;
 final class GeneratorMachineRenderer {
     private static ResourceLocation model(String path){return new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"block/"+path);}
     static void registerModels(ModelEvent.RegisterAdditional e){
-        for(String name:new String[]{"shaft_bit","generator/clutch_shaft","generator/commutator_shaft","generator/commutator_brush","generator/vertical_commutator_brush","generator/ac_ring_rotor"})e.register(model(name));
+        for(String name:new String[]{"shaft_bit","generator/clutch_shaft","generator/commutator_shaft","generator/commutator_brush","generator/vertical_commutator_brush","generator/ac_ring_rotor","generator_ac_pickup_star_industrial"})e.register(model(name));
     }
     static float angle(RotorBehaviour r,float partial){float a=(r.getAngle()+r.getAngularVelocity()*.3f*Math.max(0,Math.min(1,partial)))%360;return Float.isFinite(a)?a:0;}
     static void rotate(PoseStack p,Direction.Axis axis,float degrees){
@@ -45,8 +45,19 @@ final class GeneratorMachineRenderer {
     static final class Commutator implements BlockEntityRenderer<GeneratorElectricalEntity>{
         Commutator(BlockEntityRendererProvider.Context c){}
         @Override public void render(GeneratorElectricalEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
-            var r=be.rotor();if(r==null)return;
             var s=be.getBlockState();var axis=s.getValue(GeneratorElectricalBlock.AXIS);
+            // Full 5 x 4 x 3 baked cabinet: one BlockEntityRenderer,
+            // ONE physical block, no fake multiblock cells, no per-frame mesh construction.
+            if(s.getBlock() instanceof GeneratorElectricalBlock.AcPickup pickup&&pickup.industrial){
+                p.pushPose();
+                p.translate(.5,0,.5);
+                if(axis==Direction.Axis.X)p.mulPose(Axis.YP.rotationDegrees(90));
+                p.scale(5,4,3);
+                p.translate(-.5,0,-.5);
+                part(p,b,s,"generator_ac_pickup_star_industrial",light,overlay);
+                p.popPose();
+            }
+            var r=be.rotor();if(r==null)return;
             float a=angle(r,partial);var face=Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
             if(s.getBlock() instanceof GeneratorElectricalBlock.AcPickup){
                 p.pushPose();rotate(p,axis,a);orientSouth(p,face);part(p,b,s,"generator/ac_ring_rotor",light,overlay);p.popPose();return;
