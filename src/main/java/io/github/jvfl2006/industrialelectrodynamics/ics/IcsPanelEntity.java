@@ -20,6 +20,72 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private BlockPos target;
     private String metric = "rpm";
     private String radioChannel="";
+    private final IcsMatrixState matrix=new IcsMatrixState();
+    private final IcsNetworkRoutes.Status[] matrixRoutes=new IcsNetworkRoutes.Status[IcsMatrixState.CHANNELS];
+    private final long[] matrixRouteTicks=new long[IcsMatrixState.CHANNELS];
+    private java.util.List<MatrixReading> matrixVisual=java.util.List.of();
+    public record MatrixReading(String metric,String quality,String unit,double value,boolean valid){}
+    public java.util.List<MatrixReading> matrixVisual(){return matrixVisual;}
+    private boolean matrixInstrument(){return getBlockState().getBlock() instanceof IcsPanelBlock block
+            && block.form()==IcsPanelBlock.Form.MATRIX;}
+    private void resetMatrixRoute(int index){
+        matrixRoutes[index]=IcsNetworkRoutes.Status.DISCONNECTED;
+        matrixRouteTicks[index]=Long.MIN_VALUE;
+    }
+    private void tickMatrix(ServerLevel server){
+        long now=server.getGameTime();
+        int slot=Math.floorMod(now+worldPosition.asLong(),IcsMatrixState.CHANNELS);
+        var channel=matrix.get(slot);
+        if(channel!=null){
+            var target=BlockPos.of(channel.position());
+            if(requireCable&&(matrixRouteTicks[slot]==Long.MIN_VALUE||now<matrixRouteTicks[slot]
+                    ||now-matrixRouteTicks[slot]>=40)){
+                matrixRoutes[slot]=IcsCableNetwork.route(server,worldPosition,target);
+                matrixRouteTicks[slot]=now;
+            }
+            if(!requireCable||matrixRoutes[slot]==IcsNetworkRoutes.Status.CONNECTED){
+                io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
+                io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
+                IcsExternalTelemetryRegistry.observe(server,target);
+                IcsHbmRorTelemetry.observe(server,target);
+            }
+        }
+        if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
+    }
+    private CompoundTag matrixPanel(){
+        var result=new CompoundTag();
+        result.putString("kind","ics_panel");
+        result.putString("device","matrix");
+        result.putUUID("token",identity);
+        result.putBoolean("wiredMode",requireCable);
+        var list=new ListTag();
+        for(int i=0;i<IcsMatrixState.CHANNELS;i++){
+            var channel=matrix.get(i);
+            var row=new CompoundTag();
+            row.putInt("index",i);
+            if(channel!=null){
+                row.putBoolean("linked",true);
+                row.putLong("target",channel.position());
+                row.putInt("x",BlockPos.of(channel.position()).getX());
+                row.putInt("y",BlockPos.of(channel.position()).getY());
+                row.putInt("z",BlockPos.of(channel.position()).getZ());
+                row.putString("metric",channel.metric());
+                boolean connected=!requireCable||matrixRoutes[i]==IcsNetworkRoutes.Status.CONNECTED;
+                row.putString("routeStatus",requireCable?matrixRoutes[i].name():"DIRECT");
+                if(connected&&level instanceof ServerLevel server){
+                    var read=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,
+                            BlockPos.of(channel.position()),channel.metric()),server.getGameTime());
+                    row.putString("quality",read.quality().name());
+                    row.putString("unit",read.unit());
+                    row.putBoolean("hasValue",read.value().isPresent());
+                    if(read.value().isPresent())row.putDouble("value",read.value().getAsDouble());
+                }else row.putString("quality","OFFLINE");
+            }else row.putString("quality","OFFLINE");
+            list.add(row);
+        }
+        result.put("matrix",list);
+        return result;
+    }
     private boolean radioInstrument(){return getBlockState().getBlock() instanceof IcsPanelBlock block
             && block.form()==IcsPanelBlock.Form.RADIO;}
     private boolean requireCable = true; // new panels use the physical data bus by default
@@ -39,6 +105,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     public IcsPanelEntity(BlockPos position, BlockState state) {
         super(LabRegistry.ICS_PANEL_ENTITY.get(), position, state);
+        for(int i=0;i<IcsMatrixState.CHANNELS;i++)resetMatrixRoute(i);
         if(state.getBlock() instanceof IcsPanelBlock block && block.form()==IcsPanelBlock.Form.RADIO){
             target=position;
             metric="rtty_value";
@@ -48,6 +115,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     @Override public void tick() {
         super.tick();
+        if(level instanceof ServerLevel s && matrixInstrument()){
+            tickMatrix(s);
+            return;
+        }
         if (!(level instanceof ServerLevel server) || target == null) return;
         long now=server.getGameTime();
         if(requireCable && (routeCheckedAt==Long.MIN_VALUE || now<routeCheckedAt
@@ -89,6 +160,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     }
 
     public CompoundTag panel() {
+        if(matrixInstrument())return matrixPanel();
         CompoundTag out = new CompoundTag();
         out.putString("kind", "ics_panel");
         out.putUUID("token", identity);
@@ -181,6 +253,29 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("matrixSlot".equals(action)||"matrixClear".equals(action)){
+            if(!matrixInstrument()||!request.contains("slot",3))
+                throw new IllegalArgumentException("ICS matrix channel not configured");
+            int slot=request.getInt("slot");
+            if(slot<0||slot>=IcsMatrixState.CHANNELS)
+                throw new IllegalArgumentException("ICS matrix channel out of bounds");
+            if("matrixClear".equals(action))matrix.clear(slot);
+            else{
+                for(String coord:new String[]{"x","y","z"})
+                    if(!request.contains(coord,3))
+                        throw new IllegalArgumentException("ICS matrix target missing coordinate");
+                String signal=request.getString("metric");
+                BlockPos next=new BlockPos(request.getInt("x"),request.getInt("y"),request.getInt("z"));
+                if(!server.getWorldBorder().isWithinBounds(next)||
+                        next.getY()<level.getMinBuildHeight()||
+                        next.getY()>=level.getMaxBuildHeight())
+                    throw new IllegalArgumentException("ICS matrix target outside world");
+                matrix.set(slot,next.asLong(),signal);
+            }
+            resetMatrixRoute(slot);
+            notifyUpdate();
+            return;
+        }
         if("radioChannel".equals(action)){
             if(!radioInstrument())throw new IllegalArgumentException("This is not an RTTY receiver");
             String proposed=request.getString("channel");
@@ -197,6 +292,12 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         }
         if("networkMode".equals(action)){
             if(radioInstrument())throw new IllegalArgumentException("Wireless receiver has no cable route");
+            if(matrixInstrument()){
+                requireCable=request.getBoolean("wired");
+                for(int i=0;i<IcsMatrixState.CHANNELS;i++)resetMatrixRoute(i);
+                notifyUpdate();
+                return;
+            }
             if(!request.contains("wired",1))
                 throw new IllegalArgumentException("ICS network mode missing");
             requireCable=request.getBoolean("wired");
@@ -307,6 +408,23 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     @Override protected void write(CompoundTag tag, boolean client) {
         super.write(tag, client);
         if (client){
+            if(matrixInstrument()){
+                var list=new ListTag();
+                if(level instanceof ServerLevel server){
+                    for(var row:matrixPanel().getList("matrix",10)){
+                        var entry=(CompoundTag)row;
+                        var copy=new CompoundTag();
+                        copy.putString("Metric",entry.getString("metric"));
+                        copy.putString("Quality",entry.getString("quality"));
+                        copy.putString("Unit",entry.getString("unit"));
+                        copy.putBoolean("Valid",entry.getBoolean("hasValue"));
+                        if(entry.getBoolean("hasValue"))copy.putDouble("Value",entry.getDouble("value"));
+                        list.add(copy);
+                    }
+                }
+                tag.put("IcsMatrixDisplay",list);
+                return;
+            }
             var shown = new CompoundTag();
             shown.putBoolean("Linked",target!=null);
             shown.putString("Metric",metric);
@@ -341,6 +459,19 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         tag.putUUID("IcsIdentity", identity);
         if (target != null) tag.putLong("IcsTarget", target.asLong());
         tag.putString("IcsMetric", metric);
+        if(matrixInstrument()){
+            var list=new ListTag();
+            for(int i=0;i<IcsMatrixState.CHANNELS;i++){
+                var slot=matrix.get(i);
+                if(slot==null)continue;
+                var row=new CompoundTag();
+                row.putInt("Slot",i);
+                row.putLong("Target",slot.position());
+                row.putString("Metric",slot.metric());
+                list.add(row);
+            }
+            tag.put("IcsMatrixSlots",list);
+        }
         tag.putString("IcsRadioChannel",radioChannel);
         tag.putBoolean("IcsRequireCable",requireCable);
         tag.put("IcsAlarmHigh",serializeAlarm(high));
@@ -350,6 +481,20 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     @Override protected void read(CompoundTag tag, boolean client) {
         super.read(tag, client);
         if (client){
+            if(matrixInstrument()){
+                var incoming=new java.util.ArrayList<MatrixReading>();
+                var list=tag.getList("IcsMatrixDisplay",10);
+                for(int i=0;i<Math.min(IcsMatrixState.CHANNELS,list.size());i++){
+                    var row=list.getCompound(i);
+                    String metric=row.getString("Metric"),quality=row.getString("Quality"),unit=row.getString("Unit");
+                    double value=row.getDouble("Value");
+                    incoming.add(new MatrixReading(metric.length()<=48?metric:"",
+                            quality.length()<=16?quality:"INVALID",unit.length()<=24?unit:"",
+                            value,row.getBoolean("Valid")&&Double.isFinite(value)));
+                }
+                matrixVisual=java.util.List.copyOf(incoming);
+                return;
+            }
             var shown=tag.getCompound("IcsDisplay");
             String m=shown.getString("Metric"),q=shown.getString("Quality"),unit=shown.getString("Unit");
             var trace=new java.util.ArrayList<TracePoint>();
@@ -379,6 +524,16 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             target=worldPosition;
             metric="rtty_value";
             requireCable=false;
+        }
+        if(matrixInstrument() && tag.contains("IcsMatrixSlots",9)){
+            for(var raw:tag.getList("IcsMatrixSlots",10)){
+                if(!(raw instanceof CompoundTag row))continue;
+                int slot=row.getInt("Slot");
+                if(slot<0||slot>=IcsMatrixState.CHANNELS
+                        ||!row.contains("Target",4))continue;
+                try{matrix.set(slot,row.getLong("Target"),row.getString("Metric"));}
+                catch(IllegalArgumentException ignored){}
+            }
         }
         if(tag.contains("IcsAlarmHigh",10))deserializeAlarm(high,tag.getCompound("IcsAlarmHigh"));
         if(tag.contains("IcsAlarmLow",10))deserializeAlarm(low,tag.getCompound("IcsAlarmLow"));
