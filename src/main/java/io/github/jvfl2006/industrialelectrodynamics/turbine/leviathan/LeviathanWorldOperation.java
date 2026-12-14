@@ -171,6 +171,14 @@ public final class LeviathanWorldOperation {
   settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());
   fault="";status=LeviathanSimulation.Status.STOPPED;
  }
+ /** Idempotent, opt-in ROR actuator, with original governor retained. */
+ public void stopForRadio(){
+  simulation.closeAdmission();
+  settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());
+ }
+ public void brakeForRadio(boolean desired){
+  if(shaftBrake!=desired)toggleShaftBrake();
+ }
  public void emergencyStop(){simulation.trip();settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.TRIP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());}
  public void structureLost(){
   emergencyStop();pushing=false;lastSteamMassUnits=0;lastDeliveredJ=0;
