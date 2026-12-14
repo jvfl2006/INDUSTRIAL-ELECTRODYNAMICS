@@ -29,20 +29,39 @@ jobs:
           python3 scripts/verify_subsystem_audit_17260.py
           python3 scripts/verify_single_block_collector.py
       - name: Deeply exercise turbine, HBM adapter, energy/shaft and native electrical cases
+        shell: bash
         run: |
-          gradle --no-daemon --max-workers=2 --console=plain test \
-            --tests '*Leviathan*Test' \
-            --tests '*IedHbmBoxDuctBridgeTest' \
-            --tests '*IedRorBridgeTest' \
-            --tests '*IcsRorSamplesTest' \
-            --tests '*GeneratorNativeIntegrationTest' \
-            --tests '*NativeGeneratorTopologyTest' \
-            --tests '*NativeCableViewTest' \
-            --tests '*IndustrialSingleCollectorTest'
+          set -e
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 --console=plain test \
+              --tests '*Leviathan*Test' \
+              --tests '*IedHbmBoxDuctBridgeTest' \
+              --tests '*IedRorBridgeTest' \
+              --tests '*IcsRorSamplesTest' \
+              --tests '*GeneratorNativeIntegrationTest' \
+              --tests '*NativeGeneratorTopologyTest' \
+              --tests '*NativeCableViewTest' \
+              --tests '*IndustrialSingleCollectorTest'; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo 'Gradle failed; retry to distinguish transient Maven 429/502 from code regression.'
+            sleep $((attempt*30))
+          done
       - name: Full numerical unit-test and resource regression
-        run: gradle --no-daemon --max-workers=2 --console=plain test
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            gradle --no-daemon --max-workers=2 --console=plain test && exit 0
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt*30))
+          done
       - name: Build reobfuscated unique 172.60 candidate
-        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar && exit 0
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt*30))
+          done
       - name: Inspect final JAR for HBM isolation, collector and revised steam circuit
         run: |
           python3 - <<'PY'
