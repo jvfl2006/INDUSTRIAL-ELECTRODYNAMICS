@@ -18,5 +18,6 @@ public final class IedCableClientRegistration {
         event.registerBlockEntityRenderer(GeneratorRegistry.CLUTCH_ENTITY.get(),GeneratorMachineRenderer.Clutch::new);
         event.registerBlockEntityRenderer(GeneratorRegistry.ELECTRIC_ENTITY.get(),GeneratorMachineRenderer.Commutator::new);
         event.registerEntityRenderer(IedCableEntities.NATIVE_HANGING.get(),io.github.jvfl2006.industrialelectrodynamics.visual.NativeHangingCableRenderer::new);
+        event.registerEntityRenderer(IedCableEntities.COLLECTOR_COLLIDER.get(),IndustrialCollectorCollisionRenderer::new);
     }
 }
