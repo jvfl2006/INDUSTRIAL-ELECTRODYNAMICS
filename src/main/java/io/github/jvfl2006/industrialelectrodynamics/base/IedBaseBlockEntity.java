@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public abstract class IedBaseBlockEntity extends BlockEntity {
     private final Map<IedBehaviourType<?>,IedEntityBehaviour> behaviours=new LinkedHashMap<>();
     private boolean initialized,chunkUnloaded;
+    /** Radio control is opt-in and retained with each individual machine. */
+    private boolean rorControlEnabled;
     protected IedBaseBlockEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){
         super(type,pos,state);
         var list=new ArrayList<IedEntityBehaviour>();
@@ -19,6 +21,12 @@ public abstract class IedBaseBlockEntity extends BlockEntity {
         for(var b:list)behaviours.put(b.getType(),b);
     }
     public void addBehaviours(List<IedEntityBehaviour> behaviours){}
+    public final boolean rorControlEnabled(){return rorControlEnabled;}
+    public final void setRorControlEnabled(boolean enable){
+        if(level==null||level.isClientSide)throw new IllegalStateException("Server-only radio control");
+        rorControlEnabled=enable;
+        notifyUpdate();
+    }
     public void initialize(){behaviours.values().forEach(IedEntityBehaviour::initialize);}
     public void tick(){
         if(level==null||isRemoved())return;
@@ -28,11 +36,11 @@ public abstract class IedBaseBlockEntity extends BlockEntity {
     @SuppressWarnings("unchecked")
     public <T extends IedEntityBehaviour> T getBehaviour(IedBehaviourType<T> type){return (T)behaviours.get(type);}
     protected void write(CompoundTag tag,boolean client){
-        if(!client)super.saveAdditional(tag);
+        if(!client){super.saveAdditional(tag);tag.putBoolean("IED_ROR_ControlEnabled",rorControlEnabled);}
         for(var b:behaviours.values())b.write(tag,client);
     }
     protected void read(CompoundTag tag,boolean client){
-        if(!client)super.load(tag);
+        if(!client){super.load(tag);rorControlEnabled=tag.getBoolean("IED_ROR_ControlEnabled");}
         for(var b:behaviours.values())b.read(tag,client);
     }
     @Override protected final void saveAdditional(CompoundTag tag){write(tag,false);}
