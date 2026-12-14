@@ -32,3 +32,27 @@ jobs:
         run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*IndustrialCollectorRemoteTopologyTest' --tests '*NativeGeneratorTopologyTest'
       - name: Full Forge unit regression
         run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Package experimental 172.57 JAR
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Check candidate archive exists
+        run: |
+          python3 - <<'PY'
+          import pathlib,zipfile
+          jars=list(pathlib.Path('build/libs').glob('*-native-candidate-all.jar'))
+          assert len(jars)==1, jars
+          jar=jars[0]
+          with zipfile.ZipFile(jar) as z:
+              files=set(z.namelist())
+              root='assets/industrialelectrodynamics/'
+              for id in ('generator_ac_pickup_star_industrial','generator_industrial_outlet_a','generator_industrial_outlet_b','generator_industrial_outlet_c','generator_industrial_outlet_n','generator_industrial_cabinet_base'):
+                  assert root+'models/block/'+id+'.json' in files,id
+              assert 'io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorLayout.class' in files
+              assert b'172.57' in z.read('META-INF/mods.toml')
+          print('IED_INDUSTRIAL_COLLECTOR_JAR_PASS',jar)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.57-INDUSTRIAL-COLLECTOR-EXPERIMENTAL-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+          retention-days: 14
