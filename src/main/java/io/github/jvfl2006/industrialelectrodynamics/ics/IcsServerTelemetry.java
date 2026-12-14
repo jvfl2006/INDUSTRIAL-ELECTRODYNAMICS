@@ -38,6 +38,7 @@ public final class IcsServerTelemetry {
         long tick = level.getGameTime();
         // Actual solver readings, no estimates and no rewriting the physics engine.
         sample(registry, level, pos, tick, "rpm", op.rpm(), "rpm");
+        sample(registry, level, pos, tick, "target_rpm", op.targetRpm(), "rpm");
         sample(registry, level, pos, tick, "opening", op.opening() * 100, "%");
         sample(registry, level, pos, tick, "power_w", op.deliveredPowerW(), "W");
         sample(registry, level, pos, tick, "steam_flow", op.visualFlow() * 100, "%");
