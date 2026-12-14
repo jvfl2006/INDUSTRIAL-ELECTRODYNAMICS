@@ -22,14 +22,8 @@ public final class IcsHbmRttyTelemetry {
 
     public record NumericSample(long tick,double value) {}
     public static NumericSample numeric(long now,long signalTick,Object raw) {
-        if(now<0 || signalTick<0 || signalTick>now || now-signalTick>IcsSignalBus.STALE_AFTER_TICKS
-                || raw==null) return null;
-        String text=String.valueOf(raw);
-        if(text.length()==0 || text.length()>48) return null;
-        try{
-            double value=Double.parseDouble(text.trim());
-            return Double.isFinite(value)?new NumericSample(signalTick,value):null;
-        }catch(NumberFormatException ignored){return null;}
+        var decoded=IcsRadioNumber.decode(now,signalTick,raw);
+        return decoded==null?null:new NumericSample(decoded.tick(),decoded.value());
     }
 
     private static Method listen(ClassLoader loader) {
