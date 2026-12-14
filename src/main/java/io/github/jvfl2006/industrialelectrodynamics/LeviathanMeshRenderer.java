@@ -157,7 +157,7 @@ public final class LeviathanMeshRenderer implements BlockEntityRenderer<Leviatha
 
   // A live relief valve must remain visible in both original and terrain renderer
   // modes. Keep it outside the static-terrain early return.
-  if("lp_b".equals(section))LeviathanReliefValveVisual.render(e,partial,stack,buffers,light,overlay);
+  if("lp_b".equals(section)||"hp_ip".equals(section))LeviathanReliefValveVisual.render(e,partial,stack,buffers,light,overlay);
   // No BER submission when all visible closed geometry is already in terrain.
   if(!cut&&mesh.closed().isEmpty())return;
   stack.pushPose();stack.translate(.5,.5,.5);
