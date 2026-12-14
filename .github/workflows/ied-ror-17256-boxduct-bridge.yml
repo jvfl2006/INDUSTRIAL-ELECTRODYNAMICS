@@ -1,0 +1,72 @@
+name: IED 172.56 native HBM ROR and box duct bridge
+on:
+  push:
+    branches: [wip-ied-ror-17256-universal-boxduct-bridge]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-ror-17256-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  forge-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Verify compile-only ROR interface ABI from submitted HBM beta.2
+        run: |
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 4 --silent --show-error \
+            -o /tmp/hbm-beta2.jar 'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar'
+          javap -classpath /tmp/hbm-beta2.jar com.hbm_m.api.redstoneoverradio.IRORInfo com.hbm_m.api.redstoneoverradio.IRORValueProvider com.hbm_m.api.redstoneoverradio.IRORInteractive >/tmp/hbm-ror-abi.txt
+          grep -F 'java.lang.String[] getFunctionInfo();' /tmp/hbm-ror-abi.txt
+          grep -F 'java.lang.String provideRORValue(java.lang.String);' /tmp/hbm-ror-abi.txt
+          grep -F 'java.lang.String runRORFunction(java.lang.String, java.lang.String[]);' /tmp/hbm-ror-abi.txt
+          javap -classpath /tmp/hbm-beta2.jar -private com.hbm_m.block.network.BoxDuctBlock com.hbm_m.blockentity.network.BoxDuctBlockEntities\\$Pipe com.hbm_m.api.fluids.ForgeFluidHandlerAdapter >/tmp/hbm-boxduct-abi.txt
+          grep -F 'private boolean connects(net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos, net.minecraft.core.Direction);' /tmp/hbm-boxduct-abi.txt
+          grep -F 'public com.hbm_m.blockentity.network.BoxDuctBlockEntities\\$Pipe' /tmp/hbm-boxduct-abi.txt || true
+          grep -F 'public com.hbm_m.api.fluids.ForgeFluidHandlerAdapter(net.minecraft.world.level.Level, net.minecraft.core.BlockPos, net.minecraft.core.Direction, net.minecraft.world.level.material.Fluid);' /tmp/hbm-boxduct-abi.txt
+          rm -f /tmp/hbm-beta2.jar
+      - name: Create native project audio sources
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: ROR contract, shared exhaust and relief regression tests
+        run: |
+          for attempt in 1 2 3; do
+            gradle --no-daemon --max-workers=2 --console=plain test --tests '*IedHbmBoxDuctBridgeTest' --tests '*IedRorBridgeTest' --tests '*LeviathanExhaustManifoldTest' --tests '*LeviathanReliefValveTest' --tests '*LeviathanInletReturnTest' && exit 0
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo 'Transient Gradle or Maven failure; retrying'
+            sleep 12
+          done
+      - name: Package Forge 1.20.1 reobfuscated candidate
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Audit binary not shipping HBM or phantom class stubs
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          candidates=[p for p in pathlib.Path('build/libs').glob('*-all.jar') if '172.56' in p.name]
+          assert len(candidates)==1, candidates
+          path=candidates[0]
+          with zipfile.ZipFile(path) as z:
+              names=set(z.namelist())
+              assert not any(n.startswith('com/hbm_m/') for n in names), 'Bundled HBM classes are forbidden'
+              for cls in ('IedRorBridge','IedRorAdminCommands','mixin/IedRorInterfaceMixin','mixin/LeviathanProxyRorMixin','mixin/IedRorMixinPlugin','mixin/HbmBoxDuctConnectionMixin','turbine/leviathan/IedHbmBoxDuctBridge'):
+                  assert ('io/github/jvfl2006/industrialelectrodynamics/'+cls+'.class') in names,cls
+              assert 'industrialelectrodynamics.mixins.json' in names
+              assert '172.56' in z.read('META-INF/mods.toml').decode('utf-8')
+          print('IED_ROR_17256_PACKAGE_PASS:',path)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-ROR-17256-universal-boxduct-bridge-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-all.jar
+          if-no-files-found: error
+          retention-days: 14
