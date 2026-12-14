@@ -115,6 +115,11 @@ public final class IedRorBridge {
         return result;
     }
 
+    private static boolean radioControlEnabled(IedBaseBlockEntity device){
+        return device instanceof LeviathanPartEntity turbine
+            ? turbine.rorControlAllowed() : device.rorControlEnabled();
+    }
+
     public static String[] functions(IedBaseBlockEntity device){
         CompoundTag values=snapshot(device);
         ArrayList<String> list=new ArrayList<>();
@@ -122,7 +127,7 @@ public final class IedRorBridge {
             if(metric.matches("[a-z][a-z0-9_]{0,47}")&&values.contains(metric,99))
                 list.add(VALUE+metric);
         }
-        if(device.rorControlEnabled()){
+        if(radioControlEnabled(device)){
             if(device instanceof LeviathanPartEntity){
                 list.addAll(Arrays.asList(FUNCTION+"trip",FUNCTION+"stop",
                     FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",FUNCTION+"brake_on",FUNCTION+"brake_off"));
@@ -152,7 +157,7 @@ public final class IedRorBridge {
     public static String command(IedBaseBlockEntity device,String name,String[] params){
         if(name==null||!name.regionMatches(true,0,FUNCTION,0,FUNCTION.length()))
             return "Exception: Invalid ROR function";
-        if(!device.rorControlEnabled())return "Exception: IED radio control is disabled";
+        if(!radioControlEnabled(device))return "Exception: IED radio control is disabled";
         if(!(device.getLevel() instanceof ServerLevel server)
            ||device.isRemoved()||!server.getServer().isSameThread()
            ||!server.hasChunkAt(device.getBlockPos()))
