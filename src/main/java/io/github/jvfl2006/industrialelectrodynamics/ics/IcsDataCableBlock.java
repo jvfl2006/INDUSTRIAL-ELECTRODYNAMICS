@@ -80,7 +80,10 @@ public final class IcsDataCableBlock extends Block {
         return next;
     }
     @Override public BlockState mirror(BlockState state,Mirror mirror){
-        return rotate(state,mirror.getRotation(Direction.NORTH));
+        BlockState next=state;
+        for(Direction direction:DIRECTIONS)
+            next=next.setValue(property(mirror.mirror(direction)),state.getValue(property(direction)));
+        return next;
     }
     private static int mask(BlockState state){
         int bits=0;

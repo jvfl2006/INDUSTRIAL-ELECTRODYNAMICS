@@ -55,6 +55,8 @@ final class IcsPanelScreen extends Screen {
         x=(width-W)/2;
         y=(height-H)/2;
         clearWidgets();
+        link=unlink=emergency=null;
+        xField=yField=zField=signalField=null;
         addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
                 .bounds(x+179,y+8,63,18).build()).active=alarmTab;
         addRenderableWidget(Button.builder(tr("alarms_tab"),b->{alarmTab=true;init();})
