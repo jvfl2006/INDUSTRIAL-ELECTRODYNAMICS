@@ -410,6 +410,9 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    if(owner!=null&&level.getGameTime()%20==Math.floorMod(worldPosition.asLong(),20)&&level.hasChunkAt(owner)&&controller()==null){
     owner=null;ownerIdentity=null;visualRpm=0;if(generatedPart){level.removeBlock(worldPosition,false);return;}markFormed(false);notifyUpdate();
    }
+   if(level instanceof net.minecraft.server.level.ServerLevel server
+      &&(role()==LeviathanBlueprint.Part.INLET||role()==LeviathanBlueprint.Part.EXHAUST))
+     IedHbmBoxDuctBridge.tick(server,this);
    return;
   }
   if(!formed){ready=false;return;}
