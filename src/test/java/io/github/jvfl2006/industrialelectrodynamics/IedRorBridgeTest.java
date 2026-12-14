@@ -2,7 +2,6 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import static org.junit.jupiter.api.Assertions.*;
 import net.minecraft.nbt.CompoundTag;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** Real process-value filtering of the original eight-channel HBM ROR API. */
