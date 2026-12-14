@@ -3266,5 +3266,20 @@
   "ied.ics.unlink": "Unbind",
   "ied.ics.target": "Target",
   "ied.ics.signal": "Signal",
-  "ied.ics.read_only": "Telemetry only"
+  "ied.ics.read_only": "Telemetry only",
+  "ied.handbook.automation_control.0": "Introduction to industrial supervision\nIED-ICS organizes signals produced by actual in-world equipment. Displays show values published by the server, never generated placeholder numbers. This release is experimental.",
+  "ied.handbook.automation_control.1": "Measurement architecture\nThe original simulator remains the owner of each machine. The signal registry only observes existing values. Unloaded or stopped equipment must never be represented by fictitious zero readings.",
+  "ied.handbook.automation_control.2": "Binding an instrument\nPlace a monitor or gauge, right-click it, enter the machine's X/Y/Z coordinates and a signal identifier, then click Bind. The block saves the link in world data.",
+  "ied.handbook.automation_control.3": "Data quality\nGOOD is a valid recent reading. STALE is an older sample. INVALID represents a non-numeric observation and OFFLINE means no sample is registered. Missing data must never look like zero.",
+  "ied.handbook.automation_control.4": "Telemetry history\nThe last published samples appear in a graph. Curves come from real measurements and show gaps where valid readings are missing. Each signal uses a bounded history.",
+  "ied.handbook.automation_control.5": "Industrial alarms\nA HIGH rule triggers above its threshold; LOW triggers below. Use the administrative /ied ics alarm command to configure the threshold and hysteresis.",
+  "ied.handbook.automation_control.6": "Hysteresis\nA HIGH alarm with a threshold of 100 and hysteresis of 10 triggers at 100 and only clears at 90. This reduces chattering near the alarm threshold.",
+  "ied.handbook.automation_control.7": "Alarm acknowledgment\nAcknowledgment never clears the underlying fault. The /ied ics ack command only records that the operator acknowledged the alarm. No machine is modified.",
+  "ied.handbook.automation_control.8": "IED electrical equipment\nOn a healthy native grid, the system can observe published generator, transformer, converter, three-phase and distribution measurements. Missing or suspended data remains unavailable.",
+  "ied.handbook.automation_control.9": "Leviathan turbine\nAn operating Leviathan publishes RPM, valve opening, power, relative steam flow, load and protection states. Instruments never create a second thermodynamic model.",
+  "ied.handbook.automation_control.10": "Permissions and control\nChanging a link requires build permission at the instrument. The system does not transmit arbitrary radio text to other mods or control HBM reactors without a validated integration.",
+  "ied.handbook.automation_control.11": "Performance and preservation\nSignals, histories and alarms have strict limits. Linked external devices are read only when their chunks are loaded. Instruments must not modify machine physics.",
+  "ied.handbook.automation_control.12": "Project status\nThis implementation is an IED-ICS foundation, not a finished universal SCADA control room. Advanced communication, fully programmable panels and HBM compatibility remain unimplemented or unverified.",
+  "ied.catalog.ics_monitor.description": "Physical monitoring console with persistent bindings, measured history and signal quality.",
+  "ied.catalog.ics_gauge.description": "Physical industrial gauge with a mechanical housing and server-owned measurements."
 }
