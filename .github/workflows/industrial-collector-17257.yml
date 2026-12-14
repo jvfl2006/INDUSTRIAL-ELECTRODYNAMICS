@@ -21,6 +21,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Install audio synthesis dependency
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Audit native phase cabinet assets
         run: python3 scripts/verify_industrial_collector_assets.py
       - name: Validate six new catalog records and educational guide
