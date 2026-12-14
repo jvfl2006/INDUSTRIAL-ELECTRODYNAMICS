@@ -31,7 +31,9 @@ class LeviathanExhaustManifoldTest {
     assertEquals(shares[i]-n,budget.available(tick,i,mask,stock-drained));
    }
    assertTrue(drained<=stock);
-   assertEquals(stock-drained,stock-drained,"remaining inventory must be nonnegative");
+   int remaining=0;
+   for(int i=0;i<3;i++)remaining+=budget.available(tick,i,mask,stock-drained);
+   assertEquals(stock-drained,remaining,"no vapor may disappear or multiply in the per-nozzle quotas");
   }
  }
  @Test void singleConnectedNozzleCanTransferEntire100000MbToNextStage(){
