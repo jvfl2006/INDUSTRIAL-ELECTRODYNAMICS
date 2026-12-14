@@ -71,8 +71,18 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
             var hi=high.observe(reading,now);
             var lo=low.observe(reading,now);
-            if(hi!=IcsAlarmLatch.Transition.NONE || lo!=IcsAlarmLatch.Transition.NONE)
+            if(hi!=IcsAlarmLatch.Transition.NONE || lo!=IcsAlarmLatch.Transition.NONE){
+                var journal=IcsAlarmJournal.open(server);
+                var value=reading.quality()==IcsSignalBus.Quality.GOOD
+                        ?reading.value():java.util.OptionalDouble.empty();
+                if(hi!=IcsAlarmLatch.Transition.NONE)
+                    journal.record(server,identity,worldPosition,target,metric,IcsAlarmLatch.Direction.HIGH,
+                            hi==IcsAlarmLatch.Transition.ACTIVATED?IcsEventLedger.Kind.ACTIVATED:IcsEventLedger.Kind.CLEARED,value);
+                if(lo!=IcsAlarmLatch.Transition.NONE)
+                    journal.record(server,identity,worldPosition,target,metric,IcsAlarmLatch.Direction.LOW,
+                            lo==IcsAlarmLatch.Transition.ACTIVATED?IcsEventLedger.Kind.ACTIVATED:IcsEventLedger.Kind.CLEARED,value);
                 notifyUpdate();
+            }
         }
         // Server drives the in-world display; never advance client physics.
         if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
@@ -202,11 +212,19 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             var latch="alarmHigh".equals(action)?high:low;
             latch.configure(request.getBoolean("enabled"),request.getDouble("threshold"),
                     request.getDouble("hysteresis"));
+            if(target!=null)IcsAlarmJournal.open(server).record(server,identity,worldPosition,target,metric,
+                    "alarmHigh".equals(action)?IcsAlarmLatch.Direction.HIGH:IcsAlarmLatch.Direction.LOW,
+                    IcsEventLedger.Kind.CONFIGURED,java.util.OptionalDouble.empty());
             notifyUpdate();
             return;
         }
         if ("ackHigh".equals(action) || "ackLow".equals(action)){
-            if(("ackHigh".equals(action)?high:low).acknowledge())notifyUpdate();
+            if(("ackHigh".equals(action)?high:low).acknowledge()){
+                if(target!=null)IcsAlarmJournal.open(server).record(server,identity,worldPosition,target,metric,
+                        "ackHigh".equals(action)?IcsAlarmLatch.Direction.HIGH:IcsAlarmLatch.Direction.LOW,
+                        IcsEventLedger.Kind.ACKNOWLEDGED,java.util.OptionalDouble.empty());
+                notifyUpdate();
+            }
             return;
         }
         if ("trip".equals(action)||"speed".equals(action)||"stop".equals(action)
