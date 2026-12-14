@@ -3360,5 +3360,17 @@
   "ied.ics.archive_toggle": "Long-term history",
   "ied.ics.live_toggle": "Live trend",
   "ied.ics.redstone_on": "Redstone output: ON (alarm = 15)",
-  "ied.ics.redstone_off": "Redstone output: OFF"
+  "ied.ics.redstone_off": "Redstone output: OFF",
+  "block.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Industrial Three-Phase Generator Collector (Y)",
+  "item.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Industrial Three-Phase Generator Collector (Y)",
+  "block.industrialelectrodynamics.generator_industrial_cabinet_base": "Industrial Collector Cabinet Base",
+  "item.industrialelectrodynamics.generator_industrial_cabinet_base": "Industrial Collector Cabinet Base",
+  "block.industrialelectrodynamics.generator_industrial_outlet_a": "Industrial Generator Output — Phase A",
+  "item.industrialelectrodynamics.generator_industrial_outlet_a": "Industrial Generator Output — Phase A",
+  "block.industrialelectrodynamics.generator_industrial_outlet_b": "Industrial Generator Output — Phase B",
+  "item.industrialelectrodynamics.generator_industrial_outlet_b": "Industrial Generator Output — Phase B",
+  "block.industrialelectrodynamics.generator_industrial_outlet_c": "Industrial Generator Output — Phase C",
+  "item.industrialelectrodynamics.generator_industrial_outlet_c": "Industrial Generator Output — Phase C",
+  "block.industrialelectrodynamics.generator_industrial_outlet_n": "Industrial Generator Output — Neutral",
+  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Industrial Generator Output — Neutral"
 }

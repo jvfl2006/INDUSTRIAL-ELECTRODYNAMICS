@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "industrialelectrodynamics:block/generator_industrial_outlet_c"
+    },
+    "axis=x": {
+      "model": "industrialelectrodynamics:block/generator_industrial_outlet_c",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "industrialelectrodynamics:block/generator_industrial_outlet_c"
+    }
+  }
+}

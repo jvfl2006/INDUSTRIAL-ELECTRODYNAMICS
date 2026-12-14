@@ -3360,5 +3360,17 @@
   "ied.ics.archive_toggle": "Histórico de longo prazo",
   "ied.ics.live_toggle": "Gráfico ao vivo",
   "ied.ics.redstone_on": "Saída Redstone: ligada (alarme ativo = 15)",
-  "ied.ics.redstone_off": "Saída Redstone: desligada"
+  "ied.ics.redstone_off": "Saída Redstone: desligada",
+  "block.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Coletor Trifásico Industrial do Gerador (Estrela)",
+  "item.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Coletor Trifásico Industrial do Gerador (Estrela)",
+  "block.industrialelectrodynamics.generator_industrial_cabinet_base": "Base do Gabinete do Coletor Industrial",
+  "item.industrialelectrodynamics.generator_industrial_cabinet_base": "Base do Gabinete do Coletor Industrial",
+  "block.industrialelectrodynamics.generator_industrial_outlet_a": "Saída Industrial do Gerador — Fase A",
+  "item.industrialelectrodynamics.generator_industrial_outlet_a": "Saída Industrial do Gerador — Fase A",
+  "block.industrialelectrodynamics.generator_industrial_outlet_b": "Saída Industrial do Gerador — Fase B",
+  "item.industrialelectrodynamics.generator_industrial_outlet_b": "Saída Industrial do Gerador — Fase B",
+  "block.industrialelectrodynamics.generator_industrial_outlet_c": "Saída Industrial do Gerador — Fase C",
+  "item.industrialelectrodynamics.generator_industrial_outlet_c": "Saída Industrial do Gerador — Fase C",
+  "block.industrialelectrodynamics.generator_industrial_outlet_n": "Saída Industrial do Gerador — Neutro",
+  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Saída Industrial do Gerador — Neutro"
 }
