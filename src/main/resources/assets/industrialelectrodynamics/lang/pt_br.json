@@ -3327,5 +3327,8 @@
   "ied.catalog.ics_radio.description": "Receptor passivo de sinais numéricos RTTY do HBM, sem transmissão de comandos.",
   "ied.ics.radio_channel": "Canal RTTY de recepção",
   "ied.ics.radio_apply": "Sintonizar",
-  "ied.ics.radio_note": "Somente recepção; canais sem sinal não inventam leituras."
+  "ied.ics.radio_note": "Somente recepção; canais sem sinal não inventam leituras.",
+  "block.industrialelectrodynamics.ics_matrix": "Matriz de controle industrial IED-ICS (6 canais)",
+  "ied.catalog.ics_matrix.description": "Painel de sala de controle com seis canais independentes, aquisição real de dados e rotas por cabo.",
+  "ied.ics.matrix_title": "IED-ICS | Matriz industrial de 6 canais"
 }

@@ -3327,5 +3327,8 @@
   "ied.catalog.ics_radio.description": "Passive numeric HBM RTTY receiver, timestamp validated, never transmitting commands.",
   "ied.ics.radio_channel": "RTTY receive channel",
   "ied.ics.radio_apply": "Tune",
-  "ied.ics.radio_note": "Receive only; missing transmissions never produce fake readings."
+  "ied.ics.radio_note": "Receive only; missing transmissions never produce fake readings.",
+  "block.industrialelectrodynamics.ics_matrix": "IED-ICS Six-Channel Industrial Matrix",
+  "ied.catalog.ics_matrix.description": "Control-room display with six independent, measured signal channels and physical data cable routes.",
+  "ied.ics.matrix_title": "IED-ICS | Six-Channel Matrix"
 }
