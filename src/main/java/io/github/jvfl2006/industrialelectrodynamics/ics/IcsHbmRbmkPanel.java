@@ -121,8 +121,8 @@ public final class IcsHbmRbmkPanel {
      * Call existing HBM console logic, never manipulate reactor fields.
      */
     public static void operate(ServerPlayer player,BlockPos pos,String operation,
-                               int index,double target){
-        if(!player.hasPermissions(2)||player.isSpectator()
+                               int index,double target,boolean icsPermission){
+        if(!icsPermission||player.isSpectator()
                 ||player.distanceToSqr(pos.getX(),pos.getY(),pos.getZ())>400.0
                 ||!player.serverLevel().getWorldBorder().isWithinBounds(pos)
                 ||!ModList.get().isLoaded("hbm_m"))
