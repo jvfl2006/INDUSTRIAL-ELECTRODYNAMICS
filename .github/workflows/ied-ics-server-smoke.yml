@@ -31,24 +31,7 @@ jobs:
           printf 'eula=true\n' > run/eula.txt
           printf 'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\nmotd=IED-ICS CI TEST ONLY\n' > run/server.properties
       - name: Run standalone Minecraft Forge dedicated server
-        shell: bash
-        run: |
-          set -euo pipefail
-          set +e
-          timeout --signal=INT --kill-after=15s 220s gradle --no-daemon --console=plain runServer > /tmp/ied-alone.log 2>&1
-          status=$?
-          set -e
-          if ! grep -Eq 'Done \(|For help, type "help"' /tmp/ied-alone.log run/logs/latest.log 2>/dev/null; then
-            echo "IED standalone did not boot. Exit=$status"
-            tail -n 120 /tmp/ied-alone.log
-            exit 1
-          fi
-          if [[ "$status" != "124" && "$status" != "0" ]]; then
-            echo "IED standalone died. Exit=$status"
-            tail -n 120 /tmp/ied-alone.log
-            exit 1
-          fi
-          echo "IED-only dedicated server booted."
+        run: python3 tools/ics_server_smoke.py --mode ied --timeout 220
       - name: Download pinned HBM beta2 and Architectury 9.2.14
         shell: bash
         run: |
@@ -63,30 +46,10 @@ jobs:
           unzip -tqq run/mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
           unzip -tqq run/mods/architectury-forge-9.2.14.jar
       - name: Run dedicated Forge server with official HBM beta2
-        shell: bash
         run: |
-          set -euo pipefail
           rm -rf run/world
           rm -f run/logs/latest.log
-          set +e
-          timeout --signal=INT --kill-after=15s 220s gradle --no-daemon --console=plain runServer > /tmp/ied-hbm.log 2>&1
-          status=$?
-          set -e
-          if ! grep -Eq 'Done \(|For help, type "help"' /tmp/ied-hbm.log run/logs/latest.log 2>/dev/null; then
-            echo "IED+HBM did not boot. Exit=$status"
-            tail -n 150 /tmp/ied-hbm.log
-            exit 1
-          fi
-          if [[ "$status" != "124" && "$status" != "0" ]]; then
-            echo "IED+HBM server exited abnormally. Exit=$status"
-            tail -n 150 /tmp/ied-hbm.log
-            exit 1
-          fi
-          if ! grep -Eqi 'hbm_m|HBM.s Nuclear Tech' /tmp/ied-hbm.log run/logs/latest.log; then
-            echo "HBM mod not confirmed present in loaded runtime."
-            exit 1
-          fi
-          echo "IED+HBM beta2 dedicated server booted."
+          python3 tools/ics_server_smoke.py --mode hbm --timeout 220
       - name: Attach game startup logs only
         if: always()
         uses: actions/upload-artifact@v4
