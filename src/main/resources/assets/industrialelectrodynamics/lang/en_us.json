@@ -3353,5 +3353,9 @@
   "ied.ics.access_grant": "Grant Access",
   "ied.ics.access_revoke": "Revoke Access",
   "ied.ics.access_claim": "Claim this Panel",
-  "ied.ics.access_read_only": "Owner or administrator required."
+  "ied.ics.access_read_only": "Owner or administrator required.",
+  "ied.ics.archive_toggle": "Long-term history",
+  "ied.ics.live_toggle": "Live trend",
+  "ied.ics.redstone_on": "Redstone output: ON (alarm = 15)",
+  "ied.ics.redstone_off": "Redstone output: OFF"
 }
