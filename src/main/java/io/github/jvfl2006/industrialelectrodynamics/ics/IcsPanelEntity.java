@@ -19,6 +19,9 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private UUID identity = UUID.randomUUID();
     private BlockPos target;
     private String metric = "rpm";
+    private boolean requireCable = true; // new panels use the physical data bus by default
+    private IcsNetworkRoutes.Status routeState=IcsNetworkRoutes.Status.DISCONNECTED;
+    private long routeCheckedAt=Long.MIN_VALUE;
     private final IcsAlarmLatch high = new IcsAlarmLatch(IcsAlarmLatch.Direction.HIGH);
     private final IcsAlarmLatch low = new IcsAlarmLatch(IcsAlarmLatch.Direction.LOW);
     private DisplayState visual = new DisplayState(false,"rpm","OFFLINE","",0,false,false,false,-1,java.util.List.of());
@@ -39,6 +42,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         super.tick();
         if (!(level instanceof ServerLevel server) || target == null) return;
         long now=server.getGameTime();
+        if(requireCable && (routeCheckedAt==Long.MIN_VALUE || now<routeCheckedAt
+                || now-routeCheckedAt>=20)){
+            routeState=IcsCableNetwork.route(server,worldPosition,target);
+            routeCheckedAt=now;
+        }
+        if(requireCable && routeState!=IcsNetworkRoutes.Status.CONNECTED){
+            if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
+            return;
+        }
         if(now%10==Math.floorMod(worldPosition.asLong(),10)){
             io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
             io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
@@ -60,6 +72,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 ? b.form().name().toLowerCase(java.util.Locale.ROOT) : "monitor");
         out.putBoolean("linked", target != null);
         out.putString("metric", metric);
+        out.putBoolean("wiredMode",requireCable);
+        out.putString("routeStatus",requireCable?routeState.name():"DIRECT");
         writeAlarmState(out,"high",high);
         writeAlarmState(out,"low",low);
         if (target != null) {
@@ -69,6 +83,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         }
         if (!(level instanceof ServerLevel server) || target == null) {
             out.putString("quality", IcsSignalBus.Quality.OFFLINE.name());
+            return out;
+        }
+        if(requireCable && routeState!=IcsNetworkRoutes.Status.CONNECTED){
+            out.putString("quality",IcsSignalBus.Quality.OFFLINE.name());
             return out;
         }
         var bus = IcsServerTelemetry.bus(server);
@@ -133,6 +151,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("networkMode".equals(action)){
+            if(!request.contains("wired",1))
+                throw new IllegalArgumentException("ICS network mode missing");
+            requireCable=request.getBoolean("wired");
+            routeState=IcsNetworkRoutes.Status.DISCONNECTED;
+            routeCheckedAt=Long.MIN_VALUE;
+            notifyUpdate();
+            return;
+        }
         if ("alarmHigh".equals(action) || "alarmLow".equals(action)){
             if(!request.contains("enabled",1)||!request.contains("threshold",99)
                     ||!request.contains("hysteresis",99))
@@ -154,7 +181,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             if (!player.hasPermissions(2) || !request.getBoolean("confirmed")
                     || !(getBlockState().getBlock() instanceof IcsPanelBlock panel)
                     || panel.form() != IcsPanelBlock.Form.MONITOR && panel.form() != IcsPanelBlock.Form.BUTTON || target == null
-                    || !server.hasChunkAt(target) || !server.getWorldBorder().isWithinBounds(target))
+                    || !server.hasChunkAt(target) || !server.getWorldBorder().isWithinBounds(target)
+                    || requireCable && IcsCableNetwork.route(server,worldPosition,target)!=IcsNetworkRoutes.Status.CONNECTED)
                 throw new IllegalArgumentException("ICS remote emergency stop not authorized");
             if (!(server.getBlockEntity(target) instanceof
                     io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity machine)
@@ -173,6 +201,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             target = null;
             metric = "rpm";
             resetAlarmStates();
+            routeState=IcsNetworkRoutes.Status.DISCONNECTED;
+            routeCheckedAt=Long.MIN_VALUE;
             notifyUpdate();
             return;
         }
@@ -190,6 +220,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if(!next.equals(target)||!nextMetric.equals(metric))resetAlarmStates();
         target = next;
         metric = nextMetric;
+        routeState=IcsNetworkRoutes.Status.DISCONNECTED;
+        routeCheckedAt=Long.MIN_VALUE;
         notifyUpdate();
     }
 
@@ -201,7 +233,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             shown.putString("Metric",metric);
             shown.putString("Quality","OFFLINE");
             shown.putLong("SampleTick",-1);
-            if(target!=null && level instanceof ServerLevel server){
+            if(target!=null && level instanceof ServerLevel server
+                    && (!requireCable || routeState==IcsNetworkRoutes.Status.CONNECTED)){
                 var sample=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),server.getGameTime());
                 shown.putString("Quality",sample.quality().name());
                 shown.putString("Unit",sample.unit());
@@ -229,6 +262,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         tag.putUUID("IcsIdentity", identity);
         if (target != null) tag.putLong("IcsTarget", target.asLong());
         tag.putString("IcsMetric", metric);
+        tag.putBoolean("IcsRequireCable",requireCable);
         tag.put("IcsAlarmHigh",serializeAlarm(high));
         tag.put("IcsAlarmLow",serializeAlarm(low));
     }
@@ -255,6 +289,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         target = tag.contains("IcsTarget", 4) ? BlockPos.of(tag.getLong("IcsTarget")) : null;
         String saved = tag.getString("IcsMetric");
         metric = saved.matches("[a-z][a-z0-9_]{0,47}") ? saved : "rpm";
+        // 172.49 worlds had no network cable; preserve those existing links as direct.
+        requireCable=tag.contains("IcsRequireCable",1)&&tag.getBoolean("IcsRequireCable");
+        routeState=IcsNetworkRoutes.Status.DISCONNECTED;
+        routeCheckedAt=Long.MIN_VALUE;
         if(tag.contains("IcsAlarmHigh",10))deserializeAlarm(high,tag.getCompound("IcsAlarmHigh"));
         if(tag.contains("IcsAlarmLow",10))deserializeAlarm(low,tag.getCompound("IcsAlarmLow"));
     }
