@@ -1,0 +1,54 @@
+name: IED-ICS HBM beta.2 binary API contract
+on:
+  push:
+    branches: [wip-ied-ics-17251-hbm-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download official beta2 HBM for temporary inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 4 --retry-delay 3 \
+            'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar' \
+            -o /tmp/hbm_beta2.jar
+          test "$(stat -c %s /tmp/hbm_beta2.jar)" -gt 80000000
+          unzip -tqq /tmp/hbm_beta2.jar
+      - name: Verify compiled ROR and RTTY interfaces exactly
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -Z1 /tmp/hbm_beta2.jar > /tmp/hbm_entries.txt
+          for entry in \
+            com/hbm_m/api/redstoneoverradio/IRORInfo.class \
+            com/hbm_m/api/redstoneoverradio/IRORValueProvider.class \
+            com/hbm_m/blockentity/network/radio/RTTYNetwork.class \
+            'com/hbm_m/blockentity/network/radio/RTTYNetwork$RttyChannel.class' \
+            com/hbm_m/blockentity/machines/rbmk/RBMKRodBlockEntity.class \
+            com/hbm_m/blockentity/machines/rbmk/RBMKControlBlockEntity.class; do
+              grep -Fxq "$entry" /tmp/hbm_entries.txt
+          done
+          javap -classpath /tmp/hbm_beta2.jar -public com.hbm_m.api.redstoneoverradio.IRORInfo > /tmp/ror_info.txt
+          javap -classpath /tmp/hbm_beta2.jar -public com.hbm_m.api.redstoneoverradio.IRORValueProvider > /tmp/ror_value.txt
+          javap -classpath /tmp/hbm_beta2.jar -public com.hbm_m.blockentity.network.radio.RTTYNetwork > /tmp/rtty_network.txt
+          javap -classpath /tmp/hbm_beta2.jar -public 'com.hbm_m.blockentity.network.radio.RTTYNetwork$RttyChannel' > /tmp/rtty_channel.txt
+          grep -Fq 'java.lang.String[] getFunctionInfo()' /tmp/ror_info.txt
+          grep -Fq 'java.lang.String provideRORValue(java.lang.String)' /tmp/ror_value.txt
+          grep -Fq 'listen(net.minecraft.world.level.Level, java.lang.String)' /tmp/rtty_network.txt
+          grep -Fq 'public long timeStamp;' /tmp/rtty_channel.txt
+          grep -Fq 'public java.lang.Object signal;' /tmp/rtty_channel.txt
+          echo 'HBM v0.3.0-beta.2 ROR/RTTY compiled signatures verified.'
+      - name: Remove third-party binary (never redistribute)
+        if: always()
+        shell: bash
+        run: rm -f /tmp/hbm_beta2.jar /tmp/hbm_entries.txt /tmp/ror_info.txt /tmp/ror_value.txt /tmp/rtty_network.txt /tmp/rtty_channel.txt
