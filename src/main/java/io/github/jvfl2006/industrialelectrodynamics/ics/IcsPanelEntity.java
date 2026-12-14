@@ -19,6 +19,9 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private UUID identity = UUID.randomUUID();
     private BlockPos target;
     private String metric = "rpm";
+    private String radioChannel="";
+    private boolean radioInstrument(){return getBlockState().getBlock() instanceof IcsPanelBlock block
+            && block.form()==IcsPanelBlock.Form.RADIO;}
     private boolean requireCable = true; // new panels use the physical data bus by default
     private IcsNetworkRoutes.Status routeState=IcsNetworkRoutes.Status.DISCONNECTED;
     private long routeCheckedAt=Long.MIN_VALUE;
@@ -36,6 +39,11 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     public IcsPanelEntity(BlockPos position, BlockState state) {
         super(LabRegistry.ICS_PANEL_ENTITY.get(), position, state);
+        if(state.getBlock() instanceof IcsPanelBlock block && block.form()==IcsPanelBlock.Form.RADIO){
+            target=position;
+            metric="rtty_value";
+            requireCable=false;
+        }
     }
 
     @Override public void tick() {
@@ -52,10 +60,14 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if(now%10==Math.floorMod(worldPosition.asLong(),10)){
-            io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
-            io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
-            IcsExternalTelemetryRegistry.observe(server,target);
-            IcsHbmRorTelemetry.observe(server,target);
+            if(radioInstrument()){
+                if(!radioChannel.isEmpty())IcsHbmRttyTelemetry.observe(server,worldPosition,radioChannel);
+            }else{
+                io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
+                io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
+                IcsExternalTelemetryRegistry.observe(server,target);
+                IcsHbmRorTelemetry.observe(server,target);
+            }
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
             var hi=high.observe(reading,now);
             var lo=low.observe(reading,now);
@@ -74,8 +86,9 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 ? b.form().name().toLowerCase(java.util.Locale.ROOT) : "monitor");
         out.putBoolean("linked", target != null);
         out.putString("metric", metric);
+        out.putString("radioChannel",radioChannel);
         out.putBoolean("wiredMode",requireCable);
-        out.putString("routeStatus",requireCable?routeState.name():"DIRECT");
+        out.putString("routeStatus",radioInstrument()?"RADIO":requireCable?routeState.name():"DIRECT");
         writeAlarmState(out,"high",high);
         writeAlarmState(out,"low",low);
         if (target != null) {
@@ -158,7 +171,22 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("radioChannel".equals(action)){
+            if(!radioInstrument())throw new IllegalArgumentException("This is not an RTTY receiver");
+            String proposed=request.getString("channel");
+            if(!proposed.isEmpty()&&!proposed.matches("[A-Za-z0-9_./:-]{1,48}"))
+                throw new IllegalArgumentException("Invalid radio channel");
+            if(!proposed.equals(radioChannel)){
+                radioChannel=proposed;
+                IcsServerTelemetry.bus(server).publish(IcsServerTelemetry.key(server,worldPosition,"rtty_value"),
+                        server.getGameTime(),Double.NaN,"");
+                resetAlarmStates();
+                notifyUpdate();
+            }
+            return;
+        }
         if("networkMode".equals(action)){
+            if(radioInstrument())throw new IllegalArgumentException("Wireless receiver has no cable route");
             if(!request.contains("wired",1))
                 throw new IllegalArgumentException("ICS network mode missing");
             requireCable=request.getBoolean("wired");
@@ -229,6 +257,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if ("unlink".equals(action)) {
+            if(radioInstrument())throw new IllegalArgumentException("Configure the radio channel instead");
             target = null;
             metric = "rpm";
             resetAlarmStates();
@@ -238,6 +267,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if (!"link".equals(action)) throw new IllegalArgumentException("ICS unsupported action");
+        if(radioInstrument())throw new IllegalArgumentException("Configure the radio channel instead");
         for (String coordinate : new String[]{"x", "y", "z"})
             if (!request.contains(coordinate, 3)) throw new IllegalArgumentException("ICS missing coordinate");
         String nextMetric = request.getString("metric");
@@ -293,6 +323,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         tag.putUUID("IcsIdentity", identity);
         if (target != null) tag.putLong("IcsTarget", target.asLong());
         tag.putString("IcsMetric", metric);
+        tag.putString("IcsRadioChannel",radioChannel);
         tag.putBoolean("IcsRequireCable",requireCable);
         tag.put("IcsAlarmHigh",serializeAlarm(high));
         tag.put("IcsAlarmLow",serializeAlarm(low));
@@ -320,10 +351,17 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         target = tag.contains("IcsTarget", 4) ? BlockPos.of(tag.getLong("IcsTarget")) : null;
         String saved = tag.getString("IcsMetric");
         metric = saved.matches("[a-z][a-z0-9_]{0,47}") ? saved : "rpm";
+        String channel=tag.getString("IcsRadioChannel");
+        radioChannel=channel.matches("[A-Za-z0-9_./:-]{1,48}")?channel:"";
         // 172.49 worlds had no network cable; preserve those existing links as direct.
         requireCable=tag.contains("IcsRequireCable",1)&&tag.getBoolean("IcsRequireCable");
         routeState=IcsNetworkRoutes.Status.DISCONNECTED;
         routeCheckedAt=Long.MIN_VALUE;
+        if(radioInstrument()){
+            target=worldPosition;
+            metric="rtty_value";
+            requireCable=false;
+        }
         if(tag.contains("IcsAlarmHigh",10))deserializeAlarm(high,tag.getCompound("IcsAlarmHigh"));
         if(tag.contains("IcsAlarmLow",10))deserializeAlarm(low,tag.getCompound("IcsAlarmLow"));
     }
