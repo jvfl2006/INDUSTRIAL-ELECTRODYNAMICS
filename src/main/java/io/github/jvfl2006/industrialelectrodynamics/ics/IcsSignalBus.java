@@ -54,7 +54,7 @@ public final class IcsSignalBus {
                              boolean active, boolean acknowledged) {}
 
     public record AlarmEvent(long tick, Key signal, Direction direction, boolean active,
-                             double measuredValue, boolean acknowledged) {}
+                             OptionalDouble measuredValue, boolean acknowledged) {}
 
     private static final class Alarm {
         final Direction direction;
@@ -130,7 +130,7 @@ public final class IcsSignalBus {
                 if (next != alarm.active) {
                     alarm.active = next;
                     alarm.acknowledged = false;
-                    pushEvent(new AlarmEvent(tick, key, alarm.direction, next, value, false));
+                    pushEvent(new AlarmEvent(tick, key, alarm.direction, next, OptionalDouble.of(value), false));
                 }
             }
         }
@@ -184,7 +184,7 @@ public final class IcsSignalBus {
         Alarm old = stream.alarms.get(direction);
         if (old != null && old.active)
             pushEvent(new AlarmEvent(stream.latest == null ? 0 : stream.latest.tick(),
-                    key, direction, false, Double.NaN, old.acknowledged));
+                    key, direction, false, OptionalDouble.empty(), old.acknowledged));
         stream.alarms.put(direction, new Alarm(direction, threshold, hysteresis));
         if (stream.latest != null && stream.latest.quality() == Quality.GOOD)
             updateConfiguredAlarm(key, stream, stream.alarms.get(direction));
@@ -195,7 +195,7 @@ public final class IcsSignalBus {
         if (alarm.shouldActivate(value)) {
             alarm.active = true;
             alarm.acknowledged = false;
-            pushEvent(new AlarmEvent(stream.latest.tick(), key, alarm.direction, true, value, false));
+            pushEvent(new AlarmEvent(stream.latest.tick(), key, alarm.direction, true, OptionalDouble.of(value), false));
         }
     }
 
