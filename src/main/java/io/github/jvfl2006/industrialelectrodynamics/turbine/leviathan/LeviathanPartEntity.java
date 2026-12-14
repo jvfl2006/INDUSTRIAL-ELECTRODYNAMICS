@@ -361,6 +361,9 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   if(trace)io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.leviathan(
     level,worldPosition,op,beforeState,op.inlet().diagnosticSnapshot());
+  // The ICS is an observer. Poll only the already-ticking supervisor, never force-load chunks.
+  if(level instanceof net.minecraft.server.level.ServerLevel server&&level.getGameTime()%10==0)
+   io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.recordLeviathan(server,worldPosition,op);
   setChanged();
   long now=level.getGameTime();
   if(now%5==0&&(lastVisualSync==Long.MIN_VALUE||now-lastVisualSync>=40&&(op.rpm()>0||visualRpm>0)||now<lastVisualSync||
