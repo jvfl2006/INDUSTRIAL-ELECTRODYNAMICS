@@ -76,7 +76,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
                 IcsHbmRbmkTelemetry.observe(server,target);
-                if(now%10==Math.floorMod(worldPosition.asLong(),10)){
+                // Every 60 ticks archive a six-tick window, one distinct matrix slot per tick.
+                if((now/IcsMatrixState.CHANNELS)%10==0){
                     var key=IcsServerTelemetry.key(server,target,channel.metric());
                     IcsHistorianSavedData.open(server).record(server,key,
                             IcsServerTelemetry.bus(server).current(key,now));
