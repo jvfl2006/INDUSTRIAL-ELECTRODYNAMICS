@@ -38,10 +38,13 @@ public final class LabRegistry {
     public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_BUTTON = BLOCKS.register("ics_button",
             () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.BUTTON));
     public static final RegistryObject<Item> ICS_BUTTON_ITEM = ITEMS.register("ics_button", () -> new BlockItem(ICS_BUTTON.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_RADIO = BLOCKS.register("ics_radio",
+            () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.RADIO));
+    public static final RegistryObject<Item> ICS_RADIO_ITEM = ITEMS.register("ics_radio", () -> new BlockItem(ICS_RADIO.get(),new Item.Properties()));
     public static final RegistryObject<Item> ICS_MONITOR_ITEM = ITEMS.register("ics_monitor", () -> new BlockItem(ICS_MONITOR.get(),new Item.Properties()));
     public static final RegistryObject<Item> ICS_GAUGE_ITEM = ITEMS.register("ics_gauge", () -> new BlockItem(ICS_GAUGE.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity>> ICS_PANEL_ENTITY = ENTITIES.register("ics_panel",
-            () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get(),ICS_INDICATOR.get(),ICS_NUMITRON.get(),ICS_GRAPH.get(),ICS_BUTTON.get()).build(null));
+            () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get(),ICS_INDICATOR.get(),ICS_NUMITRON.get(),ICS_GRAPH.get(),ICS_BUTTON.get(),ICS_RADIO.get()).build(null));
     public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
             () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));
