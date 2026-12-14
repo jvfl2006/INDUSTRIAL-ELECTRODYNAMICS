@@ -18,6 +18,12 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 // One canonical source tree: the tested isolated Java engine enters the playable JAR.
 sourceSets.main.java.srcDir('solver-lab/src/main/java')
 sourceSets.test.java.srcDir('solver-lab/src/test/java')
+// Only the tiny official ROR API shape is compiled, never packaged.
+// Its classes must NOT be placed in sourceSets.main or in a distributed JAR.
+sourceSets {
+    hbmApiStubs { java.srcDir 'src/hbm-api-stubs/java' }
+}
+tasks.named('compileJava') { dependsOn tasks.named('hbmApiStubsClasses') }
 
 minecraft {
     mappings channel: 'official', version: minecraft_version
@@ -55,6 +61,7 @@ repositories {
 }
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    compileOnly sourceSets.hbmApiStubs.output
     implementation(fg.deobf("com.simibubi.create:create-${minecraft_version}:${create_version}:slim")) { transitive = false }
     implementation fg.deobf("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}")
     compileOnly fg.deobf("dev.engine-room.flywheel:flywheel-forge-api-${minecraft_version}:${flywheel_version}")
