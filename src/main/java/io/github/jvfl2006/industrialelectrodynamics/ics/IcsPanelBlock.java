@@ -57,6 +57,11 @@ public final class IcsPanelBlock extends Block implements IedEntityBlock<IcsPane
         if(!level.isClientSide&&placer instanceof ServerPlayer player
                 &&level.getBlockEntity(pos) instanceof IcsPanelEntity panel)panel.claim(player);
     }
+    @Override public boolean isSignalSource(BlockState state){return true;}
+    @Override public int getSignal(BlockState state,net.minecraft.world.level.BlockGetter level,
+                                   BlockPos pos,Direction side){
+        return level.getBlockEntity(pos) instanceof IcsPanelEntity ics?ics.redstoneOutput():0;
+    }
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos,
                                             Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
