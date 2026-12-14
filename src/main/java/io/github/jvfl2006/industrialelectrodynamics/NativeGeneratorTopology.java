@@ -71,7 +71,7 @@ final class NativeGeneratorTopology {
                 var axis=Direction.Axis.byName(targetState.getString("industrialAxis"));
                 if(!target.type().equals(EmbeddedGeneratorDevices.AC_STAR)
                         ||!targetState.getBoolean("industrial")||axis==null
-                        ||!GeneratorElectricalBlock.IndustrialTerminal.position(targetPos,axis,port).equals(pos))
+                        ||!IndustrialCollectorLayout.position(targetPos,axis,port).equals(pos))
                     continue;
             }else if(manhattan!=1)continue;
             var group=groups.get(target.id());

@@ -32,7 +32,7 @@ class IndustrialCollectorRemoteTopologyTest {
             var core=master(1,origin,axis,true);
             var devices=new ArrayList<EmbeddedPermanentGrid.Device>();devices.add(core);
             for(int port=0;port<4;port++)
-                devices.add(outlet(10+port,GeneratorElectricalBlock.IndustrialTerminal.position(origin,axis,port),core,port,true));
+                devices.add(outlet(10+port,IndustrialCollectorLayout.position(origin,axis,port),core,port,true));
             var contacts=NativeGeneratorTopology.contacts(devices);
             assertEquals(4,contacts.size(),"must be exactly four phase/neutral paths for "+axis);
             for(int port=0;port<4;port++)
@@ -46,7 +46,7 @@ class IndustrialCollectorRemoteTopologyTest {
     @Test void mispositionedOrSpoofedOrLegacyContactsCannotJoinRemotely(){
         var origin=new BlockPos(15,64,22);
         var core=master(1,origin,Direction.Axis.Z,true);
-        var good=GeneratorElectricalBlock.IndustrialTerminal.position(origin,Direction.Axis.Z,0);
+        var good=IndustrialCollectorLayout.position(origin,Direction.Axis.Z,0);
         assertEquals(1,NativeGeneratorTopology.contacts(List.of(core,outlet(2,good,core,0,true))).size());
         assertTrue(NativeGeneratorTopology.contacts(List.of(core,outlet(2,good.above(),core,0,true))).isEmpty());
         assertTrue(NativeGeneratorTopology.contacts(List.of(core,outlet(2,good,core,1,true))).isEmpty());

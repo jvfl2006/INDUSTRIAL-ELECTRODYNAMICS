@@ -29,7 +29,7 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
         if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.IndustrialTerminal terminal){
             var axis=getBlockState().getValue(GeneratorElectricalBlock.AXIS);
             n.putBoolean("industrialRemote",true);
-            n.putLong("target",GeneratorElectricalBlock.IndustrialTerminal.masterPosition(worldPosition,axis,terminal.port).asLong());
+            n.putLong("target",IndustrialCollectorLayout.masterPosition(worldPosition,axis,terminal.port).asLong());
             n.putInt("port",terminal.port);
         }
         t.put("IEDGenerator",n);}

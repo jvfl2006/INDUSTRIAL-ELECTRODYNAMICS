@@ -173,23 +173,13 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
      * No phantom power source or independent winding is created.
      */
     static final class IndustrialTerminal extends GeneratorElectricalBlock {
-        static final int[] LATERAL={-2,-1,1,2};
         final int port;
         IndustrialTerminal(Properties p,int port){super(p,EmbeddedGeneratorDevices.CONNECTOR,false);
             if(port<0||port>3)throw new IllegalArgumentException("industrial port");
             this.port=port;
         }
-        static BlockPos position(BlockPos master,Direction.Axis axis,int port){
-            if(port<0||port>3)throw new IllegalArgumentException("industrial port");
-            Direction side=axis==Direction.Axis.X?Direction.SOUTH:Direction.EAST;
-            return master.above().relative(side,LATERAL[port]);
-        }
-        static BlockPos masterPosition(BlockPos terminal,Direction.Axis axis,int port){
-            Direction side=axis==Direction.Axis.X?Direction.SOUTH:Direction.EAST;
-            return terminal.below().relative(side,-LATERAL[port]);
-        }
         private boolean matches(Level world,BlockPos pos,Direction.Axis axis){
-            BlockPos master=masterPosition(pos,axis,port);
+            BlockPos master=IndustrialCollectorLayout.masterPositionpos,axis,port);
             if(!world.hasChunkAt(master))return false;
             BlockState target=world.getBlockState(master);
             return target.getBlock() instanceof AcPickup pickup&&pickup.industrial
@@ -211,7 +201,7 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
         @Override public InteractionResult use(BlockState state,Level world,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
             if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
             if(world instanceof ServerLevel server) {
-                BlockPos master=masterPosition(pos,state.getValue(AXIS),port);
+                BlockPos master=IndustrialCollectorLayout.masterPositionpos,state.getValue(AXIS),port);
                 if(server.getBlockState(master).getBlock() instanceof AcPickup pickup&&pickup.industrial)
                     if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,master);
             }
