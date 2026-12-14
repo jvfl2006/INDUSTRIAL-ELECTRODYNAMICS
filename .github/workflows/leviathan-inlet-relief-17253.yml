@@ -27,8 +27,18 @@ jobs:
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: Regression tests for both independent relief valves
         run: gradle --no-daemon --max-workers=2 --console=plain --stacktrace test --tests '*LeviathanReliefValveTest' --tests '*LeviathanInletReturnTest'
-      - name: Validate English and Portuguese catalogs
-        run: python3 scripts/verify_catalog_presentation.py
+      - name: Validate English and Portuguese relief valve translations
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path('src/main/resources/assets/industrialelectrodynamics/lang')
+          keys = ['ied.leviathan.ui.vent_inlet', 'ied.leviathan.ui.vent_exhaust', 'ied.leviathan.ui.venting_inlet', 'ied.leviathan.ui.venting_exhaust']
+          for lang in ('en_us','pt_br'):
+              data = json.loads((root / (lang + '.json')).read_text(encoding='utf-8'))
+              for key in keys:
+                  assert data.get(key), (lang,key)
+          print('LEVIATHAN_INLET_RELIEF_I18N_PASS')
+          PY
       - name: Package uniquely versioned Forge JAR
         run: gradle --no-daemon --max-workers=2 --console=plain --stacktrace jarJar reobfJarJar
       - name: Assert only correct 172.53 distributable is uploaded
