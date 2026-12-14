@@ -22,7 +22,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad,visualVent,visualInletVent;
  private boolean visualMaintenance,visualTripped;
  private long lastVisualSync=Long.MIN_VALUE;
- private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustDrainAuthorized));
+ private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustAvailable,this::exhaustDrained));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
  public boolean isSupervisor(){return role()==LeviathanBlueprint.Part.SUPERVISOR;}
@@ -128,16 +128,32 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var c=controller();if(c==null||!c.operational())return null;
   return switch(role()){case INLET->c.operation().inlet();case EXHAUST->c.operation().exhaust();default->null;};
  }
- /**
-  * Steam source nozzles have independent physical block positions, but share
-  * one reservoir in the supervisor. Do not let HBM count all three as sources.
-  * Claim only when an actual drain is polled; getCapability alone is harmless.
-  */
- private boolean exhaustDrainAuthorized(){
-  if(role()!=LeviathanBlueprint.Part.EXHAUST)return true;
-  if(level==null||level.isClientSide)return false;
-  var c=controller();
-  return c!=null&&c.operational()&&c.operation().claimExhaustNozzle(level.getGameTime(),worldPosition.asLong());
+ /** Structural x-coordinates of the three LP outlet housings: 17, 27, 37. */
+ private int exhaustOutletIndex(){
+  return switch(visualAnchorX()){case 17->0;case 27->1;case 37->2;default->-1;};
+ }
+ /** Find active output connections without scanning unloaded chunks. */
+ private int connectedExhaustMask(){
+  var c=controller();if(c==null||!c.isSupervisor()||c.level==null)return 0;
+  int mask=0;
+  for(int i=0;i<3;i++){
+   BlockPos below=c.position(new LeviathanBlueprint.Cell(17+i*10,1,5).rotated(c.turns())).below();
+   if(c.level.hasChunkAt(below)&&c.level.getBlockEntity(below)!=null)mask|=1<<i;
+  }
+  return mask;
+ }
+ private int exhaustAvailable(){
+  if(role()!=LeviathanBlueprint.Part.EXHAUST)return Integer.MAX_VALUE;
+  if(level==null||level.isClientSide)return 0;
+  var c=controller();int index=exhaustOutletIndex();
+  if(c==null||!c.operational()||index<0)return 0;
+  return c.operation().exhaustAvailable(level.getGameTime(),index,connectedExhaustMask());
+ }
+ private void exhaustDrained(int mb){
+  if(mb<=0||role()!=LeviathanBlueprint.Part.EXHAUST)return;
+  var c=controller();int index=exhaustOutletIndex();
+  if(c!=null&&index>=0&&level!=null&&!level.isClientSide)
+   c.operation().exhaustDrained(level.getGameTime(),index,mb);
  }
  private void changedController(){var c=controller();if(c!=null)c.setChanged();}
  private boolean steamRecordingActive(){
@@ -154,7 +170,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   return super.getCapability(cap,side);
  }
  @Override public void invalidateCaps(){super.invalidateCaps();fluid.invalidate();}
- @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustDrainAuthorized));}
+ @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustAvailable,this::exhaustDrained));}
  @Override public boolean accepts(Direction face){return role()==LeviathanBlueprint.Part.COUPLING&&face==facing();}
  @Override public Drive drive(){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return Drive.OFF;

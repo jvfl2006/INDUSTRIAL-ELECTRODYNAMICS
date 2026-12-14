@@ -37,8 +37,8 @@ public final class LeviathanWorldOperation {
  /** A complete relief cycle lasts exactly four seconds at 20 TPS. */
  public static final int VENT_TICKS=80;
  private int ventRemaining,inletVentRemaining;
-  /** Server tick-scoped lease: three EXHAUST block entities share exactly one reservoir. */
-  private long exhaustLeaseTick=Long.MIN_VALUE,exhaustLeasePosition=Long.MIN_VALUE;
+  /** Disjoint provider quotas replace SIMULATE-based winner election. */
+  private final LeviathanExhaustBudget exhaustBudget=new LeviathanExhaustBudget();
  private long operatingTicks,ventedExhaustMb,ventedExhaustMassUnits,ventedInletMb,ventedInletMassUnits;
  private double bearingK=293.15,wear;
  private String fault="";
@@ -49,21 +49,12 @@ public final class LeviathanWorldOperation {
  private boolean acceptGrade(SteamGrade grade){return !inletVenting()&&grade.ordinal()<target.ordinal();}
  public LeviathanFluidPort inlet(){return inlet;}
  public LeviathanFluidPort exhaust(){return exhaust;}
- /**
-  * The HBM FluidNet treats every Forge capability as an independent provider,
-  * but all three Leviathan LP nozzles serve the same exhaust tank. Only one
-  * nozzle may advertise or execute a drain in each simulation tick.
-  * This lease is ephemeral and never changes blocks, machines or saved worlds.
-  *
-  * Selection is demand-driven: any single connected outlet may become the
-  * active one; there is no fixed nozzle coordinate or mandatory re-plumbing.
-  */
- public boolean claimExhaustNozzle(long gameTick,long packedPosition){
-  if(exhaustLeaseTick!=gameTick){
-   exhaustLeaseTick=gameTick;
-   exhaustLeasePosition=packedPosition;
-  }
-  return exhaustLeasePosition==packedPosition;
+ /** Each HBM provider advertises a stable share of this ONE physical tank. */
+ public int exhaustAvailable(long tick,int index,int connectedMask){
+  return exhaustBudget.available(tick,index,connectedMask,circuit.snapshot().exhaustMb());
+ }
+ public void exhaustDrained(long tick,int index,int amount){
+  exhaustBudget.consumed(tick,index,amount);
  }
  public double rpm(){return simulation.rpm();}
  /** Server-side instantaneous shaft output, sampled from the existing solver ledger. */
