@@ -114,8 +114,8 @@ jobs:
               if name=='standalone': jar.rename(home/'hbm_m.jar.disabled')
               (home/'server.properties').write_text(
                   'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\n'
-                  "'enforce-secure-profile=false\nlevel-type=minecraft:flat\n'"
-                  "'view-distance=3\nsimulation-distance=3\ndifficulty=peaceful\n'"
+                  'enforce-secure-profile=false\nlevel-type=minecraft:flat\n'
+                  'view-distance=3\nsimulation-distance=3\ndifficulty=peaceful\n'
                   f'level-name=ied-ror-{name}\n')
               log=home/f'ied-ror-{name}.log'
               ready=False;marker=False
