@@ -1,0 +1,33 @@
+name: IED-ICS 172.49 validation
+on:
+  push:
+    branches: [wip-ied-ics-17249]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build original audio assets
+        run: python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: ICS unit tests and Forge Java compilation
+        run: gradle --no-daemon --console=plain test --tests 'io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBusTest' --stacktrace
+      - name: Package Forge candidate (NOT A FINAL RELEASE)
+        run: gradle --no-daemon --console=plain jarJar reobfJarJar
+      - name: Upload candidate only after compilation and tests pass
+        uses: actions/upload-artifact@v4
+        with:
+          name: ied-ics-17249-candidate-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 7
