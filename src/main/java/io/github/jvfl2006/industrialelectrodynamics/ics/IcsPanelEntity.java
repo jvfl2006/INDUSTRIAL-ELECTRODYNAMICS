@@ -76,6 +76,11 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
                 IcsHbmRbmkTelemetry.observe(server,target);
+                if(now%10==Math.floorMod(worldPosition.asLong(),10)){
+                    var key=IcsServerTelemetry.key(server,target,channel.metric());
+                    IcsHistorianSavedData.open(server).record(server,key,
+                            IcsServerTelemetry.bus(server).current(key,now));
+                }
             }
         }
         if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
@@ -170,6 +175,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 IcsHbmRbmkTelemetry.observe(server,target);
             }
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
+            IcsHistorianSavedData.open(server).record(server,
+                    IcsServerTelemetry.key(server,target,metric),reading);
             var hi=high.observe(reading,now);
             var lo=low.observe(reading,now);
             if(hi!=IcsAlarmLatch.Transition.NONE || lo!=IcsAlarmLatch.Transition.NONE){
@@ -239,6 +246,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             history.add(item);
         }
         out.put("history", history);
+        var archive=new ListTag();
+        for(var entry:IcsHistorianSavedData.open(server).recent(key,24)){
+            var item=new CompoundTag();
+            item.putLong("tick",entry.tick());
+            item.putDouble("value",entry.value());
+            item.putString("unit",entry.unit());
+            archive.add(item);
+        }
+        out.put("archive",archive);
         if(getBlockState().getBlock() instanceof IcsPanelBlock block
                 && block.form()==IcsPanelBlock.Form.MONITOR){
             CompoundTag grid=IcsHbmRbmkPanel.snapshot(server,target);
