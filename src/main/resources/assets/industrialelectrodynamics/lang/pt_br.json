@@ -3322,5 +3322,10 @@
   "ied.ics.operator_interlocks": "Comandos sujeitos aos bloqueios originais da turbina.",
   "ied.ics.operator_denied": "Controle não autorizado, desligado ou sem rede.",
   "ied.ics.confirm_operation": "CONFIRMAR?",
-  "ied.ics.remote_applied": "IED-ICS: comando encaminhado e validado pela Leviathan."
+  "ied.ics.remote_applied": "IED-ICS: comando encaminhado e validado pela Leviathan.",
+  "block.industrialelectrodynamics.ics_radio": "Receptor industrial de rádio RTTY IED-ICS",
+  "ied.catalog.ics_radio.description": "Receptor passivo de sinais numéricos RTTY do HBM, sem transmissão de comandos.",
+  "ied.ics.radio_channel": "Canal RTTY de recepção",
+  "ied.ics.radio_apply": "Sintonizar",
+  "ied.ics.radio_note": "Somente recepção; canais sem sinal não inventam leituras."
 }

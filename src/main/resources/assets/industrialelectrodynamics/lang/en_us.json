@@ -3322,5 +3322,10 @@
   "ied.ics.operator_interlocks": "Commands obey original turbine safety interlocks.",
   "ied.ics.operator_denied": "Remote control unauthorized, offline or disconnected.",
   "ied.ics.confirm_operation": "CONFIRM?",
-  "ied.ics.remote_applied": "IED-ICS: command accepted by Leviathan controller."
+  "ied.ics.remote_applied": "IED-ICS: command accepted by Leviathan controller.",
+  "block.industrialelectrodynamics.ics_radio": "IED-ICS Industrial RTTY Receiver",
+  "ied.catalog.ics_radio.description": "Passive numeric HBM RTTY receiver, timestamp validated, never transmitting commands.",
+  "ied.ics.radio_channel": "RTTY receive channel",
+  "ied.ics.radio_apply": "Tune",
+  "ied.ics.radio_note": "Receive only; missing transmissions never produce fake readings."
 }

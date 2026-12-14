@@ -1,7 +1,7 @@
-name: IED-ICS 172.50 validation
+name: IED-ICS 172.51 validation
 on:
   push:
-    branches: [wip-ied-ics-17250-integration]
+    branches: [wip-ied-ics-17251-hbm-integration]
   workflow_dispatch:
 concurrency:
   group: ied-ics-${{ github.ref }}
@@ -32,7 +32,7 @@ jobs:
       - name: Upload candidate only after compilation and tests pass
         uses: actions/upload-artifact@v4
         with:
-          name: ied-ics-17250-candidate-${{ github.run_number }}-${{ github.run_attempt }}
+          name: ied-ics-17251-candidate-${{ github.run_number }}-${{ github.run_attempt }}
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 7
