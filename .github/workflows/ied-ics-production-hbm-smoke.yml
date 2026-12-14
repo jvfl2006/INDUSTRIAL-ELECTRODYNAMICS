@@ -79,6 +79,8 @@ jobs:
           unzip -tqq mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
           unzip -tqq mods/architectury-forge-9.2.14.jar
       - name: Boot and verify genuine production Forge server and both mods
+        env:
+          IED_ICS_PRODUCTION_SMOKE: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -97,6 +99,7 @@ jobs:
                       data=log.read_text(encoding="utf-8",errors="replace")
                       if re.search(r'Done \(|For help, type ["\x27]help',data):
                           ready=True
+                      if ready and "IED_ICS_PRODUCTION_SMOKE_PASS:" in data:
                           break
                       if p.poll() is not None:break
                       time.sleep(2)
@@ -112,11 +115,10 @@ jobs:
               print("Production IED+HBM Forge server failed to boot",file=sys.stderr)
               print("\n".join(data.splitlines()[-140:]),file=sys.stderr)
               sys.exit(1)
-          for token in ("industrial-electrodynamics.jar","hbm_m-0.3.0-beta.2+1.20.1-forge.jar","architectury-forge-9.2.14.jar"):
-              if token not in data:
-                  print("Could not confirm loaded mod: "+token,file=sys.stderr)
-                  print("\n".join(data.splitlines()[-100:]),file=sys.stderr)
-                  sys.exit(1)
+          if "IED_ICS_PRODUCTION_SMOKE_PASS:" not in data or "IED_ICS_PRODUCTION_SMOKE_FAIL:" in data:
+              print("IED did not confirm that both optional mods and all 9 ICS blocks loaded.",file=sys.stderr)
+              print("\n".join(data.splitlines()[-140:]),file=sys.stderr)
+              sys.exit(1)
           print("IED+HBM beta.2+Architectury production dedicated Forge server READY.")
           PY
       - name: Upload logs only (no third-party binary redistribution)
