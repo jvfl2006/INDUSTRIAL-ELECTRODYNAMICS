@@ -93,6 +93,11 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         var bus = IcsServerTelemetry.bus(server);
         var key = IcsServerTelemetry.key(server, target, metric);
         var sample = bus.current(key, server.getGameTime());
+        var rpmSetpoint=bus.current(IcsServerTelemetry.key(server,target,"target_rpm"),server.getGameTime());
+        if(rpmSetpoint.quality()==IcsSignalBus.Quality.GOOD&&rpmSetpoint.value().isPresent()){
+            out.putBoolean("controlTargetRpmValid",true);
+            out.putDouble("controlTargetRpm",rpmSetpoint.value().getAsDouble());
+        }
         out.putString("quality", sample.quality().name());
         out.putLong("sampleTick", sample.tick());
         out.putString("unit", sample.unit());
