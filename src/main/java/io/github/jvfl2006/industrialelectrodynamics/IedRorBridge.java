@@ -125,7 +125,7 @@ public final class IedRorBridge {
         if(device.rorControlEnabled()){
             if(device instanceof LeviathanPartEntity){
                 list.addAll(Arrays.asList(FUNCTION+"trip",FUNCTION+"stop",
-                    FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",FUNCTION+"brake"));
+                    FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",FUNCTION+"brake_on",FUNCTION+"brake_off"));
             }else if(device instanceof IedSourceControl){
                 list.add(FUNCTION+"enable");
                 list.add(FUNCTION+"disable");
