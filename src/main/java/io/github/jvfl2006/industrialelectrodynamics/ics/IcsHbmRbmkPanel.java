@@ -56,6 +56,17 @@ public final class IcsHbmRbmkPanel {
         var entity=chunk.getBlockEntity(pos);
         return entity!=null&&!entity.isRemoved()&&api.console().isInstance(entity)?entity:null;
     }
+    /** Fast availability probe; does NOT serialize the 225-cell array for ordinary monitor polling. */
+    public static boolean available(ServerLevel world,BlockPos pos){
+        if(!world.getServer().isSameThread()||!ModList.get().isLoaded("hbm_m"))return false;
+        Binding api=binding(IcsHbmRbmkPanel.class.getClassLoader());
+        if(api==null)return false;
+        try{
+            Object target=loaded(world,pos,api);
+            return target!=null&&api.origin().get(target) instanceof BlockPos;
+        }catch(ReflectiveOperationException|RuntimeException ignored){return false;}
+    }
+
     /** Only send a compact bounded (<=225 cells) snapshot to the player viewing this panel. */
     public static CompoundTag snapshot(ServerLevel world,BlockPos consolePos){
         var packet=new CompoundTag();
