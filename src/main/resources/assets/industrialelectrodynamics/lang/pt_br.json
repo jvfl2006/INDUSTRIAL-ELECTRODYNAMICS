@@ -3251,5 +3251,20 @@
   "ied.leviathan.ui.quality.fast": "Gráfico: Rápido",
   "ied.leviathan.ui.brake": "Freio",
   "ied.leviathan.ui.vent_exhaust": "Válvula de alívio: DESCARTAR VAPOR DO ESCAPE",
-  "subtitles.industrialelectrodynamics.leviathan_vent": "Válvula de alívio: vapor sob pressão"
+  "subtitles.industrialelectrodynamics.leviathan_vent": "Válvula de alívio: vapor sob pressão",
+  "block.industrialelectrodynamics.ics_monitor": "Monitor industrial IED-ICS",
+  "block.industrialelectrodynamics.ics_gauge": "Indicador industrial IED-ICS",
+  "itemGroup.industrialelectrodynamics.automation_control": "IED | Automação e supervisão",
+  "item.industrialelectrodynamics.handbook_automation_control": "Manual de automação e supervisão",
+  "ied.ics.title": "IED-ICS | Supervisão industrial",
+  "ied.ics.address": "Origem",
+  "ied.ics.unlinked": "Não vinculado",
+  "ied.ics.no_signal": "Sem leitura disponível",
+  "ied.ics.no_history": "Aguardando amostras reais",
+  "ied.ics.alarm": "ALARME",
+  "ied.ics.link": "Vincular",
+  "ied.ics.unlink": "Desvincular",
+  "ied.ics.target": "Destino",
+  "ied.ics.signal": "Sinal",
+  "ied.ics.read_only": "Somente telemetria"
 }
