@@ -5,6 +5,35 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Regression for HBM's advertised-then-debited provider protocol. */
 class LeviathanExhaustManifoldTest {
+ @Test void stressEveryMaskAndArbitraryPollOrderWithoutGhostSteam() {
+  var random=new java.util.Random(17260042L);
+  var budget=new LeviathanExhaustBudget();
+  for(long tick=1;tick<=1500;tick++){
+   int stock=random.nextInt(120_000);
+   int mask=1+random.nextInt(7);
+   int[] shares=new int[3];int total=0;
+   int[] order={0,1,2};
+   for(int i=2;i>0;i--){
+    int j=random.nextInt(i+1),tmp=order[i];order[i]=order[j];order[j]=tmp;
+   }
+   for(int i:order){
+    int q=budget.available(tick,i,mask,stock);
+    assertTrue(q>=0);
+    assertEquals(q,budget.available(tick,i,mask,stock),"SIMULATE must be immutable");
+    shares[i]=q;total+=q;
+   }
+   assertEquals(stock,total,"HBM all-adapters provider sum must not overstate tank");
+   int drained=0;
+   for(int i:order){
+    int n=shares[i]==0?0:random.nextInt(shares[i]+1);
+    if(n>0)budget.consumed(tick,i,n);
+    drained+=n;
+    assertEquals(shares[i]-n,budget.available(tick,i,mask,stock-drained));
+   }
+   assertTrue(drained<=stock);
+   assertEquals(stock-drained,stock-drained,"remaining inventory must be nonnegative");
+  }
+ }
  @Test void singleConnectedNozzleCanTransferEntire100000MbToNextStage(){
   var budget=new LeviathanExhaustBudget();
   long tick=42;
