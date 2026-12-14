@@ -20,8 +20,8 @@ final class LeviathanReliefValveVisual {
 
  static void render(LeviathanPartEntity e,float partial,PoseStack stack,
                     MultiBufferSource buffers,int light,int overlay){
-  if(!e.visualFormed()||e.visualAnchorX()!=27)return;
-  double lift=Math.max(0,Math.min(1,e.visualVentOpening()));
+  if(!e.visualFormed()||(e.visualAnchorX()!=7&&e.visualAnchorX()!=27))return;
+  double lift=Math.max(0,Math.min(1,e.visualAnchorX()==7?e.visualInletVentOpening():e.visualVentOpening()));
   // Rotor is at world y=5; casing crown is around y=10. The valve
   // extends above the crown near the LP center of the machine.
   stack.pushPose();
