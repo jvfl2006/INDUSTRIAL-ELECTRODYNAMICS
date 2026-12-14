@@ -23,6 +23,8 @@ jobs:
           gradle-version: '8.8'
       - name: Install ffmpeg for original audio generation
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Audit ICS resources, geometry, bilingual strings and crafting
+        run: python3 tools/check_ics_assets.py
       - name: Build original audio assets
         run: python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: ICS regression tests and Forge Java compilation
