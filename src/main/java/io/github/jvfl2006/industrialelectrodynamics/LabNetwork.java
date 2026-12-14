@@ -88,8 +88,11 @@ public final class LabNetwork {
         return p.isCreative()&&p.hasPermissions(2);
     }
     private static void send(ServerPlayer p,BlockPos pos,boolean open){
+        send(p,pos,open,false);
+    }
+    private static void send(ServerPlayer p,BlockPos pos,boolean open,boolean extendedRbmk){
         var be=nearby(p,pos);CompoundTag data;
-        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity ics)data=ics.panel();
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity ics)data=ics.panel(extendedRbmk);
         else if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.hasPanel())data=lv.panel();
         else if(be instanceof io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalMachineEntity m&&m.governor())data=m.governorPanel();
         else if(be instanceof IedDeviceBlockEntity view&&NativeAuthorityRuntime.suppressed(p.level())){
@@ -144,7 +147,7 @@ public final class LabNetwork {
                     else if(legacyPanel!=null)legacyPanel.apply(be,t,p);
                 }catch(IllegalArgumentException|IllegalStateException e){p.sendSystemMessage(e.getMessage()==null||e.getMessage().isBlank()?Component.translatable("ied.ui.invalid"):Component.literal("IED: "+e.getMessage())); }
             }
-            send(p,m.pos,false);
+            send(p,m.pos,false,!m.apply&&m.config!=null&&m.config.getBoolean("rbmkView"));
         });c.setPacketHandled(true);
     }
     private static void handlePanel(Panel m,Supplier<NetworkEvent.Context> ctx){
