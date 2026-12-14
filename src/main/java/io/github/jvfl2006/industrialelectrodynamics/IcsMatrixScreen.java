@@ -67,6 +67,9 @@ final class IcsMatrixScreen extends Screen {
         }
         wireToggle=addRenderableWidget(Button.builder(wireText(),button->wire())
                 .bounds(x+17,y+270,332,20).build());
+        addRenderableWidget(Button.builder(tr("access_open"),button->
+                Minecraft.getInstance().setScreen(new IcsAccessScreen(pos,data)))
+                .bounds(x+354,y+270,73,20).build());
         addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),button->onClose())
                 .bounds(x+431,y+270,86,20).build());
         refreshButtons();
