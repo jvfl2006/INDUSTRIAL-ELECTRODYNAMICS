@@ -23,7 +23,7 @@ final class IcsPanelScreen extends Screen {
     private boolean alarmTab;
     private boolean highEnabled, lowEnabled;
     private EditBox highThreshold,highHysteresis,lowThreshold,lowHysteresis;
-    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow;
+    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode;
     private static final int W=390, H=260;
 
     private IcsPanelScreen(BlockPos pos, CompoundTag data) {
@@ -58,7 +58,7 @@ final class IcsPanelScreen extends Screen {
                 .bounds(x+203,y+8,69,18).build()).active=alarmTab;
         addRenderableWidget(Button.builder(tr("alarms_tab"),b->{alarmTab=true;init();})
                 .bounds(x+276,y+8,75,18).build()).active=!alarmTab;
-        highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=null;
+        highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=networkMode=null;
         highThreshold=highHysteresis=lowThreshold=lowHysteresis=null;
         if(alarmTab){
             highEnabled=data.getBoolean("highEnabled");
@@ -83,6 +83,8 @@ final class IcsPanelScreen extends Screen {
                     .bounds(x+267,y+106,105,17).build());
             ackLow=addRenderableWidget(Button.builder(tr("ack_alarm"),b->ackAlarm("Low"))
                     .bounds(x+267,y+189,105,17).build());
+            networkMode=addRenderableWidget(Button.builder(networkLabel(),b->toggleNetwork())
+                    .bounds(x+19,y+232,268,18).build());
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose())
                     .bounds(x+299,y+232,74,18).build());
             updateButtons();
@@ -107,6 +109,10 @@ final class IcsPanelScreen extends Screen {
             emergency.visible=("monitor".equals(data.getString("device"))||"button".equals(data.getString("device")))&&data.getBoolean("icsCommandAuthorized");
             emergency.active=allowed&&data.getBoolean("linked")&&data.getBoolean("icsCommandAuthorized");
         }
+        if(networkMode!=null){
+            networkMode.active=allowed;
+            networkMode.setMessage(networkLabel());
+        }
         if(highApply!=null)highApply.active=allowed;
         if(lowApply!=null)lowApply.active=allowed;
         if(highToggle!=null)highToggle.active=allowed;
@@ -123,6 +129,17 @@ final class IcsPanelScreen extends Screen {
         if(yField!=null)yField.setEditable(allowed);
         if(zField!=null)zField.setEditable(allowed);
         if(signalField!=null)signalField.setEditable(allowed);
+    }
+    private Component networkLabel(){
+        return tr(data.getBoolean("wiredMode")?"wired_enabled":"wired_disabled");
+    }
+    private void toggleNetwork(){
+        if(!data.getBoolean("editable"))return;
+        var req=new CompoundTag();
+        req.putUUID("token",data.getUUID("token"));
+        req.putString("action","networkMode");
+        req.putBoolean("wired",!data.getBoolean("wiredMode"));
+        LabNetwork.request(pos,true,req);
     }
     private static Component alarmLabel(String name,boolean enabled){
         return Component.literal(name.toUpperCase(Locale.ROOT)+" "+(enabled?"ON":"OFF"));
@@ -277,6 +294,8 @@ final class IcsPanelScreen extends Screen {
             g.fill(x+275,y+57,x+372,y+83,0xff8a3339);
             text(g,tr("alarm").getString(),285,66,80,0xffffe0d9);
         }
+        text(g,tr("bus_status").getString()+": "+data.getString("routeStatus"),
+                220,89,147,data.getString("routeStatus").equals("CONNECTED")?0xff9cddb2:0xfff3c789);
         history(g,x+19,y+101,x+372,y+190);
         text(g,tr("target").getString()+"  X        Y        Z         "+tr("signal").getString(),
                 19,195,353,0xffc1d0d7);
