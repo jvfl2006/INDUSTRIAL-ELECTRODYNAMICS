@@ -149,7 +149,7 @@ final class IcsPanelScreen extends Screen {
         if(radioField!=null)radioField.setEditable(allowed);
         if(accessView!=null)accessView.active=age<=100;
         if(archiveToggle!=null)archiveToggle.active=age<=100&&data.getList("archive",10).size()>1;
-        if(rbmkView!=null){rbmkView.visible="monitor".equals(data.getString("device"))&&data.contains("rbmk",10);
+        if(rbmkView!=null){rbmkView.visible="monitor".equals(data.getString("device"))&&data.getBoolean("rbmkAvailable");
             rbmkView.active=age<=100&&data.getCompound("rbmk").getBoolean("available");}
         if(link!=null)link.active=allowed;
         if(unlink!=null)unlink.active=allowed&&data.getBoolean("linked");
