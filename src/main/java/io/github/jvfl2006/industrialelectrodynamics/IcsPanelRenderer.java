@@ -143,6 +143,18 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
                 centered(stack,buffers,font,reading(state),-1,color,light);
                 centered(stack,buffers,font,alert?"! ALARM !":quality,24,color,light);
             }
+            case MATRIX -> {
+                centered(stack,buffers,font,"IED | SIX-CHANNEL MATRIX",-46,0xffd5e5ee,light);
+                var rows=entity.matrixVisual();
+                for(int i=0;i<6;i++){
+                    IcsPanelEntity.MatrixReading r=i<rows.size()?rows.get(i):null;
+                    String label=r==null||r.metric().isBlank()?"UNASSIGNED":r.metric();
+                    String reading=r!=null&&r.valid()&&"GOOD".equals(r.quality())
+                            ?String.format(Locale.ROOT,"%.4g %s",r.value(),r.unit()):"---";
+                    int tint=r!=null&&"GOOD".equals(r.quality())?0xffb0efd2:0xffc0bec2;
+                    centered(stack,buffers,font,(i+1)+": "+label+" "+reading,-32+i*13,tint,light);
+                }
+            }
         }
         stack.popPose();
     }
