@@ -3304,5 +3304,10 @@
   "ied.ics.state": "Estado",
   "ied.ics.active": "DISPARADO",
   "ied.ics.normal": "Normal",
-  "ied.ics.acknowledged": "reconhecido"
+  "ied.ics.acknowledged": "reconhecido",
+  "block.industrialelectrodynamics.ics_data_cable": "Cabo de dados industrial IED-ICS",
+  "ied.catalog.ics_data_cable.description": "Cabo de sinal de seis conexões, com roteamento físico e limite de 512 nós sem carregar chunks.",
+  "ied.ics.bus_status": "Barramento de dados",
+  "ied.ics.wired_enabled": "Rede cabeada: ATIVADA (exige cabos)",
+  "ied.ics.wired_disabled": "Rede cabeada: DESATIVADA (vínculo direto)"
 }
