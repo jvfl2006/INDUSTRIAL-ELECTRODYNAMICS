@@ -5,6 +5,41 @@ class LeviathanMultiStageTest{
  static SteamProfile profile()throws Exception{
   return SteamProfileReader.read(LeviathanMultiStageTest.class.getResourceAsStream("/assets/industrialelectrodynamics/leviathan/steam-profile.csv"));
  }
+ @Test void multistageUsesFinalExhaustEnthalpyAndAllStageWork()throws Exception {
+  var p=profile();var c=new LeviathanSteamCircuit(10000,100000);
+  c.fill(SteamGrade.ULTRA,100,false);
+  var plan=c.prepare(100,p,SteamGrade.SPENT);
+  assertNotNull(plan);
+  var b=plan.budget();
+  double mass=plan.transfer().massUnits()*p.kgPerMassUnit();
+  double expectedInput=mass*p.stage(SteamGrade.ULTRA).inlet().enthalpyJkg();
+  double expectedExhaust=mass*p.stage(SteamGrade.NORMAL).outlet().enthalpyJkg();
+  double totalWork=0;
+  for(var grade=SteamGrade.ULTRA;grade!=SteamGrade.SPENT;grade=grade.next()){
+   var stage=p.stage(grade);
+   totalWork+=SteamExpansion.budget(mass,stage.inlet(),stage.outlet(),
+      stage.isentropicOutletH(),stage.efficiency(),stage.mechanicalEfficiency()).shaftAvailableJ();
+  }
+  assertEquals(expectedInput,b.inputJ(),Math.abs(expectedInput)*1e-10);
+  assertEquals(expectedExhaust,b.exhaustJ(),Math.abs(expectedExhaust)*1e-10,
+      "The steam leaving the final stage cannot retain the first-stage enthalpy");
+  assertEquals(totalWork,b.shaftAvailableJ(),Math.abs(totalWork)*1e-9,
+      "All stage work should be available, subject only to the true final drop");
+  assertEquals(b.inputJ(),b.exhaustJ()+b.shaftAvailableJ()+b.rejectedJ(),1e-6);
+  assertTrue(c.commit(plan));
+ }
+ @Test void everyRequestedTargetUsesItsOwnOutletEnthalpy()throws Exception {
+  var p=profile();
+  for(var target:new SteamGrade[]{SteamGrade.SUPER,SteamGrade.DENSE,SteamGrade.NORMAL,SteamGrade.SPENT}){
+   var c=new LeviathanSteamCircuit(1000,100_000);
+   c.fill(SteamGrade.ULTRA,100,false);
+   var plan=c.prepare(100,p,target);
+   assertNotNull(plan);
+   SteamGrade finalStage=SteamGrade.values()[target.ordinal()-1];
+   double mass=plan.transfer().massUnits()*p.kgPerMassUnit();
+   assertEquals(mass*p.stage(finalStage).outlet().enthalpyJkg(),plan.budget().exhaustJ(),1e-6);
+  }
+ }
  @Test void nominalProfileConservesMassAndWorkAcrossAllStages()throws Exception{
   var p=profile();var c=new LeviathanSteamCircuit(100,100);
   c.fill(SteamGrade.ULTRA,20,false);var plan=c.prepare(20,p,SteamGrade.SPENT);

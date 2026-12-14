@@ -88,7 +88,13 @@ public final class LeviathanSteamCircuit {
         for(var stageGrade=grade;stageGrade!=target;stageGrade=stageGrade.next()){
             var stage=profile.stage(stageGrade);
             var budget=SteamExpansion.budget(mass,stage.inlet(),stage.outlet(),stage.isentropicOutletH(),stage.efficiency(),stage.mechanicalEfficiency());
-            if(stageGrade==grade)input=budget.inputJ();out=budget.exhaustJ();work+=budget.shaftAvailableJ();
+            // Every stage consumes the previous stage's exhaust enthalpy.
+            // The FINAL exhaust carries only the final outlet enthalpy.
+            // Keeping the first stage's outlet here undercounted extractable
+            // work and inflated final exhaust energy for long expansions.
+            if(stageGrade==grade)input=budget.inputJ();
+            out=budget.exhaustJ();
+            work+=budget.shaftAvailableJ();
         }
         double difference=input-out;
         if(!Double.isFinite(difference)||!Double.isFinite(work)||work<0||difference<0)throw new IllegalArgumentException("invalid multi-stage budget");
