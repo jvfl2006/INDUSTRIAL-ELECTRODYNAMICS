@@ -3281,5 +3281,8 @@
   "ied.handbook.automation_control.11": "Desempenho e conservação\nHistóricos e alarmes possuem limites fixos. A leitura de dispositivos externos acontece apenas para regiões carregadas, sem forçar chunks. Remover instrumentos não pode alterar a física das máquinas.",
   "ied.handbook.automation_control.12": "Estado do projeto\nEsta implementação é uma base do IED-ICS, não uma sala SCADA universal concluída. Comunicação industrial avançada, painéis programáveis completos e compatibilidade HBM ainda precisam de testes e desenvolvimento.",
   "ied.catalog.ics_monitor.description": "Monitor físico de supervisão com vínculo persistente, histórico real e estado de qualidade do sinal.",
-  "ied.catalog.ics_gauge.description": "Indicador físico de supervisão com estrutura mecânica e acesso aos dados reais do servidor."
+  "ied.catalog.ics_gauge.description": "Indicador físico de supervisão com estrutura mecânica e acesso aos dados reais do servidor.",
+  "ied.ics.emergency_trip": "PARADA DE EMERGÊNCIA",
+  "ied.ics.confirm_trip": "CONFIRMAR PARADA?",
+  "ied.ics.trip_success": "IED-ICS: parada de emergência enviada ao controle da Leviathan."
 }
