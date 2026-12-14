@@ -1,0 +1,168 @@
+name: IED 172.60 cross-system audit and true HBM beta2 runtime
+on:
+  push:
+    branches: [audit-ied-subsystems-17260]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-full-audit-17260-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Ensure audio asset build dependencies exist
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Verify no SIMULATE lease, no first-stage exhaust ledger
+        run: |
+          python3 scripts/check_leviathan_17259_quota.py
+          python3 scripts/verify_subsystem_audit_17260.py
+          python3 scripts/verify_single_block_collector.py
+      - name: Deeply exercise turbine, HBM adapter, energy/shaft and native electrical cases
+        run: |
+          gradle --no-daemon --max-workers=2 --console=plain test \
+            --tests '*Leviathan*Test' \
+            --tests '*IedHbmBoxDuctBridgeTest' \
+            --tests '*IedRorBridgeTest' \
+            --tests '*IcsRorSamplesTest' \
+            --tests '*GeneratorNativeIntegrationTest' \
+            --tests '*NativeGeneratorTopologyTest' \
+            --tests '*NativeCableViewTest' \
+            --tests '*IndustrialSingleCollectorTest'
+      - name: Full numerical unit-test and resource regression
+        run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Build reobfuscated unique 172.60 candidate
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Inspect final JAR for HBM isolation, collector and revised steam circuit
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          f=list(Path('build/libs').glob('*-native-candidate-all.jar'))
+          assert len(f)==1,f
+          with ZipFile(f[0]) as z:
+              ns=set(z.namelist())
+              assert not any(x.startswith('com/hbm_m/') for x in ns),"do not redistribute HBM classes"
+              for p in [
+                'io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanSteamCircuit.class',
+                'io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanExhaustBudget.class',
+                'io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanServerFixture.class',
+                'io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/IedHbmBoxDuctBridge.class',
+                'io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorGeometry.class',
+              ]:assert p in ns,p
+              assert b'172.60' in z.read('META-INF/mods.toml')
+          print('IED_17260_BINARY_AUDIT_PASS',f[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.60-SYSTEM-AUDIT-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IED-172.60-unit-test-results
+          path: build/test-results/test/
+          if-no-files-found: warn
+          retention-days: 7
+
+  production-hbm:
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve exactly this audit's built JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: IED-172.60-SYSTEM-AUDIT-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ied-audit-prod/mods
+      - name: Install production Forge 1.20.1-47.4.28
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-audit-prod"
+          curl -fL --retry 4 --retry-delay 3 'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar' -o forge-installer.jar
+          timeout 300s java -Xmx2G -jar forge-installer.jar --installServer > forge-install.log 2>&1 || { tail -n 120 forge-install.log; exit 1; }
+          test -s run.sh
+          printf 'eula=true\n' > eula.txt
+          printf '%s\n' '-Xms512M' '-Xmx3G' > user_jvm_args.txt
+          test "$(find mods -maxdepth 1 -name '*172.60*-all.jar' | wc -l)" -eq 1
+      - name: Obtain exact official HBM beta.2, verify bytecode API and install Architectury
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-audit-prod"
+          curl -fL --retry 4 --retry-delay 3 'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar' -o 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          curl -fL --retry 4 --retry-delay 3 'https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar' -o 'mods/architectury-forge-9.2.14.jar'
+          unzip -tqq 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          for class in com.hbm_m.api.fluids.ForgeFluidHandlerAdapter 'com.hbm_m.blockentity.network.BoxDuctBlockEntities$Pipe' com.hbm_m.api.fluids.IFluidStandardSenderMK2; do
+            javap -classpath 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar' -public "$class" >/dev/null
+          done
+          javap -classpath 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar' -public com.hbm_m.api.fluids.ForgeFluidHandlerAdapter >/tmp/hbm-beta2-adapter-abi.txt
+          grep -Fq 'getFluidAvailable(net.minecraft.world.level.material.Fluid, int)' /tmp/hbm-beta2-adapter-abi.txt
+          grep -Fq 'useUpFluid(net.minecraft.world.level.material.Fluid, int, long)' /tmp/hbm-beta2-adapter-abi.txt
+          grep -Fq 'transferFluid(net.minecraft.world.level.material.Fluid, int, long)' /tmp/hbm-beta2-adapter-abi.txt
+          echo 'IED_HBM_BETA2_ABI_PASS'
+      - name: Run actual Forge runtime with HBM and then without HBM
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-audit-prod"
+          python3 - <<'PY'
+          import os,pathlib,subprocess,time,signal,sys
+          home=pathlib.Path.cwd()
+          jar=home/'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          markers={
+             '4':'IED_LEVIATHAN_HBM_ADAPTER_PASS',
+             '5':'IED_LEVIATHAN_THREE_STAGE_HBM_PASS',
+             '1':'IED_LEVIATHAN_WORLD_PASS: mode=1 orientations=4',
+          }
+          for mode in ('4','5','1'):
+              if mode=='1':jar.rename(home/'hbm_m.jar.disabled')
+              (home/'server.properties').write_text(
+                f'level-name=ied-audit-17260-{mode}\n'
+                'level-type=minecraft:flat\nserver-ip=127.0.0.1\nserver-port=25567\n'
+                'online-mode=false\nenforce-secure-profile=false\n'
+                'view-distance=3\nsimulation-distance=3\ndifficulty=peaceful\n')
+              logfile=home/f'ied-audit-mode-{mode}.log'
+              with logfile.open('wb') as out:
+                  proc=subprocess.Popen(['bash','run.sh','nogui'],stdin=subprocess.DEVNULL,
+                    stdout=out,stderr=subprocess.STDOUT,cwd=home,start_new_session=True,
+                    env={**os.environ,'IED_LEVIATHAN_FIXTURE':mode})
+                  try:
+                      proc.wait(timeout=420)
+                  except subprocess.TimeoutExpired:
+                      os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+              data=logfile.read_text(encoding='utf8',errors='replace')
+              if markers[mode] not in data or 'IED_LEVIATHAN_WORLD_FAIL' in data:
+                  print(f'IED 172.60 real Forge/HBM mode {mode} FAILED')
+                  print('\n'.join(data.splitlines()[-130:]))
+                  sys.exit(1)
+              print('IED_17260_PRODUCTION_RUNTIME_PASS: mode',mode,markers[mode])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IED-172.60-Forge-HBM-Beta2-runtime-evidence
+          path: |
+            ${{ runner.temp }}/ied-audit-prod/forge-install.log
+            ${{ runner.temp }}/ied-audit-prod/ied-audit-mode-*.log
+            ${{ runner.temp }}/ied-audit-prod/crash-reports/*.txt
+          if-no-files-found: warn
+          retention-days: 7
