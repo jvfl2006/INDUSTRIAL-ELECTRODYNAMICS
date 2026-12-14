@@ -48,6 +48,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
+                IcsHbmRbmkTelemetry.observe(server,target);
             }
         }
         if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
@@ -138,6 +139,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
+                IcsHbmRbmkTelemetry.observe(server,target);
             }
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
             var hi=high.observe(reading,now);
