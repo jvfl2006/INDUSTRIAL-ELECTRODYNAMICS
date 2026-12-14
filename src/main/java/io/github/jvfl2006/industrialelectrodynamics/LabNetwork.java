@@ -110,6 +110,7 @@ public final class LabNetwork {
             else{data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:block instanceof UhvCorePackBlock?"uhv_core_pack":"module_core_straight");}
             }
         }
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity)data.putBoolean("icsCommandAuthorized",p.hasPermissions(2));
         data.putBoolean("editable",editable(p,be));data.putBoolean("freeBuild",p.isCreative());data.putBoolean("creativeCommission",p.isCreative()&&p.hasPermissions(2));
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
     }
