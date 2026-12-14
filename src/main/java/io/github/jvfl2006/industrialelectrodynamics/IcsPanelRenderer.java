@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock;
 import io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity;
@@ -8,6 +9,7 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.Direction;
 import net.minecraftforge.api.distmarker.Dist;
@@ -41,6 +43,35 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
                 buffers,Font.DisplayMode.NORMAL,0,light);
     }
 
+    private static void chart(PoseStack stack,MultiBufferSource buffers,
+                              java.util.List<IcsPanelEntity.TracePoint> trace){
+        if(trace.size()<2)return;
+        double lo=Double.POSITIVE_INFINITY,hi=Double.NEGATIVE_INFINITY;
+        for(var p:trace)if(p.valid()){lo=Math.min(lo,p.value());hi=Math.max(hi,p.value());}
+        if(!Double.isFinite(lo)||!Double.isFinite(hi))return;
+        // World-space line segments are generated from actual server history.
+        // Invalid samples create gaps instead of invented connecting points.
+        VertexConsumer lines=buffers.getBuffer(RenderType.lines());
+        double span=hi-lo;
+        int last=-1;
+        for(int i=0;i<trace.size();i++){
+            var p=trace.get(i);
+            if(!p.valid()){last=-1;continue;}
+            if(last>=0){
+                var previous=trace.get(last);
+                float x0=-57+114f*last/(trace.size()-1);
+                float x1=-57+114f*i/(trace.size()-1);
+                float y0=span==0?9f:(float)(28-38*(previous.value()-lo)/span);
+                float y1=span==0?9f:(float)(28-38*(p.value()-lo)/span);
+                lines.vertex(stack.last().pose(),x0,y0,0.09f).color(125,216,196,255)
+                        .normal(stack.last().normal(),0,0,1).endVertex();
+                lines.vertex(stack.last().pose(),x1,y1,0.09f).color(125,216,196,255)
+                        .normal(stack.last().normal(),0,0,1).endVertex();
+            }
+            last=i;
+        }
+    }
+
     @Override public void render(IcsPanelEntity entity,float partialTick,PoseStack stack,
                                  MultiBufferSource buffers,int packedLight,int overlay) {
         if(entity.getLevel()==null || Minecraft.getInstance().player==null) return;
@@ -67,12 +98,46 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
         stack.translate(0,0,0.508);
         stack.scale(-0.0072f,-0.0072f,0.0072f);
         int light=block.form()==IcsPanelBlock.Form.MONITOR?0x00f000f0:packedLight;
-        centered(stack,buffers,font,block.form()==IcsPanelBlock.Form.MONITOR?"IED  ICS":"IED  GAUGE",
-                 -44,0xffd5e5ee,light);
-        centered(stack,buffers,font,state.linked()?state.metric().toUpperCase(Locale.ROOT):"NOT LINKED",
-                 -22,0xffa7cfdf,light);
-        centered(stack,buffers,font,reading(state),-5,color,light);
-        centered(stack,buffers,font,alert?"! ALARM !":quality,15,color,light);
+        switch(block.form()){
+            case MONITOR -> {
+                centered(stack,buffers,font,"IED | INDUSTRIAL CONTROL",-44,0xffd5e5ee,light);
+                centered(stack,buffers,font,state.linked()?state.metric().toUpperCase(Locale.ROOT):"NOT LINKED",
+                        -22,0xffa7cfdf,light);
+                centered(stack,buffers,font,reading(state),-5,color,light);
+                centered(stack,buffers,font,alert?"! ALARM !":quality,15,color,light);
+            }
+            case GAUGE -> {
+                centered(stack,buffers,font,"IED | INSTRUMENT",-43,0xffd5e5ee,light);
+                centered(stack,buffers,font,state.linked()?state.metric().toUpperCase(Locale.ROOT):"NOT LINKED",
+                        -22,0xffa7cfdf,light);
+                centered(stack,buffers,font,reading(state),0,color,light);
+                centered(stack,buffers,font,quality,25,color,light);
+            }
+            case INDICATOR -> {
+                centered(stack,buffers,font,alert?"ALARM":"STATUS",-43,alert?0xffffaba3:0xffbad6dd,light);
+                centered(stack,buffers,font,alert?"! ACTIVE !":quality,-5,color,light);
+                centered(stack,buffers,font,state.metric().toUpperCase(Locale.ROOT),25,0xffa7cfdf,light);
+            }
+            case NUMITRON -> {
+                centered(stack,buffers,font,"IED | NUMERICAL",-41,0xffd5e5ee,light);
+                stack.pushPose();
+                stack.scale(1.22f,1.22f,1);
+                centered(stack,buffers,font,reading(state),-7,color,light);
+                stack.popPose();
+                centered(stack,buffers,font,state.metric()+"  "+quality,24,0xffa7cfdf,light);
+            }
+            case GRAPH -> {
+                centered(stack,buffers,font,state.metric().toUpperCase(Locale.ROOT),-43,0xffd5e5ee,light);
+                chart(stack,buffers,state.trace());
+                centered(stack,buffers,font,reading(state),35,color,light);
+            }
+            case BUTTON -> {
+                centered(stack,buffers,font,"IED | REMOTE STOP",-43,0xffd5e5ee,light);
+                centered(stack,buffers,font,"CONFIRM ON PANEL",-22,0xffffc6a2,light);
+                centered(stack,buffers,font,state.linked()?"READY / "+quality:"UNLINKED",
+                        25,color,light);
+            }
+        }
         stack.popPose();
     }
 }
