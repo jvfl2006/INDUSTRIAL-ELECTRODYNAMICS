@@ -3281,5 +3281,8 @@
   "ied.handbook.automation_control.11": "Performance and preservation\nSignals, histories and alarms have strict limits. Linked external devices are read only when their chunks are loaded. Instruments must not modify machine physics.",
   "ied.handbook.automation_control.12": "Project status\nThis implementation is an IED-ICS foundation, not a finished universal SCADA control room. Advanced communication, fully programmable panels and HBM compatibility remain unimplemented or unverified.",
   "ied.catalog.ics_monitor.description": "Physical monitoring console with persistent bindings, measured history and signal quality.",
-  "ied.catalog.ics_gauge.description": "Physical industrial gauge with a mechanical housing and server-owned measurements."
+  "ied.catalog.ics_gauge.description": "Physical industrial gauge with a mechanical housing and server-owned measurements.",
+  "ied.ics.emergency_trip": "EMERGENCY STOP",
+  "ied.ics.confirm_trip": "CONFIRM STOP?",
+  "ied.ics.trip_success": "IED-ICS: emergency stop dispatched through the Leviathan controller."
 }
