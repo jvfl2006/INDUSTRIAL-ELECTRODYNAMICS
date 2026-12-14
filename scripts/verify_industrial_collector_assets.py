@@ -22,7 +22,14 @@ for id in IDS:
                     assert f["texture"][1:] in j["textures"], (id, f)
             for v in j["textures"].values():
                 if v.startswith("industrialelectrodynamics:"):
-                    assert (ROOT / "textures" / (v.split(":",1)[1]+".png")).exists(), (id, v)
+                    relative = v.split(":",1)[1]
+                    texture = ROOT / "textures" / (relative+".png")
+                    # Shared Ateliê material PNGs are produced at build time by
+                    # gradle/atelier.gradle, not checked into src/main/resources.
+                    generated_atelier = relative.startswith("block/atelier/") and relative.rsplit("/",1)[-1] in {
+                        "steel","panel","copper","ceramic","silver","vent","red","blue","green"
+                    }
+                    assert texture.exists() or generated_atelier, (id, v)
         elif suffix == "blockstates":
             assert len(j["variants"]) == (1 if id.endswith("cabinet_base") else 3), id
         elif suffix == "models/item":
