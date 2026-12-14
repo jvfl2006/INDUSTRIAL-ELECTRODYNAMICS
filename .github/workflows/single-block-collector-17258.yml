@@ -1,0 +1,63 @@
+name: IED single-block industrial three-phase collector 172.58
+on:
+  push:
+    branches: [wip-single-block-collector-17258]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-single-collector-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  forge-single-collector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Ensure ffmpeg present for native asset synthesis
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Verify there are NO split-outlet blocks and all large assets are valid
+        run: python3 scripts/verify_single_block_collector.py
+      - name: Check HBM mixin initialization does not force Minecraft Block early
+        run: python3 scripts/verify_hbm_mixin_prelaunch.py
+      - name: Compile and test large collector's native terminal geometry
+        run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*IndustrialSingleCollectorTest' --tests '*NativeGeneratorTopologyTest'
+      - name: Full native solver and catalog regression
+        run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Package single-block candidate
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Verify production jar has ONE giant collector and NO old outlet gallery
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          jars=list(Path("build/libs").glob("*-native-candidate-all.jar"))
+          assert len(jars)==1,jars
+          with zipfile.ZipFile(jars[0]) as z:
+              names=set(z.namelist())
+              required=[
+                  "assets/industrialelectrodynamics/models/block/generator_ac_pickup_star_industrial.json",
+                  "io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorGeometry.class",
+                  "io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorPickingClient.class"
+              ]
+              for f in required:assert f in names,f
+              for s in names:
+                  assert "generator_industrial_outlet_" not in s,s
+                  assert "generator_industrial_cabinet_base" not in s,s
+                  assert not s.endswith("/IndustrialCollectorLayout.class"),s
+              assert b'172.58' in z.read('META-INF/mods.toml')
+          print("IED_17258_ONE_COLLECTOR_BINARY_AUDIT_PASS",jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.58-ONE-BLOCK-5x4x3-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+          retention-days: 14
