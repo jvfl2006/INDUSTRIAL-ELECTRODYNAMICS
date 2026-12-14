@@ -210,6 +210,11 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             history.add(item);
         }
         out.put("history", history);
+        if(getBlockState().getBlock() instanceof IcsPanelBlock block
+                && block.form()==IcsPanelBlock.Form.MONITOR){
+            CompoundTag grid=IcsHbmRbmkPanel.snapshot(server,target);
+            if(grid.getBoolean("available"))out.put("rbmk",grid);
+        }
         out.putBoolean("highAlarm", high.active()
                 || bus.alarm(key,IcsSignalBus.Direction.HIGH).map(IcsSignalBus.AlarmState::active).orElse(false));
         out.putBoolean("lowAlarm", low.active()
@@ -255,6 +260,21 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("rbmkAz5".equals(action)||"rbmkScreen".equals(action)||"rbmkRod".equals(action)){
+            if(!player.hasPermissions(2)||!request.getBoolean("confirmed")
+                    ||!(getBlockState().getBlock() instanceof IcsPanelBlock block)
+                    ||block.form()!=IcsPanelBlock.Form.MONITOR
+                    ||target==null||!request.contains("expectedTarget",4)
+                    ||request.getLong("expectedTarget")!=target.asLong()
+                    ||(requireCable && IcsCableNetwork.route(server,worldPosition,target)
+                            !=IcsNetworkRoutes.Status.CONNECTED))
+                throw new IllegalArgumentException("IED-ICS RBMK control denied");
+            int index=request.contains("index",3)?request.getInt("index"):-1;
+            double value=request.contains("target",99)?request.getDouble("target"):Double.NaN;
+            IcsHbmRbmkPanel.operate(player,target,action,index,value);
+            notifyUpdate();
+            return;
+        }
         if("matrixSlot".equals(action)||"matrixClear".equals(action)){
             if(!matrixInstrument()||!request.contains("slot",3))
                 throw new IllegalArgumentException("ICS matrix channel not configured");
