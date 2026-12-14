@@ -27,6 +27,7 @@ class LeviathanExhaustManifoldTest {
  }
  @Test void deniedDrainNeverTouchesTheSharedTankEvenOnSimulation(){
   // Forge FluidStack.EMPTY accesses vanilla registries; bootstrap the pure JUnit VM.
+  net.minecraft.SharedConstants.tryDetectVersion();
   net.minecraft.server.Bootstrap.bootStrap();
   var allowed=new AtomicBoolean(false);
   var sourceCalls=new AtomicInteger();
