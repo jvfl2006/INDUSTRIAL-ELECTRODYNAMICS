@@ -175,27 +175,51 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             if(("ackHigh".equals(action)?high:low).acknowledge())notifyUpdate();
             return;
         }
-        if ("trip".equals(action)) {
-            // The only remote actuator in this experimental revision is an
-            // administrator-confirmed emergency stop. Delegate to the turbine's
-            // *existing* server-side authorization and trip routine.
+        if ("trip".equals(action)||"speed".equals(action)||"stop".equals(action)
+                ||"brake".equals(action)||"relief".equals(action)){
             if (!player.hasPermissions(2) || !request.getBoolean("confirmed")
                     || !(getBlockState().getBlock() instanceof IcsPanelBlock panel)
-                    || panel.form() != IcsPanelBlock.Form.MONITOR && panel.form() != IcsPanelBlock.Form.BUTTON || target == null
-                    || !server.hasChunkAt(target) || !server.getWorldBorder().isWithinBounds(target)
+                    || target==null || !server.hasChunkAt(target)
+                    || !server.getWorldBorder().isWithinBounds(target)
+                    || !request.contains("expectedTarget",4)
+                    || request.getLong("expectedTarget")!=target.asLong()
                     || requireCable && IcsCableNetwork.route(server,worldPosition,target)!=IcsNetworkRoutes.Status.CONNECTED)
-                throw new IllegalArgumentException("ICS remote emergency stop not authorized");
-            if (!(server.getBlockEntity(target) instanceof
+                throw new IllegalArgumentException("ICS remote control denied, stale or disconnected");
+            if(!("trip".equals(action) && panel.form()==IcsPanelBlock.Form.BUTTON)
+                    && panel.form()!=IcsPanelBlock.Form.MONITOR)
+                throw new IllegalArgumentException("ICS actuator does not support this operation");
+            if(!(server.getBlockEntity(target) instanceof
                     io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity machine)
-                    || !machine.hasPanel())
-                throw new IllegalArgumentException("ICS remote target is not a loaded Leviathan");
-            CompoundTag remote = machine.panel();
-            if (!remote.hasUUID("token")) throw new IllegalStateException("Leviathan identity unavailable");
-            CompoundTag safeStop = new CompoundTag();
-            safeStop.putUUID("token", remote.getUUID("token"));
-            safeStop.putString("action", "trip");
-            machine.configurePanel(player, safeStop);
-            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("ied.ics.trip_success"));
+                    ||!machine.hasPanel())
+                throw new IllegalArgumentException("ICS target is not an available loaded Leviathan");
+            // Original Leviathan panel issues the server-owned operation token.
+            // No raw graph mutation, unvalidated ROR broadcast or new physics.
+            CompoundTag live=machine.panel();
+            if(!live.hasUUID("token"))throw new IllegalStateException("ICS target identity unavailable");
+            CompoundTag safe=new CompoundTag();
+            safe.putUUID("token",live.getUUID("token"));
+            if("trip".equals(action))safe.putString("action","trip");
+            else if("brake".equals(action))safe.putString("action","shaftBrake");
+            else if("relief".equals(action))safe.putString("action","ventExhaust");
+            else{
+                if("speed".equals(action)){
+                    if(!request.contains("rpm",99))throw new IllegalArgumentException("Missing RPM setpoint");
+                    double rpm=request.getDouble("rpm");
+                    if(!Double.isFinite(rpm)||rpm<0||rpm>1600)
+                        throw new IllegalArgumentException("Governor target must be 0-1600 RPM");
+                    safe.putDouble("targetRpm",rpm);
+                }else safe.putDouble("targetRpm",live.getDouble("targetRpm"));
+                safe.putString("action","apply");
+                safe.putString("mode","speed".equals(action)?"SPEED":"STOP");
+                safe.putDouble("manualOpening",live.getDouble("manualOpening"));
+                safe.putDouble("kp",live.getDouble("kp"));
+                safe.putDouble("ki",live.getDouble("ki"));
+                safe.putDouble("ramp",live.getDouble("ramp"));
+                safe.putString("targetGrade",live.getString("targetGrade"));
+                safe.putBoolean("resetTrip",false);
+            }
+            machine.configurePanel(player,safe);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("ied.ics.remote_applied"));
             return;
         }
         if ("unlink".equals(action)) {
