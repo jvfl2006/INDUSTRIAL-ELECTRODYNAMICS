@@ -3304,5 +3304,10 @@
   "ied.ics.state": "State",
   "ied.ics.active": "ACTIVE",
   "ied.ics.normal": "Normal",
-  "ied.ics.acknowledged": "acknowledged"
+  "ied.ics.acknowledged": "acknowledged",
+  "block.industrialelectrodynamics.ics_data_cable": "IED-ICS Industrial Data Cable",
+  "ied.catalog.ics_data_cable.description": "Six-way industrial signal cable with physical, 512-node bounded loaded-chunk routing.",
+  "ied.ics.bus_status": "Data bus",
+  "ied.ics.wired_enabled": "Wired network: ENABLED (cable required)",
+  "ied.ics.wired_disabled": "Wired network: DISABLED (direct legacy link)"
 }
