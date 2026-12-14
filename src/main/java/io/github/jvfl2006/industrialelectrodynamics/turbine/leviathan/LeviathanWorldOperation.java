@@ -36,15 +36,15 @@ public final class LeviathanWorldOperation {
  private boolean pushing,maintenance,returnInlet,shaftBrake;
  /** A complete relief cycle lasts exactly four seconds at 20 TPS. */
  public static final int VENT_TICKS=80;
- private int ventRemaining;
- private long operatingTicks,ventedExhaustMb,ventedExhaustMassUnits;
+ private int ventRemaining,inletVentRemaining;
+ private long operatingTicks,ventedExhaustMb,ventedExhaustMassUnits,ventedInletMb,ventedInletMassUnits;
  private double bearingK=293.15,wear;
  private String fault="";
  private CompoundTag rawFault;
  private LeviathanSimulation.Status status=LeviathanSimulation.Status.STOPPED;
  public boolean available(){return fault.isEmpty()&&hbmAvailable();}
  private boolean returningInlet(){return returnInlet;}
- private boolean acceptGrade(SteamGrade grade){return grade.ordinal()<target.ordinal();}
+ private boolean acceptGrade(SteamGrade grade){return !inletVenting()&&grade.ordinal()<target.ordinal();}
  public LeviathanFluidPort inlet(){return inlet;}
  public LeviathanFluidPort exhaust(){return exhaust;}
  public double rpm(){return simulation.rpm();}
@@ -89,6 +89,34 @@ public final class LeviathanWorldOperation {
   if(--ventRemaining<=0||circuit.snapshot().exhaustMb()==0)ventRemaining=0;
   return mb;
  }
+ /** Independent inlet-side relief, including fault and trip states.
+  * Incoming fluid is blocked while the valve is open, avoiding infinite purge. */
+ public boolean requestInletVent(){
+  if(inletVentRemaining>0||circuit.snapshot().inletMb()<=0)return false;
+  simulation.closeAdmission();
+  settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,
+    settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());
+  inletVentRemaining=VENT_TICKS;
+  return true;
+ }
+ public boolean inletVenting(){return inletVentRemaining>0;}
+ public int inletVentTicksRemaining(){return inletVentRemaining;}
+ public double inletVentOpening(){
+  if(inletVentRemaining<=0)return 0;
+  return Math.min(1,Math.max(0,Math.min(VENT_TICKS-inletVentRemaining,inletVentRemaining)/6.0));
+ }
+ /** Each discharge tick consumes existing inlet fluid of its original grade. */
+ public int inletVentStep(){
+  if(inletVentRemaining<=0)return 0;
+  var state=circuit.snapshot();
+  if(state.inletGrade()==null||state.inletMb()<=0){inletVentRemaining=0;return 0;}
+  int limit=Math.max(1,(int)Math.ceil(state.inletMb()/(double)inletVentRemaining));
+  int mb=circuit.returnInlet(state.inletGrade(),limit,false);
+  ventedInletMb=Math.addExact(ventedInletMb,mb);
+  ventedInletMassUnits=Math.addExact(ventedInletMassUnits,state.inletGrade().massUnits(mb));
+  if(--inletVentRemaining<=0||circuit.snapshot().inletMb()==0)inletVentRemaining=0;
+  return mb;
+ }
  /** Brake is latched independently of trip/maintenance and closes steam admission. */
  public void toggleShaftBrake(){
   if(maintenance)throw new IllegalArgumentException("release maintenance first");
@@ -101,7 +129,7 @@ public final class LeviathanWorldOperation {
  public void service(){if(!maintenance||!canMaintain())throw new IllegalArgumentException("maintenance interlock");wear=0;bearingK=293.15;}
  public void configure(CompoundTag tag){
   if(!available()||maintenance)throw new IllegalArgumentException("Leviathan unavailable");
-  if(venting()&&!tag.getString("mode").equals("STOP")&&!tag.getString("mode").equals("TRIP"))throw new IllegalArgumentException("close relief valve before starting steam admission");
+  if((venting()||inletVenting())&&!tag.getString("mode").equals("STOP")&&!tag.getString("mode").equals("TRIP"))throw new IllegalArgumentException("close relief valve before starting steam admission");
   if(returnInlet&&!tag.getString("mode").equals("STOP")&&!tag.getString("mode").equals("TRIP"))throw new IllegalArgumentException("disable inlet return before opening admission");
   var mode=LeviathanGovernor.Mode.valueOf(tag.getString("mode"));
   if(shaftBrake&&mode!=LeviathanGovernor.Mode.STOP&&mode!=LeviathanGovernor.Mode.TRIP)
@@ -210,7 +238,7 @@ public final class LeviathanWorldOperation {
  }
  public void panel(CompoundTag tag){
   var p=simulation.persist();var f=p.fluids();var e=p.energy();
-  tag.putBoolean("returnInlet",returnInlet);tag.putBoolean("venting",venting());tag.putInt("ventRemaining",ventRemaining);tag.putDouble("ventOpening",ventOpening());tag.putLong("ventedExhaustMb",ventedExhaustMb);tag.putLong("ventedExhaustMassUnits",ventedExhaustMassUnits);tag.putBoolean("maintenance",maintenance);tag.putBoolean("shaftBrake",shaftBrake);tag.putBoolean("canMaintain",canMaintain());tag.putDouble("bearingK",bearingK);tag.putDouble("wear",wear);tag.putLong("operatingTicks",operatingTicks);
+  tag.putBoolean("returnInlet",returnInlet);tag.putBoolean("inletVenting",inletVenting());tag.putInt("inletVentRemaining",inletVentRemaining);tag.putDouble("inletVentOpening",inletVentOpening());tag.putLong("ventedInletMb",ventedInletMb);tag.putLong("ventedInletMassUnits",ventedInletMassUnits);tag.putBoolean("venting",venting());tag.putInt("ventRemaining",ventRemaining);tag.putDouble("ventOpening",ventOpening());tag.putLong("ventedExhaustMb",ventedExhaustMb);tag.putLong("ventedExhaustMassUnits",ventedExhaustMassUnits);tag.putBoolean("maintenance",maintenance);tag.putBoolean("shaftBrake",shaftBrake);tag.putBoolean("canMaintain",canMaintain());tag.putDouble("bearingK",bearingK);tag.putDouble("wear",wear);tag.putLong("operatingTicks",operatingTicks);
   tag.putBoolean("available",available());tag.putString("fault",fault);tag.putString("status",status.name());tag.putBoolean("pushing",pushing);
   tag.putDouble("rpm",rpm());tag.putDouble("opening",opening());tag.putDouble("outputW",lastDeliveredJ/DT);tag.putDouble("kineticJ",simulation.kineticJ());
   tag.putDouble("deliveredJ",e.deliveredJ());tag.putDouble("rejectedJ",e.rejectedJ());tag.putDouble("exhaustJ",e.exhaustJ());
@@ -228,7 +256,7 @@ public final class LeviathanWorldOperation {
  public CompoundTag save(){
   if(rawFault!=null)return rawFault.copy();
   var tag=LeviathanStateCodec.write(simulation.persist());
-  tag.putBoolean("ReturnInlet",returnInlet);tag.putInt("VentRemaining",ventRemaining);tag.putLong("VentedExhaustMb",ventedExhaustMb);tag.putLong("VentedExhaustMassUnits",ventedExhaustMassUnits);tag.putBoolean("Maintenance",maintenance);tag.putBoolean("ShaftBrake",shaftBrake);tag.putLong("OperatingTicks",operatingTicks);tag.putDouble("BearingK",bearingK);tag.putDouble("Wear",wear);
+  tag.putBoolean("ReturnInlet",returnInlet);tag.putInt("InletVentRemaining",inletVentRemaining);tag.putLong("VentedInletMb",ventedInletMb);tag.putLong("VentedInletMassUnits",ventedInletMassUnits);tag.putInt("VentRemaining",ventRemaining);tag.putLong("VentedExhaustMb",ventedExhaustMb);tag.putLong("VentedExhaustMassUnits",ventedExhaustMassUnits);tag.putBoolean("Maintenance",maintenance);tag.putBoolean("ShaftBrake",shaftBrake);tag.putLong("OperatingTicks",operatingTicks);tag.putDouble("BearingK",bearingK);tag.putDouble("Wear",wear);
   tag.putString("Mode",settings.mode().name());tag.putString("TargetGrade",target.name());tag.putDouble("TargetRpm",settings.targetRpm());tag.putDouble("Manual",settings.manualOpening());
   tag.putDouble("Kp",settings.kp());tag.putDouble("Ki",settings.ki());tag.putDouble("Ramp",settings.rampPerSecond());tag.putString("Fault",fault);
   return tag;
@@ -240,7 +268,7 @@ public final class LeviathanWorldOperation {
    var next=new LeviathanGovernor.Settings(mode,tag.getDouble("TargetRpm"),tag.getDouble("Manual"),tag.getDouble("Kp"),tag.getDouble("Ki"),tag.getDouble("Ramp"));
    if(next.targetRpm()>1600||next.kp()>20||next.ki()>20||next.rampPerSecond()<.001||next.rampPerSecond()>10)throw new IllegalArgumentException("invalid saved control");
    var grade=SteamGrade.valueOf(tag.getString("TargetGrade"));if(grade==SteamGrade.ULTRA)throw new IllegalArgumentException("invalid exhaust");
-   simulation.restore(saved);settings=next;shaftBrake=tag.getBoolean("ShaftBrake");if(shaftBrake&&settings.mode()!=LeviathanGovernor.Mode.STOP&&settings.mode()!=LeviathanGovernor.Mode.TRIP)settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());target=grade;fault=tag.getString("Fault");previousTotal=saved.energy().deliveredJ();rawFault=null;maintenance=tag.getBoolean("Maintenance")&&canMaintain();returnInlet=tag.getBoolean("ReturnInlet")&&opening()==0&&(settings.mode()==LeviathanGovernor.Mode.STOP||settings.mode()==LeviathanGovernor.Mode.TRIP);operatingTicks=Math.max(0,tag.getLong("OperatingTicks"));ventRemaining=Math.max(0,Math.min(VENT_TICKS,tag.getInt("VentRemaining")));ventedExhaustMb=Math.max(0,tag.getLong("VentedExhaustMb"));ventedExhaustMassUnits=Math.max(0,tag.getLong("VentedExhaustMassUnits"));double k=tag.getDouble("BearingK"),w=tag.getDouble("Wear");bearingK=Double.isFinite(k)&&k>=293.15&&k<=650?k:293.15;wear=Double.isFinite(w)?Math.max(0,Math.min(1,w)):0;
+   simulation.restore(saved);settings=next;shaftBrake=tag.getBoolean("ShaftBrake");if(shaftBrake&&settings.mode()!=LeviathanGovernor.Mode.STOP&&settings.mode()!=LeviathanGovernor.Mode.TRIP)settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.STOP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());target=grade;fault=tag.getString("Fault");previousTotal=saved.energy().deliveredJ();rawFault=null;maintenance=tag.getBoolean("Maintenance")&&canMaintain();returnInlet=tag.getBoolean("ReturnInlet")&&opening()==0&&(settings.mode()==LeviathanGovernor.Mode.STOP||settings.mode()==LeviathanGovernor.Mode.TRIP);operatingTicks=Math.max(0,tag.getLong("OperatingTicks"));inletVentRemaining=Math.max(0,Math.min(VENT_TICKS,tag.getInt("InletVentRemaining")));ventedInletMb=Math.max(0,tag.getLong("VentedInletMb"));ventedInletMassUnits=Math.max(0,tag.getLong("VentedInletMassUnits"));ventRemaining=Math.max(0,Math.min(VENT_TICKS,tag.getInt("VentRemaining")));ventedExhaustMb=Math.max(0,tag.getLong("VentedExhaustMb"));ventedExhaustMassUnits=Math.max(0,tag.getLong("VentedExhaustMassUnits"));double k=tag.getDouble("BearingK"),w=tag.getDouble("Wear");bearingK=Double.isFinite(k)&&k>=293.15&&k<=650?k:293.15;wear=Double.isFinite(w)?Math.max(0,Math.min(1,w)):0;
   }catch(RuntimeException e){rawFault=tag.copy();fault="Invalid saved state";status=LeviathanSimulation.Status.TRIPPED;}
  }
 }
