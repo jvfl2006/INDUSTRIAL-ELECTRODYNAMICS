@@ -3266,5 +3266,20 @@
   "ied.ics.unlink": "Desvincular",
   "ied.ics.target": "Destino",
   "ied.ics.signal": "Sinal",
-  "ied.ics.read_only": "Somente telemetria"
+  "ied.ics.read_only": "Somente telemetria",
+  "ied.handbook.automation_control.0": "Introdução à supervisão industrial\nO IED-ICS organiza sinais de equipamentos reais do mundo. A interface mostra leituras publicadas pelo servidor, nunca números aleatórios. Esta versão ainda é experimental.",
+  "ied.handbook.automation_control.1": "Arquitetura das medições\nA simulação original pertence às máquinas. O registro de sinais apenas observa valores existentes. Parar uma máquina ou descarregar uma região nunca deve fabricar leituras zero.",
+  "ied.handbook.automation_control.2": "Vincular um instrumento\nColoque o monitor ou indicador, clique com o botão direito, informe as coordenadas X/Y/Z da máquina e o identificador do sinal. Pressione Vincular. O bloco mantém o vínculo salvo no mundo.",
+  "ied.handbook.automation_control.3": "Qualidade dos dados\nGOOD significa leitura válida recente. STALE indica que a última amostra envelheceu. INVALID identifica amostra não numérica e OFFLINE significa que não existem amostras registradas. Falta de informação não equivale a zero.",
+  "ied.handbook.automation_control.4": "Históricos de telemetria\nOs últimos valores recebidos são exibidos em um gráfico. O traçado respeita amostras reais e deixa lacunas quando não existe medição válida. Cada sinal mantém um histórico limitado.",
+  "ied.handbook.automation_control.5": "Alarmes industriais\nUma regra HIGH dispara acima de um limite. Uma regra LOW dispara abaixo. Use o comando administrativo /ied ics alarm para ajustar limite e histerese.",
+  "ied.handbook.automation_control.6": "Histerese\nUm alarme HIGH com limite 100 e histerese 10 dispara ao chegar a 100 e somente limpa após chegar a 90. Isso reduz a oscilação de alarmes em grandezas ruidosas.",
+  "ied.handbook.automation_control.7": "Reconhecimento de alarmes\nReconhecer não é eliminar uma condição. O comando /ied ics ack apenas marca que o operador tomou conhecimento do alerta. A máquina não é alterada.",
+  "ied.handbook.automation_control.8": "Equipamentos elétricos IED\nEm redes nativas saudáveis, o sistema pode observar valores publicados por geradores, transformadores, conversores, painéis trifásicos e distribuição. Medidas ausentes ou suspensas ficam indisponíveis.",
+  "ied.handbook.automation_control.9": "Turbina Leviathan\nUma Leviathan operacional publica RPM, abertura, potência, vazão relativa, carga e estados de proteção. O instrumento não cria um segundo modelo termodinâmico.",
+  "ied.handbook.automation_control.10": "Permissões e comandos\nO vínculo exige permissão para modificar o monitor. O sistema não envia texto arbitrário por rádio para outros mods e não permite controlar reatores HBM sem uma integração explicitamente validada.",
+  "ied.handbook.automation_control.11": "Desempenho e conservação\nHistóricos e alarmes possuem limites fixos. A leitura de dispositivos externos acontece apenas para regiões carregadas, sem forçar chunks. Remover instrumentos não pode alterar a física das máquinas.",
+  "ied.handbook.automation_control.12": "Estado do projeto\nEsta implementação é uma base do IED-ICS, não uma sala SCADA universal concluída. Comunicação industrial avançada, painéis programáveis completos e compatibilidade HBM ainda precisam de testes e desenvolvimento.",
+  "ied.catalog.ics_monitor.description": "Monitor físico de supervisão com vínculo persistente, histórico real e estado de qualidade do sinal.",
+  "ied.catalog.ics_gauge.description": "Indicador físico de supervisão com estrutura mecânica e acesso aos dados reais do servidor."
 }
