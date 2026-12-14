@@ -56,7 +56,7 @@ class CreativeCatalogTest {
         for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN&&section!=CreativeCatalog.Section.HBM)ids.add("handbook_"+section.id);
         for(var k:GridKind.values())if(k.name().startsWith("CLASS_"))ids.add(k.id);
         assertEquals(ids,CreativeCatalog.validate(ids));
-        assertEquals(12,CreativeCatalog.Section.values().length);
+        assertEquals(13,CreativeCatalog.Section.values().length);
         assertEquals(15,CreativeCatalog.items(CreativeCatalog.Section.URBAN).size());
     }
     @Test void monumentalAccessAndStationEventFamilies(){
