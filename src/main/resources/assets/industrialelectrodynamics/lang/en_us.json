@@ -3251,5 +3251,20 @@
   "ied.leviathan.ui.quality.fast": "Graphics: Fast",
   "ied.leviathan.ui.brake": "Brake",
   "ied.leviathan.ui.vent_exhaust": "Relief valve: VENT EXHAUST STEAM",
-  "subtitles.industrialelectrodynamics.leviathan_vent": "Pressure-relief valve hissing"
+  "subtitles.industrialelectrodynamics.leviathan_vent": "Pressure-relief valve hissing",
+  "block.industrialelectrodynamics.ics_monitor": "IED-ICS Industrial Monitor",
+  "block.industrialelectrodynamics.ics_gauge": "IED-ICS Industrial Gauge",
+  "itemGroup.industrialelectrodynamics.automation_control": "IED | Automation and Supervision",
+  "item.industrialelectrodynamics.handbook_automation_control": "Automation and Supervision Handbook",
+  "ied.ics.title": "IED-ICS | Industrial Supervision",
+  "ied.ics.address": "Source",
+  "ied.ics.unlinked": "Not linked",
+  "ied.ics.no_signal": "No reading available",
+  "ied.ics.no_history": "Waiting for real samples",
+  "ied.ics.alarm": "ALARM",
+  "ied.ics.link": "Bind",
+  "ied.ics.unlink": "Unbind",
+  "ied.ics.target": "Target",
+  "ied.ics.signal": "Signal",
+  "ied.ics.read_only": "Telemetry only"
 }
