@@ -47,7 +47,13 @@ jobs:
           grep -Fq 'listen(net.minecraft.world.level.Level, java.lang.String)' /tmp/rtty_network.txt
           grep -Fq 'public long timeStamp;' /tmp/rtty_channel.txt
           grep -Fq 'public java.lang.Object signal;' /tmp/rtty_channel.txt
-          echo 'HBM v0.3.0-beta.2 ROR/RTTY compiled signatures verified.'
+          javap -classpath /tmp/hbm_beta2.jar -public com.hbm_m.blockentity.machines.MachineRbmkConsoleBlockEntity > /tmp/hbm_console.txt
+          javap -classpath /tmp/hbm_beta2.jar -public 'com.hbm_m.blockentity.machines.MachineRbmkConsoleBlockEntity$RBMKColumnData' > /tmp/hbm_column.txt
+          grep -Fq 'columns;' /tmp/hbm_console.txt
+          grep -Fq 'reactorOrigin;' /tmp/hbm_console.txt
+          grep -Fq 'fluxBuffer;' /tmp/hbm_console.txt
+          grep -Fq 'public final net.minecraft.nbt.CompoundTag data;' /tmp/hbm_column.txt
+          echo 'HBM v0.3.0-beta.2 ROR, RTTY and RBMK console compiled signatures verified.'
       - name: Remove third-party binary (never redistribute)
         if: always()
         shell: bash
