@@ -19,6 +19,13 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private UUID identity = UUID.randomUUID();
     private BlockPos target;
     private String metric = "rpm";
+    private final IcsAlarmLatch high = new IcsAlarmLatch(IcsAlarmLatch.Direction.HIGH);
+    private final IcsAlarmLatch low = new IcsAlarmLatch(IcsAlarmLatch.Direction.LOW);
+    private DisplayState visual = new DisplayState(false,"rpm","OFFLINE","",0,false,false,false,-1);
+    public record DisplayState(boolean linked,String metric,String quality,String unit,double value,
+                               boolean valid,boolean highAlarm,boolean lowAlarm,long sampleTick) {}
+    public DisplayState displayState(){return visual;}
+
 
     public IcsPanelEntity(BlockPos position, BlockState state) {
         super(LabRegistry.ICS_PANEL_ENTITY.get(), position, state);
@@ -26,9 +33,18 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     @Override public void tick() {
         super.tick();
-        if (target != null && level instanceof ServerLevel server
-                && server.getGameTime()%10 == Math.floorMod(worldPosition.asLong(),10))
+        if (!(level instanceof ServerLevel server) || target == null) return;
+        long now=server.getGameTime();
+        if(now%10==Math.floorMod(worldPosition.asLong(),10)){
             io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
+            var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
+            var hi=high.observe(reading,now);
+            var lo=low.observe(reading,now);
+            if(hi!=IcsAlarmLatch.Transition.NONE || lo!=IcsAlarmLatch.Transition.NONE)
+                notifyUpdate();
+        }
+        // Server drives the in-world display; never advance client physics.
+        if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
     }
 
     public CompoundTag panel() {
@@ -39,6 +55,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 ? b.form().name().toLowerCase(java.util.Locale.ROOT) : "monitor");
         out.putBoolean("linked", target != null);
         out.putString("metric", metric);
+        writeAlarmState(out,"high",high);
+        writeAlarmState(out,"low",low);
         if (target != null) {
             out.putInt("x", target.getX());
             out.putInt("y", target.getY());
@@ -65,14 +83,44 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             history.add(item);
         }
         out.put("history", history);
-        out.putBoolean("highAlarm", bus.alarm(key, IcsSignalBus.Direction.HIGH)
-                .map(IcsSignalBus.AlarmState::active).orElse(false));
-        out.putBoolean("lowAlarm", bus.alarm(key, IcsSignalBus.Direction.LOW)
-                .map(IcsSignalBus.AlarmState::active).orElse(false));
+        out.putBoolean("highAlarm", high.active()
+                || bus.alarm(key,IcsSignalBus.Direction.HIGH).map(IcsSignalBus.AlarmState::active).orElse(false));
+        out.putBoolean("lowAlarm", low.active()
+                || bus.alarm(key,IcsSignalBus.Direction.LOW).map(IcsSignalBus.AlarmState::active).orElse(false));
         return out;
     }
 
-    /** Only link configuration is accepted, never arbitrary machine commands. */
+    private static void writeAlarmState(CompoundTag data,String name,IcsAlarmLatch latch){
+        data.putBoolean(name+"Enabled",latch.enabled());
+        data.putBoolean(name+"Active",latch.active());
+        data.putBoolean(name+"Acknowledged",latch.acknowledged());
+        data.putDouble(name+"Threshold",latch.threshold());
+        data.putDouble(name+"Hysteresis",latch.hysteresis());
+    }
+    private static CompoundTag serializeAlarm(IcsAlarmLatch alarm){
+        var n=new CompoundTag();
+        n.putBoolean("Enabled",alarm.enabled());
+        n.putBoolean("Active",alarm.active());
+        n.putBoolean("Acknowledged",alarm.acknowledged());
+        n.putDouble("Threshold",alarm.threshold());
+        n.putDouble("Hysteresis",alarm.hysteresis());
+        n.putLong("LastTick",alarm.lastSampleTick());
+        return n;
+    }
+    private static void deserializeAlarm(IcsAlarmLatch alarm,CompoundTag tag){
+        try{
+            if(!tag.contains("Threshold",99)||!tag.contains("Hysteresis",99))return;
+            alarm.restore(tag.getBoolean("Enabled"),tag.getDouble("Threshold"),
+                    tag.getDouble("Hysteresis"),tag.getBoolean("Active"),
+                    tag.getBoolean("Acknowledged"),tag.contains("LastTick",4)?tag.getLong("LastTick"):-1);
+        }catch(IllegalArgumentException ex){alarm.configure(false,0,0);}
+    }
+    private void resetAlarmStates(){
+        high.restore(high.enabled(),high.threshold(),high.hysteresis(),false,false,-1);
+        low.restore(low.enabled(),low.threshold(),low.hysteresis(),false,false,-1);
+    }
+
+    /** Only enumerated operations accepted, never arbitrary remote machine commands. */
     public void configure(ServerPlayer player, CompoundTag request) {
         if (!(level instanceof ServerLevel server) || request == null
                 || !request.hasUUID("token") || !identity.equals(request.getUUID("token"))
