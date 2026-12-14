@@ -13,5 +13,13 @@ public final class IedCableEntities {
         ()->EntityType.Builder.<NativeHangingCableEntity>of(NativeHangingCableEntity::new,MobCategory.MISC)
             .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(3)
             .build(IndustrialElectrodynamics.MOD_ID+":native_hanging_cable"));
+    // Internal physics shape for one visually 5x4x3 block. Not an item,
+    // not a world block and never a second electrical solver device.
+    static final RegistryObject<EntityType<IndustrialCollectorCollisionEntity>> COLLECTOR_COLLIDER=
+        TYPES.register("industrial_collector_collision",()->
+            EntityType.Builder.<IndustrialCollectorCollisionEntity>of(
+                IndustrialCollectorCollisionEntity::new,MobCategory.MISC)
+                .sized(5f,4f).clientTrackingRange(8).updateInterval(20)
+                .build(IndustrialElectrodynamics.MOD_ID+":industrial_collector_collision"));
     private IedCableEntities(){}
 }
