@@ -54,8 +54,10 @@ public final class LeviathanGuardedPort implements IFluidHandler {
   if(log)trace("fill",action,fluid(stack),stack==null?0:stack.getAmount(),accepted,before,p.diagnosticSnapshot());
   return accepted;
  }
+ /** Evaluates the current authority lease without touching Forge registries or the tank. */
+ boolean drainAllowed(){return drainAuthority.getAsBoolean();}
  @Override public FluidStack drain(FluidStack stack,FluidAction action){
-  if(!drainAuthority.getAsBoolean()){
+  if(!drainAllowed()){
    if(tracing.getAsBoolean())report.accept("op=drain_matching action="+action+" blocked=SHARED_EXHAUST_LEASE");
    return FluidStack.EMPTY;
   }
@@ -67,7 +69,7 @@ public final class LeviathanGuardedPort implements IFluidHandler {
   return out;
  }
  @Override public FluidStack drain(int max,FluidAction action){
-  if(!drainAuthority.getAsBoolean()){
+  if(!drainAllowed()){
    if(tracing.getAsBoolean())report.accept("op=drain_any action="+action+" requested_mb="+max+" blocked=SHARED_EXHAUST_LEASE");
    return FluidStack.EMPTY;
   }
