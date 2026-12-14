@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
 jobs:
   real-server:
     runs-on: ubuntu-latest
@@ -20,24 +21,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.8'
-      - name: Build distributable reobfuscated IED candidate
+      - name: Download validated IED candidate from successful same-commit CI
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
-          gradle --no-daemon --console=plain jarJar reobfJarJar
           mkdir -p "$RUNNER_TEMP/ied-prod/mods"
-          count=$(find build/libs -maxdepth 1 -type f -name '*.jar' | wc -l)
-          test "$count" -eq 1 || { echo "Expected exactly one IED JAR, got $count"; exit 1; }
-          jarfile=$(find build/libs -maxdepth 1 -type f -name '*.jar' | head -n 1)
-          cp "$jarfile" "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
+          result=""
+          for attempt in $(seq 1 36); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ied-ics-validation.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=5" --jq '.workflow_runs[0].id // empty')
+            if [ -n "$result" ]; then break; fi
+            echo "Waiting for matching Forge build; attempt $attempt/36"
+            sleep 10
+          done
+          if [ -z "$result" ]; then echo "No successful same-commit CI artifact available"; exit 1; fi
+          gh run download "$result" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ied-prod/mods"
+          count=$(find "$RUNNER_TEMP/ied-prod/mods" -type f -name '*.jar' | wc -l)
+          if [ "$count" -ne 1 ]; then echo "Expected exactly one validated JAR, found $count"; exit 1; fi
+          file=$(find "$RUNNER_TEMP/ied-prod/mods" -type f -name '*.jar' | head -n 1)
+          if [ "$file" != "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar" ]; then
+            mv "$file" "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
+          fi
           unzip -tqq "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
           unzip -Z1 "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar" > "$RUNNER_TEMP/ied-prod/ied-entries.txt"
-          grep -Fxq 'io/github/jvfl2006/industrialelectrodynamics/ics/IcsPanelEntity.class' "$RUNNER_TEMP/ied-prod/ied-entries.txt"
+          grep -Fxq 'io/github/jvfl2006/industrialelectrodynamics/ics/IcsProductionSmokeFixture.class' "$RUNNER_TEMP/ied-prod/ied-entries.txt"
+          echo "Testing exact validated IED JAR for commit $GITHUB_SHA from run $result."
       - name: Install official Forge 1.20.1 47.4.28 server
         shell: bash
         run: |
