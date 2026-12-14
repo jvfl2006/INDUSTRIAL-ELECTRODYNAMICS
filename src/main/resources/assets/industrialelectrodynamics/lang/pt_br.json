@@ -3353,5 +3353,9 @@
   "ied.ics.access_grant": "Conceder acesso",
   "ied.ics.access_revoke": "Revogar acesso",
   "ied.ics.access_claim": "Reivindicar painel",
-  "ied.ics.access_read_only": "Somente proprietário ou administrador."
+  "ied.ics.access_read_only": "Somente proprietário ou administrador.",
+  "ied.ics.archive_toggle": "Histórico de longo prazo",
+  "ied.ics.live_toggle": "Gráfico ao vivo",
+  "ied.ics.redstone_on": "Saída Redstone: ligada (alarme ativo = 15)",
+  "ied.ics.redstone_off": "Saída Redstone: desligada"
 }
