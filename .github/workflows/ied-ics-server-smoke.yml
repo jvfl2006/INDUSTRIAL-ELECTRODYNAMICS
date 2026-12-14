@@ -3,6 +3,9 @@ on:
   push:
     branches: [wip-ied-ics-17252-automation-rooms]
   workflow_dispatch:
+concurrency:
+  group: ied-ics-server-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
