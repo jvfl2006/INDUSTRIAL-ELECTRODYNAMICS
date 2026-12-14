@@ -33,6 +33,7 @@ final class GeneratorRegistry {
     static final RegistryObject<GeneratorElectricalBlock> CARBON=LabRegistry.BLOCKS.register("generator_carbon_pile_coil",()->new GeneratorElectricalBlock(props(),EmbeddedGeneratorDevices.CARBON,false));
     static final RegistryObject<GeneratorElectricalBlock> CONNECTOR=LabRegistry.BLOCKS.register("generator_device_connector",()->new GeneratorElectricalBlock.Connector(props()));
     static final RegistryObject<Block> CARBON_STACK=LabRegistry.BLOCKS.register("generator_carbon_pile",()->new CarbonStackBlock(props()));
+    static final RegistryObject<BlockEntityType<GeneratorElectricalEntity>> ELECTRIC_ENTITY=LabRegistry.ENTITIES.register("generator_electrical",()->BlockEntityType.Builder.of(GeneratorElectricalEntity::new,COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),AC_SINGLE.get(),AC_STAR.get(),AC_DELTA.get(),AC_STAR_INDUSTRIAL.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()).build(null));
     static final RegistryObject<BlockEntityType<GeneratorHousingEntity>> HOUSING_ENTITY=LabRegistry.ENTITIES.register("generator_housing",()->BlockEntityType.Builder.of(GeneratorHousingEntity::new,HOUSING.get(),VERTICAL_HOUSING.get()).build(null));
     private static BlockEntityType<GeneratorHousingEntity> housingType(){return HOUSING_ENTITY.get();}
     static void initGeometry(){for(var block:java.util.List.of(COMMUTATOR.get(),VERTICAL_COMMUTATOR.get(),AC_SINGLE.get(),AC_STAR.get(),AC_DELTA.get(),AC_STAR_INDUSTRIAL.get(),WINDING.get(),RHEOSTAT.get(),CARBON.get(),CONNECTOR.get()))block.initGeometry();}
