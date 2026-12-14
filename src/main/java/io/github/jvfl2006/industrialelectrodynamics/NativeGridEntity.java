@@ -36,6 +36,18 @@ final class NativeGridEntity extends IedDeviceBlockEntity{
         var p=NativeAuthorityRuntime.livePanel(server,this);if(p.getBoolean("failed")||p.getBoolean("tripped"))return;
         if(!NativeAuthorityRuntime.commandSwitch(server,this,!p.getBoolean("requested"),false,p.getDouble("limit")))throw new IllegalStateException("native switch control unavailable");
     }
+    /** Radio OPEN/CLOSE must be idempotent: ROR polling may repeat every tick. */
+    void rorSetClosed(boolean closed){
+        if(!kind().switching||!(level instanceof ServerLevel server))
+            throw new IllegalArgumentException("Grid part does not support radio switching");
+        var p=NativeAuthorityRuntime.livePanel(server,this);
+        if(p.getBoolean("failed")||p.getBoolean("tripped"))
+            throw new IllegalArgumentException("Cannot switch a failed or tripped grid device");
+        if(p.getBoolean("requested")==closed)return;
+        if(!NativeAuthorityRuntime.commandSwitch(server,this,closed,false,p.getDouble("limit")))
+            throw new IllegalStateException("Native grid authority declined radio switch");
+        setChanged();
+    }
     @Override public void tick(){super.tick();if(level!=null&&level.isClientSide)visual.tick(getBlockState().getValue(EquipmentMotionProperties.MOTION));}
     @Override float visualMotion(float partial){return visual.fraction(partial,getBlockState().getValue(EquipmentMotionProperties.MOTION));}
     @Override void nativeVisualTick(ServerLevel server,CompoundTag state){
