@@ -202,6 +202,66 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   notifyUpdate();
  }
+ /** Live radio reading: avoids building a GUI, inspecting the whole footprint,
+  * or sampling history on every HBM Radio Torch Reader poll. */
+ public CompoundTag rorTelemetry(){
+  var result=new CompoundTag();
+  if(level==null||level.isClientSide||isRemoved())return result;
+  var c=controller();
+  if(c==null||!c.formed||!c.ready)return result;
+  var op=c.operation();
+  var fluid=op.inlet().diagnosticSnapshot();
+  result.putDouble("rpm",op.rpm());
+  result.putDouble("target_rpm",op.targetRpm());
+  result.putDouble("opening",op.opening()*100.0);
+  result.putDouble("power_w",op.deliveredPowerW());
+  result.putDouble("shaft_load",op.visualLoad()*100.0);
+  result.putDouble("steam_flow",op.visualFlow()*100.0);
+  result.putDouble("inlet_mb",fluid.inletMb());
+  result.putDouble("exhaust_mb",fluid.exhaustMb());
+  result.putDouble("inlet_capacity_mb",LeviathanWorldOperation.INLET_CAPACITY);
+  result.putDouble("exhaust_capacity_mb",LeviathanWorldOperation.EXHAUST_CAPACITY);
+  result.putDouble("tripped",op.tripped()?1:0);
+  result.putDouble("maintenance",op.maintenance()?1:0);
+  result.putDouble("shaft_brake",op.shaftBrake()?1:0);
+  result.putDouble("vent_exhaust",op.venting()?1:0);
+  result.putDouble("vent_inlet",op.inletVenting()?1:0);
+  return result;
+ }
+ public boolean rorControlAllowed(){
+  var c=controller();
+  return c!=null&&c.rorControlEnabled();
+ }
+ /** Original governor/interlocks still own actions. Radio control must be
+  * explicitly enabled on the supervisor by an OP player first. */
+ public boolean rorCommand(String action){
+  if(level==null||level.isClientSide||isRemoved())return false;
+  var c=controller();
+  if(c==null||!c.formed||!c.ready||!c.rorControlEnabled())return false;
+  var op=c.operation();
+  boolean acted;
+  switch(action){
+   case "trip"->{op.emergencyStop();acted=true;}
+   case "stop"->{op.stopForRadio();acted=true;}
+   case "brake_on"->{op.brakeForRadio(true);acted=true;}
+   case "brake_off"->{op.brakeForRadio(false);acted=true;}
+   case "vent_inlet"->{
+    acted=op.requestInletVent();
+    if(acted&&level instanceof net.minecraft.server.level.ServerLevel server)
+     io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.open(
+      server,c.position(new LeviathanBlueprint.Cell(7,11,5).rotated(c.turns())));
+   }
+   case "vent_exhaust"->{
+    acted=op.requestVent();
+    if(acted&&level instanceof net.minecraft.server.level.ServerLevel server)
+     io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.open(
+      server,c.position(new LeviathanBlueprint.Cell(27,11,5).rotated(c.turns())));
+   }
+   default->{return false;}
+  }
+  if(acted)c.notifyUpdate();
+  return acted;
+ }
  public CompoundTag panel(){
   var c=controller();if(c==null||level==null||level.isClientSide)throw new IllegalStateException("Leviathan controller unavailable");
   var s=c.inspect();var tag=new CompoundTag();tag.putString("kind","leviathan_structure");tag.putUUID("token",c.identity);
