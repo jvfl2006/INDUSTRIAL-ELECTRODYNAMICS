@@ -18,7 +18,7 @@ final class IcsPanelScreen extends Screen {
     private CompoundTag data;
     private int x, y, age, ticks;
     private EditBox xField, yField, zField, signalField;
-    private Button link, unlink, emergency, rbmkView;
+    private Button link, unlink, emergency, rbmkView, accessView;
     private boolean tripConfirmation;
     private boolean alarmTab;
     private boolean highEnabled, lowEnabled;
@@ -40,6 +40,7 @@ final class IcsPanelScreen extends Screen {
                     :new IcsPanelScreen(packet.pos(),packet.data()));
         else if (minecraft.screen instanceof IcsMatrixScreen) IcsMatrixScreen.receive(packet);
         else if (minecraft.screen instanceof IcsRbmkScreen) IcsRbmkScreen.receive(packet);
+        else if (minecraft.screen instanceof IcsAccessScreen) IcsAccessScreen.receive(packet);
         else if (minecraft.screen instanceof IcsOperatorScreen) IcsOperatorScreen.receive(packet);
         else if (minecraft.screen instanceof IcsPanelScreen screen
                  && screen.pos.equals(packet.pos()) && packet.data().hasUUID("token")
@@ -61,7 +62,7 @@ final class IcsPanelScreen extends Screen {
         x=(width-W)/2;
         y=(height-H)/2;
         clearWidgets();
-        link=unlink=emergency=rbmkView=null;
+        link=unlink=emergency=rbmkView=accessView=null;
         radioApply=operatorTab=null;
         xField=yField=zField=signalField=radioField=null;
         addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
@@ -124,7 +125,10 @@ final class IcsPanelScreen extends Screen {
                 .bounds(x+299,y+233,74,18).build());
         rbmkView=addRenderableWidget(Button.builder(tr("rbmk_open"),b->
                 Minecraft.getInstance().setScreen(new IcsRbmkScreen(pos,data)))
-                .bounds(x+19,y+259,353,20).build());
+                .bounds(x+19,y+259,173,20).build());
+        accessView=addRenderableWidget(Button.builder(tr("access_open"),b->
+                Minecraft.getInstance().setScreen(new IcsAccessScreen(pos,data)))
+                .bounds(x+199,y+259,173,20).build());
         updateButtons();
     }
     private void updateButtons() {
@@ -133,6 +137,7 @@ final class IcsPanelScreen extends Screen {
                 &&data.getBoolean("icsCommandAuthorized");
         if(radioApply!=null)radioApply.active=allowed;
         if(radioField!=null)radioField.setEditable(allowed);
+        if(accessView!=null)accessView.active=age<=100;
         if(rbmkView!=null){rbmkView.visible="monitor".equals(data.getString("device"))&&data.contains("rbmk",10);
             rbmkView.active=age<=100&&data.getCompound("rbmk").getBoolean("available");}
         if(link!=null)link.active=allowed;
