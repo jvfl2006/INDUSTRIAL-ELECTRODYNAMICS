@@ -18,6 +18,10 @@ public final class LabRegistry {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, IndustrialElectrodynamics.MOD_ID);
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsDataCableBlock> ICS_DATA_CABLE = BLOCKS.register("ics_data_cable",
+            () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsDataCableBlock(BlockBehaviour.Properties.of().strength(1.5f).noOcclusion()));
+    public static final RegistryObject<Item> ICS_DATA_CABLE_ITEM = ITEMS.register("ics_data_cable",
+            () -> new BlockItem(ICS_DATA_CABLE.get(),new Item.Properties()));
     public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_MONITOR = BLOCKS.register("ics_monitor",
             () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.MONITOR));
     public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_GAUGE = BLOCKS.register("ics_gauge",
