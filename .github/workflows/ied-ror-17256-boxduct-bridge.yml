@@ -1,7 +1,7 @@
 name: IED 172.56 native HBM ROR and box duct bridge
 on:
   push:
-    branches: [wip-ied-ror-17256-universal-boxduct-bridge]
+    branches: [wip-ied-ror-17256-boxduct-bridge]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,9 +29,9 @@ jobs:
           grep -F 'java.lang.String[] getFunctionInfo();' /tmp/hbm-ror-abi.txt
           grep -F 'java.lang.String provideRORValue(java.lang.String);' /tmp/hbm-ror-abi.txt
           grep -F 'java.lang.String runRORFunction(java.lang.String, java.lang.String[]);' /tmp/hbm-ror-abi.txt
-          javap -classpath /tmp/hbm-beta2.jar -private com.hbm_m.block.network.BoxDuctBlock com.hbm_m.blockentity.network.BoxDuctBlockEntities\\$Pipe com.hbm_m.api.fluids.ForgeFluidHandlerAdapter >/tmp/hbm-boxduct-abi.txt
+          javap -classpath /tmp/hbm-beta2.jar -private com.hbm_m.block.network.BoxDuctBlock com.hbm_m.blockentity.network.BoxDuctBlockEntities\$Pipe com.hbm_m.api.fluids.ForgeFluidHandlerAdapter >/tmp/hbm-boxduct-abi.txt
           grep -F 'private boolean connects(net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos, net.minecraft.core.Direction);' /tmp/hbm-boxduct-abi.txt
-          grep -F 'public com.hbm_m.blockentity.network.BoxDuctBlockEntities\\$Pipe' /tmp/hbm-boxduct-abi.txt || true
+          grep -F 'public com.hbm_m.blockentity.network.BoxDuctBlockEntities\$Pipe' /tmp/hbm-boxduct-abi.txt || true
           grep -F 'public com.hbm_m.api.fluids.ForgeFluidHandlerAdapter(net.minecraft.world.level.Level, net.minecraft.core.BlockPos, net.minecraft.core.Direction, net.minecraft.world.level.material.Fluid);' /tmp/hbm-boxduct-abi.txt
           rm -f /tmp/hbm-beta2.jar
       - name: Create native project audio sources
