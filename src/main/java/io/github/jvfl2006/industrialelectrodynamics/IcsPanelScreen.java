@@ -104,7 +104,7 @@ final class IcsPanelScreen extends Screen {
         if(link!=null)link.active=allowed;
         if(unlink!=null)unlink.active=allowed&&data.getBoolean("linked");
         if(emergency!=null) {
-            emergency.visible="monitor".equals(data.getString("device"))&&data.getBoolean("icsCommandAuthorized");
+            emergency.visible=("monitor".equals(data.getString("device"))||"button".equals(data.getString("device")))&&data.getBoolean("icsCommandAuthorized");
             emergency.active=allowed&&data.getBoolean("linked")&&data.getBoolean("icsCommandAuthorized");
         }
         if(highApply!=null)highApply.active=allowed;
