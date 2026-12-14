@@ -37,6 +37,7 @@ public final class LabCommands {
             .requires(s -> s.hasPermission(2))
             .then(ElectricalApiCommands.tree())
             .then(ElectricalDiagnosticCommand.tree())
+            .then(IedRorAdminCommands.tree())
             .then(io.github.jvfl2006.industrialelectrodynamics.ics.IcsCommands.tree())
             .then(io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanAdminCommand.tree())
             .then(Commands.literal("cables").executes(c->{
