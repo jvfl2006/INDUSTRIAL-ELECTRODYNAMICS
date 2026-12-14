@@ -75,6 +75,7 @@ public final class IcsExternalTelemetryRegistry {
                 String metric=e.getKey();
                 Signal signal=e.getValue();
                 if(metric==null||signal==null||!metric.matches("[a-z][a-z0-9_]{0,23}"))continue;
+                if(("external_"+provider.id()+"_"+metric).length()>48)continue;
                 bus.publish(IcsServerTelemetry.key(level,position,"external_"+provider.id()+"_"+metric),
                         tick,signal.value(),signal.unit());
             }
