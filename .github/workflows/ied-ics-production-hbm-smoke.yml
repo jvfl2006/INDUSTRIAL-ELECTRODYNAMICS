@@ -1,0 +1,135 @@
+name: IED-ICS 172.52 production Forge with HBM beta2
+on:
+  push:
+    branches: [wip-ied-ics-17252-automation-rooms]
+    paths:
+      - '.github/workflows/ied-ics-production-hbm-smoke.yml'
+  workflow_dispatch:
+concurrency:
+  group: ied-ics-17252-production-hbm
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  real-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build distributable reobfuscated IED candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+          gradle --no-daemon --console=plain jarJar reobfJarJar
+          mkdir -p "$RUNNER_TEMP/ied-prod/mods"
+          count=$(find build/libs -maxdepth 1 -type f -name '*.jar' | wc -l)
+          test "$count" -eq 1 || { echo "Expected exactly one IED JAR, got $count"; exit 1; }
+          jarfile=$(find build/libs -maxdepth 1 -type f -name '*.jar' | head -n 1)
+          cp "$jarfile" "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
+          unzip -tqq "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
+          unzip -Z1 "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar" | grep -Fxq 'io/github/jvfl2006/industrialelectrodynamics/ics/IcsPanelEntity.class'
+      - name: Install official Forge 1.20.1 47.4.28 server
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-prod"
+          curl -fL --retry 4 --retry-delay 3 \
+            'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar' \
+            -o forge-installer.jar
+          unzip -tqq forge-installer.jar
+          timeout 300s java -Xmx2G -jar forge-installer.jar --installServer > installer.log 2>&1 || { tail -n 120 installer.log; exit 1; }
+          test -s run.sh
+          test -s libraries/net/minecraftforge/forge/1.20.1-47.4.28/unix_args.txt
+          printf '%s\n' '-Xms512M' '-Xmx3G' > user_jvm_args.txt
+          printf 'eula=true\n' > eula.txt
+          cat > server.properties <<'EOF'
+          server-ip=127.0.0.1
+          server-port=25565
+          online-mode=false
+          enforce-secure-profile=false
+          max-players=1
+          view-distance=3
+          simulation-distance=3
+          level-type=minecraft:flat
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+      - name: Add separately downloaded HBM beta2 and required Architectury
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-prod"
+          curl -fL --retry 4 --retry-delay 3 \
+            'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar' \
+            -o mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
+          curl -fL --retry 4 --retry-delay 3 \
+            'https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar' \
+            -o mods/architectury-forge-9.2.14.jar
+          test "$(stat -c %s mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar)" -gt 80000000
+          unzip -tqq mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
+          unzip -tqq mods/architectury-forge-9.2.14.jar
+      - name: Boot and verify genuine production Forge server and both mods
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-prod"
+          python3 - <<'PY'
+          import os,signal,subprocess,pathlib,re,sys,time
+          log=pathlib.Path("production-hbm.log")
+          ready=False
+          with log.open("wb") as out:
+              p=subprocess.Popen(["bash","run.sh","nogui"],stdin=subprocess.DEVNULL,
+                                 stdout=out,stderr=subprocess.STDOUT,start_new_session=True)
+              try:
+                  limit=time.monotonic()+300
+                  while time.monotonic()<limit:
+                      out.flush()
+                      data=log.read_text(encoding="utf-8",errors="replace")
+                      if re.search(r'Done \(|For help, type ["\x27]help',data):
+                          ready=True
+                          break
+                      if p.poll() is not None:break
+                      time.sleep(2)
+              finally:
+                  if p.poll() is None:
+                      os.killpg(p.pid,signal.SIGTERM)
+                      try:p.wait(timeout=8)
+                      except subprocess.TimeoutExpired:
+                          os.killpg(p.pid,signal.SIGKILL)
+                          p.wait(timeout=5)
+          data=log.read_text(encoding="utf-8",errors="replace")
+          if not ready:
+              print("Production IED+HBM Forge server failed to boot",file=sys.stderr)
+              print("\n".join(data.splitlines()[-140:]),file=sys.stderr)
+              sys.exit(1)
+          for token in ("industrial-electrodynamics.jar","hbm_m-0.3.0-beta.2+1.20.1-forge.jar","architectury-forge-9.2.14.jar"):
+              if token not in data:
+                  print("Could not confirm loaded mod: "+token,file=sys.stderr)
+                  print("\n".join(data.splitlines()[-100:]),file=sys.stderr)
+                  sys.exit(1)
+          print("IED+HBM beta.2+Architectury production dedicated Forge server READY.")
+          PY
+      - name: Upload logs only (no third-party binary redistribution)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ied-ics-17252-production-hbm-logs
+          path: |
+            /tmp/ied-prod/installer.log
+            /tmp/ied-prod/production-hbm.log
+            /tmp/ied-prod/logs/latest.log
+            /tmp/ied-prod/crash-reports/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Destroy ephemeral server and third-party JAR copies
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ied-prod"
