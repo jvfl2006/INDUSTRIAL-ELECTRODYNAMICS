@@ -51,6 +51,8 @@ public final class LeviathanWorldOperation {
  /** Server-side instantaneous shaft output, sampled from the existing solver ledger. */
  public double deliveredPowerW(){return lastDeliveredJ/DT;}
  public double opening(){return simulation.persist().control().opening();}
+ /** Existing server governor target; published as observation, never recalculated. */
+ public double targetRpm(){return settings.targetRpm();}
  public double phase(){return phase;}
  public double visualFlow(){return available()&&!maintenance?Math.min(1,Math.sqrt(Math.max(0,lastSteamMassUnits)/MAX_MASS_UNITS_TICK)):0;}
  public double visualLoad(){return available()&&!maintenance?Math.min(1,Math.max(0,lastDeliveredJ/DT)/(MAX_TORQUE*1500*Math.PI/30)):0;}
