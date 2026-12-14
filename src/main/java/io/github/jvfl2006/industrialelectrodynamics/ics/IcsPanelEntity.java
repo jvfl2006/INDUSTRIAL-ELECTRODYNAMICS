@@ -17,6 +17,33 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class IcsPanelEntity extends IedBaseBlockEntity {
     private UUID identity = UUID.randomUUID();
+    private final IcsAccessList access=new IcsAccessList();
+    public void claim(ServerPlayer player) {
+        if(player==null || level==null || level.isClientSide || access.owner()!=null)return;
+        access.claim(player.getUUID());
+        notifyUpdate();
+    }
+    public boolean canEdit(ServerPlayer player){
+        return player!=null&&access.canEdit(player.getUUID(),player.hasPermissions(2));
+    }
+    public boolean canOperate(ServerPlayer player){
+        return player!=null&&access.canOperate(player.getUUID(),player.hasPermissions(2));
+    }
+    public boolean canManage(ServerPlayer player){
+        return player!=null&&access.manages(player.getUUID(),player.hasPermissions(2));
+    }
+    private void showAccess(CompoundTag out){
+        out.putBoolean("ownerAssigned",access.owner()!=null);
+        if(access.owner()!=null)out.putUUID("accessOwner",access.owner());
+        var list=new ListTag();
+        for(var e:access.delegates().entrySet()){
+            var t=new CompoundTag();
+            t.putUUID("user",e.getKey());
+            t.putString("role",e.getValue().name());
+            list.add(t);
+        }
+        out.put("accessDelegates",list);
+    }
     private BlockPos target;
     private String metric = "rpm";
     private String radioChannel="";
@@ -59,6 +86,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         result.putString("device","matrix");
         result.putUUID("token",identity);
         result.putBoolean("wiredMode",requireCable);
+        showAccess(result);
         var list=new ListTag();
         for(int i=0;i<IcsMatrixState.CHANNELS;i++){
             var channel=matrix.get(i);
@@ -165,6 +193,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if(matrixInstrument())return matrixPanel();
         CompoundTag out = new CompoundTag();
         out.putString("kind", "ics_panel");
+        showAccess(out);
         out.putUUID("token", identity);
         out.putString("device", getBlockState().getBlock() instanceof IcsPanelBlock b
                 ? b.form().name().toLowerCase(java.util.Locale.ROOT) : "monitor");
@@ -257,11 +286,25 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if (!(level instanceof ServerLevel server) || request == null
                 || !request.hasUUID("token") || !identity.equals(request.getUUID("token"))
                 || player.isSpectator() || !player.getAbilities().mayBuild
-                || !level.mayInteract(player, worldPosition))
+                || !level.mayInteract(player, worldPosition) || !canEdit(player))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("aclGrant".equals(action)||"aclRevoke".equals(action)||"aclClaim".equals(action)){
+            if(!canManage(player))throw new IllegalArgumentException("ICS owner permission required");
+            if("aclClaim".equals(action)){
+                if(access.owner()!=null)throw new IllegalArgumentException("ICS instrument already claimed");
+                access.claim(player.getUUID());
+            }else{
+                if(!request.hasUUID("user"))throw new IllegalArgumentException("ICS user UUID required");
+                UUID user=request.getUUID("user");
+                if("aclRevoke".equals(action))access.revoke(user);
+                else access.grant(user,IcsAccessList.Role.valueOf(request.getString("role")));
+            }
+            notifyUpdate();
+            return;
+        }
         if("rbmkAz5".equals(action)||"rbmkScreen".equals(action)||"rbmkRod".equals(action)){
-            if(!player.hasPermissions(2)||!request.getBoolean("confirmed")
+            if(!canOperate(player)||!request.getBoolean("confirmed")
                     ||!(getBlockState().getBlock() instanceof IcsPanelBlock block)
                     ||block.form()!=IcsPanelBlock.Form.MONITOR
                     ||target==null||!request.contains("expectedTarget",4)
@@ -271,7 +314,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 throw new IllegalArgumentException("IED-ICS RBMK control denied");
             int index=request.contains("index",3)?request.getInt("index"):-1;
             double value=request.contains("target",99)?request.getDouble("target"):Double.NaN;
-            IcsHbmRbmkPanel.operate(player,target,action,index,value);
+            IcsHbmRbmkPanel.operate(player,target,action,index,value,canOperate(player));
             notifyUpdate();
             return;
         }
@@ -352,7 +395,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         }
         if ("trip".equals(action)||"speed".equals(action)||"stop".equals(action)
                 ||"brake".equals(action)||"relief".equals(action)){
-            if (!player.hasPermissions(2) || !request.getBoolean("confirmed")
+            if (!canOperate(player) || !request.getBoolean("confirmed")
                     || !(getBlockState().getBlock() instanceof IcsPanelBlock panel)
                     || target==null || !server.hasChunkAt(target)
                     || !server.getWorldBorder().isWithinBounds(target)
@@ -479,6 +522,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         tag.putUUID("IcsIdentity", identity);
+        if(access.owner()!=null)tag.putUUID("IcsAccessOwner",access.owner());
+        var grants=new ListTag();
+        for(var e:access.delegates().entrySet()){
+            var t=new CompoundTag();
+            t.putUUID("User",e.getKey());
+            t.putString("Role",e.getValue().name());
+            grants.add(t);
+        }
+        tag.put("IcsAccessGrants",grants);
         if (target != null) tag.putLong("IcsTarget", target.asLong());
         tag.putString("IcsMetric", metric);
         if(matrixInstrument()){
@@ -533,6 +585,16 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if (tag.hasUUID("IcsIdentity")) identity = tag.getUUID("IcsIdentity");
+        UUID owner=tag.hasUUID("IcsAccessOwner")?tag.getUUID("IcsAccessOwner"):null;
+        var entries=new java.util.LinkedHashMap<UUID,IcsAccessList.Role>();
+        for(var item:tag.getList("IcsAccessGrants",10)){
+            if(!(item instanceof CompoundTag grant)||!grant.hasUUID("User"))continue;
+            try{entries.put(grant.getUUID("User"),
+                    IcsAccessList.Role.valueOf(grant.getString("Role")));}
+            catch(IllegalArgumentException ignored){}
+        }
+        try{access.restore(owner,entries);}
+        catch(IllegalArgumentException ignored){access.restore(owner,java.util.Map.of());}
         target = tag.contains("IcsTarget", 4) ? BlockPos.of(tag.getLong("IcsTarget")) : null;
         String saved = tag.getString("IcsMetric");
         metric = saved.matches("[a-z][a-z0-9_]{0,47}") ? saved : "rpm";
