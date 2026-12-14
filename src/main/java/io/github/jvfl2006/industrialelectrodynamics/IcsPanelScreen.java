@@ -18,7 +18,8 @@ final class IcsPanelScreen extends Screen {
     private CompoundTag data;
     private int x, y, age, ticks;
     private EditBox xField, yField, zField, signalField;
-    private Button link, unlink;
+    private Button link, unlink, emergency;
+    private boolean tripConfirmation;
     private static final int W=390, H=260;
 
     private IcsPanelScreen(BlockPos pos, CompoundTag data) {
@@ -55,6 +56,7 @@ final class IcsPanelScreen extends Screen {
         signalField=edit(x+194,y+207,98,data.getString("metric"),48);
         link=addRenderableWidget(Button.builder(tr("link"),button->link()).bounds(x+299,y+207,74,18).build());
         unlink=addRenderableWidget(Button.builder(tr("unlink"),button->unlink()).bounds(x+19,y+233,100,18).build());
+        emergency=addRenderableWidget(Button.builder(tr("emergency_trip"),button->emergencyTrip()).bounds(x+128,y+233,161,18).build());
         addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),button->onClose())
                 .bounds(x+299,y+233,74,18).build());
         updateButtons();
@@ -63,12 +65,18 @@ final class IcsPanelScreen extends Screen {
         boolean allowed=age<=100&&data.getBoolean("editable");
         if(link!=null)link.active=allowed;
         if(unlink!=null)unlink.active=allowed&&data.getBoolean("linked");
+        if(emergency!=null) {
+            emergency.visible="monitor".equals(data.getString("device"))&&data.getBoolean("icsCommandAuthorized");
+            emergency.active=allowed&&data.getBoolean("linked")&&data.getBoolean("icsCommandAuthorized");
+        }
         if(xField!=null)xField.setEditable(allowed);
         if(yField!=null)yField.setEditable(allowed);
         if(zField!=null)zField.setEditable(allowed);
         if(signalField!=null)signalField.setEditable(allowed);
     }
     private void link() {
+        tripConfirmation=false;
+        if(emergency!=null)emergency.setMessage(tr("emergency_trip"));
         try {
             CompoundTag command=new CompoundTag();
             command.putUUID("token",data.getUUID("token"));
@@ -80,7 +88,23 @@ final class IcsPanelScreen extends Screen {
             LabNetwork.request(pos,true,command);
         } catch(NumberFormatException ignored) {}
     }
+    private void emergencyTrip() {
+        if(!tripConfirmation) {
+            tripConfirmation=true;
+            emergency.setMessage(tr("confirm_trip"));
+            return;
+        }
+        tripConfirmation=false;
+        emergency.setMessage(tr("emergency_trip"));
+        var command=new CompoundTag();
+        command.putUUID("token",data.getUUID("token"));
+        command.putString("action","trip");
+        command.putBoolean("confirmed",true);
+        LabNetwork.request(pos,true,command);
+    }
     private void unlink() {
+        tripConfirmation=false;
+        if(emergency!=null)emergency.setMessage(tr("emergency_trip"));
         CompoundTag command=new CompoundTag();
         command.putUUID("token",data.getUUID("token"));
         command.putString("action","unlink");
