@@ -58,12 +58,24 @@
         15
       ],
       "faces": {
-        "north": {},
-        "south": {},
-        "east": {},
-        "west": {},
-        "up": {},
-        "down": {}
+        "north": {
+          "texture": "#panel"
+        },
+        "south": {
+          "texture": "#panel"
+        },
+        "east": {
+          "texture": "#panel"
+        },
+        "west": {
+          "texture": "#panel"
+        },
+        "up": {
+          "texture": "#panel"
+        },
+        "down": {
+          "texture": "#panel"
+        }
       }
     },
     {
