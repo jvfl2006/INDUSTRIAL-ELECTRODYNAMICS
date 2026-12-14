@@ -1,7 +1,7 @@
 name: IED-ICS HBM beta.2 binary API contract
 on:
   push:
-    branches: [wip-ied-ics-17251-hbm-integration]
+    branches: [wip-ied-ics-17252-automation-rooms]
   workflow_dispatch:
 permissions:
   contents: read
