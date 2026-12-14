@@ -25,7 +25,7 @@ public final class IcsHistorianSavedData extends SavedData {
     public boolean quarantined(){return quarantined!=null;}
     public boolean record(ServerLevel world,IcsSignalBus.Key key,IcsSignalBus.Reading sample){
         if(!world.getServer().isSameThread())throw new IllegalStateException("historian server thread");
-        if(quarantined||!world.dimension().location().toString().equals(key.dimension()))return false;
+        if(quarantined!=null||!world.dimension().location().toString().equals(key.dimension()))return false;
         if(!store.record(key,sample))return false;
         setDirty();
         return true;
