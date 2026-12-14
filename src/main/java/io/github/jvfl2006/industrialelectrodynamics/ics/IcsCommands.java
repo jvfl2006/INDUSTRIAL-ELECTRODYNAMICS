@@ -68,6 +68,21 @@ public final class IcsCommands {
         return values.size();
     }
 
+    private static int archive(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        var store=IcsHistorianSavedData.open(c.getSource().getLevel());
+        var key=key(c);
+        if(store.quarantined()){
+            report(c.getSource(),"Process historian checkpoint quarantined; original data preserved.");
+            return 0;
+        }
+        var values=store.recent(key,12);
+        report(c.getSource(),"Persistent history "+key.metric()+": "+values.size()
+                +" readings (one sample per minute, bounded three-hour window)");
+        for(var sample:values)report(c.getSource(),"tick "+sample.tick()+" = "
+                +String.format(Locale.ROOT,"%.6g",sample.value())+" "+sample.unit());
+        return values.size();
+    }
+
     private static int alarms(CommandContext<CommandSourceStack> c) {
         var level=c.getSource().getLevel();
         var journal=IcsAlarmJournal.open(level);
@@ -151,6 +166,10 @@ public final class IcsCommands {
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .then(Commands.argument("signal", StringArgumentType.word())
                     .executes(IcsCommands::history))))
+                .then(Commands.literal("archive")
+                    .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                    .then(Commands.argument("signal", StringArgumentType.word())
+                        .executes(IcsCommands::archive))))
                 .then(Commands.literal("events").executes(IcsCommands::alarms)
                     .then(Commands.literal("after")
                     .then(Commands.argument("cursor",
