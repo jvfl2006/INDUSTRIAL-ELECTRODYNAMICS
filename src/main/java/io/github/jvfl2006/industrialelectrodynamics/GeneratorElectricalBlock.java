@@ -179,7 +179,7 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
             this.port=port;
         }
         private boolean matches(Level world,BlockPos pos,Direction.Axis axis){
-            BlockPos master=IndustrialCollectorLayout.masterPositionpos,axis,port);
+            BlockPos master=IndustrialCollectorLayout.masterPosition(pos,axis,port);
             if(!world.hasChunkAt(master))return false;
             BlockState target=world.getBlockState(master);
             return target.getBlock() instanceof AcPickup pickup&&pickup.industrial
@@ -201,7 +201,7 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
         @Override public InteractionResult use(BlockState state,Level world,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
             if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
             if(world instanceof ServerLevel server) {
-                BlockPos master=IndustrialCollectorLayout.masterPositionpos,state.getValue(AXIS),port);
+                BlockPos master=IndustrialCollectorLayout.masterPosition(pos,state.getValue(AXIS),port);
                 if(server.getBlockState(master).getBlock() instanceof AcPickup pickup&&pickup.industrial)
                     if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,master);
             }
