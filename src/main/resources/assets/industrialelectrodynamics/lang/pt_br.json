@@ -3309,5 +3309,18 @@
   "ied.catalog.ics_data_cable.description": "Cabo de sinal de seis conexões, com roteamento físico e limite de 512 nós sem carregar chunks.",
   "ied.ics.bus_status": "Barramento de dados",
   "ied.ics.wired_enabled": "Rede cabeada: ATIVADA (exige cabos)",
-  "ied.ics.wired_disabled": "Rede cabeada: DESATIVADA (vínculo direto)"
+  "ied.ics.wired_disabled": "Rede cabeada: DESATIVADA (vínculo direto)",
+  "ied.ics.operator_tab": "Operação",
+  "ied.ics.operator_title": "IED-ICS | Operação remota Leviathan",
+  "ied.ics.operator_link": "Equipamento vinculado",
+  "ied.ics.target_rpm": "RPM desejada",
+  "ied.ics.measured_setpoint": "Consigna atual",
+  "ied.ics.remote_speed": "Aplicar RPM",
+  "ied.ics.remote_stop": "Parar admissão",
+  "ied.ics.remote_brake": "Alternar freio do eixo",
+  "ied.ics.remote_relief": "Aliviar vapor do escape",
+  "ied.ics.operator_interlocks": "Comandos sujeitos aos bloqueios originais da turbina.",
+  "ied.ics.operator_denied": "Controle não autorizado, desligado ou sem rede.",
+  "ied.ics.confirm_operation": "CONFIRMAR?",
+  "ied.ics.remote_applied": "IED-ICS: comando encaminhado e validado pela Leviathan."
 }
