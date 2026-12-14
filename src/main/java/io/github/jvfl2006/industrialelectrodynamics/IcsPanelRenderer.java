@@ -136,7 +136,13 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
                 centered(stack,buffers,font,"CONFIRM ON PANEL",-22,0xffffc6a2,light);
                 centered(stack,buffers,font,state.linked()?"READY / "+quality:"UNLINKED",
                         25,color,light);
+                case RADIO -> {
+                centered(stack,buffers,font,"IED | RTTY RECEIVER",-43,0xffd5e5ee,light);
+                centered(stack,buffers,font,"PASSIVE RADIO / HBM",-23,0xffa7cfdf,light);
+                centered(stack,buffers,font,reading(state),-1,color,light);
+                centered(stack,buffers,font,alert?"! ALARM !":quality,24,color,light);
             }
+        }
         }
         stack.popPose();
     }
