@@ -80,6 +80,28 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if ("trip".equals(action)) {
+            // The only remote actuator in this experimental revision is an
+            // administrator-confirmed emergency stop. Delegate to the turbine's
+            // *existing* server-side authorization and trip routine.
+            if (!player.hasPermissions(2) || !request.getBoolean("confirmed")
+                    || !(getBlockState().getBlock() instanceof IcsPanelBlock panel)
+                    || panel.form() != IcsPanelBlock.Form.MONITOR || target == null
+                    || !server.hasChunkAt(target) || !server.getWorldBorder().isWithinBounds(target))
+                throw new IllegalArgumentException("ICS remote emergency stop not authorized");
+            if (!(server.getBlockEntity(target) instanceof
+                    io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity machine)
+                    || !machine.hasPanel())
+                throw new IllegalArgumentException("ICS remote target is not a loaded Leviathan");
+            CompoundTag remote = machine.panel();
+            if (!remote.hasUUID("token")) throw new IllegalStateException("Leviathan identity unavailable");
+            CompoundTag safeStop = new CompoundTag();
+            safeStop.putUUID("token", remote.getUUID("token"));
+            safeStop.putString("action", "trip");
+            machine.configurePanel(player, safeStop);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("ied.ics.trip_success"));
+            return;
+        }
         if ("unlink".equals(action)) {
             target = null;
             metric = "rpm";
