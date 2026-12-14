@@ -69,16 +69,41 @@ public final class IcsCommands {
     }
 
     private static int alarms(CommandContext<CommandSourceStack> c) {
-        IcsSignalBus bus = IcsServerTelemetry.bus(c.getSource().getLevel());
-        List<IcsSignalBus.AlarmEvent> events = bus.recentEvents(12);
-        report(c.getSource(), "Stored signals=" + bus.size() + " evicted=" + bus.evictions()
-                + " discardedEvents=" + bus.discardedEvents());
-        if (events.isEmpty()) report(c.getSource(), "No alarm transitions recorded.");
-        for (var event : events) report(c.getSource(), "tick=" + event.tick()
-                + " " + event.signal().dimension()
-                + "@" + BlockPos.of(event.signal().position()).toShortString()
-                + " " + event.signal().metric() + " " + event.direction()
-                + " " + (event.active() ? "ACTIVE" : "CLEARED"));
+        var level=c.getSource().getLevel();
+        var journal=IcsAlarmJournal.open(level);
+        var bus=IcsServerTelemetry.bus(level);
+        if(journal.quarantined()){
+            report(c.getSource(),"Persistent alarm journal is quarantined; its original file was preserved.");
+            return 0;
+        }
+        var events=journal.latest(16);
+        report(c.getSource(),"Persistent alarm events="+journal.totalEvents()
+                +" (retained="+journal.latest(IcsEventLedger.CAPACITY).size()
+                +", evicted="+journal.discarded()+"); signals="+bus.size());
+        for(var event:events)displayEvent(c.getSource(),event);
+        if(events.isEmpty())report(c.getSource(),"No persistent alarm transitions have occurred.");
+        return events.size();
+    }
+
+    private static void displayEvent(CommandSourceStack source,IcsEventLedger.Event event){
+        String measured=event.value().isPresent()
+                ?String.format(Locale.ROOT," value=%.5g",event.value().getAsDouble()):"";
+        report(source,"#"+event.sequence()+" tick="+event.tick()+" panel="
+                +BlockPos.of(event.panelPos()).toShortString()+" target="
+                +BlockPos.of(event.targetPos()).toShortString()+" "+event.metric()
+                +" "+event.direction()+" "+event.kind()+measured);
+    }
+
+    private static int eventsAfter(CommandContext<CommandSourceStack> c) {
+        var journal=IcsAlarmJournal.open(c.getSource().getLevel());
+        if(journal.quarantined()){
+            report(c.getSource(),"Journal quarantined; original data preserved.");
+            return 0;
+        }
+        long cursor=com.mojang.brigadier.arguments.LongArgumentType.getLong(c,"cursor");
+        var events=journal.after(cursor,32);
+        for(var event:events)displayEvent(c.getSource(),event);
+        if(events.isEmpty())report(c.getSource(),"No retained events after #"+cursor);
         return events.size();
     }
 
@@ -126,7 +151,11 @@ public final class IcsCommands {
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .then(Commands.argument("signal", StringArgumentType.word())
                     .executes(IcsCommands::history))))
-                .then(Commands.literal("events").executes(IcsCommands::alarms))
+                .then(Commands.literal("events").executes(IcsCommands::alarms)
+                    .then(Commands.literal("after")
+                    .then(Commands.argument("cursor",
+                        com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                        .executes(IcsCommands::eventsAfter))))
                 .then(Commands.literal("alarm").then(alarm("high", IcsSignalBus.Direction.HIGH))
                     .then(alarm("low", IcsSignalBus.Direction.LOW)))
                 .then(Commands.literal("ack").then(ack("high", IcsSignalBus.Direction.HIGH))
