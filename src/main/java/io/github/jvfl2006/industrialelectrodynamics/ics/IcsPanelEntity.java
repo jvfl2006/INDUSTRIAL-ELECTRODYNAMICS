@@ -128,6 +128,20 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if ("alarmHigh".equals(action) || "alarmLow".equals(action)){
+            if(!request.contains("enabled",1)||!request.contains("threshold",99)
+                    ||!request.contains("hysteresis",99))
+                throw new IllegalArgumentException("ICS incomplete alarm settings");
+            var latch="alarmHigh".equals(action)?high:low;
+            latch.configure(request.getBoolean("enabled"),request.getDouble("threshold"),
+                    request.getDouble("hysteresis"));
+            notifyUpdate();
+            return;
+        }
+        if ("ackHigh".equals(action) || "ackLow".equals(action)){
+            if(("ackHigh".equals(action)?high:low).acknowledge())notifyUpdate();
+            return;
+        }
         if ("trip".equals(action)) {
             // The only remote actuator in this experimental revision is an
             // administrator-confirmed emergency stop. Delegate to the turbine's
@@ -153,6 +167,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if ("unlink".equals(action)) {
             target = null;
             metric = "rpm";
+            resetAlarmStates();
             notifyUpdate();
             return;
         }
@@ -167,6 +182,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !server.getWorldBorder().isWithinBounds(next))
             throw new IllegalArgumentException("ICS position outside world limits");
         // A remote machine may be unloaded. Do not force load it just to save a link.
+        if(!next.equals(target)||!nextMetric.equals(metric))resetAlarmStates();
         target = next;
         metric = nextMetric;
         notifyUpdate();
@@ -174,18 +190,48 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     @Override protected void write(CompoundTag tag, boolean client) {
         super.write(tag, client);
-        if (client) return;
+        if (client){
+            var shown = new CompoundTag();
+            shown.putBoolean("Linked",target!=null);
+            shown.putString("Metric",metric);
+            shown.putString("Quality","OFFLINE");
+            shown.putLong("SampleTick",-1);
+            if(target!=null && level instanceof ServerLevel server){
+                var sample=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),server.getGameTime());
+                shown.putString("Quality",sample.quality().name());
+                shown.putString("Unit",sample.unit());
+                shown.putLong("SampleTick",sample.tick());
+                shown.putBoolean("Valid",sample.value().isPresent());
+                if(sample.value().isPresent())shown.putDouble("Value",sample.value().getAsDouble());
+            }
+            shown.putBoolean("HighAlarm",high.active());
+            shown.putBoolean("LowAlarm",low.active());
+            tag.put("IcsDisplay",shown);
+            return;
+        }
         tag.putUUID("IcsIdentity", identity);
         if (target != null) tag.putLong("IcsTarget", target.asLong());
         tag.putString("IcsMetric", metric);
+        tag.put("IcsAlarmHigh",serializeAlarm(high));
+        tag.put("IcsAlarmLow",serializeAlarm(low));
     }
 
     @Override protected void read(CompoundTag tag, boolean client) {
         super.read(tag, client);
-        if (client) return;
+        if (client){
+            var shown=tag.getCompound("IcsDisplay");
+            String m=shown.getString("Metric"),q=shown.getString("Quality"),unit=shown.getString("Unit");
+            visual=new DisplayState(shown.getBoolean("Linked"),m.length()<=48?m:"",
+                q.length()<=16?q:"INVALID",unit.length()<=24?unit:"",
+                shown.getDouble("Value"),shown.getBoolean("Valid"),shown.getBoolean("HighAlarm"),
+                shown.getBoolean("LowAlarm"),shown.getLong("SampleTick"));
+            return;
+        }
         if (tag.hasUUID("IcsIdentity")) identity = tag.getUUID("IcsIdentity");
         target = tag.contains("IcsTarget", 4) ? BlockPos.of(tag.getLong("IcsTarget")) : null;
         String saved = tag.getString("IcsMetric");
         metric = saved.matches("[a-z][a-z0-9_]{0,47}") ? saved : "rpm";
+        if(tag.contains("IcsAlarmHigh",10))deserializeAlarm(high,tag.getCompound("IcsAlarmHigh"));
+        if(tag.contains("IcsAlarmLow",10))deserializeAlarm(low,tag.getCompound("IcsAlarmLow"));
     }
 }
