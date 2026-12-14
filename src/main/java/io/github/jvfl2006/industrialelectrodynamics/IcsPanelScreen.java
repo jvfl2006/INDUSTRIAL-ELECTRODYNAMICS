@@ -23,7 +23,8 @@ final class IcsPanelScreen extends Screen {
     private boolean alarmTab;
     private boolean highEnabled, lowEnabled;
     private EditBox highThreshold,highHysteresis,lowThreshold,lowHysteresis;
-    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode;
+    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode,radioApply,operatorTab;
+    private EditBox radioField;
     private static final int W=390, H=260;
 
     IcsPanelScreen(BlockPos pos, CompoundTag data) {
@@ -56,12 +57,13 @@ final class IcsPanelScreen extends Screen {
         y=(height-H)/2;
         clearWidgets();
         link=unlink=emergency=null;
-        xField=yField=zField=signalField=null;
+        radioApply=operatorTab=null;
+        xField=yField=zField=signalField=radioField=null;
         addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
                 .bounds(x+179,y+8,63,18).build()).active=alarmTab;
         addRenderableWidget(Button.builder(tr("alarms_tab"),b->{alarmTab=true;init();})
                 .bounds(x+247,y+8,60,18).build()).active=!alarmTab;
-        addRenderableWidget(Button.builder(tr("operator_tab"),b->
+        operatorTab=addRenderableWidget(Button.builder(tr("operator_tab"),b->
                 Minecraft.getInstance().setScreen(new IcsOperatorScreen(pos,data)))
                 .bounds(x+311,y+8,65,18).build());
         highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=networkMode=null;
@@ -89,10 +91,20 @@ final class IcsPanelScreen extends Screen {
                     .bounds(x+267,y+106,105,17).build());
             ackLow=addRenderableWidget(Button.builder(tr("ack_alarm"),b->ackAlarm("Low"))
                     .bounds(x+267,y+189,105,17).build());
-            networkMode=addRenderableWidget(Button.builder(networkLabel(),b->toggleNetwork())
-                    .bounds(x+19,y+232,268,18).build());
+            if(!"radio".equals(data.getString("device")))
+                networkMode=addRenderableWidget(Button.builder(networkLabel(),b->toggleNetwork())
+                        .bounds(x+19,y+232,268,18).build());
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose())
                     .bounds(x+299,y+232,74,18).build());
+            updateButtons();
+            return;
+        }
+        if("radio".equals(data.getString("device"))){
+            radioField=edit(x+19,y+207,260,data.getString("radioChannel"),48);
+            radioApply=addRenderableWidget(Button.builder(tr("radio_apply"),b->applyRadio())
+                    .bounds(x+285,y+207,88,18).build());
+            addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose())
+                    .bounds(x+299,y+233,74,18).build());
             updateButtons();
             return;
         }
@@ -109,6 +121,10 @@ final class IcsPanelScreen extends Screen {
     }
     private void updateButtons() {
         boolean allowed=age<=100&&data.getBoolean("editable");
+        if(operatorTab!=null)operatorTab.active="monitor".equals(data.getString("device"))
+                &&data.getBoolean("icsCommandAuthorized");
+        if(radioApply!=null)radioApply.active=allowed;
+        if(radioField!=null)radioField.setEditable(allowed);
         if(link!=null)link.active=allowed;
         if(unlink!=null)unlink.active=allowed&&data.getBoolean("linked");
         if(emergency!=null) {
@@ -145,6 +161,14 @@ final class IcsPanelScreen extends Screen {
         req.putUUID("token",data.getUUID("token"));
         req.putString("action","networkMode");
         req.putBoolean("wired",!data.getBoolean("wiredMode"));
+        LabNetwork.request(pos,true,req);
+    }
+    private void applyRadio(){
+        if(!data.getBoolean("editable")||radioField==null)return;
+        var req=new CompoundTag();
+        req.putUUID("token",data.getUUID("token"));
+        req.putString("action","radioChannel");
+        req.putString("channel",radioField.getValue().trim());
         LabNetwork.request(pos,true,req);
     }
     private static Component alarmLabel(String name,boolean enabled){
@@ -304,8 +328,11 @@ final class IcsPanelScreen extends Screen {
         text(g,tr("bus_status").getString()+": "+data.getString("routeStatus"),
                 220,89,147,data.getString("routeStatus").equals("CONNECTED")?0xff9cddb2:0xfff3c789);
         history(g,x+19,y+101,x+372,y+190);
-        text(g,tr("target").getString()+"  X        Y        Z         "+tr("signal").getString(),
-                19,195,353,0xffc1d0d7);
+        if("radio".equals(data.getString("device")))
+            text(g,tr("radio_channel").getString(),19,195,353,0xffc1d0d7);
+        else
+            text(g,tr("target").getString()+"  X        Y        Z         "+tr("signal").getString(),
+                    19,195,353,0xffc1d0d7);
         text(g,tr("read_only").getString(),130,238,160,0xff9aadb5);
         super.render(g,mouseX,mouseY,partialTick);
     }
