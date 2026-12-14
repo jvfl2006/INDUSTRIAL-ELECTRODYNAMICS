@@ -37,10 +37,29 @@ public final class LeviathanServerFixture{
   for(long t=1;t<=400;t++){op.tick(t);var drive=op.offer(t);if(op.rpm()>1)op.draw(t,Math.min(1000,drive.torqueLimitNm()),drive.rpm());}
   var reading=c.panel();check(reading.getDouble("rpm")>0&&reading.getDouble("deliveredJ")>0,"loaded rotor work");
   var spent=registry.getValue(new net.minecraft.resources.ResourceLocation(SteamGrade.SPENT.fluidId()));
-  var exhaust=constructor.newInstance(level,base.offset(17,1,5),Direction.DOWN,spent);
-  long exhausted=((Number)available.invoke(exhaust,spent,0)).longValue();check(exhausted>0,"HBM exhaust availability");
-  check((long)reading.getInt("inletMb")+exhausted*SteamGrade.SPENT.massUnitsPerMb==10000000L,"mass equivalent conservation");
-  consume.invoke(exhaust,spent,0,exhausted);check(c.panel().getInt("exhaustMb")==0,"HBM exhaust drain");
+  // Three Forge/HBM exhaust adapters publicly expose ONE tank. Their SIMULATE
+  // results must sum to exactly one reservoir without claiming a winning nozzle.
+  Object[] exhaustPorts=new Object[3];
+  long[] quotas=new long[3];long exhausted=0;
+  for(int i=0;i<3;i++){
+   exhaustPorts[i]=constructor.newInstance(level,base.offset(17+i*10,1,5),Direction.DOWN,spent);
+   quotas[i]=((Number)available.invoke(exhaustPorts[i],spent,0)).longValue();
+   check(quotas[i]>=0,"HBM cannot advertise negative exhaust");
+   check(((Number)available.invoke(exhaustPorts[i],spent,0)).longValue()==quotas[i],
+       "HBM SIMULATE must not reserve or drain steam");
+   exhausted+=quotas[i];
+  }
+  check(exhausted>0,"HBM exhaust availability");
+  check(exhausted==reading.getInt("exhaustMb"),
+      "HBM must advertise exactly ONE tank across all three nozzles");
+  check((long)reading.getInt("inletMb")+exhausted*SteamGrade.SPENT.massUnitsPerMb==10000000L,
+      "HBM grade-equivalent mass conservation");
+  for(int i=0;i<3;i++){
+   if(quotas[i]>0)consume.invoke(exhaustPorts[i],spent,0,quotas[i]);
+   check(((Number)available.invoke(exhaustPorts[i],spent,0)).longValue()==0,
+       "HBM EXECUTE must debit each nozzle's promise exactly once");
+  }
+  check(c.panel().getInt("exhaustMb")==0,"HBM combined consumption must drain shared exhaust");
  }
  private static final boolean RENDER_BENCH="1".equals(System.getenv("IED_LEVIATHAN_TERRAIN_BENCH"));
  private static final int BENCH_COUNT=Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1"));
