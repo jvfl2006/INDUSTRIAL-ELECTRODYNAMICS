@@ -36,7 +36,8 @@ jobs:
           jarfile=$(find build/libs -maxdepth 1 -type f -name '*.jar' | head -n 1)
           cp "$jarfile" "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
           unzip -tqq "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar"
-          unzip -Z1 "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar" | grep -Fxq 'io/github/jvfl2006/industrialelectrodynamics/ics/IcsPanelEntity.class'
+          unzip -Z1 "$RUNNER_TEMP/ied-prod/mods/industrial-electrodynamics.jar" > "$RUNNER_TEMP/ied-prod/ied-entries.txt"
+          grep -Fxq 'io/github/jvfl2006/industrialelectrodynamics/ics/IcsPanelEntity.class' "$RUNNER_TEMP/ied-prod/ied-entries.txt"
       - name: Install official Forge 1.20.1 47.4.28 server
         shell: bash
         run: |
@@ -124,10 +125,10 @@ jobs:
         with:
           name: ied-ics-17252-production-hbm-logs
           path: |
-            /tmp/ied-prod/installer.log
-            /tmp/ied-prod/production-hbm.log
-            /tmp/ied-prod/logs/latest.log
-            /tmp/ied-prod/crash-reports/*.txt
+            ${{ runner.temp }}/ied-prod/installer.log
+            ${{ runner.temp }}/ied-prod/production-hbm.log
+            ${{ runner.temp }}/ied-prod/logs/latest.log
+            ${{ runner.temp }}/ied-prod/crash-reports/*.txt
           if-no-files-found: warn
           retention-days: 7
       - name: Destroy ephemeral server and third-party JAR copies

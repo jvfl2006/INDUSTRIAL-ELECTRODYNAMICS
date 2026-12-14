@@ -1,4 +1,4 @@
-name: IED-ICS 172.52 dedicated server runtime smoke
+name: IED-ICS 172.52 standalone development server smoke
 on:
   push:
     branches: [wip-ied-ics-17252-automation-rooms]
@@ -32,29 +32,11 @@ jobs:
           printf 'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\nmotd=IED-ICS CI TEST ONLY\n' > run/server.properties
       - name: Run standalone Minecraft Forge dedicated server
         run: python3 tools/ics_server_smoke.py --mode ied --timeout 220
-      - name: Download pinned HBM beta2 and Architectury 9.2.14
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 4 --retry-delay 3 \
-            'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar' \
-            -o run/mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
-          curl --fail --location --retry 4 --retry-delay 3 \
-            'https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar' \
-            -o run/mods/architectury-forge-9.2.14.jar
-          test "$(stat -c %s run/mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar)" -gt 80000000
-          unzip -tqq run/mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar
-          unzip -tqq run/mods/architectury-forge-9.2.14.jar
-      - name: Run dedicated Forge server with official HBM beta2
-        run: |
-          rm -rf run/world
-          rm -f run/logs/latest.log
-          python3 tools/ics_server_smoke.py --mode hbm --timeout 220
       - name: Attach game startup logs only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ied-ics-17252-server-smoke-logs
+          name: ied-ics-17252-dev-standalone-logs
           path: |
             /tmp/ied-alone.log
             /tmp/ied-hbm.log
@@ -62,6 +44,3 @@ jobs:
             run/crash-reports/*.txt
           if-no-files-found: warn
           retention-days: 7
-      - name: Remove all downloaded third-party JAR files
-        if: always()
-        run: rm -f run/mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar run/mods/architectury-forge-9.2.14.jar

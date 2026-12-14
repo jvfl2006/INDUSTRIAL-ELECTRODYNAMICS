@@ -77,3 +77,10 @@ The user specification archived as Texto colado(10).txt stops partway through se
 - Real gameplay verification of all functions, GUI scaling, shaders and dedicated integrated Minecraft server runtime.
 
 **Release gate:** CI passes do not imply all requirements are completed. Do not tag or merge the experimental candidate into stable as though it is the final full IED-ICS.
+
+## Runtime integration validation findings (2026-12-14)
+
+- Standalone IED development Forge server booted successfully in the dedicated-server smoke workflow.
+- The first attempt to load the official production HBM beta2 JAR into ForgeGradle's development `runServer` failed before world initialization with HBM's `LevelImpactMixin` failing to resolve `@Shadow f_46425_` in official-named `net.minecraft.world.level.Level`. This is a development/production remapping mismatch candidate, **not evidence that the IED-ROR bridge was executed or tested in game**.
+- The development smoke workflow is now intentionally standalone-only. A new independent `ied-ics-production-hbm-smoke.yml` installs the actual official Forge 47.4.28 server from the Forge Maven, installs the official distributable IED JAR + HBM v0.3.0-beta.2 and Architectury Forge 9.2.14, then checks for an actual `Done (...)` server ready marker. This test must pass before claiming combined runtime compatibility.
+- JAR compile and JUnit checks passed (GitHub Actions run `49342342987`, artifact `16785287013`). HBM API bytecode contract passed (run `49342343230`). Neither test verifies shader FPS, in-world interaction, owner/group bypass or gameplay behavior.
