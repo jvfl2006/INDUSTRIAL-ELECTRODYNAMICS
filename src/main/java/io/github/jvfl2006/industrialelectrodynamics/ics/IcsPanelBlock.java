@@ -23,7 +23,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /** Two physical instrument faces sharing one type-safe and persistent ICS endpoint. */
 public final class IcsPanelBlock extends Block implements IedEntityBlock<IcsPanelEntity> {
-    public enum Form { MONITOR, GAUGE }
+    public enum Form { MONITOR, GAUGE, INDICATOR, NUMITRON, GRAPH, BUTTON }
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final Form form;
 
