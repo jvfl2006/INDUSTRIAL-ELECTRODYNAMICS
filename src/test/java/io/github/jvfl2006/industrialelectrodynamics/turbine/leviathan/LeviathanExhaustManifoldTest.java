@@ -1,52 +1,79 @@
 package io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan;
 
-import static org.junit.jupiter.api.Assertions.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Regression for HBM FluidNet's three-adapter/one-reservoir overcount. */
+/** Regression for HBM's advertised-then-debited provider protocol. */
 class LeviathanExhaustManifoldTest {
- @Test void threeNozzlesShareOneDrainAuthorityPerServerTick(){
-  var op=new LeviathanWorldOperation();
-  long a=17L,b=27L,c=37L;
-  assertTrue(op.claimExhaustNozzle(1000,a));
-  assertTrue(op.claimExhaustNozzle(1000,a));
-  assertFalse(op.claimExhaustNozzle(1000,b));
-  assertFalse(op.claimExhaustNozzle(1000,c));
-  // In the next tick any connected nozzle can win; no physical re-plumbing.
-  assertTrue(op.claimExhaustNozzle(1001,c));
-  assertFalse(op.claimExhaustNozzle(1001,a));
-  assertFalse(op.claimExhaustNozzle(1001,b));
-  assertTrue(op.claimExhaustNozzle(1001,c));
-  // Old coordinates are not retained across world tick discontinuities.
-  assertTrue(op.claimExhaustNozzle(500,b));
-  assertFalse(op.claimExhaustNozzle(500,c));
+ @Test void singleConnectedNozzleCanTransferEntire100000MbToNextStage(){
+  var budget=new LeviathanExhaustBudget();
+  long tick=42;
+  assertEquals(100_000,budget.available(tick,1,0b010,100_000));
+  assertEquals(0,budget.available(tick,0,0b010,100_000));
+  assertEquals(0,budget.available(tick,2,0b010,100_000));
+  // HBM getFluidAvailable() and useUpFluid() both call SIMULATE.
+  assertEquals(100_000,budget.available(tick,1,0b010,100_000));
+  assertEquals(100_000,budget.available(tick,1,0b010,100_000));
+  budget.consumed(tick,1,100_000);
+  assertEquals(0,budget.available(tick,1,0b010,0));
+  assertEquals(0,budget.available(tick+1,1,0b010,0));
  }
- @Test void deniedAdapterNeverInvokesTheSharedTankProvider(){
-  var allowed=new AtomicBoolean(false);
-  var sourceCalls=new AtomicInteger();
-  var changes=new AtomicInteger();
-  var p=new LeviathanGuardedPort(
-   ()->{sourceCalls.incrementAndGet();return null;},
-   changes::incrementAndGet,()->false,s->{},allowed::get);
-  // Pure JVM verifies the *same authority check* called by both Forge
-  // drain overloads. A production Forge server test must verify FluidStack
-  // integration; bootstrapping Forge in plain JUnit is unsupported.
-  assertFalse(p.drainAllowed());
-  assertFalse(p.drainAllowed());
-  assertEquals(0,sourceCalls.get(),"denied adapters cannot query the reservoir");
-  assertEquals(0,changes.get());
-  allowed.set(true);
-  assertTrue(p.drainAllowed());
-  assertEquals(0,sourceCalls.get(),"checking authority is never a fluid operation");
+ @Test void allThreeAdaptersNeverOveradvertiseOrStarveOnSimulation(){
+  var budget=new LeviathanExhaustBudget();
+  long tick=50;
+  int[] advertisement=new int[3];
+  int total=0;
+  for(int i=0;i<3;i++){
+   advertisement[i]=budget.available(tick,i,0b111,100_000);
+   total+=advertisement[i];
+  }
+  assertEquals(100_000,total);
+  assertTrue(advertisement[0]>0&&advertisement[1]>0&&advertisement[2]>0);
+  // Repeating simulate and polling ports in arbitrary order never elects a winner.
+  for(int i:new int[]{2,1,0,1,2,0}){
+   assertEquals(advertisement[i],budget.available(tick,i,0b111,100_000));
+  }
+  budget.consumed(tick,2,advertisement[2]);
+  assertEquals(0,budget.available(tick,2,0b111,66_667));
+  assertEquals(advertisement[1],budget.available(tick,1,0b111,66_667));
+  budget.consumed(tick,0,advertisement[0]);
+  budget.consumed(tick,1,advertisement[1]);
+  for(int i=0;i<3;i++)assertEquals(0,budget.available(tick,i,0b111,0));
  }
-
- @Test void authorityClaimIsMetadataOnlyNotAnInventoryMutation(){
+ @Test void twoConnectedNozzlesShareOneTankAndDisconnectedOneIsNotProvider(){
+  var budget=new LeviathanExhaustBudget();
+  int a=budget.available(800,0,0b101,100_000);
+  int b=budget.available(800,1,0b101,100_000);
+  int c=budget.available(800,2,0b101,100_000);
+  assertEquals(100_000,a+c);assertEquals(0,b);
+  budget.consumed(800,0,a);
+  assertEquals(c,budget.available(800,2,0b101,100_000-a));
+ }
+ @Test void oneMbRemainderEventuallyMovesOnAnyConnection(){
+  var budget=new LeviathanExhaustBudget();
+  int drained=0;
+  for(long tick=0;tick<9;tick++){
+   int stock=1-drained;
+   for(int i=0;i<3;i++){
+    int n=budget.available(tick,i,0b111,stock);
+    if(i==2 && n>0){budget.consumed(tick,i,n);drained+=n;}
+   }
+  }
+  assertEquals(1,drained);
+ }
+ @Test void budgetCannotBeExecutedTwiceOrUseStaleTick(){
+  var b=new LeviathanExhaustBudget();
+  assertEquals(100,b.available(5,0,1,100));
+  b.consumed(5,0,50);
+  assertThrows(IllegalStateException.class,()->b.consumed(5,0,51));
+  assertThrows(IllegalStateException.class,()->b.consumed(4,0,1));
+  assertEquals(50,b.available(5,0,1,100));
+  assertEquals(50,b.available(6,0,1,50));
+ }
+ @Test void fluidInventoryIsNotMutatedByBudgetReadsOrNozzleClaims(){
   var op=new LeviathanWorldOperation();
   var before=op.save();
-  op.claimExhaustNozzle(12,100);
-  op.claimExhaustNozzle(12,200);
+  for(int i=0;i<3;i++)assertEquals(0,op.exhaustAvailable(200,i,0b111));
   var after=op.save();
   assertEquals(before.getCompound("Simulation"),after.getCompound("Simulation"));
   assertEquals(before.getLong("VentedExhaustMb"),after.getLong("VentedExhaustMb"));
