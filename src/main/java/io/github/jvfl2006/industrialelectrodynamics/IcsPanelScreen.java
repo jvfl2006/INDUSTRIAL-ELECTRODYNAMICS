@@ -25,7 +25,7 @@ final class IcsPanelScreen extends Screen {
     private Button archiveToggle;
     private boolean highEnabled, lowEnabled;
     private EditBox highThreshold,highHysteresis,lowThreshold,lowHysteresis;
-    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode,radioApply,operatorTab;
+    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode,radioApply,operatorTab,redstoneButton;
     private EditBox radioField;
     private static final int W=390, H=286;
 
@@ -74,7 +74,7 @@ final class IcsPanelScreen extends Screen {
         operatorTab=addRenderableWidget(Button.builder(tr("operator_tab"),b->
                 Minecraft.getInstance().setScreen(new IcsOperatorScreen(pos,data)))
                 .bounds(x+311,y+8,65,18).build());
-        highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=networkMode=null;
+        highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=networkMode=redstoneButton=null;
         highThreshold=highHysteresis=lowThreshold=lowHysteresis=null;
         if(alarmTab){
             highEnabled=data.getBoolean("highEnabled");
@@ -99,11 +99,15 @@ final class IcsPanelScreen extends Screen {
                     .bounds(x+267,y+106,105,17).build());
             ackLow=addRenderableWidget(Button.builder(tr("ack_alarm"),b->ackAlarm("Low"))
                     .bounds(x+267,y+189,105,17).build());
+            if(!"radio".equals(data.getString("device"))
+                    &&!"matrix".equals(data.getString("device")))
+                redstoneButton=addRenderableWidget(Button.builder(redstoneLabel(),b->toggleRedstone())
+                        .bounds(x+19,y+229,266,18).build());
             if(!"radio".equals(data.getString("device")))
                 networkMode=addRenderableWidget(Button.builder(networkLabel(),b->toggleNetwork())
-                        .bounds(x+19,y+232,268,18).build());
+                        .bounds(x+19,y+260,268,18).build());
             addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose())
-                    .bounds(x+299,y+232,74,18).build());
+                    .bounds(x+299,y+260,74,18).build());
             updateButtons();
             return;
         }
@@ -153,6 +157,10 @@ final class IcsPanelScreen extends Screen {
             emergency.visible=("monitor".equals(data.getString("device"))||"button".equals(data.getString("device")))&&data.getBoolean("icsCommandAuthorized");
             emergency.active=allowed&&data.getBoolean("linked")&&data.getBoolean("icsCommandAuthorized");
         }
+        if(redstoneButton!=null){
+            redstoneButton.active=allowed;
+            redstoneButton.setMessage(redstoneLabel());
+        }
         if(networkMode!=null){
             networkMode.active=allowed;
             networkMode.setMessage(networkLabel());
@@ -173,6 +181,17 @@ final class IcsPanelScreen extends Screen {
         if(yField!=null)yField.setEditable(allowed);
         if(zField!=null)zField.setEditable(allowed);
         if(signalField!=null)signalField.setEditable(allowed);
+    }
+    private Component redstoneLabel(){
+        return tr(data.getBoolean("redstoneEnabled")?"redstone_on":"redstone_off");
+    }
+    private void toggleRedstone(){
+        if(!data.getBoolean("editable"))return;
+        var req=new CompoundTag();
+        req.putUUID("token",data.getUUID("token"));
+        req.putString("action","redstoneOutput");
+        req.putBoolean("enabled",!data.getBoolean("redstoneEnabled"));
+        LabNetwork.request(pos,true,req);
     }
     private Component networkLabel(){
         return tr(data.getBoolean("wiredMode")?"wired_enabled":"wired_disabled");
@@ -334,7 +353,7 @@ final class IcsPanelScreen extends Screen {
             text(g,tr("state").getString()+": "+(data.getBoolean("lowActive")?tr("active").getString():tr("normal").getString())
                     +" / "+(data.getBoolean("lowAcknowledged")?tr("acknowledged").getString():""),19,194,238,
                     data.getBoolean("lowActive")?0xffff9999:0xff9bd7b2);
-            text(g,tr("read_only").getString(),19,238,252,0xff9aadb5);
+            text(g,tr("read_only").getString(),292,244,80,0xff9aadb5);
             super.render(g,mouseX,mouseY,partialTick);
             return;
         }
