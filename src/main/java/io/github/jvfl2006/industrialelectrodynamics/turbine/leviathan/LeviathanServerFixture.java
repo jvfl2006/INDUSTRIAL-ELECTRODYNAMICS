@@ -61,6 +61,76 @@ public final class LeviathanServerFixture{
   }
   check(c.panel().getInt("exhaustMb")==0,"HBM combined consumption must drain shared exhaust");
  }
+ /** Validate THREE physically formed Leviathans through actual HBM Forge adapters.
+  * Receiver is credited before provider debit, matching HBM FluidNet ordering.
+  */
+ private static void validateThreeHbm(ServerLevel level,BlockPos[] bases,LeviathanPartEntity[] machines)throws Exception {
+  var cls=Class.forName("com.hbm_m.api.fluids.ForgeFluidHandlerAdapter");
+  var ctor=cls.getConstructor(net.minecraft.world.level.Level.class,BlockPos.class,
+      Direction.class,net.minecraft.world.level.material.Fluid.class);
+  var fluidClass=net.minecraft.world.level.material.Fluid.class;
+  var demand=cls.getMethod("getDemand",fluidClass,int.class);
+  var available=cls.getMethod("getFluidAvailable",fluidClass,int.class);
+  var transfer=cls.getMethod("transferFluid",fluidClass,int.class,long.class);
+  var debit=cls.getMethod("useUpFluid",fluidClass,int.class,long.class);
+  var registry=net.minecraftforge.registries.ForgeRegistries.FLUIDS;
+  SteamGrade[] in={SteamGrade.ULTRA,SteamGrade.SUPER,SteamGrade.DENSE};
+  SteamGrade[] out={SteamGrade.SUPER,SteamGrade.DENSE,SteamGrade.NORMAL};
+  int[] need={1_000,10_000,100_000},produced={10_000,100_000,1_000_000};
+  var ultra=registry.getValue(new net.minecraft.resources.ResourceLocation(in[0].fluidId()));
+  Object initial=ctor.newInstance(level,bases[0].offset(5,10,5),Direction.UP,ultra);
+  check(((Number)transfer.invoke(initial,ultra,0,1_000L)).longValue()==0,
+      "HBM actual adapter ULTRA inlet refused");
+  for(int stage=0;stage<3;stage++){
+   var c=machines[stage];
+   var op=c.operation();
+   var settings=c.panel();
+   settings.putString("mode","MANUAL");
+   settings.putString("targetGrade",out[stage].name());
+   settings.putDouble("manualOpening",1);
+   settings.putDouble("ramp",10);
+   op.configure(settings);
+   for(long t=1;t<=40 && c.panel().getInt("exhaustMb")<produced[stage];t++)op.tick(t);
+   check(c.panel().getInt("inletMb")==0,
+       "HBM Leviathan "+stage+" left unconverted input");
+   check(c.panel().getInt("exhaustMb")==produced[stage],
+       "HBM Leviathan "+stage+" produced wrong exhaust amount");
+   check(c.panel().getString("exhaustGrade").equals(out[stage].name()),
+       "HBM Leviathan "+stage+" produced wrong grade");
+   check(in[stage].massUnits(need[stage])==out[stage].massUnits(produced[stage]),
+       "HBM three-stage mass equivalence mismatch");
+   if(stage==2)continue;
+   var steam=registry.getValue(new net.minecraft.resources.ResourceLocation(out[stage].fluidId()));
+   var receiver=ctor.newInstance(level,bases[stage+1].offset(5,10,5),Direction.UP,steam);
+   long offered=0,moved=0;
+   for(int nozzle=0;nozzle<3;nozzle++){
+    var provider=ctor.newInstance(level,bases[stage].offset(17+10*nozzle,1,5),
+        Direction.DOWN,steam);
+    long quota=((Number)available.invoke(provider,steam,0)).longValue();
+    check(quota>=0,"HBM adapter negative exhaust amount");
+    check(quota==((Number)available.invoke(provider,steam,0)).longValue(),
+        "HBM adapter SIMULATE not idempotent");
+    offered+=quota;
+    if(quota<=0)continue;
+    check(((Number)demand.invoke(receiver,steam,0)).longValue()>=quota,
+        "HBM recipient did not request available supply");
+    check(((Number)transfer.invoke(receiver,steam,0,quota)).longValue()==0,
+        "HBM receiver credit failed");
+    debit.invoke(provider,steam,0,quota);
+    check(((Number)available.invoke(provider,steam,0)).longValue()==0,
+        "HBM used exhaust nozzle twice");
+    moved+=quota;
+   }
+   check(offered==produced[stage]&&moved==produced[stage],
+       "HBM shared provider was advertised more/less than real inventory");
+   check(c.panel().getInt("exhaustMb")==0,
+       "HBM provider not debited after receiver credit");
+   check(machines[stage+1].panel().getInt("inletMb")==need[stage+1],
+       "HBM next turbine received wrong steam volume");
+  }
+  check(machines[2].panel().getInt("exhaustMb")==1_000_000,
+      "HBM third turbine failed NORMAL steam output");
+ }
  private static final boolean RENDER_BENCH="1".equals(System.getenv("IED_LEVIATHAN_TERRAIN_BENCH"));
  private static final int BENCH_COUNT=Integer.parseInt(System.getenv().getOrDefault("IED_LEVIATHAN_BENCH_COUNT","1"));
  private static void check(boolean v,String message){if(!v)throw new IllegalStateException(message);}
@@ -73,18 +143,20 @@ public final class LeviathanServerFixture{
   }else p.teleportTo(p.serverLevel(),149.5,119,170,180,22);
  }
  @SubscribeEvent public static void run(ServerStartedEvent event){
-  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode)&&!"4".equals(mode))return;
+  String mode=System.getenv("IED_LEVIATHAN_FIXTURE");if(!"1".equals(mode)&&!"2".equals(mode)&&!"3".equals(mode)&&!"4".equals(mode)&&!"5".equals(mode))return;
   var server=event.getServer();var level=server.overworld();
   try{
-   int count=mode.equals("3")?BENCH_COUNT:mode.equals("4")?1:4;
+   int count=mode.equals("3")?BENCH_COUNT:mode.equals("4")?1:mode.equals("5")?3:4;
+   LeviathanPartEntity[] chain=mode.equals("5")?new LeviathanPartEntity[3]:null;
+   BlockPos[] chainBases=mode.equals("5")?new BlockPos[3]:null;
    if(mode.equals("3")&&RENDER_BENCH){
     level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false,server);
     level.setDayTime(6000);
    }
    for(int machine=0;machine<count;machine++){
     boolean wide=mode.equals("3")&&RENDER_BENCH&&count>4;
-    int turns=mode.equals("3")?(wide?(machine%2)*2:0):machine;
-    var base=mode.equals("3")?new BlockPos(128+(wide?machine/8*52:0),100,128-(wide?machine%8:machine)*16):new BlockPos(128+turns*64,100,128);
+    int turns=mode.equals("5")?0:mode.equals("3")?(wide?(machine%2)*2:0):machine;
+    var base=mode.equals("5")?new BlockPos(128+machine*64,100,128):mode.equals("3")?new BlockPos(128+(wide?machine/8*52:0),100,128-(wide?machine%8:machine)*16):new BlockPos(128+turns*64,100,128);
     // Grounded photographic fixture; keep the three underside exhaust connections accessible.
     if(mode.equals("3"))for(int x=-2;x<=45;x++)for(int z=-2;z<=12;z++){
      int fixtureX=turns==2?LeviathanGeometry.LENGTH-1-x:x;
@@ -106,7 +178,7 @@ public final class LeviathanServerFixture{
     }
     check(c.visualFormed(),"formation or restart failed "+turns);
     for(var r:LeviathanBlueprint.proxies(turns,true))check(level.getBlockState(pos(base,r)).is(LeviathanRegistry.PROXY.get()),"proxy absent");
-    c.tick();var panel=c.panel();check(panel.getBoolean("ready"),"formed machine not ready");if(mode.equals("4")){check(panel.getBoolean("available"),"exact HBM runtime required");validateHbm(level,base,c);LOG.info("IED_LEVIATHAN_HBM_ADAPTER_PASS");return;}
+    c.tick();var panel=c.panel();check(panel.getBoolean("ready"),"formed machine not ready");if(mode.equals("4")){check(panel.getBoolean("available"),"exact HBM runtime required");validateHbm(level,base,c);LOG.info("IED_LEVIATHAN_HBM_ADAPTER_PASS");return;}if(mode.equals("5")){check(panel.getBoolean("available"),"HBM beta.2 required for full chain");chain[machine]=c;chainBases[machine]=base;continue;}
     check(!panel.getBoolean("available"),"HBM absence must not create steam");
     if(mode.equals("2")){
      c.release();check(!c.visualFormed(),"release failed");
@@ -144,6 +216,7 @@ public final class LeviathanServerFixture{
      LOG.info("IED_LEVIATHAN_SINGLE_ITEM_PASS: orientation={} removal, survival deployment and one-item pickup",turns);
     }
    }
+   if(mode.equals("5")){validateThreeHbm(level,chainBases,chain);LOG.info("IED_LEVIATHAN_THREE_STAGE_HBM_PASS: 1000->10000->100000->1000000");}
    if(mode.equals("1")){
     var commandBase=new BlockPos(400,100,128);
     for(var cell:LeviathanBlueprint.proxies(0,true))level.getChunk(pos(commandBase,cell));
