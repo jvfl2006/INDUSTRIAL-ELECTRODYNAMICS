@@ -65,7 +65,15 @@ final class NativeGeneratorTopology {
             var target=byPosition.get(n.getLong("target"));int port=n.getInt("port");
             if(target==null||!EmbeddedGeneratorDevices.supports(target.type())||target.type().equals(EmbeddedGeneratorDevices.CONNECTOR)||port<0||port>=EmbeddedPersistentGridDevice.terminals(target.type()))continue;
             var targetPos=BlockPos.of(target.position());var pos=BlockPos.of(d.position());
-            if(Math.abs(targetPos.getX()-pos.getX())+Math.abs(targetPos.getY()-pos.getY())+Math.abs(targetPos.getZ()-pos.getZ())!=1)continue;
+            int manhattan=Math.abs(targetPos.getX()-pos.getX())+Math.abs(targetPos.getY()-pos.getY())+Math.abs(targetPos.getZ()-pos.getZ());
+            if(n.getBoolean("industrialRemote")){
+                var targetState=target.state().getCompound("IEDGenerator");
+                var axis=Direction.Axis.byName(targetState.getString("industrialAxis"));
+                if(!target.type().equals(EmbeddedGeneratorDevices.AC_STAR)
+                        ||!targetState.getBoolean("industrial")||axis==null
+                        ||!GeneratorElectricalBlock.IndustrialTerminal.position(targetPos,axis,port).equals(pos))
+                    continue;
+            }else if(manhattan!=1)continue;
             var group=groups.get(target.id());
             if(target.type().equals(EmbeddedGeneratorDevices.HOUSING)&&group==null)continue;
             var end=group==null?new EmbeddedPermanentGrid.Terminal(target.id(),port):group.end(port);

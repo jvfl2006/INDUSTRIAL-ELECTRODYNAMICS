@@ -43,7 +43,7 @@ public final class CreativeCatalog {
         case GENERATION -> List.of(
             family("Prime mover and drivetrain", "mechanical_test_drive", "create_kinetic_adapter", "mechanical_shaft", "mechanical_gearbox", "mechanical_governor", "generator_clutch", "generator_heavy_clutch", "mechanical_dynamometer"),
             family("Generator rotor and field", "generator_induction_rotor", "generator_large_induction_rotor", "generator_housing", "vertical_generator_housing", "generator_winding", "generator_copper_coil", "generator_device_connector"),
-            family("DC and AC outputs", "generator_commutator", "generator_vertical_commutator", "generator_ac_pickup_single", "generator_ac_pickup_star", "generator_ac_pickup_delta"),
+            family("DC and AC outputs", "generator_commutator", "generator_vertical_commutator", "generator_ac_pickup_single", "generator_ac_pickup_star", "generator_ac_pickup_delta", "generator_ac_pickup_star_industrial", "generator_industrial_cabinet_base", "generator_industrial_outlet_a", "generator_industrial_outlet_b", "generator_industrial_outlet_c", "generator_industrial_outlet_n"),
             family("Field regulation", "generator_rheostat", "generator_carbon_pile_coil", "generator_carbon_pile"),
             family("Prototype machine parts", "module_stator", "module_rotor", "module_bearing"),
             family("Engineering handbook", "handbook_generation_mechanics")

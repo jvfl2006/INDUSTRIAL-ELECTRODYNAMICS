@@ -140,10 +140,18 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
         @Override public int nativeTerminalIndexAt(BlockState s,net.minecraft.world.phys.Vec3 point){return s.getValue(SERIES)?-1:super.nativeTerminalIndexAt(s,point);}
     }
     static final class AcPickup extends GeneratorElectricalBlock implements IRotorAssemblyPart {
-        AcPickup(Properties p,String type){super(p,type,false);}
+        final boolean industrial;
+        AcPickup(Properties p,String type){this(p,type,false);}
+        AcPickup(Properties p,String type,boolean industrial){super(p,type,false);this.industrial=industrial;}
         @Override public boolean canConnect(BlockState s,Direction d){return s.getValue(AXIS)==d.getAxis();}
         @Override public float getInertia(){return .1f;}
         @Override void initGeometry(){
+            if(industrial){
+                // Four solver terminals remain on the master. Real cable pads live on the four
+                // dedicated enclosure outlets, never on closely spaced legacy block pads.
+                setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(s->new IedTerminalBox[4]).build());
+                return;
+            }
             setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(s->{
                 int n=EmbeddedGeneratorDevices.terminals(type);var terminals=new IedTerminalBox[n];var axis=s.getValue(AXIS);
                 for(int j=0;j<n;j++){
@@ -158,6 +166,56 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
             if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
             if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,p);
             return InteractionResult.sidedSuccess(l.isClientSide);
+        }
+    }
+    /** External industrial bushing, a real connector linked to one immutable core phase.
+     * Fixed layout: at master Y+1, lateral offsets -2,-1,+1,+2 for A,B,C,N.
+     * No phantom power source or independent winding is created.
+     */
+    static final class IndustrialTerminal extends GeneratorElectricalBlock {
+        static final int[] LATERAL={-2,-1,1,2};
+        final int port;
+        IndustrialTerminal(Properties p,int port){super(p,EmbeddedGeneratorDevices.CONNECTOR,false);
+            if(port<0||port>3)throw new IllegalArgumentException("industrial port");
+            this.port=port;
+        }
+        static BlockPos position(BlockPos master,Direction.Axis axis,int port){
+            if(port<0||port>3)throw new IllegalArgumentException("industrial port");
+            Direction side=axis==Direction.Axis.X?Direction.SOUTH:Direction.EAST;
+            return master.above().relative(side,LATERAL[port]);
+        }
+        static BlockPos masterPosition(BlockPos terminal,Direction.Axis axis,int port){
+            Direction side=axis==Direction.Axis.X?Direction.SOUTH:Direction.EAST;
+            return terminal.below().relative(side,-LATERAL[port]);
+        }
+        private boolean matches(Level world,BlockPos pos,Direction.Axis axis){
+            BlockPos master=masterPosition(pos,axis,port);
+            if(!world.hasChunkAt(master))return false;
+            BlockState target=world.getBlockState(master);
+            return target.getBlock() instanceof AcPickup pickup&&pickup.industrial
+                &&target.getValue(AXIS)==axis;
+        }
+        @Override public BlockState getStateForPlacement(BlockPlaceContext context){
+            BlockPos pos=context.getClickedPos();
+            for(Direction.Axis axis:new Direction.Axis[]{Direction.Axis.Z,Direction.Axis.X,Direction.Axis.Y})
+                if(matches(context.getLevel(),pos,axis))return defaultBlockState().setValue(AXIS,axis);
+            return null;
+        }
+        @Override void initGeometry(){
+            setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(s->new IedTerminalBox[]{
+                new IedTerminalBox(Component.literal(port==3?"N":"Phase "+(char)('A'+port)),4,12,4,12,16,12)
+                    .withColor(new int[]{0xc77d48,0xd0b14d,0x9a4f4f,0x82959d}[port]),
+                null // Internal connector port; only topology owns the master-facing contact.
+            }).build());
+        }
+        @Override public InteractionResult use(BlockState state,Level world,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
+            if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
+            if(world instanceof ServerLevel server) {
+                BlockPos master=masterPosition(pos,state.getValue(AXIS),port);
+                if(server.getBlockState(master).getBlock() instanceof AcPickup pickup&&pickup.industrial)
+                    if(player instanceof net.minecraft.server.level.ServerPlayer sp)LabNetwork.open(sp,master);
+            }
+            return InteractionResult.sidedSuccess(world.isClientSide);
         }
     }
     static final class Commutator extends GeneratorElectricalBlock implements IRotorAssemblyPart {
