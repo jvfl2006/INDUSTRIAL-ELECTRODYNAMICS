@@ -21,7 +21,7 @@ final class IndustrialCollectorGeometry {
     }
     static IedTerminalBox terminal(Direction.Axis axis,int port) {
         double width=lateral(port), x=axis==Direction.Axis.X?.5:width;
-        double z=axis==Direction.Axis.X?width:.5;
+        double z=axis==Direction.Axis.X?1.0-width:.5;
         return new IedTerminalBox(Component.literal(port==3?"N":"Phase "+(char)('A'+port)),
             (x-.23)*16, 3.48*16, (z-.29)*16,
             (x+.23)*16, 3.96*16, (z+.29)*16).withColor(COLOR[port]);

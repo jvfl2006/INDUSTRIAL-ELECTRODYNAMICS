@@ -39,7 +39,7 @@ class IndustrialSingleCollectorTest {
         var x=IndustrialCollectorGeometry.terminals(Direction.Axis.X);
         var z=IndustrialCollectorGeometry.terminals(Direction.Axis.Z);
         for(int i=0;i<4;i++) {
-            assertEquals(z[i].getOrigin().x,x[i].getOrigin().z,1e-10);
+            assertEquals(1.0-z[i].getOrigin().x,x[i].getOrigin().z,1e-10);
             assertEquals(.5,x[i].getOrigin().x,1e-10);
             assertEquals(.5,z[i].getOrigin().z,1e-10);
         }
