@@ -3372,5 +3372,17 @@
   "block.industrialelectrodynamics.generator_industrial_outlet_c": "Industrial Generator Output — Phase C",
   "item.industrialelectrodynamics.generator_industrial_outlet_c": "Industrial Generator Output — Phase C",
   "block.industrialelectrodynamics.generator_industrial_outlet_n": "Industrial Generator Output — Neutral",
-  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Industrial Generator Output — Neutral"
+  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Industrial Generator Output — Neutral",
+  "ied.catalog.generator_ac_pickup_star_industrial.description": "Industrial three-phase alternator output. Retains the existing shaft-coupled AC STAR generator circuit and seven-tab monitoring. Use one large bushing module per phase and neutral.",
+  "ied.catalog.generator_industrial_cabinet_base.description": "Heavy steel support segment for the industrial collector gallery. Structural appearance only; contains no hidden source, load or automatic connector.",
+  "ied.catalog.generator_industrial_outlet_a.description": "Industrial copper phase A bushing. Position exactly two blocks to the negative lateral side and one above the industrial collector master; connect an IED cable at the visible top lug.",
+  "ied.catalog.generator_industrial_outlet_b.description": "Industrial copper phase B bushing. Position one block to the negative lateral side and one above the industrial collector master; connects to native phase B only.",
+  "ied.catalog.generator_industrial_outlet_c.description": "Industrial copper phase C bushing. Position one block to the positive lateral side and one above the industrial collector master; connects to native phase C only.",
+  "ied.catalog.generator_industrial_outlet_n.description": "Industrial neutral bushing. Position two blocks to the positive lateral side and one above the industrial collector master. Neutral is a distinct terminal, not a phase or automatic earth.",
+  "ied.education.guide.industrial_outlet.purpose": "Provide four physically separated industrial bushings for an existing three-phase star generator, with no duplicate electrical source.",
+  "ied.education.guide.industrial_outlet.operation": "Each outlet is a passive two-terminal connector. The visible lug is externally wired; the private connector face joins the corresponding master phase or neutral.",
+  "ied.education.guide.industrial_outlet.install": "Place the industrial star pickup on the shaft first. With shaft axis Z, place A/B/C/N above lateral X offsets -2/-1/+1/+2. With shaft axis X, use Z offsets. Cabinet bases go beneath the outlets.",
+  "ied.education.guide.industrial_outlet.configure": "Configure generator poles, voltage, current and temperature protection on the master seven-tab panel. Numeric protection thresholds accept finite values without a built-in maximum cap.",
+  "ied.education.guide.industrial_outlet.principle": "Four remote physical outlets map one-to-one to the master A, B, C and N terminals inside the durable IED network. Each outlet is a passive conductive path.",
+  "ied.education.guide.industrial_outlet.caution": "This is an experimental Minecraft electrical model. A disconnected or misplaced bushing must not create energy. Save and reload, check each native phase mapping and use a test world first."
 }

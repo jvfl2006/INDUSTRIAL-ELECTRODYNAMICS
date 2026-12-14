@@ -46,7 +46,9 @@ final class EducationGuide {
    case "generator_copper_coil" -> "coil_tool";
    case "generator_device_connector" -> "generator_connector";
    case "generator_commutator","generator_vertical_commutator" -> "dc_collector";
-   case "generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta" -> "ac_collector";
+   case "generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta","generator_ac_pickup_star_industrial" -> "ac_collector";
+   case "generator_industrial_outlet_a","generator_industrial_outlet_b","generator_industrial_outlet_c","generator_industrial_outlet_n" -> "industrial_outlet";
+   case "generator_industrial_cabinet_base" -> "structure";
    case "generator_rheostat" -> "rheostat";
    case "generator_carbon_pile_coil","generator_carbon_pile" -> "carbon";
    case "module_stator","module_rotor","module_bearing" -> "prototype";

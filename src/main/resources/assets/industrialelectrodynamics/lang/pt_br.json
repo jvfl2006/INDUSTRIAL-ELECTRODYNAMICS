@@ -3372,5 +3372,17 @@
   "block.industrialelectrodynamics.generator_industrial_outlet_c": "Saída Industrial do Gerador — Fase C",
   "item.industrialelectrodynamics.generator_industrial_outlet_c": "Saída Industrial do Gerador — Fase C",
   "block.industrialelectrodynamics.generator_industrial_outlet_n": "Saída Industrial do Gerador — Neutro",
-  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Saída Industrial do Gerador — Neutro"
+  "item.industrialelectrodynamics.generator_industrial_outlet_n": "Saída Industrial do Gerador — Neutro",
+  "ied.catalog.generator_ac_pickup_star_industrial.description": "Saída industrial de alternador trifásico. Preserva o circuito existente do gerador AC estrela acoplado ao eixo e o painel de sete abas. Use uma bucha grande para cada fase e para o neutro.",
+  "ied.catalog.generator_industrial_cabinet_base.description": "Módulo de sustentação em aço para a galeria do coletor industrial. Estrutural e visual, sem fonte, carga ou conector elétrico escondido.",
+  "ied.catalog.generator_industrial_outlet_a.description": "Bucha de cobre da fase A. Posicione dois blocos para o lado lateral negativo e um acima do coletor industrial; conecte o cabo IED no terminal superior.",
+  "ied.catalog.generator_industrial_outlet_b.description": "Bucha de cobre da fase B. Posicione um bloco para o lado lateral negativo e um acima do coletor industrial; conecta apenas ao nó elétrico da fase B.",
+  "ied.catalog.generator_industrial_outlet_c.description": "Bucha de cobre da fase C. Posicione um bloco para o lado lateral positivo e um acima do coletor industrial; conecta apenas ao nó elétrico da fase C.",
+  "ied.catalog.generator_industrial_outlet_n.description": "Bucha industrial do neutro. Posicione dois blocos para o lado lateral positivo e um acima do coletor industrial. O neutro é independente, não é fase nem aterramento automático.",
+  "ied.education.guide.industrial_outlet.purpose": "Fornecer quatro buchas industriais fisicamente separadas para um gerador trifásico estrela existente, sem duplicar a fonte elétrica.",
+  "ied.education.guide.industrial_outlet.operation": "Cada saída é um conector passivo de dois terminais. O borne visível recebe o cabo; o contato interno conecta ao nó correspondente do gerador principal.",
+  "ied.education.guide.industrial_outlet.install": "Instale primeiro o coletor estrela industrial no eixo. Com eixo Z, coloque A/B/C/N um bloco acima nos deslocamentos X -2/-1/+1/+2. Com eixo X, use os deslocamentos em Z. As bases ficam sob as saídas.",
+  "ied.education.guide.industrial_outlet.configure": "Configure polos, tensão, corrente e proteção térmica no painel de sete abas do gerador. Os limites das proteções aceitam valores finitos sem teto máximo predefinido.",
+  "ied.education.guide.industrial_outlet.principle": "Quatro saídas físicas remotas correspondem individualmente aos terminais A, B, C e N da fonte AC estrela na rede elétrica persistente do IED.",
+  "ied.education.guide.industrial_outlet.caution": "Este é um modelo elétrico experimental de Minecraft. Buchas desconectadas ou fora de posição não podem criar energia. Teste as fases, persistência e cabos em um mundo de teste."
 }

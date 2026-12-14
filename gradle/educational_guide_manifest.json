@@ -367,5 +367,11 @@
   "urban_pole_transformer_single": "ied.education.guide.urban_transformer.",
   "urban_pole_transformer_three": "ied.education.guide.urban_transformer.",
   "urban_distribution_board": "ied.education.guide.urban_board.",
-  "urban_energy_bridge": "ied.education.guide.urban_fe."
+  "urban_energy_bridge": "ied.education.guide.urban_fe.",
+  "generator_ac_pickup_star_industrial": "ied.education.guide.ac_collector.",
+  "generator_industrial_cabinet_base": "ied.education.guide.structure.",
+  "generator_industrial_outlet_a": "ied.education.guide.industrial_outlet.",
+  "generator_industrial_outlet_b": "ied.education.guide.industrial_outlet.",
+  "generator_industrial_outlet_c": "ied.education.guide.industrial_outlet.",
+  "generator_industrial_outlet_n": "ied.education.guide.industrial_outlet."
 }
