@@ -70,3 +70,92 @@ jobs:
           path: build/libs/*-all.jar
           if-no-files-found: error
           retention-days: 14
+  production-smoke:
+    needs: forge-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download exact same-run validated 172.56 binary
+        uses: actions/download-artifact@v4
+        with:
+          name: IED-ROR-17256-universal-boxduct-bridge-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ied-ror-prod/mods
+      - name: Install production Forge server
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-ror-prod"
+          curl -fL --retry 4 --retry-delay 3 'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar' -o forge-installer.jar
+          unzip -tqq forge-installer.jar
+          timeout 300s java -Xmx2G -jar forge-installer.jar --installServer > forge-installer.log 2>&1 || { tail -n 80 forge-installer.log; exit 1; }
+          test -s run.sh
+          printf 'eula=true\n' > eula.txt
+          printf '%s\n' '-Xms512M' '-Xmx3G' > user_jvm_args.txt
+          test "$(find mods -maxdepth 1 -name '*172.56*-all.jar' | wc -l)" -eq 1
+      - name: Download HBM beta.2 and Architectury, then boot both supported environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ied-ror-prod"
+          curl -fL --retry 4 --retry-delay 3 'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar' -o 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          curl -fL --retry 4 --retry-delay 3 'https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar' -o mods/architectury-forge-9.2.14.jar
+          unzip -tqq 'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          unzip -tqq mods/architectury-forge-9.2.14.jar
+          python3 - <<'PY'
+          import os, pathlib, re, signal, subprocess, sys, time
+          home=pathlib.Path.cwd()
+          jar=home/'mods/hbm_m-0.3.0-beta.2+1.20.1-forge.jar'
+          for name in ('with_hbm','standalone'):
+              if name=='standalone': jar.rename(home/'hbm_m.jar.disabled')
+              (home/'server.properties').write_text(
+                  'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\n'
+                  "'enforce-secure-profile=false\nlevel-type=minecraft:flat\n'"
+                  "'view-distance=3\nsimulation-distance=3\ndifficulty=peaceful\n'"
+                  f'level-name=ied-ror-{name}\n')
+              log=home/f'ied-ror-{name}.log'
+              ready=False;marker=False
+              with log.open('wb') as out:
+                  p=subprocess.Popen(['bash','run.sh','nogui'],cwd=home,stdin=subprocess.DEVNULL,
+                     stdout=out,stderr=subprocess.STDOUT,start_new_session=True,
+                     env={**os.environ,'IED_ROR_PRODUCTION_SMOKE':'1'})
+                  try:
+                      until=time.monotonic()+320
+                      while time.monotonic()<until:
+                          out.flush()
+                          data=log.read_text(encoding='utf-8',errors='replace')
+                          ready=bool(re.search(r'Done \(|For help, type',data))
+                          specific=('HBM interfaces attached' if name=='with_hbm' else 'standalone Forge without HBM')
+                          marker='IED_ROR_PRODUCTION_SMOKE_PASS:' in data and specific in data
+                          if ready and marker: break
+                          if p.poll() is not None: break
+                          time.sleep(2)
+                  finally:
+                      if p.poll() is None:
+                          os.killpg(p.pid,signal.SIGTERM)
+                          try: p.wait(timeout=10)
+                          except subprocess.TimeoutExpired:
+                              os.killpg(p.pid,signal.SIGKILL);p.wait(timeout=5)
+              if not (ready and marker):
+                  print(f'ROR PRODUCTION SMOKE FAILED: {name}',file=sys.stderr)
+                  print('\n'.join(log.read_text(encoding='utf-8',errors='replace').splitlines()[-140:]),file=sys.stderr)
+                  sys.exit(1)
+              print(f'IED_ROR_17256_PRODUCTION_PASS: {name}')
+          PY
+      - name: Upload startup and mixin evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: IED-ROR-17256-production-smoke-logs-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ied-ror-prod/forge-installer.log
+            ${{ runner.temp }}/ied-ror-prod/ied-ror-with_hbm.log
+            ${{ runner.temp }}/ied-ror-prod/ied-ror-standalone.log
+            ${{ runner.temp }}/ied-ror-prod/logs/latest.log
+            ${{ runner.temp }}/ied-ror-prod/crash-reports/*.txt
+          if-no-files-found: warn
+          retention-days: 7
