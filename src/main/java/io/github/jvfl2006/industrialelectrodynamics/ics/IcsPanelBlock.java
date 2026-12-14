@@ -50,6 +50,13 @@ public final class IcsPanelBlock extends Block implements IedEntityBlock<IcsPane
     @Override public BlockEntityType<IcsPanelEntity> getBlockEntityType() {
         return LabRegistry.ICS_PANEL_ENTITY.get();
     }
+    @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
+                                     net.minecraft.world.entity.LivingEntity placer,
+                                     net.minecraft.world.item.ItemStack stack){
+        super.setPlacedBy(level,pos,state,placer,stack);
+        if(!level.isClientSide&&placer instanceof ServerPlayer player
+                &&level.getBlockEntity(pos) instanceof IcsPanelEntity panel)panel.claim(player);
+    }
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos,
                                             Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
