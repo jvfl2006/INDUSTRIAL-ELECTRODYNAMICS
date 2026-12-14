@@ -26,7 +26,7 @@ final class IcsPanelScreen extends Screen {
     private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode;
     private static final int W=390, H=260;
 
-    private IcsPanelScreen(BlockPos pos, CompoundTag data) {
+    IcsPanelScreen(BlockPos pos, CompoundTag data) {
         super(Component.translatable("ied.ics.title"));
         this.pos=pos;
         this.data=data;
@@ -34,6 +34,7 @@ final class IcsPanelScreen extends Screen {
     static void receive(LabNetwork.Panel packet) {
         var minecraft=Minecraft.getInstance();
         if (packet.open()) minecraft.setScreen(new IcsPanelScreen(packet.pos(),packet.data()));
+        else if (minecraft.screen instanceof IcsOperatorScreen) IcsOperatorScreen.receive(packet);
         else if (minecraft.screen instanceof IcsPanelScreen screen
                  && screen.pos.equals(packet.pos()) && packet.data().hasUUID("token")
                  && screen.data.hasUUID("token")
@@ -55,9 +56,12 @@ final class IcsPanelScreen extends Screen {
         y=(height-H)/2;
         clearWidgets();
         addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
-                .bounds(x+203,y+8,69,18).build()).active=alarmTab;
+                .bounds(x+179,y+8,63,18).build()).active=alarmTab;
         addRenderableWidget(Button.builder(tr("alarms_tab"),b->{alarmTab=true;init();})
-                .bounds(x+276,y+8,75,18).build()).active=!alarmTab;
+                .bounds(x+247,y+8,60,18).build()).active=!alarmTab;
+        addRenderableWidget(Button.builder(tr("operator_tab"),b->
+                Minecraft.getInstance().setScreen(new IcsOperatorScreen(pos,data)))
+                .bounds(x+311,y+8,65,18).build());
         highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=networkMode=null;
         highThreshold=highHysteresis=lowThreshold=lowHysteresis=null;
         if(alarmTab){
@@ -260,10 +264,10 @@ final class IcsPanelScreen extends Screen {
         g.fill(x-2,y-2,x+W+2,y+H+2,0xff65747b);
         g.fill(x,y,x+W,y+H,0xff243039);
         g.fill(x,y+31,x+W,y+33,0xff70bccf);
-        text(g,title.getString(),13,12,183,0xffe5edf0);
+        text(g,title.getString(),13,12,162,0xffe5edf0);
         String quality=age>100?"STALE":data.getString("quality");
         int qualityColor=quality.equals("GOOD")?0xffa8e7bf:quality.equals("STALE")?0xfff4cd88:0xffef9e97;
-        text(g,quality,307,13,70,qualityColor);
+        text(g,quality,307,75,70,qualityColor);
         if(alarmTab){
             g.fill(x+12,y+50,x+W-12,y+132,0xff172931);
             g.fill(x+12,y+135,x+W-12,y+216,0xff172931);
