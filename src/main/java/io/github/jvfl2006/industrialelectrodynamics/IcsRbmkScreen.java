@@ -71,6 +71,12 @@ final class IcsRbmkScreen extends Screen {
                 .setScreen(new IcsPanelScreen(panelPos,data)))
                 .bounds(right,yy+181,wide,18).build());
         refresh();
+        requestGrid();
+    }
+    private void requestGrid(){
+        var request=new CompoundTag();
+        request.putBoolean("rbmkView",true);
+        LabNetwork.request(panelPos,false,request);
     }
     private void refresh(){
         var pages=snapshot().getList("screens",10);
@@ -128,7 +134,7 @@ final class IcsRbmkScreen extends Screen {
     }
     @Override public void tick(){
         super.tick();age++;
-        if(++ticks%10==0)LabNetwork.request(panelPos,false,new CompoundTag());
+        if(++ticks%10==0)requestGrid();
         if(age==101)refresh();
     }
     @Override public boolean isPauseScreen(){return false;}
