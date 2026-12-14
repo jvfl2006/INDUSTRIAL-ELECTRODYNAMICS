@@ -20,6 +20,10 @@ final class IcsPanelScreen extends Screen {
     private EditBox xField, yField, zField, signalField;
     private Button link, unlink, emergency;
     private boolean tripConfirmation;
+    private boolean alarmTab;
+    private boolean highEnabled, lowEnabled;
+    private EditBox highThreshold,highHysteresis,lowThreshold,lowHysteresis;
+    private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow;
     private static final int W=390, H=260;
 
     private IcsPanelScreen(BlockPos pos, CompoundTag data) {
@@ -50,6 +54,40 @@ final class IcsPanelScreen extends Screen {
         x=(width-W)/2;
         y=(height-H)/2;
         clearWidgets();
+        addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
+                .bounds(x+203,y+8,69,18).build()).active=alarmTab;
+        addRenderableWidget(Button.builder(tr("alarms_tab"),b->{alarmTab=true;init();})
+                .bounds(x+276,y+8,75,18).build()).active=!alarmTab;
+        highToggle=lowToggle=highApply=lowApply=ackHigh=ackLow=null;
+        highThreshold=highHysteresis=lowThreshold=lowHysteresis=null;
+        if(alarmTab){
+            highEnabled=data.getBoolean("highEnabled");
+            lowEnabled=data.getBoolean("lowEnabled");
+            highToggle=addRenderableWidget(Button.builder(alarmLabel("high",highEnabled),
+                    b->{highEnabled=!highEnabled;b.setMessage(alarmLabel("high",highEnabled));})
+                    .bounds(x+19,y+76,88,18).build());
+            highThreshold=edit(x+117,y+76,88,Double.toString(data.getDouble("highThreshold")),15);
+            highHysteresis=edit(x+213,y+76,70,Double.toString(data.getDouble("highHysteresis")),15);
+            highApply=addRenderableWidget(Button.builder(tr("apply_alarm"),
+                    b->applyAlarm("High",highEnabled,highThreshold,highHysteresis))
+                    .bounds(x+292,y+76,80,18).build());
+            lowToggle=addRenderableWidget(Button.builder(alarmLabel("low",lowEnabled),
+                    b->{lowEnabled=!lowEnabled;b.setMessage(alarmLabel("low",lowEnabled));})
+                    .bounds(x+19,y+159,88,18).build());
+            lowThreshold=edit(x+117,y+159,88,Double.toString(data.getDouble("lowThreshold")),15);
+            lowHysteresis=edit(x+213,y+159,70,Double.toString(data.getDouble("lowHysteresis")),15);
+            lowApply=addRenderableWidget(Button.builder(tr("apply_alarm"),
+                    b->applyAlarm("Low",lowEnabled,lowThreshold,lowHysteresis))
+                    .bounds(x+292,y+159,80,18).build());
+            ackHigh=addRenderableWidget(Button.builder(tr("ack_alarm"),b->ackAlarm("High"))
+                    .bounds(x+267,y+106,105,17).build());
+            ackLow=addRenderableWidget(Button.builder(tr("ack_alarm"),b->ackAlarm("Low"))
+                    .bounds(x+267,y+189,105,17).build());
+            addRenderableWidget(Button.builder(Component.translatable("ied.ui.close"),b->onClose())
+                    .bounds(x+299,y+232,74,18).build());
+            updateButtons();
+            return;
+        }
         xField=edit(x+19,y+207,52, data.getBoolean("linked")?Integer.toString(data.getInt("x")):"",11);
         yField=edit(x+77,y+207,52, data.getBoolean("linked")?Integer.toString(data.getInt("y")):"",11);
         zField=edit(x+135,y+207,52,data.getBoolean("linked")?Integer.toString(data.getInt("z")):"",11);
@@ -69,10 +107,44 @@ final class IcsPanelScreen extends Screen {
             emergency.visible="monitor".equals(data.getString("device"))&&data.getBoolean("icsCommandAuthorized");
             emergency.active=allowed&&data.getBoolean("linked")&&data.getBoolean("icsCommandAuthorized");
         }
+        if(highApply!=null)highApply.active=allowed;
+        if(lowApply!=null)lowApply.active=allowed;
+        if(highToggle!=null)highToggle.active=allowed;
+        if(lowToggle!=null)lowToggle.active=allowed;
+        if(ackHigh!=null)ackHigh.active=allowed&&data.getBoolean("highActive")
+                &&!data.getBoolean("highAcknowledged");
+        if(ackLow!=null)ackLow.active=allowed&&data.getBoolean("lowActive")
+                &&!data.getBoolean("lowAcknowledged");
+        if(highThreshold!=null)highThreshold.setEditable(allowed);
+        if(highHysteresis!=null)highHysteresis.setEditable(allowed);
+        if(lowThreshold!=null)lowThreshold.setEditable(allowed);
+        if(lowHysteresis!=null)lowHysteresis.setEditable(allowed);
         if(xField!=null)xField.setEditable(allowed);
         if(yField!=null)yField.setEditable(allowed);
         if(zField!=null)zField.setEditable(allowed);
         if(signalField!=null)signalField.setEditable(allowed);
+    }
+    private static Component alarmLabel(String name,boolean enabled){
+        return Component.literal(name.toUpperCase(Locale.ROOT)+" "+(enabled?"ON":"OFF"));
+    }
+    private void ackAlarm(String direction){
+        if(!data.getBoolean("editable"))return;
+        var req=new CompoundTag();
+        req.putUUID("token",data.getUUID("token"));
+        req.putString("action","ack"+direction);
+        LabNetwork.request(pos,true,req);
+    }
+    private void applyAlarm(String direction,boolean enabled,EditBox threshold,EditBox hysteresis){
+        if(!data.getBoolean("editable"))return;
+        try{
+            var req=new CompoundTag();
+            req.putUUID("token",data.getUUID("token"));
+            req.putString("action","alarm"+direction);
+            req.putBoolean("enabled",enabled);
+            req.putDouble("threshold",Double.parseDouble(threshold.getValue().replace(',','.')));
+            req.putDouble("hysteresis",Double.parseDouble(hysteresis.getValue().replace(',','.')));
+            LabNetwork.request(pos,true,req);
+        }catch(NumberFormatException e){}
     }
     private void link() {
         tripConfirmation=false;
@@ -170,10 +242,29 @@ final class IcsPanelScreen extends Screen {
         g.fill(x-2,y-2,x+W+2,y+H+2,0xff65747b);
         g.fill(x,y,x+W,y+H,0xff243039);
         g.fill(x,y+31,x+W,y+33,0xff70bccf);
-        text(g,title.getString(),13,12,W-26,0xffe5edf0);
+        text(g,title.getString(),13,12,183,0xffe5edf0);
         String quality=age>100?"STALE":data.getString("quality");
         int qualityColor=quality.equals("GOOD")?0xffa8e7bf:quality.equals("STALE")?0xfff4cd88:0xffef9e97;
         text(g,quality,307,13,70,qualityColor);
+        if(alarmTab){
+            g.fill(x+12,y+50,x+W-12,y+132,0xff172931);
+            g.fill(x+12,y+135,x+W-12,y+216,0xff172931);
+            text(g,tr("high_rule").getString(),19,53,240,0xffdcebef);
+            text(g,tr("low_rule").getString(),19,138,240,0xffdcebef);
+            text(g,tr("threshold").getString(),117,65,91,0xff9fb8c3);
+            text(g,tr("hysteresis").getString(),213,65,75,0xff9fb8c3);
+            text(g,tr("threshold").getString(),117,148,91,0xff9fb8c3);
+            text(g,tr("hysteresis").getString(),213,148,75,0xff9fb8c3);
+            text(g,tr("state").getString()+": "+(data.getBoolean("highActive")?tr("active").getString():tr("normal").getString())
+                    +" / "+(data.getBoolean("highAcknowledged")?tr("acknowledged").getString():""),19,111,238,
+                    data.getBoolean("highActive")?0xffff9999:0xff9bd7b2);
+            text(g,tr("state").getString()+": "+(data.getBoolean("lowActive")?tr("active").getString():tr("normal").getString())
+                    +" / "+(data.getBoolean("lowAcknowledged")?tr("acknowledged").getString():""),19,194,238,
+                    data.getBoolean("lowActive")?0xffff9999:0xff9bd7b2);
+            text(g,tr("read_only").getString(),19,238,252,0xff9aadb5);
+            super.render(g,mouseX,mouseY,partialTick);
+            return;
+        }
         text(g,tr("address").getString()+": "+(data.getBoolean("linked")?
                 data.getInt("x")+", "+data.getInt("y")+", "+data.getInt("z"):
                 tr("unlinked").getString()),19,42,330,0xffb4c8d0);
