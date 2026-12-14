@@ -1,0 +1,61 @@
+name: Leviathan 172.54 HBM shared-exhaust conservation validation
+on:
+  push:
+    branches: [wip-leviathan-17254-hbm-mass-ledger]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: leviathan-hbm-mass-ledger-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Generate project audio resources
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Regression tests for shared exhaust and independent relief valves
+        run: gradle --no-daemon --max-workers=2 --console=plain --stacktrace test --tests '*LeviathanExhaustManifoldTest' --tests '*LeviathanReliefValveTest' --tests '*LeviathanInletReturnTest'
+      - name: Validate English and Portuguese relief valve translations
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path('src/main/resources/assets/industrialelectrodynamics/lang')
+          keys = ['ied.leviathan.ui.vent_inlet', 'ied.leviathan.ui.vent_exhaust', 'ied.leviathan.ui.venting_inlet', 'ied.leviathan.ui.venting_exhaust']
+          for lang in ('en_us','pt_br'):
+              data = json.loads((root / (lang + '.json')).read_text(encoding='utf-8'))
+              for key in keys:
+                  assert data.get(key), (lang,key)
+          print('LEVIATHAN_INLET_RELIEF_I18N_PASS')
+          PY
+      - name: Package uniquely versioned Forge JAR
+        run: gradle --no-daemon --max-workers=2 --console=plain --stacktrace jarJar reobfJarJar
+      - name: Assert only correct 172.54 distributable is uploaded
+        run: |
+          python3 - <<'PY'
+          import pathlib,zipfile
+          jars=[p for p in pathlib.Path('build/libs').glob('*-all.jar') if '172.54' in p.name]
+          assert len(jars)==1, f'unexpected distribution JARs: {jars}'
+          with zipfile.ZipFile(jars[0]) as z:
+              assert '172.54' in z.read('META-INF/mods.toml').decode()
+              for cls in ('LeviathanStructureScreen','LeviathanReliefValveVisual','turbine/leviathan/LeviathanWorldOperation','turbine/leviathan/LeviathanPartEntity'):
+                  assert 'io/github/jvfl2006/industrialelectrodynamics/'+cls+'.class' in z.namelist(),cls
+          print('IED_LEVIATHAN_INLET_RELIEF_PACKAGE_PASS:',jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-Leviathan-17254-hbm-mass-ledger-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-all.jar
+          if-no-files-found: error
+          retention-days: 7
