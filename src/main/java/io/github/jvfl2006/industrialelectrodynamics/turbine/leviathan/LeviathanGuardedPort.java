@@ -14,13 +14,19 @@ public final class LeviathanGuardedPort implements IFluidHandler {
  private final Supplier<LeviathanFluidPort> current;
  private final Runnable changed;
  private final BooleanSupplier tracing;
+ private final BooleanSupplier drainAuthority;
  private final Consumer<String> report;
  public LeviathanGuardedPort(Supplier<LeviathanFluidPort> current,Runnable changed){
   this(current,changed,()->false,s->{});
  }
  public LeviathanGuardedPort(Supplier<LeviathanFluidPort> current,Runnable changed,
                             BooleanSupplier tracing,Consumer<String> report){
+  this(current,changed,tracing,report,()->true);
+ }
+ public LeviathanGuardedPort(Supplier<LeviathanFluidPort> current,Runnable changed,
+                            BooleanSupplier tracing,Consumer<String> report,BooleanSupplier drainAuthority){
   this.current=current;this.changed=changed;this.tracing=tracing;this.report=report;
+  this.drainAuthority=drainAuthority;
  }
  private static String fluid(FluidStack stack){
   if(stack==null||stack.isEmpty())return "EMPTY";
@@ -49,6 +55,10 @@ public final class LeviathanGuardedPort implements IFluidHandler {
   return accepted;
  }
  @Override public FluidStack drain(FluidStack stack,FluidAction action){
+  if(!drainAuthority.getAsBoolean()){
+   if(tracing.getAsBoolean())report.accept("op=drain_matching action="+action+" blocked=SHARED_EXHAUST_LEASE");
+   return FluidStack.EMPTY;
+  }
   var p=current.get();boolean log=p!=null&&tracing.getAsBoolean();
   var before=log?p.diagnosticSnapshot():null;
   var out=p==null?FluidStack.EMPTY:p.drain(stack,action);
@@ -57,6 +67,10 @@ public final class LeviathanGuardedPort implements IFluidHandler {
   return out;
  }
  @Override public FluidStack drain(int max,FluidAction action){
+  if(!drainAuthority.getAsBoolean()){
+   if(tracing.getAsBoolean())report.accept("op=drain_any action="+action+" requested_mb="+max+" blocked=SHARED_EXHAUST_LEASE");
+   return FluidStack.EMPTY;
+  }
   var p=current.get();boolean log=p!=null&&tracing.getAsBoolean();
   var before=log?p.diagnosticSnapshot():null;
   var out=p==null?FluidStack.EMPTY:p.drain(max,action);
