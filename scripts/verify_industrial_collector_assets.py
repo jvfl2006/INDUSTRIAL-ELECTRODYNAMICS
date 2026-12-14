@@ -37,8 +37,15 @@ for id in IDS:
     for locale in (en, pt):
         for kind in ("block", "item"):
             assert locale.get(f"{kind}.industrialelectrodynamics.{id}"), (id,kind)
+        assert len(locale.get(f"ied.catalog.{id}.description", "")) >= 20, (id, "description")
     loot = Path("src/main/resources/data/industrialelectrodynamics/loot_tables/blocks") / (id + ".json")
     assert loot.exists(), loot
     assert f"industrialelectrodynamics:{id}" in loot.read_text(encoding="utf-8")
+manifest=json.loads(Path("gradle/educational_guide_manifest.json").read_text(encoding="utf-8"))
+for id in IDS:
+    assert manifest.get(id), (id, "missing guide manifest")
+for locale in (en, pt):
+    for label in ("purpose", "operation", "install", "configure", "principle", "caution"):
+        assert len(locale.get(f"ied.education.guide.industrial_outlet.{label}", "")) > 12, label
 assert len(json.loads((ROOT / "models/block/generator_industrial_outlet_a.json").read_text())["elements"]) > 35
 print("IED_INDUSTRIAL_COLLECTOR_ASSETS_PASS: six segmented 3D blocks, four outlets, bilingual names, item/loot/blockstates")
