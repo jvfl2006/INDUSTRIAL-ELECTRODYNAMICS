@@ -18,6 +18,14 @@ public final class LabRegistry {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, IndustrialElectrodynamics.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, IndustrialElectrodynamics.MOD_ID);
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_MONITOR = BLOCKS.register("ics_monitor",
+            () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.MONITOR));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ICS_GAUGE = BLOCKS.register("ics_gauge",
+            () -> new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.GAUGE));
+    public static final RegistryObject<Item> ICS_MONITOR_ITEM = ITEMS.register("ics_monitor", () -> new BlockItem(ICS_MONITOR.get(),new Item.Properties()));
+    public static final RegistryObject<Item> ICS_GAUGE_ITEM = ITEMS.register("ics_gauge", () -> new BlockItem(ICS_GAUGE.get(),new Item.Properties()));
+    public static final RegistryObject<BlockEntityType<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity>> ICS_PANEL_ENTITY = ENTITIES.register("ics_panel",
+            () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get()).build(null));
     public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
             () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));
@@ -223,6 +231,7 @@ public final class LabRegistry {
     public static final RegistryObject<CreativeModeTab> GRID_TAB=creativeTab(CreativeCatalog.Section.INFRASTRUCTURE,CreativeCatalog.Section.WIRING);
     public static final RegistryObject<CreativeModeTab> URBAN_TAB=creativeTab(CreativeCatalog.Section.URBAN,CreativeCatalog.Section.INFRASTRUCTURE);
     public static final RegistryObject<CreativeModeTab> PROTECTION_TAB=creativeTab(CreativeCatalog.Section.PROTECTION,CreativeCatalog.Section.URBAN);
-    public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.PROTECTION);
+    public static final RegistryObject<CreativeModeTab> AUTOMATION_TAB=creativeTab(CreativeCatalog.Section.AUTOMATION,CreativeCatalog.Section.PROTECTION);
+    public static final RegistryObject<CreativeModeTab> TOOLS_TAB=creativeTab(CreativeCatalog.Section.TOOLS,CreativeCatalog.Section.AUTOMATION);
     private LabRegistry() {}
 }
