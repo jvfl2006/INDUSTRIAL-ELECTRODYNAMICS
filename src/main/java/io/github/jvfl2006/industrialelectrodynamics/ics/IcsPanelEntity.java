@@ -124,6 +124,14 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private boolean radioInstrument(){return getBlockState().getBlock() instanceof IcsPanelBlock block
             && block.form()==IcsPanelBlock.Form.RADIO;}
     private boolean requireCable = true; // new panels use the physical data bus by default
+    private boolean redstoneEnabled;
+    public int redstoneOutput(){
+        return redstoneEnabled && (high.active()||low.active()) ? 15 : 0;
+    }
+    private void notifyRedstoneChange(int previous){
+        if(level!=null&&!level.isClientSide && previous!=redstoneOutput())
+            level.updateNeighborsAt(worldPosition,getBlockState().getBlock());
+    }
     private IcsNetworkRoutes.Status routeState=IcsNetworkRoutes.Status.DISCONNECTED;
     private long routeCheckedAt=Long.MIN_VALUE;
     private final IcsAlarmLatch high = new IcsAlarmLatch(IcsAlarmLatch.Direction.HIGH);
@@ -178,8 +186,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
             IcsHistorianSavedData.open(server).record(server,
                     IcsServerTelemetry.key(server,target,metric),reading);
+            int previousPower=redstoneOutput();
             var hi=high.observe(reading,now);
             var lo=low.observe(reading,now);
+            notifyRedstoneChange(previousPower);
             if(hi!=IcsAlarmLatch.Transition.NONE || lo!=IcsAlarmLatch.Transition.NONE){
                 var journal=IcsAlarmJournal.open(server);
                 var value=reading.quality()==IcsSignalBus.Quality.GOOD
@@ -209,6 +219,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         out.putString("metric", metric);
         out.putString("radioChannel",radioChannel);
         out.putBoolean("wiredMode",requireCable);
+        out.putBoolean("redstoneEnabled",redstoneEnabled);
+        out.putInt("redstonePower",redstoneOutput());
         out.putString("routeStatus",radioInstrument()?"RADIO":requireCable?routeState.name():"DIRECT");
         writeAlarmState(out,"high",high);
         writeAlarmState(out,"low",low);
@@ -306,6 +318,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition) || !canEdit(player))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("redstoneOutput".equals(action)){
+            if(matrixInstrument()||radioInstrument()||!request.contains("enabled",1))
+                throw new IllegalArgumentException("ICS Redstone output unavailable");
+            int previous=redstoneOutput();
+            redstoneEnabled=request.getBoolean("enabled");
+            notifyUpdate();
+            notifyRedstoneChange(previous);
+            return;
+        }
         if("aclGrant".equals(action)||"aclRevoke".equals(action)||"aclClaim".equals(action)){
             if(!canManage(player))throw new IllegalArgumentException("ICS owner permission required");
             if("aclClaim".equals(action)){
@@ -393,8 +414,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                     ||!request.contains("hysteresis",99))
                 throw new IllegalArgumentException("ICS incomplete alarm settings");
             var latch="alarmHigh".equals(action)?high:low;
+            int previous=redstoneOutput();
             latch.configure(request.getBoolean("enabled"),request.getDouble("threshold"),
                     request.getDouble("hysteresis"));
+            notifyRedstoneChange(previous);
             if(target!=null)IcsAlarmJournal.open(server).record(server,identity,worldPosition,target,metric,
                     "alarmHigh".equals(action)?IcsAlarmLatch.Direction.HIGH:IcsAlarmLatch.Direction.LOW,
                     IcsEventLedger.Kind.CONFIGURED,java.util.OptionalDouble.empty());
@@ -565,6 +588,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         }
         tag.putString("IcsRadioChannel",radioChannel);
         tag.putBoolean("IcsRequireCable",requireCable);
+        tag.putBoolean("IcsRedstoneEnabled",redstoneEnabled);
         tag.put("IcsAlarmHigh",serializeAlarm(high));
         tag.put("IcsAlarmLow",serializeAlarm(low));
     }
@@ -619,6 +643,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         radioChannel=channel.matches("[A-Za-z0-9_./:-]{1,48}")?channel:"";
         // 172.49 worlds had no network cable; preserve those existing links as direct.
         requireCable=tag.contains("IcsRequireCable",1)&&tag.getBoolean("IcsRequireCable");
+        redstoneEnabled=tag.contains("IcsRedstoneEnabled",1)&&tag.getBoolean("IcsRedstoneEnabled");
         routeState=IcsNetworkRoutes.Status.DISCONNECTED;
         routeCheckedAt=Long.MIN_VALUE;
         if(radioInstrument()){
