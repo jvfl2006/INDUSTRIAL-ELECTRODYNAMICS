@@ -22,16 +22,6 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     @Override String nativeDeviceType(){return ((GeneratorElectricalBlock)getBlockState().getBlock()).type;}
     @Override UUID nativeDeviceToken(){if(token==null)token=UUID.randomUUID();return token;}
     @Override void writeNativeInitialState(CompoundTag t){var n=seed.copy();if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.Winding&&getBlockState().getValue(GeneratorElectricalBlock.Winding.SERIES)){n.putString("seriesAxis",getBlockState().getValue(GeneratorElectricalBlock.Winding.SERIES_AXIS).getName());n.putString("magneticAxis",magneticAxis().getName());}if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.Connector){n.putLong("target",worldPosition.relative(getBlockState().getValue(GeneratorElectricalBlock.Connector.TARGET)).asLong());n.putInt("port",getBlockState().getValue(GeneratorElectricalBlock.Connector.PORT));}
-        if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.AcPickup pickup&&pickup.industrial){
-            n.putBoolean("industrial",true);
-            n.putString("industrialAxis",getBlockState().getValue(GeneratorElectricalBlock.AXIS).getName());
-        }
-        if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.IndustrialTerminal terminal){
-            var axis=getBlockState().getValue(GeneratorElectricalBlock.AXIS);
-            n.putBoolean("industrialRemote",true);
-            n.putLong("target",IndustrialCollectorLayout.masterPosition(worldPosition,axis,terminal.port).asLong());
-            n.putInt("port",terminal.port);
-        }
         t.put("IEDGenerator",n);}
     @Override protected void read(CompoundTag t,boolean client){super.read(t,client);if(!client&&t.hasUUID("IEDGridToken"))token=t.getUUID("IEDGridToken");if(t.contains("IEDGenerator",10))seed=t.getCompound("IEDGenerator").copy();}
     @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDGenerator"))writeNativeInitialState(t);}
@@ -43,6 +33,11 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
             var state=getBlockState();var updated=winding.visualState(state,server,worldPosition);
             if(updated!=state)server.setBlock(worldPosition,updated,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
+    }
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        if(getBlockState().getBlock() instanceof GeneratorElectricalBlock.AcPickup pickup && pickup.industrial)
+            return IndustrialCollectorGeometry.bounds(getBlockState().getValue(GeneratorElectricalBlock.AXIS)).move(worldPosition);
+        return super.getRenderBoundingBox();
     }
     RotorBehaviour rotor(){return rotor;}
     @Override public Direction.Axis magneticAxis(){return getBlockState().getValue(GeneratorElectricalBlock.AXIS);}
