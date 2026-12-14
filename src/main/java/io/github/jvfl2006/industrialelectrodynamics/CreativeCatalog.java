@@ -21,6 +21,7 @@ public final class CreativeCatalog {
         INFRASTRUCTURE("substation", "hv_busbar", 0x9ab8c8),
         URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
+        AUTOMATION("automation_control", "ics_monitor", 0x6ec8df),
         TOOLS("tools_safety", "hot_stick", 0xf6bbdf),
         HBM("hbm_integration", "leviathan_supervisor", 0x80b6da);
         public final String id, icon;public final int color;
@@ -127,6 +128,10 @@ public final class CreativeCatalog {
             family("Protection relays", "hv_overcurrent_relay", "hv_pilot_relay", "thermal_overload_relay", "voltage_protection_relay", "phase_monitor_relay"),
             family("Surge protection", "surge_protection_device", "mv_arrester", "hv_arrester", "hv245_arrester", "ehv_arrester", "lv_arrester", "uhv_arrester", "uhvplus_arrester", "experimental_arrester"),
             family("Engineering handbook", "handbook_protection_control")
+        );
+        case AUTOMATION -> List.of(
+            family("Industrial monitors", "ics_monitor", "ics_gauge"),
+            family("Engineering handbook", "handbook_automation_control")
         );
         case HBM -> List.of(
             family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust")
