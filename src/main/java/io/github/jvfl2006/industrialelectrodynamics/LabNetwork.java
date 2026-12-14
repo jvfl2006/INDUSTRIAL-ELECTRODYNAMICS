@@ -78,7 +78,7 @@ public final class LabNetwork {
         return p.level().getBlockEntity(pos);
     }
     private static boolean editable(ServerPlayer p,BlockEntity be){
-        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity)return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity ics)return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos())&&ics.canEdit(p);
         if(be instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lv&&lv.hasPanel())return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof UrbanPoleTransformer.EntityView||be instanceof UrbanEnergyBridge.EntityView||be instanceof UrbanDistributionBoard.EntityView)return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
         if(be instanceof IedDeviceBlockEntity view&&"MULTIMETER".equals(view.nativeDeviceType()))return !p.isSpectator()&&p.getAbilities().mayBuild&&p.level().mayInteract(p,be.getBlockPos());
@@ -110,7 +110,7 @@ public final class LabNetwork {
             else{data=new CompoundTag();data.putString("kind","part");data.putString("part",block instanceof IndustrialPartBlock part?part.part:block instanceof UhvCorePackBlock?"uhv_core_pack":"module_core_straight");}
             }
         }
-        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity)data.putBoolean("icsCommandAuthorized",p.hasPermissions(2));
+        if(be instanceof io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity ics){data.putBoolean("icsCommandAuthorized",ics.canOperate(p));data.putBoolean("icsAccessManage",ics.canManage(p));}
         data.putBoolean("editable",editable(p,be));data.putBoolean("freeBuild",p.isCreative());data.putBoolean("creativeCommission",p.isCreative()&&p.hasPermissions(2));
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Panel(pos,open,data));
     }
