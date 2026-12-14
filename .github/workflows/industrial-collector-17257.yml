@@ -1,0 +1,33 @@
+name: Industrial AC collector 172.57 modeling and native topology
+on:
+  push:
+    branches: [wip-industrial-ac-collector-17257]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: industrial-collector-17257-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Audit native phase cabinet assets
+        run: python3 scripts/verify_industrial_collector_assets.py
+      - name: Validate creative inventory and original generator assets
+        run: |
+          python3 scripts/verify_catalog_presentation.py
+          python3 scripts/verify_educational_coverage.py
+      - name: Compile Forge and test native connector topology
+        run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*IndustrialCollectorRemoteTopologyTest' --tests '*NativeGeneratorTopologyTest'
+      - name: Full Forge unit regression
+        run: gradle --no-daemon --max-workers=2 --console=plain test
