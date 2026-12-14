@@ -1,0 +1,57 @@
+name: IED Leviathan 172.59 steam-transfer regression and package
+on:
+  push:
+    branches: [hotfix-leviathan-steam-transfer-17259]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-leviathan-steam-17259-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Install audio asset generator dependency
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Static regression assertions for mass-conserving HBM source
+        run: python3 scripts/check_leviathan_17259_quota.py
+      - name: Targeted turbine manifold and 3-stage transfer tests
+        run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*LeviathanExhaustManifoldTest' --tests '*LeviathanThreeTurbineSteamTransferTest' --tests '*LeviathanSteamCircuitTest' --tests '*IedHbmBoxDuctBridgeTest'
+      - name: Whole mod unit test regression
+        run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Build new isolated hotfix JAR
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Audit distributable for patched exhaust budget and exact version
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          jars=list(Path("build/libs").glob("*-native-candidate-all.jar"))
+          assert len(jars)==1,jars
+          with ZipFile(jars[0]) as z:
+              files=set(z.namelist())
+              for name in [
+                  "io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanExhaustBudget.class",
+                  "io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanGuardedPort.class",
+                  "io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/IedHbmBoxDuctBridge.class",
+                  "io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorGeometry.class",
+              ]: assert name in files,name
+              assert b"172.59" in z.read("META-INF/mods.toml")
+          print("IED_LEVIATHAN_STEAM_17259_JAR_AUDIT_PASS",jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.59-LEVIATHAN-STEAM-QUOTA-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+          retention-days: 14
