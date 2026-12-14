@@ -148,7 +148,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             // *existing* server-side authorization and trip routine.
             if (!player.hasPermissions(2) || !request.getBoolean("confirmed")
                     || !(getBlockState().getBlock() instanceof IcsPanelBlock panel)
-                    || panel.form() != IcsPanelBlock.Form.MONITOR || target == null
+                    || panel.form() != IcsPanelBlock.Form.MONITOR && panel.form() != IcsPanelBlock.Form.BUTTON || target == null
                     || !server.hasChunkAt(target) || !server.getWorldBorder().isWithinBounds(target))
                 throw new IllegalArgumentException("ICS remote emergency stop not authorized");
             if (!(server.getBlockEntity(target) instanceof
