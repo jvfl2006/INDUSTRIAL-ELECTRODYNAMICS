@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 /** Real process-value filtering of the original eight-channel HBM ROR API. */
 class IedRorBridgeTest {
- @BeforeAll static void bootstrap(){net.minecraft.server.Bootstrap.bootStrap();}
 
  @Test void rejectsUnmeasuredGridFieldsInsteadOfFabricatingMeasurements(){
   CompoundTag panel=new CompoundTag();
