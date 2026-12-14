@@ -130,7 +130,8 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_protection_control")
         );
         case AUTOMATION -> List.of(
-            family("Industrial monitors", "ics_monitor", "ics_gauge"),
+            family("Industrial monitors", "ics_monitor", "ics_gauge", "ics_graph", "ics_numitron", "ics_indicator"),
+            family("Control stations", "ics_button"),
             family("Engineering handbook", "handbook_automation_control")
         );
         case HBM -> List.of(
