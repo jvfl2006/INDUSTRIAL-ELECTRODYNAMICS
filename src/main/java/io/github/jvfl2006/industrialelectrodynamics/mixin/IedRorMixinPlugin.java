@@ -11,7 +11,7 @@ public final class IedRorMixinPlugin implements IMixinConfigPlugin {
     @Override public void onLoad(String packageName) {}
     @Override public String getRefMapperConfig(){return null;}
     @Override public boolean shouldApplyMixin(String target,String name){
-        if(!name.endsWith("IedRorInterfaceMixin"))return true;
+        if(!name.endsWith("IedRorInterfaceMixin")&&!name.endsWith("LeviathanProxyRorMixin"))return true;
         try {
             ClassLoader loader=IedRorMixinPlugin.class.getClassLoader();
             Class.forName("com.hbm_m.api.redstoneoverradio.IRORValueProvider",false,loader);
