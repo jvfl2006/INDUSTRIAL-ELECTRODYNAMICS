@@ -24,6 +24,13 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         super(LabRegistry.ICS_PANEL_ENTITY.get(), position, state);
     }
 
+    @Override public void tick() {
+        super.tick();
+        if (target != null && level instanceof ServerLevel server
+                && server.getGameTime()%10 == Math.floorMod(worldPosition.asLong(),10))
+            io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
+    }
+
     public CompoundTag panel() {
         CompoundTag out = new CompoundTag();
         out.putString("kind", "ics_panel");
