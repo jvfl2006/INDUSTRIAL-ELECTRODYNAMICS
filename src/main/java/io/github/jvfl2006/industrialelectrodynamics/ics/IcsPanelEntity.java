@@ -21,9 +21,13 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private String metric = "rpm";
     private final IcsAlarmLatch high = new IcsAlarmLatch(IcsAlarmLatch.Direction.HIGH);
     private final IcsAlarmLatch low = new IcsAlarmLatch(IcsAlarmLatch.Direction.LOW);
-    private DisplayState visual = new DisplayState(false,"rpm","OFFLINE","",0,false,false,false,-1);
+    private DisplayState visual = new DisplayState(false,"rpm","OFFLINE","",0,false,false,false,-1,java.util.List.of());
+    public record TracePoint(boolean valid,double value){}
     public record DisplayState(boolean linked,String metric,String quality,String unit,double value,
-                               boolean valid,boolean highAlarm,boolean lowAlarm,long sampleTick) {}
+                               boolean valid,boolean highAlarm,boolean lowAlarm,long sampleTick,
+                               java.util.List<TracePoint> trace) {
+        public DisplayState{trace=java.util.List.copyOf(trace);}
+    }
     public DisplayState displayState(){return visual;}
 
 
@@ -203,6 +207,18 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 shown.putLong("SampleTick",sample.tick());
                 shown.putBoolean("Valid",sample.value().isPresent());
                 if(sample.value().isPresent())shown.putDouble("Value",sample.value().getAsDouble());
+                if(getBlockState().getBlock() instanceof IcsPanelBlock block
+                       && block.form()==IcsPanelBlock.Form.GRAPH){
+                    var trace=new net.minecraft.nbt.ListTag();
+                    for(var entry:IcsServerTelemetry.bus(server).history(IcsServerTelemetry.key(server,target,metric),24)){
+                        var sampleTag=new CompoundTag();
+                        boolean good=entry.quality()==IcsSignalBus.Quality.GOOD&&entry.value().isPresent();
+                        sampleTag.putBoolean("Valid",good);
+                        if(good)sampleTag.putDouble("Value",entry.value().getAsDouble());
+                        trace.add(sampleTag);
+                    }
+                    shown.put("Trace",trace);
+                }
             }
             shown.putBoolean("HighAlarm",high.active());
             shown.putBoolean("LowAlarm",low.active());
@@ -221,10 +237,17 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if (client){
             var shown=tag.getCompound("IcsDisplay");
             String m=shown.getString("Metric"),q=shown.getString("Quality"),unit=shown.getString("Unit");
+            var trace=new java.util.ArrayList<TracePoint>();
+            var series=shown.getList("Trace",10);
+            for(int i=0;i<Math.min(24,series.size());i++){
+                var point=series.getCompound(i);
+                boolean valid=point.getBoolean("Valid")&&Double.isFinite(point.getDouble("Value"));
+                trace.add(new TracePoint(valid,valid?point.getDouble("Value"):0));
+            }
             visual=new DisplayState(shown.getBoolean("Linked"),m.length()<=48?m:"",
                 q.length()<=16?q:"INVALID",unit.length()<=24?unit:"",
                 shown.getDouble("Value"),shown.getBoolean("Valid"),shown.getBoolean("HighAlarm"),
-                shown.getBoolean("LowAlarm"),shown.getLong("SampleTick"));
+                shown.getBoolean("LowAlarm"),shown.getLong("SampleTick"),trace);
             return;
         }
         if (tag.hasUUID("IcsIdentity")) identity = tag.getUUID("IcsIdentity");
