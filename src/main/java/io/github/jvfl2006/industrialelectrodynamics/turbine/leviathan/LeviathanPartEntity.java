@@ -22,7 +22,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad,visualVent,visualInletVent;
  private boolean visualMaintenance,visualTripped;
  private long lastVisualSync=Long.MIN_VALUE;
- private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort));
+ private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustDrainAuthorized));
  public LeviathanPartEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
  public LeviathanBlueprint.Part role(){return ((LeviathanPartBlock)getBlockState().getBlock()).role;}
  public boolean isSupervisor(){return role()==LeviathanBlueprint.Part.SUPERVISOR;}
@@ -128,6 +128,17 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var c=controller();if(c==null||!c.operational())return null;
   return switch(role()){case INLET->c.operation().inlet();case EXHAUST->c.operation().exhaust();default->null;};
  }
+ /**
+  * Steam source nozzles have independent physical block positions, but share
+  * one reservoir in the supervisor. Do not let HBM count all three as sources.
+  * Claim only when an actual drain is polled; getCapability alone is harmless.
+  */
+ private boolean exhaustDrainAuthorized(){
+  if(role()!=LeviathanBlueprint.Part.EXHAUST)return true;
+  if(level==null||level.isClientSide)return false;
+  var c=controller();
+  return c!=null&&c.operational()&&c.operation().claimExhaustNozzle(level.getGameTime(),worldPosition.asLong());
+ }
  private void changedController(){var c=controller();if(c!=null)c.setChanged();}
  private boolean steamRecordingActive(){
   return io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.active(
@@ -143,7 +154,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   return super.getCapability(cap,side);
  }
  @Override public void invalidateCaps(){super.invalidateCaps();fluid.invalidate();}
- @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort));}
+ @Override public void reviveCaps(){super.reviveCaps();fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort,this::exhaustDrainAuthorized));}
  @Override public boolean accepts(Direction face){return role()==LeviathanBlueprint.Part.COUPLING&&face==facing();}
  @Override public Drive drive(){
   if(level==null||level.isClientSide||role()!=LeviathanBlueprint.Part.COUPLING)return Drive.OFF;
