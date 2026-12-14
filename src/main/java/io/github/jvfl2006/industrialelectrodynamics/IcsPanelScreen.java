@@ -34,7 +34,11 @@ final class IcsPanelScreen extends Screen {
     }
     static void receive(LabNetwork.Panel packet) {
         var minecraft=Minecraft.getInstance();
-        if (packet.open()) minecraft.setScreen(new IcsPanelScreen(packet.pos(),packet.data()));
+        if (packet.open())
+            minecraft.setScreen("matrix".equals(packet.data().getString("device"))
+                    ?new IcsMatrixScreen(packet.pos(),packet.data())
+                    :new IcsPanelScreen(packet.pos(),packet.data()));
+        else if (minecraft.screen instanceof IcsMatrixScreen) IcsMatrixScreen.receive(packet);
         else if (minecraft.screen instanceof IcsOperatorScreen) IcsOperatorScreen.receive(packet);
         else if (minecraft.screen instanceof IcsPanelScreen screen
                  && screen.pos.equals(packet.pos()) && packet.data().hasUUID("token")
