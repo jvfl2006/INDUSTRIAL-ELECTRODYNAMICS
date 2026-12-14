@@ -189,6 +189,7 @@ final class IcsPanelScreen extends Screen {
         command.putUUID("token",data.getUUID("token"));
         command.putString("action","trip");
         command.putBoolean("confirmed",true);
+        command.putLong("expectedTarget",new BlockPos(data.getInt("x"),data.getInt("y"),data.getInt("z")).asLong());
         LabNetwork.request(pos,true,command);
     }
     private void unlink() {
