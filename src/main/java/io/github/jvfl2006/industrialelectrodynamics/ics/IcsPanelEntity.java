@@ -54,6 +54,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if(now%10==Math.floorMod(worldPosition.asLong(),10)){
             io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
             io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
+            IcsExternalTelemetryRegistry.observe(server,target);
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);
             var hi=high.observe(reading,now);
             var lo=low.observe(reading,now);
