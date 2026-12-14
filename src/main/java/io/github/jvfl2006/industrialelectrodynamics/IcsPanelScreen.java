@@ -21,6 +21,8 @@ final class IcsPanelScreen extends Screen {
     private Button link, unlink, emergency, rbmkView, accessView;
     private boolean tripConfirmation;
     private boolean alarmTab;
+    private boolean archiveTab;
+    private Button archiveToggle;
     private boolean highEnabled, lowEnabled;
     private EditBox highThreshold,highHysteresis,lowThreshold,lowHysteresis;
     private Button highToggle,lowToggle,highApply,lowApply,ackHigh,ackLow,networkMode,radioApply,operatorTab;
@@ -62,7 +64,7 @@ final class IcsPanelScreen extends Screen {
         x=(width-W)/2;
         y=(height-H)/2;
         clearWidgets();
-        link=unlink=emergency=rbmkView=accessView=null;
+        link=unlink=emergency=rbmkView=accessView=archiveToggle=null;
         radioApply=operatorTab=null;
         xField=yField=zField=signalField=radioField=null;
         addRenderableWidget(Button.builder(tr("overview_tab"),b->{alarmTab=false;init();})
@@ -114,6 +116,10 @@ final class IcsPanelScreen extends Screen {
             updateButtons();
             return;
         }
+        archiveToggle=addRenderableWidget(Button.builder(archiveLabel(),b->{
+                archiveTab=!archiveTab;
+                b.setMessage(archiveLabel());
+            }).bounds(x+19,y+87,121,13).build());
         xField=edit(x+19,y+207,52, data.getBoolean("linked")?Integer.toString(data.getInt("x")):"",11);
         yField=edit(x+77,y+207,52, data.getBoolean("linked")?Integer.toString(data.getInt("y")):"",11);
         zField=edit(x+135,y+207,52,data.getBoolean("linked")?Integer.toString(data.getInt("z")):"",11);
@@ -138,6 +144,7 @@ final class IcsPanelScreen extends Screen {
         if(radioApply!=null)radioApply.active=allowed;
         if(radioField!=null)radioField.setEditable(allowed);
         if(accessView!=null)accessView.active=age<=100;
+        if(archiveToggle!=null)archiveToggle.active=age<=100&&data.getList("archive",10).size()>1;
         if(rbmkView!=null){rbmkView.visible="monitor".equals(data.getString("device"))&&data.contains("rbmk",10);
             rbmkView.active=age<=100&&data.getCompound("rbmk").getBoolean("available");}
         if(link!=null)link.active=allowed;
@@ -185,6 +192,9 @@ final class IcsPanelScreen extends Screen {
         req.putString("action","radioChannel");
         req.putString("channel",radioField.getValue().trim());
         LabNetwork.request(pos,true,req);
+    }
+    private Component archiveLabel(){
+        return tr(archiveTab?"live_toggle":"archive_toggle");
     }
     private static Component alarmLabel(String name,boolean enabled){
         return Component.literal(name.toUpperCase(Locale.ROOT)+" "+(enabled?"ON":"OFF"));
@@ -265,11 +275,11 @@ final class IcsPanelScreen extends Screen {
             int yy=top+(bottom-top)*i/4;
             g.fill(left+1,yy,right-1,yy+1,0xff31414a);
         }
-        var list=data.getList("history",10);
+        var list=data.getList(archiveTab?"archive":"history",10);
         double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
         for(int i=0;i<list.size();i++) {
             var row=list.getCompound(i);
-            if(row.getBoolean("valid")) {
+            if((archiveTab||row.getBoolean("valid"))&&Double.isFinite(row.getDouble("value"))) {
                 min=Math.min(min,row.getDouble("value"));
                 max=Math.max(max,row.getDouble("value"));
             }
@@ -283,7 +293,7 @@ final class IcsPanelScreen extends Screen {
         int prevX=-1,prevY=-1;
         for(int i=0;i<list.size();i++) {
             var row=list.getCompound(i);
-            if(!row.getBoolean("valid")) {prevX=-1;continue;}
+            if(!archiveTab&&!row.getBoolean("valid")) {prevX=-1;continue;}
             int px=left+5+(right-left-11)*i/Math.max(1,list.size()-1);
             int py=span==0?(top+bottom)/2:bottom-6-(int)Math.round((row.getDouble("value")-min)/span*(bottom-top-12));
             if(prevX>=0) {
