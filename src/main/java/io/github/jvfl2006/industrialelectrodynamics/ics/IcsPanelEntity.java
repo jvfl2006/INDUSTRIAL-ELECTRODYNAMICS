@@ -207,7 +207,8 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         if(now%20==Math.floorMod(worldPosition.asLong(),20))sendData();
     }
 
-    public CompoundTag panel() {
+    public CompoundTag panel(){return panel(false);}
+    public CompoundTag panel(boolean includeRbmk) {
         if(matrixInstrument())return matrixPanel();
         CompoundTag out = new CompoundTag();
         out.putString("kind", "ics_panel");
@@ -270,8 +271,9 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         out.put("archive",archive);
         if(getBlockState().getBlock() instanceof IcsPanelBlock block
                 && block.form()==IcsPanelBlock.Form.MONITOR){
-            CompoundTag grid=IcsHbmRbmkPanel.snapshot(server,target);
-            if(grid.getBoolean("available"))out.put("rbmk",grid);
+            boolean source=IcsHbmRbmkPanel.available(server,target);
+            out.putBoolean("rbmkAvailable",source);
+            if(source&&includeRbmk)out.put("rbmk",IcsHbmRbmkPanel.snapshot(server,target));
         }
         out.putBoolean("highAlarm", high.active()
                 || bus.alarm(key,IcsSignalBus.Direction.HIGH).map(IcsSignalBus.AlarmState::active).orElse(false));
