@@ -19,7 +19,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  private boolean formed,ready,groundLayout,generatedPart;
  private java.util.List<BlockPos> chunkSamples;private int sampleTurns=-1;
  private LeviathanWorldOperation operation;
- private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad,visualVent;
+ private double visualRpm,visualOpening,visualPhase,visualFlow,visualLoad,visualVent,visualInletVent;
  private boolean visualMaintenance,visualTripped;
  private long lastVisualSync=Long.MIN_VALUE;
  private LazyOptional<IFluidHandler> fluid=LazyOptional.of(()->new LeviathanGuardedPort(this::activeFluidPort,this::changedController,this::steamRecordingActive,this::recordSteamPort));
@@ -39,6 +39,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  public double visualLoad(){return visualLoad;}
  /** Authoritative sampled lift of the exhaust relief valve (0=closed,1=open). */
  public double visualVentOpening(){return visualVent;}
+ public double visualInletVentOpening(){return visualInletVent;}
  public Direction facing(){return getBlockState().getValue(LeviathanPartBlock.FACING);}
  private int turns(){return switch(facing()){case EAST->0;case SOUTH->1;case WEST->2;default->3;};}
  void enableGroundLayout(){if(!isSupervisor()||formed)throw new IllegalStateException("cannot change formed layout");groundLayout=true;chunkSamples=null;setChanged();}
@@ -205,6 +206,16 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    case "release"->{if(c.formed&&c.groundLayout){c.pickUp(player);return;}if(c.formed)c.release();}
    case "apply"->{if(!c.operational())throw new IllegalArgumentException("Leviathan not ready");c.operation().configure(tag);}
    case "trip"->c.operation().emergencyStop();
+   case "ventInlet"->{
+    // Purge trapped admission steam independently, even after TRIP or a local fault.
+    boolean opened=c.operation().requestInletVent();
+    if(opened&&level instanceof net.minecraft.server.level.ServerLevel server)
+     io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.open(
+       server,c.position(new LeviathanBlueprint.Cell(7,11,5).rotated(c.turns())));
+    player.displayClientMessage(Component.literal(opened
+      ?"Leviathan: VALVULA DE ADMISSAO ABERTA; vapor sendo liberado gradualmente."
+      :"Leviathan: admissao sem vapor ou valvula ja operando."),false);
+   }
    case "ventExhaust"->{
     // Relief is allowed during TRIP/FAULT as long as the saved reservoir is valid.
     // The valve opens at the top of the low-pressure casing and drains over 80 ticks.
@@ -359,6 +370,15 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
     if(!op.venting())io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.close(server,nozzle);
    }
   }
+  if(op.inletVenting()){
+   int expelled=op.inletVentStep();
+   if(level instanceof net.minecraft.server.level.ServerLevel server){
+    var nozzle=position(new LeviathanBlueprint.Cell(7,11,5).rotated(turns()));
+    if(expelled>0)io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.step(
+      server,nozzle,expelled,op.inletVentTicksRemaining());
+    if(!op.inletVenting())io.github.jvfl2006.industrialelectrodynamics.LeviathanReliefEffects.close(server,nozzle);
+   }
+  }
   if(trace)io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.leviathan(
     level,worldPosition,op,beforeState,op.inlet().diagnosticSnapshot());
   // The ICS is an observer. Poll only the already-ticking supervisor, never force-load chunks.
@@ -370,19 +390,20 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    visualTripped!=op.tripped()||visualMaintenance!=op.maintenance()||
    (visualRpm==0)!=(op.rpm()==0)||Math.abs(visualRpm-op.rpm())>.25||
    Math.abs(visualOpening-op.opening())>.002||Math.abs(visualFlow-op.visualFlow())>.005||
-   Math.abs(visualLoad-op.visualLoad())>.005||Math.abs(visualVent-op.ventOpening())>.025)){
+   Math.abs(visualLoad-op.visualLoad())>.005||Math.abs(visualVent-op.ventOpening())>.025||
+   Math.abs(visualInletVent-op.inletVentOpening())>.025)){
    lastVisualSync=now;
-   visualTripped=op.tripped();visualMaintenance=op.maintenance();visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();visualFlow=op.visualFlow();visualLoad=op.visualLoad();visualVent=op.ventOpening();sendData();
+   visualTripped=op.tripped();visualMaintenance=op.maintenance();visualRpm=op.rpm();visualOpening=op.opening();visualPhase=op.phase();visualFlow=op.visualFlow();visualLoad=op.visualLoad();visualVent=op.ventOpening();visualInletVent=op.inletVentOpening();sendData();
    for(var r:LeviathanBlueprint.required(turns(),groundLayout)){
     if(r.part()!=LeviathanBlueprint.Part.HP_ROTOR&&r.part()!=LeviathanBlueprint.Part.LP_ROTOR&&r.part()!=LeviathanBlueprint.Part.COUPLING&&r.part()!=LeviathanBlueprint.Part.INLET&&r.part()!=LeviathanBlueprint.Part.BEARING)continue;
-    var e=resident(position(r.cell()));if(e!=null&&owns(e)){e.visualRpm=visualRpm;e.visualOpening=visualOpening;e.visualPhase=visualPhase;e.visualFlow=visualFlow;e.visualLoad=visualLoad;e.visualVent=visualVent;e.visualMaintenance=visualMaintenance;e.visualTripped=visualTripped;e.sendData();}
+    var e=resident(position(r.cell()));if(e!=null&&owns(e)){e.visualRpm=visualRpm;e.visualOpening=visualOpening;e.visualPhase=visualPhase;e.visualFlow=visualFlow;e.visualLoad=visualLoad;e.visualVent=visualVent;e.visualInletVent=visualInletVent;e.visualMaintenance=visualMaintenance;e.visualTripped=visualTripped;e.sendData();}
    }
   }
  }
  @Override protected void write(CompoundTag tag,boolean client){
   super.write(tag,client);tag.putUUID("Identity",identity);tag.putBoolean("Formed",formed);tag.putBoolean("GroundLayout",groundLayout);tag.putBoolean("GeneratedPart",generatedPart);
   if(owner!=null&&ownerIdentity!=null){tag.putLong("Owner",owner.asLong());tag.putUUID("OwnerIdentity",ownerIdentity);}
-  if(client){tag.putBoolean("VisualTripped",visualTripped);tag.putBoolean("VisualMaintenance",visualMaintenance);tag.putDouble("VisualRpm",visualRpm);tag.putDouble("VisualOpening",visualOpening);tag.putDouble("VisualPhase",visualPhase);tag.putDouble("VisualFlow",visualFlow);tag.putDouble("VisualLoad",visualLoad);tag.putDouble("VisualVent",visualVent);}
+  if(client){tag.putBoolean("VisualTripped",visualTripped);tag.putBoolean("VisualMaintenance",visualMaintenance);tag.putDouble("VisualRpm",visualRpm);tag.putDouble("VisualOpening",visualOpening);tag.putDouble("VisualPhase",visualPhase);tag.putDouble("VisualFlow",visualFlow);tag.putDouble("VisualLoad",visualLoad);tag.putDouble("VisualVent",visualVent);tag.putDouble("VisualInletVent",visualInletVent);}
   else if(isSupervisor()&&operation!=null)tag.put("LeviathanOperation",operation.save());
  }
  @Override protected void read(CompoundTag tag,boolean client){
@@ -391,7 +412,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   formed=isSupervisor()&&tag.getBoolean("Formed");groundLayout=isSupervisor()&&tag.getBoolean("GroundLayout");generatedPart=!isSupervisor()&&tag.getBoolean("GeneratedPart");chunkSamples=null;ready=false;lastVisualSync=Long.MIN_VALUE;
   owner=tag.contains("Owner",4)&&tag.hasUUID("OwnerIdentity")?BlockPos.of(tag.getLong("Owner")):null;
   ownerIdentity=owner==null?null:tag.getUUID("OwnerIdentity");
-  if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");visualFlow=Math.max(0,Math.min(1,tag.getDouble("VisualFlow")));visualLoad=Math.max(0,Math.min(1,tag.getDouble("VisualLoad")));visualVent=Math.max(0,Math.min(1,tag.getDouble("VisualVent")));}
+  if(client){visualTripped=tag.getBoolean("VisualTripped");visualMaintenance=tag.getBoolean("VisualMaintenance");visualRpm=tag.getDouble("VisualRpm");visualOpening=tag.getDouble("VisualOpening");visualPhase=tag.getDouble("VisualPhase");visualFlow=Math.max(0,Math.min(1,tag.getDouble("VisualFlow")));visualLoad=Math.max(0,Math.min(1,tag.getDouble("VisualLoad")));visualVent=Math.max(0,Math.min(1,tag.getDouble("VisualVent")));visualInletVent=Math.max(0,Math.min(1,tag.getDouble("VisualInletVent")));}
   else if(isSupervisor()&&tag.contains("LeviathanOperation",10)){operation().load(tag.getCompound("LeviathanOperation"));if(!formed)operation().structureLost();}
  }
  @Override public net.minecraftforge.client.model.data.ModelData getModelData(){return io.github.jvfl2006.industrialelectrodynamics.LeviathanTerrainData.get(this);}
