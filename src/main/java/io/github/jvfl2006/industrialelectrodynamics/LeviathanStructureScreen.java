@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 final class LeviathanStructureScreen extends Screen{
  private final BlockPos pos;private CompoundTag data;private int x,y,w,h,tab,ticks,age;
  private final Map<String,EditBox> fields=new LinkedHashMap<>();
- private final List<Button> controls=new ArrayList<>();private Button form,release,apply,service,maintenance,brake,vent;
+ private final List<Button> controls=new ArrayList<>();private Button form,release,apply,service,maintenance,brake,vent,inletVent;
  private String mode="STOP",grade="SPENT";private boolean reset;
  private static final String[] TABS={"overview","control","steam","shaft","structure_tab","service_tab","history_tab"};
  private LeviathanStructureScreen(BlockPos p,CompoundTag d){super(Component.literal("LVT-1700 | LEVIATHAN"));pos=p;data=d;mode=d.getString("mode");grade=d.getString("targetGrade");}
@@ -22,7 +22,7 @@ final class LeviathanStructureScreen extends Screen{
  private void changeTab(int t){tab=t;rebuildWidgets();}
  @Override protected void init(){
   w=Math.min(362,width-12);h=Math.min(260,height-12);x=(width-w)/2;y=(height-h)/2;
-  fields.clear();controls.clear();form=release=apply=service=maintenance=brake=vent=null;
+  fields.clear();controls.clear();form=release=apply=service=maintenance=brake=vent=inletVent=null;
   for(int i=0;i<TABS.length;i++){final int t=i;int a=x+6+i*(w-12)/7,b=x+6+(i+1)*(w-12)/7;var bt=button(TABS[i],a,y+26,b-a-1,()->changeTab(t));bt.active=i!=tab;}
   int bottom=y+h-23,half=(w-18)/2;
   switch(tab){
@@ -33,7 +33,7 @@ final class LeviathanStructureScreen extends Screen{
     String[] keys={"targetRpm","manualOpening","kp","ki","ramp"};for(int i=0;i<keys.length;i++){String k=keys[i];int a=x+8+(i%2)*(half+2),b=y+85+(i/2)*30;var f=new EditBox(font,a,b,half-1,17,tr(k));f.setMaxLength(14);f.setValue(Double.toString(data.getDouble(k)));fields.put(k,addRenderableWidget(f));}
     apply=button("apply",x+8,bottom,half,()->sendApply(false));controls.add(apply);controls.add(button("reset_apply",x+10+half,bottom,half,()->sendApply(true)));
    }
-   case 2->{vent=button("vent_exhaust",x+8,bottom,w-16,()->send("ventExhaust"));}
+   case 2->{inletVent=button("vent_inlet",x+8,bottom-21,w-16,()->send("ventInlet"));vent=button("vent_exhaust",x+8,bottom,w-16,()->send("ventExhaust"));}
    case 4->{form=button("form",x+8,bottom,half,()->send("form"));release=button("release",x+10+half,bottom,half,()->{send("release");onClose();});}
    case 5->{maintenance=button("maintenance_toggle",x+8,y+h-45,half,()->send("maintenance"));service=button("service",x+10+half,y+h-45,half,()->send("service"));controls.add(button("reset_fault",x+8,bottom,half,()->send("resetFault")));controls.add(button("return_inlet",x+10+half,bottom,half,()->send("returnInlet")));}
    case 0->{controls.add(button("trip",x+8,bottom,half,()->send("trip")));}
@@ -60,8 +60,15 @@ final class LeviathanStructureScreen extends Screen{
    boolean running=data.getBoolean("venting");
    vent.active=edit&&data.getBoolean("formed")&&data.getInt("exhaustMb")>0&&!running;
    vent.setMessage(running
-     ?Component.literal("Válvula aberta: "+Math.max(1,(data.getInt("ventRemaining")+19)/20)+" s restantes")
+     ?Component.translatable("ied.leviathan.ui.venting_exhaust",Math.max(1,(data.getInt("ventRemaining")+19)/20))
      :tr("vent_exhaust"));
+  }
+  if(inletVent!=null){
+   boolean running=data.getBoolean("inletVenting");
+   inletVent.active=edit&&data.getBoolean("formed")&&data.getInt("inletMb")>0&&!running;
+   inletVent.setMessage(running
+     ?Component.translatable("ied.leviathan.ui.venting_inlet",Math.max(1,(data.getInt("inletVentRemaining")+19)/20))
+     :tr("vent_inlet"));
   }
  }
  private CompoundTag command(String a){var n=new CompoundTag();n.putUUID("token",data.getUUID("token"));n.putString("action",a);return n;}
