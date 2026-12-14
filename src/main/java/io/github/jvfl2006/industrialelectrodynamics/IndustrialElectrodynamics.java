@@ -23,6 +23,7 @@ public final class IndustrialElectrodynamics {
         ElectricalSounds.EVENTS.register(bus);
         GeneratorParticles.TYPES.register(bus);
         LabNetwork.init();
+        IndustrialCollectorNetwork.init();
         CableEntityNetwork.init();
         DM300Network.init();
         io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualNetwork.init();
