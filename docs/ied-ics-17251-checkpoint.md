@@ -20,7 +20,7 @@ The official HBM Modernized v0.3.0-beta.2 release/tag has source commit 67e01d0e
 - Our HBM compatibility audit downloads the upstream published v0.3.0-beta.2 1.20.1 Forge JAR temporarily in GitHub CI, checks the actual class signatures using javap, and deletes it. The binary is not bundled, vendored or redistributed.
 - The upstream release is GPL-3.0-only; IED contains only its own independent bridge implementation.
 
-The compiled interface audit completed successfully in Actions run #49334733116, but *API signatures alone do not prove in-game multiplayer, lifetime, shader or RBMK simulation compatibility*.
+The compiled interface audit completed successfully in Actions run #49334733116. A later job also checks the public compiled RBMK console field contracts, but *API signatures alone do not prove in-game multiplayer, lifetime, shader or RBMK simulation compatibility*.
 
 ### Operator-facing features (172.49 + 172.50 + 172.51)
 
@@ -42,6 +42,7 @@ All have registered creative inventory entries, model/item/blockstate and loot r
 - Existing IED electrical machine native-panel values only when the source solver supplies them.
 - Optional Forge Energy and Fluid capabilities of loaded machines, including cross-mod equipment: FE remains FE and tank liquid mB remains mB.
 - Optional HBM beta.2 ROR getter values: "hbm_columnheat", "hbm_rodheat", "hbm_flux", "hbm_extraction" and other *actually advertised* VAL:names. The metric name has the "hbm_" prefix on the ICS signal bus and is unitless until validated metadata is available.
+- Optional HBM 0.3.0-beta.2 official RBMK console aggregated *existing* 15x15 scan results when a console is configured: "hbm_console_columns" (number of scanned columns), "hbm_console_control_rods", "hbm_console_max_heat", "hbm_console_mean_heat" and "hbm_console_flux". Units remain HBM-native / unitless rather than inventing SI units. This never initiates a new reactor scan or calls HBM's unprotected control methods.
 - Optional passive RTTY receiver uses signal name "rtty_value" and original HBM sender timestamp, with stale/invalid handling. It does not invoke RTTYNetwork.broadcast() or any IRORInteractive command.
 - Optional published telemetry adapter API for future mods without hard dependencies.
 
@@ -66,6 +67,11 @@ All have registered creative inventory entries, model/item/blockstate and loot r
 1. Install upstream HBM Modernized v0.3.0-beta.2 separately; it is optional.
 2. Set the monitor target XYZ to an HBM block entity implementing IRORValueProvider. Select an *advertised* signal, for example "hbm_flux" on a fueled RBMK rod or "hbm_extraction" on a control rod.
 3. No fictitious zero is displayed when the getter does not provide a numeric value. The scanner does not forcibly load reactors or alter reactor state.
+
+**HBM RBMK console**
+1. Place a working HBM RBMK console with its reactor configured through HBM controls.
+2. Point the IED monitor or one matrix channel at the *HBM console block entity position* and choose one of the "hbm_console_*" published readouts. No new HBM reactor control is injected.
+3. This is a summarized read-only view. The complete editable HBM 7x7/15x15 operator grid remains unimplemented.
 
 **HBM RTTY**
 1. Place "ICS RTTY Receiver", right-click it and enter the exact numeric transmit channel used by an existing HBM radio sender/reader. This creates only a listening endpoint, not a transmitter.
