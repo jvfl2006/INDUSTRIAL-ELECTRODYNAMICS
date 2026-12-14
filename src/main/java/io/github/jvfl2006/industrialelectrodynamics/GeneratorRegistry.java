@@ -46,13 +46,14 @@ final class GeneratorRegistry {
     private static BlockEntityType<InductionRotorBlockEntity> rotorType(){return ROTOR_ENTITY.get();}
     private static Block vertical(){return VERTICAL_HOUSING.get();}
     private static void item(String id,RegistryObject<? extends Block> block){LabRegistry.ITEMS.register(id,()->new BlockItem(block.get(),new Item.Properties()));}
+    private static void outletItem(String id,RegistryObject<? extends Block> block,int port){LabRegistry.ITEMS.register(id,()->new IndustrialCollectorOutletItem(block.get(),new Item.Properties(),port));}
     static void register(){
         item("generator_clutch",CLUTCH);item("generator_heavy_clutch",HEAVY_CLUTCH);item("generator_induction_rotor",ROTOR);item("generator_large_induction_rotor",LARGE_ROTOR);
         item("generator_housing",HOUSING);item("vertical_generator_housing",VERTICAL_HOUSING);
         item("generator_ac_pickup_single",AC_SINGLE);item("generator_ac_pickup_star",AC_STAR);item("generator_ac_pickup_delta",AC_DELTA);
         item("generator_ac_pickup_star_industrial",AC_STAR_INDUSTRIAL);
-        item("generator_industrial_outlet_a",INDUSTRIAL_A);item("generator_industrial_outlet_b",INDUSTRIAL_B);
-        item("generator_industrial_outlet_c",INDUSTRIAL_C);item("generator_industrial_outlet_n",INDUSTRIAL_N);
+        outletItem("generator_industrial_outlet_a",INDUSTRIAL_A,0);outletItem("generator_industrial_outlet_b",INDUSTRIAL_B,1);
+        outletItem("generator_industrial_outlet_c",INDUSTRIAL_C,2);outletItem("generator_industrial_outlet_n",INDUSTRIAL_N,3);
         item("generator_industrial_cabinet_base",INDUSTRIAL_BASE);
         item("generator_commutator",COMMUTATOR);item("generator_vertical_commutator",VERTICAL_COMMUTATOR);item("generator_winding",WINDING);item("generator_rheostat",RHEOSTAT);item("generator_carbon_pile_coil",CARBON);item("generator_carbon_pile",CARBON_STACK);LabRegistry.ITEMS.register("generator_device_connector",()->new BlockItem(CONNECTOR.get(),new Item.Properties()){
             @Override public void appendHoverText(net.minecraft.world.item.ItemStack stack,net.minecraft.world.level.Level level,java.util.List<net.minecraft.network.chat.Component> tooltip,net.minecraft.world.item.TooltipFlag flag){super.appendHoverText(stack,level,tooltip,flag);tooltip.add(net.minecraft.network.chat.Component.translatable("ied.generator.connector.hint").withStyle(net.minecraft.ChatFormatting.GRAY));}

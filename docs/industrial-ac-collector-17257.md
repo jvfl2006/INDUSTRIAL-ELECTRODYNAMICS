@@ -45,3 +45,15 @@ No new thermal/overvoltage/current thresholds have been added for industrial out
 - Recipes and optional one-click assisted multi-block placement are intentionally not included in this modeling candidate.
 
 This is a **model + source integration candidate**; do not call it a finished or tested production build.
+
+## 172.57.2 corrective installation hotfix
+The four phase items now use `IndustrialCollectorOutletItem` instead of plain `BlockItem`.
+Hold any A/B/C/N outlet item and **right-click the industrial collector master itself**.
+The item computes the matching terminal position from the placed master's actual AXIS
+(X, Y or Z), creates a synthetic placement hit on that free cell and delegates
+to Minecraft's standard BlockItem placement. No raw setBlock, no overwrites,
+and no chunk loading; if the target is occupied, an action bar message displays
+its exact coordinates. Normal manual placement at the predefined coordinates remains.
+The separate models, existing-world registry names and native phase topology
+are unchanged. This fixes difficult manual placement but does not purport to
+complete the still-pending cohesive multiblock design or in-world connection tests.

@@ -3381,8 +3381,10 @@
   "ied.catalog.generator_industrial_outlet_n.description": "Bucha industrial do neutro. Posicione dois blocos para o lado lateral positivo e um acima do coletor industrial. O neutro é independente, não é fase nem aterramento automático.",
   "ied.education.guide.industrial_outlet.purpose": "Fornecer quatro buchas industriais fisicamente separadas para um gerador trifásico estrela existente, sem duplicar a fonte elétrica.",
   "ied.education.guide.industrial_outlet.operation": "Cada saída é um conector passivo de dois terminais. O borne visível recebe o cabo; o contato interno conecta ao nó correspondente do gerador principal.",
-  "ied.education.guide.industrial_outlet.install": "Instale primeiro o coletor estrela industrial no eixo. Com eixo Z, coloque A/B/C/N um bloco acima nos deslocamentos X -2/-1/+1/+2. Com eixo X, use os deslocamentos em Z. As bases ficam sob as saídas.",
+  "ied.education.guide.industrial_outlet.install": "Instale o coletor estrela industrial na ponta do eixo. Com cada item A/B/C/N na mão, clique diretamente no coletor principal: a saída será colocada automaticamente na posição correta, se estiver livre. Também é possível montar manualmente nos offsets laterais -2/-1/+1/+2 a Y+1.",
   "ied.education.guide.industrial_outlet.configure": "Configure polos, tensão, corrente e proteção térmica no painel de sete abas do gerador. Os limites das proteções aceitam valores finitos sem teto máximo predefinido.",
   "ied.education.guide.industrial_outlet.principle": "Quatro saídas físicas remotas correspondem individualmente aos terminais A, B, C e N da fonte AC estrela na rede elétrica persistente do IED.",
-  "ied.education.guide.industrial_outlet.caution": "Este é um modelo elétrico experimental de Minecraft. Buchas desconectadas ou fora de posição não podem criar energia. Teste as fases, persistência e cabos em um mundo de teste."
+  "ied.education.guide.industrial_outlet.caution": "Este é um modelo elétrico experimental de Minecraft. Buchas desconectadas ou fora de posição não podem criar energia. Teste as fases, persistência e cabos em um mundo de teste.",
+  "ied.generator.industrial_outlet.place_hint": "Clique com este item no COLETOR TRIFÁSICO INDUSTRIAL para instalar automaticamente a saída correta.",
+  "ied.generator.industrial_outlet.blocked": "Não foi possível instalar: posição %s, %s, %s ocupada ou indisponível."
 }
