@@ -2,29 +2,42 @@ package io.github.jvfl2006.industrialelectrodynamics.mixin;
 
 import java.util.List;
 import java.util.Set;
+import net.minecraftforge.fml.loading.FMLLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
-/** Prevents referencing HBM runtime types on worlds without HBM installed. */
+/**
+ * Early-launch optional HBM integration gate.
+ *
+ * IMPORTANT: Never use Class.forName/loadClass on a Minecraft Block subtype here!
+ * Calling it during mixin PREPARE can define net.minecraft.world.level.block.Block
+ * before PuzzlesLib and other mods have prepared their Block-targeted mixins.
+ *
+ * Forge already knows which mods have been discovered at this stage. Query that
+ * metadata instead of loading/linking classes from HBM.
+ */
 public final class IedRorMixinPlugin implements IMixinConfigPlugin {
     @Override public void onLoad(String packageName) {}
     @Override public String getRefMapperConfig(){return null;}
-    @Override public boolean shouldApplyMixin(String target,String name){
-        if(name.endsWith("HbmBoxDuctConnectionMixin")) {
-            try {
-                Class.forName("com.hbm_m.block.network.BoxDuctBlock",false,
-                    IedRorMixinPlugin.class.getClassLoader());
-                return true;
-            }catch(ClassNotFoundException|LinkageError error){return false;}
-        }
-        if(!name.endsWith("IedRorInterfaceMixin")&&!name.endsWith("LeviathanProxyRorMixin"))return true;
+
+    private static boolean isHbmInstalled() {
         try {
-            ClassLoader loader=IedRorMixinPlugin.class.getClassLoader();
-            Class.forName("com.hbm_m.api.redstoneoverradio.IRORValueProvider",false,loader);
-            Class.forName("com.hbm_m.api.redstoneoverradio.IRORInteractive",false,loader);
-            return true;
-        }catch(ClassNotFoundException|LinkageError error){return false;}
+            var discovered = FMLLoader.getLoadingModList();
+            return discovered != null && discovered.getModFileById("hbm_m") != null;
+        } catch (RuntimeException | LinkageError unavailable) {
+            // During an incomplete discovery phase, fail closed: optional mixins
+            // are skipped rather than defining a vanilla Block class prematurely.
+            return false;
+        }
+    }
+
+    @Override public boolean shouldApplyMixin(String target,String name) {
+        if(name.endsWith("HbmBoxDuctConnectionMixin")
+                || name.endsWith("IedRorInterfaceMixin")
+                || name.endsWith("LeviathanProxyRorMixin"))
+            return isHbmInstalled();
+        return true;
     }
     @Override public void acceptTargets(Set<String> targets,Set<String> others){}
     @Override public List<String> getMixins(){return null;}
