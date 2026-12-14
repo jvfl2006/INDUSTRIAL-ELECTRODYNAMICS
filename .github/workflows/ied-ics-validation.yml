@@ -1,7 +1,7 @@
-name: IED-ICS 172.49 validation
+name: IED-ICS 172.50 validation
 on:
   push:
-    branches: [wip-ied-ics-17249]
+    branches: [wip-ied-ics-17250-integration]
   workflow_dispatch:
 concurrency:
   group: ied-ics-${{ github.ref }}
@@ -25,14 +25,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Build original audio assets
         run: python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
-      - name: ICS unit tests and Forge Java compilation
-        run: gradle --no-daemon --console=plain test --tests 'io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBusTest' --stacktrace
+      - name: ICS regression tests and Forge Java compilation
+        run: gradle --no-daemon --console=plain test --tests 'io.github.jvfl2006.industrialelectrodynamics.ics.*' --stacktrace
       - name: Package Forge candidate (NOT A FINAL RELEASE)
         run: gradle --no-daemon --console=plain jarJar reobfJarJar
       - name: Upload candidate only after compilation and tests pass
         uses: actions/upload-artifact@v4
         with:
-          name: ied-ics-17249-candidate-${{ github.run_number }}-${{ github.run_attempt }}
+          name: ied-ics-17250-candidate-${{ github.run_number }}-${{ github.run_attempt }}
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 7
