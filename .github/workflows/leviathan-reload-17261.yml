@@ -1,0 +1,48 @@
+name: IED Leviathan 172.61 reload preservation
+on:
+  push:
+    branches: [fix-leviathan-reload-17261]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reload-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Install audio asset generator dependency
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Guard against reintroduced implicit multiblock teardown
+        run: python3 scripts/check_leviathan_reload_17261.py
+      - name: Targeted reload tests
+        run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*LeviathanReloadGuardTest'
+      - name: Full unit regression
+        run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Build reobfuscated distributable
+        run: gradle --no-daemon --max-workers=2 --console=plain jarJar reobfJarJar
+      - name: Inspect packaged class and version
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          jars = list(Path("build/libs").glob("*-native-candidate-all.jar"))
+          assert len(jars) == 1, jars
+          with ZipFile(jars[0]) as z:
+              assert "io/github/jvfl2006/industrialelectrodynamics/turbine/leviathan/LeviathanReloadGuard.class" in z.namelist()
+              assert b"172.61" in z.read("META-INF/mods.toml")
+          print("IED_LEVIATHAN_RELOAD_17261_PACKAGE_PASS", jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.61-LEVIATHAN-RELOAD-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-native-candidate-all.jar
+          if-no-files-found: error
+          retention-days: 14
