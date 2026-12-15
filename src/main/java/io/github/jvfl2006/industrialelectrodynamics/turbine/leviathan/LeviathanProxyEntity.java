@@ -19,10 +19,12 @@ public final class LeviathanProxyEntity extends BlockEntity {
   if(level.getBlockEntity(controller) instanceof LeviathanPartEntity e)e.proxyBroken(identity,worldPosition);
  }
  public boolean checkOwner(){
-  if(level==null||level.isClientSide||controller==null||!level.hasChunkAt(controller))return false;
+  if(level==null||level.isClientSide||controller==null||identity==null||!level.hasChunkAt(controller))return false;
+  // A loaded chunk can still be waiting for its controller BlockEntity/NBT.
+  // Return false to schedule another check, but NEVER delete this proxy here:
+  // onRemove() would notify the supervisor and dismantle the entire turbine.
   var be=level.getBlockEntity(controller);
-  if(!(be instanceof LeviathanPartEntity e)||!e.validProxyOwner(identity))level.removeBlock(worldPosition,false);
-  return true;
+  return be instanceof LeviathanPartEntity e&&e.validProxyOwner(identity);
  }
  @Override public void onLoad(){
   super.onLoad();if(level!=null&&!level.isClientSide)level.scheduleTick(worldPosition,getBlockState().getBlock(),20+(int)Math.floorMod(worldPosition.asLong(),80));

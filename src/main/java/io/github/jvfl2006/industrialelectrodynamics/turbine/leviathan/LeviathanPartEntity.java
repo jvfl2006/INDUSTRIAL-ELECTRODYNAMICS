@@ -423,9 +423,11 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   super.tick();
   if(level==null||level.isClientSide)return;
   if(!isSupervisor()){
-   if(owner!=null&&level.getGameTime()%20==Math.floorMod(worldPosition.asLong(),20)&&level.hasChunkAt(owner)&&controller()==null){
-    owner=null;ownerIdentity=null;visualRpm=0;if(generatedPart){level.removeBlock(worldPosition,false);return;}markFormed(false);notifyUpdate();
-   }
+   // Chunk presence is not proof that the controller BlockEntity has finished loading.
+   // Never orphan or destroy a saved part solely because ownership lookup is transient.
+   // Explicit block removal/pickup still tears down the machine through onBroken().
+   if(owner!=null&&level.getGameTime()%20==Math.floorMod(worldPosition.asLong(),20)
+      &&level.hasChunkAt(owner)&&controller()==null)return;
    if(level instanceof net.minecraft.server.level.ServerLevel server
       &&(role()==LeviathanBlueprint.Part.INLET||role()==LeviathanBlueprint.Part.EXHAUST))
      IedHbmBoxDuctBridge.tick(server,this);
@@ -433,11 +435,15 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   }
   if(!formed){ready=false;return;}
   var report=inspect();
-  if(report.unloaded()>0||!footprintLoaded()){
+  boolean loaded=report.unloaded()==0&&footprintLoaded();
+  int invalidProxies=loaded&&report.formed()&&(!ready||level.getGameTime()%20==0)?proxyProblems(true):0;
+  var status=LeviathanReloadGuard.inspect(loaded,report.missing(),report.wrong(),invalidProxies);
+  if(status!=LeviathanReloadGuard.Status.READY){
+   // A partially restored chunk/BE graph is not a player breaking the turbine.
+   // Suspend mechanical output but preserve all owned parts, collision cells and NBT.
    if(ready){var link=outputLink();if(link!=null)try{link.load(0,0);}catch(RuntimeException ignored){}}
    ready=false;return;
   }
-  if(!report.formed()||(!ready||level.getGameTime()%20==0)&&proxyProblems(true)>0){release();return;}
   ready=true;var op=operation();
   boolean trace=steamRecordingActive()||
    io.github.jvfl2006.industrialelectrodynamics.ElectricalDiagnosticObserver.active(level,
