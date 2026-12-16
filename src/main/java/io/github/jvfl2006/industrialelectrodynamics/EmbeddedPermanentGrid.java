@@ -51,6 +51,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         final List<EmbeddedLightningPulseWire> lightning=new ArrayList<>();
         List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
+        int retrySteps,stableTicks;
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
@@ -703,21 +704,35 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var id:cables.keySet())cableLifetimes.computeIfAbsent(id,k->new Object());
         if(!worldOnly||rebuilt){lastCableSamples.clear();meters.keySet().retainAll(cables.keySet());for(var meter:meters.values())meter.reset();}
     }
-    /** Reconstruct a private candidate from the pre-tick checkpoint. No physical
-     * effects, meter samples or shaft reaction escape a rejected candidate.
-     * Scope deliberately limited to the transformer/AC-armature chain until
-     * other controllers support complete transient checkpoint contracts. */
+    /** Bound retries to detached devices whose physical histories are captured by snapshot().
+     * Passive probes are reconstructed privately; active tests and live arcs
+     * require their own transactional contracts. */
     private boolean canRetry(Island i){
-        if(!i.lightning.isEmpty()||!i.effects.empty()||!i.instruments.isEmpty())return false;
-        boolean generator=false,supervisor=false;
+        if(!i.lightning.isEmpty()||!i.effects.empty())return false;
+        for(var session:i.instruments.values())
+            if(session.spec.mode().activeTest()||session.spec.mode().shunt()||(session.probe!=null&&session.probe.failed()))return false;
+        boolean generator=false,supervisor=false,converter=false;
         for(var d:i.specs.values()){
-            String k=d.type();
-            if(EmbeddedGeneratorDevices.AC_SINGLE.equals(k)||EmbeddedGeneratorDevices.AC_DELTA.equals(k)||EmbeddedGeneratorDevices.AC_STAR.equals(k)){
+            String k=d.type();var model=i.models.get(d.id());
+            if(EmbeddedGeneratorDevices.acOutput(k)){
                 generator=true;if(!driveSamples.containsKey(d.id()))return false;
             }else if(k.equals("supervisor"))supervisor=true;
-            else if(!k.startsWith("coil:")&&!k.startsWith("RESISTOR_")&&!k.equals("source")&&!k.equals("grid:IED_TERMINAL"))return false;
+            else if(k.startsWith("converter:"))converter=true;
+            else if(model instanceof EmbeddedPersistentGridDevice.Battery
+                    ||model instanceof EmbeddedPersistentGridDevice.Reactive
+                    ||model instanceof EmbeddedPersistentGridDevice.Resistor
+                    ||k.startsWith("coil:")||k.startsWith("transformer:")
+                    ||k.startsWith("conductor:")||k.equals("source")
+                    ||k.equals(NativeCableJunction.TYPE)||k.equals(EmbeddedGeneratorDevices.WINDING)
+                    ||k.equals(EmbeddedGeneratorDevices.CONNECTOR)||k.equals(EmbeddedGeneratorDevices.HOUSING))continue;
+            else if(model instanceof EmbeddedPersistentGridSeriesDevice series){
+                var kind=series.kind;
+                if(!(kind.bus()||kind.junction()||kind.compactConnector()||kind.extendedLab()
+                    ||kind.family==GridKind.ANCHOR||kind.family==GridKind.POST||kind.family==GridKind.SUSPENSION
+                    ||kind.family==GridKind.BUSHING||kind.switching||kind==GridKind.FUSE))return false;
+            }else return false;
         }
-        return generator&&supervisor;
+        return converter||(generator&&supervisor);
     }
     /** The passive divider tap carries microamperes. Tighten KCL only on the
      * output conductor and all its wired continuations, not on the power circuit.
@@ -765,6 +780,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var link:next.meshContacts)next.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,next.nodes.get(link.a()),next.nodes.get(link.b())));
             for(var link:next.metalContacts)next.network.addWire(new ElectricWire(.02f,next.nodes.get(link.a()),next.nodes.get(link.b())));
             markInstrumentPrecision(next);
+            for(var e:original.instruments.entrySet()){
+                var spec=e.getValue().spec;
+                var red=spec.mode().probes?next.nodes.get(spec.red()):null;
+                var black=spec.mode().probes?next.nodes.get(spec.black()):null;
+                var clamp=spec.mode().clamp?next.branches.get(spec.clamp()):null;
+                var clampNode=spec.mode().clamp?next.nodes.get(next.cables.get(spec.clamp()).a()):null;
+                next.instruments.put(e.getKey(),new EmbeddedDM300Session(spec,next.network,red,black,clamp,clampNode));
+            }
             next.network.setDirty();return next;
         }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
     }
@@ -857,7 +880,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var meterBindings=metersByIsland.getOrDefault(i,List.of());
                 attemptedIslands++;
                 boolean storm=!i.lightning.isEmpty();
-                int steps=storm?Math.max(128,multiTicks):multiTicks;
+                int steps=Math.max(i.retrySteps,storm?Math.max(128,multiTicks):multiTicks);
                 for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
                 var fieldTraces=beginFieldWaveforms(i,trackedFields,steps);
@@ -889,11 +912,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     numericalFailure=ex;
                     if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
                 }
-                // Retry the complete 50 ms interval at double resolution, only
-                // for reproducible checkpoint-only islands. Keep the original
-                // diagnostic on a rejected retry and never relax the residual.
-                if(numericalFailure==null&&!i.network.lastSolveValid()&&steps<512&&meterBindings.isEmpty()&&canRetry(i)){
-                    int finer=Math.min(512,steps*2);
+                // Re-run the entire game interval from its pre-tick checkpoint.
+                // No rejected substep contributes energy, effects or thermal samples.
+                // Keep the original diagnostic if every bounded trial fails.
+                boolean retried=false;
+                if((numericalFailure!=null||!i.network.lastSolveValid())&&steps<1024&&canRetry(i)){
+                    for(int finer=Math.min(1024,steps*2);;finer=Math.min(1024,finer*2)){
                     Island candidate=null;boolean accepted=false;
                     try{
                         candidate=retryCandidate(i,before,beforeLines);
@@ -911,14 +935,21 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                                 double amps=trialBranches.get(k).getValue().current();trialI2t[k]+=amps*amps*candidate.network.getDeltaTime();
                                 if(!Double.isFinite(trialI2t[k]))throw new ArithmeticException("retry cable I2t");
                             }
+                            for(var instrument:candidate.instruments.values())instrument.sample(gameTick);
                             if(!watched.isEmpty())candidate.voltageSweep.sample(candidate.nodes,candidate.network.isConverged());
                         }
                         if(candidate.network.lastSolveValid()){
                             if(traceIsland)traceLine("RETRY_ACCEPTED "+gameTick+" "+i.specs.keySet().iterator().next());
-                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;fieldTraces=trialFieldTraces;accepted=true;
+                            candidate.retrySteps=finer;
+                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;fieldTraces=trialFieldTraces;accepted=true;retried=true;numericalFailure=null;
+                            // Old cable meters sampled part of the rejected interval.
+                            // Restart their windows instead of publishing mixed measurements.
+                            for(var binding:meterBindings)binding.meter().reset();
                         }
                     }catch(ArithmeticException ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
                     finally{if(candidate!=null&&!accepted)candidate.close();}
+                    if(accepted||finer>=1024)break;
+                    }
                 }
                 if(numericalFailure!=null||!i.network.lastSolveValid()){
                     var representative=i.specs.keySet().iterator().next();
@@ -939,6 +970,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     else
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
+                }
+                if(!retried&&i.retrySteps>0&&++i.stableTicks>=40){
+                    i.retrySteps/=2;i.stableTicks=0;
+                    if(i.retrySteps<=multiTicks)i.retrySteps=0;
                 }
                 for(int k=0;k<thermalBranches.size();k++)transientI2t.put(thermalBranches.get(k).getKey(),i2t[k]);
                 for(var entry:i.models.entrySet()){

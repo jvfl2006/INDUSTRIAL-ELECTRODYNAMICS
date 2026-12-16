@@ -422,6 +422,52 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void converterIslandRetriesWholeIntervalWithoutDoubleCounting(boolean arithmetic) throws ReflectiveOperationException {
+        var src=source(1,0);var ss=src.state();ss.getCompound("IEDSource").putDouble("DC",24);
+        try(var g=new EmbeddedPermanentGrid()){
+            g.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),ss),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),
+                    "converter:LAB_EXTENDED_INVERTER_SINGLE",new CompoundTag()),resistor(3,2)),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                    cable(13,2,2,3,0,.25),cable(14,2,3,3,1,.25)));
+            var cfg=new CompoundTag();cfg.putDouble("volts",12);cfg.putDouble("hz",50);cfg.putBoolean("enabled",true);
+            g.configureFamily(id(2),cfg);
+            for(int tick=0;tick<60;tick++){g.tick(tick,128);assertTrue(g.allIslandsConvergedLastTick());}
+            g.monitorCable(id(11));
+            var saved=g.save();
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var island=((Map<?,?>)index.get(g)).get(id(1));
+            var f=island.getClass().getDeclaredField("network");f.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)f.get(island);
+            int stamp=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=stamp+2){
+                        if(arithmetic)throw new ArithmeticException("test-only converter transient");
+                        residual.add(0,Double.NaN);
+                    }
+                }
+            });
+            try(var reference=EmbeddedPermanentGrid.restore(saved)){
+                reference.tick(60,256);
+                g.tick(60,128);
+                assertFalse(g.suspended(id(2)),g.diagnosticReport());
+                assertTrue(g.allIslandsConvergedLastTick());
+                assertNotSame(island,((Map<?,?>)index.get(g)).get(id(1)));
+                assertTrue(g.numericalDiagnostic(id(2)).isEmpty());
+                assertTrue(g.meterReading(id(11)).isEmpty(),"reject partial meter windows");
+                near(energy(reference),energy(g));
+                var expected=reference.deviceState(id(2)).getCompound("IEDConverter");
+                var actual=g.deviceState(id(2)).getCompound("IEDConverter");
+                for(String key:List.of("inputJ","outputJ","storedJ","lossJ","lastBus","busEnvelope","lastOutputW"))near(expected.getDouble(key),actual.getDouble(key));
+                assertFalse(actual.getBoolean("fault"));
+                g.tick(61,128);assertFalse(g.suspended(id(2)));
+            }
+        }
+    }
     @Test void everyAdvancedInverterFamilyDeliversOrdinaryGameEnergyAndRetainsStop(){
         // Same benign virtual bench supply for every registered inverter family.
         // This exercises native wiring and control, not equipment rating acceptance.

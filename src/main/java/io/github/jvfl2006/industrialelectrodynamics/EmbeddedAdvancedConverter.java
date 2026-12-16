@@ -30,6 +30,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             if(t.getInt("schema")!=1)throw new IllegalArgumentException("Unknown industrial converter state");
             enabled=t.getBoolean("enabled");reverse=t.getBoolean("reverse");regulated=kind.mode==ConverterKind.Mode.RECTIFY&&t.getBoolean("regulated");dcTarget=t.contains("dcTarget",99)?number(t,"dcTarget"):dcTarget;fault=t.getString("faultCode");
             volts=number(t,"volts");hz=number(t,"hz");angle=number(t,"angle");stored=number(t,"storedJ");loss=number(t,"lossJ");inputJ=number(t,"inputJ");outputJ=number(t,"outputJ");unresolved=number(t,"unresolvedJ");temperature=number(t,"temperature");
+            lastBus=t.contains("lastBus",99)?number(t,"lastBus"):0;busEnvelope=t.contains("busEnvelope",99)?Math.max(0,number(t,"busEnvelope")):0;lastOutputW=t.contains("lastOutputW",99)?Math.max(0,number(t,"lastOutputW")):0;load=t.contains("load",99)?Math.max(0,Math.min(1,number(t,"load"))):0;
             if(volts<1||volts>kind.acRating||hz<1||hz>400||stored<0||stored>capacity()||dcTarget<1||dcTarget>kind.dcRating||loss<0||unresolved<0||temperature< -100)throw new IllegalArgumentException("Invalid industrial converter state");
         }
         if(!fault.isEmpty())enabled=false;
@@ -230,6 +231,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
     @Override void endTick(long tick){if(!enabled&&stored>0){double j=stored*(1-Math.exp(-.05/1.5));stored-=j;heat(j,.05);}}
     @Override CompoundTag snapshot(){
         var t=new CompoundTag();t.putInt("schema",1);t.putBoolean("formed",true);t.putBoolean("enabled",enabled);t.putBoolean("reverse",reverse);t.putBoolean("regulated",regulated);t.putDouble("dcTarget",dcTarget);t.putBoolean("fault",!fault.isEmpty());t.putString("faultCode",fault);t.putDouble("volts",volts);t.putDouble("hz",hz);t.putDouble("angle",angle);t.putDouble("storedJ",stored);t.putDouble("lossJ",loss);t.putDouble("inputJ",inputJ);t.putDouble("outputJ",outputJ);t.putDouble("unresolvedJ",unresolved);t.putDouble("temperature",temperature);t.putDouble("heat",Math.max(0,temperature-25));t.putDouble("load",load);
+        t.putDouble("lastBus",lastBus);t.putDouble("busEnvelope",busEnvelope);t.putDouble("lastOutputW",lastOutputW);
         saved.put("IEDConverter",t);return saved.copy();
     }
     @Override CompoundTag apiPanel(){
