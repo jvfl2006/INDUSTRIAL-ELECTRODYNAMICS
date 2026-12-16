@@ -13,6 +13,7 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook;
  */
 final class EmbeddedPowerDiodeWire extends AbstractElectricWire implements ISolverHook {
     private final PowerDiode model;
+    private final PowerDiode.Tangent conducting,blocking;
     private boolean reversed;
     private double g, intercept;
     EmbeddedPowerDiodeWire(PowerDiode model,IElectricNode anode,IElectricNode cathode) {
@@ -20,6 +21,8 @@ final class EmbeddedPowerDiodeWire extends AbstractElectricWire implements ISolv
         if(model==null||model.offConductance()<1e-8||anode==null||cathode==null||anode==cathode)
             throw new IllegalArgumentException("Diode requires distinct nodes and finite reverse conductance");
         this.model=model;g=model.offConductance();
+        conducting=new PowerDiode.Tangent(model.offConductance()+1/model.onResistance(),-model.forwardDrop()/model.onResistance());
+        blocking=new PowerDiode.Tangent(model.offConductance(),0);
     }
     @Override public double conductance(){return g;}
     @Override public double current(){
@@ -32,7 +35,7 @@ final class EmbeddedPowerDiodeWire extends AbstractElectricWire implements ISolv
         if(network==null)return;
         double sign=reversed?-1:1,v=sign*potentialDifference();
         if(!Double.isFinite(v))return;
-        var tangent=model.tangent(v);
+        var tangent=v>model.forwardDrop()?conducting:blocking;
         double old=g;
         g=tangent.conductance();
         intercept=sign*tangent.intercept();

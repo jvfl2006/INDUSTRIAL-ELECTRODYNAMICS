@@ -64,6 +64,8 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public Function<Boolean, Integer> maxIterations = b -> 200;
 
     private IMNA mna;
+    private final IAdmittanceAdder admittanceAdder=(row,col,value)->mna.jacobianAdd(row,col,value);
+    private final IResidualAdder rhsAdder=(row,value)->mna.rhsAdd(row,value);
     private record SavedValue(INode node,double value) {}
     private boolean loggingEnabled;
     public void setLogsEnabled(boolean enabled){loggingEnabled=enabled;}
@@ -383,7 +385,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         if(countUpdates) {
             ++conductanceUpdates;
         }
-        wire.stamp(mna::jacobianAdd, change);
+        wire.stamp(admittanceAdder, change);
     }
 
     public void alterConductanceMatrix(int row, int column, double change) {
@@ -479,7 +481,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
                 }
             }
             if(skip) continue;
-            wire.stamp(mna::jacobianAdd, G);
+            wire.stamp(admittanceAdder, G);
         }
 
         if(exactGameClock&&!staleWires.isEmpty())throw new IllegalStateException("Stale branch during native matrix assembly");
@@ -503,7 +505,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
             try {
                 // This is using the same method as wires but coupling nodes,
                 // probably shouldn't target eliminated nodes.
-                node.couple(mna::jacobianAdd);
+                node.couple(admittanceAdder);
             } catch(IllegalArgumentException | NullPointerException e) {
                 if(exactGameClock)throw new IllegalStateException("Invalid native coupling",e);
                 if(LOGGER!=null)LOGGER.error("Failed to couple {}:", node, e);
@@ -750,7 +752,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
                 }
             }
             if(!skip)
-                residual.addStaticResidual(mna::rhsAdd);
+                residual.addStaticResidual(rhsAdder);
         }
     }
 

@@ -261,10 +261,12 @@ public class JavaMNA implements IMNA {
         ResidualVector.add(row, 0, value);
     }
 
+    private final IResidualAdder residualAdder=this::residualAdd;
+
     private void computeResidual() {
         for(int row=0;row<ResidualVector.getNumRows();row++)ResidualVector.data[row]=-RHSVector.data[row];
         for(var hook : network.innerHooks()) {
-            hook.addResidual(this::residualAdd);
+            hook.addResidual(residualAdder);
         }
         CommonOps_DDRM.changeSign(ResidualVector);
     }

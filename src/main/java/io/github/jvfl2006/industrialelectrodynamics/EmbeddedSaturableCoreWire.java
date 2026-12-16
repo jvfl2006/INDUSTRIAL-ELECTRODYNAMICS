@@ -5,6 +5,7 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
  * accepted flux; the end-state determines the saturation segment. */
 class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwareWire,ISolverHook,IOuterHook{
  private final CoreMagnetics core;
+ private final CoreMagnetics.CompanionWorkspace companion=new CoreMagnetics.CompanionWorkspace();
  private double flux,lastVoltage,stepFlux,stepVoltage,intercept,stepL;
  private final io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard guard=new io.github.jvfl2006.industrialelectrodynamics.physics.RingingGuard();
  private boolean backwardEuler;
@@ -20,7 +21,9 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
  @Override public boolean isSource(){return true;}
  @Override public boolean safeguardedNewton(){return true;}
  @Override public double conductance(){double h=getDeltaTime()*theta();return h/(stepL+R*h);}
- private CoreMagnetics.Companion candidate(double voltage){return core.companion(stepFlux,stepVoltage,voltage,getDeltaTime(),theta(),R);}
+ private CoreMagnetics.CompanionWorkspace candidate(double voltage){
+  core.companionInto(stepFlux,stepVoltage,voltage,getDeltaTime(),theta(),R,companion);return companion;
+ }
  @Override public void preSolve(){
   double old=conductance();stepFlux=flux;stepVoltage=lastVoltage;backwardEuler=guard.damping();
   var p=candidate(potentialDifference());stepL=p.inductance();intercept=p.intercept();

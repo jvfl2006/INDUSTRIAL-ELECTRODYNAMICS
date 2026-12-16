@@ -20,6 +20,11 @@ public record PowerDiode(double forwardDrop, double onResistance, double offCond
             ?new Tangent(offConductance+1/onResistance,-forwardDrop/onResistance)
             :new Tangent(offConductance,0);
     }
-    public double current(double voltage) {return tangent(voltage).current(voltage);}
+    public double current(double voltage) {
+        if(!Double.isFinite(voltage))throw new IllegalArgumentException("Invalid voltage");
+        return voltage>forwardDrop
+            ?(offConductance+1/onResistance)*voltage-forwardDrop/onResistance
+            :offConductance*voltage+0.0;
+    }
     public double watts(double voltage) {return voltage*current(voltage);}
 }
