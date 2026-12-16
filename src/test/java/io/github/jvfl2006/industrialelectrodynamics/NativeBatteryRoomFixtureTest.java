@@ -35,13 +35,15 @@ class NativeBatteryRoomFixtureTest {
         var resistor=new CompoundTag();resistor.putDouble("temperature",20);resistor.putDouble("dissipated",0);
         resistor.putDouble("damage",0);resistor.putDouble("resistance",100);
         var ds=new ArrayList<EmbeddedPermanentGrid.Device>();
-        ds.add(device(1,"BATTERY_TEST",wrap("IEDBattery",battery)));
+        ds.add(device(1,"BATTERY_TEST",wrap("IEDBattery",battery.copy())));
+        for(int j=8;j<=10;j++)ds.add(device(j,"BATTERY_TEST",wrap("IEDBattery",battery.copy())));
         ds.add(device(2,"converter:INVERTER_THREE",new CompoundTag()));
         for(int j=0;j<3;j++)ds.add(device(3+j,"supervisor",transformer(j)));
         ds.add(device(6,"converter:MV_RECTIFIER_3K3",new CompoundTag()));
         ds.add(device(7,"RESISTOR_BANK",wrap("IEDDevice",resistor)));
         var cs=new ArrayList<EmbeddedPermanentGrid.Cable>();
-        cs.add(cable(100,1,0,2,4));cs.add(cable(101,1,1,2,5));
+        cs.add(cable(100,1,0,2,4));cs.add(cable(101,10,1,2,5));
+        cs.add(cable(102,1,1,8,0));cs.add(cable(103,8,1,9,0));cs.add(cable(104,9,1,10,0));
         for(int j=0;j<3;j++){
             cs.add(cable(110+3*j,2,j,3+j,0));
             cs.add(cable(111+3*j,2,3,3+j,1));
@@ -52,7 +54,7 @@ class NativeBatteryRoomFixtureTest {
         var g=new EmbeddedPermanentGrid();
         try{
             g.importAll(ds,cs);
-            var inv=new CompoundTag();inv.putDouble("volts",3);inv.putDouble("hz",60);inv.putBoolean("enabled",true);
+            var inv=new CompoundTag();inv.putDouble("volts",10);inv.putDouble("hz",60);inv.putBoolean("enabled",true);
             g.configureFamily(id(2),inv);
             var rect=new CompoundTag();rect.putDouble("volts",30);rect.putDouble("hz",60);rect.putBoolean("enabled",true);
             g.configureFamily(id(6),rect);
@@ -61,11 +63,12 @@ class NativeBatteryRoomFixtureTest {
     }
     @Test void loadedChainAcceptsAllTicksAndSurvivesReload(){
         try(var g=create()){
-            long[] samples=new long[40];
-            for(int tick=0;tick<80;tick++){
-                if(tick==40)g.configureResistor(id(7),200);
+            int warm=160,measured=80;
+            long[] samples=new long[measured];
+            for(int tick=0;tick<warm+measured;tick++){
+                if(tick==warm)g.configureResistor(id(7),200);
                 long started=System.nanoTime();g.tick(tick,128);
-                if(tick>=40)samples[tick-40]=System.nanoTime()-started;
+                if(tick>=warm)samples[tick-warm]=System.nanoTime()-started;
                 assertFalse(g.suspended(id(2)),g::diagnosticReport);
             }
             var bridge=g.livePanel(id(6));var inverter=g.livePanel(id(2));
@@ -73,12 +76,12 @@ class NativeBatteryRoomFixtureTest {
             assertEquals("",bridge.getString("faultCode"),bridge::toString);
             double energy=g.deviceState(id(7)).getCompound("IEDDevice").getDouble("dissipated");
             Arrays.sort(samples);
-            System.out.printf(Locale.ROOT,"Native battery room smoke: p50=%d ns p95=%d ns max=%d ns loadJ=%.12g%n",samples[20],samples[38],samples[39],energy);
-            assertTrue(energy>0,()->"No load energy: "+bridge+" / "+inverter);
+            System.out.printf(Locale.ROOT,"Native battery room smoke: p50=%d ns p95=%d ns max=%d ns loadJ=%.12g%n",samples[measured/2],samples[(int)(measured*.95)],samples[measured-1],energy);
+            assertTrue(energy>.1,()->"No load energy: "+bridge+" / "+inverter);
             assertTrue(g.livePanel(id(1)).getDouble("soc")<.7);
             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
                 assertEquals(energy,restored.deviceState(id(7)).getCompound("IEDDevice").getDouble("dissipated"),0);
-                restored.tick(80,128);
+                restored.tick(warm+measured,128);
                 assertFalse(restored.suspended(id(2)),restored::diagnosticReport);
             }
         }

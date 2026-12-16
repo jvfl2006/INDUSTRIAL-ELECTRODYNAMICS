@@ -81,3 +81,30 @@ jobs:
               for failure in root.findall('.//failure'):
                   print(failure.attrib.get('message',''))
           PY
+      - name: Same runner baseline native room smoke
+        if: always()
+        run: |
+          set -e
+          git fetch --depth=1 origin 033ca4a6901ccb90ef8357840145ca8421c30f34
+          base="$RUNNER_TEMP/ied-baseline-room"
+          git worktree add --detach "$base" FETCH_HEAD
+          fixture=src/test/java/io/github/jvfl2006/industrialelectrodynamics/NativeBatteryRoomFixtureTest.java
+          cp "$fixture" "$base/$fixture"
+          # Same generated assets and Java/Gradle environment, no JAR published.
+          python3 "$base/tools/generate_electrical_audio.py" "$base/src/main/resources/assets/industrialelectrodynamics/sounds"
+          set +e
+          gradle --no-daemon --max-workers=2 --console=plain -p "$base" test --tests '*NativeBatteryRoomFixtureTest'
+          result=$?
+          set -e
+          python3 - "$base" <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          import sys
+          for path in Path(sys.argv[1], 'build/test-results/test').glob('*NativeBatteryRoomFixtureTest.xml'):
+              root=ET.parse(path).getroot()
+              print('BASELINE',root.attrib)
+              print(root.findtext('system-out',''))
+              for failure in root.findall('.//failure'):
+                  print(failure.attrib.get('message',''))
+          PY
+          exit "$result"

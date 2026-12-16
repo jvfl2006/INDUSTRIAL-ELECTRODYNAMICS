@@ -81,7 +81,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             for(var d:diodes)b.addWire(d);
         }else{busP=input[0];busN=input[1];}
         if(kind.mode==ConverterKind.Mode.RECTIFY){
-            dcRegulator=new EmbeddedInverterPortWire(output[0],output[1]);b.addWire(dcRegulator);
+            dcRegulator=new EmbeddedInverterPortWire(output[0],output[1]);b.addWire(dcRegulator);ports=new EmbeddedInverterPortWire[]{dcRegulator};
             var bypass=new EmbeddedMonitoredResistance(OPEN,busP,output[0]){};b.addWire(bypass);
             b.addWire(new Controller(busP,busN,busP,busN,true,bypass));return;
         }
@@ -176,7 +176,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
                 heat(diodeLoss+resLoss+branchLoss,dt);live=enabled&&fault.isEmpty();
             }else{
                 consumed=resLoss+diodeLoss;double absorbed=0;delivered=0;outputCurrent=rectifier?(bypass.getNode1()==busP?bypass.current():-bypass.current())-dcRegulator.orientedCurrent():-ports[0].orientedCurrent();
-                for(var port:rectifier?new EmbeddedInverterPortWire[]{dcRegulator}:ports){double w=port.internalPower()*dt;delivered+=Math.max(0,-w);absorbed+=Math.max(0,w);}
+                for(var port:ports){double w=port.internalPower()*dt;delivered+=Math.max(0,-w);absorbed+=Math.max(0,w);}
                 double bypassLoss=rectifier?Math.max(0,bypass.internalPower())*dt:0;
                 consumed+=bypassLoss;
                 // Actual drawn input is counted even when protection rejects it.
@@ -189,9 +189,9 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             if(kind.mode!=ConverterKind.Mode.INVERT){
                 // Actual AC terminal current: sum all connected bridge wires
                 // with the terminal's passive sign convention.
-                inputCurrent=0;double actual=0;for(var node:input){double phaseI=0;for(var d:diodes){if(d.getNode1()==node)phaseI+=d.current();else if(d.getNode2()==node)phaseI-=d.current();}
+                inputCurrent=0;double actual=0;for(int index=0;index<input.length;index++){var node=input[index];double phaseI=0;for(var d:diodes){if(d.getNode1()==node)phaseI+=d.current();else if(d.getNode2()==node)phaseI-=d.current();}
                     // Each secondary is electrically floating; do not subtract a reference on the other bridge.
-                    int index=java.util.Arrays.asList(input).indexOf(node),reference=kind.twelvePulse()?index/3*3:0;
+                    int reference=kind.twelvePulse()?index/3*3:0;
                     actual+=(node.getVoltage()-input[reference].getVoltage())*phaseI*dt;if(index==0)inputCurrent=phaseI;
                     if(Math.abs(phaseI)>kind.amps*Math.sqrt(2)*1.5)trip("AC INPUT OVERCURRENT");}
                 consumed=actual;
