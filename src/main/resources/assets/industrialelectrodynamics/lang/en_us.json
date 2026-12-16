@@ -3364,5 +3364,20 @@
   "block.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Monolithic Industrial Three-Phase Collector",
   "item.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Monolithic Industrial Three-Phase Collector",
   "ied.catalog.generator_ac_pickup_star_industrial.description": "One giant collector block: visual size 5 × 4 × 3 blocks, four widely spaced A/B/C/N bushings, and direct alternator controls. Place once on an X/Y/Z shaft; connect IED cables directly to its upper lugs. No auxiliary modules.",
-  "ied.generator.monoblock.info": "One 5×4×3 collector | built-in A/B/C/N | X/Y/Z axis"
+  "ied.generator.monoblock.info": "One 5×4×3 collector | built-in A/B/C/N | X/Y/Z axis",
+  "item.industrialelectrodynamics.portable_radio_remote": "Portable ROR Remote",
+  "ied.portable_radio.title": "Portable Redstone over Radio Remote",
+  "ied.portable_radio.frequency": "Frequency: %s",
+  "ied.portable_radio.tooltip": "Right-click: toggle | Shift + right-click: configure",
+  "ied.portable_radio.frequency_label": "HBM ROR channel",
+  "ied.portable_radio.save": "Save frequency",
+  "ied.portable_radio.enable": "ON (15)",
+  "ied.portable_radio.disable": "OFF (0)",
+  "ied.portable_radio.help": "Use original HBM Receiver torch with same channel",
+  "ied.portable_radio.invalid": "Invalid channel (1-48 characters, no spaces)",
+  "ied.portable_radio.saved": "Frequency saved: %s",
+  "ied.portable_radio.on": "ROR %s: ON (15)",
+  "ied.portable_radio.off": "ROR %s: OFF (0)",
+  "ied.portable_radio.no_hbm": "Install HBM Modernized to use Redstone over Radio",
+  "ied.portable_radio.limit": "256 channels per dimension reached"
 }

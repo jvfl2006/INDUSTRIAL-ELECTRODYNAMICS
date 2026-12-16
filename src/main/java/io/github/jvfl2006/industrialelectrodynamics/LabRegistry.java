@@ -119,6 +119,7 @@ public final class LabRegistry {
     public static final java.util.Map<String,RegistryObject<Item>> GRID_ITEMS=new java.util.LinkedHashMap<>();
     public static final java.util.Map<String,RegistryObject<Block>> TOWER=new java.util.LinkedHashMap<>();
     public static final RegistryObject<Item> DM300=ITEMS.register("dm300",()->new DM300Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PORTABLE_RADIO_REMOTE=ITEMS.register("portable_radio_remote",()->new PortableRadioItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> WIRE_CUTTERS=ITEMS.register("wire_cutters",()->new Item(new Item.Properties().durability(384)));
     public static final RegistryObject<Item> HOT_STICK=ITEMS.register("hot_stick",()->new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> INSULATING_SHIELD=ITEMS.register("insulating_shield",()->new Item(new Item.Properties().durability(240)));

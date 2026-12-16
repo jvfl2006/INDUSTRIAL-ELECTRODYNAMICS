@@ -1,0 +1,57 @@
+name: IED portable native HBM ROR 172.62
+on:
+  push:
+    branches: [feature/ied-portable-ror-17262]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-portable-ror-17262-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  forge-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Verify exact HBM beta.2 radio ABI
+        run: |
+          curl --fail --location --retry 4 --retry-delay 4 --silent --show-error -o /tmp/hbm-beta2.jar 'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar'
+          javap -classpath /tmp/hbm-beta2.jar com.hbm_m.blockentity.network.radio.RTTYNetwork > /tmp/rtty-abi.txt
+          grep -F 'void broadcast(net.minecraft.world.level.Level, java.lang.String, java.lang.Object);' /tmp/rtty-abi.txt
+      - name: Generate native electrical audio dependencies
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Full unit regressions and native packaging
+        run: gradle --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
+      - name: Validate jar, new item and version
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          jars=[p for p in pathlib.Path('build/libs').glob('*-all.jar') if '172.62' in p.name]
+          assert len(jars)==1,jars
+          with zipfile.ZipFile(jars[0]) as z:
+              entries=set(z.namelist())
+              base='io/github/jvfl2006/industrialelectrodynamics/'
+              for cls in ('PortableRadioRules','PortableRadioState','PortableRadioItem','PortableRadioNetwork','PortableRadioScreen'):
+                  assert base+cls+'.class' in entries, cls
+              assert 'assets/industrialelectrodynamics/models/item/portable_radio_remote.json' in entries
+              assert 'assets/industrialelectrodynamics/textures/item/portable_radio_remote.png' in entries
+              assert not any(x.startswith('com/hbm_m/') for x in entries)
+              assert '172.62' in z.read('META-INF/mods.toml').decode()
+          print('IED_PORTABLE_ROR_17262_PACKAGE_PASS',jars[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IED-172.62-PORTABLE-ROR-${{ github.run_number }}-${{ github.run_attempt }}
+          path: build/libs/*-all.jar
+          if-no-files-found: error
+          retention-days: 14

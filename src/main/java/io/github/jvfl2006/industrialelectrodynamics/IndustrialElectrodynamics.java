@@ -25,6 +25,7 @@ public final class IndustrialElectrodynamics {
         LabNetwork.init();
         CableEntityNetwork.init();
         DM300Network.init();
+        PortableRadioNetwork.init();
         io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualNetwork.init();
         bus.addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.addListener(LabCommands::register);

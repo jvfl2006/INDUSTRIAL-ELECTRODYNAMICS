@@ -3364,5 +3364,20 @@
   "block.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Coletor Trifásico Industrial Monobloco",
   "item.industrialelectrodynamics.generator_ac_pickup_star_industrial": "Coletor Trifásico Industrial Monobloco",
   "ied.catalog.generator_ac_pickup_star_industrial.description": "Coletor gigante de um único bloco: volume visual de 5 × 4 × 3 blocos, quatro buchas espaçadas A/B/C/N, acesso direto à interface do alternador. Instale uma vez no eixo X/Y/Z e conecte os cabos IED às quatro ponteiras superiores. Sem módulos auxiliares.",
-  "ied.generator.monoblock.info": "Equipamento único 5×4×3 | A/B/C/N integrados | eixo X/Y/Z"
+  "ied.generator.monoblock.info": "Equipamento único 5×4×3 | A/B/C/N integrados | eixo X/Y/Z",
+  "item.industrialelectrodynamics.portable_radio_remote": "Controle remoto ROR",
+  "ied.portable_radio.title": "Controle portátil de Redstone over Radio",
+  "ied.portable_radio.frequency": "Frequência: %s",
+  "ied.portable_radio.tooltip": "Clique direito: alternar | Shift + clique direito: configurar",
+  "ied.portable_radio.frequency_label": "Frequência do HBM ROR",
+  "ied.portable_radio.save": "Salvar frequência",
+  "ied.portable_radio.enable": "LIGAR (15)",
+  "ied.portable_radio.disable": "DESLIGAR (0)",
+  "ied.portable_radio.help": "Use a tocha Receiver original do HBM na mesma frequência",
+  "ied.portable_radio.invalid": "Frequência inválida (1 a 48 caracteres sem espaços)",
+  "ied.portable_radio.saved": "Frequência configurada: %s",
+  "ied.portable_radio.on": "ROR %s: LIGADO (15)",
+  "ied.portable_radio.off": "ROR %s: DESLIGADO (0)",
+  "ied.portable_radio.no_hbm": "Instale HBM Modernized para usar Redstone over Radio",
+  "ied.portable_radio.limit": "Limite de 256 frequências por dimensão atingido"
 }

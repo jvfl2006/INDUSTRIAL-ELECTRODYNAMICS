@@ -131,7 +131,7 @@ public final class CreativeCatalog {
         );
         case AUTOMATION -> List.of(
             family("Industrial monitors", "ics_monitor", "ics_gauge", "ics_graph", "ics_numitron", "ics_indicator", "ics_matrix"),
-            family("Control stations", "ics_button"),
+            family("Control stations", "ics_button", "portable_radio_remote"),
             family("Industrial data bus", "ics_data_cable", "ics_radio"),
             family("Engineering handbook", "handbook_automation_control")
         );
