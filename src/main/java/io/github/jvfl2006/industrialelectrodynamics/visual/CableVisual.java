@@ -29,6 +29,9 @@ public record CableVisual(UUID id, Vec3 a, Vec3 b, double horizontal, double ver
             if(length>512)throw new IllegalArgumentException("route too long");
         }
     }
+    /** Cable tints are RGB in saved/network records; cable surfaces are opaque. */
+    public static int opaqueColor(int rgb){return rgb|0xff000000;}
+    public int renderColor(){return opaqueColor(color);}
     public boolean routed(){return !route.isEmpty();}
     private static boolean finite(Vec3 p){return p!=null&&Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z)&&Math.abs(p.x)<=3e7&&Math.abs(p.z)<=3e7&&Math.abs(p.y)<=4096;}
     public CableVisual exposed(){return new CableVisual(id,a,b,horizontal,vertical,thickness,new ResourceLocation("industrialelectrodynamics","textures/special/copper_wire.png"),-1,route);}

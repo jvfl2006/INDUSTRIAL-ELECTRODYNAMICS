@@ -12,7 +12,9 @@ public enum CableProfile {
     // inferred cross sections. Their coefficients are the original JSON values.
     LEGACY_OVERHEAD_ALUMINIUM("overhead_aluminium", Material.ALUMINIUM,1000,96,false,.00024,6),
     LEGACY_HEAVY_COPPER("heavy_copper_cable", Material.COPPER,1400,48,false,.00018,8),
-    LEGACY_CONTROL_CABLE("insulated_control_cable", Material.COPPER,35,32,true,.0035,2);
+    LEGACY_CONTROL_CABLE("insulated_control_cable", Material.COPPER,35,32,true,.0035,2),
+    // Appended to preserve the identity of existing cable profiles.
+    IED_COPPER_70_INSULATED("ied_copper_70_insulated", Material.COPPER,70,240,48,true,90);
     public enum Material {
         COPPER(1.724e-8, .00393, 8960, 385),
         ALUMINIUM(2.82e-8, .00403, 2700, 900);

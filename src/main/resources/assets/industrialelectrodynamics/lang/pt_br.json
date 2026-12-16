@@ -3391,5 +3391,8 @@
   "ied.portable_radio.panel.add_label": "NOVA FREQUÊNCIA",
   "ied.portable_radio.panel.footer": "Até %s canais | Selecione à esquerda, ligue à direita",
   "ied.portable_radio.row.on": "LIGADO",
-  "ied.portable_radio.row.off": "DESLIG."
+  "ied.portable_radio.row.off": "DESLIG.",
+  "item.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
+  "block.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
+  "ied.catalog.ied_copper_70_insulated.description": "Condutor de cobre isolado de grande seção para distribuição elétrica."
 }

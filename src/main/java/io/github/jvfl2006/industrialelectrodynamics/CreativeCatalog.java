@@ -89,7 +89,7 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_electrical_components")
         );
         case WIRING -> List.of(
-            family("Copper conductors", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70"),
+            family("Copper conductors", "ied_copper_2_5", "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_70", "ied_copper_70_insulated"),
             family("Aluminium conductors", "ied_aluminium_240"),
             family("Wire connection points", "ied_wire_terminal", "ied_wire_relay", "ied_terminal", "ied_junction"),
             family("Extended laboratory distribution", "lab_extended_terminal", "lab_extended_junction", "lv_terminal", "hv245_terminal", "ehv_terminal", "uhv_terminal", "uhvplus_terminal", "experimental_terminal", "lv_junction", "hv245_junction", "ehv_junction", "uhv_junction", "uhvplus_junction", "experimental_junction"),

@@ -33,7 +33,7 @@ public final class NativeCableClientSmoke {
     private static final Map<net.minecraft.core.BlockPos,Integer> WINDING_DRAWN=new HashMap<>();
     static void windingDrawn(net.minecraft.core.BlockPos pos,int cells,int bands){if(ENABLED)WINDING_DRAWN.put(pos,cells*100+bands);}
     private static final String IMAGE="ied-cable-client-smoke.png";
-    public static void drawn(UUID id,int color){if(ENABLED)DRAWN.put(id,color&0xffffff);}
+    public static void drawn(UUID id,int color){if(ENABLED){require((color>>>24)==255,"managed cable vertex alpha must be opaque");DRAWN.put(id,color&0xffffff);}}
     private static void windingAdvance(Minecraft mc){
         mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player,
             net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));

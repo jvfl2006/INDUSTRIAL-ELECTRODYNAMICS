@@ -10,7 +10,7 @@ import java.util.UUID;
  * Original pinned texture pixels are vendored under the IED namespace. */
 public record NativeCableMaterial(CableProfile profile,float thickness,ResourceLocation texture) {
     public static NativeCableMaterial of(CableProfile p){
-        float width=switch(p){case IED_COPPER_2_5->.045f;case IED_COPPER_16_INSULATED,IED_COPPER_16_BARE->.075f;case IED_COPPER_70->.1f;case IED_ALUMINIUM_240->.125f;case LEGACY_OVERHEAD_ALUMINIUM->.1f;case LEGACY_HEAVY_COPPER->.125f;case LEGACY_CONTROL_CABLE->.075f;};
+        float width=switch(p){case IED_COPPER_2_5->.045f;case IED_COPPER_16_INSULATED,IED_COPPER_16_BARE->.075f;case IED_COPPER_70->.1f;case IED_COPPER_70_INSULATED->.115f;case IED_ALUMINIUM_240->.125f;case LEGACY_OVERHEAD_ALUMINIUM->.1f;case LEGACY_HEAVY_COPPER->.125f;case LEGACY_CONTROL_CABLE->.075f;};
         String texture=p.insulated?"insulated_wire":p.material==CableProfile.Material.ALUMINIUM?"iron_wire":"copper_wire";
         return new NativeCableMaterial(p,width,new ResourceLocation("industrialelectrodynamics","textures/special/"+texture+".png"));
     }

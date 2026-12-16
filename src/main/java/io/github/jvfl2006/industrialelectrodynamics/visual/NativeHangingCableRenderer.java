@@ -26,7 +26,7 @@ public final class NativeHangingCableRenderer extends EntityRenderer<NativeHangi
             for(var column:mesh.columns().values())for(var seg:column){
                 var mid=BlockPos.containing(seg.a().lerp(seg.b(),.5));int packed=LightTexture.pack(world.getBrightness(LightLayer.BLOCK,mid),world.getBrightness(LightLayer.SKY,mid));
                 var a=seg.a().subtract(pos);var b=seg.b().subtract(pos);
-                CableMeshRenderer.renderSegment(pose,buffer,a.x,a.y,a.z,b.x,b.y,b.z,v.cross1(seg,mesh),v.cross2(seg,mesh),packed,v.color()|0xff000000,v.thickness(),entity.getId()/16f,seg.length(),seg.offset(),simple);
+                CableMeshRenderer.renderSegment(pose,buffer,a.x,a.y,a.z,b.x,b.y,b.z,v.cross1(seg,mesh),v.cross2(seg,mesh),packed,v.renderColor(),v.thickness(),entity.getId()/16f,seg.length(),seg.offset(),simple);
             }return;
         }
         var curve=new CableCurve(v.a(),v.b(),v.horizontal(),v.vertical(),v.thickness());
@@ -35,7 +35,7 @@ public final class NativeHangingCableRenderer extends EntityRenderer<NativeHangi
         if(player!=null){double d=player.position().distanceToSqr(pos);if(d>64*64){step=3;simple=true;}else if(d>32*32)step=1.5f;}
         final boolean model=simple;
         var buffer=buffers.getBuffer(simple?RenderType.entityCutoutNoCull(v.texture()):RenderType.entityCutout(v.texture()));
-        var world=entity.level();int color=v.color()|0xff000000;
+        var world=entity.level();int color=v.renderColor();
         curve.runForSegments((x1,y1,z1,x2,y2,z2,offset,length)->{
             var block=BlockPos.containing((x1+x2)*.5+pos.x,(y1+y2)*.5+pos.y,(z1+z2)*.5+pos.z);
             int packed=LightTexture.pack(world.getBrightness(LightLayer.BLOCK,block),world.getBrightness(LightLayer.SKY,block));

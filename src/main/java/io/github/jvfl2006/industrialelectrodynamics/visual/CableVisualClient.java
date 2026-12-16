@@ -72,8 +72,8 @@ public final class CableVisualClient {
                     var a=seg.a().subtract(cam);var b=seg.b().subtract(cam);
                     var buf=BUFFER.getBuffer(type);
                     CableMeshRenderer.renderSegment(ps,buf,a.x,a.y,a.z,b.x,b.y,b.z,v.cross1(seg,mesh),v.cross2(seg,mesh),
-                        light,v.color(),v.thickness(),0,seg.length(),seg.offset(),simple);
-                    io.github.jvfl2006.industrialelectrodynamics.NativeCableClientSmoke.drawn(v.id(),v.color());
+                        light,v.renderColor(),v.thickness(),0,seg.length(),seg.offset(),simple);
+                    io.github.jvfl2006.industrialelectrodynamics.NativeCableClientSmoke.drawn(v.id(),v.renderColor());
                 }
             }
         }

@@ -3391,5 +3391,8 @@
   "ied.portable_radio.panel.add_label": "NEW FREQUENCY",
   "ied.portable_radio.panel.footer": "Up to %s channels | Select left, toggle right",
   "ied.portable_radio.row.on": "ON",
-  "ied.portable_radio.row.off": "OFF"
+  "ied.portable_radio.row.off": "OFF",
+  "item.industrialelectrodynamics.ied_copper_70_insulated": "Insulated Copper Cable 70 mm²",
+  "block.industrialelectrodynamics.ied_copper_70_insulated": "Insulated Copper Cable 70 mm²",
+  "ied.catalog.ied_copper_70_insulated.description": "Large insulated copper conductor for electrical distribution."
 }

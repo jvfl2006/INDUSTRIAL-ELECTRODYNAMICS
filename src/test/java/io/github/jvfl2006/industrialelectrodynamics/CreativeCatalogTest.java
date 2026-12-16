@@ -17,7 +17,7 @@ class CreativeCatalogTest {
             "hv245_voltage_transformer", "hv_aluminium_busbar", "hv_anchor", "hv_arrester", "hv_breaker", "hv_busbar",
             "hv_busbar_junction", "hv_bushing", "hv_current_transformer", "hv_disconnector", "hv_earth_switch", "hv_ground_rod",
             "hv_overcurrent_relay", "hv_pilot_relay", "hv_post_insulator", "hv_suspension", "hv_voltage_transformer", "ied_aluminium_240",
-            "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_2_5", "ied_copper_70", "ied_junction", "ied_terminal", "ied_wire_terminal", "ied_wire_relay",
+            "ied_copper_16_bare", "ied_copper_16_insulated", "ied_copper_2_5", "ied_copper_70", "ied_copper_70_insulated", "ied_junction", "ied_terminal", "ied_wire_terminal", "ied_wire_relay",
             "industrial_capacitor", "industrial_fuse", "industrial_reactor", "insulated_control_cable", "insulating_boots", "insulating_gloves",
             "insulating_shield", "inverter_single_phase", "inverter_three_phase", "linked_primary_coil", "linked_secondary_coil", "module_base",
             "module_bearing", "module_busbar", "module_bushing", "industrial_quality_recorder","experimental_voltage_recorder", "module_core_straight", "uhv_core_pack", "uhv_magnetic_volume", "uhv_winding_extension", "module_frame", "module_radiator",
