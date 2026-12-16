@@ -10,8 +10,22 @@ final class NativeVoltageSweep {
     private final Map<EmbeddedPermanentGrid.Terminal,double[]> traces=new LinkedHashMap<>();
     private int stride,step,count;
     void begin(Collection<EmbeddedPermanentGrid.Terminal> wanted,int substeps){
-        traces.clear();step=count=0;stride=Math.max(1,(substeps+MAX_SAMPLES-1)/MAX_SAMPLES);
-        for(var terminal:wanted){if(traces.size()>=MAX_NODES)break;traces.put(terminal,new double[MAX_SAMPLES]);}
+        step=count=0;stride=Math.max(1,(substeps+MAX_SAMPLES-1)/MAX_SAMPLES);
+        // The active set is usually unchanged. Reuse the bounded sample buffers;
+        // count=0 prevents any previous interval from being observed.
+        if(wanted.size()<=MAX_NODES&&wanted.size()==traces.size()){
+            var prior=traces.keySet().iterator();boolean same=true;
+            for(var terminal:wanted)if(!prior.next().equals(terminal)){same=false;break;}
+            if(same)return;
+        }
+        var next=new LinkedHashMap<EmbeddedPermanentGrid.Terminal,double[]>();
+        for(var terminal:wanted){
+            if(next.size()>=MAX_NODES)break;
+            if(next.containsKey(terminal))continue;
+            var previous=traces.get(terminal);
+            next.put(terminal,previous==null?new double[MAX_SAMPLES]:previous);
+        }
+        traces.clear();traces.putAll(next);
     }
     void sample(Map<EmbeddedPermanentGrid.Terminal,IElectricNode> nodes,boolean converged){
         if(step++%stride!=0||!converged||count>=MAX_SAMPLES)return;

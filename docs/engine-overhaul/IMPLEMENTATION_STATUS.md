@@ -60,3 +60,15 @@ Persistence partial: detach typed cable state, copied device NBT, diagnostics an
 Environment impediments: installed Java 21 runtime only, no javac or Gradle; local ECJ target17 suffices for isolated compilation, not root ForgeGradle/games. Direct Gradle distribution download redirected to unreachable GitHub; Oracle JDK17 download HTTP 403; alternate guessed Temurin asset unavailable. Test-only branch workflow committed at fd51b373; querying push workflow runs returned empty, so no observed Forge result, not a passing CI run.
 
 Next executable acceptance work: run test-only workflow in a Forge-capable runner, validate detached frame regression and full existing root suite; reproduce exact contract room including actual controls and dynamic loads with baseline and new tick counters, resolve high-capacitance startup failure, then implement remaining adaptive integration, per-device dirtiness, incremental topology and deterministic parallel islands using the original conservation/error gates. Do not generate a release until every original gate passes.
+
+### Allocation and CPU profile follow-up
+Same fixture and processes (one additional process per variant), JVM ThreadMXBean thread-allocated bytes and current-thread CPU time per sample, measured across entire warm benchmark sample loop (not Forge or GC pause totals). Raw `*-mixed-alloc.csv` added.
+| Rooms | Base bytes/sample | Candidate bytes/sample | Base CPU µs/sample | Candidate CPU µs/sample |
+|---:|---:|---:|---:|---:|
+| 1 | 5330 | 5237 | 39.909 | 45.173 |
+| 4 | 17078 | 18153 | 204.589 | 74.134 |
+| 16 | 103479 | 104764 | 5657.974 | 216.233 |
+
+Computational cost improvement in large fixture is not an allocation reduction. Smaller fixture CPU regressed in this repetition. Added reuse of bounded native voltage sweep buffers across ticks with unchanged monitor set, and reuse for overlapping terminals when set changes. Count reset prevents stale sample reuse; regression covers unavailable terminals, rejected samples, changed monitor set and clear. This addresses an identifiable runtime allocation, not yet measured as a Forge CPU/GC win.
+
+CI availability update: test-only workflow run 49921686941 for 682f4e6bdf5cc42104996bff8de405a1a44071ab is executing; HBM ABI and asset checks passed; root Gradle test in progress when queried. No release artifacts.

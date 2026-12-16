@@ -6,6 +6,8 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.lang.management.ManagementFactory;
+import com.sun.management.ThreadMXBean;
 
 /** Branch-level synthetic mixed MNA fixture, not a Forge or integrated converter test.
  * Uses production stamps, accepted battery/core/reactive history, and real diode switching.
@@ -75,17 +77,26 @@ public final class NonlinearMixedKernelBenchmark {
     public static void main(String[] args) throws Exception {
         stress=Boolean.getBoolean("ied.mixed.stress");
         int warm=512,samples=2048;
-        System.out.println("rooms,samples,p50_ns,p95_ns,p99_ns,max_ns,iterations,solves,factorizations,load_j,battery_commits");
+        var management=ManagementFactory.getThreadMXBean();
+        ThreadMXBean allocation=management instanceof ThreadMXBean bean&&bean.isThreadAllocatedMemorySupported()?bean:null;
+        if(allocation!=null&&!allocation.isThreadAllocatedMemoryEnabled())allocation.setThreadAllocatedMemoryEnabled(true);
+        long thread=Thread.currentThread().getId();
+        System.out.println("rooms,samples,p50_ns,p95_ns,p99_ns,max_ns,iterations,solves,factorizations,load_j,battery_commits,allocated_bytes_per_sample,thread_cpu_ns_per_sample");
         for(int count:args.length>0?new int[]{Integer.parseInt(args[0])}:new int[]{1,4,16}){
             var rig=new Rig(count);
             for(int k=0;k<warm;k++)rig.step(k);
             var start=rig.engine.matrixWork();
             long[] times=new long[samples];long iterations=0;double energy=0;
+            long allocatedStart=allocation==null?-1:allocation.getThreadAllocatedBytes(thread);
+            boolean cpuSupported=management.isCurrentThreadCpuTimeSupported()&&management.isThreadCpuTimeEnabled();
+            long cpuStart=cpuSupported?management.getCurrentThreadCpuTime():-1;
             for(int k=0;k<samples;k++){
                 long t=System.nanoTime();rig.step(warm+k);times[k]=System.nanoTime()-t;
                 iterations+=rig.net.lastSolveIterations();
                 for(var r:rig.rooms)energy+=r.outputPower()*rig.net.getDeltaTime();
             }
+            long cpu=cpuSupported?(management.getCurrentThreadCpuTime()-cpuStart)/samples:-1;
+            long allocated=allocation==null?-1:(allocation.getThreadAllocatedBytes(thread)-allocatedStart)/samples;
             long commits=0;
             for(var r:rig.rooms){
                 commits+=r.battery.commits;
@@ -93,7 +104,7 @@ public final class NonlinearMixedKernelBenchmark {
                 if(!(r.battery.pack.state().soc()<.7))throw new AssertionError("battery did not supply energy");
             }
             var end=rig.engine.matrixWork();Arrays.sort(times);
-            System.out.printf(Locale.ROOT,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%.12g,%d%n",count,samples,times[samples/2],times[(int)(samples*.95)],times[(int)(samples*.99)],times[samples-1],iterations,end.solves()-start.solves(),end.factorizations()-start.factorizations(),energy,commits);
+            System.out.printf(Locale.ROOT,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%.12g,%d,%d,%d%n",count,samples,times[samples/2],times[(int)(samples*.95)],times[(int)(samples*.99)],times[samples-1],iterations,end.solves()-start.solves(),end.factorizations()-start.factorizations(),energy,commits,allocated,cpu);
             try{System.err.println(rig.engine.getClass().getMethod("nonlinearWork").invoke(rig.engine));System.err.println(rig.engine.getClass().getMethod("refinementWork").invoke(rig.engine));}catch(NoSuchMethodException ignored){}
             rig.net.cleanup();
         }
