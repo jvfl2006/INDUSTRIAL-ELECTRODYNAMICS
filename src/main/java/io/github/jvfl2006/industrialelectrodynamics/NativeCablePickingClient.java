@@ -17,6 +17,15 @@ public final class NativeCablePickingClient {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void input(InputEvent.InteractionKeyMappingTriggered event){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||mc.screen!=null||mc.gameMode==null)return;
+        // The handheld radio owns a use click even when a train seat or a
+        // targeted interactive block would otherwise consume vanilla item use.
+        if(event.isUseItem() && !mc.player.isSpectator() &&
+             mc.player.getItemInHand(event.getHand()).getItem() instanceof PortableRadioItem) {
+            PortableRadioNetwork.request(event.getHand(),PortableRadioNetwork.OPEN,"");
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         // Oversized monolithic collector is outside vanilla voxel picking:
         // handle both GUI and cable clicks, using an authenticated C2S packet.
         if(event.isUseItem() &&

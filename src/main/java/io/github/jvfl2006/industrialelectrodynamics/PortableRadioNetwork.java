@@ -19,11 +19,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Server owns the channel list and power; client sends only validated UI requests. */
 final class PortableRadioNetwork {
-    private static final String VERSION="2";
+    private static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"portable_radio"),
         ()->VERSION,VERSION::equals,VERSION::equals);
-    static final int REFRESH=0,ADD=1,REMOVE=2,ON=3,OFF=4,SELECT=5;
+    static final int REFRESH=0,ADD=1,REMOVE=2,ON=3,OFF=4,SELECT=5,OPEN=6;
     record Command(InteractionHand hand,int action,String channel){}
     record Snapshot(InteractionHand hand,boolean open,CompoundTag data){}
 
@@ -70,9 +70,10 @@ final class PortableRadioNetwork {
         var ctx=supplier.get();
         ctx.enqueueWork(()->{
             var player=ctx.getSender();
-            if(player==null||player.isSpectator()||message.action<REFRESH||message.action>SELECT)return;
+            if(player==null||player.isSpectator()||message.action<REFRESH||message.action>OPEN)return;
             var held=player.getItemInHand(message.hand);
             if(!(held.getItem() instanceof PortableRadioItem))return;
+            if(message.action==OPEN){open(player,message.hand);return;}
             if(message.action==REFRESH){sync(player,message.hand,false);return;}
             String channel=PortableRadioRules.normalize(message.channel);
             if(!PortableRadioRules.valid(channel)) {

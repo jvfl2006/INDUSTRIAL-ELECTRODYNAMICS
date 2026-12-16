@@ -84,8 +84,7 @@ final class PortableRadioItem extends Item {
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         ItemStack stack=player.getItemInHand(hand);
         if(player instanceof ServerPlayer server&&!server.isSpectator()) {
-            if(player.isShiftKeyDown())PortableRadioNetwork.quickToggle(server,hand);
-            else PortableRadioNetwork.open(server,hand);
+            PortableRadioNetwork.open(server,hand);
         }
         return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
     }
