@@ -2,6 +2,10 @@ name: IED engine overhaul internal tests (no release)
 on:
   push:
     branches: [perf/native-engine-overhaul-17269]
+    paths-ignore:
+      - tools/diagnostics/**
+      - .github/workflows/ied-converter-diagnostics.yml
+      - docs/engine-overhaul/diagnostics/**
   workflow_dispatch:
 permissions:
   contents: read
