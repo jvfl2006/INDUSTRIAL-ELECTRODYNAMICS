@@ -51,6 +51,25 @@ public class DynamicallyTypedMatrix {
     private boolean solverValid;
     private Solver solverType;
     private boolean refactorize;
+    private long numericVersion, factorVersion = -1;
+    private long factorizationAttempts, solveAttempts, cacheHits;
+
+    /** Per-instance counters; reading a snapshot is optional and does not affect the solver. */
+    public record Work(long numericVersion, long factorVersion, long factorizations,
+                       long solves, long cacheHits) {}
+    long numericVersion() { return numericVersion; }
+    public Work work() {
+        return new Work(numericVersion, factorVersion, factorizationAttempts, solveAttempts, cacheHits);
+    }
+
+    private void changed() {
+        ++numericVersion;
+        refactorize = true;
+    }
+
+    private static boolean same(double a, double b) {
+        return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b);
+    }
 
     public DynamicallyTypedMatrix(int rows, int cols) {
         this(rows, cols, Solver.CHOLESKY);
@@ -65,6 +84,7 @@ public class DynamicallyTypedMatrix {
     }
 
     public void denseZero() {
+        changed();
         if(sparse) {
             matrix = new DMatrixRMaj(matrix.getNumRows(), matrix.getNumCols());
             sparse = false;
@@ -86,6 +106,7 @@ public class DynamicallyTypedMatrix {
     public void mult(DynamicallyTypedMatrix in, DynamicallyTypedMatrix out) {
         if((sparse && in.sparse != out.sparse) || (!sparse && (in.sparse || out.sparse)))
             throw new IllegalStateException("Sparsity of matrices doesn't match");
+        out.changed();
         if(sparse) {
             if(in.sparse) {
                 CommonOps_DSCC.mult((DMatrixSparseCSC) matrix, (DMatrixSparseCSC) in.matrix, (DMatrixSparseCSC) out.matrix);
@@ -98,7 +119,9 @@ public class DynamicallyTypedMatrix {
     }
 
     public void set(int row, int col, double value) {
+        if(same(matrix.get(row, col), value)) return;
         matrix.set(row, col, value);
+        changed();
     }
 
     public double get(int row, int col) {
@@ -110,15 +133,16 @@ public class DynamicallyTypedMatrix {
     }
 
     public void add(int row, int col, double value) {
-        if(!sparse) {
-            ((DMatrixRMaj) matrix).add(row, col, value);
-        } else {
-            var current = matrix.get(row, col);
-            matrix.unsafe_set(row, col, current + value);
-        }
+        if(value == 0) return;
+        double old = matrix.get(row, col);
+        double next = old + value;
+        if(same(old, next)) return;
+        matrix.unsafe_set(row, col, next);
+        changed();
     }
 
     public void setTo(DMatrixRMaj matrix) {
+        changed();
         if(matrix.getNumRows() > SPARSE_THRESHOLD) {
             if(sparse) {
                 DConvertMatrixStruct.convert(matrix, (DMatrixSparseCSC) this.matrix, G_THRESHOLD);
@@ -205,17 +229,22 @@ public class DynamicallyTypedMatrix {
 
     public void convert(State to) {
         if(!sparse && to == State.SPARSE) {
+            changed();
             this.matrix = DConvertMatrixStruct.convert((DMatrixRMaj) matrix, (DMatrixSparseCSC) null, G_THRESHOLD);
             resultMatrix = null;
             solver = null;
             sparse = true;
         } else if(sparse && to == State.DENSE) {
+            changed();
             this.matrix = new DMatrixRMaj(matrix);
             resultMatrix = null;
             solver = null;
             sparse = false;
         } else if(sparse && to == State.SPARSE) {
-            CommonOps_DSCC.removeZeros((DMatrixSparseCSC) matrix, G_THRESHOLD);
+            var a = (DMatrixSparseCSC) matrix;
+            int oldLength = a.nz_length;
+            CommonOps_DSCC.removeZeros(a, G_THRESHOLD);
+            if(oldLength != a.nz_length) changed();
         }
     }
 
@@ -249,6 +278,7 @@ public class DynamicallyTypedMatrix {
 
 
     private void makeSolver() {
+        ++factorizationAttempts;
         if(sparse) {
             var solver = solverType.sparseFactory.apply(FillReducing.NONE);
             solverValid = solver.setA(prepareSparseA(solver.modifiesA()));
@@ -264,6 +294,7 @@ public class DynamicallyTypedMatrix {
     @SuppressWarnings("unchecked")
     public void refactorize() {
         if(solver != null) {
+            ++factorizationAttempts;
             if (sparse) {
                 solverValid = ((LinearSolverSparse<DMatrixSparseCSC, DMatrixRMaj>) (Object) solver).setA(prepareSparseA(solver.modifiesA()));
             } else {
@@ -278,6 +309,7 @@ public class DynamicallyTypedMatrix {
             makeSolver();
         }
         refactorize = false;
+        factorVersion = numericVersion;
     }
 
     /**
@@ -288,8 +320,10 @@ public class DynamicallyTypedMatrix {
     public boolean trySolve(DMatrixRMaj b, DMatrixRMaj x) {
         if(MatrixFeatures_DDRM.hasUncountable(b))
             return false;
-        if(solver == null || refactorize)
+        ++solveAttempts;
+        if(solver == null || refactorize || factorVersion != numericVersion)
             refactorize();
+        else if(solverValid) ++cacheHits;
         if(!solverValid)
             return false;
         solver.solve(b, x);
@@ -305,8 +339,9 @@ public class DynamicallyTypedMatrix {
     public void solve(DynamicallyTypedMatrix b, DynamicallyTypedMatrix x) {
         if((sparse && b.sparse != x.sparse) || (!sparse && (b.sparse || x.sparse)))
             throw new IllegalStateException("Sparsity of matrices doesn't match");
-        if(solver == null)
+        if(solver == null || refactorize)
             refactorize();
+        x.changed();
         if(!solverValid) {
             x.matrix.zero();
             return;
@@ -411,23 +446,46 @@ public class DynamicallyTypedMatrix {
 
     public void reshapeTo(DynamicallyTypedMatrix target) {
         var n = target.getNumRows();
-        if(target.sparse == sparse && n == getNumRows()) {
+        var cols = target.matrix.getNumCols();
+        if(target.sparse == sparse && n == getNumRows() && cols == matrix.getNumCols()) {
             // Correct shape
             return;
         }
         if(target.sparse) {
-            matrix = new DMatrixSparseCSC(n, n);
+            matrix = new DMatrixSparseCSC(n, cols);
         } else {
-            matrix = new DMatrixRMaj(n, n);
+            matrix = new DMatrixRMaj(n, cols);
         }
         sparse = target.sparse;
+        changed();
         solver = null;
         resultMatrix = null;
     }
 
     public void setTo(DynamicallyTypedMatrix target) {
+        if(target == this) return;
         reshapeTo(target);
+        if(sameContents(target)) return;
         matrix.setTo(target.matrix);
+        changed();
+    }
+
+    private boolean sameContents(DynamicallyTypedMatrix target) {
+        if(sparse != target.sparse || matrix.getNumRows() != target.matrix.getNumRows()
+                || matrix.getNumCols() != target.matrix.getNumCols()) return false;
+        if(sparse) {
+            var a = (DMatrixSparseCSC) matrix;
+            var b = (DMatrixSparseCSC) target.matrix;
+            if(a.nz_length != b.nz_length) return false;
+            for(int i=0;i<=a.numCols;i++) if(a.col_idx[i]!=b.col_idx[i]) return false;
+            for(int i=0;i<a.nz_length;i++)
+                if(a.nz_rows[i]!=b.nz_rows[i] || !same(a.nz_values[i],b.nz_values[i])) return false;
+        } else {
+            var a = (DMatrixRMaj) matrix;
+            var b = (DMatrixRMaj) target.matrix;
+            for(int i=0;i<a.getNumElements();i++) if(!same(a.data[i],b.data[i])) return false;
+        }
+        return true;
     }
 
     public void multColumns(double[] values, @Nullable DynamicallyTypedMatrix output) {
@@ -436,6 +494,7 @@ public class DynamicallyTypedMatrix {
         } else {
             output = this;
         }
+        output.changed();
         if(sparse) {
             CommonOps_DSCC.multColumns((DMatrixSparseCSC) output.matrix, values, 0);
         } else {
@@ -449,6 +508,7 @@ public class DynamicallyTypedMatrix {
         } else {
             output = this;
         }
+        output.changed();
         if(sparse) {
             CommonOps_DSCC.multRows(values, 0, (DMatrixSparseCSC) output.matrix);
         } else {
@@ -461,6 +521,7 @@ public class DynamicallyTypedMatrix {
             out.reshapeTo(this);
         if(in.sparse != sparse || out.sparse != sparse)
             throw new IllegalStateException("Sparsity of matrices doesn't match");
+        out.changed();
         if(sparse) {
             CommonOps_DSCC.add(1.0, (DMatrixSparseCSC) matrix, -1.0, (DMatrixSparseCSC) in.matrix, (DMatrixSparseCSC) out.matrix, null, null);
         } else {
@@ -471,7 +532,7 @@ public class DynamicallyTypedMatrix {
     public DMatrixRMaj getDense() {
         if(sparse)
             throw new IllegalStateException("Matrix is currently sparse");
-        return (DMatrixRMaj) matrix;
+        return new DMatrixRMaj((DMatrixRMaj) matrix);
     }
 
     public State getState() {

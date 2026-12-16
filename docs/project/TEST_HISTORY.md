@@ -152,3 +152,6 @@ capturas, métricas e limites estão em [Leviathan Oculus](../leviathan-oculus-c
 ## IED 172.63 multichannel remote
 - Unit test: PortableRadioChannelBookTest covers legacy migration, multiple independent channel names, duplicates, reserved frequency, bound 32, selection, deletion and empty list.
 - CI workflow: ied-portable-ror-17263.yml must complete prior to claiming the JAR. Verify actual HBM receiver torch, two handhelds with shared channel, multi-player sync, GUI selection and state display, server restart, unload/reload, inventory migration and standalone Forge.
+
+## Native engine overhaul — incomplete 172.69 development checkpoint
+See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.

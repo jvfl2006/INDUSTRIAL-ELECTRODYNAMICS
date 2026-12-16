@@ -106,6 +106,23 @@ class StandaloneMnaTest {
         assertTrue(e.lastSolveValid());assertEquals(1,e.stateVector().get(0,0),1e-8);
         assertEquals(1,age.getInt(e));
     }
+    @Test void identicalPeriodicScaleRefreshRetainsFactorization(){
+        for(int n:new int[]{2,12}){
+            var h=new Host(n);h.nativePrecision=true;var e=h.engine;
+            e.allocate(n);e.jacobianPrepareForWrite();
+            for(int i=0;i<n;i++)e.jacobianAdd(i,i,2);
+            e.finishJacobianWrite();
+            for(int t=0;t<300;t++){
+                e.zeroRHS();e.rhsAdd(0,t+1);e.singleTick();
+                assertTrue(e.lastSolveValid());assertEquals((t+1)*.5,e.stateVector().get(0,0),1e-9);
+            }
+            assertEquals(1,e.matrixWork().factorizations());
+            assertEquals(299,e.matrixWork().cacheHits());
+            e.jacobianAdd(0,0,2);e.zeroRHS();e.rhsAdd(0,4);e.singleTick();
+            assertTrue(e.lastSolveValid());assertEquals(1,e.stateVector().get(0,0),1e-9);
+            assertEquals(2,e.matrixWork().factorizations());
+        }
+    }
     @Test void checkedFactorizationRejectsSingularAndNonfiniteCandidates(){
         for(int size:new int[]{2,12}){
             var a=new DynamicallyTypedMatrix(size,size,DynamicallyTypedMatrix.Solver.LU);

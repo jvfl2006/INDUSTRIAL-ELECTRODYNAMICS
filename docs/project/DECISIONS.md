@@ -28,3 +28,6 @@ protection. See the [UHV expansion checkpoint](../uhv-expansion-checkpoint.md).
 ## 172.63 handheld ROR multi-channel
 - Operator can store a bounded list of channel keys on the item; client may request operations only on names in that list, except adding new valid ones. All authoritative power is server-owned per dimension.
 - Remove/unpair is distinct from switching OFF, avoiding accidental shutdown of automation controlled from another handheld. Original HBM and preexisting 172.62 ledger untouched.
+
+## Native engine overhaul — incomplete 172.69 development checkpoint
+See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.

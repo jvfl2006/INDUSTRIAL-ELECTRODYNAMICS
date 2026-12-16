@@ -155,3 +155,6 @@ referência 172.42 permanece em `e7554928`.
 - Derived from passing 172.62. One handheld now stores up to 32 user-named channel keys (ordered, per-item NBT, legacy single-channel migrates). Original HBM receiver blocks, RTTY persistent per-dimension radio state, 0/15 broadcast and chunk behavior remain untouched.
 - New server-synchronized screen: 6 visible rows with scrolling; each has independent ON/OFF, select-for-quick-toggle and remove; add new frequencies; status is refreshed from server while open. Sneak + right-click toggles the selected frequency without the GUI. Removing a row does not force radio OFF.
 - No changes to native electrical simulation or Leviathan; no chunk force loading, no HBM dependency bundled. See dedicated section in docs/ied-portable-ror-17262.md. Dedicated CI workflow ied-portable-ror-17263.yml compiles/tests/publishes.
+
+## Native engine overhaul — incomplete 172.69 development checkpoint
+See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.

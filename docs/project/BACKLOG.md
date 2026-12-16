@@ -22,3 +22,6 @@ Priority now: topology ownership, persistence, regression automation, equipment 
 ## 172.63 multichannel handheld follow-up
 - GUI functional verification in a real graphical Minecraft client, especially scroll, edit focus, non-English localization and dual-hand operation.
 - Server startup with and without HBM, RTTY receiver signal tests for multiple channels and independent ON/OFF, rollback test on old saved world, cross-world state separation.
+
+## Native engine overhaul — incomplete 172.69 development checkpoint
+See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.

@@ -233,3 +233,6 @@ New optional integration feature on an isolated branch, descendant of 172.61. Do
 
 ## IED 172.63
 Optional handheld UI and network protocol expansion. Saved radio ledger and native solver ownership unchanged; upgraded item NBT includes per-item channel list, preserving previous 172.62 single-frequency selection. World chunk loading unchanged. CI and real gameplay not equivalent.
+
+## Native engine overhaul — incomplete 172.69 development checkpoint
+See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.

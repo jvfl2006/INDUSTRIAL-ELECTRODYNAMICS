@@ -39,6 +39,8 @@ public class JavaMNA implements IMNA {
     private DMatrixRMaj RHSVector;
 
     private DynamicallyTypedMatrix ScaledJ;
+    private DynamicallyTypedMatrix scaleScratch;
+    private long refreshedJacobianVersion = -1, refreshedScaledVersion = -1;
     protected DMatrixRMaj StateVector;
     protected DMatrixRMaj ErrorVector;
     protected DMatrixRMaj StateDelta;
@@ -65,6 +67,10 @@ public class JavaMNA implements IMNA {
     private int lastIterations=-1;
     private double lastResidual=Double.NaN;
     public boolean lastSolveValid(){return lastSolveValid;}
+    public DynamicallyTypedMatrix.Work matrixWork() {
+        var matrix = SCALING ? ScaledJ : Jacobian;
+        return matrix == null ? null : matrix.work();
+    }
     public int lastIterations(){return lastIterations;}
     public double lastResidual(){return lastResidual;}
     protected int warmUpTicks = 0;
@@ -146,7 +152,6 @@ public class JavaMNA implements IMNA {
                 }
             }
             ScaledJ.add(row, column, scaledValue);
-            ScaledJ.markRefactorize();
         } else {
             if(ROW_EXCHANGE) {
                 if (enableRowExchange) {
@@ -159,7 +164,6 @@ public class JavaMNA implements IMNA {
             }
         }
         Jacobian.add(row, column, value);
-        Jacobian.markRefactorize();
     }
 
     @Override
@@ -202,8 +206,11 @@ public class JavaMNA implements IMNA {
             A0 = new DynamicallyTypedMatrix(size, size, DynamicallyTypedMatrix.Solver.LU);
         RHSVector = new DMatrixRMaj(size, 1);
 
-        if(SCALING)
+        if(SCALING) {
             ScaledJ = new DynamicallyTypedMatrix(size, size, DynamicallyTypedMatrix.Solver.LU);
+            scaleScratch = new DynamicallyTypedMatrix(size, size, DynamicallyTypedMatrix.Solver.LU);
+            refreshedJacobianVersion = refreshedScaledVersion = -1;
+        }
         ResidualVector = new DMatrixRMaj(size, 1);
         ErrorVector = new DMatrixRMaj(size, 1);
         StateDelta = new DMatrixRMaj(size, 1);
@@ -305,13 +312,25 @@ public class JavaMNA implements IMNA {
 
     private void prepareScaled(DynamicallyTypedMatrix workMatrix) {
         if(scalesAge >= MAX_SCALE_REUSE_COUNT) {
-            computeScales(workMatrix);
-            recalculateScales = true;
+            // Only skip the refresh if neither the original nor the scaled
+            // matrix has changed since the last canonical scaling pass.
+            if(!recalculateScales && refreshedJacobianVersion == workMatrix.numericVersion()
+                    && refreshedScaledVersion == ScaledJ.numericVersion()) {
+                scalesAge=0;
+            } else {
+                computeScales(workMatrix);
+                recalculateScales = true;
+            }
         }
         if(recalculateScales) {
-            workMatrix.multColumns(columnScales, ScaledJ);
-            ScaledJ.multRows(rowScales, null);
-            ScaledJ.markRefactorize();
+            // A periodic refresh need not discard a numerically identical LU.
+            // Work on a separate buffer so the current factor key is retained
+            // until the complete scaled coefficient matrix can be compared.
+            workMatrix.multColumns(columnScales, scaleScratch);
+            scaleScratch.multRows(rowScales, null);
+            ScaledJ.setTo(scaleScratch);
+            refreshedJacobianVersion = workMatrix.numericVersion();
+            refreshedScaledVersion = ScaledJ.numericVersion();
             // Make sure to drop all exchanged rows
             enableRowExchange = false;
             recalculateScales = false;

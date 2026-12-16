@@ -1,0 +1,56 @@
+--- a/solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/DynamicallyTypedMatrix.java
++++ b/solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/DynamicallyTypedMatrix.java
+@@ -51,6 +51,9 @@
+     private boolean solverValid;
+     private Solver solverType;
+     private boolean refactorize;
++    private long factorizationAttempts, solveAttempts, cacheHits;
++    public record Work(long numericVersion,long factorVersion,long factorizations,long solves,long cacheHits){}
++    public Work work(){return new Work(-1,-1,factorizationAttempts,solveAttempts,cacheHits);}
+ 
+     public DynamicallyTypedMatrix(int rows, int cols) {
+         this(rows, cols, Solver.CHOLESKY);
+@@ -249,6 +252,7 @@
+ 
+ 
+     private void makeSolver() {
++        ++factorizationAttempts;
+         if(sparse) {
+             var solver = solverType.sparseFactory.apply(FillReducing.NONE);
+             solverValid = solver.setA(prepareSparseA(solver.modifiesA()));
+@@ -264,6 +268,7 @@
+     @SuppressWarnings("unchecked")
+     public void refactorize() {
+         if(solver != null) {
++            ++factorizationAttempts;
+             if (sparse) {
+                 solverValid = ((LinearSolverSparse<DMatrixSparseCSC, DMatrixRMaj>) (Object) solver).setA(prepareSparseA(solver.modifiesA()));
+             } else {
+@@ -288,10 +293,10 @@
+     public boolean trySolve(DMatrixRMaj b, DMatrixRMaj x) {
+         if(MatrixFeatures_DDRM.hasUncountable(b))
+             return false;
+-        if(solver == null || refactorize)
+-            refactorize();
+-        if(!solverValid)
+-            return false;
++        ++solveAttempts;
++        if(solver == null || refactorize) refactorize();
++        else if(solverValid) ++cacheHits;
++        if(!solverValid) return false;
+         solver.solve(b, x);
+         return !MatrixFeatures_DDRM.hasUncountable(x);
+     }
+--- a/solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/JavaMNA.java
++++ b/solver-lab/src/main/java/io/github/jvfl2006/industrialelectrodynamics/solverlab/JavaMNA.java
+@@ -65,6 +65,10 @@
+     private int lastIterations=-1;
+     private double lastResidual=Double.NaN;
+     public boolean lastSolveValid(){return lastSolveValid;}
++    public DynamicallyTypedMatrix.Work matrixWork() {
++        var matrix = SCALING ? ScaledJ : Jacobian;
++        return matrix == null ? null : matrix.work();
++    }
+     public int lastIterations(){return lastIterations;}
+     public double lastResidual(){return lastResidual;}
+     protected int warmUpTicks = 0;
