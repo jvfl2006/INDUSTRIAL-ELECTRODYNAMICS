@@ -150,10 +150,16 @@ class GeneratorElectricalBlock extends IedDeviceBlock implements IedEntityBlock<
                 net.minecraft.world.phys.shapes.CollisionContext ctx){
             return industrial ? IndustrialCollectorGeometry.shape(s.getValue(AXIS)) : super.getShape(s,l,p,ctx);
         }
+        @Override public net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState s,
+                net.minecraft.world.level.BlockGetter l,BlockPos p,
+                net.minecraft.world.phys.shapes.CollisionContext ctx) {
+            return industrial ? IndustrialCollectorGeometry.shape(s.getValue(AXIS))
+                : super.getCollisionShape(s,l,p,ctx);
+        }
         @Override void initGeometry(){
             if(industrial){
-                // Four solver terminals remain on the master. Real cable pads live on the four
-                // dedicated enclosure outlets, never on closely spaced legacy block pads.
+                // All four terminals belong directly to the monolithic collector.
+                // Their world-space lug origins may sit outside the anchor voxel.
                 setTerminalCollection(IedTerminalCollection.builder(this).forAllStates(s->IndustrialCollectorGeometry.terminals(s.getValue(AXIS))).build());
                 return;
             }

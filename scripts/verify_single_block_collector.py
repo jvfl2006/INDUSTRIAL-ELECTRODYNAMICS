@@ -39,6 +39,8 @@ electrical=Path("src/main/java/io/github/jvfl2006/industrialelectrodynamics/Gene
 assert "IndustrialCollectorGeometry.terminals(s.getValue(AXIS))" in electrical
 assert "static final class IndustrialTerminal" not in electrical
 picker=Path("src/main/java/io/github/jvfl2006/industrialelectrodynamics/IndustrialCollectorPickingClient.java").read_text()
-assert "new BlockHitResult(bestPoint,Direction.UP,bestMaster,false)" in picker
-assert "mc.hitResult" in picker
+# 172.58.1 performs explicit authenticated C2S interactions rather than
+# synthesizing vanilla block hits outside the master voxel.
+assert "IndustrialCollectorNetwork.send(" in picker
+assert "new BlockHitResult(bestPoint,Direction.UP,bestMaster,false)" not in picker
 print("IED_SINGLE_BLOCK_COLLECTOR_17258_ASSET_TOPOLOGY_PASS",len(model["elements"]))

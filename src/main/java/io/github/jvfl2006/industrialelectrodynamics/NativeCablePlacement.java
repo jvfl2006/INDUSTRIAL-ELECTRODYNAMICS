@@ -86,6 +86,30 @@ final class NativeCablePlacement {
         if(index<0)return InteractionResult.FAIL;
         return useResolved(level,player,stack,material,new CableSavedState.Endpoint(pos,index),forceRoute);
     }
+    /** C2S validated direct outlet use: do not synthesize a vanilla block hit
+     * outside the collector's anchor cell. The normal durable grid and cable
+     * inventory transaction is deliberately reused. */
+    static InteractionResult useCollector(ServerLevel level,
+            net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.world.InteractionHand hand,BlockPos master,int index) {
+        if(!NativeAuthorityRuntime.durableOwns(level)
+            || player.isSpectator() || !player.getAbilities().mayBuild
+            || player.level()!=level || !level.mayInteract(player,master))return InteractionResult.FAIL;
+        var stack=player.getItemInHand(hand);
+        if(!(stack.getItem() instanceof NativeIndustrialCableItem))return InteractionResult.FAIL;
+        var state=level.getBlockState(master);
+        if(!(state.getBlock() instanceof GeneratorElectricalBlock.AcPickup pickup)
+            || !pickup.industrial || index<0 || index>=4)return InteractionResult.FAIL;
+        final NativeCableMaterial material;
+        try{material=NativeCableMaterial.fromItem(
+             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));}
+        catch(IllegalArgumentException ex){return InteractionResult.FAIL;}
+        if(!pickup.acceptsNativeCable(state,material)
+           || pickup.nativeTerminal(state,index)==null)return InteractionResult.FAIL;
+        return useResolved(level,player,stack,material,
+            new CableSavedState.Endpoint(master,index),false);
+    }
+
     /** Validate an attempted branch before splitting its target cable. A failed
      * draft, blocked path or insufficient spool must not mutate the live graph. */
     static boolean preflightNewJunction(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,Vec3 point){

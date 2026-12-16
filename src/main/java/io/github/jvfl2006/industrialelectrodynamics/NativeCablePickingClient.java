@@ -17,8 +17,15 @@ public final class NativeCablePickingClient {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void input(InputEvent.InteractionKeyMappingTriggered event){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||mc.screen!=null||mc.gameMode==null)return;
+        // Oversized monolithic collector is outside vanilla voxel picking:
+        // handle both GUI and cable clicks, using an authenticated C2S packet.
+        if(event.isUseItem() &&
+             IndustrialCollectorPickingClient.interact(mc,event.getHand(),1)) {
+            event.setCanceled(true);
+            event.setSwingHand(true);
+            return;
+        }
         mc.gameRenderer.pick(1);pick(mc,1);
-        IndustrialCollectorPickingClient.pickTerminal(mc,1);
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void frame(RenderGuiEvent.Pre event){

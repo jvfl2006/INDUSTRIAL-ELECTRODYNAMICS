@@ -28,6 +28,13 @@ final class GeneratorElectricalEntity extends IedDeviceBlockEntity implements Ge
     @Override public void remove(){if(rotor!=null&&level!=null)rotor.remove();super.remove();}
     @Override public void tick(){
         super.tick();
+        // A single invisible, non-placeable collision entity supplies the physical
+        // envelope outside the lone BlockState's vanilla 1-voxel collision scan.
+        if(level instanceof ServerLevel server
+           &&getBlockState().getBlock() instanceof GeneratorElectricalBlock.AcPickup pickup
+           &&pickup.industrial
+           &&Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)==0)
+            IndustrialCollectorCollisionEntity.ensure(server,worldPosition);
         if(level instanceof ServerLevel server&&getBlockState().getBlock() instanceof GeneratorElectricalBlock.Winding winding
                 && Math.floorMod(server.getGameTime()+worldPosition.asLong(),20)==0){
             var state=getBlockState();var updated=winding.visualState(state,server,worldPosition);
