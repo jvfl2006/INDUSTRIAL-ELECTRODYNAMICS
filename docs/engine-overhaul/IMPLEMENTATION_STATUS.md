@@ -79,3 +79,10 @@ JFR profile of 16-room fixture (`-XX:StartFlightRecording=filename=mixed-candida
 Measured subsequent candidate process in candidate-mixed-alloc-optimized.csv: allocated bytes/sample 1636/4416/52847 at 1/4/16 rooms, against baseline 5330/17078/103479. CPU time/sample 42.785/83.960/246.808 µs, not a universal latency improvement relative to the previous candidate; p99 in larger case fluctuated. Printed load energy and battery commits unchanged. No full-world allocation profile.
 
 CI 49921686941: root Forge Gradle test step succeeded; later independent lab step was cancelled on superseding branch commit, so entire workflow is not green. Run 49922243973 for 45617c3001ef86690dbec01a4133807a2ac5120e was at root Gradle test on last query. These are test-only runs, no production build. Exact contract world, adaptive time, topology and concurrency acceptance still open.
+
+### Independent kernel concurrency and full native room fixture
+Static PerformanceCounter diagnostic no longer shares a single start timestamp across threads; each thread has an owned start buffer and the aggregate is synchronized. Registry uses a concurrent snapshot list. This is a thread-safety prerequisite, not a runtime solver worker pool. The new independent mixed-kernel test compares serial and four workers, 1/2/3/4 rooms each, deterministic energy within 1e-8 relative and exact battery commit counts; all 84 isolated tests passed. This does not prove Forge task ownership, field/shaft coupling or deterministic full-world commit.
+
+Added NativeBatteryRoomFixtureTest with actual native battery, legacy LV three-phase inverter controller, three modular supervisors, industrial MV passive bridge, variable resistive load and reload. It is a synthetic room, not actual player world; smoke timings after 40 ticks are not acceptance benchmark. Requires Forge runner; first execution pending. Root Gradle regression succeeded again on 68969c78 (run 49922744955); independent lab still in progress at latest query. No production JAR.
+
+CI run 49922744955 completed SUCCESS (root Gradle and independent solver lab); applies to 68969c78, not to subsequent concurrency/room changes.

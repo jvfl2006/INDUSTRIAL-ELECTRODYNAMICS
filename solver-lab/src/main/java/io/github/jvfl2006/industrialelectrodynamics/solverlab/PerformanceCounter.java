@@ -19,13 +19,13 @@ package io.github.jvfl2006.industrialelectrodynamics.solverlab;
 import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Date;
 import java.util.List;
 
 public class PerformanceCounter {
     public static final DateFormat FORMAT = DateFormat.getDateTimeInstance();
-    public static final List<PerformanceCounter> COUNTERS = new ArrayList<>();
+    public static final List<PerformanceCounter> COUNTERS = new CopyOnWriteArrayList<>();
 
     private String name;
 
@@ -35,7 +35,7 @@ public class PerformanceCounter {
     private long maxTime;
     private long epochCount;
 
-    private long start;
+    private final ThreadLocal<long[]> starts=ThreadLocal.withInitial(()->new long[1]);
 
     private double prevAvg;
 
@@ -47,20 +47,24 @@ public class PerformanceCounter {
         COUNTERS.add(this);
     }
 
-    public void rename(String name) {
+    public synchronized void rename(String name) {
         this.name = name;
     }
 
-    public void setMeasurementTime(int measurementTime) {
+    public synchronized void setMeasurementTime(int measurementTime) {
         this.measurementTime = measurementTime;
     }
 
     public void start() {
-        start = System.nanoTime();
+        starts.get()[0] = System.nanoTime();
     }
 
     public void end() {
-        var duration = System.nanoTime() - start;
+        // Different networks can enter this static diagnostic concurrently.
+        // Capture duration before lock acquisition, never mix worker start times.
+        record(System.nanoTime()-starts.get()[0]);
+    }
+    private synchronized void record(long duration) {
         if(minTime == 0) {
             minTime = duration;
         } else if(minTime > duration) {
@@ -82,39 +86,39 @@ public class PerformanceCounter {
         lastMeasurement = currentTime;
     }
 
-    public void reset() {
+    public synchronized void reset() {
         microsTotal = 0;
         epochCount = 0;
         maxTime = 0;
         minTime = 0;
     }
 
-    public void log() {
+    public synchronized void log() {
         LoggerFactory.getLogger(PerformanceCounter.class).info("Performance counter '{}':", name);
         LoggerFactory.getLogger(PerformanceCounter.class).info("  Min / Max / Avg");
         LoggerFactory.getLogger(PerformanceCounter.class).info("  {}µs / {}µs / {}µs", minTime / 1000f, maxTime / 1000f, (float) microsTotal / epochCount);
     }
 
-    public String getName() {
+    public synchronized String getName() {
         return name;
     }
 
-    public double getMin() {
+    public synchronized double getMin() {
         return minTime / 1000.0;
     }
 
-    public double getMax() {
+    public synchronized double getMax() {
         return maxTime / 1000.0;
     }
 
-    public double getAvg() {
+    public synchronized double getAvg() {
         if(epochCount == 0)
             return prevAvg;
         var weight = epochCount / 1000.0;
         return prevAvg * 1 / (1 + weight) + ((double) microsTotal / epochCount) * weight / (1 + weight);
     }
 
-    public String getTimestamp() {
+    public synchronized String getTimestamp() {
         synchronized(FORMAT){return FORMAT.format(new Date(lastMeasurement));}
     }
 }

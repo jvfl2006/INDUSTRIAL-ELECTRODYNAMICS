@@ -65,3 +65,19 @@ jobs:
         run: gradle --no-daemon --max-workers=2 --console=plain test
       - name: Independent solver lab
         run: gradle --no-daemon --max-workers=2 --console=plain -p solver-lab test
+      - name: Record native room smoke evidence
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          results=list(Path('build/test-results/test').glob('*NativeBatteryRoomFixtureTest.xml'))
+          if not results:
+              print('Native room result unavailable')
+          for path in results:
+              root=ET.parse(path).getroot()
+              print(root.attrib)
+              print(root.findtext('system-out',''))
+              for failure in root.findall('.//failure'):
+                  print(failure.attrib.get('message',''))
+          PY
