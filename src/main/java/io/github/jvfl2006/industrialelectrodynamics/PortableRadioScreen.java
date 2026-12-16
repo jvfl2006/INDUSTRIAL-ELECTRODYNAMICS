@@ -17,7 +17,7 @@ import net.minecraft.world.InteractionHand;
  * the displayed ON/OFF flags come from the authoritative server.
  */
 final class PortableRadioScreen extends Screen {
-    private static final int WIDTH=360,HEIGHT=346,ROWS=6,ROW_STEP=35;
+    private static final int WIDTH=360,ROW_STEP=35;
     private record Channel(String name,boolean on){}
     private final InteractionHand hand;
     private final ArrayList<Channel> channels=new ArrayList<>();
@@ -48,7 +48,7 @@ final class PortableRadioScreen extends Screen {
             hbm=data.getBoolean("hbm");
             capacity=Math.max(1,Math.min(PortableRadioChannelBook.MAX_ON_REMOTE,data.getInt("capacity")));
         }
-        scroll=Math.max(0,Math.min(scroll,Math.max(0,channels.size()-ROWS)));
+        scroll=Math.max(0,Math.min(scroll,Math.max(0,channels.size()-visibleRows())));
     }
 
     static void receive(PortableRadioNetwork.Snapshot packet){
@@ -79,13 +79,13 @@ final class PortableRadioScreen extends Screen {
         return channels.toString()+"|"+selected+"|"+dimension+"|"+hbm+"|"+capacity;
     }
 
-    private int left(){return (width-WIDTH)/2;}
-    private int top(){return (height-HEIGHT)/2;}
+    private int visibleRows(){return Math.max(2,Math.min(6,(height-150)/ROW_STEP));}\n    private int panelHeight(){return 135+visibleRows()*ROW_STEP;}\n    private int entryY(){return top()+69+visibleRows()*ROW_STEP+9;}\n    private int footerY(){return top()+69+visibleRows()*ROW_STEP+42;}\n    private int left(){return (width-WIDTH)/2;}
+    private int top(){return (height-panelHeight())/2;}
     private int rowTop(int index){return top()+69+index*ROW_STEP;}
 
     @Override protected void init(){
         int x=left(),y=top();
-        for(int slot=0;slot<ROWS;slot++){
+        scroll=Math.max(0,Math.min(scroll,Math.max(0,channels.size()-visibleRows())));\n        for(int slot=0;slot<visibleRows();slot++){
             int idx=scroll+slot;
             if(idx>=channels.size())break;
             Channel row=channels.get(idx);
@@ -107,15 +107,15 @@ final class PortableRadioScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("<"),
             b->scrollBy(-1)).bounds(x+272,y+39,30,20).build()).active=scroll>0;
         addRenderableWidget(Button.builder(Component.literal(">"),
-            b->scrollBy(1)).bounds(x+309,y+39,34,20).build()).active=scroll+ROWS<channels.size();
+            b->scrollBy(1)).bounds(x+309,y+39,34,20).build()).active=scroll+visibleRows()<channels.size();
 
-        addBox=new EditBox(font,x+16,y+289,242,20,
+        addBox=new EditBox(font,x+16,entryY(),242,20,
             Component.translatable("ied.portable_radio.panel.add_hint"));
         addBox.setMaxLength(48);
         addBox.setHint(Component.translatable("ied.portable_radio.panel.add_hint"));
         addRenderableWidget(addBox);
         addRenderableWidget(Button.builder(Component.translatable("ied.portable_radio.panel.add"),
-            b->addChannel()).bounds(x+264,y+289,79,20).build()).active=channels.size()<capacity;
+            b->addChannel()).bounds(x+264,entryY(),79,20).build()).active=channels.size()<capacity;
     }
 
     private void addChannel(){
@@ -134,7 +134,7 @@ final class PortableRadioScreen extends Screen {
     }
 
     private void scrollBy(int amount){
-        int next=Math.max(0,Math.min(Math.max(0,channels.size()-ROWS),scroll+amount));
+        int next=Math.max(0,Math.min(Math.max(0,channels.size()-visibleRows()),scroll+amount));
         if(next!=scroll){
             scroll=next;
             String typed=addBox==null?"":addBox.getValue();
@@ -145,7 +145,7 @@ final class PortableRadioScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mouseX,double mouseY,double delta){
-        if(mouseX>=left()&&mouseX<=left()+WIDTH&&mouseY>=top()+63&&mouseY<=top()+280){
+        if(mouseX>=left()&&mouseX<=left()+WIDTH&&mouseY>=top()+63&&mouseY<=top()+69+visibleRows()*ROW_STEP){
             scrollBy(delta>0?-1:1);
             return true;
         }
@@ -176,8 +176,8 @@ final class PortableRadioScreen extends Screen {
         renderBackground(g);
         int x=left(),y=top();
         // Industrial blacksteel console, illuminated teal rail, status contrasting colors.
-        g.fill(x-2,y-2,x+WIDTH+2,y+HEIGHT+2,0xff101923);
-        g.fillGradient(x,y,x+WIDTH,y+HEIGHT,0xff192834,0xff0e161e);
+        g.fill(x-2,y-2,x+WIDTH+2,y+panelHeight()+2,0xff101923);
+        g.fillGradient(x,y,x+WIDTH,y+panelHeight(),0xff192834,0xff0e161e);
         g.fill(x,y,x+WIDTH,y+3,0xff33c9bf);
         g.fill(x+11,y+11,x+15,y+26,0xff45d5cd);
         g.drawString(font,title,x+22,y+12,0xffeaf5f7,false);
@@ -187,10 +187,10 @@ final class PortableRadioScreen extends Screen {
         for(Channel row:channels)if(row.on())onCount++;
         g.drawString(font,Component.translatable("ied.portable_radio.panel.status",
             onCount,channels.size()),x+16,y+44,0xffc7dbe3,false);
-        g.drawString(font,Component.literal((scroll+1)+"-"+Math.min(channels.size(),scroll+ROWS)),
+        g.drawString(font,Component.literal((scroll+1)+"-"+Math.min(channels.size(),scroll+visibleRows())),
             x+235,y+44,0xff98aab8,false);
 
-        for(int i=0;i<ROWS;i++){
+        for(int i=0;i<visibleRows();i++){
             int rowY=rowTop(i);
             int k=scroll+i;
             g.fill(x+11,rowY-2,x+349,rowY+30,i%2==0?0xff21303d:0xff1b2a36);
@@ -202,12 +202,12 @@ final class PortableRadioScreen extends Screen {
                 g.fill(x+23,rowY+10,x+28,rowY+15,accent);
             }
         }
-        g.fill(x+11,y+283,x+349,y+284,0xff395566);
-        g.drawString(font,Component.translatable("ied.portable_radio.panel.add_label"),x+16,y+274,0xff97aab8,false);
+        g.fill(x+11,entryY()-6,x+349,entryY()-5,0xff395566);
+        g.drawString(font,Component.translatable("ied.portable_radio.panel.add_label"),x+16,entryY()-14,0xff97aab8,false);
         g.drawString(font,Component.translatable("ied.portable_radio.panel.footer",capacity),
-            x+15,y+322,0xff87a8b0,false);
+            x+15,footerY(),0xff87a8b0,false);
         String env=hbm?"HBM: LINK":"HBM: OFF";
-        g.drawString(font,env,x+WIDTH-72,y+322,hbm?0xff60d9a9:0xffe9a16d,false);
+        g.drawString(font,env,x+WIDTH-72,footerY(),hbm?0xff60d9a9:0xffe9a16d,false);
         super.render(g,mouseX,mouseY,partial);
     }
 }
