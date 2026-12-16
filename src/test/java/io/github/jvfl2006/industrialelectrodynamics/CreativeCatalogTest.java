@@ -38,7 +38,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("generator_ac_pickup_single","generator_ac_pickup_star","generator_ac_pickup_delta"));
         // One registered industrial pickup, no assembly of phase outlet items.
         ids.add("generator_ac_pickup_star_industrial");
-        ids.addAll(List.of("ics_button","ics_data_cable","ics_gauge","ics_graph",
+        ids.addAll(List.of("portable_radio_remote","ics_button","ics_data_cable","ics_gauge","ics_graph",
             "ics_indicator","ics_matrix","ics_monitor","ics_numitron","ics_radio"));
         ids.addAll(List.of("cell_insulation_stock","cell_support_stock","cell_bms_module","cell_charger_bench","cell_charger_industrial"));
         ids.addAll(List.of("mv_rectifier_3k3","mv_inverter_3k3","mv_frequency_3k3","mv_rectifier_6k6","mv_inverter_6k6","mv_frequency_6k6","mv_rectifier_13k8","mv_inverter_13k8","mv_frequency_13k8","mv_rectifier_34k5","mv_inverter_34k5","mv_frequency_34k5","frequency_converter_single","frequency_converter_three"));

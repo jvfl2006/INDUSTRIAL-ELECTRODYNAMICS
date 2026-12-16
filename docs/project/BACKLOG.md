@@ -14,3 +14,7 @@ Priority now: topology ownership, persistence, regression automation, equipment 
 - DM300: handheld clamp meter, selector wheel, readings without GUI, visible probes, position/size polish, no battery/wear bureaucracy, advanced model later; network meter, TOP integration, press ~ for help (verify binding).
 - Substations/transmission: industrial scale, identity audit, legacy tags temporary, pórticos, isolators, busbars, disconnects, grounding rods, animation and thermal checks.
 - Audit models, textures, GUI, animations, terminal placement, inventory, recipes, TOP, localization. In-game tutorials and commands. Local automated test world/bridge; external remote tooling deferred. HBM deferred. Preserve FE/IE compatibility.
+
+## Portable ROR 172.62 follow-up
+- Real-world acceptance on HBM Modernized beta.2: original Receiver torch in each face orientation, distance, same-channel fanout, simultaneous transmitters, unload/reload, world restart, multi-dimension, client and dedicated server.
+- For genuine remote actuation while receivers are physically unloaded, explore a separate **explicit**, bounded and permissioned Forge chunk-ticket feature. Current implementation only persists/replays desired state; no silent chunk loading.

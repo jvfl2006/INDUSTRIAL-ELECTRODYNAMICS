@@ -144,3 +144,9 @@ para o conjunto Oculus/Embeddium/Complementary fixado, com ativação
 opt-in. Consulte a [arquitetura e os resultados](../leviathan-oculus-cache.md).
 O artefato 16688623074 foi empacotado pelo run 49144546106. A
 referência 172.42 permanece em `e7554928`.
+
+## IED 172.62: portable HBM Redstone over Radio controller (2026-12-15)
+- Feature branch `feature/ied-portable-ror-17262` built on passing Leviathan 172.61 (`9a093806`). New portable remote `portable_radio_remote`, Shift + right-click frequency editor, simple 0/15 on/off toggle, native HBM `RTTYNetwork` bridge with optional runtime reflection, per-dimension persisted channel ledger, re-broadcast each world tick, Forge creative registry and two-language tooltips.
+- Sender is server-authoritative and limited to 256 used frequencies per dimension; no additional blocks, no HBM classes shipped. Original HBM receiver torches remain responsible for six-face mounting and native redstone output.
+- Crucial limitation: unloaded chunks do not tick redstone. The latest state is durably re-published so a later-loaded receiver catches up; no automatic chunk loading, no cross-dimension relay. For active unloaded operation, a distinct permissioned/bounded chunk loader would be required.
+- Source and manual acceptance in `docs/ied-portable-ror-17262.md`. CI action 49698887261 was started; live in-game testing and installed-world compatibility remain unverified in this record.

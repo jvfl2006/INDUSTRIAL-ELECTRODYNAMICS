@@ -19,3 +19,8 @@ model, as validated against the physical world in run 48202860819.
 Existing compact dividers retain their state and solver behavior. The
 wide-span lab source shares the programmable source's model, settings and
 protection. See the [UHV expansion checkpoint](../uhv-expansion-checkpoint.md).
+
+## Portable ROR 172.62
+- Preserve HBM Modernized native RTTY channel protocol rather than invent another radio subsystem. Portable remote sends numeric 0/15 by direct optional runtime bridge; HBM is not bundled.
+- Store last requested state by exact channel and dimension in SavedData; continuously re-publish only configured channels, with cap 256 per dimension, server-side item validation and cooldown.
+- Do not force-load chunks implicitly, and do not represent re-synchronization after reload as immediate operation of unloaded machinery. No cross-dimensional radio by default.

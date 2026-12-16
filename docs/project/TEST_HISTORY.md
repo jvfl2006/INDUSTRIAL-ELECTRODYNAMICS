@@ -143,3 +143,8 @@ jobs do cliente com 0, 1, 4 e 8 máquinas, estados animados e manutenção,
 shaders desligados e Forge sem Oculus. O run 49145744353, no fixture
 `b89787eb`, validou 16 máquinas e o passe explícito de sombras. Logs,
 capturas, métricas e limites estão em [Leviathan Oculus](../leviathan-oculus-cache.md).
+
+## IED 172.62 portable ROR test checkpoint (2026-12-15)
+- Commit `50f7e0a8b2515fbcd90fbf31f5aa236e8b373452`, branch `feature/ied-portable-ror-17262`.
+- Test declarations: `PortableRadioRulesTest` checks input channels, reserved HBM channel, and numeric 0/15 outputs; CI workflow `.github/workflows/ied-portable-ror-17262.yml` compiles/reobfuscates, runs all tests and checks jar contents.
+- Workflow 49698887261 began. Do not classify compile/tests as PASS until the run is completed. Real client Receiver torch response, mounting directions, unloaded chunk replay, dimension isolation, world restart and real Forge startup remain user/QA acceptance items.
