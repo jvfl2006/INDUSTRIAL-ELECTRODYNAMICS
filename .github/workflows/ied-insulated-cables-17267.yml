@@ -1,4 +1,4 @@
-name: IED cable rendering and insulated 70 mm2 172.67
+name: IED cable rendering and insulated 70 mm2 172.67.1
 on:
   push:
     branches: [fix-insulated-cables-17267]
@@ -50,21 +50,24 @@ jobs:
           assert 'message.action==OPEN' in net and 'instanceof PortableRadioItem' in net
           assert 'if(!PortableRadioItem.channels(held).contains(channel))return;' in net
           PY
-      - name: Full unit regressions and native packaging
+      - name: Check the new cable resource before Gradle
         run: |
-          for attempt in 1 2 3 4; do
-            if gradle --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 4 ]; then exit 1; fi
-            echo "Dependency download/Gradle failure on attempt $attempt; retry after delay"
-            sleep $((attempt * 30))
-          done
+          python3 - <<'PY'
+          import json, math
+          from pathlib import Path
+          p=Path('src/main/resources/data/industrialelectrodynamics/powergrid/wire_types/ied_copper_70_insulated.json')
+          j=json.loads(p.read_text())
+          assert j['insulated'] and j['maximumCurrent']==240 and j['maximumLength']==48
+          assert math.isclose(j['resistancePerItem']*j['itemsPerMeter'],1.724e-8/(70e-6),abs_tol=1e-9)
+          assert math.isclose(j['thermalMass']*j['itemsPerMeter'],8960*70e-6*385,abs_tol=1e-6)
+          PY
+      - name: Full unit regressions and native packaging (fail fast)
+        run: gradle --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
       - name: Validate jar, new item and version
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
-          jars=[p for p in pathlib.Path('build/libs').glob('*-all.jar') if '172.67' in p.name]
+          jars=[p for p in pathlib.Path('build/libs').glob('*-all.jar') if '172.67.1' in p.name]
           assert len(jars)==1,jars
           with zipfile.ZipFile(jars[0]) as z:
               entries=set(z.namelist())
@@ -78,15 +81,16 @@ jobs:
               assert 'assets/industrialelectrodynamics/models/block/generator_ac_pickup_star_industrial.json' in entries
               assert not any('generator_industrial_outlet_' in x or 'generator_industrial_cabinet_base' in x or x.endswith('/IndustrialCollectorLayout.class') for x in entries)
               assert 'assets/industrialelectrodynamics/models/item/ied_copper_70_insulated.json' in entries
+              assert 'data/industrialelectrodynamics/powergrid/wire_types/ied_copper_70_insulated.json' in entries
               for cls in ('visual/CableVisual','visual/CableVisualClient','visual/NativeHangingCableRenderer'):
                   assert base+cls+'.class' in entries, cls
               assert not any(x.startswith('com/hbm_m/') for x in entries)
-              assert '172.67' in z.read('META-INF/mods.toml').decode()
+              assert '172.67.1' in z.read('META-INF/mods.toml').decode()
           print('IED_INTEGRATED_COLLECTOR_ROR_17267_PACKAGE_PASS',jars[0])
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-172.67-INTEGRATED-COLLECTOR-ROR-${{ github.run_number }}-${{ github.run_attempt }}
+          name: IED-172.67.1-INTEGRATED-COLLECTOR-ROR-${{ github.run_number }}-${{ github.run_attempt }}
           path: build/libs/*-all.jar
           if-no-files-found: error
           retention-days: 14
