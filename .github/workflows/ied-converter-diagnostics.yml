@@ -58,26 +58,8 @@ jobs:
           IED_DIAG_SAMPLES: '80'
         run: |
           set -euxo pipefail
-          # Isolate exact dependency coordinates from Maven Central's HTTP 429.
-          # No version or solver behavior changes.
-          cat > "$RUNNER_TEMP/ied-diagnostic-repositories.gradle" <<'GRADLE'
-          allprojects {
-              repositories {
-                  exclusiveContent {
-                      forRepository {
-                          maven {
-                              name = "DiagnosticCentralMirror"
-                              url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
-                          }
-                      }
-                      filter {
-                          includeGroup("org.ejml")
-                          includeGroup("org.jetbrains")
-                      }
-                  }
-              }
-          }
-          GRADLE
+          # Keep dependency versions fixed; use the original Maven Central repository.
+          # Retry transient resolution failures with a fresh dependency lookup.
           status_all=0
           mkdir -p "$GITHUB_WORKSPACE/diagnostic-output"
           output="$GITHUB_WORKSPACE/diagnostic-output"
@@ -95,8 +77,14 @@ jobs:
             command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
             python3 "$work/tools/generate_electrical_audio.py" "$work/src/main/resources/assets/industrialelectrodynamics/sounds"
             set +e
-            gradle --no-daemon --max-workers=2 --console=plain -I "$RUNNER_TEMP/ied-diagnostic-repositories.gradle" -p "$work" test --tests '*NativeConverterDiagnosticTest' 2>&1 | tee "$IED_DIAG_DIR/gradle.log"
-            status=${PIPESTATUS[0]}
+            status=1
+            for attempt in 1 2 3; do
+              gradle --no-daemon --max-workers=2 --console=plain -p "$work" test --tests '*NativeConverterDiagnosticTest' 2>&1 | tee -a "$IED_DIAG_DIR/gradle.log"
+              status=${PIPESTATUS[0]}
+              if [ "$status" -eq 0 ]; then break; fi
+              if ! grep -Eq 'Could not resolve|Could not find|429|502|503' "$IED_DIAG_DIR/gradle.log"; then break; fi
+              sleep $((attempt * 20))
+            done
             set -e
             echo "$status" > "$IED_DIAG_DIR/gradle-status.txt"
             if [ "$status" -ne 0 ]; then status_all=1; fi
