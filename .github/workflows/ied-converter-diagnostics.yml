@@ -10,6 +10,7 @@ jobs:
   compare:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - name: all-single
@@ -57,6 +58,27 @@ jobs:
           IED_DIAG_SAMPLES: '80'
         run: |
           set -euxo pipefail
+          # Isolate exact dependency coordinates from Maven Central's HTTP 429.
+          # No version or solver behavior changes.
+          cat > "$RUNNER_TEMP/ied-diagnostic-repositories.gradle" <<'GRADLE'
+          allprojects {
+              repositories {
+                  exclusiveContent {
+                      forRepository {
+                          maven {
+                              name = "DiagnosticCentralMirror"
+                              url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                          }
+                      }
+                      filter {
+                          includeGroup("org.ejml")
+                          includeGroup("org.jetbrains")
+                      }
+                  }
+              }
+          }
+          GRADLE
+          status_all=0
           mkdir -p "$GITHUB_WORKSPACE/diagnostic-output"
           output="$GITHUB_WORKSPACE/diagnostic-output"
           { lscpu; java -version; uname -a; free -m; } > "$output/environment.log" 2>&1
@@ -73,14 +95,16 @@ jobs:
             command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
             python3 "$work/tools/generate_electrical_audio.py" "$work/src/main/resources/assets/industrialelectrodynamics/sounds"
             set +e
-            gradle --no-daemon --max-workers=2 --console=plain -p "$work" test --tests '*NativeConverterDiagnosticTest' 2>&1 | tee "$IED_DIAG_DIR/gradle.log"
+            gradle --no-daemon --max-workers=2 --console=plain -I "$RUNNER_TEMP/ied-diagnostic-repositories.gradle" -p "$work" test --tests '*NativeConverterDiagnosticTest' 2>&1 | tee "$IED_DIAG_DIR/gradle.log"
             status=${PIPESTATUS[0]}
             set -e
             echo "$status" > "$IED_DIAG_DIR/gradle-status.txt"
+            if [ "$status" -ne 0 ]; then status_all=1; fi
             if [ -f "$IED_DIAG_DIR/summary.csv" ]; then cat "$IED_DIAG_DIR/summary.csv"; fi
             if [ -d "$work/build/test-results/test" ]; then cp -r "$work/build/test-results/test" "$IED_DIAG_DIR/junit-xml"; fi
           done
           python3 tools/diagnostics/compare.py "$output"
+          exit "$status_all"
       - name: Preserve raw diagnostic evidence, even if tests fail
         if: always()
         uses: actions/upload-artifact@v4

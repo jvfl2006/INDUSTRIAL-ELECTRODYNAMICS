@@ -151,7 +151,7 @@ public class NativeConverterDiagnosticTest {
                 var a=nodes.get(new EmbeddedPermanentGrid.Terminal(id(m.device()),m.a()));
                 var b=nodes.get(new EmbeddedPermanentGrid.Terminal(id(m.device()),m.b()));
                 double sign=m.source()?(w.getNode1()==a?1:-1):(w.getNode2()==a?1:-1);
-                var tap=new DiagnosticProbe.Tap(m.name(),a,b,w,sign);taps.add(tap);
+                var tap=new DiagnosticProbe.Tap(m.name()+"_segment"+taps.size(),a,b,w,sign);taps.add(tap);
                 DiagnosticProbe.register((ElectricalNetwork)field(island,"network"),tap);
             }
         }
@@ -214,7 +214,7 @@ public class NativeConverterDiagnosticTest {
             var raw=new StringBuilder("tick,ns,substeps,suspended,stage\n");
             for(int j=0;j<samples;j++){
                 if(scenario.equals("room_short")&&j==samples/3){DiagnosticProbe.active=false;c.switching(true);if(profile)c.registerTaps();}
-                if(scenario.equals("room_short")&&j==2*samples/3){DiagnosticProbe.active=false;c.switching(false);c.g.resumeSuspended();if(profile)c.registerTaps();}
+                if(scenario.equals("room_short")&&j==2*samples/3){DiagnosticProbe.active=false;c.switching(false);if(profile)c.registerTaps();}
                 DiagnosticProbe.active=profile;long t=System.nanoTime();c.g.tick(warm+j,STEPS);times[j]=System.nanoTime()-t;
                 DiagnosticProbe.active=false;var w=c.g.lastWorkload();
                 long attempted=w==null?0:w.attemptedSubsteps();substeps+=attempted;
