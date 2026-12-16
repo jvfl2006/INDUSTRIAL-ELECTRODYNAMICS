@@ -24,3 +24,7 @@ protection. See the [UHV expansion checkpoint](../uhv-expansion-checkpoint.md).
 - Preserve HBM Modernized native RTTY channel protocol rather than invent another radio subsystem. Portable remote sends numeric 0/15 by direct optional runtime bridge; HBM is not bundled.
 - Store last requested state by exact channel and dimension in SavedData; continuously re-publish only configured channels, with cap 256 per dimension, server-side item validation and cooldown.
 - Do not force-load chunks implicitly, and do not represent re-synchronization after reload as immediate operation of unloaded machinery. No cross-dimensional radio by default.
+
+## 172.63 handheld ROR multi-channel
+- Operator can store a bounded list of channel keys on the item; client may request operations only on names in that list, except adding new valid ones. All authoritative power is server-owned per dimension.
+- Remove/unpair is distinct from switching OFF, avoiding accidental shutdown of automation controlled from another handheld. Original HBM and preexisting 172.62 ledger untouched.

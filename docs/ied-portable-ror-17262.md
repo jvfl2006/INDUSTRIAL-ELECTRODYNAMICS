@@ -23,3 +23,14 @@ The RTTY board is dimension-keyed: transmissions do not cross dimensions. HBM su
 
 ## Automated evidence
 `PortableRadioRulesTest` tests naming and output range. The GitHub Actions workflow must compile and publish the candidate; **no client gameplay test is implied by compilation**.
+
+## Multi-channel expansion, IED 172.63
+- **Right click** now opens an interactive live server-synchronized dashboard rather than toggling a single frequency.
+- Each handheld has its own persistent ordered list of up to 32 channel names; existing 172.62 handhelds migrate their old channel automatically. New handhelds start with `ied_remote_1`.
+- Click a row name to select it for quick access, click the ON/OFF button to change **that channel only**, click X to remove it from the handheld, or add a frequency via the input. Scroll to see more than six channels.
+- **Sneak + right click** toggles the selected channel immediately while holding the item. No other channel changes.
+- Frequency state still comes from the server-wide, per-dimension RTTY ledger. Multiple handhelds with an identical frequency share its state. The panel refreshes server status every 40 ticks to reflect other players/handhelds. The control reports HBM present/missing.
+- Removing a frequency from the handheld does **not** switch it off. That prevents accidentally breaking automation that may be controlled by another remote. To stop it, turn OFF first, then remove.
+- The previous 256 total active global channel limit, zero forced chunk loading, HBM numeric 0/15 protocol and same-dimension range remain unchanged. Do not confuse delayed state replay with active unloaded redstone.
+- No new HBM classes bundled or native solver changes.
+- QA: migration from old NBT, empty list, duplicate, cap 32, row selection and quick toggle, scroll, server reconnect, two simultaneous remotes, client refresh and chunk reload.

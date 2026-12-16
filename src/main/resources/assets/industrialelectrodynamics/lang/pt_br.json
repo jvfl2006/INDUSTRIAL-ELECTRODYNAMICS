@@ -3379,5 +3379,17 @@
   "ied.portable_radio.on": "ROR %s: LIGADO (15)",
   "ied.portable_radio.off": "ROR %s: DESLIGADO (0)",
   "ied.portable_radio.no_hbm": "Instale HBM Modernized para usar Redstone over Radio",
-  "ied.portable_radio.limit": "Limite de 256 frequências por dimensão atingido"
+  "ied.portable_radio.limit": "Limite de 256 frequências por dimensão atingido",
+  "ied.portable_radio.count": "Canais configurados: %s/%s",
+  "ied.portable_radio.selected": "Canal rápido: %s",
+  "ied.portable_radio.tooltip_multi": "Clique direito: painel | Agachado + clique: alternar selecionado",
+  "ied.portable_radio.duplicate_or_full": "Canal já cadastrado ou controle cheio",
+  "ied.portable_radio.panel.title": "CONTROLE DE FREQUÊNCIAS",
+  "ied.portable_radio.panel.status": "CANAIS ATIVOS: %s / %s",
+  "ied.portable_radio.panel.add_hint": "Ex.: usina/iluminacao",
+  "ied.portable_radio.panel.add": "ADICIONAR",
+  "ied.portable_radio.panel.add_label": "NOVA FREQUÊNCIA",
+  "ied.portable_radio.panel.footer": "Até %s canais | Selecione à esquerda, ligue à direita",
+  "ied.portable_radio.row.on": "LIGADO",
+  "ied.portable_radio.row.off": "DESLIG."
 }

@@ -3379,5 +3379,17 @@
   "ied.portable_radio.on": "ROR %s: ON (15)",
   "ied.portable_radio.off": "ROR %s: OFF (0)",
   "ied.portable_radio.no_hbm": "Install HBM Modernized to use Redstone over Radio",
-  "ied.portable_radio.limit": "256 channels per dimension reached"
+  "ied.portable_radio.limit": "256 channels per dimension reached",
+  "ied.portable_radio.count": "Channels configured: %s/%s",
+  "ied.portable_radio.selected": "Quick channel: %s",
+  "ied.portable_radio.tooltip_multi": "Right-click: dashboard | Sneak + right-click: toggle selected",
+  "ied.portable_radio.duplicate_or_full": "Channel already exists or remote is full",
+  "ied.portable_radio.panel.title": "RADIO CHANNEL CONSOLE",
+  "ied.portable_radio.panel.status": "CHANNELS ON: %s / %s",
+  "ied.portable_radio.panel.add_hint": "e.g. plant/lighting",
+  "ied.portable_radio.panel.add": "ADD",
+  "ied.portable_radio.panel.add_label": "NEW FREQUENCY",
+  "ied.portable_radio.panel.footer": "Up to %s channels | Select left, toggle right",
+  "ied.portable_radio.row.on": "ON",
+  "ied.portable_radio.row.off": "OFF"
 }

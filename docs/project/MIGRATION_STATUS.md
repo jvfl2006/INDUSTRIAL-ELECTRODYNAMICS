@@ -230,3 +230,6 @@ Final acceptance verified on candidate `5447dd231b50a7efdcbe4a33c9ebc7a40fc2e259
 
 ## 172.62 portable ROR remote (2026-12-15)
 New optional integration feature on an isolated branch, descendant of 172.61. Does not alter native solver ownership or change migration gates. Persistent channel states are per-world `SavedData`, **not** native electrical simulation state. No chunk force loading. Compilation and in-game runtime acceptance are tracked separately in `TEST_HISTORY.md` and dedicated feature documentation.
+
+## IED 172.63
+Optional handheld UI and network protocol expansion. Saved radio ledger and native solver ownership unchanged; upgraded item NBT includes per-item channel list, preserving previous 172.62 single-frequency selection. World chunk loading unchanged. CI and real gameplay not equivalent.

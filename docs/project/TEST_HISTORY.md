@@ -148,3 +148,7 @@ capturas, métricas e limites estão em [Leviathan Oculus](../leviathan-oculus-c
 - Commit `50f7e0a8b2515fbcd90fbf31f5aa236e8b373452`, branch `feature/ied-portable-ror-17262`.
 - Test declarations: `PortableRadioRulesTest` checks input channels, reserved HBM channel, and numeric 0/15 outputs; CI workflow `.github/workflows/ied-portable-ror-17262.yml` compiles/reobfuscates, runs all tests and checks jar contents.
 - Workflow 49698887261 began. Do not classify compile/tests as PASS until the run is completed. Real client Receiver torch response, mounting directions, unloaded chunk replay, dimension isolation, world restart and real Forge startup remain user/QA acceptance items.
+
+## IED 172.63 multichannel remote
+- Unit test: PortableRadioChannelBookTest covers legacy migration, multiple independent channel names, duplicates, reserved frequency, bound 32, selection, deletion and empty list.
+- CI workflow: ied-portable-ror-17263.yml must complete prior to claiming the JAR. Verify actual HBM receiver torch, two handhelds with shared channel, multi-player sync, GUI selection and state display, server restart, unload/reload, inventory migration and standalone Forge.

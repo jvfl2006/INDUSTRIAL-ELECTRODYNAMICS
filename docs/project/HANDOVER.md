@@ -150,3 +150,8 @@ referência 172.42 permanece em `e7554928`.
 - Sender is server-authoritative and limited to 256 used frequencies per dimension; no additional blocks, no HBM classes shipped. Original HBM receiver torches remain responsible for six-face mounting and native redstone output.
 - Crucial limitation: unloaded chunks do not tick redstone. The latest state is durably re-published so a later-loaded receiver catches up; no automatic chunk loading, no cross-dimension relay. For active unloaded operation, a distinct permissioned/bounded chunk loader would be required.
 - Source and manual acceptance in `docs/ied-portable-ror-17262.md`. CI action 49698887261 was started; live in-game testing and installed-world compatibility remain unverified in this record.
+
+## 172.63 multichannel handheld HBM ROR console (2026-12-15)
+- Derived from passing 172.62. One handheld now stores up to 32 user-named channel keys (ordered, per-item NBT, legacy single-channel migrates). Original HBM receiver blocks, RTTY persistent per-dimension radio state, 0/15 broadcast and chunk behavior remain untouched.
+- New server-synchronized screen: 6 visible rows with scrolling; each has independent ON/OFF, select-for-quick-toggle and remove; add new frequencies; status is refreshed from server while open. Sneak + right-click toggles the selected frequency without the GUI. Removing a row does not force radio OFF.
+- No changes to native electrical simulation or Leviathan; no chunk force loading, no HBM dependency bundled. See dedicated section in docs/ied-portable-ror-17262.md. Dedicated CI workflow ied-portable-ror-17263.yml compiles/tests/publishes.

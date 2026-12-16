@@ -18,3 +18,7 @@ Priority now: topology ownership, persistence, regression automation, equipment 
 ## Portable ROR 172.62 follow-up
 - Real-world acceptance on HBM Modernized beta.2: original Receiver torch in each face orientation, distance, same-channel fanout, simultaneous transmitters, unload/reload, world restart, multi-dimension, client and dedicated server.
 - For genuine remote actuation while receivers are physically unloaded, explore a separate **explicit**, bounded and permissioned Forge chunk-ticket feature. Current implementation only persists/replays desired state; no silent chunk loading.
+
+## 172.63 multichannel handheld follow-up
+- GUI functional verification in a real graphical Minecraft client, especially scroll, edit focus, non-English localization and dual-hand operation.
+- Server startup with and without HBM, RTTY receiver signal tests for multiple channels and independent ON/OFF, rollback test on old saved world, cross-world state separation.
