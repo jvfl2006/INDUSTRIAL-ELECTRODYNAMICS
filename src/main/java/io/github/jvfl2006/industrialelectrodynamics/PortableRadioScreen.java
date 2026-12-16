@@ -79,13 +79,18 @@ final class PortableRadioScreen extends Screen {
         return channels.toString()+"|"+selected+"|"+dimension+"|"+hbm+"|"+capacity;
     }
 
-    private int visibleRows(){return Math.max(2,Math.min(6,(height-150)/ROW_STEP));}\n    private int panelHeight(){return 135+visibleRows()*ROW_STEP;}\n    private int entryY(){return top()+69+visibleRows()*ROW_STEP+9;}\n    private int footerY(){return top()+69+visibleRows()*ROW_STEP+42;}\n    private int left(){return (width-WIDTH)/2;}
+    private int visibleRows(){return Math.max(2,Math.min(6,(height-150)/ROW_STEP));}
+    private int panelHeight(){return 135+visibleRows()*ROW_STEP;}
+    private int entryY(){return top()+69+visibleRows()*ROW_STEP+9;}
+    private int footerY(){return top()+69+visibleRows()*ROW_STEP+42;}
+    private int left(){return (width-WIDTH)/2;}
     private int top(){return (height-panelHeight())/2;}
     private int rowTop(int index){return top()+69+index*ROW_STEP;}
 
     @Override protected void init(){
         int x=left(),y=top();
-        scroll=Math.max(0,Math.min(scroll,Math.max(0,channels.size()-visibleRows())));\n        for(int slot=0;slot<visibleRows();slot++){
+        scroll=Math.max(0,Math.min(scroll,Math.max(0,channels.size()-visibleRows())));
+        for(int slot=0;slot<visibleRows();slot++){
             int idx=scroll+slot;
             if(idx>=channels.size())break;
             Channel row=channels.get(idx);
