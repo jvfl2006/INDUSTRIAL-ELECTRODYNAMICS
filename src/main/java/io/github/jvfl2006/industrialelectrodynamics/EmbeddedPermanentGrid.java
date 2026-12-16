@@ -224,7 +224,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private boolean activeIslandsValidatedLastTick;
     // Session-local counters for diagnostics; never persisted or used to
     // change the numerical model, limits, or simulation clock.
-    record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched){}
+    record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched,
+                        long solves,long factorizations,long cacheHits,long residualEvaluations,long activeRescues,long refinedDirections){}
+    private record SolverWork(long solves,long factorizations,long cacheHits,long residuals,long rescues,long refinements){
+        static SolverWork capture(Island island){
+            var n=island.network;var m=n.matrixWork();var r=n.nonlinearWork();var f=n.refinementWork();
+            return new SolverWork(m==null?0:m.solves(),m==null?0:m.factorizations(),m==null?0:m.cacheHits(),
+                r==null?0:r.residualEvaluations(),r==null?0:r.attempts(),f==null?0:f.accepted());
+        }
+        SolverWork minus(SolverWork start){return new SolverWork(solves-start.solves,factorizations-start.factorizations,
+            cacheHits-start.cacheHits,residuals-start.residuals,rescues-start.rescues,refinements-start.refinements);}
+        SolverWork plus(SolverWork other){return new SolverWork(solves+other.solves,factorizations+other.factorizations,
+            cacheHits+other.cacheHits,residuals+other.residuals,rescues+other.rescues,refinements+other.refinements);}
+        static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0);
+    }
     private TickWorkload lastWorkload;
     TickWorkload lastWorkload(){check();return lastWorkload;}
     // Numerical suspension is distinct from world-integrity quarantine.
@@ -846,6 +859,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var trackedFields=new LinkedHashSet<UUID>();for(var drive:driveSamples.values())trackedFields.addAll(drive.excitation().keySet());
         var nextFieldWaveforms=new HashMap<UUID,double[]>();
         long began=System.nanoTime(),attemptedSubsteps=0;int attemptedIslands=0;
+        SolverWork solverWork=SolverWork.ZERO;
         // Group once per synchronous tick rather than searching every
         // meter and watched terminal for every island and microstep.
         var watchesByIsland=new IdentityHashMap<Island,List<Terminal>>();
@@ -889,6 +903,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 ArithmeticException numericalFailure=null;
                 int islandAttempts=0;
+                var originalWork=SolverWork.capture(i);
                 try{
                     i.network.prepare(steps);
                     for(int sub=0;sub<steps;sub++){
@@ -912,15 +927,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     numericalFailure=ex;
                     if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
                 }
+                solverWork=solverWork.plus(SolverWork.capture(i).minus(originalWork));
                 // Re-run the entire game interval from its pre-tick checkpoint.
                 // No rejected substep contributes energy, effects or thermal samples.
                 // Keep the original diagnostic if every bounded trial fails.
                 boolean retried=false;
                 if((numericalFailure!=null||!i.network.lastSolveValid())&&steps<1024&&canRetry(i)){
                     for(int finer=Math.min(1024,steps*2);;finer=Math.min(1024,finer*2)){
-                    Island candidate=null;boolean accepted=false;
+                    Island candidate=null;boolean accepted=false;SolverWork retryStart=SolverWork.ZERO;
                     try{
                         candidate=retryCandidate(i,before,beforeLines);
+                        retryStart=SolverWork.capture(candidate);
                         candidate.voltageSweep.begin(watched,finer);
                         var trialFieldTraces=beginFieldWaveforms(candidate,trackedFields,finer);
                         var trialBranches=heatEnabled?candidate.branches.entrySet().stream().filter(x->thermal.containsKey(x.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
@@ -947,7 +964,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                             for(var binding:meterBindings)binding.meter().reset();
                         }
                     }catch(ArithmeticException ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
-                    finally{if(candidate!=null&&!accepted)candidate.close();}
+                    finally{if(candidate!=null){
+                        solverWork=solverWork.plus(SolverWork.capture(candidate).minus(retryStart));
+                        if(!accepted)candidate.close();
+                    }}
                     if(accepted||finer>=1024)break;
                     }
                 }
@@ -1006,13 +1026,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             effectFrame=new EmbeddedTransientEffects.Frame(contactSamples,arcSamples);deviceEffects=List.copyOf(deviceSamples);
             solvedTicks++;
             activeIslandsValidatedLastTick=true;
-            lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size());
+            lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size(),
+                solverWork.solves(),solverWork.factorizations(),solverWork.cacheHits(),solverWork.residuals(),solverWork.rescues(),solverWork.refinements());
             if(timelineActive()){
                 traceLine("EFFECTS "+gameTick+" "+effectFrame+" device_effects="+deviceEffects);
                 if(timeline.lastTick()){
                     traceLine("FINAL SNAPSHOT BEGIN");traceLine(diagnosticReport());traceLine("FINAL SNAPSHOT END");
                 }
-                timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount());
+                timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount()+" work="+lastWorkload);
             }
         }catch(RuntimeException|LinkageError ex){
             if(timelineActive())timeline.finish("PARTIAL: grid fault "+ex);
@@ -1458,17 +1479,65 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
         return i.models.get(id).snapshot().copy();
     }
-    CompoundTag save(){
+    /** Accepted persistent projection. Device NBT remains defensive until its
+     * families expose typed snapshots; cable/geometry/history records are
+     * detached immutable values. Never retain a model, island or world reference. */
+    private record CapturedCable(Cable spec,RemoteCableThermal.State thermal,
+                                 CableVisual visual,CableSavedState installation,
+                                 EmbeddedCableDynamics.State reactive){
+        CompoundTag write(){
+            var c=spec;var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
+            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());
+            if(thermal!=null)t.put("Thermal",EmbeddedCableThermal.save(thermal));
+            if(visual!=null)t.put("Visual",visual.write());
+            if(installation!=null)t.put("Installation",installation.write());
+            if(reactive!=null)t.put("Reactive",reactive.save());
+            return t;
+        }
+    }
+    static final class CheckpointFrame {
+        private final List<Device> devices;
+        private final List<CapturedCable> cables;
+        private final Map<Long,Device> projection;
+        private final CompoundTag metadata;
+        private CheckpointFrame(List<Device> devices,List<CapturedCable> cables,CompoundTag metadata){
+            this.devices=List.copyOf(devices);this.cables=List.copyOf(cables);this.metadata=metadata;
+            var positions=new HashMap<Long,Device>();
+            for(var d:devices){
+                if(NativeCableJunction.TYPE.equals(d.type()))continue;
+                if(positions.put(d.position(),d)!=null)throw new IllegalArgumentException("duplicate projected device position");
+            }
+            projection=Map.copyOf(positions);
+        }
+        Optional<CompoundTag> project(long position,UUID device,String kind){
+            var d=projection.get(position);
+            if(d==null)return Optional.empty();
+            if(!d.id().equals(device)||!d.type().equals(kind))throw new IllegalStateException("stale native device projection");
+            return Optional.of(d.state());
+        }
+        CompoundTag materialize(){
+            var out=metadata.copy();var ds=new ListTag();
+            for(var d:devices){var t=new CompoundTag();t.putUUID("Id",d.id());t.putLong("Pos",d.position());t.putString("Type",d.type());t.put("State",d.state());ds.add(t);}
+            out.put("Devices",ds);var cs=new ListTag();
+            for(var c:cables)cs.add(c.write());
+            out.put("Cables",cs);return out;
+        }
+    }
+    CheckpointFrame captureCheckpoint(){
         check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
+        var ds=new ArrayList<Device>(devices.size());
+        for(var d:devices.values()){
+            var model=byDevice.get(d.id()).models.get(d.id());
+            ds.add(new Device(d.id(),d.position(),d.type(),model.snapshot()));
+        }
+        var cs=new ArrayList<CapturedCable>(cables.size());
+        for(var c:cables.values()){
+            var id=c.id();var line=byDevice.get(c.a().device()).reactiveCables.get(id);
+            cs.add(new CapturedCable(c,thermal.get(id),geometry.get(id),
+                installations.containsKey(id)?cableView(id).orElseThrow().installation():null,
+                line==null?null:line.state()));
+        }
         var out=new CompoundTag();out.putInt("Schema",SCHEMA);out.putDouble("RetiredCableReactiveJ",retiredCableReactiveJ);
-        var ds=new ListTag();for(var d:devices.values()){
-            var t=new CompoundTag();t.putUUID("Id",d.id());t.putLong("Pos",d.position());
-            t.putString("Type",d.type());t.put("State",deviceState(d.id()));ds.add(t);
-        }out.put("Devices",ds);
-        var cs=new ListTag();for(var c:cables.values()){
-            var t=new CompoundTag();t.putUUID("Id",c.id());t.putUUID("A",c.a().device());t.putInt("ATerm",c.a().index());
-            t.putUUID("B",c.b().device());t.putInt("BTerm",c.b().index());t.putDouble("R",c.resistance());if(thermal.containsKey(c.id()))t.put("Thermal",EmbeddedCableThermal.save(thermal.get(c.id())));if(geometry.containsKey(c.id()))t.put("Visual",geometry.get(c.id()).write());if(installations.containsKey(c.id()))t.put("Installation",cableView(c.id()).orElseThrow().installation().write());var line=byDevice.get(c.a().device()).reactiveCables.get(c.id());if(line!=null)t.put("Reactive",line.state().save());cs.add(t);
-        }out.put("Cables",cs);
         if(!suspendedDevices.isEmpty()){
             var suspended=new ListTag();
             suspendedDevices.stream().sorted().forEach(id->suspended.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
@@ -1486,8 +1555,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             });
             out.put("NumericalDiagnostics",diagnostics);
         }
-        return out;
+        return new CheckpointFrame(ds,cs,out);
     }
+    CompoundTag save(){return captureCheckpoint().materialize();}
     static EmbeddedPermanentGrid restore(CompoundTag in){
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))

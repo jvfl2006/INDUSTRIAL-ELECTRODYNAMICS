@@ -39,8 +39,8 @@ public class PerformanceCounter {
 
     private double prevAvg;
 
-    private long stamp = new Date().getTime();
-    private Date lastMeasurement;
+    private long stamp = System.currentTimeMillis();
+    private long lastMeasurement;
 
     public PerformanceCounter(String name) {
         this.name = name;
@@ -72,11 +72,11 @@ public class PerformanceCounter {
         ++epochCount;
         microsTotal += duration / 1000;
 
-        var currentTime = new Date();
-        var stampDuration = currentTime.getTime() - stamp;
+        long currentTime = System.currentTimeMillis();
+        var stampDuration = currentTime - stamp;
         if(stampDuration >= measurementTime) {
             prevAvg = (double) microsTotal / epochCount;
-            stamp = currentTime.getTime();
+            stamp = currentTime;
             reset();
         }
         lastMeasurement = currentTime;
@@ -115,6 +115,6 @@ public class PerformanceCounter {
     }
 
     public String getTimestamp() {
-        return FORMAT.format(lastMeasurement);
+        synchronized(FORMAT){return FORMAT.format(new Date(lastMeasurement));}
     }
 }

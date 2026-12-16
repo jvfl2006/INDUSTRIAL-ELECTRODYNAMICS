@@ -15,6 +15,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private EmbeddedGridSavedData data;
     private UUID generation;
     private CompoundTag initial,lastGood,rejected;
+    // Serialized legacy/cutover data is retained until the first accepted
+    // frame. Subsequent ticks publish detached snapshots, not full NBT trees.
+    private EmbeddedPermanentGrid.CheckpointFrame lastFrame;
     private record Projection(UUID device,String kind,CompoundTag state){}
     private java.util.Map<Long,Projection> projections=java.util.Map.of();
     private String failure="";
@@ -85,7 +88,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     long totalTicks(){return totalTicks;}
     long restoredTicks(){return restoredTicks;}
     CompoundTag initial(){return initial==null?null:initial.copy();}
-    CompoundTag checkpoint(){return lastGood==null?null:lastGood.copy();}
+    CompoundTag checkpoint(){return lastFrame!=null?lastFrame.materialize():lastGood==null?null:lastGood.copy();}
+    private void publishCheckpoint(EmbeddedPermanentGrid.CheckpointFrame frame){
+        lastFrame=Objects.requireNonNull(frame);lastGood=null;projections=java.util.Map.of();
+    }
     private void publishCheckpoint(CompoundTag checkpoint){
         var next=new java.util.HashMap<Long,Projection>();
         for(var element:checkpoint.getList("Devices",10)){
@@ -94,9 +100,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             if(next.put(d.getLong("Pos"),new Projection(d.getUUID("Id"),d.getString("Type"),d.getCompound("State")))!=null)
                 throw new IllegalArgumentException("duplicate projected device position");
         }
-        projections=java.util.Map.copyOf(next);lastGood=checkpoint;
+        projections=java.util.Map.copyOf(next);lastGood=checkpoint;lastFrame=null;
     }
     java.util.Optional<CompoundTag> projectDevice(long position,UUID device,String kind){
+        if(lastFrame!=null)return lastFrame.project(position,device,kind);
         var projection=projections.get(position);
         if(projection==null)return java.util.Optional.empty();
         if(!projection.device().equals(device)||!projection.kind().equals(kind))throw new IllegalStateException("stale native device projection");
@@ -196,7 +203,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             if(remote!=null)retiredMasters.put(remote.device(),remote);
         });
     }
-    private void checkpointMutation(){if(healthy())try{publishCheckpoint(data.save(new CompoundTag()));setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
+    private void checkpointMutation(){if(healthy())try{publishCheckpoint(data.grid().captureCheckpoint());setDirty();}catch(RuntimeException|LinkageError ex){fail("native mutation checkpoint: "+ex.getMessage());}}
     /** Call only after exclusive world ownership has been proven. No rollback
      * to the stale legacy graph once a native tick has been committed. */
     void commit(CompoundTag candidate,UUID id,long currentTick){commitValidated(candidate,id,currentTick,false);}
@@ -225,10 +232,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         return count;
     }
     int recoverNonConvergence(){
-        if(!owns()||unreadable||rejected!=null||lastGood==null||
+        if(!owns()||unreadable||rejected!=null||(lastGood==null&&lastFrame==null)||
             !failure.startsWith("native solve: native island did not converge"))
             throw new IllegalStateException("Recovery is available only for a native convergence quarantine");
-        var candidate=lastGood.copy();int disabled=0;
+        var candidate=checkpoint();int disabled=0;
         for(var element:candidate.getList("Devices",10)){
             var d=(CompoundTag)element;
             var type=d.getString("Type");
@@ -270,7 +277,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 retiredCables.addAll(failed);
                 if(cableOwner!=null)for(var id:failed)cableOwner.forgetRemoved(id);
             }
-            var next=data.save(new CompoundTag());long count=Math.incrementExact(totalTicks);
+            var next=data.grid().captureCheckpoint();long count=Math.incrementExact(totalTicks);
             publishCheckpoint(next);totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
     }
@@ -280,7 +287,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(rejected!=null)return rejected.copy();
         var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");
         if(owns()){
-            t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",lastGood.copy());t.putLong("TotalTicks",totalTicks);
+            t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",checkpoint());t.putLong("TotalTicks",totalTicks);
             t.putString("Failure",failure);
             if(!retiredCables.isEmpty()){
                 var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);

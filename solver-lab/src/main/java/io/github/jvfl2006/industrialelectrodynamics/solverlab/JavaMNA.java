@@ -50,6 +50,7 @@ public class JavaMNA implements IMNA {
     private double[] residualMagnitude,residualCompensation,meritBudget;
     private DMatrixRMaj baseTrial, activeInitial;
     private long activeAttempts, activeSuccesses, activeFallbacks, residualEvaluations;
+    private long retiredFactors,retiredSolves,retiredCacheHits,retiredRefinementAttempts,retiredRefinementAccepted;
     public record NonlinearWork(long attempts,long successes,long fallbacks,long residualEvaluations){}
     public NonlinearWork nonlinearWork(){return new NonlinearWork(activeAttempts,activeSuccesses,activeFallbacks,residualEvaluations);}
     private double rawResidual=Double.NaN;
@@ -72,11 +73,16 @@ public class JavaMNA implements IMNA {
     public boolean lastSolveValid(){return lastSolveValid;}
     public DynamicallyTypedMatrix.Work matrixWork() {
         var matrix = SCALING ? ScaledJ : Jacobian;
-        return matrix == null ? null : matrix.work();
+        if(matrix==null)return null;
+        var work=matrix.work();
+        return new DynamicallyTypedMatrix.Work(work.numericVersion(),work.factorVersion(),
+                retiredFactors+work.factorizations(),retiredSolves+work.solves(),retiredCacheHits+work.cacheHits());
     }
     public DynamicallyTypedMatrix.RefinementWork refinementWork(){
         var matrix=SCALING?ScaledJ:Jacobian;
-        return matrix==null?null:matrix.refinementWork();
+        if(matrix==null)return null;
+        var work=matrix.refinementWork();
+        return new DynamicallyTypedMatrix.RefinementWork(retiredRefinementAttempts+work.attempts(),retiredRefinementAccepted+work.accepted());
     }
     public int lastIterations(){return lastIterations;}
     public double lastResidual(){return lastResidual;}
@@ -199,6 +205,12 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void allocate(int size) {
+        var previousMatrix=SCALING?ScaledJ:Jacobian;
+        if(previousMatrix!=null){
+            var work=previousMatrix.work();var refinement=previousMatrix.refinementWork();
+            retiredFactors+=work.factorizations();retiredSolves+=work.solves();retiredCacheHits+=work.cacheHits();
+            retiredRefinementAttempts+=refinement.attempts();retiredRefinementAccepted+=refinement.accepted();
+        }
         var NewState = new DMatrixRMaj(size, 1);
         // Use previous state matrix to accelerate warm up
         if(StateVector != null) {

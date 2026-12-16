@@ -97,6 +97,27 @@ class ExclusiveGridAuthorityTest {
             }
         }
     }
+    @Test void committedFrameIsDetachedAndProjectsTheExactSavedDevice(){
+        try(var saved=new NativeAuthoritySavedData()){
+            saved.commit(fixture(),id(500),0);
+            assertTrue(saved.advance(1,64,true));
+            var first=saved.checkpoint();
+            var source=first.getList("Devices",10).getCompound(0).getCompound("State");
+            assertEquals(source,saved.projectDevice(0,id(1),"source").orElseThrow());
+            saved.projectDevice(0,id(1),"source").orElseThrow().remove("IEDSource");
+            assertEquals(source,saved.projectDevice(0,id(1),"source").orElseThrow());
+            var detached=saved.grid().captureCheckpoint();
+            assertEquals(first,detached.materialize());
+            assertTrue(saved.advance(2,64,true));
+            assertEquals(first,detached.materialize());
+            assertNotEquals(first,saved.checkpoint());
+            var accepted=saved.checkpoint();
+            // A failure after model advance must retain the prior frame.
+            assertFalse(saved.advance(3,64,true,g->{throw new IllegalStateException("test settlement failure");}));
+            assertEquals(accepted,saved.checkpoint());
+            assertEquals(accepted,saved.save(new CompoundTag()).getCompound("Grid"));
+        }
+    }
     @Test void committedFailureAndCorruptionStayExclusiveAndPreserveLastGoodState(){
         try(var saved=new NativeAuthoritySavedData()){
             saved.commit(fixture(),id(500),0);assertTrue(saved.advance(1,64,true));

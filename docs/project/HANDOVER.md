@@ -158,3 +158,6 @@ referência 172.42 permanece em `e7554928`.
 
 ## Native engine overhaul — incomplete 172.69 development checkpoint
 See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No production candidate or migration/ownership change; baseline 033ca4a preserved.
+
+### 172.69 engine overhaul continuation (not released)
+Source branch `perf/native-engine-overhaul-17269`; use `docs/engine-overhaul/IMPLEMENTATION_STATUS.md` for measured results, raw CSVs, unsatisfied gates and environment impediments. Original contract remains binding. Standalone 70/70 is not Forge acceptance. No JAR/version bump until full original gates pass.

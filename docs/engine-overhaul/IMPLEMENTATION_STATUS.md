@@ -43,3 +43,20 @@ No production version change and no JAR have been made for this unfinished branc
 - One exploratory process: baseline p50 at rooms 1/4/16 = 23.646/175.045/5046.351 µs; ordered candidate 33.290/65.820/197.969 µs. Same load energy and battery commit counts. 16-room benefit targets LU fill-in shared hub; small case regressed in that run. Initial unconditional active and ungated refinement were measured slower and replaced; do not claim universal gain. Repeated process CSVs pending.
 - Test-only workflow added for this branch: preserves baseline HBM and asset checks, runs Forge test and standalone lab, publishes no JAR.
 - D–H not complete. Exact game room, four generation units, adaptive step/ledger, persistence, deterministic isolation/parallel and full game acceptance remain unmet.
+
+## Repeated mixed-kernel results and detached checkpoint
+Three independent JVMs per variant, 512 warm-up / 2048 measured samples per dimension, same hardware and instrumentation constraints as above. Six raw CSVs attached. Median of the three process-level percentiles (microseconds):
+
+| Rooms | Base p50 | Candidate p50 | Base p95 | Candidate p95 | Base p99 | Candidate p99 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 32.669 | 32.459 | 117.698 | 104.077 | 184.840 | 177.148 |
+| 4 | 166.692 | 58.078 | 368.357 | 190.408 | 528.639 | 306.483 |
+| 16 | 5070.986 | 184.529 | 10153.416 | 505.944 | 14529.745 | 924.938 |
+
+Printed load-energy sums equal baseline for all sizes (135.119372624, 540.477490495, 2161.90996198), battery commits 2560/10240/40960. These are aggregate fixture measurements, not an energy-conservation proof or Forge server performance. Stress fixture remains failing on both versions; no approval criteria relaxed. Counter aggregation now retains work across MNA reallocations and rejected attempts, and tick workload exports solves, factors, hits, residuals, rescues, refinements. Removed per-microstep Date allocation from performance counter.
+
+Persistence partial: detach typed cable state, copied device NBT, diagnostics and projections into an immutable checkpoint frame; materialize existing save schema on actual save/recovery rather than serializing the entire root each settled tick. Initial/load fallback still supports serialized tag. This is not true per-device dirty incremental persistence; device NBT capture and list allocations remain. Added Forge-level detached projection/failure recovery regression; not locally run. Standalone source tests after changes: 70/70. No proof yet for save/reload, unloaded chunks or server-thread latency.
+
+Environment impediments: installed Java 21 runtime only, no javac or Gradle; local ECJ target17 suffices for isolated compilation, not root ForgeGradle/games. Direct Gradle distribution download redirected to unreachable GitHub; Oracle JDK17 download HTTP 403; alternate guessed Temurin asset unavailable. Test-only branch workflow committed at fd51b373; querying push workflow runs returned empty, so no observed Forge result, not a passing CI run.
+
+Next executable acceptance work: run test-only workflow in a Forge-capable runner, validate detached frame regression and full existing root suite; reproduce exact contract room including actual controls and dynamic loads with baseline and new tick counters, resolve high-capacitance startup failure, then implement remaining adaptive integration, per-device dirtiness, incremental topology and deterministic parallel islands using the original conservation/error gates. Do not generate a release until every original gate passes.
