@@ -113,6 +113,7 @@ final class EmbeddedAdvancedConverter extends EmbeddedPersistentGridDevice.Built
             double v=potentialDifference();
             return Math.copySign(Math.min(Math.abs(v)/requestedResistance,currentCap),v);
         }
+        @Override public boolean reversibleTrialStamps(){return true;}
         @Override public void startIteration(int iteration){
             double v=potentialDifference();
             if(!Double.isFinite(v))return;

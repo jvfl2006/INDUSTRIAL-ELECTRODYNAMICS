@@ -72,6 +72,41 @@ class MatrixCacheTest {
             assertEquals(6,x.get(0,0),1e-12);
         }
     }
+    @Test void orderedAsymmetricHubPreservesVectorCoordinatesAndMutations(){
+        int n=100;
+        var a=new DynamicallyTypedMatrix(n,n,DynamicallyTypedMatrix.Solver.LU);
+        a.enableStableOrdering();
+        a.set(0,0,2*n);
+        for(int i=1;i<n;i++){
+            a.set(i,i,4+i*.01);a.set(0,i,-.5);a.set(i,0,-.25);
+        }
+        a.optimize();
+        var expected=new DMatrixRMaj(n,1);
+        for(int i=0;i<n;i++)expected.set(i,0,Math.sin(i));
+        var b=new DMatrixRMaj(n,1);var x=new DMatrixRMaj(n,1);
+        a.mult(expected,b);
+        assertTrue(a.trySolve(b,x));assertTrue(a.hasStableOrdering());
+        for(int i=0;i<n;i++)assertEquals(expected.get(i,0),x.get(i,0),1e-11);
+        a.add(37,37,.2);a.set(2,77,.1);
+        a.mult(expected,b);assertTrue(a.trySolve(b,x));
+        for(int i=0;i<n;i++)assertEquals(expected.get(i,0),x.get(i,0),1e-11);
+        // Dense conversion must discard ordered factors and vector mapping.
+        a.convert(DynamicallyTypedMatrix.State.DENSE);assertTrue(a.trySolve(b,x));
+        assertFalse(a.hasStableOrdering());
+        for(int i=0;i<n;i++)assertEquals(expected.get(i,0),x.get(i,0),1e-11);
+    }
+    @Test void refinementUsesCurrentCoefficientsAndExactFallback(){
+        for(int n:new int[]{2,64}){
+            var a=diagonal(n,2);var b=new DMatrixRMaj(n,1);var x=new DMatrixRMaj(n,1);
+            b.set(0,0,4);assertTrue(a.trySolve(b,x));
+            a.add(0,0,1e-5);assertTrue(a.trySolveDirection(b,x));
+            assertEquals(4/(2+1e-5),x.get(0,0),1e-9);
+            assertEquals(1,a.refinementWork().accepted());assertEquals(1,a.work().factorizations());
+            // Exact public solve must still refactor despite accepted trial direction.
+            assertTrue(a.trySolve(b,x));assertEquals(2,a.work().factorizations());
+            a.set(0,0,0);assertFalse(a.trySolveDirection(b,x));
+        }
+    }
     private static DynamicallyTypedMatrix diagonal(int n,double d){
         var a=new DynamicallyTypedMatrix(n,n,DynamicallyTypedMatrix.Solver.LU);
         for(int i=0;i<n;i++)a.set(i,i,d);

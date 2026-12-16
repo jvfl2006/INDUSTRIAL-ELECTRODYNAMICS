@@ -27,6 +27,11 @@ public interface MnaHost {
 
     interface IterationHook {
         default boolean safeguardedNewton(){return false;}
+        /** Opt-in: arbitrary repeated trial stamps are reversible and must not
+         * advance any accepted physical/control history. Both stamp modes
+         * represent the same physical residual at the current state. */
+        default boolean reversibleTrialStamps(){return false;}
+        default void trialStamp(int iteration, boolean tangent){startIteration(iteration);}
         default void startIteration(int iteration) {}
         default void addResidual(IResidualAdder residual) {}
     }

@@ -26,7 +26,8 @@ class EmbeddedSaturableCoreWire extends AbstractElectricWire implements ITimeAwa
   var p=candidate(potentialDifference());stepL=p.inductance();intercept=p.intercept();
   if(network!=null&&conductance()!=old)network.updateConductanceExactly(this,conductance()-old);
  }
- @Override public void startIteration(int iteration){
+ @Override public boolean reversibleTrialStamps(){return true;}
+    @Override public void startIteration(int iteration){
   if(!active())return;double old=conductance();var p=candidate(potentialDifference());
   stepL=p.inductance();intercept=p.intercept();
   if(conductance()!=old)network.updateConductanceExactly(this,conductance()-old);

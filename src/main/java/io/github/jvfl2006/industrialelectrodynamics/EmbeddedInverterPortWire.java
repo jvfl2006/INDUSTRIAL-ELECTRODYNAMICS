@@ -25,10 +25,15 @@ class EmbeddedInverterPortWire extends AbstractElectricWire implements ISolverHo
     @Override public double current(){if(network==null)return 0;double s=reversed?-1:1;return s*model.current(s*potentialDifference());}
     double orientedCurrent(){return getNode1()==referencePositive?current():-current();}
     @Override public boolean safeguardedNewton(){return false;}
+    @Override public boolean reversibleTrialStamps(){return true;}
+    @Override public void trialStamp(int iteration,boolean tangent){stampAtState(tangent);}
     @Override public void startIteration(int iteration){
+        stampAtState(network!=null&&network.scaleAwareResiduals()&&safeguardedNewton()&&iteration>=8&&iteration%5!=4);
+    }
+    private void stampAtState(boolean tangent){
         if(network==null)return;double s=reversed?-1:1;
         double v=s*potentialDifference();
-        var t=network.scaleAwareResiduals()&&safeguardedNewton()&&iteration>=8&&iteration%5!=4?model.tangent(v):model.chord(v);
+        var t=tangent?model.tangent(v):model.chord(v);
         double old=g;g=t.g();intercept=s*t.intercept();
         if(g!=old)network.updateConductanceExactly(this,g-old);
     }

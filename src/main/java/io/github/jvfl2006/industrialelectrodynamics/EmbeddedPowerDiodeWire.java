@@ -27,6 +27,7 @@ final class EmbeddedPowerDiodeWire extends AbstractElectricWire implements ISolv
         double v=potentialDifference(),sign=reversed?-1:1;
         return Double.isFinite(v)?sign*model.current(sign*v):0;
     }
+    @Override public boolean reversibleTrialStamps(){return true;}
     @Override public void startIteration(int iteration) {
         if(network==null)return;
         double sign=reversed?-1:1,v=sign*potentialDifference();

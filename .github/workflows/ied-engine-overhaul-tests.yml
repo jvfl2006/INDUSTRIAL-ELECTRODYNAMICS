@@ -1,0 +1,67 @@
+name: IED engine overhaul internal tests (no release)
+on:
+  push:
+    branches: [perf/native-engine-overhaul-17269]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ied-engine-overhaul-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  forge-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Verify exact HBM beta.2 radio ABI
+        run: |
+          curl --fail --location --retry 4 --retry-delay 4 --silent --show-error -o /tmp/hbm-beta2.jar 'https://github.com/Raptor324/HBM-Modernized/releases/download/v0.3.0-beta.2/hbm_m-0.3.0-beta.2%2B1.20.1-forge.jar'
+          javap -classpath /tmp/hbm-beta2.jar com.hbm_m.blockentity.network.radio.RTTYNetwork > /tmp/rtty-abi.txt
+          grep -F 'void broadcast(net.minecraft.world.level.Level, java.lang.String, java.lang.Object);' /tmp/rtty-abi.txt
+      - name: Generate native electrical audio dependencies
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Check collector source, phase markings, geometry and registration
+        run: |
+          python3 scripts/verify_single_block_collector.py
+          python3 scripts/verify_functional_collector_17258_1.py
+          python3 scripts/verify_hbm_mixin_prelaunch.py
+          grep -F 'IndustrialCollectorNetwork.init();' src/main/java/io/github/jvfl2006/industrialelectrodynamics/IndustrialElectrodynamics.java
+          grep -F 'PortableRadioNetwork.init();' src/main/java/io/github/jvfl2006/industrialelectrodynamics/IndustrialElectrodynamics.java
+      - name: Verify mouse-only remote input and server open command
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/main/java/io/github/jvfl2006/industrialelectrodynamics')
+          item=(p/'PortableRadioItem.java').read_text()
+          net=(p/'PortableRadioNetwork.java').read_text()
+          pick=(p/'NativeCablePickingClient.java').read_text()
+          assert 'isShiftKeyDown()' not in item and 'PortableRadioNetwork.open(server,hand)' in item
+          assert 'PortableRadioNetwork.OPEN' in pick and 'event.setCanceled(true)' in pick
+          assert 'message.action==OPEN' in net and 'instanceof PortableRadioItem' in net
+          assert 'if(!PortableRadioItem.channels(held).contains(channel))return;' in net
+          PY
+      - name: Check the new cable resource before Gradle
+        run: |
+          python3 - <<'PY'
+          import json, math
+          from pathlib import Path
+          p=Path('src/main/resources/data/industrialelectrodynamics/powergrid/wire_types/ied_copper_70_insulated.json')
+          j=json.loads(p.read_text())
+          assert j['insulated'] and j['maximumCurrent']==240 and j['maximumLength']==48
+          assert math.isclose(j['resistancePerItem']*j['itemsPerMeter'],1.724e-8/(70e-6),abs_tol=1e-9)
+          assert math.isclose(j['thermalMass']*j['itemsPerMeter'],8960*70e-6*385,abs_tol=1e-6)
+          PY
+      - name: Full Forge unit and integration regressions
+        run: gradle --no-daemon --max-workers=2 --console=plain test
+      - name: Independent solver lab
+        run: gradle --no-daemon --max-workers=2 --console=plain -p solver-lab test

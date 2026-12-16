@@ -53,6 +53,55 @@ public class DynamicallyTypedMatrix {
     private boolean refactorize;
     private long numericVersion, factorVersion = -1;
     private long factorizationAttempts, solveAttempts, cacheHits;
+    private long preconditionedAttempts, preconditionedAccepted;
+    private double relativeCoefficientDrift=Double.POSITIVE_INFINITY;
+    private DMatrixRMaj correctionResidual, correctionDelta;
+    private boolean stableOrdering, orderingConsidered;
+    private int[] order, inverseOrder;
+    private DMatrixSparseCSC orderedMatrix;
+    private DMatrixRMaj orderedRhs, orderedSolution;
+    /** Only enabled on the native MNA vector-solve matrix. */
+    void enableStableOrdering(){stableOrdering=true;}
+    boolean hasStableOrdering(){return order!=null;}
+    private void resetOrdering(){
+        orderingConsidered=false;order=inverseOrder=null;orderedMatrix=null;
+    }
+    private void considerOrdering(DMatrixSparseCSC a){
+        if(orderingConsidered)return;
+        orderingConsidered=true;
+        if(!stableOrdering||solverType!=Solver.LU||a.numRows!=a.numCols||a.numRows<32)return;
+        int n=a.numRows;
+        int[] degree=new int[n];
+        for(int col=0;col<n;col++)for(int k=a.col_idx[col];k<a.col_idx[col+1];k++){
+            int row=a.nz_rows[k];if(row!=col&&a.nz_values[k]!=0){degree[col]++;degree[row]++;}
+        }
+        int max=0;long total=0;
+        for(int d:degree){max=Math.max(max,d);total+=d;}
+        // Only reorder strongly nonuniform connectivity (e.g. shared bus hubs).
+        if(max<16||max*(long)n<4*total)return;
+        order=new int[n];inverseOrder=new int[n];
+        for(int i=0;i<n;i++)order[i]=i;
+        it.unimi.dsi.fastutil.ints.IntArrays.quickSort(order,(x,y)->{
+            int d=Integer.compare(degree[x],degree[y]);
+            return d!=0?d:Integer.compare(x,y);
+        });
+        for(int i=0;i<n;i++)inverseOrder[order[i]]=i;
+        orderedMatrix=new DMatrixSparseCSC(n,n,a.nz_length);
+        orderedRhs=new DMatrixRMaj(n,1);orderedSolution=new DMatrixRMaj(n,1);
+    }
+    private void solveWithFactors(DMatrixRMaj b,DMatrixRMaj x){
+        if(order==null){solver.solve(b,x);return;}
+        int n=order.length,columns=b.numCols;
+        orderedRhs.reshape(n,columns);orderedSolution.reshape(n,columns);
+        for(int row=0;row<n;row++)
+            System.arraycopy(b.data,order[row]*columns,orderedRhs.data,row*columns,columns);
+        solver.solve(orderedRhs,orderedSolution);
+        x.reshape(n,columns);
+        for(int row=0;row<n;row++)
+            System.arraycopy(orderedSolution.data,row*columns,x.data,order[row]*columns,columns);
+    }
+    public record RefinementWork(long attempts,long accepted){}
+    public RefinementWork refinementWork(){return new RefinementWork(preconditionedAttempts,preconditionedAccepted);}
 
     /** Per-instance counters; reading a snapshot is optional and does not affect the solver. */
     public record Work(long numericVersion, long factorVersion, long factorizations,
@@ -65,6 +114,16 @@ public class DynamicallyTypedMatrix {
     private void changed() {
         ++numericVersion;
         refactorize = true;
+        relativeCoefficientDrift=Double.POSITIVE_INFINITY;
+    }
+    private void changedCoefficient(double old,double next){
+        ++numericVersion;
+        refactorize=true;
+        if(relativeCoefficientDrift<=1e-3){
+            double delta=Math.abs(next-old);
+            if(old==0||delta>1e-3*Math.abs(old))relativeCoefficientDrift=Double.POSITIVE_INFINITY;
+            else relativeCoefficientDrift+=delta/Math.abs(old);
+        }
     }
 
     private static boolean same(double a, double b) {
@@ -88,6 +147,7 @@ public class DynamicallyTypedMatrix {
         if(sparse) {
             matrix = new DMatrixRMaj(matrix.getNumRows(), matrix.getNumCols());
             sparse = false;
+            resetOrdering();
             resultMatrix = null;
             solver = null;
         } else {
@@ -119,9 +179,10 @@ public class DynamicallyTypedMatrix {
     }
 
     public void set(int row, int col, double value) {
-        if(same(matrix.get(row, col), value)) return;
-        matrix.set(row, col, value);
-        changed();
+        double old=matrix.get(row,col);
+        if(same(old,value))return;
+        matrix.set(row,col,value);
+        changedCoefficient(old,value);
     }
 
     public double get(int row, int col) {
@@ -138,10 +199,11 @@ public class DynamicallyTypedMatrix {
         double next = old + value;
         if(same(old, next)) return;
         matrix.unsafe_set(row, col, next);
-        changed();
+        changedCoefficient(old,next);
     }
 
     public void setTo(DMatrixRMaj matrix) {
+        if(matrix.numRows!=getNumRows()||matrix.numCols!=this.matrix.getNumCols()||(matrix.numRows>SPARSE_THRESHOLD)!=sparse)resetOrdering();
         changed();
         if(matrix.getNumRows() > SPARSE_THRESHOLD) {
             if(sparse) {
@@ -228,6 +290,7 @@ public class DynamicallyTypedMatrix {
     }
 
     public void convert(State to) {
+        if((sparse&&to==State.DENSE)||(!sparse&&to==State.SPARSE))resetOrdering();
         if(!sparse && to == State.SPARSE) {
             changed();
             this.matrix = DConvertMatrixStruct.convert((DMatrixRMaj) matrix, (DMatrixSparseCSC) null, G_THRESHOLD);
@@ -250,6 +313,11 @@ public class DynamicallyTypedMatrix {
 
     private DMatrixSparseCSC prepareSparseA(boolean modified) {
         var a = (DMatrixSparseCSC) matrix;
+        considerOrdering(a);
+        if(order!=null){
+            CommonOps_DSCC.permute(inverseOrder,a,order,orderedMatrix);
+            return orderedMatrix;
+        }
         if(modified) {
             if(resultMatrix == null) {
                 a = new DMatrixSparseCSC(a);
@@ -303,6 +371,12 @@ public class DynamicallyTypedMatrix {
         } else {
             makeSolver();
         }
+        if(!solverValid&&order!=null){
+            // A different pivot order may be numerically preferable; retain
+            // the original solver policy as a fallback.
+            order=inverseOrder=null;orderedMatrix=null;
+            makeSolver();
+        }
         if(!solverValid && solverType == Solver.CHOLESKY) {
             // Switch to LU since matrix might not be SPD
             solverType = Solver.LU;
@@ -310,6 +384,7 @@ public class DynamicallyTypedMatrix {
         }
         refactorize = false;
         factorVersion = numericVersion;
+        relativeCoefficientDrift=0;
     }
 
     /**
@@ -326,8 +401,49 @@ public class DynamicallyTypedMatrix {
         else if(solverValid) ++cacheHits;
         if(!solverValid)
             return false;
-        solver.solve(b, x);
+        solveWithFactors(b,x);
         return !MatrixFeatures_DDRM.hasUncountable(x);
+    }
+
+    /** A stale LU is only a preconditioner, never an exact cached factor.
+     * Check the current scaled matrix after each bounded correction. Callers
+     * must still validate the original nonlinear physical residual. */
+    boolean trySolveDirection(DMatrixRMaj b,DMatrixRMaj x){
+        if(solver==null||!solverValid||!refactorize||factorVersion==numericVersion
+                ||!(relativeCoefficientDrift<=1e-3)||b.numCols!=1||solver.modifiesB()||MatrixFeatures_DDRM.hasUncountable(b))
+            return trySolve(b,x);
+        ++preconditionedAttempts;
+        if(correctionResidual==null){
+            correctionResidual=new DMatrixRMaj(b.numRows,1);
+            correctionDelta=new DMatrixRMaj(b.numRows,1);
+        }else{
+            correctionResidual.reshape(b.numRows,1);
+            correctionDelta.reshape(b.numRows,1);
+        }
+        ++solveAttempts;
+        solveWithFactors(b,x);
+        double previous=Double.POSITIVE_INFINITY;
+        for(int k=0;k<=2;k++){
+            if(MatrixFeatures_DDRM.hasUncountable(x))break;
+            mult(x,correctionResidual);
+            double error=0;
+            for(int row=0;row<b.numRows;row++){
+                double r=b.data[row]-correctionResidual.data[row];
+                correctionResidual.data[row]=r;
+                error=Math.max(error,Math.abs(r)/(1e-12+1e-9*Math.abs(b.data[row])));
+            }
+            if(!Double.isFinite(error))break;
+            if(error<=1){
+                ++preconditionedAccepted;
+                return true;
+            }
+            if(k==2||error>=previous*.5)break;
+            previous=error;
+            ++solveAttempts;
+            solveWithFactors(correctionResidual,correctionDelta);
+            CommonOps_DDRM.addEquals(x,correctionDelta);
+        }
+        return trySolve(b,x);
     }
 
     public void solve(DMatrixRMaj b, DMatrixRMaj x) {
@@ -337,6 +453,7 @@ public class DynamicallyTypedMatrix {
 
     @SuppressWarnings("unchecked")
     public void solve(DynamicallyTypedMatrix b, DynamicallyTypedMatrix x) {
+        if(stableOrdering)throw new IllegalStateException("stable ordering requires vector solve");
         if((sparse && b.sparse != x.sparse) || (!sparse && (b.sparse || x.sparse)))
             throw new IllegalStateException("Sparsity of matrices doesn't match");
         if(solver == null || refactorize)
@@ -356,6 +473,7 @@ public class DynamicallyTypedMatrix {
 
     private final DGrowArray gx = new DGrowArray();
     public void solveRow(DMatrixRMaj B, DMatrixRMaj X) {
+        if(stableOrdering)throw new IllegalStateException("stable ordering requires vector solve");
         if(solver == null || refactorize)
             refactorize();
         if(!solverValid) {
@@ -457,6 +575,7 @@ public class DynamicallyTypedMatrix {
             matrix = new DMatrixRMaj(n, cols);
         }
         sparse = target.sparse;
+        resetOrdering();
         changed();
         solver = null;
         resultMatrix = null;

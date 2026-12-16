@@ -48,7 +48,10 @@ public class JavaMNA implements IMNA {
     private double[] columnScales;
     private double[] rowScales;
     private double[] residualMagnitude,residualCompensation,meritBudget;
-    private DMatrixRMaj baseTrial;
+    private DMatrixRMaj baseTrial, activeInitial;
+    private long activeAttempts, activeSuccesses, activeFallbacks, residualEvaluations;
+    public record NonlinearWork(long attempts,long successes,long fallbacks,long residualEvaluations){}
+    public NonlinearWork nonlinearWork(){return new NonlinearWork(activeAttempts,activeSuccesses,activeFallbacks,residualEvaluations);}
     private double rawResidual=Double.NaN;
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
@@ -70,6 +73,10 @@ public class JavaMNA implements IMNA {
     public DynamicallyTypedMatrix.Work matrixWork() {
         var matrix = SCALING ? ScaledJ : Jacobian;
         return matrix == null ? null : matrix.work();
+    }
+    public DynamicallyTypedMatrix.RefinementWork refinementWork(){
+        var matrix=SCALING?ScaledJ:Jacobian;
+        return matrix==null?null:matrix.refinementWork();
     }
     public int lastIterations(){return lastIterations;}
     public double lastResidual(){return lastResidual;}
@@ -208,6 +215,7 @@ public class JavaMNA implements IMNA {
 
         if(SCALING) {
             ScaledJ = new DynamicallyTypedMatrix(size, size, DynamicallyTypedMatrix.Solver.LU);
+            if(network.scaleAwareResiduals()&&!ROW_EXCHANGE)ScaledJ.enableStableOrdering();
             scaleScratch = new DynamicallyTypedMatrix(size, size, DynamicallyTypedMatrix.Solver.LU);
             refreshedJacobianVersion = refreshedScaledVersion = -1;
         }
@@ -216,7 +224,7 @@ public class JavaMNA implements IMNA {
         StateDelta = new DMatrixRMaj(size, 1);
         StateVector = NewState;
         residualMagnitude=new double[size];residualCompensation=new double[size];
-        meritBudget=new double[size];baseTrial=new DMatrixRMaj(size,1);
+        meritBudget=new double[size];baseTrial=new DMatrixRMaj(size,1);activeInitial=new DMatrixRMaj(size,1);
 
         if(SCALING) {
             columnScales = new double[size];
@@ -242,8 +250,7 @@ public class JavaMNA implements IMNA {
     }
 
     private void computeResidual() {
-        ResidualVector.zero();
-        CommonOps_DDRM.subtract(ResidualVector, RHSVector, ResidualVector);
+        for(int row=0;row<ResidualVector.getNumRows();row++)ResidualVector.data[row]=-RHSVector.data[row];
         for(var hook : network.innerHooks()) {
             hook.addResidual(this::residualAdd);
         }
@@ -252,18 +259,19 @@ public class JavaMNA implements IMNA {
 
     /** Check all entries explicitly: a reduction can otherwise hide a NaN. */
     private double residualNorm() {
-        if (MatrixFeatures_DDRM.hasUncountable(StateVector) ||
-                MatrixFeatures_DDRM.hasUncountable(ErrorVector)) return Double.POSITIVE_INFINITY;
-        rawResidual=CommonOps_DDRM.elementMaxAbs(ErrorVector);
-        if(!network.scaleAwareResiduals())return rawResidual;
-        // Use the actual contributions to each equation, not the island's maximum voltage.
-        // Retain a tight instrument-scale absolute floor plus a row-local roundoff allowance.
-        double worst=0;worstResidualRow=-1;worstResidualBudget=Double.NaN;
+        if(MatrixFeatures_DDRM.hasUncountable(StateVector)) return Double.POSITIVE_INFINITY;
+        if(!network.scaleAwareResiduals()){
+            if(MatrixFeatures_DDRM.hasUncountable(ErrorVector))return Double.POSITIVE_INFINITY;
+            rawResidual=CommonOps_DDRM.elementMaxAbs(ErrorVector);
+            return rawResidual;
+        }
+        double worst=0;rawResidual=0;worstResidualRow=-1;worstResidualBudget=Double.NaN;
         for(int row=0;row<ErrorVector.getNumRows();row++){
-            double scale=residualMagnitude[row];
-            if(!Double.isFinite(scale))return Double.POSITIVE_INFINITY;
+            double scale=residualMagnitude[row],error=Math.abs(ErrorVector.data[row]);
+            if(!Double.isFinite(scale)||!Double.isFinite(error))return Double.POSITIVE_INFINITY;
+            rawResidual=Math.max(rawResidual,error);
             double budget=nativeResidualBudget(row,scale);
-            double ratio=Math.abs(ErrorVector.data[row])/budget;
+            double ratio=error/budget;
             if(!Double.isFinite(ratio))return Double.POSITIVE_INFINITY;
             if(ratio>worst){worst=ratio;worstResidualRow=row;worstResidualBudget=budget;}
         }
@@ -271,6 +279,7 @@ public class JavaMNA implements IMNA {
     }
 
     private double evaluateResidual(){
+        ++residualEvaluations;
         if(network.scaleAwareResiduals())
             Jacobian.compensatedResidual(StateVector,ResidualVector,ErrorVector,residualMagnitude,residualCompensation);
         else{
@@ -359,6 +368,90 @@ public class JavaMNA implements IMNA {
         return any;
     }
 
+    private boolean reversibleTrials(){
+        boolean any=false;
+        for(var hook:network.innerHooks()){
+            if(!hook.reversibleTrialStamps())return false;
+            any=true;
+        }
+        return any;
+    }
+
+    private double trialResidual(int iteration,boolean tangent){
+        network.countUpdates(false);
+        try {
+            for(var hook:network.innerHooks())hook.trialStamp(iteration,tangent);
+        } finally {
+            network.countUpdates(true);
+        }
+        computeResidual();
+        return evaluateResidual();
+    }
+
+    private double fixedInfinityMerit(){
+        double max=0;
+        for(int row=0;row<ErrorVector.getNumRows();row++)
+            max=Math.max(max,Math.abs(ErrorVector.data[row])/meritBudget[row]);
+        return max;
+    }
+
+    /** Bounded active-set Newton on the same MNA equations. A tangent changes
+     * A only when a piecewise-linear branch crosses a knee; chord is available
+     * as an alternate direction. Never accept against a stale linearization.
+     * A negative return restores the initial iterate for the existing solver. */
+    private int activeSet(int maximum){
+        activeAttempts++;
+        activeInitial.setTo(StateVector);
+        double norm=trialResidual(0,true);
+        int limit=Math.min(maximum,12);
+        for(int iteration=0;iteration<=limit;iteration++){
+            if(Double.isFinite(norm)&&norm<=1){
+                activeSuccesses++;
+                verifyConvergence(norm,iteration,maximum);
+                return iteration;
+            }
+            if(iteration==limit||!Double.isFinite(norm))break;
+            baseTrial.setTo(StateVector);
+            for(int row=0;row<ErrorVector.getNumRows();row++)
+                meritBudget[row]=nativeResidualBudget(row,residualMagnitude[row]);
+            double initialMerit=norm;
+            boolean accepted=false;
+            for(int method=0;method<2&&!accepted;method++){
+                if(method!=0){
+                    StateVector.setTo(baseTrial);
+                    if(!Double.isFinite(trialResidual(iteration,false)))break;
+                }
+                for(int row=0;row<ResidualVector.getNumRows();row++)
+                    ResidualVector.data[row]=-ErrorVector.data[row];
+                var work=Jacobian;
+                if(SCALING){
+                    prepareScaled(work);
+                    CommonOps_DDRM.multRows(rowScales,ResidualVector);
+                    work=ScaledJ;
+                }
+                if(!work.trySolveDirection(ResidualVector,StateDelta))continue;
+                if(SCALING)CommonOps_DDRM.multRows(columnScales,StateDelta);
+                if(MatrixFeatures_DDRM.hasUncountable(StateDelta))continue;
+                for(int backtrack=0;backtrack<=12;backtrack++){
+                    StateVector.setTo(baseTrial);
+                    CommonOps_DDRM.add(StateVector,Math.scalb(1.0,-backtrack),StateDelta,StateVector);
+                    if(MatrixFeatures_DDRM.hasUncountable(StateVector))continue;
+                    norm=trialResidual(iteration,method==0);
+                    if(Double.isFinite(norm)&&(norm<=1||fixedInfinityMerit()<initialMerit)){
+                        accepted=true;
+                        break;
+                    }
+                }
+            }
+            if(!accepted)break;
+        }
+        activeFallbacks++;
+        StateVector.setTo(activeInitial);
+        // Re-establish every mutable trial coefficient before the old path.
+        trialResidual(0,false);
+        return -1;
+    }
+
     @Override
     public void singleTick() {
         lastIterations=-1;lastResidual=Double.NaN;
@@ -368,6 +461,13 @@ public class JavaMNA implements IMNA {
         int i;
         double norm = Double.POSITIVE_INFINITY;
         for (i = 0; i < maxIterations; ++i) {
+            // Common chord steps are cheaper for well-behaved states. Only
+            // invoke bounded active-set rescue when the fast path takes longer.
+            if(i==3&&network.scaleAwareResiduals()&&reversibleTrials()){
+                int used=activeSet(maxIterations-i);
+                if(used>=0){lastIterations=i+used;PERF.end();return;}
+                iterHooks(i,maxIterations);
+            }
             boolean rescue=safeguarded&&i>=8;
             if(i == 0 || rescue)
                 iterHooks(i, maxIterations);
@@ -437,7 +537,7 @@ public class JavaMNA implements IMNA {
 
             if(nativePrecision)baseTrial.setTo(StateVector);
             StateDelta.setTo(StateVector);
-            boolean solved = workMatrix.trySolve(ResidualVector, StateVector);
+            boolean solved = nativePrecision&&!ROW_EXCHANGE?workMatrix.trySolveDirection(ResidualVector,StateVector):workMatrix.trySolve(ResidualVector, StateVector);
             if (SCALING && solved)
                 CommonOps_DDRM.multRows(columnScales, StateVector);
             if(correction&&solved)CommonOps_DDRM.addEquals(StateVector,StateDelta);

@@ -15,6 +15,7 @@ final class EmbeddedLaminatedCoreLossWire extends AbstractElectricWire implement
     @Override public boolean isSource(){return true;}
     @Override public double conductance(){return g;}
     @Override public void preSolve(){linkage=core.fluxLinkage();}
+    @Override public boolean reversibleTrialStamps(){return true;}
     @Override public void startIteration(int iteration){
         if(network==null||node1==null||node2==null||node1.getIndex()<0||node2.getIndex()<0)return;
         double next=model.conductance(linkage,potentialDifference()),old=g;

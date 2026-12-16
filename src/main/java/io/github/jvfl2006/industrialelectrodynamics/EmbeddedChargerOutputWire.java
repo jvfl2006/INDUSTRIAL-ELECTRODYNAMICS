@@ -16,6 +16,7 @@ final class EmbeddedChargerOutputWire extends AbstractElectricWire implements IS
     @Override public double conductance(){return g;}
     @Override public double current(){if(network==null)return 0;double s=reversed?-1:1;return s*LeadChargerControl.outputCurrent(s*potentialDifference(),target,limit);}
     double orientedCurrent(){return getNode1()==positive?current():-current();}
+    @Override public boolean reversibleTrialStamps(){return true;}
     @Override public void startIteration(int iteration){
         if(network==null)return;double s=reversed?-1:1,v=s*potentialDifference();if(!Double.isFinite(v))return;
         var c=LeadChargerControl.chord(v,target,limit);double old=g;g=c.g();intercept=s*c.intercept();
