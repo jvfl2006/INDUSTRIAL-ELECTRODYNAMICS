@@ -51,9 +51,16 @@ final class NativeWorldConductors {
         return List.of(root,root.lerp(tip,.25),root.lerp(tip,.5),root.lerp(tip,.75),tip);
     }
     static void deliverDeviceEffects(ServerLevel l,EmbeddedPermanentGrid grid){
-        for(var sample:grid.drainDeviceEffects()){
-            var d=grid.deviceSpec(sample.device()).orElse(null);if(d==null)continue;
-            var pos=BlockPos.of(d.position());var bs=NativeLoadedWorld.state(l,pos);if(bs==null||!(bs.getBlock() instanceof NativeGridBlock g))continue;
+        var detached=new java.util.ArrayList<PositionedEffect>();
+        for(var sample:grid.drainDeviceEffects())
+            grid.deviceSpec(sample.device()).ifPresent(d->detached.add(new PositionedEffect(d.position(),sample)));
+        deliverDetachedDeviceEffects(l,detached);
+    }
+    record PositionedEffect(long position,EmbeddedPermanentGrid.DeviceEffect sample){}
+    static void deliverDetachedDeviceEffects(ServerLevel l,java.util.List<PositionedEffect> effects){
+        for(var effect:effects){
+            var sample=effect.sample();
+            var pos=BlockPos.of(effect.position());var bs=NativeLoadedWorld.state(l,pos);if(bs==null||!(bs.getBlock() instanceof NativeGridBlock g))continue;
             var p=terminal(l,pos,sample.terminal());if(p==null)continue;
             if(sample.coronaJ()>0)ArcEffects.corona(l,p.point(),sample.coronaJ(),(int)l.getGameTime());
             if(sample.arcJ()>0){
