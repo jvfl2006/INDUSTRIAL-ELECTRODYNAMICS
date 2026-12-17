@@ -198,9 +198,15 @@ class NativeOwnedGridTest {
             var previouslyObtained=authority.grid();
             int[] accepted={0};
             assertTrue(authority.submitAdvance(1,128,true,g->{},()->accepted[0]++));
-            // Older adapters retaining a handle cannot see intermediate state.
+            // A cached coordinator handle returns the last confirmed projection
+            // without waiting for or exposing the in-progress numerical state.
+            assertEquals(0,previouslyObtained.status().solvedTicks());
+            assertEquals(0,accepted[0]);
+            assertTrue(previouslyObtained.permanentlyOwned());
+            assertTrue(authority.finishPending(true));
             assertEquals(1,previouslyObtained.status().solvedTicks());
             assertEquals(1,accepted[0]);
+            assertTrue(previouslyObtained.permanentlyOwned());
             assertTrue(authority.submitAdvance(2,128,true,g->{},()->accepted[0]++));
             var saved=authority.save(new CompoundTag());
             assertEquals(2,saved.getLong("TotalTicks"));

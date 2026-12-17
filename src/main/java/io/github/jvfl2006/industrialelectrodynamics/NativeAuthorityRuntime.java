@@ -660,7 +660,8 @@ public final class NativeAuthorityRuntime {
             long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
             NativeWorldEffects.prepare(level,data.grid());
-            var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
+            var generatorDrives=NativeGeneratorBridge.prepareDetached(level,data.grid());
+            data.grid().applyGeneratorInputs(generatorDrives.inputs(),generatorDrives.auxiliary());
             var cableEffects=new ArrayList<PhysicalCableSnapshot>();
             final long prepared=System.nanoTime(),visualTick=level.getGameTime();
             final long[] settlementNanos={0};
@@ -674,7 +675,7 @@ public final class NativeAuthorityRuntime {
             },()->{
                 long accepting=System.nanoTime();
                 // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
-                NativeGeneratorBridge.settle(level,data.grid(),generatorDrives);
+                NativeGeneratorBridge.settle(level,data.grid(),generatorDrives.rotors());
                 UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
@@ -703,6 +704,12 @@ public final class NativeAuthorityRuntime {
         // Accept the previous end-of-tick result before the next mechanical
         // interval begins. Normally this is a completed-future poll.
         if(data!=null&&data.owns())data.finishPending(true);
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void pollCompleted(TickEvent.ServerTickEvent ev){
+        if(ev.phase!=TickEvent.Phase.END)return;
+        for(var entry:List.copyOf(committed.entrySet()))
+            if(entry.getKey().getServer().isSameThread())entry.getValue().finishPending(false);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void end(TickEvent.LevelTickEvent ev){

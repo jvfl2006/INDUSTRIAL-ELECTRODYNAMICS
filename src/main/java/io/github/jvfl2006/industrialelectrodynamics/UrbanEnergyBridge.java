@@ -57,14 +57,14 @@ final class UrbanEnergyBridge {
  }
  static final class Port implements IEnergyStorage{
   final EntityView view;Port(EntityView v){view=v;}
-  Model model(){var a=view.owner();return a==null?null:a.grid().energyBridge(view.nativeDeviceToken());}
+  EmbeddedPermanentGrid.EnergyView model(){var a=view.owner();return a==null?null:a.grid().energyView(view.nativeDeviceToken());}
   int exchange(int n,boolean receive,boolean simulate){var a=view.owner();return a==null?0:a.exchangeForgeEnergy(view.nativeDeviceToken(),n,receive,simulate,view.getLevel().getGameTime());}
   public int receiveEnergy(int n,boolean simulate){return exchange(n,true,simulate);}
   public int extractEnergy(int n,boolean simulate){return exchange(n,false,simulate);}
-  public int getEnergyStored(){var m=model();return m==null?0:(int)Math.floor(m.stored);}
+  public int getEnergyStored(){var m=model();return m==null?0:(int)Math.floor(m.stored());}
   public int getMaxEnergyStored(){return CAPACITY;}
-  public boolean canExtract(){var m=model();return m!=null&&m.enabled&&!m.importMode&&!m.fault;}
-  public boolean canReceive(){var m=model();return m!=null&&m.enabled&&m.importMode&&!m.fault;}
+  public boolean canExtract(){var m=model();return m!=null&&m.enabled()&&!m.importMode()&&!m.fault();}
+  public boolean canReceive(){var m=model();return m!=null&&m.enabled()&&m.importMode()&&!m.fault();}
  }
  /** Push only from already-debited storage; a dishonest/refusing receiver can lose
   * the reservation but cannot duplicate it. Never call an unloaded neighbor. */
@@ -128,3 +128,4 @@ final class UrbanEnergyBridge {
   @Override CompoundTag snapshot(){saved.put("IEDUrbanFE",ledger());return saved.copy();}
  }
 }
+

@@ -71,6 +71,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         pending=null;
         var grid=data.grid();
         grid.installCoordinatorBarrier(null);
+        grid.invalidateAcceptedProjection();
         if(error!=null){fail("native solve: "+error.getMessage());return false;}
         if(!healthy()||!Objects.equals(work.generation(),generation)||work.tick()!=serverTick){
             fail("native async generation/tick mismatch");return false;
@@ -178,7 +179,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!projection.device().equals(device)||!projection.kind().equals(kind))throw new IllegalStateException("stale native device projection");
         return java.util.Optional.of(projection.state().copy());
     }
-    EmbeddedPermanentGrid grid(){finishPending(true);return healthy()?data.grid():null;}
+    EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){finishPending(true);if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
     NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
         finishPending(true);
@@ -212,10 +213,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         mutate(d->{var g=d.grid();for(var id:remove){var edge=g.cableSpec(id).orElseThrow();if(!UrbanDistributionBoard.virtualLink(g,edge))throw new IllegalArgumentException("not an embedded building circuit");}for(var edge:add)if(!UrbanDistributionBoard.validLink(g,edge))throw new IllegalArgumentException("invalid building circuit");d.editTopology(java.util.List.of(),remove,java.util.List.of(),add);});
     }
     int exchangeForgeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
-        finishPending(true);
+        // A synchronous capability cannot promise energy from an unaccepted frame.
+        // Backpressure rather than waiting for, or spending, a running solve.
+        if(pending!=null)return 0;
         if(!healthy()||grid().suspended(id)||requested<=0)return 0;
-        if(simulate)return grid().energyBridge(id).exchange(requested,receive,true,tick);
-        int[] accepted={0};mutate(d->accepted[0]=d.grid().energyBridge(id).exchange(requested,receive,false,tick));return accepted[0];
+        if(simulate)return grid().exchangeEnergy(id,requested,receive,true,tick);
+        int[] accepted={0};mutate(d->accepted[0]=d.grid().exchangeEnergy(id,requested,receive,false,tick));return accepted[0];
     }
     void configureFamily(UUID id,CompoundTag config){mutate(d->d.configureFamily(id,config));}
     void createDevice(EmbeddedPermanentGrid.Device device){
@@ -260,9 +263,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             d.grid().attachPhysical(physical);d.attachInstallation(view);
         });
     }
-    boolean retiredCable(UUID id){finishPending(true);return retiredCables.contains(id);}
-    java.util.List<NativeRetiredMaster> retiredMasters(){finishPending(true);return java.util.List.copyOf(retiredMasters.values());}
-    boolean retiredMaster(UUID id,long pos,String kind){finishPending(true);var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
+    boolean retiredCable(UUID id){return retiredCables.contains(id);}
+    java.util.List<NativeRetiredMaster> retiredMasters(){return java.util.List.copyOf(retiredMasters.values());}
+    boolean retiredMaster(UUID id,long pos,String kind){var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
     void removeDevice(NativeDeviceRemoval plan){removeDevice(plan,null);}
     void removeDevice(NativeDeviceRemoval plan,NativeRetiredMaster remote){
         mutate(d->{
@@ -380,6 +383,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         return t;
     }
-    @Override public void close(){finishPending(true);if(tickWorker!=null){tickWorker.close();tickWorker=null;}if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;if(data!=null){var old=data;data=null;old.close();}}
+    @Override public void close(){
+        finishPending(true);
+        try{
+            if(cableOwner!=null)cableOwner.close();cableOwner=null;
+            if(deviceViews!=null)deviceViews.close();deviceViews=null;
+            if(data!=null){var old=data;data=null;old.close();}
+        }finally{if(tickWorker!=null){tickWorker.close();tickWorker=null;}}
+    }
 }
 

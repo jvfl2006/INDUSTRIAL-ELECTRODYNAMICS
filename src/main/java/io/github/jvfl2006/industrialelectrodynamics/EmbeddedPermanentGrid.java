@@ -62,13 +62,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
     private final Thread coordinator=Thread.currentThread();
     private volatile Thread owner=coordinator;
-    // The acceptance callback is stored only in the coordinator thread's
-    // local table; the grid passed to the numerical thread does not retain it.
+    // Production grids transfer once to the permanent owner. Standalone
+    // fixtures remain confined to their constructing thread.
+    private volatile NativeAuthorityTickWorker authorityWorker;
     private static final ThreadLocal<IdentityHashMap<EmbeddedPermanentGrid,Runnable>> COORDINATOR_BARRIERS=new ThreadLocal<>();
-    // A single exclusive lease, with an explicit release/acquire happens-before
-    // edge. The coordinator cannot call any grid method during the solve.
     void installCoordinatorBarrier(Runnable barrier){
-        if(Thread.currentThread()!=coordinator||owner!=coordinator)throw new IllegalStateException("grid not owned by coordinator");
+        if(Thread.currentThread()!=coordinator)throw new IllegalStateException("grid coordinator required");
         var barriers=COORDINATOR_BARRIERS.get();
         if(barrier==null){
             if(barriers!=null){barriers.remove(this);if(barriers.isEmpty())COORDINATOR_BARRIERS.remove();}
@@ -77,24 +76,45 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             barriers.put(this,barrier);
         }
     }
-    void releaseNumericalLease(){
-        if(Thread.currentThread()!=coordinator||owner!=coordinator||closed)throw new IllegalStateException("invalid numerical lease release");
+    void activateOwner(NativeAuthorityTickWorker worker){
+        if(Thread.currentThread()!=coordinator||owner!=coordinator||authorityWorker!=null||closed)
+            throw new IllegalStateException("invalid authority activation");
+        authorityWorker=Objects.requireNonNull(worker);
         owner=null;
+        worker.adopt(this);
     }
-    void cancelNumericalLease(){
-        if(Thread.currentThread()!=coordinator||owner!=null)throw new IllegalStateException("invalid numerical lease cancellation");
-        owner=coordinator;
-    }
-    void runNumericalLease(long tick,int substeps,boolean heat){
-        if(Thread.currentThread()==coordinator||owner!=null)throw new IllegalStateException("invalid numerical lease acquisition");
+    void adoptOwner(NativeAuthorityTickWorker worker){
+        if(Thread.currentThread()==coordinator||owner!=null||authorityWorker!=worker)throw new IllegalStateException("invalid authority adoption");
         owner=Thread.currentThread();
-        try{
-            tick(tick,substeps,heat);
-            if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
-        }finally{owner=coordinator;}
+        captureCheckpoint();
     }
-    // The grid/coordinator retains topology ownership. Only isolated numerical
-    // workspaces are temporarily transferred to bounded worker batches.
+    boolean permanentlyOwned(){return authorityWorker!=null;}
+    void invalidateAcceptedProjection(){
+        if(Thread.currentThread()!=coordinator)throw new IllegalStateException("grid coordinator required");
+        readProjection=null;
+    }
+    private boolean dispatchFromCoordinator(){return authorityWorker!=null&&Thread.currentThread()==coordinator;}
+    private void beforeOwnerAccess(){
+        var barriers=COORDINATOR_BARRIERS.get();
+        if(barriers!=null){var barrier=barriers.get(this);if(barrier!=null)barrier.run();}
+    }
+    private <T> T ownerRead(java.util.function.Supplier<T> operation){
+        beforeOwnerAccess();return authorityWorker.call(operation);
+    }
+    private void ownerCommand(Runnable operation,boolean invalidates){
+        beforeOwnerAccess();
+        if(invalidates)readProjection=null;
+        authorityWorker.call(()->{operation.run();return null;});
+    }
+    private <T> T ownerMutation(java.util.function.Supplier<T> operation){
+        beforeOwnerAccess();readProjection=null;return authorityWorker.call(operation);
+    }
+    void ownedTick(long tick,int substeps,boolean heat){
+        check();tick(tick,substeps,heat);
+        if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
+    }
+    // The authority owner retains topology ownership; isolated numerical workspaces
+    // can be temporarily transferred to the bounded numerical pool.
     private final int workerLimit;
     private ThreadPoolExecutor numericalWorkers;
     EmbeddedPermanentGrid(){this(Integer.getInteger("ied.ase.workers",Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()-2))));}
@@ -130,12 +150,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void worldTopology(List<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> contacts,Map<UUID,List<Terminal>> instruments){
         editable();
         if(worldMetal.equals(metal)&&worldContacts.equals(contacts)&&worldInstruments.equals(instruments))return;
+        readProjection=null;
         var oldMetal=worldMetal;var oldContacts=worldContacts;var oldInstruments=worldInstruments;
         worldMetal=List.copyOf(metal);worldContacts=Map.copyOf(contacts);worldInstruments=Map.copyOf(instruments);
         try{replace(new LinkedHashMap<>(devices),new LinkedHashMap<>(cables),null,true);}
         catch(RuntimeException|LinkageError ex){worldMetal=oldMetal;worldContacts=oldContacts;worldInstruments=oldInstruments;throw ex;}
     }
     void setWorldConnections(Collection<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> groups){
+        if(dispatchFromCoordinator()){var copy=new LinkedHashMap<UUID,List<Terminal>>();groups.forEach((id,ports)->copy.put(id,List.copyOf(ports)));var links=List.copyOf(metal);ownerCommand(()->setWorldConnections(links,Map.copyOf(copy)),false);return;}
         editable();if(metal.size()>1024||groups.size()>256)throw new IllegalArgumentException("transient world capacity");
         var links=new ArrayList<NativeEarthTopology.Contact>();
         for(var link:metal){
@@ -153,6 +175,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         worldTopology(next,contacts,worldInstruments);
     }
     void setWorldInstrument(UUID id,Collection<Terminal> terminals){
+        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);ownerCommand(()->setWorldInstrument(id,detached_terminals),false);return;}
         editable();var next=new LinkedHashMap<>(worldInstruments);var terms=orderedTerminals(terminals);
         if(terms.size()>2)throw new IllegalArgumentException("too many probe ports");
         for(var t:terms)validateTerminal(devices,t);
@@ -160,7 +183,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(next.size()>128)throw new IllegalArgumentException("instrument capacity");
         worldTopology(worldMetal,worldContacts,next);
     }
-    int worldMetalContactCount(){check();return islands.stream().mapToInt(i->i.metalContacts.size()).sum();}
+    int worldMetalContactCount(){
+        if(dispatchFromCoordinator()){return ownerRead(()->worldMetalContactCount());}check();return islands.stream().mapToInt(i->i.metalContacts.size()).sum();}
     private Map<UUID,List<UUID>> cableIdsByDevice=Map.of();
     record CableSample(double amps,double resistance,long tick){}
     private final Map<UUID,CableSample> lastCableSamples=new HashMap<>();
@@ -179,6 +203,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private final Map<UUID,CableMeter> meters=new HashMap<>();
     void connectInstrument(UUID id,EmbeddedDM300Session.Spec spec){
+        if(dispatchFromCoordinator()){ownerCommand(()->connectInstrument(id,spec),true);return;}
         editable();Objects.requireNonNull(id);Objects.requireNonNull(spec);
         Island island=null;IElectricNode a=null,b=null,clampNode=null;AbstractElectricWire clamp=null;
         if(spec.mode().probes){
@@ -198,20 +223,25 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         disconnectInstrument(id);island.instruments.put(id,next);island.sampled=false;
     }
     void disconnectInstrument(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->disconnectInstrument(id),true);return;}
         editable();for(var island:islands){var old=island.instruments.remove(id);if(old!=null){old.close();island.sampled=false;}}
     }
     Optional<CompoundTag> readInstrument(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->readInstrument(id));}
         check();if(faulted)return Optional.empty();
         for(var i:islands){var s=i.instruments.get(id);if(s!=null)return Optional.of(s.read(lastTick));}
         return Optional.empty();
     }
     void monitorCable(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->monitorCable(id),false);return;}
         editable();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         if(meters.size()>=32&&!meters.containsKey(id))throw new IllegalStateException("maximum 32 meters");
         meters.computeIfAbsent(id,k->new CableMeter());
     }
-    void stopMonitor(UUID id){check();meters.remove(id);}
+    void stopMonitor(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->stopMonitor(id),false);return;}check();meters.remove(id);}
     Optional<CableReading> meterReading(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->meterReading(id));}
         check();var m=meters.get(id);
         return faulted||m==null?Optional.empty():Optional.ofNullable(m.reading);
     }
@@ -231,13 +261,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
     private ElectricalTimeline timeline;
-    boolean timelineActive(){check();return timeline!=null&&!timeline.closed();}
+    boolean timelineActive(){
+        if(dispatchFromCoordinator()){return ownerRead(()->timelineActive());}check();return timeline!=null&&!timeline.closed();}
     void startTimeline(ElectricalTimeline recorder){
+        if(dispatchFromCoordinator()){ownerCommand(()->startTimeline(recorder),false);return;}
         check();if(timelineActive())throw new IllegalStateException("Timeline already active");
         timeline=recorder;
     }
     private void traceLine(String line){if(timelineActive())timeline.line(line);}
-    void traceMechanical(String line){traceLine("MECHANICAL "+line);}
+    void traceMechanical(String line){
+        if(dispatchFromCoordinator()){ownerCommand(()->traceMechanical(line),false);return;}traceLine("MECHANICAL "+line);}
     private void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub){
         if(!timelineActive()||(ids.isEmpty()&&island.cables.isEmpty()))return;
         try{
@@ -290,7 +323,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0,0,0);
     }
     private TickWorkload lastWorkload;
-    TickWorkload lastWorkload(){check();return lastWorkload;}
+    TickWorkload lastWorkload(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.workload();return ownerRead(()->lastWorkload());}check();return lastWorkload;}
     // Numerical suspension is distinct from world-integrity quarantine.
     // Device identities, not ephemeral island indices, survive graph rebuilds.
     private final Set<UUID> suspendedDevices=new LinkedHashSet<>();
@@ -298,6 +332,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final Map<UUID,Double> committedGeneratorReactions=new HashMap<>();
     private final Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostics=new HashMap<>();
     Optional<io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> numericalDiagnostic(UUID device){
+        if(dispatchFromCoordinator()){return ownerRead(()->numericalDiagnostic(device));}
         check();if(!suspended(device))return Optional.empty();
         var i=byDevice.get(device);var known=numericalDiagnostics.get(device);
         if(known!=null)return Optional.of(known);
@@ -311,24 +346,30 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return i.specs.values().stream().limit(8)
             .map(d->d.type()+"@"+net.minecraft.core.BlockPos.of(d.position()).toShortString()).toList();
     }
-    boolean suspended(UUID device){check();var i=byDevice.get(device);return i!=null&&i.specs.keySet().stream().anyMatch(suspendedDevices::contains);}
-    int suspendedIslandCount(){check();return (int)islands.stream().filter(i->i.specs.keySet().stream().anyMatch(suspendedDevices::contains)).count();}
+    boolean suspended(UUID device){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.suspended().contains(device);return ownerRead(()->suspended(device));}check();var i=byDevice.get(device);return i!=null&&i.specs.keySet().stream().anyMatch(suspendedDevices::contains);}
+    int suspendedIslandCount(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.suspendedIslands();return ownerRead(()->suspendedIslandCount());}check();return (int)islands.stream().filter(i->i.specs.keySet().stream().anyMatch(suspendedDevices::contains)).count();}
     /** Validation concerns the islands actually evaluated this tick. Protection may
      * split the topology afterwards; new islands remain unsampled until next tick. */
-    boolean activeIslandsConvergedLastTick(){check();return solvedTicks>0&&!faulted&&activeIslandsValidatedLastTick;}
+    boolean activeIslandsConvergedLastTick(){
+        if(dispatchFromCoordinator()){return ownerRead(()->activeIslandsConvergedLastTick());}check();return solvedTicks>0&&!faulted&&activeIslandsValidatedLastTick;}
     void suspendIsland(UUID device){
+        if(dispatchFromCoordinator()){ownerCommand(()->suspendIsland(device),true);return;}
         editable();var i=byDevice.get(device);if(i==null)throw new IllegalArgumentException("unknown device");
         suspendedDevices.addAll(i.specs.keySet());
         i.sampled=false;i.voltageSweep.clear();i.closeInstruments();i.effects.close();i.clearLightning();
         for(var id:i.cables.keySet()){lastCableSamples.remove(id);var meter=meters.get(id);if(meter!=null)meter.reset();}
     }
     int resumeSuspended(){
+        if(dispatchFromCoordinator()){return ownerMutation(()->resumeSuspended());}
         editable();int count=suspendedIslandCount();
         if(count==0)throw new IllegalStateException("No suspended islands");
         for(var i:islands)if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){i.network.warmUp(1);i.sampled=false;}
         suspendedDevices.clear();numericalDiagnostics.clear();return count;
     }
     String unconvergedIslands(){
+        if(dispatchFromCoordinator()){return ownerRead(()->unconvergedIslands());}
         check();return islands.stream().filter(i->!i.sampled).limit(3).map(i->{
             var devices=i.specs.values().stream().filter(s->!NativeCableJunction.TYPE.equals(s.type())).limit(8)
                 .map(s->s.type()+"@"+net.minecraft.core.BlockPos.of(s.position()).toShortString()).toList();
@@ -336,23 +377,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }).collect(java.util.stream.Collectors.joining("; "));
     }
     /** Strict result for the evaluated population, not the graph after protection edits. */
-    boolean allIslandsConvergedLastTick(){check();return activeIslandsConvergedLastTick()&&convergedIslandsLastTick==evaluatedIslandPopulationLastTick;}
+    boolean allIslandsConvergedLastTick(){
+        if(dispatchFromCoordinator()){return ownerRead(()->allIslandsConvergedLastTick());}check();return activeIslandsConvergedLastTick()&&convergedIslandsLastTick==evaluatedIslandPopulationLastTick;}
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
     private void check(){
-        // Cached handles obtained by existing adapters must also cross the
-        // same commit barrier; a completed worker is not yet an accepted frame.
-        if(Thread.currentThread()==coordinator){
-            var barriers=COORDINATOR_BARRIERS.get();
-            if(barriers!=null){var barrier=barriers.get(this);if(barrier!=null)barrier.run();}
-        }
         if(Thread.currentThread()!=owner)throw new IllegalStateException("wrong grid thread");
         if(closed)throw new IllegalStateException("grid closed");
     }
     private void editable(){check();if(faulted)throw new IllegalStateException("grid faulted; restore from a verified checkpoint");}
-    Status status(){check();return new Status(devices.size(),cables.size(),islands.size(),resident.size(),solvedTicks,faulted);}
+    Status status(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.status();return ownerRead(()->status());}check();return new Status(devices.size(),cables.size(),islands.size(),resident.size(),solvedTicks,faulted);}
     /** Read-only full diagnostic of the authoritative graph; no solve, reset or chunk load. */
     String diagnosticReport(){
+        if(dispatchFromCoordinator()){return ownerRead(()->diagnosticReport());}
         check();
         var out=new StringBuilder();
         out.append("GRID ").append(status()).append("\nWORKLOAD ").append(lastWorkload)
@@ -407,6 +445,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
 
     void viewPresent(UUID device,boolean present){
+        if(dispatchFromCoordinator()){ownerCommand(()->viewPresent(device,present),true);return;}
         check();if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
         if(present)resident.add(device);else resident.remove(device);
         // Deliberately no circuit operation, save mutation, or solve here.
@@ -416,6 +455,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
      * Validate the final graph before publishing it. */
     void editTopology(Collection<UUID> removeDevices, Collection<UUID> removeCables,
                       Collection<Device> addDevices, Collection<Cable> addCables){
+        if(dispatchFromCoordinator()){var detached_removeDevices=List.copyOf(removeDevices);var detached_removeCables=List.copyOf(removeCables);var detached_addDevices=List.copyOf(addDevices);var detached_addCables=List.copyOf(addCables);ownerCommand(()->editTopology(detached_removeDevices,detached_removeCables,detached_addDevices,detached_addCables),true);return;}
         editable();
         var ds=new LinkedHashMap<>(devices);
         var cs=new LinkedHashMap<>(cables);
@@ -439,30 +479,36 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!ds.equals(devices)||!cs.equals(cables))replace(ds,cs);
     }
     Optional<UUID> deviceAt(long position){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.positions().get(position));return ownerRead(()->deviceAt(position));}
         check();
         return Optional.ofNullable(byPosition.get(position));
     }
     List<Cable> incidentCables(UUID device){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.specs().containsKey(device))return p.adjacent().getOrDefault(device,List.of()).stream().map(p.cables()::get).filter(Objects::nonNull).toList();return ownerRead(()->incidentCables(device));}
         check();
         if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
         return cableIdsByDevice.get(device).stream().map(cables::get).toList();
     }
     void putDevice(Device d){
+        if(dispatchFromCoordinator()){ownerCommand(()->putDevice(d),true);return;}
         editable();Objects.requireNonNull(d);
         if(devices.containsKey(d.id()))throw new IllegalArgumentException("device identity already present");
         var next=new LinkedHashMap<>(devices);next.put(d.id(),d);replace(next,new LinkedHashMap<>(cables));
     }
     void connect(Cable c){
+        if(dispatchFromCoordinator()){ownerCommand(()->connect(c),true);return;}
         editable();Objects.requireNonNull(c);
         if(cables.containsKey(c.id()))throw new IllegalArgumentException("cable identity already present");
         var next=new LinkedHashMap<>(cables);next.put(c.id(),c);replace(new LinkedHashMap<>(devices),next);
     }
     void disconnect(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->disconnect(id),true);return;}
         editable();var next=new LinkedHashMap<>(cables);
         if(next.remove(id)==null)throw new IllegalArgumentException("unknown cable");
         replace(new LinkedHashMap<>(devices),next);
     }
     void removeDevice(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->removeDevice(id),true);return;}
         editable();var next=new LinkedHashMap<>(devices);
         if(next.remove(id)==null)throw new IllegalArgumentException("unknown device");
         var lines=new LinkedHashMap<>(cables);
@@ -472,6 +518,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** Native placement commits the branch and its physical payload together.
      * The caller must already have validated world permissions and geometry. */
     void connectPhysical(Cable cable,PhysicalCableSnapshot physical){
+        if(dispatchFromCoordinator()){ownerCommand(()->connectPhysical(cable,physical),true);return;}
         editable();Objects.requireNonNull(cable);Objects.requireNonNull(physical);
         if(!cable.id().equals(physical.id())||Double.compare(cable.resistance(),physical.resistance())!=0
             ||physical.thermal().conductorFailed()||physical.visual()==null)
@@ -482,6 +529,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         geometry.put(cable.id(),physical.visual());
     }
     void attachPhysical(PhysicalCableSnapshot physical){
+        if(dispatchFromCoordinator()){ownerCommand(()->attachPhysical(physical),true);return;}
         editable();Objects.requireNonNull(physical);var id=physical.id();
         var cable=cables.get(id);
         if(cable==null||Double.compare(cable.resistance(),physical.resistance())!=0)
@@ -489,18 +537,25 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         attachThermal(id,physical.thermal());
         if(physical.visual()!=null)geometry.put(id,physical.visual());
     }
-    List<UUID> physicalCableIds(){check();return List.copyOf(thermal.keySet());}
-    List<Device> deviceSpecs(){check();return List.copyOf(devices.values());}
-    Optional<Device> deviceSpec(UUID id){check();return Optional.ofNullable(devices.get(id));}
-    int terminalCount(){check();return devices.values().stream().mapToInt(d->EmbeddedPersistentGridDevice.terminals(d.type())).sum();}
-    Object cableLifetime(UUID id){check();return cableLifetimes.get(id);}
+    List<UUID> physicalCableIds(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return List.copyOf(p.physical().keySet());return ownerRead(()->physicalCableIds());}check();return List.copyOf(thermal.keySet());}
+    List<Device> deviceSpecs(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return List.copyOf(p.specs().values());return ownerRead(()->deviceSpecs());}check();return List.copyOf(devices.values());}
+    Optional<Device> deviceSpec(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.specs().get(id));return ownerRead(()->deviceSpec(id));}check();return Optional.ofNullable(devices.get(id));}
+    int terminalCount(){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.terminals();return ownerRead(()->terminalCount());}check();return devices.values().stream().mapToInt(d->EmbeddedPersistentGridDevice.terminals(d.type())).sum();}
+    Object cableLifetime(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.lifetimes().get(id);return ownerRead(()->cableLifetime(id));}check();return cableLifetimes.get(id);}
     Terminal resolveCableEndpoint(CableSavedState.Endpoint endpoint){
+        if(dispatchFromCoordinator()){return ownerRead(()->resolveCableEndpoint(endpoint));}
         check();UUID id=endpoint.junction()==null?byPosition.get(endpoint.pos().asLong()):endpoint.junction();
         var d=devices.get(id);if(d==null)throw new IllegalArgumentException("unknown cable endpoint");
         if(endpoint.junction()!=null&&(!d.type().equals(NativeCableJunction.TYPE)||!NativeCableJunction.endpoint(d).equals(endpoint)))throw new IllegalArgumentException("junction identity mismatch");
         var terminal=new Terminal(id,endpoint.terminal());validateTerminal(devices,terminal);return terminal;
     }
     void splitPhysical(NativeCableSplit plan){
+        if(dispatchFromCoordinator()){ownerCommand(()->splitPhysical(plan),true);return;}
         editable();var old=cableView(plan.original.id()).orElseThrow();
         if(!old.equals(plan.original))throw new IllegalArgumentException("stale cable split");
         var edge=cables.get(old.id());var j=plan.junction;NativeCableJunction.point(j);
@@ -519,6 +574,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** Replace exactly two series edges at a degree-two ideal junction.
      * Never collapse a branch or disturb another path between the endpoints. */
     void mergePhysical(NativeCableSplit.Merge plan){
+        if(dispatchFromCoordinator()){ownerCommand(()->mergePhysical(plan),true);return;}
         editable();
         var first=cableView(plan.first().id()).orElseThrow();var second=cableView(plan.second().id()).orElseThrow();
         if(!first.equals(plan.first())||!second.equals(plan.second()))throw new IllegalArgumentException("stale cable merge");
@@ -535,6 +591,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         thermal.put(view.id(),view.physical().thermal());geometry.put(view.id(),view.visual());installations.put(view.id(),view.installation());
     }
     void cutPhysical(NativeCableSplit.SegmentCut plan){
+        if(dispatchFromCoordinator()){ownerCommand(()->cutPhysical(plan),true);return;}
         editable();var old=cableView(plan.original().id()).orElseThrow();
         if(!old.equals(plan.original()))throw new IllegalArgumentException("stale cable cut");
         var edge=cables.get(old.id());var ja=plan.leftEnd();var jb=plan.rightEnd();NativeCableJunction.point(ja);NativeCableJunction.point(jb);
@@ -550,33 +607,40 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     void attachInstallation(NativeCableViewState state){
+        if(dispatchFromCoordinator()){ownerCommand(()->attachInstallation(state),true);return;}
         editable();var id=state.id();var c=cables.get(id);var install=state.installation();
         if(c==null||!resolveCableEndpoint(install.a()).equals(c.a())||!resolveCableEndpoint(install.b()).equals(c.b())||!physicalCable(id).orElseThrow().equals(state.physical()))throw new IllegalArgumentException("installation does not match native edge");
         if(installations.putIfAbsent(id,install)!=null)throw new IllegalArgumentException("duplicate cable installation");
     }
     void recolorCable(UUID id,int color){
+        if(dispatchFromCoordinator()){ownerCommand(()->recolorCable(id,color),true);return;}
         editable();var v=cableView(id).orElseThrow();var old=v.installation();var heat=v.physical().thermal();
         if(!heat.profile().insulated||heat.insulationFailed()||heat.conductorFailed())throw new IllegalArgumentException("cable is not dyeable");
         var visual=v.visual();geometry.put(id,new CableVisual(id,visual.a(),visual.b(),visual.horizontal(),visual.vertical(),visual.thickness(),visual.texture(),color,visual.route()));
         installations.put(id,new CableSavedState(old.a(),old.b(),old.item(),old.count(),color,old.temperature(),old.overheatTicks(),old.insulationFailed(),old.conductorFailed(),old.lastPosition(),old.pointA(),old.pointB()));
     }
     Optional<NativeCableViewState> cableView(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.views().get(id));return ownerRead(()->cableView(id));}
         check();var install=installations.get(id);if(install==null)return Optional.empty();
         var physical=physicalCable(id).orElseThrow();return Optional.of(new NativeCableViewState(id,install,physical).withPhysical(physical));
     }
-    Optional<Cable> cableSpec(UUID id){check();return Optional.ofNullable(cables.get(id));}
+    Optional<Cable> cableSpec(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.cables().get(id));return ownerRead(()->cableSpec(id));}check();return Optional.ofNullable(cables.get(id));}
     Optional<PhysicalCableSnapshot> physicalCable(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return Optional.ofNullable(p.physical().get(id));return ownerRead(()->physicalCable(id));}
         check();var cable=cables.get(id);if(cable==null)throw new IllegalArgumentException("unknown cable");
         var state=thermal.get(id);
         return state==null?Optional.empty():Optional.of(new PhysicalCableSnapshot(id,cable.resistance(),state,geometry.get(id)));
     }
     void attachThermal(UUID id,RemoteCableThermal.State state){
+        if(dispatchFromCoordinator()){ownerCommand(()->attachThermal(id,state),true);return;}
         editable();Objects.requireNonNull(state);
         if(!cables.containsKey(id)||thermal.containsKey(id))throw new IllegalArgumentException("unknown or duplicate thermal cable");
         if(state.conductorFailed())resistance(id,RemoteCableThermal.OPEN_R);
         thermal.put(id,state);
     }
     Optional<RemoteCableThermal.State> cableThermal(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return Optional.ofNullable(p.heat().get(id));return ownerRead(()->cableThermal(id));}
         check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         return Optional.ofNullable(thermal.get(id));
     }
@@ -603,11 +667,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     Optional<CableSample> lastThermalSample(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.samples().get(id));return ownerRead(()->lastThermalSample(id));}
         check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         return faulted?Optional.empty():Optional.ofNullable(lastCableSamples.get(id));
     }
     // Explicit resistance edit; thermal state is owned separately.
     void resistance(UUID id,double ohms){
+        if(dispatchFromCoordinator()){ownerCommand(()->resistance(id,ohms),true);return;}
         editable();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
         var next=new Cable(id,c.a(),c.b(),ohms);
         if(c.resistance()==ohms)return;
@@ -617,6 +683,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     /** Bulk import is all-or-nothing, with no partially attached live graph. */
     void importAll(Collection<Device> ds,Collection<Cable> cs){
+        if(dispatchFromCoordinator()){var detached_ds=List.copyOf(ds);var detached_cs=List.copyOf(cs);ownerCommand(()->importAll(detached_ds,detached_cs),true);return;}
         editable();if(!devices.isEmpty()||!cables.isEmpty())throw new IllegalStateException("import requires empty grid");
         var d=new LinkedHashMap<UUID,Device>();var c=new LinkedHashMap<UUID,Cable>();
         for(var spec:ds)if(d.putIfAbsent(spec.id(),spec)!=null)throw new IllegalArgumentException("duplicate device");
@@ -978,8 +1045,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return last>0?last:Math.max(1L,i.island().network.size())*i.steps()*100L;
     }
     /** One logical world tick, regardless of which physical views are loaded. */
-    void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
+    void tick(long gameTick,int multiTicks){
+        if(dispatchFromCoordinator()){ownerCommand(()->tick(gameTick,multiTicks),true);return;}tick(gameTick,multiTicks,true);}
     void tick(long gameTick,int multiTicks,boolean heatEnabled){
+        if(dispatchFromCoordinator()){ownerCommand(()->tick(gameTick,multiTicks,heatEnabled),true);return;}
         editable();
         if(gameTick<=lastTick)throw new IllegalArgumentException("duplicate or out-of-order grid tick");
         if(multiTicks<1||multiTicks>10000)throw new IllegalArgumentException("invalid substeps");
@@ -1218,6 +1287,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** Build a conservative continuity graph once per lightning event, not per tick.
      * Uses only closed metallic paths and verified ground electrodes. */
     LightningEarthPath lightningEarthPath(){
+        if(dispatchFromCoordinator()){return ownerRead(()->lightningEarthPath());}
         check();var edges=new ArrayList<LightningEarthPath.Edge>();var ground=new HashMap<Terminal,Double>();
         for(var e:cables.values()){
             var h=thermal.get(e.id());if(h!=null&&h.conductorFailed())continue;
@@ -1241,6 +1311,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** One finite game disturbance attached to the existing island. A null
      * return is accepted only where an explicit physical earth return exists. */
     boolean lightning(Terminal a,Terminal b,boolean direct){
+        if(dispatchFromCoordinator()){return ownerMutation(()->lightning(a,b,direct));}
         editable();var island=effectIsland(a);
         if(suspended(a.device())||island.lightning.size()>=4)return false;
         if(b==null&&!physicallyGrounded(island)||b!=null&&(a.equals(b)||effectIsland(b)!=island))return false;
@@ -1250,12 +1321,15 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         island.network.addWire(w);island.network.setDirty();island.lightning.add(w);island.sampled=false;return true;
     }
     boolean effectConnected(Terminal a,Terminal b){
+        if(dispatchFromCoordinator()){return ownerRead(()->effectConnected(a,b));}
         check();return !faulted&&byDevice.containsKey(a.device())&&byDevice.get(a.device())==byDevice.get(b.device());
     }
     boolean effectGrounded(Terminal a){
+        if(dispatchFromCoordinator()){return ownerRead(()->effectGrounded(a));}
         check();var i=byDevice.get(a.device());return !faulted&&i!=null&&physicallyGrounded(i);
     }
     void monitorEffectTerminals(Collection<Terminal> terminals){
+        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);ownerCommand(()->monitorEffectTerminals(detached_terminals),false);return;}
         editable();var next=new LinkedHashSet<Terminal>(terminals);
         if(next.size()>4096)throw new IllegalArgumentException("effect terminal capacity");
         for(var t:next)validateTerminal(devices,t);
@@ -1263,6 +1337,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var i:islands)i.voltageSweep.clear();
     }
     OptionalDouble effectPeak(Terminal a,Terminal b){
+        if(dispatchFromCoordinator()){return ownerRead(()->effectPeak(a,b));}
         check();var i=effectIsland(a);
         if(faulted||!i.sampled||b==null&&!physicallyGrounded(i)||b!=null&&effectIsland(b)!=i)return OptionalDouble.empty();
         double v=i.nodes.get(a).getVoltage()-(b==null?0:i.nodes.get(b).getVoltage());
@@ -1270,6 +1345,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Double.isFinite(peak)?OptionalDouble.of(peak):OptionalDouble.empty();
     }
     void contactEffect(EmbeddedTransientEffects.ContactSpec spec){
+        if(dispatchFromCoordinator()){ownerCommand(()->contactEffect(spec),false);return;}
         editable();if(suspended(spec.ports().get(0).device()))return;var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
         for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
         if(spec.soil()>0&&!physicallyGrounded(island))throw new IllegalArgumentException("no verified earth return");
@@ -1277,6 +1353,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island.effects.contact(spec,nodes,solvedTicks))island.sampled=false;
     }
     void arcEffect(EmbeddedTransientEffects.ArcSpec spec){
+        if(dispatchFromCoordinator()){ownerCommand(()->arcEffect(spec),false);return;}
         editable();if(suspended(spec.a().device()))return;var i=effectIsland(spec.a());
         if(spec.b()!=null&&effectIsland(spec.b())!=i)throw new IllegalArgumentException("cross-island arc unsupported");
         if(spec.b()==null&&!physicallyGrounded(i))throw new IllegalArgumentException("no verified earth return");
@@ -1286,13 +1363,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         double instant=a.getVoltage()-(b==null?0:b.getVoltage());
         if(i.effects.arc(spec,a,b,i.voltageSweep.peak(spec.a(),spec.b(),instant),solvedTicks))i.sampled=false;
     }
-    boolean hasContactEffect(UUID id){check();return islands.stream().anyMatch(i->i.effects.hasContact(id));}
-    boolean hasArcEffect(UUID id){check();return islands.stream().anyMatch(i->i.effects.hasArc(id));}
-    void removeContactEffect(UUID id){editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
-    void removeArcEffect(UUID id){editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
-    List<DeviceEffect> drainDeviceEffects(){check();var e=deviceEffects;deviceEffects=List.of();return e;}
-    EmbeddedTransientEffects.Frame drainEffects(){check();var f=effectFrame;effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());return f;}
+    boolean hasContactEffect(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->hasContactEffect(id));}check();return islands.stream().anyMatch(i->i.effects.hasContact(id));}
+    boolean hasArcEffect(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->hasArcEffect(id));}check();return islands.stream().anyMatch(i->i.effects.hasArc(id));}
+    void removeContactEffect(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->removeContactEffect(id),false);return;}editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
+    void removeArcEffect(UUID id){
+        if(dispatchFromCoordinator()){ownerCommand(()->removeArcEffect(id),false);return;}editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
+    List<DeviceEffect> drainDeviceEffects(){
+        if(dispatchFromCoordinator()){return ownerRead(()->drainDeviceEffects());}check();var e=deviceEffects;deviceEffects=List.of();return e;}
+    EmbeddedTransientEffects.Frame drainEffects(){
+        if(dispatchFromCoordinator()){return ownerRead(()->drainEffects());}check();var f=effectFrame;effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());return f;}
     OptionalDouble voltage(Terminal a,Terminal b){
+        if(dispatchFromCoordinator()){return ownerRead(()->voltage(a,b));}
         check();validateTerminal(devices,a);validateTerminal(devices,b);
         var i=byDevice.get(a.device());
         if(faulted||i!=byDevice.get(b.device())||!i.sampled)return OptionalDouble.empty();
@@ -1300,6 +1384,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
     }
     OptionalDouble cableCurrent(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return p.currents().containsKey(id)?OptionalDouble.of(p.currents().get(id)):OptionalDouble.empty();return ownerRead(()->cableCurrent(id));}
         check();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
         var i=byDevice.get(c.a().device());
         if(faulted||!i.sampled)return OptionalDouble.empty();
@@ -1312,34 +1397,111 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(island==null)throw new IllegalArgumentException("unknown device "+id);
         return island.models.get(id);
     }
+    record EnergyView(boolean enabled,boolean importMode,boolean fault,double stored,long exchangeTick,int used){
+        int preview(int requested,boolean receive,long tick){
+            if(!enabled||fault||receive!=importMode||requested<=0)return 0;
+            int budget=UrbanEnergyBridge.MAX_FE_TICK-(exchangeTick==tick?used:0);
+            int available=receive?(int)Math.floor(Math.max(0,UrbanEnergyBridge.CAPACITY-stored)/UrbanEnergyBridge.EFF):(int)Math.floor(Math.max(0,stored));
+            return Math.max(0,Math.min(requested,Math.min(budget,available)));
+        }
+    }
+    EnergyView energyView(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.energy().containsKey(id))return p.energy().get(id);return ownerRead(()->energyView(id));}
+        var m=energyBridge(id);
+        return new EnergyView(m.enabled,m.importMode,m.fault,m.stored,m.exchangeTick,m.used);
+    }
+    int exchangeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
+        if(dispatchFromCoordinator()){return simulate?energyView(id).preview(requested,receive,tick):ownerMutation(()->exchangeEnergy(id,requested,receive,false,tick));}
+        if(suspended(id))return 0;
+        return energyBridge(id).exchange(requested,receive,simulate,tick);
+    }
+    private record ReadProjection(Status status,Map<UUID,Device> specs,Map<UUID,Device> states,
+            Map<Long,UUID> positions,Map<UUID,Cable> cables,Map<UUID,List<UUID>> adjacent,
+            Map<UUID,PhysicalCableSnapshot> physical,Map<UUID,NativeCableViewState> views,
+            Map<UUID,RemoteCableThermal.State> heat,Map<UUID,CableSample> samples,
+            Map<UUID,Double> currents,Set<UUID> suspended,int suspendedIslands,int terminals,
+            Map<UUID,EnergyView> energy,TickWorkload workload,Map<UUID,Object> lifetimes){}
+    private volatile ReadProjection readProjection;
+    private void publishReadProjection(List<Device> states){
+        if(authorityWorker==null)return;
+        var stateMap=new LinkedHashMap<UUID,Device>();for(var d:states)stateMap.put(d.id(),d);
+        var blocked=new HashSet<UUID>();
+        for(var i:islands)if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains))blocked.addAll(i.specs.keySet());
+        var pc=new LinkedHashMap<UUID,PhysicalCableSnapshot>();var views=new LinkedHashMap<UUID,NativeCableViewState>();
+        var currents=new HashMap<UUID,Double>();
+        for(var id:cables.keySet()){
+            if(thermal.containsKey(id))physicalCable(id).ifPresent(c->pc.put(id,c));
+            if(installations.containsKey(id))cableView(id).ifPresent(c->views.put(id,c));
+            var current=cableCurrent(id);if(current.isPresent())currents.put(id,current.getAsDouble());
+        }
+        var energy=new LinkedHashMap<UUID,EnergyView>();
+        for(var d:devices.values())if(d.type().equals(UrbanEnergyBridge.TYPE))energy.put(d.id(),energyView(d.id()));
+        readProjection=new ReadProjection(status(),Collections.unmodifiableMap(new LinkedHashMap<>(devices)),
+            Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
+            Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
+            Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
+            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes));
+    }
     UrbanEnergyBridge.Model energyBridge(UUID id){var m=model(id);if(!(m instanceof UrbanEnergyBridge.Model bridge))throw new IllegalArgumentException("not energy bridge");return bridge;}
-    int generatorGroupSize(UUID id){check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
-    int generatorConnectorGroupSize(UUID id){check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
-    void clearGeneratorSamples(){editable();driveSamples.clear();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
-    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){generatorDriveExcited(id,rpm,inertia,field,r,Map.of());}
+    int generatorGroupSize(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->generatorGroupSize(id));}check();var g=NativeGeneratorTopology.groups(devices.values()).get(id);return g==null?1:g.windings().size();}
+    int generatorConnectorGroupSize(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->generatorConnectorGroupSize(id));}check();var d=devices.get(id);if(d==null)return 0;var target=byPosition.get(d.state().getCompound("IEDGenerator").getLong("target"));if(target==null)return 0;var group=NativeGeneratorTopology.groups(devices.values()).get(target);return group==null?0:group.windings().size();}
+    void clearGeneratorSamples(){
+        if(dispatchFromCoordinator()){ownerCommand(()->clearGeneratorSamples(),false);return;}editable();driveSamples.clear();committedGeneratorReactions.clear();for(var d:devices.values())if(EmbeddedGeneratorDevices.output(d.type())){var m=model(d.id());if(m instanceof EmbeddedAcGenerator ac)ac.clearMechanicalSample();else ((EmbeddedGeneratorDevices.Commutator)m).clearMechanicalSample();}}
+    void applyGeneratorInputs(Collection<NativeOwnedGrid.GeneratorInput> drives,
+            Collection<NativeOwnedGrid.GeneratorAux> auxiliary){
+        if(dispatchFromCoordinator()){
+            var detachedDrives=List.copyOf(drives);var detachedAux=List.copyOf(auxiliary);
+            ownerCommand(()->applyGeneratorInputs(detachedDrives,detachedAux),false);return;
+        }
+        editable();clearGeneratorSamples();
+        for(var a:auxiliary){
+            if(a.rheostat()){double arm=livePanel(a.id()).getDouble("arm");generatorArm(a.id(),Math.max(0,Math.min(1,arm+a.value())));}
+            else generatorStack(a.id(),a.value());
+        }
+        for(var d:drives){
+            generatorDriveExcited(d.id(),d.rpm(),d.inertia(),d.field(),d.resistance(),d.excitation());
+            if(d.thermal()!=null)generatorThermal(d.id(),d.thermal());
+        }
+    }
+    void generatorDrive(UUID id,double rpm,double inertia,double field,double r){
+        if(dispatchFromCoordinator()){ownerCommand(()->generatorDrive(id,rpm,inertia,field,r),false);return;}generatorDriveExcited(id,rpm,inertia,field,r,Map.of());}
     void generatorDriveExcited(UUID id,double rpm,double inertia,double field,double r,Map<UUID,Double> excitation){
+        if(dispatchFromCoordinator()){var detached_excitation=Map.copyOf(excitation);ownerCommand(()->generatorDriveExcited(id,rpm,inertia,field,r,detached_excitation),false);return;}
         editable();var m=model(id);
         if(m instanceof EmbeddedAcGenerator ac)ac.mechanicalSample(rpm,inertia,field,r);
         else ((EmbeddedGeneratorDevices.Commutator)m).mechanicalSample(rpm,inertia,field,r);
         driveSamples.put(id,new DriveSample(rpm,inertia,field,r,Map.copyOf(excitation)));
     }
-    void generatorThermal(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal thermal){editable();if(model(id) instanceof EmbeddedAcGenerator ac)ac.configureThermal(thermal);}
-    double generatorReaction(UUID id){var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
-    double generatorField(UUID id){return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
-    void generatorArm(UUID id,double arm){editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
-    void generatorStack(UUID id,double base){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setBase(base);}
-    void generatorTrim(UUID id,double trim){editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setTrim(trim);}
-    void armTeslaRF(UUID id,double demandW){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
-    double settleTeslaRF(UUID id,boolean targetStillValid){editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");return tesla.model.settleRF(targetStillValid);}
+    void generatorThermal(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal thermal){
+        if(dispatchFromCoordinator()){ownerCommand(()->generatorThermal(id,thermal),false);return;}editable();if(model(id) instanceof EmbeddedAcGenerator ac)ac.configureThermal(thermal);}
+    double generatorReaction(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->generatorReaction(id));}var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
+    double generatorField(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->generatorField(id));}return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
+    void generatorArm(UUID id,double arm){
+        if(dispatchFromCoordinator()){ownerCommand(()->generatorArm(id,arm),true);return;}editable();((EmbeddedGeneratorDevices.Rheostat)model(id)).setArm(arm);}
+    void generatorStack(UUID id,double base){
+        if(dispatchFromCoordinator()){ownerCommand(()->generatorStack(id,base),true);return;}editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setBase(base);}
+    void generatorTrim(UUID id,double trim){
+        if(dispatchFromCoordinator()){ownerCommand(()->generatorTrim(id,trim),true);return;}editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setTrim(trim);}
+    void armTeslaRF(UUID id,double demandW){
+        if(dispatchFromCoordinator()){ownerCommand(()->armTeslaRF(id,demandW),false);return;}editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
+    double settleTeslaRF(UUID id,boolean targetStillValid){
+        if(dispatchFromCoordinator()){return ownerMutation(()->settleTeslaRF(id,targetStillValid));}editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");return tesla.model.settleRF(targetStillValid);}
     void commandTesla(UUID id,boolean enable){
+        if(dispatchFromCoordinator()){ownerCommand(()->commandTesla(id,enable),true);return;}
         editable();if(!(model(id) instanceof EmbeddedTeslaDevice device))throw new IllegalArgumentException("not a Tesla controller");
         device.model.command(enable);invalidateSamples(id);
     }
     void commandSwitch(UUID id,boolean close,boolean reset,double amps){
+        if(dispatchFromCoordinator()){ownerCommand(()->commandSwitch(id,close,reset,amps),true);return;}
         editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device))throw new IllegalArgumentException("not a switch");
         device.command(close,reset,amps);invalidateSamples(id);
     }
     void linkPilot(UUID id,UUID target){
+        if(dispatchFromCoordinator()){ownerCommand(()->linkPilot(id,target),true);return;}
         editable();
         if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice p)||!p.kind.pilot()||!(model(target) instanceof EmbeddedPersistentGridSeriesDevice b)||!b.kind.breaker())
             throw new IllegalArgumentException("Expected pilot and breaker");
@@ -1378,6 +1540,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     void configureSourceEarth(UUID id,boolean grounded,double quality){
+        if(dispatchFromCoordinator()){ownerCommand(()->configureSourceEarth(id,grounded,quality),true);return;}
         editable();if(!Double.isFinite(quality)||quality<0||quality>1)throw new IllegalArgumentException("invalid source earth quality");
         if(!(model(id) instanceof EmbeddedPersistentGridDevice.Source source))throw new IllegalArgumentException("not a programmable source");
         var spec=devices.get(id);var current=source.saved.getCompound("IEDSource");
@@ -1390,10 +1553,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),state));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateSwitchWeather(UUID id,boolean wet){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateSwitchWeather(id,wet),true);return;}
         editable();if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice device)||!device.kind.airSwitch)throw new IllegalArgumentException("not an air switch");
         device.weather(wet);invalidateSamples(id);
     }
     void updateGround(UUID id,GroundElectrodeState sample){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateGround(id,sample),true);return;}
         editable();Objects.requireNonNull(sample);
         if(!(model(id) instanceof EmbeddedPersistentGridSeriesDevice electrode)||electrode.kind!=GridKind.GROUND)
             throw new IllegalArgumentException("not a ground electrode");
@@ -1401,8 +1566,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!physicallyGrounded(byDevice.get(id)))byDevice.get(id).effects.close();
         invalidateSamples(id);
     }
-    int meshContactCount(){check();return islands.stream().mapToInt(i->i.meshContacts.size()).sum();}
+    int meshContactCount(){
+        if(dispatchFromCoordinator()){return ownerRead(()->meshContactCount());}check();return islands.stream().mapToInt(i->i.meshContacts.size()).sum();}
     void configureSource(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
+        if(dispatchFromCoordinator()){ownerCommand(()->configureSource(id,settings),true);return;}
         editable();
         if(!(model(id) instanceof EmbeddedPersistentGridDevice.Source source))
             throw new IllegalArgumentException("not a programmable source");
@@ -1410,6 +1577,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         invalidateSamples(id);
     }
     void configureResistor(UUID id,double resistance){
+        if(dispatchFromCoordinator()){ownerCommand(()->configureResistor(id,resistance),true);return;}
         editable();
         if(!(model(id) instanceof EmbeddedPersistentGridDevice.Resistor resistor))
             throw new IllegalArgumentException("not a configurable resistor");
@@ -1417,27 +1585,34 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         invalidateSamples(id);
     }
     void configureReactive(UUID id,double value,double resistance){
+        if(dispatchFromCoordinator()){ownerCommand(()->configureReactive(id,value,resistance),true);return;}
         editable();if(!(model(id) instanceof EmbeddedPersistentGridDevice.Reactive reactive))throw new IllegalArgumentException("not a reactive component");
         reactive.configure(value,resistance);invalidateSamples(id);
     }
     void sampleSupervisorServices(UUID id,int units){
+        if(dispatchFromCoordinator()){ownerCommand(()->sampleSupervisorServices(id,units),false);return;}
         editable();if(model(id) instanceof EmbeddedSupervisorDevice supervisor)supervisor.sampleServices(units);
     }
-    boolean phaseRedstoneStart(UUID id){return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
+    boolean phaseRedstoneStart(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->phaseRedstoneStart(id));}return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
     void samplePhaseRedstone(UUID id,boolean powered){
+        if(dispatchFromCoordinator()){ownerCommand(()->samplePhaseRedstone(id,powered),false);return;}
         editable();if(model(id) instanceof EmbeddedPersistentGridDevice.Phase phase)phase.model.sampleRedstone(powered);
     }
     void sampleCellAmbient(UUID id,double celsius){
+        if(dispatchFromCoordinator()){ownerCommand(()->sampleCellAmbient(id,celsius),false);return;}
         editable();if(model(id) instanceof EmbeddedCellPackDevice cell)cell.setAmbient(celsius);
     }
     static boolean batteryType(String type){try{return LabKind.valueOf(type).battery();}catch(IllegalArgumentException ex){return false;}}
     void configureBattery(UUID id,CompoundTag config,boolean creative,boolean operator){
+        if(dispatchFromCoordinator()){var detached_config=config.copy();ownerCommand(()->configureBattery(id,detached_config,creative,operator),true);return;}
         editable();var m=model(id);
         if(m instanceof EmbeddedCellPackDevice cell)cell.configure(config.copy(),creative,operator,!incidentCables(id).isEmpty());
         else if(m instanceof EmbeddedPersistentGridDevice.Battery b)b.configureBattery(config.copy(),creative,operator,!incidentCables(id).isEmpty());
         else throw new IllegalArgumentException("not a battery");invalidateSamples(id);
     }
     void batteryStock(UUID id,int[] stock,boolean depositing){
+        if(dispatchFromCoordinator()){var detached_stock=stock.clone();ownerCommand(()->batteryStock(id,detached_stock,depositing),true);return;}
         editable();var m=model(id);
         if(m instanceof EmbeddedCellPackDevice cell)cell.stock(stock,depositing);
         else if(m instanceof EmbeddedPersistentGridDevice.Battery b)b.stock(stock,depositing);
@@ -1461,11 +1636,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var d:List.copyOf(next.values()))if(d.type().equals("supervisor")&&!Collections.disjoint(NativeWindingTopology.members(d.state()),removed))next.put(d.id(),unformedSupervisor(d));
     }
     boolean supervisorWired(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->supervisorWired(id));}
         if(!incidentCables(id).isEmpty())return true;
         for(var member:NativeWindingTopology.members(devices.get(id).state()))if(!incidentCables(member).isEmpty())return true;return false;
     }
-    int windingVisual(UUID id){return NativeWindingTopology.turns(this,id);}
+    int windingVisual(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->windingVisual(id));}return NativeWindingTopology.turns(this,id);}
     void updateSupervisorStructure(UUID id,NativeSupervisorStructure.Candidate candidate){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateSupervisorStructure(id,candidate),true);return;}
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("supervisor"))throw new IllegalArgumentException("not supervisor");
         var root=deviceState(id);var n=root.getCompound("IEDSupervisor");
         if(candidate==null&&!n.getBoolean("formed"))return;
@@ -1479,8 +1657,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         var next=new LinkedHashMap<>(devices);next.put(id,nextSpec);replace(next,new LinkedHashMap<>(cables),id);
     }
-    boolean hvdcCanClaim(UUID id,PersistentGridFootprint layout){for(var other:devices.values())if(!other.id().equals(id)&&!other.type().equals(NativeCableJunction.TYPE)&&layout.overlaps(PersistentGridFootprint.read(other.state())))return false;return true;}
+    boolean hvdcCanClaim(UUID id,PersistentGridFootprint layout){
+        if(dispatchFromCoordinator()){return ownerRead(()->hvdcCanClaim(id,layout));}for(var other:devices.values())if(!other.id().equals(id)&&!other.type().equals(NativeCableJunction.TYPE)&&layout.overlaps(PersistentGridFootprint.read(other.state())))return false;return true;}
     void updateHvdcStructure(UUID id,PersistentGridFootprint layout){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateHvdcStructure(id,layout),true);return;}
         editable();var spec=devices.get(id);if(spec==null||!spec.type().startsWith("hvdc:"))throw new IllegalArgumentException("not HVDC");
         var root=deviceState(id);var n=root.getCompound("IEDHvdc");var previous=PersistentGridFootprint.read(root);
         if(layout==null&&!n.getBoolean("formed"))return;
@@ -1495,6 +1675,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateTeslaStructure(UUID id,TeslaStructure.Layout layout,PersistentGridFootprint footprint){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateTeslaStructure(id,layout,footprint),true);return;}
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("tesla"))throw new IllegalArgumentException("not Tesla");
         var device=(EmbeddedTeslaDevice)model(id);var root=device.snapshot();var n=root.getCompound("IEDTesla");
         if(layout==null&&!n.getBoolean("formed"))return;
@@ -1514,6 +1695,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
     }
     void updateTransformerStructure(UUID id,NativeTransformerStructure.Layout layout){
+        if(dispatchFromCoordinator()){ownerCommand(()->updateTransformerStructure(id,layout),true);return;}
         editable();var spec=devices.get(id);if(spec==null||!spec.type().equals("transformer:modular"))throw new IllegalArgumentException("not a modular transformer");
         var root=deviceState(id);var n=root.getCompound("IEDTransformer");var previous=PersistentGridFootprint.read(root);
         if(layout==null&&!n.getBoolean("formed"))return;
@@ -1528,6 +1710,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var next=new LinkedHashMap<>(devices);next.put(id,new Device(id,spec.position(),spec.type(),root));replace(next,new LinkedHashMap<>(cables),id);
     }
     void configureFamily(UUID id,CompoundTag config){
+        if(dispatchFromCoordinator()){var detached_config=config.copy();ownerCommand(()->configureFamily(id,detached_config),true);return;}
         editable();Objects.requireNonNull(config);
         var spec=devices.get(id);
         if(spec==null||!supportsFamilyPanel(spec.type()))throw new IllegalArgumentException("unsupported native family");
@@ -1600,6 +1783,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation observeSource(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->observeSource(id));}
         var m=model(id);
         if(faulted||suspended(id)||!(m instanceof EmbeddedPersistentGridDevice.Source source))
             return io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation.unavailable();
@@ -1611,6 +1795,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Residency.DETACHED_PENDING;
     }
     io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation observeDevice(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->observeDevice(id));}
         var m=model(id);
         if(faulted||suspended(id))return io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation.unavailable();
         if(m instanceof EmbeddedPersistentGridDevice.Source)return DeviceObservationMapper.source(observeSource(id));
@@ -1619,6 +1804,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             EmbeddedPersistentGridDevice.terminals(spec.type()),residency(id),m.apiPanel());
     }
     CompoundTag livePanel(UUID id){
+        if(dispatchFromCoordinator()){return ownerRead(()->livePanel(id));}
         var m=model(id);
         if(faulted)throw new IllegalStateException("native grid unavailable");
         if(m instanceof EmbeddedPersistentGridDevice.Source source){var t=PanelData.source(source.model);var n=source.saved.getCompound("IEDSource");t.putBoolean("earthReference",!n.contains("EarthReference")||n.getBoolean("EarthReference"));t.putDouble("earthQuality",SourceEarthReference.quality(n));return t;}
@@ -1639,6 +1825,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         throw new IllegalStateException("native live panel not implemented for "+devices.get(id).type());
     }
     CompoundTag deviceState(UUID id){
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.states().containsKey(id))return p.states().get(id).state();return ownerRead(()->deviceState(id));}
         check();var i=byDevice.get(id);if(i==null)throw new IllegalArgumentException("unknown device");
         if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
         return i.models.get(id).snapshot().copy();
@@ -1688,6 +1875,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     CheckpointFrame captureCheckpoint(){
+        if(dispatchFromCoordinator()){return ownerRead(()->captureCheckpoint());}
         check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
         var ds=new ArrayList<Device>(devices.size());
         for(var d:devices.values()){
@@ -1719,9 +1907,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             });
             out.put("NumericalDiagnostics",diagnostics);
         }
-        return new CheckpointFrame(ds,cs,out);
+        var frame=new CheckpointFrame(ds,cs,out);
+        publishReadProjection(ds);
+        return frame;
     }
-    CompoundTag save(){return captureCheckpoint().materialize();}
+    CompoundTag save(){
+        if(dispatchFromCoordinator()){return ownerRead(()->save());}return captureCheckpoint().materialize();}
     static EmbeddedPermanentGrid restore(CompoundTag in){
         if(!in.contains("Schema",Tag.TAG_INT)||in.getInt("Schema")!=SCHEMA
             ||!(in.get("Devices") instanceof ListTag ds)||!(in.get("Cables") instanceof ListTag cs))
@@ -1772,6 +1963,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
+        if(dispatchFromCoordinator()){ownerCommand(this::close,true);return;}
         check();if(numericalWorkers!=null)numericalWorkers.shutdown();if(timelineActive())timeline.finish("PARTIAL: grid closed");for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
     }
 }
