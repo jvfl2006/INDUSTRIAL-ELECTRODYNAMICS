@@ -112,7 +112,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     private long completedAsyncTicks,forcedWaits,forcedWaitNanos;
     record AsyncTiming(long accepted,long waits,long waitNanos,boolean pending){}
-    AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,pending!=null);}
+    AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,hasPending());}
     boolean maySubmit(long tick){return healthy()&&!hasPending()&&tick>serverTick;}
     boolean hasPending(){return pending!=null||editing();}
     // World ticks never wait for the numeric clock. If overloaded, the

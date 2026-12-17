@@ -11,7 +11,7 @@ import net.minecraft.world.phys.*;
 /** Portable instrument adapter for the committed native graph. No legacy node,
  * probe, network or wire objects. Selection survives only its exact identity. */
 final class NativeDM300Runtime {
-    private record Binding(ServerLevel level,UUID generation,ItemStack stack,int slot,EmbeddedDM300Session.Spec spec,long serial){}
+    private record Binding(ServerLevel level,UUID generation,ItemStack stack,int slot,EmbeddedDM300Session.Spec spec,long serial,long requestedTick){}
     private static final Map<UUID,Binding> BINDINGS=new HashMap<>();
     private static long serial;
     private NativeDM300Runtime(){}
@@ -20,7 +20,7 @@ final class NativeDM300Runtime {
     }
     static void release(UUID id){
         var old=BINDINGS.remove(id);
-        if(old!=null){var data=NativeAuthorityRuntime.durable(old.level());if(data!=null&&data.healthy()&&data.generation().equals(old.generation())){data.grid().disconnectInstrument(id);data.grid().setWorldInstrument(id,List.of());}}
+        if(old!=null){var data=NativeAuthorityRuntime.durable(old.level());if(data!=null&&data.healthy()&&data.generation().equals(old.generation())){data.grid().stageInstrumentRelease(id);}}
     }
     static void unload(ServerLevel level){BINDINGS.entrySet().removeIf(e->e.getValue().level()==level);}
     static boolean selectProbe(ServerPlayer p,ItemStack stack,BlockPos pos,Vec3 hit){
@@ -101,13 +101,12 @@ final class NativeDM300Runtime {
         else{
             try{
                 var spec=new EmbeddedDM300Session.Spec(mode,mode.probes?red:null,mode.probes?black:null,mode.clamp?clamp:null,t.getBoolean("reverse"),DM300Item.ratio(t,"tp"),DM300Item.ratio(t,"tc"));
-                if(previous==null||previous.level()!=p.serverLevel()||previous.stack()!=stack||previous.slot()!=slot||!previous.generation().equals(generation)||!previous.spec().equals(spec)||grid.readInstrument(id).isEmpty()){
+                if(previous==null||previous.level()!=p.serverLevel()||previous.stack()!=stack||previous.slot()!=slot||!previous.generation().equals(generation)||!previous.spec().equals(spec)||grid.readInstrument(id).isEmpty()&&grid.status().solvedTicks()>previous.requestedTick()){
                     if(previous==null||!previous.spec().equals(spec)||previous.level()!=p.serverLevel()||previous.stack()!=stack||previous.slot()!=slot||!previous.generation().equals(generation))release(id);
-                    grid.setWorldInstrument(id,mode.probes?List.of(red,black):List.of());
-                    grid.connectInstrument(id,spec);previous=new Binding(p.serverLevel(),generation,stack,slot,spec,++serial);BINDINGS.put(id,previous);
+                    grid.stageInstrument(id,spec);previous=new Binding(p.serverLevel(),generation,stack,slot,spec,++serial,grid.status().solvedTicks());BINDINGS.put(id,previous);
                 }
                 out=grid.readInstrument(id).orElseGet(()->DM300Readout.status(mode,"SAMPLING"));out.putLong("session",previous.serial());
-            }catch(IllegalArgumentException ex){release(id);grid.setWorldInstrument(id,List.of());out=DM300Readout.status(mode,"PROBE CONNECTION");}
+            }catch(IllegalArgumentException ex){release(id);grid.stageInstrumentRelease(id);out=DM300Readout.status(mode,"PROBE CONNECTION");}
         }
         if(!send)return;
         out.putUUID("instrument",t.getUUID("instrument"));out.putDouble("tc",DM300Item.ratio(t,"tc"));out.putDouble("tp",DM300Item.ratio(t,"tp"));

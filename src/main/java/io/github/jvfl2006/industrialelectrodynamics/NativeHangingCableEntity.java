@@ -28,10 +28,10 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     private NativeCableViewOwner.Lease lease;
     private long revision,received=-1;
     private CompoundTag rejected;
-    private boolean pendingProjection;
+    private boolean pendingProjection,restoredPendingProjection;
     void reserveProjection(){pendingProjection=true;}
-    void acceptProjection(){pendingProjection=false;}
-    @Override public boolean shouldBeSaved(){return !pendingProjection&&super.shouldBeSaved();}
+    void acceptProjection(){pendingProjection=false;restoredPendingProjection=false;}
+    boolean restoredPendingProjection(){return restoredPendingProjection;}
     private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> CUTTERS=toolTag("powergrid","wire_cutters"),BAD_CUTTERS=toolTag("powergrid","bad_wire_cutters"),IED_CUTTERS=toolTag("industrialelectrodynamics","wire_cutters");
     private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item> toolTag(String namespace,String name){return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,new net.minecraft.resources.ResourceLocation(namespace,name));}
     public NativeHangingCableEntity(EntityType<?> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
@@ -40,7 +40,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         e.setUUID(state.id());e.apply(state);return e;
     }
     boolean attached(){return owner!=null&&owner.owns(lease);}
-    boolean awaitingAttachment(){return !pendingProjection&&owner==null&&lease==null&&state!=null&&!isRemoved();}
+    boolean awaitingAttachment(){return (!pendingProjection||restoredPendingProjection)&&owner==null&&lease==null&&state!=null&&!isRemoved();}
     void attach(NativeCableViewOwner authority){
         if(level().isClientSide||state==null||lease!=null||isRemoved())throw new IllegalStateException("invalid native cable attachment");
         var next=authority.attach(state);owner=authority;lease=next;
@@ -229,7 +229,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){
         super.tick();
-        if(pendingProjection)return;
+        if(pendingProjection&&!restoredPendingProjection)return;
         if(owner!=null&&!owner.available()){owner=null;lease=null;return;}
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&awaitingAttachment())NativeAuthorityRuntime.bindNativeCable(l,this);
         if(level().isClientSide||owner==null||state==null)return;
@@ -266,11 +266,12 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){
         if(state!=null)tag.put(KEY,state.write());else if(rejected!=null)tag.put(KEY,rejected.copy());
+        if(pendingProjection)tag.putBoolean("IEDPendingProjection",true);
     }
     @Override protected void readAdditionalSaveData(CompoundTag tag){
         if(!tag.contains(KEY,10))return;
         var n=tag.getCompound(KEY);
-        try{apply(NativeCableViewState.read(n));rejected=null;}
+        try{apply(NativeCableViewState.read(n));rejected=null;pendingProjection=tag.getBoolean("IEDPendingProjection");restoredPendingProjection=pendingProjection;}
         catch(RuntimeException ex){rejected=n.copy();state=null;if(!level().isClientSide)com.mojang.logging.LogUtils.getLogger().error("Rejected saved native cable view "+getUUID(),ex);}
     }
     private CableEntityFrame frame(){

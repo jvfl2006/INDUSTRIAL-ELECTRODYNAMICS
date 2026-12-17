@@ -107,6 +107,12 @@ public final class NativeAuthorityRuntime {
     static void bindNativeCable(ServerLevel level,NativeHangingCableEntity entity){
         var data=committed.get(level);if(data==null||!data.healthy())return;
         if(data.retiredCable(entity.getUUID())){entity.discard();return;}
+        if(entity.restoredPendingProjection()){
+            // A saved provisional projection may precede its graph receipt.
+            // It is never allowed to recreate an unaccepted numerical edge.
+            if(data.grid().cableSpec(entity.getUUID()).isEmpty()){entity.discard();return;}
+            entity.acceptProjection();
+        }
         try{entity.attach(data.cableOwner());}catch(RuntimeException ex){data.fail("native cable view identity: "+ex.getMessage());}
     }
     /** Server-thread installation boundary for a committed native graph. The caller
@@ -496,50 +502,80 @@ public final class NativeAuthorityRuntime {
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
         });
     }
+    private static void returnMaterial(ServerLevel level,net.minecraft.server.level.ServerPlayer actor,net.minecraft.core.BlockPos pos,
+                                       net.minecraft.world.item.Item item,int count){
+        var player=level.getServer().getPlayerList().getPlayer(actor.getUUID());
+        while(count>0){int n=Math.min(count,item.getMaxStackSize());var stack=new net.minecraft.world.item.ItemStack(item,n);
+            if(player!=null)player.getInventory().placeItemBackInInventory(stack);
+            else net.minecraft.world.level.block.Block.popResource(level,pos,stack);
+            count-=n;
+        }
+    }
+    private static void reportEdit(net.minecraft.server.level.ServerPlayer actor,RuntimeException error){
+        if(error!=null)actor.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);
+    }
     static boolean configureBattery(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config,net.minecraft.server.level.ServerPlayer actor){
         if(!suppressed(level))return false;
         if(actor==null||actor.serverLevel()!=level||actor.isSpectator()||!actor.getAbilities().mayBuild||!level.mayInteract(actor,view.getBlockPos())
             ||!LargeEquipmentAssembly.nearby(level,view.getBlockPos(),actor.getX(),actor.getY(),actor.getZ()))throw new IllegalArgumentException("Battery actor not authorized");
         return command(level,view,EmbeddedPermanentGrid::batteryType,(data,id)->{
             if(config.getBoolean("installBms")){
-                var panel=data.grid().livePanel(id);
+                var panel=data.grid().acceptedPanel(id);
                 if(!panel.getString("kind").equals("cell_pack")||!panel.getBoolean("configured")||panel.getBoolean("bmsInstalled")||panel.getBoolean("wired"))
                     throw new IllegalArgumentException("Assembled disconnected pack without BMS required");
-                net.minecraft.world.item.ItemStack payment=null;
-                if(!actor.isCreative()){
-                    for(var s:actor.getInventory().items)if(s.is(LabRegistry.CELL_BMS.get())&&!s.isEmpty()){payment=s;break;}
+                boolean creative=actor.isCreative(),operator=creative&&actor.hasPermissions(2);
+                var item=LabRegistry.CELL_BMS.get();net.minecraft.world.item.ItemStack payment=null;
+                if(!creative){
+                    for(var stack:actor.getInventory().items)if(stack.is(item)&&!stack.isEmpty()){payment=stack;break;}
                     if(payment==null)throw new IllegalArgumentException("BMS module required");
-                    payment.shrink(1);
                 }
-                try{data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));}
-                catch(RuntimeException|LinkageError ex){if(payment!=null)payment.grow(1);actor.getInventory().setChanged();throw ex;}
-                actor.getInventory().setChanged();return;
+                var detached=config.copy();var pos=view.getBlockPos().immutable();
+                if(!data.queueEdit(g->g.configureBattery(id,detached,creative,operator),error->{
+                    if(error!=null&&!creative)returnMaterial(level,actor,pos,item,1);reportEdit(actor,error);
+                }))throw new IllegalStateException("edit mailbox unavailable");
+                if(payment!=null)payment.shrink(1);actor.getInventory().setChanged();return;
             }
             if(config.getBoolean("deposit")||config.getBoolean("withdraw")){
                 if(config.getBoolean("deposit")&&config.getBoolean("withdraw"))throw new IllegalArgumentException("Conflicting inventory commands");
-                var panel=data.grid().livePanel(id);boolean cell=panel.getString("kind").equals("cell_pack");
+                var panel=data.grid().acceptedPanel(id);boolean cell=panel.getString("kind").equals("cell_pack");
                 if(!cell&&!panel.getString("kind").equals("lead_battery"))throw new IllegalArgumentException("not a constructed battery");
                 boolean depositing=config.getBoolean("deposit");
                 if(depositing&&(panel.getBoolean("configured")||panel.getBoolean("invalidLeadSave")))throw new IllegalArgumentException("Case already assembled or damaged");
-                var stock=panel.getIntArray("stock");var inv=actor.getInventory();
-                var before=inv.items.stream().map(net.minecraft.world.item.ItemStack::copy).toList();
-                try{
-                    var items=cell?LabRegistry.cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.valueOf(panel.getString("chemistry"))):
-                        java.util.Arrays.stream(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()).map(m->LabRegistry.LEAD_MATERIALS.get(m).get()).toArray(net.minecraft.world.item.Item[]::new);
-                    for(int index=0;index<items.length;index++){
-                        var item=items[index];
-                        if(depositing){for(var stack:inv.items)if(stack.is(item)){
+                var before=panel.getIntArray("stock");var stock=before.clone();var inv=actor.getInventory();
+                var items=cell?LabRegistry.cellMaterials(io.github.jvfl2006.industrialelectrodynamics.battery.BatteryChemistry.valueOf(panel.getString("chemistry"))):
+                    java.util.Arrays.stream(io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.values()).map(m->LabRegistry.LEAD_MATERIALS.get(m).get()).toArray(net.minecraft.world.item.Item[]::new);
+                if(stock.length!=items.length)throw new IllegalArgumentException("battery stock unavailable");
+                var payments=new java.util.IdentityHashMap<net.minecraft.world.item.ItemStack,Integer>();
+                var remaining=new ArrayList<net.minecraft.world.item.ItemStack>();for(var item:inv.items)remaining.add(item.copy());
+                for(int index=0;index<items.length;index++){
+                    var item=items[index];
+                    if(depositing){
+                        for(var stack:inv.items)if(stack.is(item)){
                             int count=Math.min(stack.getCount(),io.github.jvfl2006.industrialelectrodynamics.battery.LeadAcidMaterial.STOCK_LIMIT-stock[index]);
-                            if(count>0){stack.shrink(count);stock[index]+=count;}
-                        }}else for(int pass=0;pass<37&&stock[index]>0;pass++){
-                            var stack=new net.minecraft.world.item.ItemStack(item,Math.min(64,stock[index]));int count=stack.getCount();
-                            inv.add(stack);int moved=count-stack.getCount();stock[index]-=moved;if(moved<count)break;
+                            if(count>0){payments.put(stack,count);stock[index]+=count;}
+                        }
+                    }else{
+                        // Preview capacity without mutating the player's inventory.
+                        for(var stack:remaining)if(stack.is(item)&&!stack.hasTag()){
+                            int count=Math.min(stock[index],stack.getMaxStackSize()-stack.getCount());stack.grow(count);stock[index]-=count;
+                        }
+                        for(int j=0;j<remaining.size()&&stock[index]>0;j++)if(remaining.get(j).isEmpty()){
+                            int count=Math.min(stock[index],item.getMaxStackSize());remaining.set(j,new net.minecraft.world.item.ItemStack(item,count));stock[index]-=count;
                         }
                     }
-                    data.batteryStock(id,stock,depositing);inv.setChanged();
-                }catch(RuntimeException|LinkageError ex){
-                    for(int i=0;i<before.size();i++)inv.items.set(i,before.get(i));inv.setChanged();throw ex;
                 }
+                var pos=view.getBlockPos().immutable();
+                if(!data.queueEdit(g->{
+                    if(!Arrays.equals(before,g.livePanel(id).getIntArray("stock")))throw new IllegalArgumentException("Battery inventory changed; retry");
+                    g.batteryStock(id,stock,depositing);
+                },error->{
+                    for(int index=0;index<items.length;index++){
+                        int count=depositing?(error==null?0:stock[index]-before[index]):(error==null?before[index]-stock[index]:0);
+                        if(count>0)returnMaterial(level,actor,pos,items[index],count);
+                    }
+                    reportEdit(actor,error);
+                }))throw new IllegalStateException("edit mailbox unavailable");
+                payments.forEach((stack,count)->stack.shrink(count));inv.setChanged();
             }else{
                 if(LabKind.valueOf(view.nativeDeviceType()).constructedBattery()&&!config.getBoolean("resetNumericalFault")&&!config.contains("creativeSoc",99)){
                     var state=level.getBlockState(view.getBlockPos());var layout=LargeEquipmentAssembly.layout(state);
@@ -557,14 +593,18 @@ public final class NativeAuthorityRuntime {
         return command(level,view,type->type.startsWith("hvdc:"),(data,id)->{
             var grid=data.grid();var fp=PersistentGridFootprint.read(grid.deviceState(id));
             if(fp.verify(level)!=PersistentGridFootprint.Status.COMPLETE||!grid.incidentCables(id).isEmpty())throw new IllegalArgumentException("Disconnect station and load all modules before service");
-            net.minecraft.world.item.ItemStack payment=null;
-            if(!actor.isCreative()){
-                for(var s:actor.getInventory().items)if(s.is(LabRegistry.HVDC_MODULES.get(HvdcModuleBlock.Role.VALVE).get().asItem())&&!s.isEmpty()){payment=s;break;}
+            net.minecraft.world.item.ItemStack payment=null;boolean creative=actor.isCreative();
+            var item=LabRegistry.HVDC_MODULES.get(HvdcModuleBlock.Role.VALVE).get().asItem();
+            if(!creative){
+                for(var stack:actor.getInventory().items)if(stack.is(item)&&!stack.isEmpty()){payment=stack;break;}
                 if(payment==null)throw new IllegalArgumentException("Replacement valve module required");
-                payment.shrink(1);
             }
-            try{data.configureFamily(id,config);}catch(RuntimeException|LinkageError ex){if(payment!=null)payment.grow(1);actor.getInventory().setChanged();throw ex;}
-            actor.getInventory().setChanged();
+            var detached=config.copy();var pos=view.getBlockPos().immutable();
+            if(!data.queueEdit(g->{
+                if(!g.incidentCables(id).isEmpty()||!fp.equals(PersistentGridFootprint.read(g.deviceState(id))))throw new IllegalArgumentException("Station changed; retry service");
+                g.configureFamily(id,detached);
+            },error->{if(error!=null&&!creative)returnMaterial(level,actor,pos,item,1);reportEdit(actor,error);}))throw new IllegalStateException("edit mailbox unavailable");
+            if(payment!=null)payment.shrink(1);actor.getInventory().setChanged();
         });
     }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
@@ -695,6 +735,7 @@ public final class NativeAuthorityRuntime {
         check(level);var data=committed.get(level);
         if(data==null||!data.owns())return Optional.empty();
         var type=view.nativeDeviceType();if(type==null)return Optional.empty();
+        var queued=pendingPlacements.get(level);if(data.healthy()&&queued!=null&&queued.contains(view.getBlockPos())&&!data.grid().deviceAt(view.getBlockPos().asLong()).equals(Optional.of(view.nativeDeviceToken())))return Optional.empty();
         return data.projectDevice(view.getBlockPos().asLong(),view.nativeDeviceToken(),type);
     }
     private static void publishResidentState(ServerLevel level,NativeAuthoritySavedData data){
