@@ -23,6 +23,8 @@ class NativeOwnedGridTest {
         var s = new CompoundTag(); s.put("IEDSource",source);
         var resistor = new CompoundTag();
         resistor.putDouble("temperature",20);
+        resistor.putDouble("dissipated",0);
+        resistor.putDouble("damage",0);
         resistor.putDouble("resistance",10);
         var r = new CompoundTag(); r.put("IEDDevice",resistor);
         try(var grid = new EmbeddedPermanentGrid()) {
