@@ -66,16 +66,20 @@ final class NativeOwnedGrid implements AutoCloseable {
     }
 
     record GeneratorInput(java.util.UUID id, double rpm, double inertia,
-            double field, double resistance, java.util.Map<java.util.UUID,Double> excitation) {
+            double field, double resistance, java.util.Map<java.util.UUID,Double> excitation,
+            io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal thermal) {
         GeneratorInput { excitation = java.util.Map.copyOf(excitation); }
     }
-    record GeneratorOutput(java.util.UUID id, double torque, boolean suspended) {}
+    record GeneratorOutput(java.util.UUID id, double torque, boolean suspended, boolean commutator, double current) {}
+    record GeneratorAux(java.util.UUID id, boolean rheostat, double value) {}
     record CoupledFrame(TickSnapshot electrical, java.util.List<GeneratorOutput> generators) {
         CoupledFrame { generators = java.util.List.copyOf(generators); }
     }
 
     synchronized CompletableFuture<CoupledFrame> advanceCoupled(long tick, int substeps,
-            boolean heat, java.util.Collection<GeneratorInput> drives) {
+            boolean heat, java.util.Collection<GeneratorInput> drives,
+            java.util.Collection<GeneratorAux> auxiliary) {
+        var controls = java.util.List.copyOf(auxiliary);
         var inputs = java.util.List.copyOf(drives);
         if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
             return CompletableFuture.failedFuture(new IllegalStateException("previous interval pending or failed"));
@@ -85,15 +89,25 @@ final class NativeOwnedGrid implements AutoCloseable {
         return execute(data -> {
             var grid = data.grid();
             grid.clearGeneratorSamples();
-            for (var d : inputs)
+            for (var a : controls) {
+                if (a.rheostat()) {
+                    double arm=grid.livePanel(a.id()).getDouble("arm");
+                    grid.generatorArm(a.id(),Math.max(0,Math.min(1,arm+a.value())));
+                } else grid.generatorStack(a.id(),a.value());
+            }
+            for (var d : inputs) {
                 grid.generatorDriveExcited(d.id(),d.rpm(),d.inertia(),d.field(),d.resistance(),d.excitation());
+                if(d.thermal()!=null)grid.generatorThermal(d.id(),d.thermal());
+            }
             grid.tick(tick,substeps,heat);
             if (!grid.activeIslandsConvergedLastTick())
                 throw new IllegalStateException("native island did not converge");
             var outputs = new java.util.ArrayList<GeneratorOutput>();
             for (var d : inputs) {
                 boolean suspended = grid.suspended(d.id());
-                outputs.add(new GeneratorOutput(d.id(),suspended ? 0 : grid.generatorReaction(d.id()),suspended));
+                var panel=suspended ? new CompoundTag() : grid.livePanel(d.id());
+                outputs.add(new GeneratorOutput(d.id(),suspended ? 0 : grid.generatorReaction(d.id()),suspended,
+                    !suspended&&!panel.getString("kind").equals("generator_ac"),panel.getDouble("current")));
             }
             return new CoupledFrame(new TickSnapshot(tick,grid.status()),outputs);
         });
