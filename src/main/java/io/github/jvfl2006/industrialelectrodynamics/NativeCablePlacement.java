@@ -42,6 +42,19 @@ final class NativeCablePlacement {
         if(!from.selection().equals(a)||!to.selection().equals(b))throw new IllegalArgumentException("stale native endpoint selection");
         return NativeCableInstallation.create(UUID.randomUUID(),a.endpoint(),b.endpoint(),from.point(),to.point(),material,color);
     }
+    private static boolean queuePlacement(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,
+                                          NativeCableViewState view,EmbeddedPermanentGrid.Device open,BlockPos soundAt){
+        int count=view.installation().count();if(!CableInventory.hasEnough(player,stack,count))return false;
+        boolean creative=player.isCreative();var item=stack.getItem();
+        if(!NativeAuthorityRuntime.queueNativeInstall(level,view,open,error->{
+            if(error!=null){
+                if(!creative)for(int left=count;left>0;left-=64)player.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(item,Math.min(64,left)));
+                player.getInventory().setChanged();player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);
+            }else level.playSound(null,soundAt,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.1f);
+        }))return false;
+        CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
+        return true;
+    }
     static InteractionResult waypoint(ServerLevel level,UseOnContext ctx){
         var player=ctx.getPlayer();var stack=ctx.getItemInHand();
         if(player==null||player.isSpectator()||!player.getAbilities().mayBuild||player.level()!=level||!level.mayInteract(player,ctx.getClickedPos())||player.getEyePosition().distanceToSqr(ctx.getClickLocation())>64)return InteractionResult.FAIL;
@@ -65,9 +78,7 @@ final class NativeCablePlacement {
                     var rgb=dye.getDyeColor().getTextureDiffuseColors();color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
                 }
                 var view=NativeCableInstallation.routed(UUID.randomUUID(),from.endpoint(),NativeCableJunction.endpoint(open),route,material,color);
-                if(!CableInventory.hasEnough(player,stack,view.installation().count())||!NativeAuthorityRuntime.installNativeOpenCable(level,view,open))return InteractionResult.FAIL;
-                CableInventory.consume(player,stack,view.installation().count());
-                stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
+                if(!queuePlacement(level,player,stack,view,open,origin.anchor()))return InteractionResult.FAIL;
                 return InteractionResult.SUCCESS;
             }
             NativeCableRoute.write(stack.getOrCreateTag(),points);
@@ -168,11 +179,7 @@ final class NativeCablePlacement {
             var view=forceRoute||from.endpoint().junction()!=null||to.endpoint().junction()!=null||player.isShiftKeyDown()||!waypoints.isEmpty()
                 ?NativeCableInstallation.routed(UUID.randomUUID(),from.endpoint(),to.endpoint(),NativeCableRoute.plan(origin.point(),destination.point(),waypoints,material.profile().maxSpan,NativeCableRoute.accessible(level,player,origin.anchor(),destination.anchor())),material,color)
                 :prepare(level,from,to,material,color);
-            int count=view.installation().count();
-            if(!CableInventory.hasEnough(player,stack,count))return InteractionResult.FAIL;
-            if(!NativeAuthorityRuntime.installNativeCable(level,view))return InteractionResult.FAIL;
-            CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
-            level.playSound(null,destination.anchor(),net.minecraft.sounds.SoundEvents.CHAIN_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.1f);
+            if(!queuePlacement(level,player,stack,view,null,destination.anchor()))return InteractionResult.FAIL;
             return InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){
             stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);return InteractionResult.FAIL;

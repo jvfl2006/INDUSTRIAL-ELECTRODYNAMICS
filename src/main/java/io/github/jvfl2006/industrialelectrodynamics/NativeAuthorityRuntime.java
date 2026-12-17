@@ -135,6 +135,83 @@ public final class NativeAuthorityRuntime {
             if(!installed&&!entity.isRemoved())entity.discard();
         }
     }
+    /** Reserve vanilla projection entities before dispatch, publish/attach only
+     * after the detached graph transaction has been accepted. */
+    private static NativeHangingCableEntity reserveCableProjection(ServerLevel level,NativeAuthoritySavedData data,NativeCableViewState state){
+        if(data.retiredCable(state.id())||level.getEntity(state.id())!=null)return null;
+        var entity=NativeHangingCableEntity.create(level,state);
+        if(!NativeLoadedWorld.loaded(level,entity.blockPosition()))return null;
+        entity.reserveProjection();
+        if(!level.tryAddFreshEntityWithPassengers(entity)){entity.discard();return null;}
+        return entity;
+    }
+    static boolean queueNativeInstall(ServerLevel level,NativeCableViewState state,EmbeddedPermanentGrid.Device open,
+                                      java.util.function.Consumer<RuntimeException> complete){
+        check(level);var data=committed.get(level);if(data==null||!data.healthy())return false;
+        var owner=data.cableOwner();var entity=reserveCableProjection(level,data,state);if(entity==null)return false;
+        boolean queued=false;
+        try{
+            queued=owner.queueInstall(data,state,open,error->{
+                if(error!=null){entity.discard();complete.accept(error);return;}
+                if(entity.isRemoved()){
+                    // An unloaded provisional view must never become an unpaid
+                    // graph edge. Retire the accepted edge before refunding.
+                    if(!data.queueEdit(g->g.disconnect(state.id()),rollback->{
+                        if(rollback==null){data.retireProjectionCable(state.id());complete.accept(new IllegalArgumentException("cable projection unloaded"));}
+                        else data.fail("cable projection rollback: "+rollback.getMessage());
+                    }))data.fail("cable projection rollback unavailable");
+                    return;
+                }
+                entity.acceptProjection();entity.attach(owner);publishNativeGeometry(level,data);complete.accept(null);
+            });return queued;
+        }finally{if(!queued)entity.discard();}
+    }
+    private static boolean queueNativeReplacement(ServerLevel level,NativeCableViewOwner owner,
+            List<NativeHangingCableEntity> old,List<NativeCableViewOwner.Lease> leases,List<NativeCableViewState> replacements,
+            java.util.function.Consumer<EmbeddedPermanentGrid> operation,java.util.function.Consumer<RuntimeException> complete){
+        check(level);var data=committed.get(level);
+        if(data==null||!data.healthy()||owner!=data.cableOwner()||old.stream().anyMatch(e->!e.attached()))return false;
+        var views=new ArrayList<NativeHangingCableEntity>();boolean queued=false;
+        try{
+            for(var state:replacements){var entity=reserveCableProjection(level,data,state);if(entity==null)return false;views.add(entity);}
+            queued=owner.queueReplace(data,leases,operation,error->{
+                if(error!=null){views.forEach(NativeHangingCableEntity::discard);complete.accept(error);return;}
+                // Old leases are retired by the acknowledgement. Their world
+                // callbacks therefore cannot submit a second removal.
+                old.forEach(NativeHangingCableEntity::discard);
+                for(int n=0;n<views.size();n++){
+                    var entity=views.get(n);
+                    if(entity.isRemoved()){
+                        entity=reserveCableProjection(level,data,data.grid().cableView(replacements.get(n).id()).orElseThrow());
+                        if(entity==null)throw new IllegalStateException("accepted replacement projection unavailable");
+                    }
+                    entity.acceptProjection();entity.attach(owner);
+                }
+                publishNativeGeometry(level,data);complete.accept(null);
+            });return queued;
+        }finally{if(!queued)views.forEach(NativeHangingCableEntity::discard);}
+    }
+    static boolean queueNativeSplit(ServerLevel level,NativeHangingCableEntity entity,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,
+                                    NativeCableSplit plan,java.util.function.Consumer<RuntimeException> complete){
+        return queueNativeReplacement(level,owner,List.of(entity),List.of(lease),List.of(plan.left,plan.right),
+            g->g.splitPhysical(NativeCableSplit.rebase(plan,g.cableView(plan.original.id()).orElseThrow())),complete);
+    }
+    static boolean queueNativeMerge(ServerLevel level,NativeHangingCableEntity first,NativeHangingCableEntity second,NativeCableViewOwner owner,
+                                    NativeCableViewOwner.Lease a,NativeCableViewOwner.Lease b,NativeCableSplit.Merge plan,
+                                    java.util.function.Consumer<RuntimeException> complete){
+        return queueNativeReplacement(level,owner,List.of(first,second),List.of(a,b),List.of(plan.merged()),
+            g->g.mergePhysical(NativeCableSplit.rebase(plan,g.cableView(plan.first().id()).orElseThrow(),g.cableView(plan.second().id()).orElseThrow())),complete);
+    }
+    static boolean queueNativeSegment(ServerLevel level,NativeHangingCableEntity entity,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,
+                                      NativeCableSplit.SegmentCut plan,java.util.function.BiConsumer<Double,RuntimeException> complete){
+        var receipt=new java.util.concurrent.atomic.AtomicReference<Double>();
+        return queueNativeReplacement(level,owner,List.of(entity),List.of(lease),List.of(plan.left(),plan.right()),g->{
+            var amps=g.cableCurrent(plan.original().id());
+            if(amps.isEmpty())amps=g.lastThermalSample(plan.original().id()).map(v->OptionalDouble.of(v.amps())).orElseGet(OptionalDouble::empty);
+            if(amps.isEmpty())throw new IllegalArgumentException("cable current not yet sampled");
+            g.cutPhysical(NativeCableSplit.rebase(plan,g.cableView(plan.original().id()).orElseThrow()));receipt.set(amps.getAsDouble());
+        },error->complete.accept(receipt.get(),error));
+    }
     static boolean splitNativeCable(ServerLevel level,NativeHangingCableEntity original,NativeCableViewOwner owner,NativeCableViewOwner.Lease lease,NativeCableSplit plan){
         return replaceNativeCable(level,original,owner,lease,plan.original,plan.left,plan.right,()->owner.split(lease,plan));
     }
@@ -206,11 +283,12 @@ public final class NativeAuthorityRuntime {
     private static void drainPlacements(ServerLevel level,NativeAuthoritySavedData data){
         var pending=pendingPlacements.get(level);if(pending==null||pending.isEmpty())return;
         for(var pos:List.copyOf(pending)){
-            if(!NativeLoadedWorld.loaded(level,pos))throw new IllegalStateException("pending device placement unloaded before admission: "+pos);
+            if(!NativeLoadedWorld.loaded(level,pos))continue;
             if(!(NativeLoadedWorld.state(level,pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
             if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view))
                 throw new IllegalStateException("placed device view unavailable: "+pos);
             admit(level,data,view);
+            if(data.editing())return;
             pending.remove(pos);
         }
     }
@@ -226,8 +304,7 @@ public final class NativeAuthorityRuntime {
             // Subclasses can complete their assembly after super.setPlacedBy.
             // Do not commit a partially built footprint.
             if(!state.getBoolean("IEDFootprintVerified")){queuePlacement(level,view.getBlockPos());return;}
-            admit(level,data,view,state);
-            cancelPlacement(level,view.getBlockPos());
+            queuePlacement(level,view.getBlockPos());
         }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view){
@@ -249,8 +326,17 @@ public final class NativeAuthorityRuntime {
             data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
         }
         if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
-        data.createDevice(new EmbeddedPermanentGrid.Device(id,pos,type,state));
-        data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
+        var device=new EmbeddedPermanentGrid.Device(id,pos,type,state);
+        if(!data.queueEdit(g->g.putDevice(device),error->{
+            if(error!=null){data.fail("native device admission: "+error.getMessage());return;}
+            if(!NativeLoadedWorld.loaded(level,view.getBlockPos())){cancelPlacement(level,view.getBlockPos());return;}
+            if(!view.isRemoved()&&NativeLoadedWorld.entity(level,view.getBlockPos())==view){
+                cancelPlacement(level,view.getBlockPos());
+                data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));view.setChanged();
+            }else if(!data.queueEdit(g->g.removeDevice(id),rejection->{if(rejection!=null)data.fail("stale admission cleanup: "+rejection.getMessage());})){
+                data.fail("stale admission cleanup unavailable");
+            }
+        }))throw new IllegalStateException("device admission mailbox unavailable");
     }
     static void removing(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);
@@ -259,7 +345,8 @@ public final class NativeAuthorityRuntime {
             if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
             boolean pending=cancelPlacement(level,view.getBlockPos());
             long pos=view.getBlockPos().asLong();var existing=data.grid().deviceAt(pos);
-            if(existing.isEmpty()&&(pending||data.retiredMaster(view.nativeDeviceToken(),pos,view.nativeDeviceType())))return;
+            if(pending&&(existing.isEmpty()||!existing.get().equals(view.nativeDeviceToken())))return;
+            if(existing.isEmpty()&&data.retiredMaster(view.nativeDeviceToken(),pos,view.nativeDeviceType()))return;
             var id=existing.orElseThrow(()->new IllegalStateException("removed device absent from native graph"));
             var spec=data.grid().deviceSpec(id).orElseThrow();
             if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("removed device identity mismatch");
@@ -297,6 +384,7 @@ public final class NativeAuthorityRuntime {
     }
     private static void removePhysical(ServerLevel level,NativeAuthoritySavedData data,EmbeddedPermanentGrid.Device spec,
             IedDeviceBlockEntity view,NativeRetiredMaster remote,net.minecraft.core.BlockPos dropAt){
+            if(data.deviceRemovalPending(spec.id()))return;
             var plan=NativeDeviceRemoval.prepare(data.grid(),spec.id());
             var loaded=new HashMap<UUID,NativeHangingCableEntity>();
             for(var cable:plan.cables()){
@@ -309,25 +397,32 @@ public final class NativeAuthorityRuntime {
                 var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
                 if(item==net.minecraft.world.item.Items.AIR)throw new IllegalStateException("unknown cable material");
             }
-            // Both the graph removal and retired UUIDs are checkpointed together.
-            // Missing views remain retired when their chunks are later loaded.
-            data.removeDevice(plan,remote);
+            data.markDeviceRemoval(spec.id());
             if(view!=null)data.deviceViews().detach(spec.position(),spec.id(),view);
-            for(var cable:plan.cables()){
-                data.cableOwner().forgetRemoved(cable.id());
-                var entity=loaded.get(cable.id());if(entity!=null)entity.discard();
-                var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
-                int count=plan.recoverable(cable);
-                // Use the destroyed endpoint for recovery, even when the midpoint
-                // of the old cable is distant. Minecraft block-drop gamerule applies.
-                while(count>0){
-                    int portion=Math.min(count,item.getMaxStackSize());
-                    var stack=new net.minecraft.world.item.ItemStack(item,portion);
-                    net.minecraft.world.level.block.Block.popResource(level,dropAt,stack);
-                    count-=portion;
+            var receipt=new java.util.concurrent.atomic.AtomicReference<NativeDeviceRemoval>();
+            if(!data.queueEdit(g->{
+                var current=g.deviceSpec(spec.id()).orElseThrow();
+                if(current.position()!=spec.position()||!current.type().equals(spec.type()))throw new IllegalArgumentException("device removal identity changed");
+                if(remote!=null&&!remote.equals(NativeRetiredMaster.of(current)))throw new IllegalArgumentException("remote footprint changed before retirement");
+                var actual=NativeDeviceRemoval.prepare(g,spec.id());
+                g.editTopology(List.of(spec.id()),actual.ids(),List.of(),List.of());receipt.set(actual);
+            },error->{
+                if(error!=null){data.fail("native device removal: "+error.getMessage());return;}
+                var actual=receipt.get();data.acceptDeviceRetirement(actual,remote);
+                for(var cable:actual.cables()){
+                    var resident=level.getEntity(cable.id());
+                    if(resident instanceof NativeHangingCableEntity entity)entity.discard();
+                    var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(cable.installation().item());
+                    if(item==net.minecraft.world.item.Items.AIR)throw new IllegalStateException("unknown cable material");
+                    int count=actual.recoverable(cable);
+                    while(count>0){
+                        int portion=Math.min(count,item.getMaxStackSize());
+                        net.minecraft.world.level.block.Block.popResource(level,dropAt,new net.minecraft.world.item.ItemStack(item,portion));
+                        count-=portion;
+                    }
                 }
-            }
-            publishNativeGeometry(level,data);
+                publishNativeGeometry(level,data);
+            }))throw new IllegalStateException("device removal mailbox unavailable");
     }
     static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
@@ -337,6 +432,7 @@ public final class NativeAuthorityRuntime {
         if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)throw new IllegalStateException("stale native device view");
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpec(id).orElseThrow();
+        if(data.deviceRemovalPending(id))throw new IllegalStateException("device removal pending");
         if(!view.matchesNativeIdentity(id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
         return spec;
     }
@@ -508,7 +604,7 @@ public final class NativeAuthorityRuntime {
         else if(NativePreviewPolicy.clientSmoke(level)&&level.players().size()>1)throw new IllegalStateException("graphical test admits at most one local CI player");
         reconcileRetiredMasters(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
-        drainPlacements(level,data);
+        drainPlacements(level,data);if(data.editing())return;
         drainCableAttachments(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
         var grid=data.grid();if(grid==null)return;

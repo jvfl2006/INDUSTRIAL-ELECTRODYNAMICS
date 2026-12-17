@@ -444,7 +444,7 @@ class NativeOwnedGridTest {
             var grid=authority.grid();var coordinator=Thread.currentThread();
             var started=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
             var completed=new java.util.concurrent.atomic.AtomicInteger();
-            var previous=grid.status();
+            var previous=grid.status();long waits=authority.asyncTiming().waits();
             long pos=new BlockPos(9,64,0).asLong();
             var device=new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000));
             assertTrue(authority.queueEdit(g->{
@@ -458,7 +458,7 @@ class NativeOwnedGridTest {
                 assertTrue(started.await(10,java.util.concurrent.TimeUnit.SECONDS));
                 assertTrue(authority.hasPending());assertFalse(authority.maySubmit(2));
                 assertEquals(previous,grid.status());assertTrue(grid.deviceAt(pos).isEmpty());
-                assertEquals(0,completed.get());assertEquals(0,authority.asyncTiming().waits());
+                assertEquals(0,completed.get());assertEquals(waits,authority.asyncTiming().waits());
             }finally{release.countDown();}
             assertTrue(authority.finishPending(true));
             assertEquals(1,completed.get());assertEquals(java.util.Optional.of(id(55)),grid.deviceAt(pos));
@@ -474,6 +474,35 @@ class NativeOwnedGridTest {
             assertTrue(authority.queueEdit(g->{throw new IllegalArgumentException("invalid edit");},error::set));
             assertTrue(authority.finishPending(true));
             assertNotNull(error.get());assertTrue(authority.healthy());assertEquals(1,authority.totalTicks());
+        }
+    }
+    @Test void queuedCableInstallSplitMergePreservesPaidStockAndRetiresIdentities(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertTrue(authority.finishPending(true));
+            var owner=authority.cableOwner();var grid=authority.grid();
+            var a=new BlockPos(1,64,0);var end=new BlockPos(9,64,0).getCenter();
+            var open=NativeCableJunction.device(id(70),end);
+            var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+            var view=NativeCableInstallation.routed(id(71),new CableSavedState.Endpoint(a,0),NativeCableJunction.endpoint(open),List.of(a.getCenter(),end),material,0x123456);
+            assertTrue(owner.queueInstall(authority,view,open,error->assertNull(error)));
+            assertTrue(grid.cableSpec(view.id()).isEmpty());assertTrue(authority.finishPending(true));
+            var lease=owner.attach(view);var actual=owner.snapshot(lease).orElseThrow();
+            var split=NativeCableSplit.prepare(actual,0,.5);
+            assertTrue(owner.queueReplace(authority,List.of(lease),g->g.splitPhysical(NativeCableSplit.rebase(split,g.cableView(view.id()).orElseThrow())),error->assertNull(error)));
+            assertTrue(owner.busy(lease));assertTrue(authority.finishPending(true));assertTrue(authority.retiredCable(view.id()));
+            var left=owner.attach(split.left);var right=owner.attach(split.right);
+            var merge=NativeCableSplit.merge(owner.snapshot(left).orElseThrow(),owner.snapshot(right).orElseThrow(),NativeCableJunction.endpoint(split.junction));
+            assertTrue(owner.queueReplace(authority,List.of(left,right),g->g.mergePhysical(NativeCableSplit.rebase(merge,g.cableView(split.left.id()).orElseThrow(),g.cableView(split.right.id()).orElseThrow())),error->assertNull(error)));
+            assertTrue(authority.finishPending(true));
+            var merged=grid.cableView(merge.merged().id()).orElseThrow();assertEquals(view.installation().count(),merged.installation().count());
+            assertEquals(view.physical().resistance(),merged.physical().resistance(),1e-9);
+            assertTrue(authority.retiredCable(split.left.id()));assertTrue(authority.retiredCable(split.right.id()));
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertTrue(restored.healthy());assertTrue(restored.retiredCable(view.id()));
+                assertEquals(merged,restored.grid().cableView(merged.id()).orElseThrow());
+            }
         }
     }
     @Test void pendingRuntimeRestoresLastAcceptedVoltageProjectionAfterPreparation(){

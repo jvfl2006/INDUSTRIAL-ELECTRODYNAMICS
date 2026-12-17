@@ -529,7 +529,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Optional.ofNullable(byPosition.get(position));
     }
     List<Cable> incidentCables(UUID device){
-        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.specs().containsKey(device))return p.adjacent().getOrDefault(device,List.of()).stream().map(p.cables()::get).filter(Objects::nonNull).toList();return ownerRead(()->incidentCables(device));}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.adjacent().getOrDefault(device,List.of()).stream().map(p.cables()::get).filter(Objects::nonNull).toList();return ownerRead(()->incidentCables(device));}
         check();
         if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
         return cableIdsByDevice.get(device).stream().map(cables::get).toList();
@@ -675,7 +675,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     Optional<Cable> cableSpec(UUID id){
         if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.cables().get(id));return ownerRead(()->cableSpec(id));}check();return Optional.ofNullable(cables.get(id));}
     Optional<PhysicalCableSnapshot> physicalCable(UUID id){
-        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return Optional.ofNullable(p.physical().get(id));return ownerRead(()->physicalCable(id));}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.physical().get(id));return ownerRead(()->physicalCable(id));}
         check();var cable=cables.get(id);if(cable==null)throw new IllegalArgumentException("unknown cable");
         var state=thermal.get(id);
         return state==null?Optional.empty():Optional.of(new PhysicalCableSnapshot(id,cable.resistance(),state,geometry.get(id)));
@@ -688,7 +688,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         thermal.put(id,state);
     }
     Optional<RemoteCableThermal.State> cableThermal(UUID id){
-        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return Optional.ofNullable(p.heat().get(id));return ownerRead(()->cableThermal(id));}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return Optional.ofNullable(p.heat().get(id));return ownerRead(()->cableThermal(id));}
         check();if(!cables.containsKey(id))throw new IllegalArgumentException("unknown cable");
         return Optional.ofNullable(thermal.get(id));
     }
@@ -1335,7 +1335,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     /** Build a conservative continuity graph once per lightning event, not per tick.
      * Uses only closed metallic paths and verified ground electrodes. */
     LightningEarthPath lightningEarthPath(){
-        if(dispatchFromCoordinator()){return ownerRead(()->lightningEarthPath());}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.lightningPath();return ownerRead(()->lightningEarthPath());}
         check();var edges=new ArrayList<LightningEarthPath.Edge>();var ground=new HashMap<Terminal,Double>();
         for(var e:cables.values()){
             var h=thermal.get(e.id());if(h!=null&&h.conductorFailed())continue;
@@ -1367,6 +1367,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             io.github.jvfl2006.industrialelectrodynamics.physics.LightningGamePulse.NEARBY;
         var w=new EmbeddedLightningPulseWire(island.nodes.get(a),b==null?null:island.nodes.get(b),profile);
         island.network.addWire(w);island.network.setDirty();island.lightning.add(w);island.sampled=false;return true;
+    }
+    void stageLightning(Terminal a,Terminal b,boolean direct){
+        Runnable apply=()->{if(validTransient(devices,a)&&(b==null||validTransient(devices,b)))lightning(a,b,direct);};
+        if(dispatchFromCoordinator())authorityWorker.stage(apply);else apply.run();
     }
     boolean effectConnected(Terminal a,Terminal b){
         if(dispatchFromCoordinator()){
@@ -1469,7 +1473,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
     }
     OptionalDouble cableCurrent(UUID id){
-        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.cables().containsKey(id))return p.currents().containsKey(id)?OptionalDouble.of(p.currents().get(id)):OptionalDouble.empty();return ownerRead(()->cableCurrent(id));}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.currents().containsKey(id)?OptionalDouble.of(p.currents().get(id)):OptionalDouble.empty();return ownerRead(()->cableCurrent(id));}
         check();var c=cables.get(id);if(c==null)throw new IllegalArgumentException("unknown cable");
         var i=byDevice.get(c.a().device());
         if(faulted||!i.sampled)return OptionalDouble.empty();
@@ -1539,7 +1543,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Map<UUID,List<Terminal>> contacts,Map<Terminal,Double> voltages,Map<Integer,NativeVoltageSweep.Snapshot> peaks,Set<UUID> arcIds,
             Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.SourceObservation> sources,
             Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.DeviceObservation> observations,
-            Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> diagnostics){}
+            Map<UUID,io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic> diagnostics,LightningEarthPath lightningPath){}
     private volatile ReadProjection readProjection;
     private volatile ReadProjection lastAcceptedRead;
     void restoreAcceptedReadBeforeSubmit(){
@@ -1588,7 +1592,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
             Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
             Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
-            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone),Map.copyOf(effectIslands),Set.copyOf(earthIslands),List.copyOf(worldMetal),Map.copyOf(worldContacts),Map.copyOf(voltages),Map.copyOf(peaks),Set.copyOf(arcIds),Map.copyOf(sources),Map.copyOf(observations),Map.copyOf(diagnostics));
+            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone),Map.copyOf(effectIslands),Set.copyOf(earthIslands),List.copyOf(worldMetal),Map.copyOf(worldContacts),Map.copyOf(voltages),Map.copyOf(peaks),Set.copyOf(arcIds),Map.copyOf(sources),Map.copyOf(observations),Map.copyOf(diagnostics),lightningEarthPath());
     }
     UrbanEnergyBridge.Model energyBridge(UUID id){var m=model(id);if(!(m instanceof UrbanEnergyBridge.Model bridge))throw new IllegalArgumentException("not energy bridge");return bridge;}
     int generatorGroupSize(UUID id){

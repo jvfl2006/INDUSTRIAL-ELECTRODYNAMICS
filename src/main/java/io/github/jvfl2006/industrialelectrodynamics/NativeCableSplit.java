@@ -85,8 +85,40 @@ final class NativeCableSplit {
         var install=new CableSavedState(start,end,i.item(),count,i.color(),(float)temp,Math.min(127,heat.overheatTicks()),heat.insulationFailed(),false,BlockPos.containing((pa.x+pb.x)*.5,pa.y,(pa.z+pb.z)*.5),pa,pb);
         return new Merge(first,second,junction,new NativeCableViewState(id,install,new PhysicalCableSnapshot(id,resistance,heat,visual)));
     }
+    private static void sameGeometry(NativeCableViewState expected,NativeCableViewState actual){
+        var a=expected.installation();var b=actual.installation();
+        if(!expected.id().equals(actual.id())||!expected.visual().equals(actual.visual())||
+            !a.a().equals(b.a())||!a.b().equals(b.b())||!a.item().equals(b.item())||a.count()!=b.count()||
+            actual.physical().thermal().conductorFailed())throw new IllegalArgumentException("cable geometry changed before edit");
+    }
+    private static NativeCableViewState rebasePart(NativeCableViewState actual,NativeCableViewState template,double resistance){
+        var i=template.installation();return part(actual,i.a(),i.b(),template.visual().route(),i.count(),
+            template.physical().thermal().length(),resistance,template.id());
+    }
+    static NativeCableSplit rebase(NativeCableSplit plan,NativeCableViewState actual){
+        sameGeometry(plan.original,actual);var heat=actual.physical().thermal();
+        double ratio=heat.profile().legacy()?plan.left.installation().count()/(double)actual.installation().count():plan.left.physical().thermal().length()/heat.length();
+        double first=actual.physical().resistance()*ratio;
+        return new NativeCableSplit(actual,rebasePart(actual,plan.left,first),rebasePart(actual,plan.right,actual.physical().resistance()-first),plan.junction);
+    }
+    static SegmentCut rebase(SegmentCut plan,NativeCableViewState actual){
+        sameGeometry(plan.original(),actual);var heat=actual.physical().thermal();double r=actual.physical().resistance();
+        double a=heat.profile().legacy()?plan.left().installation().count()/(double)actual.installation().count():plan.left().physical().thermal().length()/heat.length();
+        double b=heat.profile().legacy()?plan.right().installation().count()/(double)actual.installation().count():plan.right().physical().thermal().length()/heat.length();
+        return new SegmentCut(actual,rebasePart(actual,plan.left(),r*a),rebasePart(actual,plan.right(),r*b),plan.leftEnd(),plan.rightEnd(),plan.recovered());
+    }
+    static Merge rebase(Merge plan,NativeCableViewState first,NativeCableViewState second){
+        sameGeometry(plan.first(),first);sameGeometry(plan.second(),second);var next=merge(first,second,plan.junction());
+        var v=next.merged();var old=v.visual();var id=plan.merged().id();
+        var visual=new CableVisual(id,old.a(),old.b(),old.horizontal(),old.vertical(),old.thickness(),old.texture(),old.color(),old.route());
+        var view=new NativeCableViewState(id,v.installation(),new PhysicalCableSnapshot(id,v.physical().resistance(),v.physical().thermal(),visual));
+        return new Merge(first,second,plan.junction(),view);
+    }
     private static NativeCableViewState part(NativeCableViewState old,CableSavedState.Endpoint a,CableSavedState.Endpoint b,List<Vec3> path,int count,double length,double resistance){
-        var id=UUID.randomUUID();var i=old.installation();var heat=old.physical().thermal();var v=old.visual();
+        return part(old,a,b,path,count,length,resistance,UUID.randomUUID());
+    }
+    private static NativeCableViewState part(NativeCableViewState old,CableSavedState.Endpoint a,CableSavedState.Endpoint b,List<Vec3> path,int count,double length,double resistance,UUID id){
+        var i=old.installation();var heat=old.physical().thermal();var v=old.visual();
         double ratio=heat.profile().legacy()?count/(double)i.count():length/heat.length();
         var nextHeat=new RemoteCableThermal.State(heat.profile(),length,heat.temperature(),heat.capacity()*ratio,heat.cooling()*ratio,heat.ambient(),heat.threshold(),heat.overheatTicks(),heat.limit(),heat.insulationFailed(),false,heat.profile().legacy()?count:0);
         var pa=path.get(0);var pb=path.get(path.size()-1);

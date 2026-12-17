@@ -28,6 +28,10 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     private NativeCableViewOwner.Lease lease;
     private long revision,received=-1;
     private CompoundTag rejected;
+    private boolean pendingProjection;
+    void reserveProjection(){pendingProjection=true;}
+    void acceptProjection(){pendingProjection=false;}
+    @Override public boolean shouldBeSaved(){return !pendingProjection&&super.shouldBeSaved();}
     private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> CUTTERS=toolTag("powergrid","wire_cutters"),BAD_CUTTERS=toolTag("powergrid","bad_wire_cutters"),IED_CUTTERS=toolTag("industrialelectrodynamics","wire_cutters");
     private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item> toolTag(String namespace,String name){return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,new net.minecraft.resources.ResourceLocation(namespace,name));}
     public NativeHangingCableEntity(EntityType<?> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
@@ -36,7 +40,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         e.setUUID(state.id());e.apply(state);return e;
     }
     boolean attached(){return owner!=null&&owner.owns(lease);}
-    boolean awaitingAttachment(){return owner==null&&lease==null&&state!=null&&!isRemoved();}
+    boolean awaitingAttachment(){return !pendingProjection&&owner==null&&lease==null&&state!=null&&!isRemoved();}
     void attach(NativeCableViewOwner authority){
         if(level().isClientSide||state==null||lease!=null||isRemoved())throw new IllegalStateException("invalid native cable attachment");
         var next=authority.attach(state);owner=authority;lease=next;
@@ -61,7 +65,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public boolean isPushable(){return false;}
     @Override public PushReaction getPistonPushReaction(){return PushReaction.IGNORE;}
     @Override public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
-        if(state==null||player.isSpectator())return net.minecraft.world.InteractionResult.PASS;
+        if(pendingProjection||state==null||player.isSpectator())return net.minecraft.world.InteractionResult.PASS;
         if(!level().isClientSide){
             if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||player.level()!=server||!player.getAbilities().mayBuild||!server.mayInteract(player,state.installation().a().pos())||!server.mayInteract(player,state.installation().b().pos())||!withinInteractionRange(player))return net.minecraft.world.InteractionResult.FAIL;
         }
@@ -81,7 +85,15 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 else {
                     if(player.isShiftKeyDown()&&stack.getTagElement(NativeCablePlacement.KEY)==null)return net.minecraft.world.InteractionResult.FAIL;
                     if(!routeEditable(server,player,path)||!NativeCablePlacement.preflightNewJunction(server,player,stack,hit.point()))return net.minecraft.world.InteractionResult.FAIL;
-                    try{var split=splitAt(hit.segment(),hit.fraction());endpoint=NativeCableJunction.endpoint(split.junction);}
+                    try{
+                        var split=NativeCableSplit.prepare(owner.snapshot(lease).orElseThrow(),hit.segment(),hit.fraction());
+                        var nextEndpoint=NativeCableJunction.endpoint(split.junction);
+                        return NativeAuthorityRuntime.queueNativeSplit(server,this,owner,lease,split,error->{
+                            if(error!=null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);return;}
+                            if(player.level()==server&&player.getItemInHand(hand)==stack&&!stack.isEmpty()&&server.mayInteract(player,nextEndpoint.pos()))
+                                NativeCablePlacement.useJunction(server,player,stack,nextEndpoint);
+                        })?net.minecraft.world.InteractionResult.SUCCESS:net.minecraft.world.InteractionResult.FAIL;
+                    }
                     catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
                 }
                 if(player.isShiftKeyDown()&&stack.getTagElement(NativeCablePlacement.KEY)==null){
@@ -97,7 +109,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                             if(!routeEditable(server,player,plan.merged().visual().route())||
                                 !server.mayInteract(player,plan.merged().installation().a().pos())||
                                 !server.mayInteract(player,plan.merged().installation().b().pos()))return net.minecraft.world.InteractionResult.FAIL;
-                            return NativeAuthorityRuntime.mergeNativeCables(server,this,other,owner,lease,other.lease,plan)
+                            return NativeAuthorityRuntime.queueNativeMerge(server,this,other,owner,lease,other.lease,plan,error->{if(error!=null)player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);})
                                 ?net.minecraft.world.InteractionResult.SUCCESS:net.minecraft.world.InteractionResult.FAIL;
                         }
                     }catch(IllegalArgumentException|IllegalStateException|java.util.NoSuchElementException ex){return net.minecraft.world.InteractionResult.FAIL;}
@@ -155,15 +167,18 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             var plan=NativeCableSplit.cut(owner.snapshot(lease).orElseThrow(),segment,fraction,hit.segment(),hit.fraction());
             // Require permission and loaded chunks along the route, not only at its ends.
             if(!routeEditable(server,player,path))return net.minecraft.world.InteractionResult.FAIL;
-            var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(plan.recovered(),amps.getAsDouble(),NativeAuthorityRuntime.wireCutThreshold(),true);
-            if(!NativeAuthorityRuntime.cutNativeSegment(server,this,owner,lease,plan))return net.minecraft.world.InteractionResult.FAIL;
-            if(!player.isCreative()){
-                var dropped=BuiltInRegistries.ITEM.get(plan.original().installation().item());
-                for(int count=result.recovered();count>0;count-=64)player.getInventory().placeItemBackInInventory(new ItemStack(dropped,Math.min(64,count)));
-                if(result.damage()>0)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
-                if(stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
-            }
-            server.playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
+            boolean creative=player.isCreative();
+            if(!NativeAuthorityRuntime.queueNativeSegment(server,this,owner,lease,plan,(current,error)->{
+                if(error!=null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);return;}
+                var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(plan.recovered(),current,NativeAuthorityRuntime.wireCutThreshold(),true);
+                if(!creative){
+                    var dropped=BuiltInRegistries.ITEM.get(plan.original().installation().item());
+                    for(int count=result.recovered();count>0;count-=64)player.getInventory().placeItemBackInInventory(new ItemStack(dropped,Math.min(64,count)));
+                    if(result.damage()>0&&player.level()==server)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
+                    if(player.getItemInHand(hand)==stack&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
+                }
+                server.playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
+            }))return net.minecraft.world.InteractionResult.FAIL;
             return net.minecraft.world.InteractionResult.SUCCESS;
         }catch(IllegalArgumentException|IllegalStateException ex){return net.minecraft.world.InteractionResult.FAIL;}
     }
@@ -214,6 +229,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     @Override public ItemStack getPickResult(){return state==null?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(state.installation().item()));}
     @Override public void tick(){
         super.tick();
+        if(pendingProjection)return;
         if(owner!=null&&!owner.available()){owner=null;lease=null;return;}
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&awaitingAttachment())NativeAuthorityRuntime.bindNativeCable(l,this);
         if(level().isClientSide||owner==null||state==null)return;
@@ -232,7 +248,12 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
     private void releaseView(RemovalReason reason){
         if(owner!=null&&owner.owns(lease)){
             // Chunk eviction only releases the visual lease, never the edge.
-            if(reason!=null&&reason.shouldDestroy())owner.destroy(lease);else owner.detach(lease);
+            if(reason!=null&&reason.shouldDestroy()&&level() instanceof net.minecraft.server.level.ServerLevel server){
+                var authority=NativeAuthorityRuntime.durable(server);
+                if(authority!=null&&authority.healthy()){
+                    if(!owner.queueEntityRemoval(authority,lease))authority.fail("cable destruction mailbox unavailable");
+                }else owner.detach(lease);
+            }else owner.detach(lease);
         }
         owner=null;lease=null;
     }

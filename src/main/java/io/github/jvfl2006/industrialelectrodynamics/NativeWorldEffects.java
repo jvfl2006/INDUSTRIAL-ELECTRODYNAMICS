@@ -114,16 +114,16 @@ public final class NativeWorldEffects {
             var first=rod!=null?rod:directCable!=null&&(near.isEmpty()||cableDistance<near.get(0).point().distanceToSqr(point))?directCable:near.get(0);
             var earth=grid.lightningEarthPath();
             var shield=rod==null?shieldPort(level,grid,point,earth,first):null;
-            if(shield!=null){grid.lightning(shield.terminal(),null,true);continue;}
+            if(shield!=null){grid.stageLightning(shield.terminal(),null,true);continue;}
             boolean direct=rod!=null||first.point().distanceToSqr(point)<=2.25;
             var a=first.terminal();
-            if(grid.effectGrounded(a)){grid.lightning(a,null,direct);continue;}
+            if(grid.effectGrounded(a)){grid.stageLightning(a,null,direct);continue;}
             // No arbitrary grounding of a floating installation: represent only a
             // differential induced disturbance where a distinct return is present.
             for(var candidate:near){
                 if(candidate.terminal().equals(a)||candidate.point().distanceToSqr(first.point())<.25
                     ||!grid.effectConnected(a,candidate.terminal()))continue;
-                grid.lightning(a,candidate.terminal(),false);break;
+                grid.stageLightning(a,candidate.terminal(),false);break;
             }
         }
     }

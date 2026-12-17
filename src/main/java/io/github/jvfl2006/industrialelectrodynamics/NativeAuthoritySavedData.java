@@ -473,8 +473,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         });
     }
     boolean retiredCable(UUID id){return retiredCables.contains(id);}
+    void retireProjectionCable(UUID id){if(grid().cableSpec(id).isPresent())throw new IllegalStateException("cannot retire a live cable");retiredCables.add(id);setDirty();}
     java.util.List<NativeRetiredMaster> retiredMasters(){return java.util.List.copyOf(retiredMasters.values());}
     boolean retiredMaster(UUID id,long pos,String kind){var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
+    private final java.util.Set<UUID> pendingDeviceRemovals=new java.util.HashSet<>();
+    boolean deviceRemovalPending(UUID id){return pendingDeviceRemovals.contains(id);}
+    void markDeviceRemoval(UUID id){if(!pendingDeviceRemovals.add(id))throw new IllegalStateException("duplicate pending device removal");}
+    void acceptDeviceRetirement(NativeDeviceRemoval plan,NativeRetiredMaster remote){
+        if(grid().deviceSpec(plan.device()).isPresent())throw new IllegalStateException("device still live after retirement");
+        pendingDeviceRemovals.remove(plan.device());
+        for(var id:plan.ids()){retiredCables.add(id);if(cableOwner!=null)cableOwner.forgetRemoved(id);}
+        if(remote!=null)retiredMasters.put(remote.device(),remote);setDirty();
+    }
     void removeDevice(NativeDeviceRemoval plan){removeDevice(plan,null);}
     void removeDevice(NativeDeviceRemoval plan,NativeRetiredMaster remote){
         mutate(d->{

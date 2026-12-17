@@ -13,14 +13,17 @@ final class LightningEarthPath {
     private record Visit(EmbeddedPermanentGrid.Terminal port,double ohms){}
     private final Map<EmbeddedPermanentGrid.Terminal,List<Edge>> adjacency=new HashMap<>();
     private final Map<EmbeddedPermanentGrid.Terminal,Double> ground;
+    private final List<Edge> edges;
     private final Map<EmbeddedPermanentGrid.Terminal,Double> distances=new HashMap<>();
     LightningEarthPath(Collection<Edge> edges,Map<EmbeddedPermanentGrid.Terminal,Double> ground){
-        this.ground=Map.copyOf(ground);
+        this.ground=Map.copyOf(ground);this.edges=List.copyOf(edges);
+    }
+    private void buildAdjacency(){
         for(var e:edges){if(e.ohms>=RemoteCableThermal.OPEN_R*.5)continue;adjacency.computeIfAbsent(e.a,k->new ArrayList<>()).add(e);adjacency.computeIfAbsent(e.b,k->new ArrayList<>()).add(e);}
     }
     // Multi-source shortest paths: all electrodes seed one Dijkstra traversal.
     private void compute(){
-        var queue=new PriorityQueue<Visit>(Comparator.comparingDouble(Visit::ohms));
+        buildAdjacency();var queue=new PriorityQueue<Visit>(Comparator.comparingDouble(Visit::ohms));
         for(var e:ground.entrySet())if(Double.isFinite(e.getValue())&&e.getValue()>0){distances.put(e.getKey(),e.getValue());queue.add(new Visit(e.getKey(),e.getValue()));}
         while(!queue.isEmpty()){
             var v=queue.remove();if(v.ohms>distances.getOrDefault(v.port,Double.POSITIVE_INFINITY))continue;

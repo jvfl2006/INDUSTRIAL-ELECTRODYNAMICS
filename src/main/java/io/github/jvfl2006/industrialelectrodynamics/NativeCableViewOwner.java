@@ -121,6 +121,37 @@ final class NativeCableViewOwner {
         if(!queued)inFlight.remove(lease.id);
         return queued;
     }
+    boolean queueReplace(NativeAuthoritySavedData authority,List<Lease> old,java.util.function.Consumer<EmbeddedPermanentGrid> operation,
+                         java.util.function.Consumer<RuntimeException> complete){
+        var selected=List.copyOf(old);
+        if(selected.isEmpty()||selected.stream().anyMatch(l->!owns(l)||busy(l))||selected.stream().map(l->l.id).distinct().count()!=selected.size())return false;
+        selected.forEach(l->inFlight.add(l.id));
+        boolean queued=authority.queueEdit(g->{
+            for(var l:selected)if(g.cableLifetime(l.id)!=l.lifetime)throw new IllegalArgumentException("cable identity changed before edit");
+            operation.accept(g);
+        },error->{
+            for(var l:selected){inFlight.remove(l.id);if(error==null){leases.remove(l.id);retired.accept(l.id);}}
+            complete.accept(error);
+        });
+        if(!queued)selected.forEach(l->inFlight.remove(l.id));return queued;
+    }
+    boolean queueInstall(NativeAuthoritySavedData authority,NativeCableViewState view,EmbeddedPermanentGrid.Device open,
+                         java.util.function.Consumer<RuntimeException> complete){
+        check();var install=view.installation();var current=grid();
+        var a=current.resolveCableEndpoint(install.a());
+        var b=open==null?current.resolveCableEndpoint(install.b()):new EmbeddedPermanentGrid.Terminal(open.id(),0);
+        if(open!=null&&(!NativeCableJunction.endpoint(open).equals(install.b())||!view.visual().routed()||!NativeCableJunction.point(open).equals(view.visual().b())))return false;
+        return authority.queueEdit(g->{
+            if(!a.equals(g.resolveCableEndpoint(install.a()))||open==null&&!b.equals(g.resolveCableEndpoint(install.b())))throw new IllegalArgumentException("endpoint identity changed");
+            if(g.cableSpec(view.id()).isPresent()||open!=null&&g.deviceSpec(open.id()).isPresent())throw new IllegalArgumentException("cable identity already used");
+            for(var c:g.incidentCables(a.device()))if(c.a().equals(a)&&c.b().equals(b)||c.a().equals(b)&&c.b().equals(a))throw new IllegalArgumentException("duplicate physical path");
+            var edge=new EmbeddedPermanentGrid.Cable(view.id(),a,b,view.physical().resistance());
+            if(open==null)g.connectPhysical(edge,view.physical());
+            else {g.editTopology(List.of(),List.of(),List.of(open),List.of(edge));g.attachPhysical(view.physical());}
+            try{g.attachInstallation(view);}
+            catch(RuntimeException ex){g.disconnect(view.id());throw ex;}
+        },complete);
+    }
     boolean queueRecolor(NativeAuthoritySavedData authority,Lease lease,int color,java.util.function.Consumer<RuntimeException> complete){
         return submit(authority,lease,g->g.recolorCable(lease.id,color),complete);
     }
@@ -140,6 +171,15 @@ final class NativeCableViewOwner {
             if(error==null){leases.remove(lease.id);retired.accept(lease.id);}
             complete.accept(receipt.get(),error);
         });
+    }
+    boolean queueEntityRemoval(NativeAuthoritySavedData authority,Lease lease){
+        if(!owns(lease))return false;
+        // The entity is already being destroyed by vanilla. This cleanup is
+        // ordered after any in-flight replacement but never waits for it.
+        boolean queued=authority.queueEdit(g->{
+            if(g.cableLifetime(lease.id)==lease.lifetime)g.disconnect(lease.id);
+        },error->{if(error==null){leases.remove(lease.id,lease);if(grid().cableSpec(lease.id).isEmpty())retired.accept(lease.id);}});
+        if(queued)detach(lease);return queued;
     }
     boolean queueDestroy(NativeAuthoritySavedData authority,Lease lease,java.util.function.Consumer<RuntimeException> complete){
         return submit(authority,lease,g->g.disconnect(lease.id),error->{

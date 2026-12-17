@@ -90,7 +90,7 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
     boolean detachView(ViewLease lease){
         var g=grid();Objects.requireNonNull(lease);
         if(views.get(lease.position)!=lease)return false;
-        g.viewPresent(lease.device,false);
+        if(g.deviceSpec(lease.device).isPresent())g.viewPresent(lease.device,false);
         views.remove(lease.position);
         return true;
     }
@@ -108,3 +108,4 @@ final class EmbeddedGridSavedData extends SavedData implements AutoCloseable {
     }
     @Override public void close(){if(grid!=null)grid.close();views.clear();}
 }
+
