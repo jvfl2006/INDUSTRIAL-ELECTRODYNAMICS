@@ -18,11 +18,8 @@ final class NativeGeneratorBridge {
     private NativeGeneratorBridge(){}
     record Drive(UUID id,RotorBehaviour rotor){}
     // Main-thread-only association between detached solver inputs and live rotors.
-    record DetachedDrives(List<NativeOwnedGrid.GeneratorInput> inputs,List<Drive> rotors) {
-        DetachedDrives { inputs=List.copyOf(inputs); rotors=List.copyOf(rotors); }
-    }
-    static DetachedDrives detach(List<Drive> rotors,List<NativeOwnedGrid.GeneratorInput> inputs) {
-        return new DetachedDrives(inputs,rotors);
+    record DetachedDrives(List<NativeOwnedGrid.GeneratorInput> inputs,List<Drive> rotors,List<NativeOwnedGrid.GeneratorAux> auxiliary) {
+        DetachedDrives { inputs=List.copyOf(inputs); rotors=List.copyOf(rotors); auxiliary=List.copyOf(auxiliary); }
     }
     static void settleDetached(DetachedDrives prepared,NativeOwnedGrid.CoupledFrame frame,long expectedTick) {
         if(frame.electrical().tick()!=expectedTick)throw new IllegalArgumentException("stale generator frame");
@@ -35,6 +32,7 @@ final class NativeGeneratorBridge {
             if(output==null||output.suspended())continue;
             if(Double.isFinite(output.torque())&&drive.rotor().assemblyReady())
                 drive.rotor().applyTickForce((float)output.torque());
+            if(output.commutator())GeneratorWorldEffects.commutator(drive.rotor(),output.current());
         }
     }
     // Same geometry and weights as InductionRotorBlockEntity.totalField.
@@ -56,18 +54,19 @@ final class NativeGeneratorBridge {
         if(grid.deviceAt(pos.asLong()).equals(Optional.of(id)))weights.merge(id,weight,Double::sum);
     }
     static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid){
-        return prepare(level,grid,null);
+        return prepare(level,grid,null,null);
     }
     // Capture the same sampled inputs used by the synchronous path. The
     // projection grid remains main-thread owned during migration.
     static DetachedDrives prepareDetached(ServerLevel level,EmbeddedPermanentGrid projection) {
         var inputs=new ArrayList<NativeOwnedGrid.GeneratorInput>();
-        var rotors=prepare(level,projection,inputs);
-        return detach(rotors,inputs);
+        var auxiliary=new ArrayList<NativeOwnedGrid.GeneratorAux>();
+        var rotors=prepare(level,projection,inputs,auxiliary);
+        return new DetachedDrives(inputs,rotors,auxiliary);
     }
     private static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid,
-            List<NativeOwnedGrid.GeneratorInput> detached){
-        grid.clearGeneratorSamples();
+            List<NativeOwnedGrid.GeneratorInput> detached,List<NativeOwnedGrid.GeneratorAux> auxiliary){
+        if(detached==null)grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
         for(var d:grid.deviceSpecs()){
             if(grid.suspended(d.id()))continue;
@@ -84,12 +83,12 @@ final class NativeGeneratorBridge {
                     else if(ModList.get().isLoaded("create"))next=CreateMechanicalCompat.speedAt(level,neighbor,dir.getOpposite());
                     if(next!=null){if(speed!=null&&Math.abs(speed-next)>.001f)conflict=true;speed=next;}
                 }
-                if(!conflict&&speed!=null&&Float.isFinite(speed)&&speed!=0){double arm=grid.livePanel(d.id()).getDouble("arm");grid.generatorArm(d.id(),Math.max(0,Math.min(1,arm+speed/1200.0)));}
+                if(!conflict&&speed!=null&&Float.isFinite(speed)&&speed!=0){if(detached!=null)auxiliary.add(new NativeOwnedGrid.GeneratorAux(d.id(),true,speed/1200.0));else {double arm=grid.livePanel(d.id()).getDouble("arm");grid.generatorArm(d.id(),Math.max(0,Math.min(1,arm+speed/1200.0)));}}
                 continue;
             }
             if(d.type().equals(EmbeddedGeneratorDevices.CARBON)){
                 int count=0;for(int j=1;j<=5;j++){var state=NativeLoadedWorld.state(level,pos.above(j));if(state==null||!state.is(GeneratorRegistry.CARBON_STACK.get()))break;count++;}
-                grid.generatorStack(d.id(),count*20.0);continue;
+                if(detached!=null)auxiliary.add(new NativeOwnedGrid.GeneratorAux(d.id(),false,count*20.0));else grid.generatorStack(d.id(),count*20.0);continue;
             }
             var rotor=view.rotor();if(rotor==null||!rotor.assemblyReady())continue;
             var axis=view.magneticAxis();
@@ -133,9 +132,12 @@ final class NativeGeneratorBridge {
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
-            if(detached!=null)detached.add(new NativeOwnedGrid.GeneratorInput(d.id(),rpm,inertia,field,resistance,excitation));
-            else grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);
-            if(EmbeddedGeneratorDevices.acOutput(d.type()))grid.generatorThermal(d.id(),io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal.forAssembly(rotors-largeRotors,largeRotors));
+            var thermal=EmbeddedGeneratorDevices.acOutput(d.type())?io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal.forAssembly(rotors-largeRotors,largeRotors):null;
+            if(detached!=null)detached.add(new NativeOwnedGrid.GeneratorInput(d.id(),rpm,inertia,field,resistance,excitation,thermal));
+            else {
+                grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);
+                if(thermal!=null)grid.generatorThermal(d.id(),thermal);
+            }
             active.add(new Drive(d.id(),rotor));
         }
         return active;
