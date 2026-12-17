@@ -293,6 +293,10 @@ class NativeOwnedGridTest {
             var panel=grid.acceptedPanel(id(1));
             panel.putString("callerMutation","not shared");
             assertFalse(grid.acceptedPanel(id(1)).contains("callerMutation"));
+            var a=new EmbeddedPermanentGrid.Terminal(id(1),0);
+            var b=new EmbeddedPermanentGrid.Terminal(id(2),0);
+            assertTrue(grid.effectConnected(a,b));
+            assertFalse(grid.effectGrounded(a));
             assertTrue(authority.hasPending());
             assertEquals(0,authority.asyncTiming().waits());
             assertTrue(authority.finishPending(true));

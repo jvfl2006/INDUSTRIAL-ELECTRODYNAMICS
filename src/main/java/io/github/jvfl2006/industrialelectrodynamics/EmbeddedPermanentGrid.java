@@ -157,7 +157,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         catch(RuntimeException|LinkageError ex){worldMetal=oldMetal;worldContacts=oldContacts;worldInstruments=oldInstruments;throw ex;}
     }
     void setWorldConnections(Collection<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> groups){
-        if(dispatchFromCoordinator()){var copy=new LinkedHashMap<UUID,List<Terminal>>();groups.forEach((id,ports)->copy.put(id,List.copyOf(ports)));var links=List.copyOf(metal);ownerCommand(()->setWorldConnections(links,Map.copyOf(copy)),false);return;}
+        if(dispatchFromCoordinator()){var copy=new LinkedHashMap<UUID,List<Terminal>>();groups.forEach((id,ports)->copy.put(id,List.copyOf(ports)));var links=List.copyOf(metal);var p=readProjection;if(p!=null&&p.metal().equals(links)&&p.contacts().equals(copy))return;ownerCommand(()->setWorldConnections(links,Map.copyOf(copy)),false);return;}
         editable();if(metal.size()>1024||groups.size()>256)throw new IllegalArgumentException("transient world capacity");
         var links=new ArrayList<NativeEarthTopology.Contact>();
         for(var link:metal){
@@ -260,9 +260,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private final Set<UUID> resident=new HashSet<>();
     private long lastTick=Long.MIN_VALUE,solvedTicks;
-    private ElectricalTimeline timeline;
+    private volatile ElectricalTimeline timeline;
     boolean timelineActive(){
-        if(dispatchFromCoordinator()){return ownerRead(()->timelineActive());}check();return timeline!=null&&!timeline.closed();}
+        if(dispatchFromCoordinator()){return timeline!=null&&ownerRead(()->timelineActive());}check();return timeline!=null&&!timeline.closed();}
     void startTimeline(ElectricalTimeline recorder){
         if(dispatchFromCoordinator()){ownerCommand(()->startTimeline(recorder),false);return;}
         check();if(timelineActive())throw new IllegalStateException("Timeline already active");
@@ -270,7 +270,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private void traceLine(String line){if(timelineActive())timeline.line(line);}
     void traceMechanical(String line){
-        if(dispatchFromCoordinator()){ownerCommand(()->traceMechanical(line),false);return;}traceLine("MECHANICAL "+line);}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->traceMechanical(line));return;}traceLine("MECHANICAL "+line);}
     private void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub){
         if(!timelineActive()||(ids.isEmpty()&&island.cables.isEmpty()))return;
         try{
@@ -1324,15 +1324,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         island.network.addWire(w);island.network.setDirty();island.lightning.add(w);island.sampled=false;return true;
     }
     boolean effectConnected(Terminal a,Terminal b){
-        if(dispatchFromCoordinator()){return ownerRead(()->effectConnected(a,b));}
+        if(dispatchFromCoordinator()){
+            var p=readProjection;if(p!=null){var island=p.effectIslands().get(a.device());return !p.status().faulted()&&island!=null&&island.equals(p.effectIslands().get(b.device()));}
+            return ownerRead(()->effectConnected(a,b));}
         check();return !faulted&&byDevice.containsKey(a.device())&&byDevice.get(a.device())==byDevice.get(b.device());
     }
     boolean effectGrounded(Terminal a){
-        if(dispatchFromCoordinator()){return ownerRead(()->effectGrounded(a));}
+        if(dispatchFromCoordinator()){
+            var p=readProjection;if(p!=null){var island=p.effectIslands().get(a.device());return !p.status().faulted()&&island!=null&&p.earthIslands().contains(island);}
+            return ownerRead(()->effectGrounded(a));}
         check();var i=byDevice.get(a.device());return !faulted&&i!=null&&physicallyGrounded(i);
     }
     void monitorEffectTerminals(Collection<Terminal> terminals){
-        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);ownerCommand(()->monitorEffectTerminals(detached_terminals),false);return;}
+        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);authorityWorker.stage(()->monitorEffectTerminals(detached_terminals));return;}
         editable();var next=new LinkedHashSet<Terminal>(terminals);
         if(next.size()>4096)throw new IllegalArgumentException("effect terminal capacity");
         for(var t:next)validateTerminal(devices,t);
@@ -1434,13 +1438,21 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Map<UUID,RemoteCableThermal.State> heat,Map<UUID,CableSample> samples,
             Map<UUID,Double> currents,Set<UUID> suspended,int suspendedIslands,int terminals,
             Map<UUID,EnergyView> energy,TickWorkload workload,Map<UUID,Object> lifetimes,
-            Map<UUID,CompoundTag> panels,Map<UUID,Double> reactions,Set<UUID> phaseRedstone){}
+            Map<UUID,CompoundTag> panels,Map<UUID,Double> reactions,Set<UUID> phaseRedstone,
+            Map<UUID,Integer> effectIslands,Set<Integer> earthIslands,List<NativeEarthTopology.Contact> metal,
+            Map<UUID,List<Terminal>> contacts){}
     private volatile ReadProjection readProjection;
     private void publishReadProjection(List<Device> states){
         if(authorityWorker==null)return;
         var stateMap=new LinkedHashMap<UUID,Device>();for(var d:states)stateMap.put(d.id(),d);
-        var blocked=new HashSet<UUID>();
-        for(var i:islands)if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains))blocked.addAll(i.specs.keySet());
+        var blocked=new HashSet<UUID>();var effectIslands=new HashMap<UUID,Integer>();var earthIslands=new HashSet<Integer>();
+        int index=0;
+        for(var i:islands){
+            int key=index++;
+            for(var id:i.specs.keySet())effectIslands.put(id,key);
+            if(physicallyGrounded(i))earthIslands.add(key);
+            if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains))blocked.addAll(i.specs.keySet());
+        }
         var pc=new LinkedHashMap<UUID,PhysicalCableSnapshot>();var views=new LinkedHashMap<UUID,NativeCableViewState>();
         var currents=new HashMap<UUID,Double>();
         for(var id:cables.keySet()){
@@ -1462,7 +1474,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
             Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
             Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
-            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone));
+            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone),Map.copyOf(effectIslands),Set.copyOf(earthIslands),List.copyOf(worldMetal),Map.copyOf(worldContacts));
     }
     UrbanEnergyBridge.Model energyBridge(UUID id){var m=model(id);if(!(m instanceof UrbanEnergyBridge.Model bridge))throw new IllegalArgumentException("not energy bridge");return bridge;}
     int generatorGroupSize(UUID id){
@@ -1843,7 +1855,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var p=readProjection;
             if(p!=null){
                 var panel=p.panels().get(id);if(panel!=null)return panel.copy();
-                if(p.suspended().contains(id))return new CompoundTag();
             }
         }
         return livePanel(id);
