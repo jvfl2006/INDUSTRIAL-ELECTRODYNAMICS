@@ -313,9 +313,14 @@ public final class NativeWorldEffects {
         strike(l,grid,s,ports);
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
-        var s=state(l);var frame=grid.drainEffects();s.last=frame;
+        var frame=grid.drainEffects();
         NativeTeslaRF.deliver(l,grid);
         NativeWorldConductors.deliverDeviceEffects(l,grid);
+        deliverDetached(l,frame);
+    }
+    // World delivery only: the electrical frame was produced by the grid owner.
+    static void deliverDetached(ServerLevel l,EmbeddedTransientEffects.Frame frame){
+        var s=state(l);s.last=frame;
         for(var sample:frame.contacts())if(l.getEntity(sample.entity()) instanceof LivingEntity e&&EntityArcTarget.eligible(e))
             ElectricalContactEngine.contact(l,e,sample.joules(),sample.bodyJ(),sample.hz(),sample.path(),sample.gear());
         for(var sample:frame.arcs()){
