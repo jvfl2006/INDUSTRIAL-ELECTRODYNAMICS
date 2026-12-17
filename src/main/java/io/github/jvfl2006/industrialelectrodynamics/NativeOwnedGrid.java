@@ -65,6 +65,21 @@ final class NativeOwnedGrid implements AutoCloseable {
         });
     }
 
+    // Read only requested panels on the owner thread; never expose a live model.
+    synchronized CompletableFuture<java.util.Map<java.util.UUID,CompoundTag>> readPanels(
+            java.util.Collection<java.util.UUID> requested) {
+        var ids = java.util.List.copyOf(requested);
+        return execute(data -> {
+            var result = new java.util.LinkedHashMap<java.util.UUID,CompoundTag>();
+            for (var id : ids) result.put(id,data.grid().livePanel(id).copy());
+            return java.util.Collections.unmodifiableMap(result);
+        });
+    }
+
+    synchronized CompletableFuture<EmbeddedPermanentGrid.CheckpointFrame> captureFrame() {
+        return execute(data -> data.grid().captureCheckpoint());
+    }
+
     synchronized CompletableFuture<CompoundTag> checkpoint() {
         return transact(data -> {});
     }
