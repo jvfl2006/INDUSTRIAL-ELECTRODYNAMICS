@@ -47,8 +47,63 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     boolean finalizationPending(){return finalization!=null;}
     private long lastCatchUpWorldTick=Long.MIN_VALUE;
     boolean offerCatchUp(long worldTick){
-        if(!healthy()||pending!=null||numericalLag(worldTick)<2||lastCatchUpWorldTick==worldTick)return false;
+        if(!healthy()||hasPending()||numericalLag(worldTick)<2||lastCatchUpWorldTick==worldTick)return false;
         lastCatchUpWorldTick=worldTick;return true;
+    }
+    private record DetachedEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){}
+    private final java.util.ArrayDeque<DetachedEdit> edits=new java.util.ArrayDeque<>();
+    private DetachedEdit activeEdit;
+    private CompletableFuture<NativeAuthorityTickWorker.MutationResult> editFuture;
+    boolean editing(){return activeEdit!=null||!edits.isEmpty();}
+    /** Admission is coordinator-only; the worker receives only the detached
+     * numerical command. Results and all world callbacks remain coordinator-side. */
+    boolean queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){
+        requireCoordinator();
+        if(!healthy()||edits.size()>=256)return false;
+        edits.addLast(new DetachedEdit(Objects.requireNonNull(command),Objects.requireNonNull(completion)));
+        return true;
+    }
+    void queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command){
+        if(!queueEdit(command,error->{if(error!=null)com.mojang.logging.LogUtils.getLogger().warn("IED edit rejected: "+error.getMessage());}))
+            throw new IllegalStateException("IED edit mailbox unavailable");
+    }
+    private void startEdit(){
+        if(activeEdit!=null||pending!=null||edits.isEmpty()||!healthy())return;
+        activeEdit=edits.removeFirst();
+        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
+        var grid=data.grid();grid.restoreAcceptedReadBeforeSubmit();
+        grid.installCoordinatorBarrier(()->finishPending(true));
+        editFuture=tickWorker.mutate(grid,activeEdit.command());
+    }
+    private boolean pollEdit(boolean wait){
+        if(activeEdit==null&&edits.isEmpty())return false;
+        try{if(activeEdit==null)startEdit();}
+        catch(RuntimeException|LinkageError ex){fail("native edit dispatch: "+ex.getMessage());return false;}
+        if(editFuture==null||!wait&&!editFuture.isDone())return false;
+        var edit=activeEdit;NativeAuthorityTickWorker.MutationResult result;
+        try{
+            result=await(editFuture);var grid=data.grid();
+            grid.installCoordinatorBarrier(null);grid.acceptDeferredCheckpoint(result.checkpoint());
+            publishCheckpoint(result.checkpoint());setDirty();
+        }catch(RuntimeException|LinkageError ex){
+            activeEdit=null;editFuture=null;
+            if(data!=null)data.grid().installCoordinatorBarrier(null);
+            fail("native detached edit: "+ex.getMessage());
+            edit.completion().accept(new IllegalStateException(failure,ex));return false;
+        }
+        activeEdit=null;editFuture=null;
+        try{edit.completion().accept(result.rejection());}
+        catch(RuntimeException|LinkageError ex){fail("native edit acknowledgement: "+ex.getMessage());return false;}
+        return true;
+    }
+    private void cancelEdits(String reason){
+        if(editFuture!=null)try{editFuture.join();}catch(CompletionException ignored){}
+        var error=new IllegalStateException(reason);var active=activeEdit;activeEdit=null;editFuture=null;
+        if(active!=null)rejectEdit(active,error);
+        while(!edits.isEmpty())rejectEdit(edits.removeFirst(),error);
+    }
+    private static void rejectEdit(DetachedEdit edit,RuntimeException error){
+        try{edit.completion().accept(error);}catch(RuntimeException ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit cancellation callback failed",ex);}
     }
     private PendingTick pending;
     private EmbeddedPermanentGrid.WorldSolveFrame settlementFrame;
@@ -58,8 +113,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private long completedAsyncTicks,forcedWaits,forcedWaitNanos;
     record AsyncTiming(long accepted,long waits,long waitNanos,boolean pending){}
     AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,pending!=null);}
-    boolean maySubmit(long tick){return healthy()&&pending==null&&tick>serverTick;}
-    boolean hasPending(){return pending!=null;}
+    boolean maySubmit(long tick){return healthy()&&!hasPending()&&tick>serverTick;}
+    boolean hasPending(){return pending!=null||editing();}
     // World ticks never wait for the numeric clock. If overloaded, the
     // electrical clock advances one complete interval when the owner is ready.
     long nextRuntimeTick(long worldTick){
@@ -149,6 +204,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Poll normally; wait only at a logical deadline or immediate live
      * operation which cannot safely use the last published projection. */
     boolean finishPending(boolean wait){
+        requireCoordinator();
+        boolean completed=finishNumerical(wait);
+        if(pending!=null||!healthy())return completed;
+        if(wait){while(editing()&&healthy())completed=pollEdit(true)||completed;}
+        else if(editing())completed=pollEdit(false)||completed;
+        return completed;
+    }
+    private boolean finishNumerical(boolean wait){
         requireCoordinator();
         var work=pending;
         if(work==null)return false;
@@ -340,11 +403,19 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     void editUrbanLinks(java.util.List<UUID> remove,java.util.List<EmbeddedPermanentGrid.Cable> add){
         mutate(d->{var g=d.grid();for(var id:remove){var edge=g.cableSpec(id).orElseThrow();if(!UrbanDistributionBoard.virtualLink(g,edge))throw new IllegalArgumentException("not an embedded building circuit");}for(var edge:add)if(!UrbanDistributionBoard.validLink(g,edge))throw new IllegalArgumentException("invalid building circuit");d.editTopology(java.util.List.of(),remove,java.util.List.of(),add);});
     }
+    void queueUrbanLinks(java.util.List<UUID> remove,java.util.List<EmbeddedPermanentGrid.Cable> add){
+        var removals=java.util.List.copyOf(remove);var additions=java.util.List.copyOf(add);
+        queueEdit(g->{
+            for(var id:removals)if(!UrbanDistributionBoard.virtualLink(g,g.cableSpec(id).orElseThrow()))throw new IllegalArgumentException("not an embedded building circuit");
+            for(var edge:additions)if(!UrbanDistributionBoard.validLink(g,edge)||!g.incidentCables(edge.b().device()).isEmpty())throw new IllegalArgumentException("invalid or occupied building circuit");
+            g.editTopology(java.util.List.of(),removals,java.util.List.of(),additions);
+        });
+    }
     int exchangeForgeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
         requireCoordinator();
         // The synchronous Forge API returns an exact reservation without waiting
         // for the electrical owner. No unaccepted solve may be spent.
-        if(settling||!healthy()||requested<=0)return 0;
+        if(settling||activeEdit!=null||!healthy()||requested<=0)return 0;
         var a=forgeAccounts.get(id);
         if(a==null||!acceptedForgeDevice(a.position(),id))return 0;
         var old=forgeReservations.getOrDefault(id,a.ledger());var before=UrbanEnergyBridge.view(old);
@@ -506,7 +577,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
         finally{settling=false;}
     }
-    void fail(String reason){discardPending();if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
+    void fail(String reason){discardPending();if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);cancelEdits(failure);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
         requireCoordinator();
         // A running interval is not yet committed. Persist the last accepted

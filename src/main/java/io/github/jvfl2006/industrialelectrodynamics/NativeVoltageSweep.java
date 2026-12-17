@@ -37,5 +37,21 @@ final class NativeVoltageSweep {
         if(x==null||b!=null&&y==null)return instant;
         double p=VoltageWindow.peak(x,y,count);return Math.abs(p)>Math.abs(instant)?p:instant;
     }
+    /** Snapshot only the populated samples, not the reusable owner buffers. */
+    static final class Snapshot {
+        private final Map<EmbeddedPermanentGrid.Terminal,double[]> samples;
+        private final int count;
+        private Snapshot(Map<EmbeddedPermanentGrid.Terminal,double[]> samples,int count){this.samples=Map.copyOf(samples);this.count=count;}
+        double peak(EmbeddedPermanentGrid.Terminal a,EmbeddedPermanentGrid.Terminal b,double instant){
+            var x=samples.get(a);var y=b==null?null:samples.get(b);
+            if(x==null||b!=null&&y==null)return instant;
+            double p=VoltageWindow.peak(x,y,count);return Math.abs(p)>Math.abs(instant)?p:instant;
+        }
+    }
+    Snapshot freeze(){
+        var copy=new HashMap<EmbeddedPermanentGrid.Terminal,double[]>();
+        if(count>0)traces.forEach((terminal,trace)->copy.put(terminal,Arrays.copyOf(trace,count)));
+        return new Snapshot(copy,count);
+    }
     void clear(){traces.clear();count=0;}
 }

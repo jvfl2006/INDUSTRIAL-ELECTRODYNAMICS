@@ -436,6 +436,46 @@ class NativeOwnedGridTest {
             assertFalse(grid.stageWorldConnections(java.util.List.of(new NativeEarthTopology.Contact(b,a)),java.util.Map.of()));
         }
     }
+    @Test void detachedEditKeepsAcceptedProjectionAndAcknowledgesOnCoordinator() throws Exception {
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertTrue(authority.finishPending(true));
+            var grid=authority.grid();var coordinator=Thread.currentThread();
+            var started=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
+            var completed=new java.util.concurrent.atomic.AtomicInteger();
+            var previous=grid.status();
+            long pos=new BlockPos(9,64,0).asLong();
+            var device=new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000));
+            assertTrue(authority.queueEdit(g->{
+                assertNotSame(coordinator,Thread.currentThread());started.countDown();
+                try{if(!release.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new IllegalStateException("test timeout");}
+                catch(InterruptedException ex){throw new IllegalStateException(ex);}
+                g.putDevice(device);
+            },error->{assertNull(error);assertSame(coordinator,Thread.currentThread());completed.incrementAndGet();}));
+            try{
+                assertFalse(authority.finishPending(false));
+                assertTrue(started.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue(authority.hasPending());assertFalse(authority.maySubmit(2));
+                assertEquals(previous,grid.status());assertTrue(grid.deviceAt(pos).isEmpty());
+                assertEquals(0,completed.get());assertEquals(0,authority.asyncTiming().waits());
+            }finally{release.countDown();}
+            assertTrue(authority.finishPending(true));
+            assertEquals(1,completed.get());assertEquals(java.util.Optional.of(id(55)),grid.deviceAt(pos));
+            assertEquals(1,authority.totalTicks());assertNotNull(authority.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow());
+        }
+    }
+    @Test void rejectedDetachedEditDoesNotQuarantineOrAdvanceClock(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertTrue(authority.finishPending(true));
+            var error=new java.util.concurrent.atomic.AtomicReference<RuntimeException>();
+            assertTrue(authority.queueEdit(g->{throw new IllegalArgumentException("invalid edit");},error::set));
+            assertTrue(authority.finishPending(true));
+            assertNotNull(error.get());assertTrue(authority.healthy());assertEquals(1,authority.totalTicks());
+        }
+    }
     @Test void pendingRuntimeRestoresLastAcceptedVoltageProjectionAfterPreparation(){
         try(var authority=new NativeAuthoritySavedData()){
             authority.commit(fixture(false),id(101),0);

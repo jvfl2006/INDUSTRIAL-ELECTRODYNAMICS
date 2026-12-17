@@ -238,7 +238,7 @@ public final class NativeWorldEffects {
         return length>=.015&&length<=6&&DischargeTargetResolver.clear(l,from.point(),end,allowed);
     }
     private static Link refresh(ServerLevel l,EmbeddedPermanentGrid grid,List<NativeWorldConductors.Port> ports,Link link,boolean starting){
-        var from=link.from();if(!ports.contains(from)||!starting&&!grid.hasArcEffect(link.id()))return null;
+        var from=link.from();if(!ports.contains(from)||!starting&&!grid.acceptedArc(link.id()))return null;
         var to=link.to();Vec3 end;double r=0;BlockPos allowed=null;EmbeddedPermanentGrid.Terminal dest=null;
         if(to.port()!=null){
             var port=to.port();if(!ports.contains(port)||from.terminal().equals(port.terminal())||!grid.effectConnected(from.terminal(),port.terminal()))return null;
@@ -262,8 +262,8 @@ public final class NativeWorldEffects {
         }
         if(!path(l,from,end,allowed))return null;
         var g=gap(l,from.point(),end);
-        if(starting){var peak=grid.effectPeak(from.terminal(),dest);if(peak.isEmpty()||!ArcPhysics.canStrike(peak.getAsDouble(),g))return null;}
-        try{grid.arcEffect(new EmbeddedTransientEffects.ArcSpec(link.id(),from.terminal(),dest,g,r));}
+        if(starting){var peak=grid.acceptedEffectPeak(from.terminal(),dest);if(peak.isEmpty()||!ArcPhysics.canStrike(peak.getAsDouble(),g))return null;}
+        try{grid.stageWorldArc(new EmbeddedTransientEffects.ArcSpec(link.id(),from.terminal(),dest,g,r));}
         catch(IllegalArgumentException ex){return null;}
         return new Link(link.id(),from,to,end);
     }
@@ -281,7 +281,7 @@ public final class NativeWorldEffects {
             ports.stream().filter(p->!from.terminal().equals(p.terminal())&&p.point().distanceToSqr(from.point())<=36&&grid.effectConnected(from.terminal(),p.terminal()))
                 .sorted(Comparator.<NativeWorldConductors.Port>comparingInt(p->p.terminal().device().equals(from.terminal().device())?0:1)
                     .thenComparingDouble(p->p.point().distanceToSqr(from.point()))).limit(24).forEach(p->candidates.add(new Target(p,null,null)));
-            var ground=grid.effectPeak(from.terminal(),null);
+            var ground=grid.acceptedEffectPeak(from.terminal(),null);
             if(i<3&&ground.isPresent()&&Math.abs(ground.getAsDouble())>=250){
                 double reach=DischargeDynamics.airReach(Math.abs(ground.getAsDouble()),l.isRainingAt(BlockPos.containing(from.point()).above()));
                 if(reach>=.015){

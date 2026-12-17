@@ -109,6 +109,44 @@ final class NativeCableViewOwner {
         grid().mergePhysical(plan);leases.remove(first.id);leases.remove(second.id);
         retired.accept(first.id);retired.accept(second.id);changed.run();return true;
     }
+    private final Set<UUID> inFlight=new HashSet<>();
+    boolean busy(Lease lease){return lease!=null&&inFlight.contains(lease.id);}
+    private boolean submit(NativeAuthoritySavedData authority,Lease lease,java.util.function.Consumer<EmbeddedPermanentGrid> operation,
+                           java.util.function.Consumer<RuntimeException> complete){
+        if(!owns(lease)||!inFlight.add(lease.id))return false;
+        boolean queued=authority.queueEdit(g->{
+            if(g.cableLifetime(lease.id)!=lease.lifetime)throw new IllegalArgumentException("cable identity changed before edit");
+            operation.accept(g);
+        },error->{inFlight.remove(lease.id);complete.accept(error);});
+        if(!queued)inFlight.remove(lease.id);
+        return queued;
+    }
+    boolean queueRecolor(NativeAuthoritySavedData authority,Lease lease,int color,java.util.function.Consumer<RuntimeException> complete){
+        return submit(authority,lease,g->g.recolorCable(lease.id,color),complete);
+    }
+    boolean queueCut(NativeAuthoritySavedData authority,Lease lease,boolean properTool,float threshold,
+                     java.util.function.BiConsumer<Cut,RuntimeException> complete){
+        var receipt=new java.util.concurrent.atomic.AtomicReference<Cut>();
+        return submit(authority,lease,g->{
+            var view=g.cableView(lease.id).orElseThrow();
+            if(view.physical().thermal().conductorFailed())throw new IllegalArgumentException("failed cable");
+            var amps=g.cableCurrent(lease.id);
+            if(amps.isEmpty())amps=g.lastThermalSample(lease.id).map(s->OptionalDouble.of(s.amps())).orElseGet(OptionalDouble::empty);
+            if(amps.isEmpty())throw new IllegalArgumentException("cable current not yet sampled");
+            var install=view.installation();
+            var cut=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(install.count(),amps.getAsDouble(),threshold,properTool);
+            g.disconnect(lease.id);receipt.set(new Cut(install.item(),cut));
+        },error->{
+            if(error==null){leases.remove(lease.id);retired.accept(lease.id);}
+            complete.accept(receipt.get(),error);
+        });
+    }
+    boolean queueDestroy(NativeAuthoritySavedData authority,Lease lease,java.util.function.Consumer<RuntimeException> complete){
+        return submit(authority,lease,g->g.disconnect(lease.id),error->{
+            if(error==null){leases.remove(lease.id);retired.accept(lease.id);}
+            complete.accept(error);
+        });
+    }
     boolean destroy(Lease lease){grid().awaitEditBoundary();
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}

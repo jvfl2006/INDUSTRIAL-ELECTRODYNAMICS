@@ -54,7 +54,7 @@ final class UrbanDistributionBoard {
     available--;
    }
   }
-  if(!remove.isEmpty()||!add.isEmpty())data.editUrbanLinks(remove,add);
+  if(!remove.isEmpty()||!add.isEmpty())data.queueUrbanLinks(remove,add);
  }
  static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
   BlockView(Properties p){super(p);}

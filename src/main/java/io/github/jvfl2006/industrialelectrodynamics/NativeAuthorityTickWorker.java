@@ -48,6 +48,21 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         var batch=drainStaged();
         return submit(()->{batch.forEach(Runnable::run);grid.openForgeWindows(windows);grid.ownedTick(tick,substeps,heat);return grid.captureWorldSolve();});
     }
+    record MutationResult(EmbeddedPermanentGrid.CheckpointFrame checkpoint,RuntimeException rejection){}
+    CompletableFuture<MutationResult> mutate(EmbeddedPermanentGrid grid,java.util.function.Consumer<EmbeddedPermanentGrid> command){
+        requireCoordinator();
+        if(!grid.permanentlyOwned())grid.activateOwner(this);
+        var batch=drainStaged();
+        return submit(()->{
+            batch.forEach(Runnable::run);
+            RuntimeException rejection=null;
+            try{command.accept(grid);}
+            catch(IllegalArgumentException|java.util.NoSuchElementException ex){rejection=ex;}
+            // The owner captures a detached post-command state; never publish it
+            // until the server thread accepts the corresponding transaction.
+            return new MutationResult(grid.captureDeferredCheckpoint(),rejection);
+        });
+    }
     record Finalized(EmbeddedPermanentGrid.CheckpointFrame checkpoint,java.util.Map<java.util.UUID,Double> rf,java.util.List<java.util.UUID> retired){}
     CompletableFuture<Finalized> finalizeInterval(EmbeddedPermanentGrid grid,
             java.util.Map<java.util.UUID,EmbeddedPermanentGrid.ForgeWindow> windows,

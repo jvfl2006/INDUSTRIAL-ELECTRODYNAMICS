@@ -392,7 +392,7 @@ public final class NativeAuthorityRuntime {
         });
     }
     static boolean configureSource(ServerLevel level,IedDeviceBlockEntity view,io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings settings){
-        return command(level,view,"source"::equals,(data,id)->data.configureSource(id,settings));
+        return command(level,view,"source"::equals,(data,id)->data.queueEdit(g->g.configureSource(id,settings)));
     }
     static io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings sourceSettings(ServerLevel level,IedDeviceBlockEntity view){
         return read(level,view,(grid,id)->{
@@ -451,7 +451,8 @@ public final class NativeAuthorityRuntime {
                     var footprint=PersistentGridFootprint.read(data.grid().deviceState(id));
                     if(footprint.verify(level)!=PersistentGridFootprint.Status.COMPLETE)throw new IllegalArgumentException("Incomplete enclosure");
                 }
-                data.configureBattery(id,config,actor.isCreative(),actor.isCreative()&&actor.hasPermissions(2));
+                var detached=config.copy();boolean creative=actor.isCreative(),operator=creative&&actor.hasPermissions(2);
+                data.queueEdit(g->g.configureBattery(id,detached,creative,operator));
             }
         });
     }
@@ -475,7 +476,7 @@ public final class NativeAuthorityRuntime {
             if("supervisor".equals(view.nativeDeviceType())&&config.getBoolean("select")&&!config.getBoolean("auto")){
                 long root=config.getLong("root");if(NativeSupervisorStructure.scan(level,data.grid(),id,view.getBlockPos()).stream().noneMatch(c->c.root()==root))throw new IllegalArgumentException("Unknown core selection");
             }
-            data.configureFamily(id,config);
+            var detached=config.copy();data.queueEdit(g->g.configureFamily(id,detached));
         });
     }
     static boolean supportsSwitchControl(String type){
@@ -485,22 +486,22 @@ public final class NativeAuthorityRuntime {
     static boolean sourceEarth(ServerLevel level,IedDeviceBlockEntity view,boolean grounded){
         if(!suppressed(level))return false;
         double quality=EarthNetwork.at(level,view.getBlockPos().below());
-        return command(level,view,"source"::equals,(data,id)->data.configureSourceEarth(id,grounded,quality));
+        return command(level,view,"source"::equals,(data,id)->data.queueEdit(g->g.configureSourceEarth(id,grounded,quality)));
     }
     static boolean linkPilot(ServerLevel level,IedDeviceBlockEntity view,net.minecraft.core.BlockPos target){
         if(!suppressed(level))return false;
         if(!(NativeLoadedWorld.entity(level,target) instanceof IedDeviceBlockEntity breaker))throw new IllegalArgumentException("Breaker not loaded");
         var spec=controlTarget(level,breaker);
-        return command(level,view,"grid:PILOT"::equals,(data,id)->data.linkPilot(id,spec.id()));
+        return command(level,view,"grid:PILOT"::equals,(data,id)->data.queueEdit(g->g.linkPilot(id,spec.id())));
     }
     static boolean commandSwitch(ServerLevel level,IedDeviceBlockEntity view,boolean closed,boolean reset,double limit){
-        return command(level,view,NativeAuthorityRuntime::supportsSwitchControl,(data,id)->data.commandSwitch(id,closed,reset,limit));
+        return command(level,view,NativeAuthorityRuntime::supportsSwitchControl,(data,id)->data.queueEdit(g->g.commandSwitch(id,closed,reset,limit)));
     }
     static boolean configureReactive(ServerLevel level,IedDeviceBlockEntity view,double value,double resistance){
-        return command(level,view,type->LabKind.valueOf(type).passive(),(data,id)->data.configureReactive(id,value,resistance));
+        return command(level,view,type->LabKind.valueOf(type).passive(),(data,id)->data.queueEdit(g->g.configureReactive(id,value,resistance)));
     }
     static boolean configureResistor(ServerLevel level,IedDeviceBlockEntity view,double resistance){
-        return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.configureResistor(id,resistance));
+        return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.queueEdit(g->g.configureResistor(id,resistance)));
     }
     private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(NativePreviewPolicy.freshFixture(level))noPlayers(level);
@@ -525,14 +526,12 @@ public final class NativeAuthorityRuntime {
                 var fp=observed.footprint();var status=observed.status();
                 observedFootprint=fp;observedStatus=status;var n=observed.structure();var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
-                    data.updateSupervisorStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
-                    observedFootprint=null;observedStatus=null;
+                    var id=d.id();data.queueEdit(g->g.updateSupervisorStructure(id,null));return;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE
                          &&Math.floorMod(level.getGameTime()+d.position(),10)==0){
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){
-                        data.updateSupervisorStructure(d.id(),candidate);d=grid.deviceSpec(d.id()).orElseThrow();
-                        observedFootprint=null;observedStatus=null;
+                        var id=d.id();data.queueEdit(g->g.updateSupervisorStructure(id,candidate));return;
                     }
                 }
             }
@@ -540,10 +539,10 @@ public final class NativeAuthorityRuntime {
                 var current=PersistentGridFootprint.read(d.state());var status=current.verify(level);
                 var n=grid.deviceState(d.id()).getCompound("IEDHvdc");
                 if(n.getBoolean("formed")&&status==PersistentGridFootprint.Status.BROKEN&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){
-                    data.updateHvdcStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();
+                    var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,null));return;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0&&grid.incidentCables(d.id()).isEmpty()&&n.getDouble("storedJ")<=1){
                     var fp=HvdcStructure.scan(level,net.minecraft.core.BlockPos.of(d.position()),HvdcRating.valueOf(d.type().substring(5)));
-                    if(fp!=null&&grid.hvdcCanClaim(d.id(),fp)){data.updateHvdcStructure(d.id(),fp);d=grid.deviceSpec(d.id()).orElseThrow();}
+                    if(fp!=null&&grid.hvdcCanClaim(d.id(),fp)){var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,fp));return;}
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){
@@ -555,19 +554,19 @@ public final class NativeAuthorityRuntime {
                     if(!changed&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0){
                         var scan=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH);changed=!layout.equals(scan.layout());
                     }
-                    if(changed){data.updateTeslaStructure(d.id(),null,null);d=grid.deviceSpec(d.id()).orElseThrow();var controller=TeslaStructure.owner(level,layout.center());if(controller==null||controller.equals(pos))TeslaStructure.clearVisuals(level,layout);}
+                    if(changed){var id=d.id();if(!data.queueEdit(g->g.updateTeslaStructure(id,null,null),error->{if(error==null){var controller=TeslaStructure.owner(level,layout.center());if(controller==null||controller.equals(pos))TeslaStructure.clearVisuals(level,layout);}}))throw new IllegalStateException("edit mailbox unavailable");return;}
                 }else if(status==PersistentGridFootprint.Status.COMPLETE&&n.getDouble("stored")<=1e-3&&level.getGameTime()%10==0){
                     var layout=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH).layout();
                     if(layout!=null){
                         boolean valid=true;try{new io.github.jvfl2006.industrialelectrodynamics.physics.TeslaDesign(layout.radius(),layout.secondary(),n.getInt("p"),n.getInt("s"),n.getDouble("trim"));}catch(IllegalArgumentException ex){valid=false;}
-                        if(valid){data.updateTeslaStructure(d.id(),layout,TeslaStructure.footprint(level,pos,layout));d=grid.deviceSpec(d.id()).orElseThrow();}
+                        if(valid){var id=d.id();var fp=TeslaStructure.footprint(level,pos,layout);data.queueEdit(g->g.updateTeslaStructure(id,layout,fp));return;}
                     }
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
-                if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);d=grid.deviceSpec(d.id()).orElseThrow();}
-                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){data.updateTransformerStructure(d.id(),layout);d=grid.deviceSpec(d.id()).orElseThrow();}}}
+                if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,null));return;}
+                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,layout));return;}}}
             }
             if(d.type().startsWith("conductor:")){
                 var s=NativeLoadedWorld.state(level,net.minecraft.core.BlockPos.of(d.position()));
@@ -633,7 +632,7 @@ public final class NativeAuthorityRuntime {
             var view=binding.identity();var pos=view.getBlockPos();if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)continue;
             var type=view.nativeDeviceType();var id=binding.device();
             if(type.equals("source")){
-                var p=grid.acceptedPanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
+                var p=grid.acceptedPanel(id);boolean ref=p.getBoolean("earthReference");double quality=EarthNetwork.at(level,pos.below());grid.stageEnvironment(()->grid.configureSourceEarth(id,ref,quality));
             }else if(type.equals("supervisor")){
                 SupervisorServiceBlock.count(level,pos).ifPresent(units->grid.sampleSupervisorServices(id,units));
             }else if(type.startsWith("CELL_")){
@@ -645,11 +644,11 @@ public final class NativeAuthorityRuntime {
                 grid.sampleCellAmbient(id,ambient);
             }else if(type.startsWith("grid:")){
                 var kind=GridKind.valueOf(type.substring(5));var layout=LargeEquipmentAssembly.layout(view.getBlockState());
-                if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.acceptedPanel(id).getBoolean("weatherWet")!=wet)grid.updateSwitchWeather(id,wet);}
+                if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.acceptedPanel(id).getBoolean("weatherWet")!=wet)grid.stageEnvironment(()->grid.updateSwitchWeather(id,wet));}
                 if(kind==GridKind.GROUND){
                     double q=EarthNetwork.at(level,pos.below(layout==null?1:layout.height));
                     if(layout!=null)for(int j=1;j<layout.height;j++)for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)q=Math.max(q,EarthNetwork.at(level,pos.below(j).relative(dir)));
-                    var p=grid.acceptedPanel(id);if(!p.getBoolean("earthSampled")||p.getDouble("earthQuality")!=q)grid.updateGround(id,new GroundElectrodeState(q,true));
+                    var p=grid.acceptedPanel(id);if(!p.getBoolean("earthSampled")||p.getDouble("earthQuality")!=q){var sample=new GroundElectrodeState(q,true);grid.stageEnvironment(()->grid.updateGround(id,sample));}
                 }
             }
         }
@@ -659,7 +658,7 @@ public final class NativeAuthorityRuntime {
         if(!data.maySubmit(tick))return;
         long began=System.nanoTime();
         try{
-            verifyCommitted(level,data);compatibility.reconcileCables(level,data);
+            verifyCommitted(level,data);if(data.hasPending())return;compatibility.reconcileCables(level,data);
             long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
             NativeWorldEffects.prepare(level,data.grid());

@@ -65,6 +65,7 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
         if(!level().isClientSide){
             if(!(level() instanceof net.minecraft.server.level.ServerLevel server)||player.level()!=server||!player.getAbilities().mayBuild||!server.mayInteract(player,state.installation().a().pos())||!server.mayInteract(player,state.installation().b().pos())||!withinInteractionRange(player))return net.minecraft.world.InteractionResult.FAIL;
         }
+        if(!level().isClientSide&&owner!=null&&owner.busy(lease))return net.minecraft.world.InteractionResult.FAIL;
         var stack=player.getItemInHand(hand);var item=stack.getItem();
         if(state.visual().routed()){
             boolean spool=true;try{NativeCableMaterial.fromItem(BuiltInRegistries.ITEM.getKey(item));}catch(IllegalArgumentException ex){spool=false;}
@@ -110,20 +111,29 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
             if(correct&&state.visual().routed()&&!player.isShiftKeyDown())return selectCut(player,hand,stack);
             stack.removeTagKey(CUT_SELECTION);
-            var cut=owner.cut(lease,correct,NativeAuthorityRuntime.wireCutThreshold());
-            if(cut.isEmpty())return net.minecraft.world.InteractionResult.FAIL;
-            var result=cut.get().result();var dropped=BuiltInRegistries.ITEM.get(cut.get().item());
-            if(!player.isCreative())for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
-            if(result.damage()>0&&!player.isCreative())player.hurt(ElectricalDamage.source(level(),ElectricalDamage.SHOCK),result.damage());
-            if(!player.isCreative()&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
-            level().playSound(null,player.blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
-            discard();return net.minecraft.world.InteractionResult.SUCCESS;
+            var server=(net.minecraft.server.level.ServerLevel)level();var authority=NativeAuthorityRuntime.durable(server);
+            if(authority==null)return net.minecraft.world.InteractionResult.FAIL;
+            boolean creative=player.isCreative();
+            if(!owner.queueCut(authority,lease,correct,NativeAuthorityRuntime.wireCutThreshold(),(cut,error)->{
+                if(error!=null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);return;}
+                var result=cut.result();var dropped=BuiltInRegistries.ITEM.get(cut.item());
+                if(!creative)for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
+                if(result.damage()>0&&!creative&&player.level()==server)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
+                if(!creative&&player.getItemInHand(hand)==stack&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
+                server.playSound(null,blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
+                discard();
+            }))return net.minecraft.world.InteractionResult.FAIL;
+            return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if(item instanceof net.minecraft.world.item.DyeItem dye&&state.physical().thermal().profile().insulated&&!state.physical().thermal().insulationFailed()){
             if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
             if(owner==null||!owner.owns(lease))return net.minecraft.world.InteractionResult.FAIL;
             var rgb=dye.getDyeColor().getTextureDiffuseColors();int color=((int)(rgb[0]*255)<<16)|((int)(rgb[1]*255)<<8)|(int)(rgb[2]*255);
-            if(owner.recolor(lease,color)){apply(owner.snapshot(lease).orElseThrow());sendFrame();return net.minecraft.world.InteractionResult.SUCCESS;}
+            var authority=NativeAuthorityRuntime.durable((net.minecraft.server.level.ServerLevel)level());var cableOwner=owner;var cableLease=lease;
+            if(authority!=null&&owner.queueRecolor(authority,lease,color,error->{
+                if(error!=null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);return;}
+                if(!isRemoved())cableOwner.snapshot(cableLease).ifPresent(next->{apply(next);sendFrame();});
+            }))return net.minecraft.world.InteractionResult.SUCCESS;
         }
         return net.minecraft.world.InteractionResult.PASS;
     }
