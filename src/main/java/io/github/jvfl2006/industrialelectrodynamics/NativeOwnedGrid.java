@@ -26,17 +26,43 @@ final class NativeOwnedGrid implements AutoCloseable {
 
     // Only detached values cross this boundary. Never accept arbitrary
     // callbacks from world adapters.
-    private CompletableFuture<CompoundTag> pending;
+    private CompletableFuture<?> pending;
 
     private synchronized CompletableFuture<CompoundTag> transact(
             java.util.function.Consumer<EmbeddedGridSavedData> command) {
         if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
             return CompletableFuture.failedFuture(new IllegalStateException("previous transaction pending or failed"));
-        pending = worker.submit(data -> {
+        return execute(data -> {
             command.accept(data);
             return data.save(new CompoundTag()).copy();
         });
-        return pending.copy();
+    }
+
+    private synchronized <T> CompletableFuture<T> execute(
+            java.util.function.Function<EmbeddedGridSavedData,T> operation) {
+        if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
+            return CompletableFuture.failedFuture(new IllegalStateException("previous transaction pending or failed"));
+        var result = worker.submit(operation);
+        pending = result;
+        return result.copy();
+    }
+
+    record TickSnapshot(long tick, EmbeddedPermanentGrid.Status status) {}
+
+    // Lightweight publication: no NBT materialization on this path.
+    synchronized CompletableFuture<TickSnapshot> advanceSnapshot(long tick, int substeps, boolean heat) {
+        if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
+            return CompletableFuture.failedFuture(new IllegalStateException("previous interval pending or failed"));
+        if (tick <= lastSubmitted || substeps < 1)
+            return CompletableFuture.failedFuture(new IllegalArgumentException("invalid interval"));
+        lastSubmitted = tick;
+        return execute(data -> {
+            var grid = data.grid();
+            grid.tick(tick, substeps, heat);
+            if (!grid.activeIslandsConvergedLastTick())
+                throw new IllegalStateException("native island did not converge");
+            return new TickSnapshot(tick, grid.status());
+        });
     }
 
     synchronized CompletableFuture<CompoundTag> checkpoint() {
