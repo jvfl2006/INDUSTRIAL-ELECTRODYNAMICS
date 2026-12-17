@@ -192,7 +192,7 @@ class NativeOwnedGridTest {
             assertEquals(1,authority.asyncTiming().accepted());
         }
     }
-    @Test void cachedGridAccessAndSaveDrainTheOutstandingInterval(){
+    @Test void cachedGridAccessAndSaveUseAcceptedIntervalWithoutWaiting(){
         try(var authority=new NativeAuthoritySavedData()){
             authority.commit(fixture(false),id(101),0);
             var previouslyObtained=authority.grid();
@@ -209,9 +209,12 @@ class NativeOwnedGridTest {
             assertTrue(previouslyObtained.permanentlyOwned());
             assertTrue(authority.submitAdvance(2,128,true,g->{},()->accepted[0]++));
             var saved=authority.save(new CompoundTag());
-            assertEquals(2,saved.getLong("TotalTicks"));
+            assertEquals(1,saved.getLong("TotalTicks"));
+            assertEquals(1,accepted[0]);
+            assertTrue(authority.hasPending());
+            assertTrue(authority.finishPending(true));
             assertEquals(2,accepted[0]);
-            assertFalse(authority.hasPending());
+            assertEquals(2,authority.save(new CompoundTag()).getLong("TotalTicks"));
         }
     }
 
@@ -224,6 +227,61 @@ class NativeOwnedGridTest {
             assertTrue(seen.isEmpty());
             assertEquals(java.util.List.of(1,2),worker.call(()->java.util.List.copyOf(seen)));
             assertEquals(2,worker.call(()->seen.size()).intValue());
+        }
+    }
+
+    private static CompoundTag bridgeSeed(boolean importing,double stored){
+        var ledger=new CompoundTag();ledger.putBoolean("enabled",true);ledger.putBoolean("import",importing);
+        ledger.putDouble("stored",stored);var state=new CompoundTag();state.put("IEDUrbanFE",ledger);return state;
+    }
+    @Test void forgeReservationsAreNonblockingDurableAndReplayedExactlyOnce(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000)));
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));
+            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,false,false,1));
+            assertTrue(authority.finishPending(true));
+            double base=authority.forgeEnergyView(id(55)).stored();
+            assertTrue(base>=10000);
+            assertEquals(10000,authority.exchangeForgeEnergy(id(55),12000,false,true,2));
+            assertEquals(base,authority.forgeEnergyView(id(55)).stored());
+            assertEquals(6000,authority.exchangeForgeEnergy(id(55),6000,false,false,2));
+            assertEquals(4000,authority.exchangeForgeEnergy(id(55),6000,false,false,2));
+            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,false,false,2));
+            assertEquals(base-10000,authority.forgeEnergyView(id(55)).stored());
+            var saved=authority.save(new CompoundTag());
+            var ledger=authority.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE");
+            assertEquals(base-10000,ledger.getDouble("stored"));assertEquals(10000,ledger.getInt("used"));
+            try(var restored=NativeAuthoritySavedData.load(saved)){
+                assertTrue(restored.healthy());
+                assertEquals(base-10000,restored.forgeEnergyView(id(55)).stored());
+                assertEquals(0,restored.exchangeForgeEnergy(id(55),1,false,false,2));
+            }
+            assertTrue(authority.submitAdvance(2,128,true,g->{},()->{}));
+            assertEquals(base-10000,authority.forgeEnergyView(id(55)).stored());
+            assertTrue(authority.finishPending(true));
+            assertEquals(base-10000,authority.forgeEnergyView(id(55)).stored(),1e-6);
+            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,false,false,2));
+        }
+    }
+    @Test void forgeImportReservationPreservesEfficiencyAndFailureCheckpoint(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(true,99900)));
+            assertEquals(105,authority.exchangeForgeEnergy(id(55),1000,true,true,1));
+            assertEquals(105,authority.exchangeForgeEnergy(id(55),1000,true,false,1));
+            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,true,false,1));
+            var ledger=authority.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE");
+            assertEquals(99999.75,ledger.getDouble("stored"),1e-8);
+            assertEquals(105,ledger.getDouble("input"),1e-8);
+            assertEquals(5.25,ledger.getDouble("loss"),1e-8);
+            authority.fail("test fault");
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertFalse(restored.healthy());
+                assertEquals(99999.75,restored.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE").getDouble("stored"),1e-8);
+            }
         }
     }
 

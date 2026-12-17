@@ -30,6 +30,19 @@ final class UrbanEnergyBridge {
  static final String TYPE="urban_energy_bridge";
  static final int CAPACITY=100000,MAX_FE_TICK=10000;
  static final double EFF=.95,VOLTS=220,MAX_AMPS=500;
+ static EmbeddedPermanentGrid.EnergyView view(CompoundTag n){
+  return new EmbeddedPermanentGrid.EnergyView(n.getBoolean("enabled"),n.getBoolean("import"),n.getBoolean("fault"),
+   n.getDouble("stored"),n.contains("tick",99)?n.getLong("tick"):Long.MIN_VALUE,n.getInt("used"));
+ }
+ static CompoundTag reservedLedger(CompoundTag previous,int amount,boolean receive,long tick){
+  var v=view(previous);
+  if(amount<=0||v.preview(amount,receive,tick)!=amount)throw new IllegalArgumentException("invalid FE reservation");
+  var n=previous.copy();
+  n.putLong("tick",tick);n.putInt("used",(v.exchangeTick()==tick?v.used():0)+amount);
+  if(receive){n.putDouble("stored",v.stored()+amount*EFF);n.putDouble("input",n.getDouble("input")+amount);n.putDouble("loss",n.getDouble("loss")+amount*(1-EFF));}
+  else{n.putDouble("stored",v.stored()-amount);n.putDouble("output",n.getDouble("output")+amount);}
+  return n;
+ }
  private UrbanEnergyBridge(){}
  static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
   BlockView(Properties p){super(p);}
@@ -50,14 +63,14 @@ final class UrbanEnergyBridge {
   @Override protected void write(CompoundTag t,boolean client){super.write(t,client);if(!client)t.putUUID("IEDGridToken",nativeDeviceToken());if(!writeNativeProjection(t,"IEDUrbanFE"))writeNativeInitialState(t);}
   Direction face(){return getBlockState().getValue(IedHorizontalDeviceBlock.HORIZONTAL_FACING).getOpposite();}
   NativeAuthoritySavedData owner(){if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread()||isRemoved()||!l.hasChunkAt(worldPosition)||l.getBlockEntity(worldPosition)!=this)return null;var a=NativeAuthorityRuntime.durable(l);
-   return a!=null&&a.healthy()&&a.grid().deviceAt(worldPosition.asLong()).equals(Optional.of(nativeDeviceToken()))&&!a.grid().suspended(nativeDeviceToken())?a:null;}
+   return a!=null&&a.healthy()&&a.acceptedForgeDevice(worldPosition.asLong(),nativeDeviceToken())?a:null;}
   @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){return cap==ForgeCapabilities.ENERGY&&(side==null||side==face())?capability.cast():super.getCapability(cap,side);}
   @Override public void invalidateCaps(){super.invalidateCaps();capability.invalidate();}
   @Override public void reviveCaps(){super.reviveCaps();capability=LazyOptional.of(()->new Port(this));}
  }
  static final class Port implements IEnergyStorage{
   final EntityView view;Port(EntityView v){view=v;}
-  EmbeddedPermanentGrid.EnergyView model(){var a=view.owner();return a==null?null:a.grid().energyView(view.nativeDeviceToken());}
+  EmbeddedPermanentGrid.EnergyView model(){var a=view.owner();return a==null?null:a.forgeEnergyView(view.nativeDeviceToken());}
   int exchange(int n,boolean receive,boolean simulate){var a=view.owner();return a==null?0:a.exchangeForgeEnergy(view.nativeDeviceToken(),n,receive,simulate,view.getLevel().getGameTime());}
   public int receiveEnergy(int n,boolean simulate){return exchange(n,true,simulate);}
   public int extractEnergy(int n,boolean simulate){return exchange(n,false,simulate);}

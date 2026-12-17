@@ -22,6 +22,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private EmbeddedPermanentGrid.CheckpointFrame lastFrame;
     private record Projection(UUID device,String kind,CompoundTag state){}
     private java.util.Map<Long,Projection> projections=java.util.Map.of();
+    private record ForgeAccount(long position,CompoundTag ledger,boolean blocked){}
+    // Accepted base plus coordinator-owned reservations. The latter are also
+    // overlaid on the durable last-good frame, even when a solve fails.
+    private final java.util.Map<UUID,ForgeAccount> forgeAccounts=new java.util.HashMap<>();
+    private final java.util.Map<UUID,CompoundTag> forgeReservations=new java.util.HashMap<>();
+    private boolean settling;
     private String failure="";
     private boolean unreadable;
     private NativeCableViewOwner cableOwner;
@@ -158,9 +164,19 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     long totalTicks(){return totalTicks;}
     long restoredTicks(){return restoredTicks;}
     CompoundTag initial(){return initial==null?null:initial.copy();}
-    CompoundTag checkpoint(){return lastFrame!=null?lastFrame.materialize():lastGood==null?null:lastGood.copy();}
+    CompoundTag checkpoint(){
+        var out=lastFrame!=null?lastFrame.materialize():lastGood==null?null:lastGood.copy();
+        if(out!=null&&!forgeReservations.isEmpty())for(var entry:out.getList("Devices",10)){
+            var d=(CompoundTag)entry;var ledger=forgeReservations.get(d.getUUID("Id"));
+            if(ledger!=null){var state=d.getCompound("State");state.put("IEDUrbanFE",ledger.copy());d.put("State",state);}
+        }
+        return out;
+    }
     private void publishCheckpoint(EmbeddedPermanentGrid.CheckpointFrame frame){
         lastFrame=Objects.requireNonNull(frame);lastGood=null;projections=java.util.Map.of();
+        forgeAccounts.clear();
+        for(var d:frame.forgeDevices())forgeAccounts.put(d.id(),new ForgeAccount(d.position(),d.state().getCompound("IEDUrbanFE"),frame.forgeBlocked(d.id())));
+        forgeReservations.clear();
     }
     private void publishCheckpoint(CompoundTag checkpoint){
         var next=new java.util.HashMap<Long,Projection>();
@@ -171,13 +187,31 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 throw new IllegalArgumentException("duplicate projected device position");
         }
         projections=java.util.Map.copyOf(next);lastGood=checkpoint;lastFrame=null;
+        forgeAccounts.clear();
+        for(var entry:next.entrySet())if(entry.getValue().kind().equals(UrbanEnergyBridge.TYPE)){
+            var p=entry.getValue();forgeAccounts.put(p.device(),new ForgeAccount(entry.getKey(),p.state().getCompound("IEDUrbanFE").copy(),false));
+        }
+        forgeReservations.clear();
     }
     java.util.Optional<CompoundTag> projectDevice(long position,UUID device,String kind){
-        if(lastFrame!=null)return lastFrame.project(position,device,kind);
+        if(lastFrame!=null)return lastFrame.project(position,device,kind).map(state->overlayForge(device,state));
         var projection=projections.get(position);
         if(projection==null)return java.util.Optional.empty();
         if(!projection.device().equals(device)||!projection.kind().equals(kind))throw new IllegalStateException("stale native device projection");
-        return java.util.Optional.of(projection.state().copy());
+        return java.util.Optional.of(overlayForge(device,projection.state().copy()));
+    }
+    private CompoundTag overlayForge(UUID device,CompoundTag state){
+        var ledger=forgeReservations.get(device);if(ledger!=null)state.put("IEDUrbanFE",ledger.copy());return state;
+    }
+    boolean acceptedForgeDevice(long position,UUID id){
+        if(!healthy())return false;
+        var a=forgeAccounts.get(id);
+        return a!=null&&a.position()==position&&!a.blocked()&&(data.grid().permanentlyOwned()||!data.grid().suspended(id));
+    }
+    EmbeddedPermanentGrid.EnergyView forgeEnergyView(UUID id){
+        requireCoordinator();var a=forgeAccounts.get(id);
+        if(a==null||!acceptedForgeDevice(a.position(),id))return null;
+        return UrbanEnergyBridge.view(forgeReservations.getOrDefault(id,a.ledger()));
     }
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
     NativeCableViewOwner cableOwner(){finishPending(true);if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
@@ -213,12 +247,17 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         mutate(d->{var g=d.grid();for(var id:remove){var edge=g.cableSpec(id).orElseThrow();if(!UrbanDistributionBoard.virtualLink(g,edge))throw new IllegalArgumentException("not an embedded building circuit");}for(var edge:add)if(!UrbanDistributionBoard.validLink(g,edge))throw new IllegalArgumentException("invalid building circuit");d.editTopology(java.util.List.of(),remove,java.util.List.of(),add);});
     }
     int exchangeForgeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
-        // A synchronous capability cannot promise energy from an unaccepted frame.
-        // Backpressure rather than waiting for, or spending, a running solve.
-        if(pending!=null)return 0;
-        if(!healthy()||grid().suspended(id)||requested<=0)return 0;
-        if(simulate)return grid().exchangeEnergy(id,requested,receive,true,tick);
-        int[] accepted={0};mutate(d->accepted[0]=d.grid().exchangeEnergy(id,requested,receive,false,tick));return accepted[0];
+        requireCoordinator();
+        // The synchronous Forge API returns an exact reservation without waiting
+        // for the electrical owner. No unaccepted solve may be spent.
+        if(pending!=null||settling||!healthy()||requested<=0)return 0;
+        var a=forgeAccounts.get(id);
+        if(a==null||!acceptedForgeDevice(a.position(),id))return 0;
+        var old=forgeReservations.getOrDefault(id,a.ledger());var before=UrbanEnergyBridge.view(old);
+        int amount=before.preview(requested,receive,tick);if(simulate||amount==0)return amount;
+        var next=UrbanEnergyBridge.reservedLedger(old,amount,receive,tick);
+        data.grid().stageForgeEnergy(id,amount,receive,tick,before,UrbanEnergyBridge.view(next));
+        forgeReservations.put(id,next);setDirty();return amount;
     }
     void configureFamily(UUID id,CompoundTag config){mutate(d->d.configureFamily(id,config));}
     void createDevice(EmbeddedPermanentGrid.Device device){
@@ -350,6 +389,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
     }
     private boolean commitSolved(Consumer<EmbeddedPermanentGrid> settle){
+        settling=true;
         try{
             // Only the coordinator can perform world/entity settlement.
             settle.accept(data.grid());
@@ -364,10 +404,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             var next=data.grid().captureCheckpoint();long count=Math.incrementExact(totalTicks);
             publishCheckpoint(next);totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
+        finally{settling=false;}
     }
     void fail(String reason){discardPending();if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
-        finishPending(true);
+        requireCoordinator();
+        // A running interval is not yet committed. Persist the last accepted
+        // frame plus irrevocable external reservations without touching the worker.
         if(unreadable)throw new IllegalStateException("unreadable authority file must not be overwritten");
         if(rejected!=null)return rejected.copy();
         var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");

@@ -1415,6 +1415,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(suspended(id))return 0;
         return energyBridge(id).exchange(requested,receive,simulate,tick);
     }
+    // The coordinator reserves against its accepted ledger before staging this
+    // command. Replay is ordered before any subsequent solve or owner mutation.
+    void stageForgeEnergy(UUID id,int amount,boolean receive,long tick,EnergyView before,EnergyView after){
+        Runnable apply=()->{
+            if(!energyView(id).equals(before)||exchangeEnergy(id,amount,receive,false,tick)!=amount||!energyView(id).equals(after))
+                throw new IllegalStateException("FE reservation replay mismatch "+id);
+        };
+        if(dispatchFromCoordinator())authorityWorker.stage(apply);
+        else apply.run();
+    }
     private record ReadProjection(Status status,Map<UUID,Device> specs,Map<UUID,Device> states,
             Map<Long,UUID> positions,Map<UUID,Cable> cables,Map<UUID,List<UUID>> adjacent,
             Map<UUID,PhysicalCableSnapshot> physical,Map<UUID,NativeCableViewState> views,
@@ -1851,8 +1861,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         private final List<CapturedCable> cables;
         private final Map<Long,Device> projection;
         private final CompoundTag metadata;
-        private CheckpointFrame(List<Device> devices,List<CapturedCable> cables,CompoundTag metadata){
-            this.devices=List.copyOf(devices);this.cables=List.copyOf(cables);this.metadata=metadata;
+        private final Set<UUID> blockedFe;
+        private CheckpointFrame(List<Device> devices,List<CapturedCable> cables,CompoundTag metadata,Set<UUID> blockedFe){
+            this.devices=List.copyOf(devices);this.cables=List.copyOf(cables);this.metadata=metadata;this.blockedFe=Set.copyOf(blockedFe);
             var positions=new HashMap<Long,Device>();
             for(var d:devices){
                 if(NativeCableJunction.TYPE.equals(d.type()))continue;
@@ -1860,6 +1871,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
             projection=Map.copyOf(positions);
         }
+        List<Device> forgeDevices(){return devices.stream().filter(d->d.type().equals(UrbanEnergyBridge.TYPE)).toList();}
+        boolean forgeBlocked(UUID id){return blockedFe.contains(id);}
         Optional<CompoundTag> project(long position,UUID device,String kind){
             var d=projection.get(position);
             if(d==null)return Optional.empty();
@@ -1907,7 +1920,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             });
             out.put("NumericalDiagnostics",diagnostics);
         }
-        var frame=new CheckpointFrame(ds,cs,out);
+        var blockedFe=new HashSet<UUID>();
+        for(var d:ds)if(d.type().equals(UrbanEnergyBridge.TYPE)&&suspended(d.id()))blockedFe.add(d.id());
+        var frame=new CheckpointFrame(ds,cs,out,blockedFe);
         publishReadProjection(ds);
         return frame;
     }
