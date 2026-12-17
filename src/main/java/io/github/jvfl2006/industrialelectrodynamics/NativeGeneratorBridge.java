@@ -17,6 +17,26 @@ import net.minecraft.server.level.ServerLevel;
 final class NativeGeneratorBridge {
     private NativeGeneratorBridge(){}
     record Drive(UUID id,RotorBehaviour rotor){}
+    // Main-thread-only association between detached solver inputs and live rotors.
+    record DetachedDrives(List<NativeOwnedGrid.GeneratorInput> inputs,List<Drive> rotors) {
+        DetachedDrives { inputs=List.copyOf(inputs); rotors=List.copyOf(rotors); }
+    }
+    static DetachedDrives detach(List<Drive> rotors,List<NativeOwnedGrid.GeneratorInput> inputs) {
+        return new DetachedDrives(inputs,rotors);
+    }
+    static void settleDetached(DetachedDrives prepared,NativeOwnedGrid.CoupledFrame frame,long expectedTick) {
+        if(frame.electrical().tick()!=expectedTick)throw new IllegalArgumentException("stale generator frame");
+        var outputs=new HashMap<UUID,NativeOwnedGrid.GeneratorOutput>();
+        for(var output:frame.generators()) {
+            if(outputs.put(output.id(),output)!=null)throw new IllegalArgumentException("duplicate generator output");
+        }
+        for(var drive:prepared.rotors()) {
+            var output=outputs.get(drive.id());
+            if(output==null||output.suspended())continue;
+            if(Double.isFinite(output.torque())&&drive.rotor().assemblyReady())
+                drive.rotor().applyTickForce((float)output.torque());
+        }
+    }
     // Same geometry and weights as InductionRotorBlockEntity.totalField.
     // Keep identities, not a world lambda or a sampled tick-boundary scalar.
     private static void collectExcitation(ServerLevel level,EmbeddedPermanentGrid grid,BlockPos pos,Direction.Axis axis,boolean large,Map<UUID,Double> weights){
@@ -36,6 +56,17 @@ final class NativeGeneratorBridge {
         if(grid.deviceAt(pos.asLong()).equals(Optional.of(id)))weights.merge(id,weight,Double::sum);
     }
     static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid){
+        return prepare(level,grid,null);
+    }
+    // Capture the same sampled inputs used by the synchronous path. The
+    // projection grid remains main-thread owned during migration.
+    static DetachedDrives prepareDetached(ServerLevel level,EmbeddedPermanentGrid projection) {
+        var inputs=new ArrayList<NativeOwnedGrid.GeneratorInput>();
+        var rotors=prepare(level,projection,inputs);
+        return detach(rotors,inputs);
+    }
+    private static List<Drive> prepare(ServerLevel level,EmbeddedPermanentGrid grid,
+            List<NativeOwnedGrid.GeneratorInput> detached){
         grid.clearGeneratorSamples();
         List<Drive> active=new ArrayList<>();
         for(var d:grid.deviceSpecs()){
@@ -102,7 +133,8 @@ final class NativeGeneratorBridge {
             if(!complete||rotors<1||rotors>8||commutators!=1)continue;
             double rpm=rotor.getAngularVelocity(),inertia=rotor.getInertia();
             if(!Double.isFinite(rpm)||Math.abs(rpm)>30000||!Double.isFinite(inertia)||inertia<=0||!Double.isFinite(field)||Math.abs(field)>1e5)continue;
-            grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);
+            if(detached!=null)detached.add(new NativeOwnedGrid.GeneratorInput(d.id(),rpm,inertia,field,resistance,excitation));
+            else grid.generatorDriveExcited(d.id(),rpm,inertia,field,resistance,excitation);
             if(EmbeddedGeneratorDevices.acOutput(d.type()))grid.generatorThermal(d.id(),io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal.forAssembly(rotors-largeRotors,largeRotors));
             active.add(new Drive(d.id(),rotor));
         }
