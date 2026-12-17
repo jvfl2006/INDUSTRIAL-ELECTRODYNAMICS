@@ -116,6 +116,20 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         check();tick(tick,substeps,heat);
         if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
     }
+    record WorldSolveFrame(List<PhysicalCableSnapshot> physical,EmbeddedTransientEffects.Frame effects,
+            List<NativeWorldConductors.PositionedEffect> devices){
+        WorldSolveFrame{physical=List.copyOf(physical);devices=List.copyOf(devices);}
+    }
+    WorldSolveFrame captureWorldSolve(){
+        if(dispatchFromCoordinator())return ownerRead(this::captureWorldSolve);
+        check();var physical=new ArrayList<PhysicalCableSnapshot>();
+        for(var id:physicalCableIds())physicalCable(id).ifPresent(physical::add);
+        var positioned=new ArrayList<NativeWorldConductors.PositionedEffect>();
+        for(var effect:drainDeviceEffects()){
+            var d=devices.get(effect.device());if(d!=null)positioned.add(new NativeWorldConductors.PositionedEffect(d.position(),effect));
+        }
+        return new WorldSolveFrame(physical,drainEffects(),positioned);
+    }
     // The authority owner retains topology ownership; isolated numerical workspaces
     // can be temporarily transferred to the bounded numerical pool.
     private final int workerLimit;
@@ -1355,7 +1369,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return Double.isFinite(peak)?OptionalDouble.of(peak):OptionalDouble.empty();
     }
     void contactEffect(EmbeddedTransientEffects.ContactSpec spec){
-        if(dispatchFromCoordinator()){ownerCommand(()->contactEffect(spec),false);return;}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->contactEffect(spec));return;}
         editable();if(suspended(spec.ports().get(0).device()))return;var island=effectIsland(spec.ports().get(0));var nodes=new ArrayList<IElectricNode>();
         for(var t:spec.ports()){if(effectIsland(t)!=island)throw new IllegalArgumentException("cross-island contact unsupported");nodes.add(island.nodes.get(t));}
         if(spec.soil()>0&&!physicallyGrounded(island))throw new IllegalArgumentException("no verified earth return");
@@ -1378,9 +1392,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     boolean hasArcEffect(UUID id){
         if(dispatchFromCoordinator()){return ownerRead(()->hasArcEffect(id));}check();return islands.stream().anyMatch(i->i.effects.hasArc(id));}
     void removeContactEffect(UUID id){
-        if(dispatchFromCoordinator()){ownerCommand(()->removeContactEffect(id),false);return;}editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->removeContactEffect(id));return;}editable();for(var i:islands)if(i.effects.hasContact(id)){i.effects.removeContact(id);i.sampled=false;}}
     void removeArcEffect(UUID id){
-        if(dispatchFromCoordinator()){ownerCommand(()->removeArcEffect(id),false);return;}editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->removeArcEffect(id));return;}editable();for(var i:islands)if(i.effects.hasArc(id)){i.effects.removeArc(id);i.sampled=false;}}
     List<DeviceEffect> drainDeviceEffects(){
         if(dispatchFromCoordinator()){return ownerRead(()->drainDeviceEffects());}check();var e=deviceEffects;deviceEffects=List.of();return e;}
     EmbeddedTransientEffects.Frame drainEffects(){
@@ -1534,7 +1548,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void generatorTrim(UUID id,double trim){
         if(dispatchFromCoordinator()){ownerCommand(()->generatorTrim(id,trim),true);return;}editable();((EmbeddedGeneratorDevices.CarbonPile)model(id)).setTrim(trim);}
     void armTeslaRF(UUID id,double demandW){
-        if(dispatchFromCoordinator()){ownerCommand(()->armTeslaRF(id,demandW),false);return;}editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->armTeslaRF(id,demandW));return;}editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");tesla.model.armRF(demandW);invalidateSamples(id);}
+    Map<UUID,Double> settleTeslaRF(Map<UUID,Boolean> validated){
+        if(dispatchFromCoordinator()){var detached=Map.copyOf(validated);return ownerMutation(()->settleTeslaRF(detached));}
+        var result=new LinkedHashMap<UUID,Double>();
+        validated.forEach((id,valid)->result.put(id,settleTeslaRF(id,valid)));
+        return Map.copyOf(result);
+    }
     double settleTeslaRF(UUID id,boolean targetStillValid){
         if(dispatchFromCoordinator()){return ownerMutation(()->settleTeslaRF(id,targetStillValid));}editable();if(!(model(id) instanceof EmbeddedTeslaDevice tesla))throw new IllegalArgumentException("not a Tesla controller");return tesla.model.settleRF(targetStillValid);}
     void commandTesla(UUID id,boolean enable){

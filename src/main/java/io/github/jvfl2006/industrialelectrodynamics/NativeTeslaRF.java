@@ -111,6 +111,7 @@ final class NativeTeslaRF {
     }
     static void settle(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=worlds.get(l);if(s==null)return;
+        var validated=new LinkedHashMap<UUID,Boolean>();
         for(var entry:s.channels.entrySet()){
             var id=entry.getKey();var c=entry.getValue();var lease=c.lease;
             if(grid.deviceSpec(id).isEmpty()||grid.suspended(id)||lease==null){c.rf.observe(0,.05);continue;}
@@ -121,7 +122,12 @@ final class NativeTeslaRF {
                 else if(target.view().kind()==DischargeTargetResolver.Kind.METAL)valid=ConductiveStructure.isMetal(l,target.view().block());
                 else if(target.key() instanceof EmbeddedPermanentGrid.Terminal t)valid=grid.deviceSpec(t.device()).isPresent();
             }
-            double j=grid.settleTeslaRF(id,valid);c.rf.observe(j,.05);c.lease=null;
+            validated.put(id,valid);
+        }
+        if(validated.isEmpty())return;
+        for(var entry:grid.settleTeslaRF(validated).entrySet()){
+            var id=entry.getKey();var c=s.channels.get(id);var lease=c.lease;double j=entry.getValue();
+            c.rf.observe(j,.05);c.lease=null;
             if(j>0)s.pending.add(new Emission(id,lease,j));
         }
     }
@@ -139,3 +145,4 @@ final class NativeTeslaRF {
         s.pending.clear();
     }
 }
+

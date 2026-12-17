@@ -357,6 +357,16 @@ class NativeOwnedGridTest {
         }
     }
 
+    @Test void detachedWorldFrameIsAvailableOnlyDuringAcceptance(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            var frame=new java.util.concurrent.atomic.AtomicReference<EmbeddedPermanentGrid.WorldSolveFrame>();
+            assertTrue(authority.submitAdvance(1,128,true,g->frame.set(authority.worldFrame()),()->assertSame(frame.get(),authority.worldFrame())));
+            assertThrows(NullPointerException.class,authority::worldFrame);
+            assertTrue(authority.finishPending(true));
+            assertNotNull(frame.get());assertThrows(NullPointerException.class,authority::worldFrame);
+        }
+    }
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);

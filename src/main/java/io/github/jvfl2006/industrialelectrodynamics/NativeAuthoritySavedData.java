@@ -37,9 +37,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     // One tick in flight per dimension; world references are retained only
     // in the coordinator-side acceptance record, never in the worker task.
     private NativeAuthorityTickWorker tickWorker;
-    private record PendingTick(long tick,UUID generation,CompletableFuture<Void> completion,
+    private record PendingTick(long tick,UUID generation,CompletableFuture<EmbeddedPermanentGrid.WorldSolveFrame> completion,
             Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){}
     private PendingTick pending;
+    private EmbeddedPermanentGrid.WorldSolveFrame settlementFrame;
+    EmbeddedPermanentGrid.WorldSolveFrame worldFrame(){
+        return Objects.requireNonNull(settlementFrame,"no world acceptance frame");
+    }
     private long completedAsyncTicks,forcedWaits,forcedWaitNanos;
     record AsyncTiming(long accepted,long waits,long waitNanos,boolean pending){}
     AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,pending!=null);}
@@ -87,7 +91,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         long began=System.nanoTime();
         boolean forced=!work.completion().isDone();
         Throwable error=null;
-        try{work.completion().join();}catch(CompletionException ex){error=ex.getCause();}
+        EmbeddedPermanentGrid.WorldSolveFrame frame=null;
+        try{frame=work.completion().join();}catch(CompletionException ex){error=ex.getCause();}
         if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}
         pending=null;
         var grid=data.grid();
@@ -100,6 +105,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         try{
             if(!forgeWindows.isEmpty())grid.closeForgeWindows(java.util.Map.copyOf(forgeWindows));
             forgeWindows.clear();
+            settlementFrame=frame;
             if(!commitSolved(work.settle()))return false;
             completedAsyncTicks++;
             work.accepted().run();
@@ -108,7 +114,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             com.mojang.logging.LogUtils.getLogger().error("IED native acceptance failed",ex);
             fail("native acceptance: "+ex.getMessage());
             return false;
-        }
+        }finally{settlementFrame=null;}
     }
     private void discardPending(){
         var work=pending;
@@ -406,7 +412,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         try{
             data.grid().tick(tick,substeps,heat);
             if(!data.grid().activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+data.grid().unconvergedIslands());
-            return commitSolved(settle);
+            settlementFrame=data.grid().captureWorldSolve();
+            try{return commitSolved(settle);}finally{settlementFrame=null;}
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
     }
     private boolean commitSolved(Consumer<EmbeddedPermanentGrid> settle){
@@ -416,7 +423,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             settle.accept(data.grid());
             // A burnt conductor is removed by the graph owner even when its
             // entity is not resident. Its late save must never recreate an edge.
-            var failed=data.grid().physicalCableIds().stream().filter(id->data.grid().cableThermal(id).orElseThrow().conductorFailed()).toList();
+            var failed=worldFrame().physical().stream().filter(c->c.thermal().conductorFailed()).map(PhysicalCableSnapshot::id).toList();
             if(!failed.isEmpty()){
                 data.editTopology(java.util.List.of(),failed,java.util.List.of(),java.util.List.of());
                 retiredCables.addAll(failed);

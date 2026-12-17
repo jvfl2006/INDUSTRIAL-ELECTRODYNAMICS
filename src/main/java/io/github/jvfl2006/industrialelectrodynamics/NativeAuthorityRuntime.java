@@ -671,9 +671,9 @@ public final class NativeAuthorityRuntime {
             data.submitAdvance(tick,128,compatibility.overheating(),g->{
                 long settling=System.nanoTime();
                 NativeTeslaRF.settle(level,g);
-                for(var id:g.physicalCableIds())g.physicalCable(id).ifPresent(c->{
+                for(var c:data.worldFrame().physical()){
                     var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&visualTick%5==0))cableEffects.add(c);
-                });
+                }
                 settlementNanos[0]=System.nanoTime()-settling;
             },()->{
                 long accepting=System.nanoTime();
@@ -681,7 +681,11 @@ public final class NativeAuthorityRuntime {
                 NativeGeneratorBridge.settle(level,data.grid(),generatorDrives.rotors());
                 UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
-                NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
+                var frame=data.worldFrame();
+                NativeTeslaRF.deliver(level,data.grid());
+                NativeWorldConductors.deliverDetachedDeviceEffects(level,frame.devices());
+                NativeWorldEffects.deliverDetached(level,frame.effects());
+                publishNativeGeometry(level,data);publishResidentState(level,data);
                 data.recordRuntimeTiming(data.totalTicks(),validated-began,prepared-began+settlementNanos[0]+System.nanoTime()-accepting);
             });
         }
