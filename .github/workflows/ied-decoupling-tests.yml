@@ -16,6 +16,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Install audio generation dependency
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: gradle test --tests '*NativeSimulationWorkerTest' --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
