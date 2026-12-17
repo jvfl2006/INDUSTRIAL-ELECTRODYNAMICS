@@ -45,6 +45,22 @@ class NativeOwnedGridTest {
         compare(true);
     }
 
+    @Test void topologyChangesMatchSynchronousGrid() throws Exception {
+        var initial = fixture(false);
+        var worker = new NativeOwnedGrid(initial,8);
+        try(var reference = EmbeddedPermanentGrid.restore(initial.copy())) {
+            reference.editTopology(List.of(),List.of(id(3)),List.of(),List.of());
+            assertEquals(reference.save(),worker.editTopology(List.of(),List.of(id(3)),List.of(),List.of()).get(20,TimeUnit.SECONDS));
+            var cable = new EmbeddedPermanentGrid.Cable(id(5),
+                new EmbeddedPermanentGrid.Terminal(id(1),0),
+                new EmbeddedPermanentGrid.Terminal(id(2),0),.025);
+            reference.editTopology(List.of(),List.of(),List.of(),List.of(cable));
+            assertEquals(reference.save(),worker.editTopology(List.of(),List.of(),List.of(),List.of(cable)).get(20,TimeUnit.SECONDS));
+            reference.tick(1,128,true);
+            assertEquals(reference.save(),worker.advance(1,128,true).get(20,TimeUnit.SECONDS));
+        } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
+    }
+
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);
