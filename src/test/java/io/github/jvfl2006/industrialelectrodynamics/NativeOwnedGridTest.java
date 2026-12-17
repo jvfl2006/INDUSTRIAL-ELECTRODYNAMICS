@@ -10,13 +10,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NativeOwnedGridTest {
     private static UUID id(long n) { return new UUID(0,n); }
-    private static CompoundTag fixture() {
+    private static CompoundTag fixture(boolean ac) {
         var source = new CompoundTag();
         source.putBoolean("Enabled",true);
         source.putBoolean("EarthReference",false);
-        source.putDouble("DC",24);
-        source.putDouble("RMS",0);
-        source.putDouble("Hz",0);
+        source.putDouble("DC",ac ? 0 : 24);
+        source.putDouble("RMS",ac ? 24 : 0);
+        source.putDouble("Hz",ac ? 60 : 0);
         source.putDouble("Phase",0);
         source.putDouble("Resistance",.01);
         source.putDouble("TripAmps",10000);
@@ -38,7 +38,15 @@ class NativeOwnedGridTest {
     }
 
     @Test void detachedEvolutionMatchesSynchronousGrid() throws Exception {
-        var initial = fixture();
+        compare(false);
+    }
+
+    @Test void detachedAcEvolutionMatchesSynchronousGrid() throws Exception {
+        compare(true);
+    }
+
+    private void compare(boolean ac) throws Exception {
+        var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);
         try(var reference = EmbeddedPermanentGrid.restore(initial.copy())) {
             initial.putString("callerMutation","not shared");
