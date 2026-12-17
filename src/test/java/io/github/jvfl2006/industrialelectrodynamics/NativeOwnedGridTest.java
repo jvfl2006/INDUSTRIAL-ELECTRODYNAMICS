@@ -78,6 +78,20 @@ class NativeOwnedGridTest {
         } finally { resumed.closeAsync().get(20,TimeUnit.SECONDS); }
     }
 
+    @Test void lightweightPublicationPreservesElectricalHistory() throws Exception {
+        var initial = fixture(true);
+        var worker = new NativeOwnedGrid(initial,8);
+        try(var reference = EmbeddedPermanentGrid.restore(initial)) {
+            for(long tick=1;tick<=10;tick++) {
+                reference.tick(tick,128,true);
+                var frame = worker.advanceSnapshot(tick,128,true).get(20,TimeUnit.SECONDS);
+                assertEquals(tick,frame.tick());
+                assertEquals(reference.status(),frame.status());
+            }
+            assertEquals(reference.save(),worker.checkpoint().get(20,TimeUnit.SECONDS));
+        } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
+    }
+
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);
