@@ -113,6 +113,62 @@ final class NativeOwnedGrid implements AutoCloseable {
         });
     }
 
+    record LightningInput(EmbeddedPermanentGrid.Terminal a,EmbeddedPermanentGrid.Terminal b,boolean direct){}
+    record EnvironmentInput(
+            java.util.List<NativeEarthTopology.Contact> metal,
+            java.util.Map<java.util.UUID,java.util.List<EmbeddedPermanentGrid.Terminal>> groups,
+            java.util.List<java.util.UUID> removedContacts,
+            java.util.List<EmbeddedTransientEffects.ContactSpec> contacts,
+            java.util.List<java.util.UUID> removedArcs,
+            java.util.List<EmbeddedTransientEffects.ArcSpec> arcs,
+            java.util.List<EmbeddedPermanentGrid.Terminal> monitors,
+            java.util.List<LightningInput> lightning,
+            java.util.Map<java.util.UUID,Double> teslaDemand) {
+        EnvironmentInput {
+            metal=java.util.List.copyOf(metal);
+            var copy=new java.util.LinkedHashMap<java.util.UUID,java.util.List<EmbeddedPermanentGrid.Terminal>>();
+            groups.forEach((id,ports)->copy.put(id,java.util.List.copyOf(ports)));
+            groups=java.util.Map.copyOf(copy);
+            removedContacts=java.util.List.copyOf(removedContacts); contacts=java.util.List.copyOf(contacts);
+            removedArcs=java.util.List.copyOf(removedArcs); arcs=java.util.List.copyOf(arcs);
+            monitors=java.util.List.copyOf(monitors); lightning=java.util.List.copyOf(lightning);
+            teslaDemand=java.util.Map.copyOf(teslaDemand);
+        }
+    }
+    synchronized CompletableFuture<Void> prepareEnvironment(EnvironmentInput input) {
+        return execute(data -> {
+            var grid=data.grid();
+            for(var id:input.removedContacts())grid.removeContactEffect(id);
+            grid.setWorldConnections(input.metal(),input.groups());
+            for(var contact:input.contacts())grid.contactEffect(contact);
+            for(var id:input.removedArcs())grid.removeArcEffect(id);
+            for(var arc:input.arcs())grid.arcEffect(arc);
+            grid.monitorEffectTerminals(input.monitors());
+            input.teslaDemand().forEach(grid::armTeslaRF);
+            for(var strike:input.lightning())grid.lightning(strike.a(),strike.b(),strike.direct());
+            return null;
+        });
+    }
+    record EnvironmentOutput(EmbeddedTransientEffects.Frame effects,
+            java.util.List<NativeWorldConductors.PositionedEffect> devices,
+            java.util.Map<java.util.UUID,Double> teslaEnergy) {
+        EnvironmentOutput { devices=java.util.List.copyOf(devices); teslaEnergy=java.util.Map.copyOf(teslaEnergy); }
+    }
+    synchronized CompletableFuture<EnvironmentOutput> settleEnvironment(java.util.Map<java.util.UUID,Boolean> leases) {
+        var validity=java.util.Map.copyOf(leases);
+        return execute(data -> {
+            var grid=data.grid();
+            var energy=new java.util.LinkedHashMap<java.util.UUID,Double>();
+            validity.forEach((id,valid)->{
+                if(grid.deviceSpec(id).isPresent()&&!grid.suspended(id))energy.put(id,grid.settleTeslaRF(id,valid));
+            });
+            var effects=new java.util.ArrayList<NativeWorldConductors.PositionedEffect>();
+            for(var sample:grid.drainDeviceEffects())
+                grid.deviceSpec(sample.device()).ifPresent(d->effects.add(new NativeWorldConductors.PositionedEffect(d.position(),sample)));
+            return new EnvironmentOutput(grid.drainEffects(),effects,energy);
+        });
+    }
+
     // Read only requested panels on the owner thread; never expose a live model.
     synchronized CompletableFuture<java.util.Map<java.util.UUID,CompoundTag>> readPanels(
             java.util.Collection<java.util.UUID> requested) {
