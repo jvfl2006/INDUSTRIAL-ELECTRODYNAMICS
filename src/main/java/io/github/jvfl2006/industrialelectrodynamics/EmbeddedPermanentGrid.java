@@ -1401,7 +1401,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     EmbeddedTransientEffects.Frame drainEffects(){
         if(dispatchFromCoordinator()){return ownerRead(()->drainEffects());}check();var f=effectFrame;effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());return f;}
     OptionalDouble voltage(Terminal a,Terminal b){
-        if(dispatchFromCoordinator()){return ownerRead(()->voltage(a,b));}
+        if(dispatchFromCoordinator()){
+            var p=readProjection;if(p!=null){
+                validateTerminal(p.specs(),a);validateTerminal(p.specs(),b);
+                var ia=p.effectIslands().get(a.device());var ib=p.effectIslands().get(b.device());
+                var va=p.voltages().get(a);var vb=p.voltages().get(b);
+                if(p.status().faulted()||ia==null||!ia.equals(ib)||va==null||vb==null)return OptionalDouble.empty();
+                double v=va-vb;return Double.isFinite(v)?OptionalDouble.of(v):OptionalDouble.empty();
+            }
+            return ownerRead(()->voltage(a,b));
+        }
         check();validateTerminal(devices,a);validateTerminal(devices,b);
         var i=byDevice.get(a.device());
         if(faulted||i!=byDevice.get(b.device())||!i.sampled)return OptionalDouble.empty();
@@ -1468,17 +1477,23 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Map<UUID,EnergyView> energy,TickWorkload workload,Map<UUID,Object> lifetimes,
             Map<UUID,CompoundTag> panels,Map<UUID,Double> reactions,Set<UUID> phaseRedstone,
             Map<UUID,Integer> effectIslands,Set<Integer> earthIslands,List<NativeEarthTopology.Contact> metal,
-            Map<UUID,List<Terminal>> contacts){}
+            Map<UUID,List<Terminal>> contacts,Map<Terminal,Double> voltages){}
     private volatile ReadProjection readProjection;
+    private volatile ReadProjection lastAcceptedRead;
+    void restoreAcceptedReadBeforeSubmit(){
+        if(Thread.currentThread()!=coordinator)throw new IllegalStateException("grid coordinator required");
+        if(readProjection==null)readProjection=lastAcceptedRead;
+    }
     private ReadProjection buildReadProjection(List<Device> states){
         if(authorityWorker==null)return null;
         var stateMap=new LinkedHashMap<UUID,Device>();for(var d:states)stateMap.put(d.id(),d);
         var blocked=new HashSet<UUID>();var effectIslands=new HashMap<UUID,Integer>();var earthIslands=new HashSet<Integer>();
-        int index=0;
+        int index=0;var voltages=new HashMap<Terminal,Double>();
         for(var i:islands){
             int key=index++;
             for(var id:i.specs.keySet())effectIslands.put(id,key);
             if(physicallyGrounded(i))earthIslands.add(key);
+            if(i.sampled)for(var entry:i.nodes.entrySet()){double v=entry.getValue().getVoltage();if(Double.isFinite(v))voltages.put(entry.getKey(),v);}
             if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains))blocked.addAll(i.specs.keySet());
         }
         var pc=new LinkedHashMap<UUID,PhysicalCableSnapshot>();var views=new LinkedHashMap<UUID,NativeCableViewState>();
@@ -1495,14 +1510,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var id=d.id();var type=d.type();
             if(type.equals("phase:SOURCE")&&phaseRedstoneStart(id))phaseRedstone.add(id);
             if(EmbeddedGeneratorDevices.output(type))reactions.put(id,generatorReaction(id));
-            if(!blocked.contains(id)&&(EmbeddedGeneratorDevices.output(type)||resident.contains(id)&&routinePanel(type))&&supportsLivePanel(id,type))
+            if(!blocked.contains(id)&&(EmbeddedGeneratorDevices.output(type)||resident.contains(id))&&supportsLivePanel(id,type))
                 panels.put(id,livePanel(id).copy());
         }
         return new ReadProjection(status(),Collections.unmodifiableMap(new LinkedHashMap<>(devices)),
             Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
             Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
             Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
-            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone),Map.copyOf(effectIslands),Set.copyOf(earthIslands),List.copyOf(worldMetal),Map.copyOf(worldContacts));
+            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone),Map.copyOf(effectIslands),Set.copyOf(earthIslands),List.copyOf(worldMetal),Map.copyOf(worldContacts),Map.copyOf(voltages));
     }
     UrbanEnergyBridge.Model energyBridge(UUID id){var m=model(id);if(!(m instanceof UrbanEnergyBridge.Model bridge))throw new IllegalArgumentException("not energy bridge");return bridge;}
     int generatorGroupSize(UUID id){
@@ -1871,11 +1886,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return DeviceObservationMapper.panel(DeviceObservationMapper.kindId(spec.type()),
             EmbeddedPersistentGridDevice.terminals(spec.type()),residency(id),m.apiPanel());
     }
-    private static boolean routinePanel(String type){
-        if(type.equals("source")||type.equals("supervisor")||type.startsWith("grid:")||
-           type.startsWith("transformer:")||type.startsWith("urban_transformer:")||type.equals(UrbanEnergyBridge.TYPE))return true;
-        try{return LabKind.valueOf(type).luminaire();}catch(IllegalArgumentException ignored){return false;}
-    }
     private boolean supportsLivePanel(UUID id,String type){
         var m=model(id);
         return m instanceof EmbeddedPersistentGridDevice.Source||m instanceof EmbeddedPersistentGridDevice.Resistor||
@@ -1975,7 +1985,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     CheckpointFrame captureDeferredCheckpoint(){return captureCheckpoint(false);}
     void acceptDeferredCheckpoint(CheckpointFrame frame){
         if(Thread.currentThread()!=coordinator)throw new IllegalStateException("grid coordinator required");
-        readProjection=frame.read;
+        readProjection=frame.read;lastAcceptedRead=frame.read;
     }
     private CheckpointFrame captureCheckpoint(boolean publish){
         check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
@@ -2012,7 +2022,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var blockedFe=new HashSet<UUID>();
         for(var d:ds)if(d.type().equals(UrbanEnergyBridge.TYPE)&&suspended(d.id()))blockedFe.add(d.id());
         var frame=new CheckpointFrame(ds,cs,out,blockedFe);
-        frame.read=buildReadProjection(ds);if(publish)readProjection=frame.read;
+        frame.read=buildReadProjection(ds);if(publish){readProjection=frame.read;lastAcceptedRead=frame.read;}
         return frame;
     }
     CompoundTag save(){

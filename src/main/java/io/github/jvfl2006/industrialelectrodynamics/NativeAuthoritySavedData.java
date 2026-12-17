@@ -76,6 +76,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 int limit=before.preview(UrbanEnergyBridge.MAX_FE_TICK,before.importMode(),before.exchangeTick()==Long.MAX_VALUE?Long.MIN_VALUE:before.exchangeTick()+1);
                 if(limit>0)forgeWindows.put(entry.getKey(),new EmbeddedPermanentGrid.ForgeWindow(limit,0,before,before));
             }
+            grid.restoreAcceptedReadBeforeSubmit();
             var result=tickWorker.start(grid,tick,substeps,heat,java.util.Map.copyOf(forgeWindows));
             pending=new PendingTick(tick,generation,result,settle,accepted);
             serverTick=tick;

@@ -385,6 +385,18 @@ class NativeOwnedGridTest {
             assertFalse(authority.finishPending(false));assertEquals(1,authority.totalTicks());
         }
     }
+    @Test void pendingRuntimeRestoresLastAcceptedVoltageProjectionAfterPreparation(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            var grid=authority.grid();
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));assertTrue(authority.finishPending(true));
+            var a=new EmbeddedPermanentGrid.Terminal(id(1),0);var b=new EmbeddedPermanentGrid.Terminal(id(1),1);
+            var expected=grid.voltage(a,b);grid.invalidateAcceptedProjection();
+            assertTrue(authority.submitRuntimeAdvance(2,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertEquals(expected,grid.voltage(a,b));assertEquals(1,grid.status().solvedTicks());assertTrue(authority.hasPending());
+            assertTrue(authority.finishPending(true));assertEquals(2,grid.status().solvedTicks());
+        }
+    }
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);
