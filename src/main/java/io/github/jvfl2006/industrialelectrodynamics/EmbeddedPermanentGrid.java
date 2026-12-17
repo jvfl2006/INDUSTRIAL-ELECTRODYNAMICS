@@ -117,8 +117,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
     }
     record WorldSolveFrame(List<PhysicalCableSnapshot> physical,EmbeddedTransientEffects.Frame effects,
-            List<NativeWorldConductors.PositionedEffect> devices){
-        WorldSolveFrame{physical=List.copyOf(physical);devices=List.copyOf(devices);}
+            List<NativeWorldConductors.PositionedEffect> devices,Map<UUID,Device> specs,Set<UUID> suspended){
+        WorldSolveFrame{physical=List.copyOf(physical);devices=List.copyOf(devices);specs=Map.copyOf(specs);suspended=Set.copyOf(suspended);}
     }
     WorldSolveFrame captureWorldSolve(){
         if(dispatchFromCoordinator())return ownerRead(this::captureWorldSolve);
@@ -128,7 +128,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         for(var effect:drainDeviceEffects()){
             var d=devices.get(effect.device());if(d!=null)positioned.add(new NativeWorldConductors.PositionedEffect(d.position(),effect));
         }
-        return new WorldSolveFrame(physical,drainEffects(),positioned);
+        var blocked=new HashSet<UUID>();for(var id:devices.keySet())if(suspended(id))blocked.add(id);
+        return new WorldSolveFrame(physical,drainEffects(),positioned,devices,blocked);
     }
     // The authority owner retains topology ownership; isolated numerical workspaces
     // can be temporarily transferred to the bounded numerical pool.
@@ -1469,8 +1470,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Map<UUID,Integer> effectIslands,Set<Integer> earthIslands,List<NativeEarthTopology.Contact> metal,
             Map<UUID,List<Terminal>> contacts){}
     private volatile ReadProjection readProjection;
-    private void publishReadProjection(List<Device> states){
-        if(authorityWorker==null)return;
+    private ReadProjection buildReadProjection(List<Device> states){
+        if(authorityWorker==null)return null;
         var stateMap=new LinkedHashMap<UUID,Device>();for(var d:states)stateMap.put(d.id(),d);
         var blocked=new HashSet<UUID>();var effectIslands=new HashMap<UUID,Integer>();var earthIslands=new HashSet<Integer>();
         int index=0;
@@ -1497,7 +1498,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(!blocked.contains(id)&&(EmbeddedGeneratorDevices.output(type)||resident.contains(id)&&routinePanel(type))&&supportsLivePanel(id,type))
                 panels.put(id,livePanel(id).copy());
         }
-        readProjection=new ReadProjection(status(),Collections.unmodifiableMap(new LinkedHashMap<>(devices)),
+        return new ReadProjection(status(),Collections.unmodifiableMap(new LinkedHashMap<>(devices)),
             Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
             Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
             Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
@@ -1941,6 +1942,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         private final Map<Long,Device> projection;
         private final CompoundTag metadata;
         private final Set<UUID> blockedFe;
+        private ReadProjection read;
         private CheckpointFrame(List<Device> devices,List<CapturedCable> cables,CompoundTag metadata,Set<UUID> blockedFe){
             this.devices=List.copyOf(devices);this.cables=List.copyOf(cables);this.metadata=metadata;this.blockedFe=Set.copyOf(blockedFe);
             var positions=new HashMap<Long,Device>();
@@ -1968,6 +1970,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     CheckpointFrame captureCheckpoint(){
         if(dispatchFromCoordinator()){return ownerRead(()->captureCheckpoint());}
+        return captureCheckpoint(true);
+    }
+    CheckpointFrame captureDeferredCheckpoint(){return captureCheckpoint(false);}
+    void acceptDeferredCheckpoint(CheckpointFrame frame){
+        if(Thread.currentThread()!=coordinator)throw new IllegalStateException("grid coordinator required");
+        readProjection=frame.read;
+    }
+    private CheckpointFrame captureCheckpoint(boolean publish){
         check();if(faulted)throw new IllegalStateException("faulted grid cannot checkpoint");
         var ds=new ArrayList<Device>(devices.size());
         for(var d:devices.values()){
@@ -2002,7 +2012,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var blockedFe=new HashSet<UUID>();
         for(var d:ds)if(d.type().equals(UrbanEnergyBridge.TYPE)&&suspended(d.id()))blockedFe.add(d.id());
         var frame=new CheckpointFrame(ds,cs,out,blockedFe);
-        publishReadProjection(ds);
+        frame.read=buildReadProjection(ds);if(publish)readProjection=frame.read;
         return frame;
     }
     CompoundTag save(){

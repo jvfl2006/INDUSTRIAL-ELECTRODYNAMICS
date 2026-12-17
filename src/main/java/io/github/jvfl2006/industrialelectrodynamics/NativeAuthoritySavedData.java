@@ -39,6 +39,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private NativeAuthorityTickWorker tickWorker;
     private record PendingTick(long tick,UUID generation,CompletableFuture<EmbeddedPermanentGrid.WorldSolveFrame> completion,
             Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){}
+    private record RuntimeCallbacks(java.util.function.Function<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Boolean>> validate,
+            java.util.function.BiConsumer<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Double>> accepted){}
+    private RuntimeCallbacks runtime;
+    private CompletableFuture<NativeAuthorityTickWorker.Finalized> finalization;
     private PendingTick pending;
     private EmbeddedPermanentGrid.WorldSolveFrame settlementFrame;
     EmbeddedPermanentGrid.WorldSolveFrame worldFrame(){
@@ -82,12 +86,50 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             return false;
         }
     }
+    boolean submitRuntimeAdvance(long tick,int substeps,boolean heat,
+            java.util.function.Function<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Boolean>> validate,
+            java.util.function.BiConsumer<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Double>> accepted){
+        if(!submitAdvance(tick,substeps,heat,g->{},()->{}))return false;
+        runtime=new RuntimeCallbacks(validate,accepted);return true;
+    }
+    private boolean finishRuntime(boolean wait){
+        var work=pending;
+        if(!healthy()||!Objects.equals(work.generation(),generation)||work.tick()!=serverTick)
+            throw new IllegalStateException("native runtime generation/tick mismatch");
+        if(finalization==null){
+            if(!wait&&!work.completion().isDone())return false;
+            var frame=await(work.completion());settlementFrame=frame;
+            var rf=java.util.Map.copyOf(runtime.validate().apply(frame));
+            var retired=frame.physical().stream().filter(c->c.thermal().conductorFailed()).map(PhysicalCableSnapshot::id).toList();
+            finalization=tickWorker.finalizeInterval(data.grid(),java.util.Map.copyOf(forgeWindows),rf,retired);
+        }
+        if(!wait&&!finalization.isDone())return false;
+        var result=await(finalization);var callbacks=runtime;var frame=settlementFrame;
+        pending=null;runtime=null;finalization=null;settlementFrame=null;forgeWindows.clear();
+        var grid=data.grid();grid.installCoordinatorBarrier(null);grid.acceptDeferredCheckpoint(result.checkpoint());
+        retiredCables.addAll(result.retired());
+        if(cableOwner!=null)for(var id:result.retired())cableOwner.forgetRemoved(id);
+        publishCheckpoint(result.checkpoint());totalTicks=Math.incrementExact(totalTicks);completedAsyncTicks++;setDirty();
+        callbacks.accepted().accept(frame,result.rf());return true;
+    }
+    private <T> T await(CompletableFuture<T> future){
+        long began=System.nanoTime();boolean forced=!future.isDone();
+        try{return future.join();}finally{if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}}
+    }
     /** Poll normally; wait only at a logical deadline or immediate live
      * operation which cannot safely use the last published projection. */
     boolean finishPending(boolean wait){
         requireCoordinator();
         var work=pending;
-        if(work==null||!wait&&!work.completion().isDone())return false;
+        if(work==null)return false;
+        if(runtime!=null){
+            try{return finishRuntime(wait);}catch(RuntimeException|LinkageError ex){
+                com.mojang.logging.LogUtils.getLogger().error("IED asynchronous finalization failed",ex);
+                var cause=ex instanceof CompletionException&&ex.getCause()!=null?ex.getCause():ex;
+                fail("native solve: "+cause.getMessage());return false;
+            }
+        }
+        if(!wait&&!work.completion().isDone())return false;
         long began=System.nanoTime();
         boolean forced=!work.completion().isDone();
         Throwable error=null;
@@ -120,8 +162,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         var work=pending;
         if(work==null)return;
         requireCoordinator();
-        try{work.completion().join();}catch(CompletionException ignored){}
-        pending=null;
+        try{if(finalization!=null)finalization.join();else work.completion().join();}catch(CompletionException ignored){}
+        pending=null;runtime=null;finalization=null;settlementFrame=null;forgeWindows.clear();
         if(data!=null)data.grid().installCoordinatorBarrier(null);
     }
     private long totalTicks;
@@ -272,7 +314,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         requireCoordinator();
         // The synchronous Forge API returns an exact reservation without waiting
         // for the electrical owner. No unaccepted solve may be spent.
-        if(settling||!healthy()||requested<=0)return 0;
+        if(settling||finalization!=null||!healthy()||requested<=0)return 0;
         var a=forgeAccounts.get(id);
         if(a==null||!acceptedForgeDevice(a.position(),id))return 0;
         var old=forgeReservations.getOrDefault(id,a.ledger());var before=UrbanEnergyBridge.view(old);

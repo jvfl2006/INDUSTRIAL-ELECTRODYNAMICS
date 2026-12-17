@@ -31,7 +31,9 @@ final class NativeTeslaRF {
         var s=worlds.get(l);var c=s==null?null:s.channels.get(id);return c==null?0:c.delivered;
     }
     private static boolean validLayout(ServerLevel l,EmbeddedPermanentGrid grid,UUID id,BlockPos master,TeslaStructure.Layout layout){
-        var d=grid.deviceSpec(id).orElse(null);
+        return validLayout(l,grid.deviceSpec(id).orElse(null),master,layout);
+    }
+    private static boolean validLayout(ServerLevel l,EmbeddedPermanentGrid.Device d,BlockPos master,TeslaStructure.Layout layout){
         return d!=null&&d.type().equals("tesla")&&d.position()==master.asLong()
             &&PersistentGridFootprint.read(d.state()).verify(l)==PersistentGridFootprint.Status.COMPLETE
             &&NativeLoadedWorld.loaded(l,layout.top())&&TeslaStructure.valid(l,layout)
@@ -110,22 +112,32 @@ final class NativeTeslaRF {
         s.channels.keySet().retainAll(active);
     }
     static void settle(ServerLevel l,EmbeddedPermanentGrid grid){
-        var s=worlds.get(l);if(s==null)return;
+        var validated=validate(l,id->grid.deviceSpec(id).orElse(null),grid::suspended);
+        if(!validated.isEmpty())accept(l,grid.settleTeslaRF(validated));
+    }
+    static Map<UUID,Boolean> validate(ServerLevel l,EmbeddedPermanentGrid.WorldSolveFrame frame){
+        return validate(l,frame.specs()::get,frame.suspended()::contains);
+    }
+    private static Map<UUID,Boolean> validate(ServerLevel l,java.util.function.Function<UUID,EmbeddedPermanentGrid.Device> spec,java.util.function.Predicate<UUID> suspended){
+        var s=worlds.get(l);if(s==null)return Map.of();
         var validated=new LinkedHashMap<UUID,Boolean>();
         for(var entry:s.channels.entrySet()){
             var id=entry.getKey();var c=entry.getValue();var lease=c.lease;
-            if(grid.deviceSpec(id).isEmpty()||grid.suspended(id)||lease==null){c.rf.observe(0,.05);continue;}
-            boolean valid=validLayout(l,grid,id,lease.master(),lease.layout())&&(lease.target()==null?DischargeTargetResolver.clear(l,lease.origin(),lease.end(),null):clear(l,lease.origin(),lease.target()));
+            if(spec.apply(id)==null||suspended.test(id)||lease==null){c.rf.observe(0,.05);continue;}
+            boolean valid=validLayout(l,spec.apply(id),lease.master(),lease.layout())&&(lease.target()==null?DischargeTargetResolver.clear(l,lease.origin(),lease.end(),null):clear(l,lease.origin(),lease.target()));
             if(valid&&lease.target()!=null){
                 var target=lease.target();
                 if(target.view().kind()==DischargeTargetResolver.Kind.ENTITY)valid=l.getEntity(target.view().entityId()) instanceof LivingEntity e&&e.getUUID().equals(target.key())&&EntityArcTarget.eligible(e);
                 else if(target.view().kind()==DischargeTargetResolver.Kind.METAL)valid=ConductiveStructure.isMetal(l,target.view().block());
-                else if(target.key() instanceof EmbeddedPermanentGrid.Terminal t)valid=grid.deviceSpec(t.device()).isPresent();
+                else if(target.key() instanceof EmbeddedPermanentGrid.Terminal t)valid=spec.apply(t.device())!=null;
             }
             validated.put(id,valid);
         }
-        if(validated.isEmpty())return;
-        for(var entry:grid.settleTeslaRF(validated).entrySet()){
+        return Map.copyOf(validated);
+    }
+    static void accept(ServerLevel l,Map<UUID,Double> result){
+        var s=worlds.get(l);if(s==null)return;
+        for(var entry:result.entrySet()){
             var id=entry.getKey();var c=s.channels.get(id);var lease=c.lease;double j=entry.getValue();
             c.rf.observe(j,.05);c.lease=null;
             if(j>0)s.pending.add(new Emission(id,lease,j));

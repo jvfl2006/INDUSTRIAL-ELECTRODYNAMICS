@@ -668,20 +668,19 @@ public final class NativeAuthorityRuntime {
             var cableEffects=new ArrayList<PhysicalCableSnapshot>();
             final long prepared=System.nanoTime(),visualTick=level.getGameTime();
             final long[] settlementNanos={0};
-            data.submitAdvance(tick,128,compatibility.overheating(),g->{
+            data.submitRuntimeAdvance(tick,128,compatibility.overheating(),frame->{
                 long settling=System.nanoTime();
-                NativeTeslaRF.settle(level,g);
-                for(var c:data.worldFrame().physical()){
+                var rf=NativeTeslaRF.validate(level,frame);
+                for(var c:frame.physical()){
                     var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&visualTick%5==0))cableEffects.add(c);
                 }
-                settlementNanos[0]=System.nanoTime()-settling;
-            },()->{
+                settlementNanos[0]=System.nanoTime()-settling;return rf;
+            },(frame,rf)->{
                 long accepting=System.nanoTime();
-                // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
+                NativeTeslaRF.accept(level,rf);
                 NativeGeneratorBridge.settle(level,data.grid(),generatorDrives.rotors());
                 UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
-                var frame=data.worldFrame();
                 NativeTeslaRF.deliver(level,data.grid());
                 NativeWorldConductors.deliverDetachedDeviceEffects(level,frame.devices());
                 NativeWorldEffects.deliverDetached(level,frame.effects());

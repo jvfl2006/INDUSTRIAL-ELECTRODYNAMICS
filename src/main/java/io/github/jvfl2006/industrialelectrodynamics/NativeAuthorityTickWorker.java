@@ -48,5 +48,18 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         var batch=drainStaged();
         return submit(()->{batch.forEach(Runnable::run);grid.openForgeWindows(windows);grid.ownedTick(tick,substeps,heat);return grid.captureWorldSolve();});
     }
+    record Finalized(EmbeddedPermanentGrid.CheckpointFrame checkpoint,java.util.Map<java.util.UUID,Double> rf,java.util.List<java.util.UUID> retired){}
+    CompletableFuture<Finalized> finalizeInterval(EmbeddedPermanentGrid grid,
+            java.util.Map<java.util.UUID,EmbeddedPermanentGrid.ForgeWindow> windows,
+            java.util.Map<java.util.UUID,Boolean> rf,java.util.List<java.util.UUID> retired){
+        var batch=drainStaged();
+        return submit(()->{
+            batch.forEach(Runnable::run);
+            grid.closeForgeWindows(windows);
+            var energy=grid.settleTeslaRF(rf);
+            if(!retired.isEmpty())grid.editTopology(List.of(),retired,List.of(),List.of());
+            return new Finalized(grid.captureDeferredCheckpoint(),energy,List.copyOf(retired));
+        });
+    }
     @Override public void close(){requireCoordinator();executor.shutdown();}
 }

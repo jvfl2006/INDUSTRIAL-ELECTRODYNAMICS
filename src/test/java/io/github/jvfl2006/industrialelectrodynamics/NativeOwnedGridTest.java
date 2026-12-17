@@ -367,6 +367,24 @@ class NativeOwnedGridTest {
             assertNotNull(frame.get());assertThrows(NullPointerException.class,authority::worldFrame);
         }
     }
+    @Test void runtimeFinalizationDoesNotPublishUnacceptedState(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000)));
+            int[] callbacks={0,0};var coordinator=Thread.currentThread();var grid=authority.grid();
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->{
+                assertSame(coordinator,Thread.currentThread());assertEquals(0,grid.status().solvedTicks());callbacks[0]++;
+                return java.util.Map.of();
+            },(frame,rf)->{assertSame(coordinator,Thread.currentThread());assertEquals(1,grid.status().solvedTicks());callbacks[1]++;}));
+            assertEquals(1000,authority.exchangeForgeEnergy(id(55),1000,false,false,1));
+            assertEquals(0,authority.save(new CompoundTag()).getLong("TotalTicks"));
+            assertTrue(authority.finishPending(true));
+            assertArrayEquals(new int[]{1,1},callbacks);
+            assertEquals(24000,authority.forgeEnergyView(id(55)).stored(),1e-6);
+            assertFalse(authority.finishPending(false));assertEquals(1,authority.totalTicks());
+        }
+    }
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);
