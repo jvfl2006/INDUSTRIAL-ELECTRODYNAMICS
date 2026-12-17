@@ -15,6 +15,9 @@ class NativeOwnedGridTest {
         source.putBoolean("Enabled",true);
         source.putBoolean("EarthReference",false);
         source.putDouble("DC",24);
+        source.putDouble("RMS",0);
+        source.putDouble("Hz",0);
+        source.putDouble("Phase",0);
         source.putDouble("Resistance",.01);
         source.putDouble("TripAmps",10000);
         var s = new CompoundTag(); s.put("IEDSource",source);
