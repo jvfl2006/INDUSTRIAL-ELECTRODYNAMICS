@@ -43,6 +43,20 @@ final class UrbanEnergyBridge {
   else{n.putDouble("stored",v.stored()-amount);n.putDouble("output",n.getDouble("output")+amount);}
   return n;
  }
+ // The frozen window has already been returned to the buffer by the owner.
+ // Late transfers consume only its unused escrow, even if this solve faulted.
+ static CompoundTag lateLedger(CompoundTag previous,int amount,EmbeddedPermanentGrid.EnergyView receipt){
+  var v=view(previous);
+  if(amount<=0||amount>MAX_FE_TICK||v.importMode()!=receipt.importMode()||receipt.used()<0||receipt.used()>MAX_FE_TICK)
+   throw new IllegalArgumentException("invalid late FE receipt");
+  var n=previous.copy();
+  double stored=v.stored()+(v.importMode()?amount*EFF:-amount);
+  if(!Double.isFinite(stored)||stored< -1e-7||stored>CAPACITY+1e-7)throw new IllegalStateException("late FE escrow overflow");
+  n.putDouble("stored",Math.max(0,Math.min(CAPACITY,stored)));
+  if(v.importMode()){n.putDouble("input",n.getDouble("input")+amount);n.putDouble("loss",n.getDouble("loss")+amount*(1-EFF));}
+  else n.putDouble("output",n.getDouble("output")+amount);
+  n.putLong("tick",receipt.exchangeTick());n.putInt("used",receipt.used());return n;
+ }
  private UrbanEnergyBridge(){}
  static final class BlockView extends IedHorizontalDeviceBlock implements IedEntityBlock<IedDeviceBlockEntity>{
   BlockView(Properties p){super(p);}
@@ -114,6 +128,11 @@ final class UrbanEnergyBridge {
    externalWindow=0;if(traded>0){exchangeTick=after.exchangeTick();used=after.used();}
    if(stored<0||stored>CAPACITY+1e-7)throw new IllegalStateException("FE window overflow");
    stored=Math.min(CAPACITY,stored);
+  }
+  void applyLateReceipt(int amount,EmbeddedPermanentGrid.EnergyView receipt){
+   if(externalWindow!=0)throw new IllegalStateException("FE window still open");
+   var n=lateLedger(ledger(),amount,receipt);
+   stored=n.getDouble("stored");inJ=n.getDouble("input");outJ=n.getDouble("output");loss=n.getDouble("loss");exchangeTick=n.getLong("tick");used=n.getInt("used");
   }
   Model(CompoundTag state){super(state);var n=saved.getCompound("IEDUrbanFE");enabled=n.getBoolean("enabled");importMode=n.getBoolean("import");fault=n.getBoolean("fault");stored=n.getDouble("stored");loss=n.getDouble("loss");inJ=n.getDouble("input");outJ=n.getDouble("output");exchangeTick=n.contains("tick",99)?n.getLong("tick"):Long.MIN_VALUE;used=n.getInt("used");externalWindow=n.getInt("externalWindow");
    if(externalWindow<0||externalWindow>MAX_FE_TICK||!Double.isFinite(stored)||stored<0||stored>capacityLimit()+1e-7||!Double.isFinite(loss)||loss<0||!Double.isFinite(inJ)||inJ<0||!Double.isFinite(outJ)||outJ<0||used<0||used>MAX_FE_TICK)throw new IllegalArgumentException("Invalid FE ledger");

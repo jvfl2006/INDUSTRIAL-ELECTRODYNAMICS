@@ -71,7 +71,7 @@ public final class NativeAuthorityRuntime {
     static NativeAuthoritySavedData openCommitted(ServerLevel level){check(level);return committed.computeIfAbsent(level,NativeAuthoritySavedData::open);}
     static NativeAuthoritySavedData commitSmoke(ServerLevel level){return compatibility.commitSmoke(level);}
     // Legacy hooks only fence the old solver. The native authority submits
-    // exactly once at dimension END, regardless of legacy callback order.
+    // at dimension END and, when behind, once more at START.
     static boolean fenceLegacy(ServerLevel level){
         check(level);var data=committed.get(level);
         if(data==null||!data.owns())return false;
@@ -709,7 +709,10 @@ public final class NativeAuthorityRuntime {
         }
         // No deadline join on the world thread. A complete frame is accepted
         // exactly once; an overloaded electrical clock may fall behind.
-        if(data!=null&&data.owns())data.finishPending(false);
+        if(data!=null&&data.owns()){
+            data.finishPending(false);
+            if(data.offerCatchUp(l.getServer().getTickCount()))advanceCommitted(l,data);
+        }
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void pollCompleted(TickEvent.ServerTickEvent ev){

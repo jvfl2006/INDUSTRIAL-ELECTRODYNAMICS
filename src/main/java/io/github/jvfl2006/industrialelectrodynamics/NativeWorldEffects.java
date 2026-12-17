@@ -127,7 +127,7 @@ public final class NativeWorldEffects {
             }
         }
     }
-    private static void contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state,List<NativeWorldConductors.Port> conductors){
+    private static boolean contacts(ServerLevel level,EmbeddedPermanentGrid grid,State state,List<NativeWorldConductors.Port> conductors){
         var wanted=new HashMap<UUID,EmbeddedTransientEffects.ContactSpec>();
         // Loaded entity collision queries complement LivingTickEvent: a
         // resident entity must not disappear from the electrical world merely
@@ -197,9 +197,9 @@ public final class NativeWorldEffects {
         for(var entry:state.contacts.entrySet())if(!Objects.equals(entry.getValue(),wanted.get(entry.getKey())))grid.removeContactEffect(entry.getKey());
         var groups=new LinkedHashMap<UUID,List<EmbeddedPermanentGrid.Terminal>>();
         for(var entry:wanted.entrySet())groups.put(entry.getKey(),entry.getValue().ports());
-        grid.setWorldConnections(NativeMetalContacts.scan(level,grid,conductors),groups);
-        for(var spec:wanted.values())grid.contactEffect(spec);
-        state.contacts.clear();state.contacts.putAll(wanted);state.observed.clear();
+        boolean changed=grid.stageWorldConnections(NativeMetalContacts.scan(level,grid,conductors),groups);
+        for(var spec:wanted.values())grid.stageWorldContact(spec);
+        state.contacts.clear();state.contacts.putAll(wanted);state.observed.clear();return changed;
     }
     private static List<NativeWorldConductors.Port> ports(ServerLevel l,EmbeddedPermanentGrid grid){
         var out=new ArrayList<NativeWorldConductors.Port>();
@@ -305,12 +305,19 @@ public final class NativeWorldEffects {
     static void prepare(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=state(l);var ports=ports(l,grid);
         s.moving=ports.stream().filter(p->{var d=grid.deviceSpec(p.terminal().device()).orElse(null);return d!=null&&d.type().startsWith("grid:")&&GridKind.valueOf(d.type().substring(5)).airSwitch;}).toList();
-        contacts(l,grid,s,ports);arcs(l,grid,s,ports);
+        boolean topologyChanged=contacts(l,grid,s,ports);
+        if(topologyChanged){
+            // Arc geometry and voltage belong to the last accepted topology.
+            // Revalidate against the next accepted interval rather than forcing
+            // an owner barrier or carrying arcs across a split island.
+            for(var id:s.arcs.keySet())grid.removeArcEffect(id);
+            s.arcs.clear();
+        }else arcs(l,grid,s,ports);
         grid.monitorEffectTerminals(ports.stream().map(NativeWorldConductors.Port::terminal).distinct().toList());
         NativeTeslaRF.prepare(l,grid,ports);
         // Apply after other world topology/effect preparation; no later topology
         // rebuild should detach the event before its single logical solve.
-        strike(l,grid,s,ports);
+        if(!topologyChanged)strike(l,grid,s,ports);
     }
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
         var frame=grid.drainEffects();
@@ -335,3 +342,4 @@ public final class NativeWorldEffects {
         }
     }
 }
+

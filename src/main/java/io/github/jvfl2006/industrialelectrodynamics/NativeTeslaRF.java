@@ -91,7 +91,7 @@ final class NativeTeslaRF {
             if(!validLayout(l,grid,d.id(),master,layout))continue;
             active.add(d.id());var c=s.channels.computeIfAbsent(d.id(),k->new Channel());c.lease=null;c.delivered=0;
             var a=Vec3.atCenterOf(layout.top()).add(0,.51,0);boolean wet=l.isRainingAt(layout.top().above());
-            var panel=grid.livePanel(d.id());double field=RFDischarge.field(panel.getDouble("stored"));
+            var panel=grid.acceptedPanel(d.id());double field=RFDischarge.field(panel.getDouble("stored"));
             var target=select(l,grid,ports,a,master,layout,c,field,wet);c.target=target;
             var mode=target==null?RFDischarge.freeMode(field):RFDischarge.Mode.ARC;
             Vec3 end=target==null?null:target.view().point();

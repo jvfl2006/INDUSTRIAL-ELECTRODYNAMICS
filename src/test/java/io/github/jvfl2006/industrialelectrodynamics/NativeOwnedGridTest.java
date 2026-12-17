@@ -351,6 +351,9 @@ class NativeOwnedGridTest {
             assertTrue(authority.finishPending(true));
             assertEquals(2,authority.nextRuntimeTick(25));
             assertEquals(24,authority.numericalLag(25));
+            assertFalse(authority.offerCatchUp(2));
+            assertTrue(authority.offerCatchUp(25));
+            assertFalse(authority.offerCatchUp(25));
             assertTrue(authority.submitAdvance(2,128,true,g->{},()->{}));
             assertTrue(authority.finishPending(true));
             assertEquals(2,authority.totalTicks());
@@ -383,6 +386,54 @@ class NativeOwnedGridTest {
             assertArrayEquals(new int[]{1,1},callbacks);
             assertEquals(24000,authority.forgeEnergyView(id(55)).stored(),1e-6);
             assertFalse(authority.finishPending(false));assertEquals(1,authority.totalTicks());
+        }
+    }
+    @Test void forgeTransfersDuringFinalizationReplayAndPersistExactlyOnce(){
+        for(boolean importing:new boolean[]{false,true})try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();double base=25000;
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(importing,base)));
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertEquals(1000,authority.exchangeForgeEnergy(id(55),1000,importing,false,1));
+            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while(!authority.finalizationPending()&&System.nanoTime()<deadline){
+                authority.finishPending(false);Thread.yield();
+            }
+            assertTrue(authority.finalizationPending());
+            assertEquals(9000,authority.exchangeForgeEnergy(id(55),10000,importing,true,1));
+            assertEquals(2000,authority.exchangeForgeEnergy(id(55),2000,importing,false,1));
+            assertEquals(0,authority.asyncTiming().waits());
+            assertTrue(authority.finishPending(true));
+            double expected=base+(importing?3000*UrbanEnergyBridge.EFF:-3000);
+            assertEquals(expected,authority.forgeEnergyView(id(55)).stored(),1e-6);
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertEquals(expected,restored.forgeEnergyView(id(55)).stored(),1e-6);
+            }
+            assertTrue(authority.submitRuntimeAdvance(2,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertTrue(authority.finishPending(true));
+            var ledger=authority.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE");
+            assertEquals(expected,ledger.getDouble("stored"),1e-6);
+            assertEquals(3000,ledger.getDouble(importing?"input":"output"),1e-6);
+            assertEquals(importing?3000*(1-UrbanEnergyBridge.EFF):0,ledger.getDouble("loss"),1e-6);
+        }
+    }
+    @Test void sampledTopologyDoesNotMutateAcceptedProjectionBeforeOwnerInterval(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000)));
+            assertTrue(authority.submitRuntimeAdvance(1,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertTrue(authority.finishPending(true));
+            var grid=authority.grid();var a=new EmbeddedPermanentGrid.Terminal(id(1),0);
+            var b=new EmbeddedPermanentGrid.Terminal(id(55),0);
+            assertFalse(grid.effectConnected(a,b));
+            assertTrue(grid.stageWorldConnections(java.util.List.of(new NativeEarthTopology.Contact(a,b)),java.util.Map.of()));
+            assertFalse(grid.effectConnected(a,b));
+            assertTrue(authority.submitRuntimeAdvance(2,128,true,frame->java.util.Map.of(),(frame,rf)->{}));
+            assertFalse(grid.effectConnected(a,b));
+            assertTrue(authority.finishPending(true));
+            assertTrue(grid.effectConnected(a,b));
+            assertFalse(grid.stageWorldConnections(java.util.List.of(new NativeEarthTopology.Contact(b,a)),java.util.Map.of()));
         }
     }
     @Test void pendingRuntimeRestoresLastAcceptedVoltageProjectionAfterPreparation(){

@@ -168,14 +168,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void worldTopology(List<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> contacts,Map<UUID,List<Terminal>> instruments){
         editable();
         if(worldMetal.equals(metal)&&worldContacts.equals(contacts)&&worldInstruments.equals(instruments))return;
-        readProjection=null;
         var oldMetal=worldMetal;var oldContacts=worldContacts;var oldInstruments=worldInstruments;
         worldMetal=List.copyOf(metal);worldContacts=Map.copyOf(contacts);worldInstruments=Map.copyOf(instruments);
         try{replace(new LinkedHashMap<>(devices),new LinkedHashMap<>(cables),null,true);}
         catch(RuntimeException|LinkageError ex){worldMetal=oldMetal;worldContacts=oldContacts;worldInstruments=oldInstruments;throw ex;}
     }
     void setWorldConnections(Collection<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> groups){
-        if(dispatchFromCoordinator()){var copy=new LinkedHashMap<UUID,List<Terminal>>();groups.forEach((id,ports)->copy.put(id,List.copyOf(ports)));var links=List.copyOf(metal);var p=readProjection;if(p!=null&&p.metal().equals(links)&&p.contacts().equals(copy))return;ownerCommand(()->setWorldConnections(links,Map.copyOf(copy)),false);return;}
+        if(dispatchFromCoordinator()){var copy=new LinkedHashMap<UUID,List<Terminal>>();groups.forEach((id,ports)->copy.put(id,List.copyOf(ports)));var links=List.copyOf(metal);var p=readProjection;if(p!=null&&p.metal().equals(links)&&p.contacts().equals(copy))return;ownerCommand(()->setWorldConnections(links,Map.copyOf(copy)),true);return;}
         editable();if(metal.size()>1024||groups.size()>256)throw new IllegalArgumentException("transient world capacity");
         var links=new ArrayList<NativeEarthTopology.Contact>();
         for(var link:metal){
@@ -192,8 +191,36 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         worldTopology(next,contacts,worldInstruments);
     }
+    /** World sampling produces immutable topology inputs. Rebuilds occur on the
+     * electrical owner before the next interval, not in the dimension tick. */
+    boolean stageWorldConnections(Collection<NativeEarthTopology.Contact> metal,Map<UUID,List<Terminal>> groups){
+        if(metal.size()>1024||groups.size()>256)throw new IllegalArgumentException("transient world capacity");
+        var links=metal.stream().filter(l->!l.a().equals(l.b()))
+            .map(l->TERMINAL_ORDER.compare(l.a(),l.b())<0?l:new NativeEarthTopology.Contact(l.b(),l.a()))
+            .distinct().sorted(Comparator.comparing(NativeEarthTopology.Contact::a,TERMINAL_ORDER).thenComparing(NativeEarthTopology.Contact::b,TERMINAL_ORDER)).toList();
+        var normalized=new LinkedHashMap<UUID,List<Terminal>>();
+        groups.forEach((id,ports)->{var terms=orderedTerminals(ports);if(terms.size()>8)throw new IllegalArgumentException("too many contact ports");if(terms.size()>1)normalized.put(id,terms);});
+        var detached=Map.copyOf(normalized);
+        if(dispatchFromCoordinator()){
+            var p=readProjection;
+            if(p!=null&&p.metal().equals(links)&&p.contacts().equals(detached))return false;
+            authorityWorker.stage(()->setWorldConnections(links,detached));return true;
+        }
+        boolean changed=!worldMetal.equals(links)||!worldContacts.equals(detached);
+        setWorldConnections(links,detached);return changed;
+    }
+    void stageWorldContact(EmbeddedTransientEffects.ContactSpec spec){
+        Runnable apply=()->{
+            var first=spec.ports().get(0);
+            if(!spec.ports().stream().allMatch(t->validTransient(devices,t)&&effectConnected(first,t))||spec.soil()>0&&!effectGrounded(first)){
+                removeContactEffect(spec.entity());return;
+            }
+            contactEffect(spec);
+        };
+        if(dispatchFromCoordinator())authorityWorker.stage(apply);else apply.run();
+    }
     void setWorldInstrument(UUID id,Collection<Terminal> terminals){
-        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);ownerCommand(()->setWorldInstrument(id,detached_terminals),false);return;}
+        if(dispatchFromCoordinator()){var detached_terminals=List.copyOf(terminals);ownerCommand(()->setWorldInstrument(id,detached_terminals),true);return;}
         editable();var next=new LinkedHashMap<>(worldInstruments);var terms=orderedTerminals(terminals);
         if(terms.size()>2)throw new IllegalArgumentException("too many probe ports");
         for(var t:terms)validateTerminal(devices,t);
@@ -1458,6 +1485,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         };
         if(dispatchFromCoordinator())authorityWorker.stage(apply);
         else apply.run();
+    }
+    void stageLateForgeEnergy(UUID id,int amount,EnergyView before,EnergyView receipt,EnergyView after){
+        Runnable apply=()->{
+            if(!energyView(id).equals(before))throw new IllegalStateException("late FE replay base mismatch "+id);
+            energyBridge(id).applyLateReceipt(amount,receipt);
+            if(!energyView(id).equals(after))throw new IllegalStateException("late FE replay mismatch "+id);
+        };
+        if(dispatchFromCoordinator())authorityWorker.stage(apply);else apply.run();
     }
     record ForgeWindow(int limit,int traded,EnergyView before,EnergyView after){
         ForgeWindow trade(int count,EnergyView next){return new ForgeWindow(limit,traded+count,before,next);}
