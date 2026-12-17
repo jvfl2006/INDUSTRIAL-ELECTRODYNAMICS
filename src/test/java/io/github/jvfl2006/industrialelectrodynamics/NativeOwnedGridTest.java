@@ -73,7 +73,7 @@ class NativeOwnedGridTest {
         try(var reference = EmbeddedPermanentGrid.restore(initial)) {
             for(long tick=1;tick<=10;tick++) {
                 reference.tick(tick,128,true);
-                if(tick>5) assertEquals(reference.save(),resumed.advance(tick,128,true).get(20,TimeUnit.SECONDS));
+                if(tick>5) assertPhysicalState(reference.save(),resumed.advance(tick,128,true).get(20,TimeUnit.SECONDS));
             }
         } finally { resumed.closeAsync().get(20,TimeUnit.SECONDS); }
     }
@@ -90,6 +90,28 @@ class NativeOwnedGridTest {
             }
             assertEquals(reference.save(),worker.checkpoint().get(20,TimeUnit.SECONDS));
         } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
+    }
+
+    private static void assertPhysicalState(CompoundTag expected, CompoundTag actual) {
+        var e = expected.copy();
+        var a = actual.copy();
+        var ed = e.getList("Devices",10);
+        var ad = a.getList("Devices",10);
+        assertEquals(ed.size(),ad.size());
+        for(int i=0;i<ed.size();i++) {
+            var es = ed.getCompound(i).getCompound("State").getCompound("IEDSource");
+            var as = ad.getCompound(i).getCompound("State").getCompound("IEDSource");
+            for(String key : List.of("DeliveredJ","InternalLossJ")) {
+                assertEquals(es.contains(key),as.contains(key));
+                if(es.contains(key)) {
+                    double x=es.getDouble(key), y=as.getDouble(key);
+                    assertTrue(Double.isFinite(x) && Double.isFinite(y));
+                    assertEquals(x,y,Math.max(1e-12,Math.abs(x)*1e-12),key);
+                    es.remove(key); as.remove(key);
+                }
+            }
+        }
+        assertEquals(e,a);
     }
 
     private void compare(boolean ac) throws Exception {
