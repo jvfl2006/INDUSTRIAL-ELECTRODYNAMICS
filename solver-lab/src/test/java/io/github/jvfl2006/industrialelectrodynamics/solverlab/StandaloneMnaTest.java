@@ -43,6 +43,41 @@ class StandaloneMnaTest {
         assertEquals(-120/1.025/10,e.stateVector().get(1,0),1e-6);
         assertTrue(h.countUpdates);
     }
+    @Test void stationaryReuseRequiresIdenticalPhysicalEquations(){
+        var h=new Host(2);h.nativePrecision=true;var e=h.engine;
+        e.allocate(2);e.jacobianPrepareForWrite();
+        e.jacobianAdd(0,0,2);e.jacobianAdd(1,1,1);e.finishJacobianWrite();
+        e.zeroRHS();e.rhsAdd(0,12);e.singleTick();
+        e.singleTick(); // verify the unchanged equations before enabling reuse
+        long initialResiduals=e.nonlinearWork().residualEvaluations();
+        e.zeroRHS();e.rhsAdd(0,12);e.singleTick();
+        assertEquals(1,e.stationaryReuses());
+        assertEquals(initialResiduals,e.nonlinearWork().residualEvaluations());
+        assertEquals(6,e.stateVector().get(0,0),1e-9);
+        e.zeroRHS();e.rhsAdd(0,16);e.singleTick();
+        assertEquals(1,e.stationaryReuses());assertEquals(8,e.stateVector().get(0,0),1e-9);
+        e.jacobianAdd(0,0,2);e.singleTick();
+        assertEquals(1,e.stationaryReuses());assertEquals(4,e.stateVector().get(0,0),1e-9);
+        e.stateVector().set(0,0,1);e.singleTick();
+        assertEquals(1,e.stationaryReuses());assertEquals(4,e.stateVector().get(0,0),1e-9);
+        h.instrumentRow=0;e.singleTick();
+        assertEquals(1,e.stationaryReuses());assertTrue(e.lastSolveValid());
+        h.hooks.add(new MnaHost.IterationHook(){
+            @Override public void startIteration(int iteration){h.iterationCalls++;}
+        });
+        e.singleTick();assertTrue(h.iterationCalls>0);assertEquals(1,e.stationaryReuses());
+    }
+    @Test void stationaryReusePeriodicallyRevalidates(){
+        var h=new Host(1);h.nativePrecision=true;var e=h.engine;
+        e.allocate(1);e.jacobianPrepareForWrite();e.jacobianAdd(0,0,1);e.finishJacobianWrite();
+        e.zeroRHS();e.rhsAdd(0,1);e.singleTick();
+        e.singleTick();
+        long start=e.nonlinearWork().residualEvaluations();
+        for(int i=0;i<257;i++)e.singleTick();
+        assertEquals(256,e.stationaryReuses());
+        assertTrue(e.nonlinearWork().residualEvaluations()>start);
+        assertTrue(e.isConverged());assertEquals(1,e.stateVector().get(0,0),1e-9);
+    }
     @Test void sparseNetworkAndAlternatingExcitation(){
         var h=new Host(12);var e=h.engine;int source=h.size-1;
         e.allocate(h.size);e.jacobianPrepareForWrite();
@@ -235,3 +270,4 @@ class StandaloneMnaTest {
         assertTrue(h.iterationCalls>=3);assertEquals(10,e.stateVector().get(0,0),1e-7);
     }
 }
+

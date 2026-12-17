@@ -225,18 +225,18 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // Session-local counters for diagnostics; never persisted or used to
     // change the numerical model, limits, or simulation clock.
     record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched,
-                        long solves,long factorizations,long cacheHits,long residualEvaluations,long activeRescues,long refinedDirections){}
-    private record SolverWork(long solves,long factorizations,long cacheHits,long residuals,long rescues,long refinements){
+                        long solves,long factorizations,long cacheHits,long residualEvaluations,long activeRescues,long refinedDirections,long stationaryReuses){}
+    private record SolverWork(long solves,long factorizations,long cacheHits,long residuals,long rescues,long refinements,long stationaryReuses){
         static SolverWork capture(Island island){
             var n=island.network;var m=n.matrixWork();var r=n.nonlinearWork();var f=n.refinementWork();
             return new SolverWork(m==null?0:m.solves(),m==null?0:m.factorizations(),m==null?0:m.cacheHits(),
-                r==null?0:r.residualEvaluations(),r==null?0:r.attempts(),f==null?0:f.accepted());
+                r==null?0:r.residualEvaluations(),r==null?0:r.attempts(),f==null?0:f.accepted(),n.stationaryReuses());
         }
         SolverWork minus(SolverWork start){return new SolverWork(solves-start.solves,factorizations-start.factorizations,
-            cacheHits-start.cacheHits,residuals-start.residuals,rescues-start.rescues,refinements-start.refinements);}
+            cacheHits-start.cacheHits,residuals-start.residuals,rescues-start.rescues,refinements-start.refinements,stationaryReuses-start.stationaryReuses);}
         SolverWork plus(SolverWork other){return new SolverWork(solves+other.solves,factorizations+other.factorizations,
-            cacheHits+other.cacheHits,residuals+other.residuals,rescues+other.rescues,refinements+other.refinements);}
-        static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0);
+            cacheHits+other.cacheHits,residuals+other.residuals,rescues+other.rescues,refinements+other.refinements,stationaryReuses+other.stationaryReuses);}
+        static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0,0);
     }
     private TickWorkload lastWorkload;
     TickWorkload lastWorkload(){check();return lastWorkload;}
@@ -1027,7 +1027,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             solvedTicks++;
             activeIslandsValidatedLastTick=true;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size(),
-                solverWork.solves(),solverWork.factorizations(),solverWork.cacheHits(),solverWork.residuals(),solverWork.rescues(),solverWork.refinements());
+                solverWork.solves(),solverWork.factorizations(),solverWork.cacheHits(),solverWork.residuals(),solverWork.rescues(),solverWork.refinements(),solverWork.stationaryReuses());
             if(timelineActive()){
                 traceLine("EFFECTS "+gameTick+" "+effectFrame+" device_effects="+deviceEffects);
                 if(timeline.lastTick()){
@@ -1611,3 +1611,4 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         check();if(timelineActive())timeline.finish("PARTIAL: grid closed");for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
     }
 }
+

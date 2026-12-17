@@ -53,6 +53,46 @@ public class JavaMNA implements IMNA {
     private long retiredFactors,retiredSolves,retiredCacheHits,retiredRefinementAttempts,retiredRefinementAccepted;
     public record NonlinearWork(long attempts,long successes,long fallbacks,long residualEvaluations){}
     public NonlinearWork nonlinearWork(){return new NonlinearWork(activeAttempts,activeSuccesses,activeFallbacks,residualEvaluations);}
+    // Exact stationary linear re-use. Physical pre/post hooks still execute in
+    // ElectricalNetwork; only the unchanged algebraic residual is reused.
+    // All buffers are owned by this MNA instance, never shared between islands.
+    private double[] stationaryRhs, stationaryState, stationaryLimits;
+    private long stationaryVersion=-1, stationaryReuses;
+    private int stationaryAge;
+    private double stationaryNorm;
+    private static final int STATIONARY_RECHECK=256;
+    public long stationaryReuses(){return stationaryReuses;}
+    private void invalidateStationary(){stationaryVersion=-1;stationaryAge=0;}
+    private boolean stationaryEligible(){
+        return network.scaleAwareResiduals()&&!network.hasHooks()&&warmUpTicks==0;
+    }
+    private boolean reuseStationary(){
+        if(!stationaryEligible()||!lastSolveValid||stationaryVersion!=Jacobian.numericVersion()
+                ||stationaryAge>=STATIONARY_RECHECK||stationaryRhs==null)return false;
+        for(int row=0;row<RHSVector.getNumRows();row++){
+            if(RHSVector.data[row]!=stationaryRhs[row]||StateVector.data[row]!=stationaryState[row]
+                    ||network.nativeAbsoluteResidualLimit(row)!=stationaryLimits[row])return false;
+        }
+        int limit=network.maxIterations(false);
+        if(limit<=0)return false;
+        stationaryAge++;
+        stationaryReuses++;
+        verifyConvergence(stationaryNorm,0,limit);
+        return true;
+    }
+    private void rememberStationary(double norm){
+        if(!stationaryEligible()||!lastSolveValid){invalidateStationary();return;}
+        int n=RHSVector.getNumRows();
+        if(stationaryRhs==null||stationaryRhs.length!=n){
+            stationaryRhs=new double[n];stationaryState=new double[n];stationaryLimits=new double[n];
+        }
+        System.arraycopy(RHSVector.data,0,stationaryRhs,0,n);
+        System.arraycopy(StateVector.data,0,stationaryState,0,n);
+        for(int row=0;row<n;row++)stationaryLimits[row]=network.nativeAbsoluteResidualLimit(row);
+        stationaryVersion=Jacobian.numericVersion();
+        stationaryNorm=norm;
+        stationaryAge=0;
+    }
     private double rawResidual=Double.NaN;
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
@@ -114,11 +154,12 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void hooksChanged() {
-
+        invalidateStationary();
     }
 
     @Override
     public void setPrecision(double absoluteCriterion, double relativeCriterion, double minimumPrecision, double searchAlpha) {
+        invalidateStationary();
         this.absoluteStoppingCriterion = absoluteCriterion;
         this.relativeStoppingCriterion = relativeCriterion;
         this.minimumAllowedPrecision = minimumPrecision;
@@ -127,6 +168,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void warmUp(int ticks) {
+        invalidateStationary();
         if(ticks == -1 || warmUpTicks == -1) {
             warmUpTicks = -1;
             return;
@@ -205,6 +247,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void allocate(int size) {
+        invalidateStationary();
         var previousMatrix=SCALING?ScaledJ:Jacobian;
         if(previousMatrix!=null){
             var work=previousMatrix.work();var refinement=previousMatrix.refinementWork();
@@ -469,6 +512,8 @@ public class JavaMNA implements IMNA {
     @Override
     public void singleTick() {
         lastIterations=-1;lastResidual=Double.NaN;
+        if(reuseStationary())return;
+        invalidateStationary();
         PERF.start();
         int maxIterations = network.maxIterations(network.hasHooks());
         boolean safeguarded=network.scaleAwareResiduals()&&hasSafeguardedPort();
@@ -587,7 +632,13 @@ public class JavaMNA implements IMNA {
                     computeResidual();
                     double testNorm = evaluateResidual();
                     if(testNorm < norm || (nativePrecision&&testNorm<=1)){
-                        accepted=true;break;
+                        accepted=true;
+                        if(nativePrecision&&!network.hasHooks()&&testNorm<=1){
+                            verifyConvergence(testNorm,i+1,maxIterations);
+                            PERF.end();
+                            return;
+                        }
+                        break;
                     }
                     double deltaAlpha = (1 - alpha) * 0.5;
                     alpha += deltaAlpha;
@@ -614,6 +665,10 @@ public class JavaMNA implements IMNA {
             norm = evaluateResidual();
         }
         verifyConvergence(norm, i, maxIterations);
+        // A zero-iteration result means the previous physical state already
+        // satisfies the newly assembled equations. Avoid copying vectors on
+        // moving AC solutions or other changing linear histories.
+        if(i==0)rememberStationary(norm);
         PERF.end();
     }
 
@@ -625,6 +680,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void zeroState() {
+        invalidateStationary();
         converged = true;lastSolveValid=true;lastIterations=0;lastResidual=0;
         if(StateVector != null)
             StateVector.zero();
@@ -632,6 +688,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void jacobianPrepareForWrite() {
+        invalidateStationary();
         enableRowExchange = false;
         Jacobian.denseZero();
     }
@@ -797,3 +854,4 @@ public class JavaMNA implements IMNA {
         }
     }
 }
+

@@ -300,6 +300,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public JavaMNA.NonlinearWork nonlinearWork(){return mna instanceof JavaMNA java?java.nonlinearWork():null;}
     public DynamicallyTypedMatrix.RefinementWork refinementWork(){return mna instanceof JavaMNA java?java.refinementWork():null;}
     public DynamicallyTypedMatrix.Work matrixWork(){return mna instanceof JavaMNA java?java.matrixWork():null;}
+    public long stationaryReuses(){return mna instanceof JavaMNA java?java.stationaryReuses():0;}
     public int lastSolveIterations(){return mna instanceof JavaMNA java?java.lastIterations():-1;}
     public double lastSolveResidual(){return mna instanceof JavaMNA java?java.lastResidual():Double.NaN;}
 
@@ -836,3 +837,4 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         }
     }
 }
+
