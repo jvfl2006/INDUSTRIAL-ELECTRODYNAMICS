@@ -285,6 +285,38 @@ class NativeOwnedGridTest {
         }
     }
 
+    @Test void acceptedPanelRemainsDetachedWhileSolveIsPending(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            var grid=authority.grid();grid.viewPresent(id(1),true);
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));
+            var panel=grid.acceptedPanel(id(1));
+            panel.putString("callerMutation","not shared");
+            assertFalse(grid.acceptedPanel(id(1)).contains("callerMutation"));
+            assertTrue(authority.hasPending());
+            assertEquals(0,authority.asyncTiming().waits());
+            assertTrue(authority.finishPending(true));
+        }
+    }
+    @Test void failedSettlementDoesNotRestoreReservedExport(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000)));
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));assertTrue(authority.finishPending(true));
+            double base=authority.forgeEnergyView(id(55)).stored();
+            assertEquals(1000,authority.exchangeForgeEnergy(id(55),1000,false,false,2));
+            assertTrue(authority.submitAdvance(2,128,true,g->{throw new IllegalStateException("test settlement failure");},()->{}));
+            assertFalse(authority.finishPending(true));assertFalse(authority.healthy());
+            assertEquals(1,authority.totalTicks());
+            var saved=authority.save(new CompoundTag());
+            try(var restored=NativeAuthoritySavedData.load(saved)){
+                assertFalse(restored.healthy());
+                assertEquals(base-1000,restored.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE").getDouble("stored"),1e-6);
+            }
+        }
+    }
+
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);

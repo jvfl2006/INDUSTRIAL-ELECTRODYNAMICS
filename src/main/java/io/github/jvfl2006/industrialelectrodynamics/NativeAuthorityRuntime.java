@@ -359,7 +359,10 @@ public final class NativeAuthorityRuntime {
     }
     static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){
         return read(level,view,(grid,id)->{
-            var panel=grid.livePanel(id);
+            var panel=grid.acceptedPanel(id);
+            if(UrbanEnergyBridge.TYPE.equals(view.nativeDeviceType()))
+                committed.get(level).projectDevice(view.getBlockPos().asLong(),id,UrbanEnergyBridge.TYPE)
+                    .ifPresent(state->panel.merge(state.getCompound("IEDUrbanFE")));
             panel.putBoolean("numericalSuspended",grid.suspended(id));
             if(view instanceof UrbanDistributionBoard.EntityView)UrbanDistributionBoard.linkCounts(grid,id,panel);
             if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire())panel.putInt("light",grid.suspended(id)?0:lab.getBlockState().getValue(NativeUrbanLampBlock.LIGHT));
@@ -608,12 +611,12 @@ public final class NativeAuthorityRuntime {
             // Audio consumes read-only, post-solve observations, never persistent electrical history.
             if(view.hasTransformerAudio()&&Math.floorMod(level.getGameTime()+pos.asLong(),20)==0){
                 var grid=data.grid();
-                view.updateTransformerAudio(grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id()));
+                view.updateTransformerAudio(grid.suspended(spec.id())?new CompoundTag():grid.acceptedPanel(spec.id()));
             }
             if(view instanceof NativeLabDeviceEntity lab&&lab.kind().luminaire()){
                 var grid=data.grid();var state=lab.getBlockState();
                 if(grid.suspended(spec.id())||Math.floorMod(level.getGameTime()+pos.asLong(),4)==0){
-                    var panel=grid.suspended(spec.id())?new CompoundTag():grid.livePanel(spec.id());
+                    var panel=grid.suspended(spec.id())?new CompoundTag():grid.acceptedPanel(spec.id());
                     int light=lab.updateLamp(panel,state.getValue(NativeUrbanLampBlock.LIGHT));
                     int oldLight=state.getValue(NativeUrbanLampBlock.LIGHT);
                     if(oldLight!=light)level.setBlock(pos,state.setValue(NativeUrbanLampBlock.LIGHT,light),3);
@@ -630,7 +633,7 @@ public final class NativeAuthorityRuntime {
             var view=binding.identity();var pos=view.getBlockPos();if(!NativeLoadedWorld.loaded(level,pos)||NativeLoadedWorld.entity(level,pos)!=view)continue;
             var type=view.nativeDeviceType();var id=binding.device();
             if(type.equals("source")){
-                var p=grid.livePanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
+                var p=grid.acceptedPanel(id);grid.configureSourceEarth(id,p.getBoolean("earthReference"),EarthNetwork.at(level,pos.below()));
             }else if(type.equals("supervisor")){
                 SupervisorServiceBlock.count(level,pos).ifPresent(units->grid.sampleSupervisorServices(id,units));
             }else if(type.startsWith("CELL_")){
@@ -642,11 +645,11 @@ public final class NativeAuthorityRuntime {
                 grid.sampleCellAmbient(id,ambient);
             }else if(type.startsWith("grid:")){
                 var kind=GridKind.valueOf(type.substring(5));var layout=LargeEquipmentAssembly.layout(view.getBlockState());
-                if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.livePanel(id).getBoolean("weatherWet")!=wet)grid.updateSwitchWeather(id,wet);}
+                if(kind.airSwitch){boolean wet=level.isRainingAt(pos.above(layout==null||layout.down?1:layout.height));if(grid.acceptedPanel(id).getBoolean("weatherWet")!=wet)grid.updateSwitchWeather(id,wet);}
                 if(kind==GridKind.GROUND){
                     double q=EarthNetwork.at(level,pos.below(layout==null?1:layout.height));
                     if(layout!=null)for(int j=1;j<layout.height;j++)for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)q=Math.max(q,EarthNetwork.at(level,pos.below(j).relative(dir)));
-                    var p=grid.livePanel(id);if(!p.getBoolean("earthSampled")||p.getDouble("earthQuality")!=q)grid.updateGround(id,new GroundElectrodeState(q,true));
+                    var p=grid.acceptedPanel(id);if(!p.getBoolean("earthSampled")||p.getDouble("earthQuality")!=q)grid.updateGround(id,new GroundElectrodeState(q,true));
                 }
             }
         }

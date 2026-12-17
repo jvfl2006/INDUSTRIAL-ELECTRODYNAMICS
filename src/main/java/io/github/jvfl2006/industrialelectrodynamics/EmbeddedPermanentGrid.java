@@ -548,8 +548,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     Object cableLifetime(UUID id){
         if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return p.lifetimes().get(id);return ownerRead(()->cableLifetime(id));}check();return cableLifetimes.get(id);}
     Terminal resolveCableEndpoint(CableSavedState.Endpoint endpoint){
-        if(dispatchFromCoordinator()){return ownerRead(()->resolveCableEndpoint(endpoint));}
-        check();UUID id=endpoint.junction()==null?byPosition.get(endpoint.pos().asLong()):endpoint.junction();
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null)return resolveCableEndpoint(endpoint,p.positions(),p.specs());return ownerRead(()->resolveCableEndpoint(endpoint));}
+        check();return resolveCableEndpoint(endpoint,byPosition,devices);
+    }
+    private static Terminal resolveCableEndpoint(CableSavedState.Endpoint endpoint,Map<Long,UUID> positions,Map<UUID,Device> devices){
+        UUID id=endpoint.junction()==null?positions.get(endpoint.pos().asLong()):endpoint.junction();
         var d=devices.get(id);if(d==null)throw new IllegalArgumentException("unknown cable endpoint");
         if(endpoint.junction()!=null&&(!d.type().equals(NativeCableJunction.TYPE)||!NativeCableJunction.endpoint(d).equals(endpoint)))throw new IllegalArgumentException("junction identity mismatch");
         var terminal=new Terminal(id,endpoint.terminal());validateTerminal(devices,terminal);return terminal;
@@ -1430,7 +1433,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Map<UUID,PhysicalCableSnapshot> physical,Map<UUID,NativeCableViewState> views,
             Map<UUID,RemoteCableThermal.State> heat,Map<UUID,CableSample> samples,
             Map<UUID,Double> currents,Set<UUID> suspended,int suspendedIslands,int terminals,
-            Map<UUID,EnergyView> energy,TickWorkload workload,Map<UUID,Object> lifetimes){}
+            Map<UUID,EnergyView> energy,TickWorkload workload,Map<UUID,Object> lifetimes,
+            Map<UUID,CompoundTag> panels,Map<UUID,Double> reactions,Set<UUID> phaseRedstone){}
     private volatile ReadProjection readProjection;
     private void publishReadProjection(List<Device> states){
         if(authorityWorker==null)return;
@@ -1446,11 +1450,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         var energy=new LinkedHashMap<UUID,EnergyView>();
         for(var d:devices.values())if(d.type().equals(UrbanEnergyBridge.TYPE))energy.put(d.id(),energyView(d.id()));
+        var panels=new HashMap<UUID,CompoundTag>();var reactions=new HashMap<UUID,Double>();var phaseRedstone=new HashSet<UUID>();
+        for(var d:devices.values()){
+            var id=d.id();var type=d.type();
+            if(type.equals("phase:SOURCE")&&phaseRedstoneStart(id))phaseRedstone.add(id);
+            if(EmbeddedGeneratorDevices.output(type))reactions.put(id,generatorReaction(id));
+            if(!blocked.contains(id)&&(EmbeddedGeneratorDevices.output(type)||resident.contains(id)&&routinePanel(type))&&supportsLivePanel(id,type))
+                panels.put(id,livePanel(id).copy());
+        }
         readProjection=new ReadProjection(status(),Collections.unmodifiableMap(new LinkedHashMap<>(devices)),
             Collections.unmodifiableMap(stateMap),Map.copyOf(byPosition),Map.copyOf(cables),Map.copyOf(cableIdsByDevice),
             Map.copyOf(pc),Map.copyOf(views),Map.copyOf(thermal),Map.copyOf(lastCableSamples),
             Map.copyOf(currents),Set.copyOf(blocked),suspendedIslandCount(),terminalCount(),
-            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes));
+            Map.copyOf(energy),lastWorkload,Map.copyOf(cableLifetimes),Map.copyOf(panels),Map.copyOf(reactions),Set.copyOf(phaseRedstone));
     }
     UrbanEnergyBridge.Model energyBridge(UUID id){var m=model(id);if(!(m instanceof UrbanEnergyBridge.Model bridge))throw new IllegalArgumentException("not energy bridge");return bridge;}
     int generatorGroupSize(UUID id){
@@ -1487,7 +1499,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     void generatorThermal(UUID id,io.github.jvfl2006.industrialelectrodynamics.physics.IndustrialCollectorThermal thermal){
         if(dispatchFromCoordinator()){ownerCommand(()->generatorThermal(id,thermal),false);return;}editable();if(model(id) instanceof EmbeddedAcGenerator ac)ac.configureThermal(thermal);}
     double generatorReaction(UUID id){
-        if(dispatchFromCoordinator()){return ownerRead(()->generatorReaction(id));}var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.reactions().containsKey(id))return p.reactions().get(id);return ownerRead(()->generatorReaction(id));}var m=model(id);if(suspended(id))return 0;var savedReaction=committedGeneratorReactions.get(id);return savedReaction!=null?savedReaction:m instanceof EmbeddedAcGenerator ac?ac.reactionTorque():((EmbeddedGeneratorDevices.Commutator)m).reactionTorque();}
     double generatorField(UUID id){
         if(dispatchFromCoordinator()){return ownerRead(()->generatorField(id));}return suspended(id)?0:((EmbeddedGeneratorDevices.Winding)model(id)).solvedField();}
     void generatorArm(UUID id,double arm){
@@ -1604,7 +1616,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         editable();if(model(id) instanceof EmbeddedSupervisorDevice supervisor)supervisor.sampleServices(units);
     }
     boolean phaseRedstoneStart(UUID id){
-        if(dispatchFromCoordinator()){return ownerRead(()->phaseRedstoneStart(id));}return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
+        if(dispatchFromCoordinator()){var p=readProjection;if(p!=null&&p.specs().containsKey(id))return p.phaseRedstone().contains(id);return ownerRead(()->phaseRedstoneStart(id));}return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
     void samplePhaseRedstone(UUID id,boolean powered){
         if(dispatchFromCoordinator()){authorityWorker.stage(()->samplePhaseRedstone(id,powered));return;}
         editable();if(model(id) instanceof EmbeddedPersistentGridDevice.Phase phase)phase.model.sampleRedstone(powered);
@@ -1812,6 +1824,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var spec=devices.get(id);
         return DeviceObservationMapper.panel(DeviceObservationMapper.kindId(spec.type()),
             EmbeddedPersistentGridDevice.terminals(spec.type()),residency(id),m.apiPanel());
+    }
+    private static boolean routinePanel(String type){
+        if(type.equals("source")||type.equals("supervisor")||type.startsWith("grid:")||
+           type.startsWith("transformer:")||type.startsWith("urban_transformer:")||type.equals(UrbanEnergyBridge.TYPE))return true;
+        try{return LabKind.valueOf(type).luminaire();}catch(IllegalArgumentException ignored){return false;}
+    }
+    private boolean supportsLivePanel(UUID id,String type){
+        var m=model(id);
+        return m instanceof EmbeddedPersistentGridDevice.Source||m instanceof EmbeddedPersistentGridDevice.Resistor||
+            m instanceof EmbeddedPersistentGridSeriesDevice||m instanceof EmbeddedPersistentGridDevice.Reactive||
+            EmbeddedGeneratorDevices.supports(type)||supportsFamilyPanel(type)||batteryType(type)||
+            type.startsWith("conductor:")||type.startsWith("coil:")||type.equals("EXPERIMENTAL_RECORDER")||
+            type.equals("QUALITY_RECORDER")||type.equals("AMMETER")||type.equals("OSCILLOSCOPE");
+    }
+    CompoundTag acceptedPanel(UUID id){
+        if(dispatchFromCoordinator()){
+            var p=readProjection;
+            if(p!=null){
+                var panel=p.panels().get(id);if(panel!=null)return panel.copy();
+                if(p.suspended().contains(id))return new CompoundTag();
+            }
+        }
+        return livePanel(id);
     }
     CompoundTag livePanel(UUID id){
         if(dispatchFromCoordinator()){return ownerRead(()->livePanel(id));}
