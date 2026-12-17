@@ -42,11 +42,11 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         }
     }
     void adopt(EmbeddedPermanentGrid grid){call(()->{grid.adoptOwner(this);return null;});}
-    CompletableFuture<Void> start(EmbeddedPermanentGrid grid,long tick,int substeps,boolean heat){
+    CompletableFuture<Void> start(EmbeddedPermanentGrid grid,long tick,int substeps,boolean heat,java.util.Map<java.util.UUID,EmbeddedPermanentGrid.ForgeWindow> windows){
         requireCoordinator();
         if(!grid.permanentlyOwned())grid.activateOwner(this);
         var batch=drainStaged();
-        return submit(()->{batch.forEach(Runnable::run);grid.ownedTick(tick,substeps,heat);return null;});
+        return submit(()->{batch.forEach(Runnable::run);grid.openForgeWindows(windows);grid.ownedTick(tick,substeps,heat);return null;});
     }
     @Override public void close(){requireCoordinator();executor.shutdown();}
 }

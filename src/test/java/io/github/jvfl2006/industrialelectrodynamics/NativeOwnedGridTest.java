@@ -240,7 +240,7 @@ class NativeOwnedGridTest {
             long pos=new BlockPos(5,64,0).asLong();
             authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(false,25000)));
             assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));
-            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,false,false,1));
+            assertEquals(1,authority.exchangeForgeEnergy(id(55),1,false,false,1));
             assertTrue(authority.finishPending(true));
             double base=authority.forgeEnergyView(id(55)).stored();
             assertTrue(base>=10000);
@@ -318,6 +318,42 @@ class NativeOwnedGridTest {
                 assertFalse(restored.healthy());
                 assertEquals(base-1000,restored.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE").getDouble("stored"),1e-6);
             }
+        }
+    }
+
+    @Test void forgeImportDuringSolveIsEscrowedAndRestorable(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            long pos=new BlockPos(5,64,0).asLong();
+            authority.createDevice(new EmbeddedPermanentGrid.Device(id(55),pos,UrbanEnergyBridge.TYPE,bridgeSeed(true,99900)));
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));
+            assertEquals(105,authority.exchangeForgeEnergy(id(55),1000,true,true,1));
+            assertEquals(100,authority.exchangeForgeEnergy(id(55),100,true,false,1));
+            assertEquals(5,authority.exchangeForgeEnergy(id(55),100,true,false,2));
+            assertEquals(0,authority.exchangeForgeEnergy(id(55),1,true,false,2));
+            assertTrue(authority.hasPending());assertEquals(0,authority.asyncTiming().waits());
+            try(var restored=NativeAuthoritySavedData.load(authority.save(new CompoundTag()))){
+                assertEquals(99999.75,restored.forgeEnergyView(id(55)).stored(),1e-8);
+            }
+            assertTrue(authority.finishPending(true));
+            var ledger=authority.projectDevice(pos,id(55),UrbanEnergyBridge.TYPE).orElseThrow().getCompound("IEDUrbanFE");
+            assertFalse(ledger.contains("externalWindow"));
+            assertEquals(105,ledger.getDouble("input"),1e-6);
+            assertEquals(99900,ledger.getDouble("stored")+ledger.getDouble("loss")+ledger.getDouble("output")-ledger.getDouble("input"),1e-5);
+        }
+    }
+    @Test void overloadedWorldClockKeepsContiguousElectricalIntervals(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            assertEquals(1,authority.nextRuntimeTick(20));
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->{}));
+            assertFalse(authority.maySubmit(authority.nextRuntimeTick(25)));
+            assertTrue(authority.finishPending(true));
+            assertEquals(2,authority.nextRuntimeTick(25));
+            assertEquals(24,authority.numericalLag(25));
+            assertTrue(authority.submitAdvance(2,128,true,g->{},()->{}));
+            assertTrue(authority.finishPending(true));
+            assertEquals(2,authority.totalTicks());
         }
     }
 

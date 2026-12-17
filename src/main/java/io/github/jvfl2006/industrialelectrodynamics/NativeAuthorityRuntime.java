@@ -655,7 +655,7 @@ public final class NativeAuthorityRuntime {
         }
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
-        final long tick=level.getServer().getTickCount();
+        final long tick=data.nextRuntimeTick(level.getServer().getTickCount());
         if(!data.maySubmit(tick))return;
         long began=System.nanoTime();
         try{
@@ -704,9 +704,9 @@ public final class NativeAuthorityRuntime {
             // A damaged existing authority file remains owned/quarantined, never replaced.
             data.initializeEmpty(UUID.randomUUID(),l.getServer().getTickCount());
         }
-        // Accept the previous end-of-tick result before the next mechanical
-        // interval begins. Normally this is a completed-future poll.
-        if(data!=null&&data.owns())data.finishPending(true);
+        // No deadline join on the world thread. A complete frame is accepted
+        // exactly once; an overloaded electrical clock may fall behind.
+        if(data!=null&&data.owns())data.finishPending(false);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void pollCompleted(TickEvent.ServerTickEvent ev){
@@ -718,9 +718,9 @@ public final class NativeAuthorityRuntime {
     public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
         var durable=committed.get(l);if(durable!=null&&durable.owns()){
-            durable.finishPending(true);
-            if(durable.healthy()){
-                if(durable.maySubmit(l.getServer().getTickCount()))advanceCommitted(l,durable);
+            durable.finishPending(false);
+            if(durable.healthy()&&!durable.hasPending()){
+                if(durable.maySubmit(durable.nextRuntimeTick(l.getServer().getTickCount())))advanceCommitted(l,durable);
                 else try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}
             }
             return;

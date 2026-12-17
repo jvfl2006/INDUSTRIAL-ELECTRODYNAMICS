@@ -34,7 +34,7 @@ final class NativeCableViewOwner {
     }
     /** Publish the resident view before committing the graph checkpoint. On rejection,
      * remove the provisional edge and invalidate any lease obtained by the publisher. */
-    boolean install(NativeCableViewState view,java.util.function.BooleanSupplier publish){
+    boolean install(NativeCableViewState view,java.util.function.BooleanSupplier publish){grid().awaitEditBoundary();
         check();Objects.requireNonNull(publish);
         var g=grid();var old=view.installation();
         var a=g.resolveCableEndpoint(old.a());var b=g.resolveCableEndpoint(old.b());
@@ -52,7 +52,7 @@ final class NativeCableViewOwner {
     }
     /** New player-created routed stub, with its open end and physical branch
      * admitted together. Roll back both if the projection cannot be spawned. */
-    boolean installOpen(NativeCableViewState view,EmbeddedPermanentGrid.Device open,java.util.function.BooleanSupplier publish){
+    boolean installOpen(NativeCableViewState view,EmbeddedPermanentGrid.Device open,java.util.function.BooleanSupplier publish){grid().awaitEditBoundary();
         check();Objects.requireNonNull(publish);var g=grid();
         if(!NativeCableJunction.endpoint(open).equals(view.installation().b())||!view.visual().routed()||
             !NativeCableJunction.point(open).equals(view.visual().b())||g.deviceSpec(open.id()).isPresent()||
@@ -84,34 +84,35 @@ final class NativeCableViewOwner {
     }
     boolean detach(Lease lease){if(lease==null||leases.get(lease.id)!=lease)return false;leases.remove(lease.id);return true;}
     Optional<NativeCableViewState> snapshot(Lease lease){return owns(lease)?grid().cableView(lease.id):Optional.empty();}
-    boolean recolor(Lease lease,int color){if(!owns(lease))return false;data.recolorCable(lease.id,color);changed.run();return true;}
+    boolean recolor(Lease lease,int color){grid().awaitEditBoundary();if(!owns(lease))return false;data.recolorCable(lease.id,color);changed.run();return true;}
     OptionalDouble current(Lease lease){
         if(!owns(lease)||grid().cableSpec(lease.id).isEmpty())return OptionalDouble.empty();
         var current=grid().cableCurrent(lease.id);return current.isPresent()?current:grid().lastThermalSample(lease.id).map(s->OptionalDouble.of(s.amps())).orElseGet(OptionalDouble::empty);
     }
     record Cut(net.minecraft.resources.ResourceLocation item,io.github.jvfl2006.industrialelectrodynamics.physics.CableCut result){}
-    Optional<Cut> cut(Lease lease,boolean properTool,float threshold){
+    Optional<Cut> cut(Lease lease,boolean properTool,float threshold){grid().awaitEditBoundary();
         var view=snapshot(lease);if(view.isEmpty()||view.get().physical().thermal().conductorFailed())return Optional.empty();
         var amps=current(lease);if(amps.isEmpty())return Optional.empty();
         var install=view.get().installation();var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(install.count(),amps.getAsDouble(),threshold,properTool);
         return destroy(lease)?Optional.of(new Cut(install.item(),result)):Optional.empty();
     }
-    boolean split(Lease lease,NativeCableSplit plan){
+    boolean split(Lease lease,NativeCableSplit plan){grid().awaitEditBoundary();
         if(!owns(lease)||!lease.id.equals(plan.original.id()))return false;
         grid().splitPhysical(plan);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
-    boolean cutSegment(Lease lease,NativeCableSplit.SegmentCut plan){
+    boolean cutSegment(Lease lease,NativeCableSplit.SegmentCut plan){grid().awaitEditBoundary();
         if(!owns(lease)||!lease.id.equals(plan.original().id())||current(lease).isEmpty())return false;
         grid().cutPhysical(plan);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
-    boolean merge(Lease first,Lease second,NativeCableSplit.Merge plan){
+    boolean merge(Lease first,Lease second,NativeCableSplit.Merge plan){grid().awaitEditBoundary();
         if(!owns(first)||!owns(second)||first==second||!first.id.equals(plan.first().id())||!second.id.equals(plan.second().id()))return false;
         grid().mergePhysical(plan);leases.remove(first.id);leases.remove(second.id);
         retired.accept(first.id);retired.accept(second.id);changed.run();return true;
     }
-    boolean destroy(Lease lease){
+    boolean destroy(Lease lease){grid().awaitEditBoundary();
         if(!owns(lease))return false;
         if(grid().cableSpec(lease.id).isEmpty()||grid().physicalCable(lease.id).isEmpty()){detach(lease);return false;}
         data.disconnectPhysical(lease.id);leases.remove(lease.id);retired.accept(lease.id);changed.run();return true;
     }
 }
+

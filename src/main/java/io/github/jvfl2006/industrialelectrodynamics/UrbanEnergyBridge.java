@@ -100,11 +100,26 @@ final class UrbanEnergyBridge {
  static final class Model extends EmbeddedPersistentGridDevice.Built{
   boolean enabled,importMode,fault;double stored,loss,inJ,outJ;long exchangeTick=Long.MIN_VALUE;int used;
   SignalSampler.Snapshot reading;
-  Model(CompoundTag state){super(state);var n=saved.getCompound("IEDUrbanFE");enabled=n.getBoolean("enabled");importMode=n.getBoolean("import");fault=n.getBoolean("fault");stored=n.getDouble("stored");loss=n.getDouble("loss");inJ=n.getDouble("input");outJ=n.getDouble("output");exchangeTick=n.contains("tick",99)?n.getLong("tick"):Long.MIN_VALUE;used=n.getInt("used");
-   if(!Double.isFinite(stored)||stored<0||stored>CAPACITY||!Double.isFinite(loss)||loss<0||!Double.isFinite(inJ)||inJ<0||!Double.isFinite(outJ)||outJ<0||used<0||used>MAX_FE_TICK)throw new IllegalArgumentException("Invalid FE ledger");
+  private int externalWindow;
+  private double capacityLimit(){return CAPACITY-externalWindow*(importMode?EFF:1);}
+  void openWindow(int size,EmbeddedPermanentGrid.EnergyView expected){
+   if(externalWindow!=0||size<=0||size>MAX_FE_TICK||!view(ledger()).equals(expected))throw new IllegalStateException("invalid FE window");
+   externalWindow=size;if(!importMode)stored-=size;
+   if(stored<0||stored>capacityLimit()+1e-7)throw new IllegalStateException("unfunded FE window");
+  }
+  void closeWindow(int size,int traded,EmbeddedPermanentGrid.EnergyView after){
+   if(externalWindow!=size||traded<0||traded>size||after.importMode()!=importMode)throw new IllegalStateException("FE window settlement mismatch");
+   if(importMode){stored+=traded*EFF;inJ+=traded;loss+=traded*(1-EFF);}
+   else{stored+=size-traded;outJ+=traded;}
+   externalWindow=0;if(traded>0){exchangeTick=after.exchangeTick();used=after.used();}
+   if(stored<0||stored>CAPACITY+1e-7)throw new IllegalStateException("FE window overflow");
+   stored=Math.min(CAPACITY,stored);
+  }
+  Model(CompoundTag state){super(state);var n=saved.getCompound("IEDUrbanFE");enabled=n.getBoolean("enabled");importMode=n.getBoolean("import");fault=n.getBoolean("fault");stored=n.getDouble("stored");loss=n.getDouble("loss");inJ=n.getDouble("input");outJ=n.getDouble("output");exchangeTick=n.contains("tick",99)?n.getLong("tick"):Long.MIN_VALUE;used=n.getInt("used");externalWindow=n.getInt("externalWindow");
+   if(externalWindow<0||externalWindow>MAX_FE_TICK||!Double.isFinite(stored)||stored<0||stored>capacityLimit()+1e-7||!Double.isFinite(loss)||loss<0||!Double.isFinite(inJ)||inJ<0||!Double.isFinite(outJ)||outJ<0||used<0||used>MAX_FE_TICK)throw new IllegalArgumentException("Invalid FE ledger");
   }
   int exchange(int request,boolean receive,boolean simulate,long tick){
-   if(!enabled||fault||receive!=importMode||request<=0)return 0;
+   if(externalWindow!=0||!enabled||fault||receive!=importMode||request<=0)return 0;
    int budget=MAX_FE_TICK-(exchangeTick==tick?used:0);
    int available=receive?(int)Math.floor(Math.max(0,CAPACITY-stored)/EFF):(int)Math.floor(Math.max(0,stored));
    int n=Math.max(0,Math.min(request,Math.min(budget,available)));
@@ -119,7 +134,7 @@ final class UrbanEnergyBridge {
     dt=getNetwork()==null?0:getNetwork().getDeltaTime();active=enabled&&!fault&&Double.isFinite(dt)&&dt>0;export=active&&importMode;reserved=0;
     if(!active){configure(0,1e9,0);return;}
     if(export){double amps=AveragedInverterPort.limit(stored,EFF,dt,1,VOLTS,MAX_AMPS);reserved=VOLTS*amps*dt/EFF;configure(VOLTS,.05,amps);}
-    else{double amps=Math.min(MAX_AMPS,Math.max(0,(CAPACITY-stored)/(EFF*VOLTS*dt)));configure(0,.44,amps);}
+    else{double amps=Math.min(MAX_AMPS,Math.max(0,(capacityLimit()-stored)/(EFF*VOLTS*dt)));configure(0,.44,amps);}
    }
    @Override public void postUpperSolve(){
     if(!isConverged()||getNetwork()==null){if(export){double forfeited=Math.min(stored,reserved);stored-=forfeited;loss+=forfeited;}sampler.reset();reading=null;return;}
@@ -128,7 +143,7 @@ final class UrbanEnergyBridge {
     if(active){
      if(export&&j<0){double delivered=-j, debit=delivered/EFF;
       if(debit>stored+1e-6){fault=true;enabled=false;loss+=stored;stored=0;}else{debit=Math.min(stored,debit);stored-=debit;outJ+=delivered;loss+=Math.max(0,debit-delivered);}}
-     else if(!export&&j>0){double credit=Math.min(CAPACITY-stored,j*EFF);stored+=credit;inJ+=j;loss+=j-credit;}
+     else if(!export&&j>0){double credit=Math.min(Math.max(0,capacityLimit()-stored),j*EFF);stored+=credit;inJ+=j;loss+=j-credit;}
      else if(j>0){inJ+=j;loss+=j;}
      if(Math.abs(v)>1000){fault=true;enabled=false;}
     }else if(j>0){inJ+=j;loss+=j;}
@@ -136,7 +151,7 @@ final class UrbanEnergyBridge {
    }
   }
   @Override void configurePanel(CompoundTag c){if(!c.contains("enabled",1)||!c.contains("import",1)||!c.contains("reset",1))throw new IllegalArgumentException("Incomplete FE bridge settings");if(c.getBoolean("reset")){fault=false;enabled=false;return;}boolean next=c.getBoolean("import");if(next!=importMode&&(stored>=1||enabled))throw new IllegalArgumentException("Empty buffer before reversing");if(next!=importMode){loss+=stored;stored=0;}importMode=next;enabled=c.getBoolean("enabled")&&!fault;}
-  private CompoundTag ledger(){var t=new CompoundTag();t.putBoolean("enabled",enabled);t.putBoolean("import",importMode);t.putBoolean("fault",fault);t.putDouble("stored",stored);t.putDouble("loss",loss);t.putDouble("input",inJ);t.putDouble("output",outJ);t.putLong("tick",exchangeTick);t.putInt("used",used);return t;}
+  private CompoundTag ledger(){var t=new CompoundTag();t.putBoolean("enabled",enabled);t.putBoolean("import",importMode);t.putBoolean("fault",fault);t.putDouble("stored",stored);t.putDouble("loss",loss);t.putDouble("input",inJ);t.putDouble("output",outJ);t.putLong("tick",exchangeTick);t.putInt("used",used);if(externalWindow!=0)t.putInt("externalWindow",externalWindow);return t;}
   @Override CompoundTag apiPanel(){var t=ledger();t.putString("kind",TYPE);t.putInt("capacity",CAPACITY);t.putInt("rate",MAX_FE_TICK);DeviceObservationMapper.signal(t,reading);return t;}
   @Override CompoundTag snapshot(){saved.put("IEDUrbanFE",ledger());return saved.copy();}
  }

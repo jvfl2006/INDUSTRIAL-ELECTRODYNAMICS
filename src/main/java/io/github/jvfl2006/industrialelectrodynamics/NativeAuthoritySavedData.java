@@ -27,6 +27,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     // overlaid on the durable last-good frame, even when a solve fails.
     private final java.util.Map<UUID,ForgeAccount> forgeAccounts=new java.util.HashMap<>();
     private final java.util.Map<UUID,CompoundTag> forgeReservations=new java.util.HashMap<>();
+    private final java.util.Map<UUID,EmbeddedPermanentGrid.ForgeWindow> forgeWindows=new java.util.HashMap<>();
     private boolean settling;
     private String failure="";
     private boolean unreadable;
@@ -44,6 +45,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,pending!=null);}
     boolean maySubmit(long tick){return healthy()&&pending==null&&tick>serverTick;}
     boolean hasPending(){return pending!=null;}
+    // World ticks never wait for the numeric clock. If overloaded, the
+    // electrical clock advances one complete interval when the owner is ready.
+    long nextRuntimeTick(long worldTick){
+        return serverTick==Long.MIN_VALUE?worldTick:Math.min(worldTick,serverTick+1);
+    }
+    long numericalLag(long worldTick){return serverTick==Long.MIN_VALUE?0:Math.max(0,worldTick-serverTick);}
+
     private void requireCoordinator(){if(tickWorker!=null)tickWorker.requireCoordinator();}
     boolean submitAdvance(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){
         requireCoordinator();
@@ -53,7 +61,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
         grid.installCoordinatorBarrier(()->finishPending(true));
         try{
-            var result=tickWorker.start(grid,tick,substeps,heat);
+            forgeWindows.clear();
+            for(var entry:forgeAccounts.entrySet()){
+                if(!acceptedForgeDevice(entry.getValue().position(),entry.getKey()))continue;
+                var before=UrbanEnergyBridge.view(forgeReservations.getOrDefault(entry.getKey(),entry.getValue().ledger()));
+                int limit=before.preview(UrbanEnergyBridge.MAX_FE_TICK,before.importMode(),before.exchangeTick()==Long.MAX_VALUE?Long.MIN_VALUE:before.exchangeTick()+1);
+                if(limit>0)forgeWindows.put(entry.getKey(),new EmbeddedPermanentGrid.ForgeWindow(limit,0,before,before));
+            }
+            var result=tickWorker.start(grid,tick,substeps,heat,java.util.Map.copyOf(forgeWindows));
             pending=new PendingTick(tick,generation,result,settle,accepted);
             serverTick=tick;
             return true;
@@ -83,6 +98,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             fail("native async generation/tick mismatch");return false;
         }
         try{
+            if(!forgeWindows.isEmpty())grid.closeForgeWindows(java.util.Map.copyOf(forgeWindows));
+            forgeWindows.clear();
             if(!commitSolved(work.settle()))return false;
             completedAsyncTicks++;
             work.accepted().run();
@@ -214,9 +231,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         return UrbanEnergyBridge.view(forgeReservations.getOrDefault(id,a.ledger()));
     }
     EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
-    NativeCableViewOwner cableOwner(){finishPending(true);if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
+    NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
     NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
-        finishPending(true);
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
         return deviceViews;
@@ -250,13 +266,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         requireCoordinator();
         // The synchronous Forge API returns an exact reservation without waiting
         // for the electrical owner. No unaccepted solve may be spent.
-        if(pending!=null||settling||!healthy()||requested<=0)return 0;
+        if(settling||!healthy()||requested<=0)return 0;
         var a=forgeAccounts.get(id);
         if(a==null||!acceptedForgeDevice(a.position(),id))return 0;
         var old=forgeReservations.getOrDefault(id,a.ledger());var before=UrbanEnergyBridge.view(old);
-        int amount=before.preview(requested,receive,tick);if(simulate||amount==0)return amount;
+        var window=pending!=null?forgeWindows.get(id):null;
+        if(pending!=null&&window==null)return 0;
+        int amount=before.preview(requested,receive,tick);
+        if(window!=null)amount=Math.min(amount,window.limit()-window.traded());
+        if(simulate||amount==0)return amount;
         var next=UrbanEnergyBridge.reservedLedger(old,amount,receive,tick);
-        data.grid().stageForgeEnergy(id,amount,receive,tick,before,UrbanEnergyBridge.view(next));
+        if(window!=null)forgeWindows.put(id,window.trade(amount,UrbanEnergyBridge.view(next)));
+        else data.grid().stageForgeEnergy(id,amount,receive,tick,before,UrbanEnergyBridge.view(next));
         forgeReservations.put(id,next);setDirty();return amount;
     }
     void configureFamily(UUID id,CompoundTag config){mutate(d->d.configureFamily(id,config));}

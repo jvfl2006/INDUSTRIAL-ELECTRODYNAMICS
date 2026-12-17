@@ -109,6 +109,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private <T> T ownerMutation(java.util.function.Supplier<T> operation){
         beforeOwnerAccess();readProjection=null;return authorityWorker.call(operation);
     }
+    // Explicit edit boundary: only transactional player/world mutations
+    // need the exact accepted topology, not read-only view acquisition.
+    void awaitEditBoundary(){if(dispatchFromCoordinator())beforeOwnerAccess();}
     void ownedTick(long tick,int substeps,boolean heat){
         check();tick(tick,substeps,heat);
         if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
@@ -445,7 +448,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
 
     void viewPresent(UUID device,boolean present){
-        if(dispatchFromCoordinator()){ownerCommand(()->viewPresent(device,present),true);return;}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->viewPresent(device,present));return;}
         check();if(!devices.containsKey(device))throw new IllegalArgumentException("unknown device");
         if(present)resident.add(device);else resident.remove(device);
         // Deliberately no circuit operation, save mutation, or solve here.
@@ -1431,6 +1434,16 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         };
         if(dispatchFromCoordinator())authorityWorker.stage(apply);
         else apply.run();
+    }
+    record ForgeWindow(int limit,int traded,EnergyView before,EnergyView after){
+        ForgeWindow trade(int count,EnergyView next){return new ForgeWindow(limit,traded+count,before,next);}
+    }
+    void openForgeWindows(Map<UUID,ForgeWindow> windows){
+        check();for(var entry:windows.entrySet()){var w=entry.getValue();energyBridge(entry.getKey()).openWindow(w.limit(),w.before());}
+    }
+    void closeForgeWindows(Map<UUID,ForgeWindow> windows){
+        if(dispatchFromCoordinator()){var detached=Map.copyOf(windows);ownerCommand(()->closeForgeWindows(detached),true);return;}
+        check();for(var entry:windows.entrySet()){var w=entry.getValue();energyBridge(entry.getKey()).closeWindow(w.limit(),w.traded(),w.after());}
     }
     private record ReadProjection(Status status,Map<UUID,Device> specs,Map<UUID,Device> states,
             Map<Long,UUID> positions,Map<UUID,Cable> cables,Map<UUID,List<UUID>> adjacent,
