@@ -24,8 +24,51 @@ final class NativeOwnedGrid implements AutoCloseable {
         });
     }
 
-    CompletableFuture<CompoundTag> checkpoint() {
-        return worker.submit(data -> data.save(new CompoundTag()).copy());
+    // Only detached values cross this boundary. Never accept arbitrary
+    // callbacks from world adapters.
+    private CompletableFuture<CompoundTag> pending;
+
+    private synchronized CompletableFuture<CompoundTag> transact(
+            java.util.function.Consumer<EmbeddedGridSavedData> command) {
+        if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
+            return CompletableFuture.failedFuture(new IllegalStateException("previous transaction pending or failed"));
+        pending = worker.submit(data -> {
+            command.accept(data);
+            return data.save(new CompoundTag()).copy();
+        });
+        return pending.copy();
+    }
+
+    synchronized CompletableFuture<CompoundTag> checkpoint() {
+        return transact(data -> {});
+    }
+
+    CompletableFuture<CompoundTag> configureResistor(java.util.UUID id, double resistance) {
+        return transact(data -> data.configureResistor(id, resistance));
+    }
+
+    CompletableFuture<CompoundTag> configureReactive(java.util.UUID id, double value, double resistance) {
+        return transact(data -> data.configureReactive(id, value, resistance));
+    }
+
+    CompletableFuture<CompoundTag> commandSwitch(java.util.UUID id, boolean closed, boolean reset, double limit) {
+        return transact(data -> data.commandSwitch(id, closed, reset, limit));
+    }
+
+    CompletableFuture<CompoundTag> configureBattery(java.util.UUID id, CompoundTag config,
+            boolean creative, boolean operator) {
+        var input = config.copy();
+        return transact(data -> data.configureBattery(id, input, creative, operator));
+    }
+
+    CompletableFuture<CompoundTag> configureFamily(java.util.UUID id, CompoundTag config) {
+        var input = config.copy();
+        return transact(data -> data.configureFamily(id, input));
+    }
+
+    CompletableFuture<CompoundTag> batteryStock(java.util.UUID id, int[] stock, boolean depositing) {
+        var input = stock.clone();
+        return transact(data -> data.batteryStock(id, input, depositing));
     }
 
     /**
@@ -33,25 +76,18 @@ final class NativeOwnedGrid implements AutoCloseable {
      * A failed interval poisons this session; restore the last accepted
      * checkpoint in a new session rather than continuing partial histories.
      */
-    private CompletableFuture<CompoundTag> pending;
-    private boolean failed;
     synchronized CompletableFuture<CompoundTag> advance(long tick, int substeps, boolean heat) {
-        if (failed || (pending != null && (!pending.isDone() || pending.isCompletedExceptionally())))
+        if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
             return CompletableFuture.failedFuture(new IllegalStateException("previous interval pending or failed"));
         if (tick <= lastSubmitted || substeps < 1)
             return CompletableFuture.failedFuture(new IllegalArgumentException("invalid interval"));
         lastSubmitted = tick;
-        pending = worker.submit(data -> {
+        return transact(data -> {
             var grid = data.grid();
             grid.tick(tick, substeps, heat);
             if (!grid.activeIslandsConvergedLastTick())
                 throw new IllegalStateException("native island did not converge");
-            return data.save(new CompoundTag()).copy();
         });
-        pending.whenComplete((value, error) -> {
-            if (error != null) synchronized (this) { failed = true; }
-        });
-        return pending.copy();
     }
 
     CompletableFuture<Void> closeAsync() { return worker.closeAsync(); }
