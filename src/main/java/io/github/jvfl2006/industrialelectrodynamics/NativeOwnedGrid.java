@@ -43,6 +43,20 @@ final class NativeOwnedGrid implements AutoCloseable {
         return transact(data -> {});
     }
 
+    CompletableFuture<CompoundTag> editTopology(
+            java.util.Collection<java.util.UUID> removeDevices,
+            java.util.Collection<java.util.UUID> removeCables,
+            java.util.Collection<EmbeddedPermanentGrid.Device> addDevices,
+            java.util.Collection<EmbeddedPermanentGrid.Cable> addCables) {
+        var rd = java.util.List.copyOf(removeDevices);
+        var rc = java.util.List.copyOf(removeCables);
+        var ad = java.util.List.copyOf(addDevices);
+        var ac = java.util.List.copyOf(addCables);
+        // Device defensively copies NBT at construction and on access;
+        // Cable and Terminal contain only immutable values.
+        return transact(data -> data.editTopology(rd, rc, ad, ac));
+    }
+
     CompletableFuture<CompoundTag> configureResistor(java.util.UUID id, double resistance) {
         return transact(data -> data.configureResistor(id, resistance));
     }
