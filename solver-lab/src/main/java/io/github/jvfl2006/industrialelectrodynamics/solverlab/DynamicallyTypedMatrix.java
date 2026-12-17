@@ -107,6 +107,7 @@ public class DynamicallyTypedMatrix {
     public record Work(long numericVersion, long factorVersion, long factorizations,
                        long solves, long cacheHits) {}
     long numericVersion() { return numericVersion; }
+    boolean hasCurrentFactorization(){return solverValid&&solver!=null&&!refactorize&&factorVersion==numericVersion;}
     public Work work() {
         return new Work(numericVersion, factorVersion, factorizationAttempts, solveAttempts, cacheHits);
     }
@@ -683,3 +684,4 @@ public class DynamicallyTypedMatrix {
         }
     }
 }
+

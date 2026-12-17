@@ -71,6 +71,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public void setLogsEnabled(boolean enabled){loggingEnabled=enabled;}
     @Override public int nodeCount(){return nodes.size();}
     @Override public boolean scaleAwareResiduals(){return exactGameClock;}
+    @Override public boolean allowLinearResponseReuse(){return exactGameClock;}
     @Override public double nativeAbsoluteResidualLimit(int row){
         return nodes.get(row) instanceof FloatingNode n && n.instrumentPrecision()?1e-10:Double.POSITIVE_INFINITY;
     }
@@ -300,6 +301,7 @@ public class ElectricalNetwork implements IStamped, MnaHost {
     public JavaMNA.NonlinearWork nonlinearWork(){return mna instanceof JavaMNA java?java.nonlinearWork():null;}
     public DynamicallyTypedMatrix.RefinementWork refinementWork(){return mna instanceof JavaMNA java?java.refinementWork():null;}
     public DynamicallyTypedMatrix.Work matrixWork(){return mna instanceof JavaMNA java?java.matrixWork():null;}
+    public long linearResponseReuses(){return mna instanceof JavaMNA java?java.linearResponseReuses():0;}
     public long stationaryReuses(){return mna instanceof JavaMNA java?java.stationaryReuses():0;}
     public int lastSolveIterations(){return mna instanceof JavaMNA java?java.lastIterations():-1;}
     public double lastSolveResidual(){return mna instanceof JavaMNA java?java.lastResidual():Double.NaN;}
@@ -804,6 +806,16 @@ public class ElectricalNetwork implements IStamped, MnaHost {
         }
 
         prepareMatrices(multiTicks);
+    }
+
+    /** After prepare(), source-free native microsteps only advance the stamp.
+     * Caller must prove there are no per-microstep external observations or
+     * coupled physical inputs to process. Keep the logical count unchanged. */
+    public boolean skipIdleMicrosteps(int count) {
+        if(count<0)throw new IllegalArgumentException("negative idle interval");
+        if(!exactGameClock||mna==null||sourceCount!=0||!lastSolveValid()||!isConverged())return false;
+        stamp+=count;
+        return true;
     }
 
     public void singleTick() {

@@ -18,6 +18,8 @@ public interface MnaHost {
     boolean hasHooks();
     /** Native authority opts into componentwise backward-error validation. Legacy parity hosts remain unchanged. */
     default boolean scaleAwareResiduals(){return false;}
+    /** Opt-in for exact linear superposition with full physical residual checks. */
+    default boolean allowLinearResponseReuse(){return false;}
     /** Optional tighter absolute residual limit for a particular physical equation. */
     default double nativeAbsoluteResidualLimit(int row){return Double.POSITIVE_INFINITY;}
     int maxIterations(boolean hasHooks);
@@ -36,3 +38,4 @@ public interface MnaHost {
         default void addResidual(IResidualAdder residual) {}
     }
 }
+

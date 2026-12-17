@@ -93,6 +93,84 @@ public class JavaMNA implements IMNA {
         stationaryNorm=norm;
         stationaryAge=0;
     }
+    // For unchanged linear A, x=A^-1 b is linear in the excitation b.
+    // A two-vector response basis can represent single-phase and balanced or
+    // unbalanced sinusoidal excitations with a common frequency. Every
+    // reconstructed state is checked against the original unscaled KCL/KVL
+    // residual; no waveform or slow physical state is fabricated or skipped.
+    private long responseVersion=-1,responseReuses;
+    private int responseRank,responsePivot0,responsePivot1,responseMisses;
+    private double[] responseB0,responseX0,responseB1,responseX1;
+    public long linearResponseReuses(){return responseReuses;}
+    private void invalidateResponse(){responseVersion=-1;responseRank=0;responseMisses=0;}
+    private boolean responseEligible(){
+        return stationaryEligible()&&network.allowLinearResponseReuse()&&RHSVector.getNumRows()>=8;
+    }
+    private void rememberResponse(){
+        if(!responseEligible()||!lastSolveValid||!(SCALING?ScaledJ:Jacobian).hasCurrentFactorization())return;
+        int n=RHSVector.getNumRows();
+        long version=Jacobian.numericVersion();
+        if(responseVersion!=version){invalidateResponse();responseVersion=version;}
+        if(responseRank==2)return;
+        int pivot=0;double largest=0,scale=0;
+        double c0=responseRank==0?0:RHSVector.data[responsePivot0];
+        for(int row=0;row<n;row++){
+            double value=RHSVector.data[row];
+            scale=Math.max(scale,Math.abs(value));
+            double remainder=responseRank==0?value:Math.fma(-c0,responseB0[row],value);
+            if(Math.abs(remainder)>largest){largest=Math.abs(remainder);pivot=row;}
+        }
+        if(!Double.isFinite(largest)||largest==0||largest<1e-8*scale)return;
+        if(responseB0==null||responseB0.length!=n){
+            responseB0=new double[n];responseX0=new double[n];
+            responseB1=new double[n];responseX1=new double[n];
+        }
+        double denominator=responseRank==0?RHSVector.data[pivot]:Math.fma(-c0,responseB0[pivot],RHSVector.data[pivot]);
+        double[] b=responseRank==0?responseB0:responseB1,x=responseRank==0?responseX0:responseX1;
+        for(int row=0;row<n;row++){
+            b[row]=(responseRank==0?RHSVector.data[row]:Math.fma(-c0,responseB0[row],RHSVector.data[row]))/denominator;
+            x[row]=(responseRank==0?StateVector.data[row]:Math.fma(-c0,responseX0[row],StateVector.data[row]))/denominator;
+            if(!Double.isFinite(b[row])||!Double.isFinite(x[row])){invalidateResponse();return;}
+        }
+        if(responseRank==0)responsePivot0=pivot;else responsePivot1=pivot;
+        responseRank++;responseMisses=0;
+    }
+    private boolean reuseLinearResponse(int maxIterations){
+        if(!responseEligible()||!lastSolveValid||maxIterations<=0)return false;
+        if(responseVersion!=Jacobian.numericVersion()){invalidateResponse();return false;}
+        if(responseRank==0)return false;
+        int n=RHSVector.getNumRows();
+        double c0=RHSVector.data[responsePivot0];
+        double c1=responseRank==2?Math.fma(-c0,responseB0[responsePivot1],RHSVector.data[responsePivot1]):0;
+        if(!Double.isFinite(c0)||!Double.isFinite(c1))return false;
+        // A cheap excitation-span test rejects unrelated control/load changes
+        // before evaluating the original matrix.
+        for(int row=0;row<n;row++){
+            double predicted=c0*responseB0[row];
+            if(responseRank==2)predicted=Math.fma(c1,responseB1[row],predicted);
+            double actual=RHSVector.data[row];
+            if(!Double.isFinite(predicted)||!Double.isFinite(actual)||Math.abs(predicted-actual)>1e-12+1e-9*Math.abs(actual)){
+                if(responseRank==2&&++responseMisses>=4)invalidateResponse();
+                return false;
+            }
+        }
+        baseTrial.setTo(StateVector);
+        for(int row=0;row<n;row++){
+            double value=c0*responseX0[row];
+            if(responseRank==2)value=Math.fma(c1,responseX1[row],value);
+            StateVector.data[row]=value;
+        }
+        computeResidual();
+        double norm=evaluateResidual();
+        if(Double.isFinite(norm)&&norm<=1){
+            responseReuses++;responseMisses=0;
+            verifyConvergence(norm,0,maxIterations);
+            return true;
+        }
+        StateVector.setTo(baseTrial);
+        invalidateResponse();
+        return false;
+    }
     private double rawResidual=Double.NaN;
     private int worstResidualRow=-1;
     private double worstResidualBudget=Double.NaN;
@@ -154,12 +232,12 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void hooksChanged() {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
     }
 
     @Override
     public void setPrecision(double absoluteCriterion, double relativeCriterion, double minimumPrecision, double searchAlpha) {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
         this.absoluteStoppingCriterion = absoluteCriterion;
         this.relativeStoppingCriterion = relativeCriterion;
         this.minimumAllowedPrecision = minimumPrecision;
@@ -168,7 +246,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void warmUp(int ticks) {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
         if(ticks == -1 || warmUpTicks == -1) {
             warmUpTicks = -1;
             return;
@@ -247,7 +325,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void allocate(int size) {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
         var previousMatrix=SCALING?ScaledJ:Jacobian;
         if(previousMatrix!=null){
             var work=previousMatrix.work();var refinement=previousMatrix.refinementWork();
@@ -516,6 +594,7 @@ public class JavaMNA implements IMNA {
         invalidateStationary();
         PERF.start();
         int maxIterations = network.maxIterations(network.hasHooks());
+        if(reuseLinearResponse(maxIterations)){PERF.end();return;}
         boolean safeguarded=network.scaleAwareResiduals()&&hasSafeguardedPort();
         int i;
         double norm = Double.POSITIVE_INFINITY;
@@ -635,6 +714,7 @@ public class JavaMNA implements IMNA {
                         accepted=true;
                         if(nativePrecision&&!network.hasHooks()&&testNorm<=1){
                             verifyConvergence(testNorm,i+1,maxIterations);
+                            rememberResponse();
                             PERF.end();
                             return;
                         }
@@ -680,7 +760,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void zeroState() {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
         converged = true;lastSolveValid=true;lastIterations=0;lastResidual=0;
         if(StateVector != null)
             StateVector.zero();
@@ -688,7 +768,7 @@ public class JavaMNA implements IMNA {
 
     @Override
     public void jacobianPrepareForWrite() {
-        invalidateStationary();
+        invalidateStationary();invalidateResponse();
         enableRowExchange = false;
         Jacobian.denseZero();
     }

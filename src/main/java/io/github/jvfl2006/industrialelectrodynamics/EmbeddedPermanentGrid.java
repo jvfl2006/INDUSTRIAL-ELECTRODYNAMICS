@@ -3,6 +3,7 @@ import io.github.jvfl2006.industrialelectrodynamics.physics.WindingGeometry;
 
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.*;
 import java.util.*;
+import java.util.concurrent.*;
 import io.github.jvfl2006.industrialelectrodynamics.physics.RemoteCableThermal;
 import io.github.jvfl2006.industrialelectrodynamics.physics.SignalSampler;
 import io.github.jvfl2006.industrialelectrodynamics.visual.CableVisual;
@@ -52,6 +53,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         List<NativeEarthTopology.Contact> meshContacts=List.of(),metalContacts=List.of();
         boolean sampled;
         int retrySteps,stableTicks;
+        long numericalNanos;
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
         void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
@@ -59,6 +61,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private Map<UUID,double[]> acceptedFieldWaveforms=Map.of();
     private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
     private final Thread owner=Thread.currentThread();
+    // The grid/coordinator retains topology ownership. Only isolated numerical
+    // workspaces are temporarily transferred to bounded worker batches.
+    private final int workerLimit;
+    private ThreadPoolExecutor numericalWorkers;
+    EmbeddedPermanentGrid(){this(Integer.getInteger("ied.ase.workers",Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()-2))));}
+    EmbeddedPermanentGrid(int workers){workerLimit=Math.max(0,Math.min(6,workers));}
+    private ThreadPoolExecutor numericalWorkers(){
+        if(numericalWorkers==null){
+            numericalWorkers=new ThreadPoolExecutor(workerLimit,workerLimit,0,TimeUnit.MILLISECONDS,
+                    new ArrayBlockingQueue<>(workerLimit),task->{
+                var thread=new Thread(task,"IED-island-worker");
+                thread.setDaemon(true);return thread;
+            });
+        }
+        return numericalWorkers;
+    }
     private LinkedHashMap<UUID,Device> devices=new LinkedHashMap<>();
     private LinkedHashMap<UUID,Cable> cables=new LinkedHashMap<>();
     private List<Island> islands=List.of();
@@ -225,18 +243,19 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // Session-local counters for diagnostics; never persisted or used to
     // change the numerical model, limits, or simulation clock.
     record TickWorkload(long tick,long nanos,int islands,int attemptedIslands,long attemptedSubsteps,int meters,int watched,
-                        long solves,long factorizations,long cacheHits,long residualEvaluations,long activeRescues,long refinedDirections,long stationaryReuses){}
-    private record SolverWork(long solves,long factorizations,long cacheHits,long residuals,long rescues,long refinements,long stationaryReuses){
+                        long solves,long factorizations,long cacheHits,long residualEvaluations,long activeRescues,long refinedDirections,long stationaryReuses,long linearResponseReuses,
+                        int parallelIslands,long workerNanos,long idleMicrosteps){}
+    private record SolverWork(long solves,long factorizations,long cacheHits,long residuals,long rescues,long refinements,long stationaryReuses,long linearResponseReuses){
         static SolverWork capture(Island island){
             var n=island.network;var m=n.matrixWork();var r=n.nonlinearWork();var f=n.refinementWork();
             return new SolverWork(m==null?0:m.solves(),m==null?0:m.factorizations(),m==null?0:m.cacheHits(),
-                r==null?0:r.residualEvaluations(),r==null?0:r.attempts(),f==null?0:f.accepted(),n.stationaryReuses());
+                r==null?0:r.residualEvaluations(),r==null?0:r.attempts(),f==null?0:f.accepted(),n.stationaryReuses(),n.linearResponseReuses());
         }
         SolverWork minus(SolverWork start){return new SolverWork(solves-start.solves,factorizations-start.factorizations,
-            cacheHits-start.cacheHits,residuals-start.residuals,rescues-start.rescues,refinements-start.refinements,stationaryReuses-start.stationaryReuses);}
+            cacheHits-start.cacheHits,residuals-start.residuals,rescues-start.rescues,refinements-start.refinements,stationaryReuses-start.stationaryReuses,linearResponseReuses-start.linearResponseReuses);}
         SolverWork plus(SolverWork other){return new SolverWork(solves+other.solves,factorizations+other.factorizations,
-            cacheHits+other.cacheHits,residuals+other.residuals,rescues+other.rescues,refinements+other.refinements,stationaryReuses+other.stationaryReuses);}
-        static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0,0);
+            cacheHits+other.cacheHits,residuals+other.residuals,rescues+other.rescues,refinements+other.refinements,stationaryReuses+other.stationaryReuses,linearResponseReuses+other.linearResponseReuses);}
+        static final SolverWork ZERO=new SolverWork(0,0,0,0,0,0,0,0);
     }
     private TickWorkload lastWorkload;
     TickWorkload lastWorkload(){check();return lastWorkload;}
@@ -841,6 +860,85 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void sampleFieldWaveforms(Island island,Map<UUID,double[]> traces,int sub){
         for(var e:traces.entrySet())e.getValue()[sub+1]=((EmbeddedGeneratorDevices.Winding)island.models.get(e.getKey())).solvedField();
     }
+    // Conservative dependency gate: no generator, external energy bridge,
+    // linked protection, active probe, transient contact or world-effect model.
+    // These device families have only island-local numerical state.
+    private boolean isolatedNumerics(Island i,Set<UUID> trackedFields,
+            List<Terminal> watched,List<MeterBinding> bindings,boolean tracing){
+        if(tracing||!watched.isEmpty()||!bindings.isEmpty()||!i.instruments.isEmpty()
+                ||!i.effects.empty()||!i.lightning.isEmpty()||!Collections.disjoint(i.specs.keySet(),trackedFields))return false;
+        for(var d:i.specs.values()){
+            var m=i.models.get(d.id());String k=d.type();
+            if(m instanceof EmbeddedPersistentGridDevice.Source||m instanceof EmbeddedPersistentGridDevice.Resistor
+                    ||m instanceof EmbeddedPersistentGridDevice.Reactive||m instanceof EmbeddedPersistentGridDevice.Battery
+                    ||m instanceof EmbeddedCellPackDevice||k.startsWith("transformer:")||k.startsWith("converter:")
+                    ||k.startsWith("coil:")||k.startsWith("conductor:")||k.equals(NativeCableJunction.TYPE))continue;
+            return false;
+        }
+        return true;
+    }
+    private record NumericalResult(int attempts,long idleSteps,long nanos,double[] i2t,
+            ArithmeticException failure,SolverWork work){}
+    private record NumericalInput(Island island,int steps,Map<UUID,Device> before,
+            Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,
+            SolverWork original,CompletableFuture<NumericalResult> result){}
+    private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat){
+        var before=new LinkedHashMap<UUID,Device>();
+        for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
+        int steps=Math.max(i.retrySteps,multiTicks);
+        for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
+        var branches=heat?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
+        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i),new CompletableFuture<>());
+    }
+    // Runs with exclusive ownership of this island. No grid or world callback.
+    private static NumericalResult solveIsolated(NumericalInput input){
+        var network=input.island().network;
+        int attempts=0;long idle=0,began=System.nanoTime();
+        var branches=input.thermalBranches();var i2t=new double[branches.size()];
+        ArithmeticException failure=null;
+        try{
+            network.prepare(input.steps());
+            if(branches.isEmpty()&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
+            else for(int sub=0;sub<input.steps();sub++){
+                attempts++;network.singleTick();
+                if(!network.lastSolveValid())break;
+                if(network.isConverged())for(int k=0;k<branches.size();k++){
+                    double amps=branches.get(k).getValue().current();
+                    i2t[k]+=amps*amps*network.getDeltaTime();
+                    if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
+                }
+            }
+        }catch(ArithmeticException ex){failure=ex;}
+        return new NumericalResult(attempts,idle,System.nanoTime()-began,i2t,failure,
+                SolverWork.capture(input.island()).minus(input.original()));
+    }
+    private static void finishNumericalJobs(List<CompletableFuture<Void>> jobs){
+        // All tasks must be finished before a fault path disposes any island.
+        for(var job:jobs)try{job.join();}catch(CompletionException ignored){}
+    }
+    private void dispatchNumericalBatches(List<NumericalInput> inputs,List<CompletableFuture<Void>> jobs){
+        if(inputs.isEmpty())return;
+        int batches=Math.min(workerLimit,inputs.size());
+        var groups=new ArrayList<List<NumericalInput>>(batches);var loads=new long[batches];
+        for(int n=0;n<batches;n++)groups.add(new ArrayList<>());
+        // Longest estimated job first, then least-loaded batch. Use measured
+        // cost from the previous interval, not device count alone.
+        inputs.sort(Comparator.comparingLong((NumericalInput v)->numericalCost(v)).reversed());
+        for(var input:inputs){
+            int target=0;for(int n=1;n<batches;n++)if(loads[n]<loads[target])target=n;
+            groups.get(target).add(input);loads[target]+=numericalCost(input);
+        }
+        for(var group:groups)jobs.add(CompletableFuture.runAsync(()->{
+            for(var input:group){
+                try{input.result().complete(solveIsolated(input));}
+                catch(Throwable ex){input.result().completeExceptionally(ex);}
+            }
+        },numericalWorkers()));
+    }
+    private static long numericalCost(NumericalInput i){
+        long last=i.island().numericalNanos;
+        return last>0?last:Math.max(1L,i.island().network.size())*i.steps()*100L;
+    }
     /** One logical world tick, regardless of which physical views are loaded. */
     void tick(long gameTick,int multiTicks){tick(gameTick,multiTicks,true);}
     void tick(long gameTick,int multiTicks,boolean heatEnabled){
@@ -873,8 +971,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var wire=island.branches.get(e.getKey());
             if(wire!=null)metersByIsland.computeIfAbsent(island,k->new ArrayList<>()).add(new MeterBinding(e.getValue(),wire));
         }
+        var jobs=new ArrayList<CompletableFuture<Void>>();
+        var isolated=new IdentityHashMap<Island,NumericalInput>();
+        var submitted=new ArrayList<NumericalInput>();
+        long workerNanos=0,idleMicrosteps=0;int parallelIslands=0;
         try{
+            boolean tracing=timelineActive();
+            for(var i:islands)if(!i.specs.keySet().stream().anyMatch(suspendedDevices::contains)
+                    &&isolatedNumerics(i,trackedFields,watchesByIsland.getOrDefault(i,List.of()),
+                    metersByIsland.getOrDefault(i,List.of()),tracing)){
+                var input=captureIsolated(i,multiTicks,heatEnabled);
+                isolated.put(i,input);
+                submitted.add(input);
+            }
+            boolean parallel=workerLimit>=2&&submitted.size()>=2;
+            if(parallel)dispatchNumericalBatches(submitted,jobs);
             for(var i:islands){
+                var input=isolated.get(i);
+                NumericalResult completed=input==null?null:parallel?input.result().join():solveIsolated(input);
+                if(completed!=null){
+                    i.numericalNanos=completed.nanos();
+                    idleMicrosteps+=completed.idleSteps();
+                    if(parallel){parallelIslands++;workerNanos+=completed.nanos();}
+                }
                 i.sampled=false;
                 var traceIds=traceDevices(i);boolean traceIsland=timelineActive()&&(!traceIds.isEmpty()||!i.cables.isEmpty());
                 if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){
@@ -885,26 +1004,31 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 }
                 // Capture only persistent device histories before any microstep.
                 // A failed island must not publish partially integrated histories.
-                var before=new LinkedHashMap<UUID,Device>();
-                var beforeLines=cableCheckpoint(i);
-                for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
+                Map<UUID,Device> before=input==null?new LinkedHashMap<>():input.before();
+                var beforeLines=input==null?cableCheckpoint(i):input.lines();
+                if(input==null)for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
                 i.effects.expire(solvedTicks);
                 for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
                 var watched=watchesByIsland.getOrDefault(i,List.of());
                 var meterBindings=metersByIsland.getOrDefault(i,List.of());
                 attemptedIslands++;
                 boolean storm=!i.lightning.isEmpty();
-                int steps=Math.max(i.retrySteps,storm?Math.max(128,multiTicks):multiTicks);
-                for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
+                int steps=input==null?Math.max(i.retrySteps,storm?Math.max(128,multiTicks):multiTicks):input.steps();
+                if(input==null)for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
                 i.voltageSweep.begin(watched,steps);
                 var fieldTraces=beginFieldWaveforms(i,trackedFields,steps);
-                var thermalBranches=heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-                double[] i2t=new double[thermalBranches.size()];
+                var thermalBranches=input!=null?input.thermalBranches():heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
+                double[] i2t=completed!=null?completed.i2t():new double[thermalBranches.size()];
                 boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
                 ArithmeticException numericalFailure=null;
                 int islandAttempts=0;
                 var originalWork=SolverWork.capture(i);
-                try{
+                if(completed!=null){
+                    islandAttempts=completed.attempts();
+                    attemptedSubsteps+=islandAttempts;
+                    numericalFailure=completed.failure();
+                    solverWork=solverWork.plus(completed.work());
+                }else try{
                     i.network.prepare(steps);
                     for(int sub=0;sub<steps;sub++){
                         attemptedSubsteps++;islandAttempts++;applySubstepExcitation(i,sub,steps);i.network.singleTick();
@@ -927,7 +1051,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     numericalFailure=ex;
                     if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
                 }
-                solverWork=solverWork.plus(SolverWork.capture(i).minus(originalWork));
+                if(completed==null)solverWork=solverWork.plus(SolverWork.capture(i).minus(originalWork));
                 // Re-run the entire game interval from its pre-tick checkpoint.
                 // No rejected substep contributes energy, effects or thermal samples.
                 // Keep the original diagnostic if every bounded trial fails.
@@ -1008,6 +1132,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
+            finishNumericalJobs(jobs);
             // Validate the solve population BEFORE rollback/protection rebuilds it.
             // Newly separated islands must not be counted as failed microsteps.
             if(islands.size()!=evaluatedIslandPopulationLastTick||validIslandsLastTick+suspendedIslandCount()!=evaluatedIslandPopulationLastTick)
@@ -1027,7 +1152,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             solvedTicks++;
             activeIslandsValidatedLastTick=true;
             lastWorkload=new TickWorkload(gameTick,System.nanoTime()-began,islands.size(),attemptedIslands,attemptedSubsteps,meters.size(),effectMonitors.size(),
-                solverWork.solves(),solverWork.factorizations(),solverWork.cacheHits(),solverWork.residuals(),solverWork.rescues(),solverWork.refinements(),solverWork.stationaryReuses());
+                solverWork.solves(),solverWork.factorizations(),solverWork.cacheHits(),solverWork.residuals(),solverWork.rescues(),solverWork.refinements(),solverWork.stationaryReuses(),solverWork.linearResponseReuses(),parallelIslands,workerNanos,idleMicrosteps);
             if(timelineActive()){
                 traceLine("EFFECTS "+gameTick+" "+effectFrame+" device_effects="+deviceEffects);
                 if(timeline.lastTick()){
@@ -1036,6 +1161,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount()+" work="+lastWorkload);
             }
         }catch(RuntimeException|LinkageError ex){
+            finishNumericalJobs(jobs);
             if(timelineActive())timeline.finish("PARTIAL: grid fault "+ex);
             lastWorkload=null;faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;
         }
@@ -1608,7 +1734,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             return result;}catch(RuntimeException|LinkageError ex){result.close();throw ex;}
     }
     @Override public void close(){
-        check();if(timelineActive())timeline.finish("PARTIAL: grid closed");for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
+        check();if(numericalWorkers!=null)numericalWorkers.shutdown();if(timelineActive())timeline.finish("PARTIAL: grid closed");for(var i:islands)i.close();islands=List.of();byDevice=Map.of();byPosition=Map.of();cableIdsByDevice=Map.of();closed=true;
     }
 }
 

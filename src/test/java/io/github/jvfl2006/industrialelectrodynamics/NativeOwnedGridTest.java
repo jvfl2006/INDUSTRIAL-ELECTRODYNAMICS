@@ -111,7 +111,60 @@ class NativeOwnedGridTest {
                 }
             }
         }
+        for(int i=0;i<ed.size();i++){
+            var es=ed.getCompound(i).getCompound("State").getCompound("IEDDevice");
+            var as=ad.getCompound(i).getCompound("State").getCompound("IEDDevice");
+            // Accumulated physical quantities can legitimately differ by
+            // a few ULPs after rebuilding the matrix on a new owner.
+            for(String key:List.of("dissipated","temperature","damage","resistorSolvedSeconds")){
+                assertEquals(es.contains(key),as.contains(key));
+                if(es.contains(key)){
+                    double x=es.getDouble(key),y=as.getDouble(key);
+                    assertTrue(Double.isFinite(x)&&Double.isFinite(y));
+                    assertEquals(x,y,Math.max(1e-12,Math.abs(x)*1e-12),key);
+                    es.remove(key);as.remove(key);
+                }
+            }
+        }
         assertEquals(e,a);
+    }
+
+    private static void addIndependentPair(EmbeddedPermanentGrid grid,long offset,boolean ac){
+        var devices=fixture(ac).getList("Devices",10);
+        var source=devices.getCompound(0).getCompound("State");
+        var resistor=devices.getCompound(1).getCompound("State");
+        grid.editTopology(List.of(),List.of(),List.of(
+                new EmbeddedPermanentGrid.Device(id(offset+1),new BlockPos((int)offset+1,64,0).asLong(),"source",source),
+                new EmbeddedPermanentGrid.Device(id(offset+2),new BlockPos((int)offset+2,64,0).asLong(),"RESISTOR_BANK",resistor)),
+            List.of(new EmbeddedPermanentGrid.Cable(id(offset+3),new EmbeddedPermanentGrid.Terminal(id(offset+1),0),new EmbeddedPermanentGrid.Terminal(id(offset+2),0),.025),
+                new EmbeddedPermanentGrid.Cable(id(offset+4),new EmbeddedPermanentGrid.Terminal(id(offset+1),1),new EmbeddedPermanentGrid.Terminal(id(offset+2),1),.025)));
+    }
+    @Test void parallelIndependentIslandsPreserveAcceptedHistories(){
+        try(var sequential=new EmbeddedPermanentGrid(0);var parallel=new EmbeddedPermanentGrid(2)){
+            for(var grid:List.of(sequential,parallel)){
+                addIndependentPair(grid,10,true);
+                addIndependentPair(grid,20,false);
+            }
+            for(long tick=1;tick<=4;tick++){
+                sequential.tick(tick,128,true);
+                parallel.tick(tick,128,true);
+                assertTrue(parallel.activeIslandsConvergedLastTick());
+                assertEquals(2,parallel.lastWorkload().parallelIslands());
+                assertEquals(0,sequential.lastWorkload().parallelIslands());
+                assertPhysicalState(sequential.save(),parallel.save());
+            }
+        }
+    }
+    @Test void dormantSourceFreeIslandSkipsOnlyNoOpMicrosteps(){
+        try(var grid=new EmbeddedPermanentGrid(0)){
+            var resistor=fixture(false).getList("Devices",10).getCompound(1).getCompound("State");
+            grid.editTopology(List.of(),List.of(),List.of(new EmbeddedPermanentGrid.Device(
+                id(30),new BlockPos(30,64,0).asLong(),"RESISTOR_BANK",resistor)),List.of());
+            grid.tick(1,128,false);
+            assertTrue(grid.activeIslandsConvergedLastTick());
+            assertEquals(128,grid.lastWorkload().idleMicrosteps());
+            assertEquals(0,grid.lastWorkload().attemptedSubsteps());
+        }
     }
 
     private void compare(boolean ac) throws Exception {
@@ -137,3 +190,4 @@ class NativeOwnedGridTest {
         } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
     }
 }
+

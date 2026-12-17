@@ -13,7 +13,8 @@ class StandaloneMnaTest {
         boolean countUpdates=true;
         int iterationCalls;
         int iterations=200;
-        boolean nativePrecision;
+        boolean nativePrecision,linearResponse;
+        public boolean allowLinearResponseReuse(){return linearResponse;}
         int instrumentRow=-1;
         public double nativeAbsoluteResidualLimit(int row){return row==instrumentRow?1e-10:Double.POSITIVE_INFINITY;}
         public boolean scaleAwareResiduals(){return nativePrecision;}
@@ -77,6 +78,27 @@ class StandaloneMnaTest {
         assertEquals(256,e.stationaryReuses());
         assertTrue(e.nonlinearWork().residualEvaluations()>start);
         assertTrue(e.isConverged());assertEquals(1,e.stateVector().get(0,0),1e-9);
+    }
+    @Test void stationaryReuseLinearResponseHandlesTwoExcitationModes(){
+        var h=new Host(12);h.nativePrecision=true;h.linearResponse=true;var e=h.engine;
+        e.allocate(12);e.jacobianPrepareForWrite();
+        for(int row=0;row<12;row++)e.jacobianAdd(row,row,row+1);
+        e.finishJacobianWrite();
+        for(int i=0;i<20;i++){
+            double a=120*Math.cos(i*.37),b=80*Math.sin(i*.37);
+            e.zeroRHS();
+            e.rhsAdd(0,a);e.rhsAdd(1,b);e.rhsAdd(2,a+b);
+            e.singleTick();
+            assertTrue(e.lastSolveValid());
+            assertEquals(a,e.stateVector().get(0,0),1e-8);
+            assertEquals(b/2,e.stateVector().get(1,0),1e-8);
+            assertEquals((a+b)/3,e.stateVector().get(2,0),1e-8);
+        }
+        assertTrue(e.linearResponseReuses()>=16);
+        long reuse=e.linearResponseReuses();
+        e.jacobianAdd(0,0,1);e.zeroRHS();e.rhsAdd(0,70);e.singleTick();
+        assertEquals(35,e.stateVector().get(0,0),1e-8);
+        assertEquals(reuse,e.linearResponseReuses());
     }
     @Test void sparseNetworkAndAlternatingExcitation(){
         var h=new Host(12);var e=h.engine;int source=h.size-1;
