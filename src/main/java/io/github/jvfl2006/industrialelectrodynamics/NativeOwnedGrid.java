@@ -65,6 +65,40 @@ final class NativeOwnedGrid implements AutoCloseable {
         });
     }
 
+    record GeneratorInput(java.util.UUID id, double rpm, double inertia,
+            double field, double resistance, java.util.Map<java.util.UUID,Double> excitation) {
+        GeneratorInput { excitation = java.util.Map.copyOf(excitation); }
+    }
+    record GeneratorOutput(java.util.UUID id, double torque, boolean suspended) {}
+    record CoupledFrame(TickSnapshot electrical, java.util.List<GeneratorOutput> generators) {
+        CoupledFrame { generators = java.util.List.copyOf(generators); }
+    }
+
+    synchronized CompletableFuture<CoupledFrame> advanceCoupled(long tick, int substeps,
+            boolean heat, java.util.Collection<GeneratorInput> drives) {
+        var inputs = java.util.List.copyOf(drives);
+        if (pending != null && (!pending.isDone() || pending.isCompletedExceptionally()))
+            return CompletableFuture.failedFuture(new IllegalStateException("previous interval pending or failed"));
+        if (tick <= lastSubmitted || substeps < 1)
+            return CompletableFuture.failedFuture(new IllegalArgumentException("invalid interval"));
+        lastSubmitted = tick;
+        return execute(data -> {
+            var grid = data.grid();
+            grid.clearGeneratorSamples();
+            for (var d : inputs)
+                grid.generatorDriveExcited(d.id(),d.rpm(),d.inertia(),d.field(),d.resistance(),d.excitation());
+            grid.tick(tick,substeps,heat);
+            if (!grid.activeIslandsConvergedLastTick())
+                throw new IllegalStateException("native island did not converge");
+            var outputs = new java.util.ArrayList<GeneratorOutput>();
+            for (var d : inputs) {
+                boolean suspended = grid.suspended(d.id());
+                outputs.add(new GeneratorOutput(d.id(),suspended ? 0 : grid.generatorReaction(d.id()),suspended));
+            }
+            return new CoupledFrame(new TickSnapshot(tick,grid.status()),outputs);
+        });
+    }
+
     // Read only requested panels on the owner thread; never expose a live model.
     synchronized CompletableFuture<java.util.Map<java.util.UUID,CompoundTag>> readPanels(
             java.util.Collection<java.util.UUID> requested) {
