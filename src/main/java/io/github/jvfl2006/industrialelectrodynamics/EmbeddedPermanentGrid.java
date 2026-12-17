@@ -60,7 +60,39 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private record DriveSample(double rpm,double inertia,double field,double resistance,Map<UUID,Double> excitation){}
     private Map<UUID,double[]> acceptedFieldWaveforms=Map.of();
     private final Map<UUID,DriveSample> driveSamples=new HashMap<>();
-    private final Thread owner=Thread.currentThread();
+    private final Thread coordinator=Thread.currentThread();
+    private volatile Thread owner=coordinator;
+    // The acceptance callback is stored only in the coordinator thread's
+    // local table; the grid passed to the numerical thread does not retain it.
+    private static final ThreadLocal<IdentityHashMap<EmbeddedPermanentGrid,Runnable>> COORDINATOR_BARRIERS=new ThreadLocal<>();
+    // A single exclusive lease, with an explicit release/acquire happens-before
+    // edge. The coordinator cannot call any grid method during the solve.
+    void installCoordinatorBarrier(Runnable barrier){
+        if(Thread.currentThread()!=coordinator||owner!=coordinator)throw new IllegalStateException("grid not owned by coordinator");
+        var barriers=COORDINATOR_BARRIERS.get();
+        if(barrier==null){
+            if(barriers!=null){barriers.remove(this);if(barriers.isEmpty())COORDINATOR_BARRIERS.remove();}
+        }else{
+            if(barriers==null){barriers=new IdentityHashMap<>();COORDINATOR_BARRIERS.set(barriers);}
+            barriers.put(this,barrier);
+        }
+    }
+    void releaseNumericalLease(){
+        if(Thread.currentThread()!=coordinator||owner!=coordinator||closed)throw new IllegalStateException("invalid numerical lease release");
+        owner=null;
+    }
+    void cancelNumericalLease(){
+        if(Thread.currentThread()!=coordinator||owner!=null)throw new IllegalStateException("invalid numerical lease cancellation");
+        owner=coordinator;
+    }
+    void runNumericalLease(long tick,int substeps,boolean heat){
+        if(Thread.currentThread()==coordinator||owner!=null)throw new IllegalStateException("invalid numerical lease acquisition");
+        owner=Thread.currentThread();
+        try{
+            tick(tick,substeps,heat);
+            if(!activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+unconvergedIslands());
+        }finally{owner=coordinator;}
+    }
     // The grid/coordinator retains topology ownership. Only isolated numerical
     // workspaces are temporarily transferred to bounded worker batches.
     private final int workerLimit;
@@ -308,6 +340,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private EmbeddedTransientEffects.Frame effectFrame=new EmbeddedTransientEffects.Frame(List.of(),List.of());
 
     private void check(){
+        // Cached handles obtained by existing adapters must also cross the
+        // same commit barrier; a completed worker is not yet an accepted frame.
+        if(Thread.currentThread()==coordinator){
+            var barriers=COORDINATOR_BARRIERS.get();
+            if(barriers!=null){var barrier=barriers.get(this);if(barrier!=null)barrier.run();}
+        }
         if(Thread.currentThread()!=owner)throw new IllegalStateException("wrong grid thread");
         if(closed)throw new IllegalStateException("grid closed");
     }

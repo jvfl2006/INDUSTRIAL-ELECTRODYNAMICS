@@ -142,7 +142,20 @@ final class NativeGeneratorBridge {
         }
         return active;
     }
+    static void settle(ServerLevel level,EmbeddedPermanentGrid grid,List<Drive> active){
+        // The held rotor handle is main-thread-only. Recheck that it still
+        // belongs to the same loaded device before applying delayed reaction.
+        for(var drive:active){
+            var spec=grid.deviceSpec(drive.id()).orElse(null);
+            if(spec==null||grid.suspended(drive.id()))continue;
+            var entity=NativeLoadedWorld.entity(level,BlockPos.of(spec.position()));
+            if(!(entity instanceof GeneratorElectricalEntity view)
+                    ||!view.matchesNativeIdentity(drive.id(),spec.type())||view.rotor()!=drive.rotor())continue;
+            settle(grid,List.of(drive));
+        }
+    }
     static void settle(EmbeddedPermanentGrid grid,List<Drive> active){
         for(var d:active){if(grid.suspended(d.id()))continue;double torque=grid.generatorReaction(d.id());if(Double.isFinite(torque)&&d.rotor().assemblyReady())d.rotor().applyTickForce((float)torque);var panel=grid.livePanel(d.id());if(!panel.getString("kind").equals("generator_ac"))GeneratorWorldEffects.commutator(d.rotor(),panel.getDouble("current"));}
     }
 }
+

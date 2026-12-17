@@ -167,6 +167,48 @@ class NativeOwnedGridTest {
         }
     }
 
+    @Test void productionAuthorityAcceptsAsyncIntervalExactlyOnce(){
+        var initial=fixture(true);
+        try(var authority=new NativeAuthoritySavedData();var sequential=EmbeddedPermanentGrid.restore(initial)){
+            authority.commit(initial,id(100),0);
+            var coordinator=Thread.currentThread();
+            int[] calls={0,0};
+            assertTrue(authority.submitAdvance(1,128,true,g->{
+                assertSame(coordinator,Thread.currentThread());
+                assertTrue(g.activeIslandsConvergedLastTick());
+                calls[0]++;
+            },()->{assertSame(coordinator,Thread.currentThread());calls[1]++;}));
+            assertTrue(authority.hasPending());
+            assertEquals(0,authority.totalTicks());
+            assertEquals(initial,authority.checkpoint());
+            assertFalse(authority.submitAdvance(2,128,true,g->{},()->{}));
+            assertTrue(authority.finishPending(true));
+            assertArrayEquals(new int[]{1,1},calls);
+            assertFalse(authority.finishPending(false));
+            assertFalse(authority.submitAdvance(1,128,true,g->{},()->{}));
+            assertEquals(1,authority.totalTicks());
+            sequential.tick(1,128,true);
+            assertPhysicalState(sequential.save(),authority.checkpoint());
+            assertEquals(1,authority.asyncTiming().accepted());
+        }
+    }
+    @Test void cachedGridAccessAndSaveDrainTheOutstandingInterval(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            var previouslyObtained=authority.grid();
+            int[] accepted={0};
+            assertTrue(authority.submitAdvance(1,128,true,g->{},()->accepted[0]++));
+            // Older adapters retaining a handle cannot see intermediate state.
+            assertEquals(1,previouslyObtained.status().solvedTicks());
+            assertEquals(1,accepted[0]);
+            assertTrue(authority.submitAdvance(2,128,true,g->{},()->accepted[0]++));
+            var saved=authority.save(new CompoundTag());
+            assertEquals(2,saved.getLong("TotalTicks"));
+            assertEquals(2,accepted[0]);
+            assertFalse(authority.hasPending());
+        }
+    }
+
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);

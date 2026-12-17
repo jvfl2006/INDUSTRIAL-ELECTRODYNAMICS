@@ -2,6 +2,8 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.*;
+import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -25,6 +27,73 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private NativeCableViewOwner cableOwner;
     private NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews;
     private long serverTick=Long.MIN_VALUE;
+    // One tick in flight per dimension; world references are retained only
+    // in the coordinator-side acceptance record, never in the worker task.
+    private NativeAuthorityTickWorker tickWorker;
+    private record PendingTick(long tick,UUID generation,CompletableFuture<Void> completion,
+            Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){}
+    private PendingTick pending;
+    private long completedAsyncTicks,forcedWaits,forcedWaitNanos;
+    record AsyncTiming(long accepted,long waits,long waitNanos,boolean pending){}
+    AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,pending!=null);}
+    boolean maySubmit(long tick){return healthy()&&pending==null&&tick>serverTick;}
+    boolean hasPending(){return pending!=null;}
+    private void requireCoordinator(){if(tickWorker!=null)tickWorker.requireCoordinator();}
+    boolean submitAdvance(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){
+        requireCoordinator();
+        if(!maySubmit(tick))return false;
+        Objects.requireNonNull(settle);Objects.requireNonNull(accepted);
+        var grid=data.grid();
+        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
+        grid.installCoordinatorBarrier(()->finishPending(true));
+        try{
+            var result=tickWorker.start(grid,tick,substeps,heat);
+            pending=new PendingTick(tick,generation,result,settle,accepted);
+            serverTick=tick;
+            return true;
+        }catch(RuntimeException|LinkageError ex){
+            grid.installCoordinatorBarrier(null);
+            fail("native async dispatch: "+ex.getMessage());
+            return false;
+        }
+    }
+    /** Poll normally; wait only at a logical deadline or immediate live
+     * operation which cannot safely use the last published projection. */
+    boolean finishPending(boolean wait){
+        requireCoordinator();
+        var work=pending;
+        if(work==null||!wait&&!work.completion().isDone())return false;
+        long began=System.nanoTime();
+        boolean forced=!work.completion().isDone();
+        Throwable error=null;
+        try{work.completion().join();}catch(CompletionException ex){error=ex.getCause();}
+        if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}
+        pending=null;
+        var grid=data.grid();
+        grid.installCoordinatorBarrier(null);
+        if(error!=null){fail("native solve: "+error.getMessage());return false;}
+        if(!healthy()||!Objects.equals(work.generation(),generation)||work.tick()!=serverTick){
+            fail("native async generation/tick mismatch");return false;
+        }
+        try{
+            if(!commitSolved(work.settle()))return false;
+            completedAsyncTicks++;
+            work.accepted().run();
+            return true;
+        }catch(RuntimeException|LinkageError ex){
+            com.mojang.logging.LogUtils.getLogger().error("IED native acceptance failed",ex);
+            fail("native acceptance: "+ex.getMessage());
+            return false;
+        }
+    }
+    private void discardPending(){
+        var work=pending;
+        if(work==null)return;
+        requireCoordinator();
+        try{work.completion().join();}catch(CompletionException ignored){}
+        pending=null;
+        if(data!=null)data.grid().installCoordinatorBarrier(null);
+    }
     private long totalTicks;
     private long restoredTicks;
     // Persist retired cable IDs with the authoritative graph; a late unloaded
@@ -109,9 +178,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!projection.device().equals(device)||!projection.kind().equals(kind))throw new IllegalStateException("stale native device projection");
         return java.util.Optional.of(projection.state().copy());
     }
-    EmbeddedPermanentGrid grid(){return healthy()?data.grid():null;}
-    NativeCableViewOwner cableOwner(){if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
+    EmbeddedPermanentGrid grid(){finishPending(true);return healthy()?data.grid():null;}
+    NativeCableViewOwner cableOwner(){finishPending(true);if(!healthy())return null;if(cableOwner==null)cableOwner=new NativeCableViewOwner(data,this::checkpointMutation,retiredCables::add);return cableOwner;}
     NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews(){
+        finishPending(true);
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         if(deviceViews==null)deviceViews=new NativeDeviceViewOwner<>(data);
         return deviceViews;
@@ -119,6 +189,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Shared persistent command boundary. Invalid settings are rejected by
      * the model before checkpointing; a failed checkpoint quarantines authority. */
     private void mutate(java.util.function.Consumer<EmbeddedGridSavedData> command){
+        finishPending(true);
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         command.accept(data);checkpointMutation();
         if(!healthy())throw new IllegalStateException(failure);
@@ -141,6 +212,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         mutate(d->{var g=d.grid();for(var id:remove){var edge=g.cableSpec(id).orElseThrow();if(!UrbanDistributionBoard.virtualLink(g,edge))throw new IllegalArgumentException("not an embedded building circuit");}for(var edge:add)if(!UrbanDistributionBoard.validLink(g,edge))throw new IllegalArgumentException("invalid building circuit");d.editTopology(java.util.List.of(),remove,java.util.List.of(),add);});
     }
     int exchangeForgeEnergy(UUID id,int requested,boolean receive,boolean simulate,long tick){
+        finishPending(true);
         if(!healthy()||grid().suspended(id)||requested<=0)return 0;
         if(simulate)return grid().energyBridge(id).exchange(requested,receive,true,tick);
         int[] accepted={0};mutate(d->accepted[0]=d.grid().energyBridge(id).exchange(requested,receive,false,tick));return accepted[0];
@@ -188,9 +260,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             d.grid().attachPhysical(physical);d.attachInstallation(view);
         });
     }
-    boolean retiredCable(UUID id){return retiredCables.contains(id);}
-    java.util.List<NativeRetiredMaster> retiredMasters(){return java.util.List.copyOf(retiredMasters.values());}
-    boolean retiredMaster(UUID id,long pos,String kind){var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
+    boolean retiredCable(UUID id){finishPending(true);return retiredCables.contains(id);}
+    java.util.List<NativeRetiredMaster> retiredMasters(){finishPending(true);return java.util.List.copyOf(retiredMasters.values());}
+    boolean retiredMaster(UUID id,long pos,String kind){finishPending(true);var record=retiredMasters.get(id);return record!=null&&record.matches(id,pos,kind);}
     void removeDevice(NativeDeviceRemoval plan){removeDevice(plan,null);}
     void removeDevice(NativeDeviceRemoval plan,NativeRetiredMaster remote){
         mutate(d->{
@@ -226,12 +298,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
      * Programmable sources and AC armatures must be explicitly enabled again.
      * This emergency recovery intentionally de-energizes both source families. */
     int resumeSuspended(){
+        finishPending(true);
         if(!healthy())throw new IllegalStateException("native authority unavailable");
         int count=data.grid().resumeSuspended();checkpointMutation();
         if(!healthy())throw new IllegalStateException(failure);
         return count;
     }
     int recoverNonConvergence(){
+        finishPending(true);
         if(!owns()||unreadable||rejected!=null||(lastGood==null&&lastFrame==null)||
             !failure.startsWith("native solve: native island did not converge"))
             throw new IllegalStateException("Recovery is available only for a native convergence quarantine");
@@ -260,6 +334,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     boolean advance(long tick,int substeps,boolean heat){return advance(tick,substeps,heat,g->{});}
     boolean advance(long tick,int substeps,boolean heat,java.util.function.Consumer<EmbeddedPermanentGrid> settle){
+        finishPending(true);
         if(!owns())return false;
         if(serverTick==tick)return false;
         if(tick<serverTick){fail("server tick order violation");return false;}
@@ -268,6 +343,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         try{
             data.grid().tick(tick,substeps,heat);
             if(!data.grid().activeIslandsConvergedLastTick())throw new IllegalStateException("native island did not converge: "+data.grid().unconvergedIslands());
+            return commitSolved(settle);
+        }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
+    }
+    private boolean commitSolved(Consumer<EmbeddedPermanentGrid> settle){
+        try{
+            // Only the coordinator can perform world/entity settlement.
             settle.accept(data.grid());
             // A burnt conductor is removed by the graph owner even when its
             // entity is not resident. Its late save must never recreate an edge.
@@ -281,8 +362,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             publishCheckpoint(next);totalTicks=count;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
     }
-    void fail(String reason){if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
+    void fail(String reason){discardPending();if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
     @Override public CompoundTag save(CompoundTag ignored){
+        finishPending(true);
         if(unreadable)throw new IllegalStateException("unreadable authority file must not be overwritten");
         if(rejected!=null)return rejected.copy();
         var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");
@@ -298,5 +380,6 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         return t;
     }
-    @Override public void close(){if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;if(data!=null){var old=data;data=null;old.close();}}
+    @Override public void close(){finishPending(true);if(tickWorker!=null){tickWorker.close();tickWorker=null;}if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;if(data!=null){var old=data;data=null;old.close();}}
 }
+

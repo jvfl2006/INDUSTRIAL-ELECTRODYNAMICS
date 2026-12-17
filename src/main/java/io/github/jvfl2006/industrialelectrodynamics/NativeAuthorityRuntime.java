@@ -46,7 +46,7 @@ public final class NativeAuthorityRuntime {
     static String request(ServerLevel level,int ticks,int substeps){return compatibility.request(level,ticks,substeps);}
     static String status(ServerLevel level){
         check(level);var durable=committed.get(level);
-        if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+(durable.healthy()?"suspended islands="+durable.grid().suspendedIslandCount():durable.failure());
+        if(durable!=null&&durable.owns())return "IED durable authority | "+(durable.healthy()?"NATIVE":"QUARANTINED")+" | total ticks="+durable.totalTicks()+" | generation="+durable.generation()+" | "+(durable.healthy()?"suspended islands="+durable.grid().suspendedIslandCount()+" | async="+durable.asyncTiming():durable.failure());
         return compatibility.status(level);
     }
     static String recoverNonConvergence(ServerLevel level){
@@ -70,12 +70,12 @@ public final class NativeAuthorityRuntime {
     }
     static NativeAuthoritySavedData openCommitted(ServerLevel level){check(level);return committed.computeIfAbsent(level,NativeAuthoritySavedData::open);}
     static NativeAuthoritySavedData commitSmoke(ServerLevel level){return compatibility.commitSmoke(level);}
-    // Legacy hooks may arrive before our level event; SavedData enforces at
-    // most one native solve per server tick regardless of callback order.
+    // Legacy hooks only fence the old solver. The native authority submits
+    // exactly once at dimension END, regardless of legacy callback order.
     static boolean fenceLegacy(ServerLevel level){
         check(level);var data=committed.get(level);
         if(data==null||!data.owns())return false;
-        advanceCommitted(level,data);return true;
+        return true;
     }
     // Disk-loaded entities may be present in resident chunks without receiving
     // their own entity ticks. Queue only UUIDs; wait until the authoritative
@@ -652,7 +652,8 @@ public final class NativeAuthorityRuntime {
         }
     }
     private static void advanceCommitted(ServerLevel level,NativeAuthoritySavedData data){
-        if(!data.healthy())return;
+        final long tick=level.getServer().getTickCount();
+        if(!data.maySubmit(tick))return;
         long began=System.nanoTime();
         try{
             verifyCommitted(level,data);compatibility.reconcileCables(level,data);
@@ -661,19 +662,24 @@ public final class NativeAuthorityRuntime {
             NativeWorldEffects.prepare(level,data.grid());
             var generatorDrives=NativeGeneratorBridge.prepare(level,data.grid());
             var cableEffects=new ArrayList<PhysicalCableSnapshot>();
-            if(data.advance(level.getServer().getTickCount(),128,compatibility.overheating(),g->{
+            final long prepared=System.nanoTime(),visualTick=level.getGameTime();
+            final long[] settlementNanos={0};
+            data.submitAdvance(tick,128,compatibility.overheating(),g->{
+                long settling=System.nanoTime();
                 NativeTeslaRF.settle(level,g);
                 for(var id:g.physicalCableIds())g.physicalCable(id).ifPresent(c->{
-                    var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&level.getGameTime()%5==0))cableEffects.add(c);
+                    var h=c.thermal();if(c.visual()!=null&&(h.conductorFailed()||h.temperature()>=h.threshold()*.9&&visualTick%5==0))cableEffects.add(c);
                 });
-            })){
+                settlementNanos[0]=System.nanoTime()-settling;
+            },()->{
+                long accepting=System.nanoTime();
                 // Do not apply shaft reaction until the electrical tick checkpoint is accepted.
-                NativeGeneratorBridge.settle(data.grid(),generatorDrives);
+                NativeGeneratorBridge.settle(level,data.grid(),generatorDrives);
                 UrbanEnergyBridge.pushResident(level,data);
                 for(var c:cableEffects)NativeCableBurnEffects.emit(level,c);
                 NativeWorldEffects.deliver(level,data.grid());publishNativeGeometry(level,data);publishResidentState(level,data);
-                data.recordRuntimeTiming(data.totalTicks(),validated-began,System.nanoTime()-began);
-            }
+                data.recordRuntimeTiming(data.totalTicks(),validated-began,prepared-began+settlementNanos[0]+System.nanoTime()-accepting);
+            });
         }
         catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native tick validation failed",ex);data.fail("world validation: "+ex.getMessage());}
     }
@@ -694,17 +700,25 @@ public final class NativeAuthorityRuntime {
             // A damaged existing authority file remains owned/quarantined, never replaced.
             data.initializeEmpty(UUID.randomUUID(),l.getServer().getTickCount());
         }
-        if(data!=null&&data.owns())advanceCommitted(l,data);
+        // Accept the previous end-of-tick result before the next mechanical
+        // interval begins. Normally this is a completed-future poll.
+        if(data!=null&&data.owns())data.finishPending(true);
     }
-    @SubscribeEvent public static void end(TickEvent.LevelTickEvent ev){
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
         var durable=committed.get(l);if(durable!=null&&durable.owns()){
-            if(durable.healthy())try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native end-tick validation failed",ex);durable.fail("world validation: "+ex.getMessage());}
+            durable.finishPending(true);
+            if(durable.healthy()){
+                if(durable.maySubmit(l.getServer().getTickCount()))advanceCommitted(l,durable);
+                else try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}
+            }
             return;
         }
         compatibility.end(l);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
     }
 }
+
