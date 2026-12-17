@@ -215,6 +215,18 @@ class NativeOwnedGridTest {
         }
     }
 
+    @Test void stagedSamplesExecuteInOrderOnAuthorityOwner(){
+        try(var worker=new NativeAuthorityTickWorker()){
+            var coordinator=Thread.currentThread();
+            var seen=new java.util.ArrayList<Integer>();
+            worker.stage(()->{assertNotSame(coordinator,Thread.currentThread());seen.add(1);});
+            worker.stage(()->seen.add(2));
+            assertTrue(seen.isEmpty());
+            assertEquals(java.util.List.of(1,2),worker.call(()->java.util.List.copyOf(seen)));
+            assertEquals(2,worker.call(()->seen.size()).intValue());
+        }
+    }
+
     private void compare(boolean ac) throws Exception {
         var initial = fixture(ac);
         var worker = new NativeOwnedGrid(initial,8);

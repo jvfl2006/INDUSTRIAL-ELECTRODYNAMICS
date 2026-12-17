@@ -1,12 +1,21 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.concurrent.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /** A bounded mailbox and permanent owner of the numerical grid. The
  * coordinator submits detached commands; it never reacquires the grid. */
 final class NativeAuthorityTickWorker implements AutoCloseable {
     private final Thread coordinator=Thread.currentThread();
+    // Coordinator-only staging: sampled inputs carry detached values, not world
+    // references. A barrier or the next interval consumes them in FIFO order.
+    private final ArrayList<Runnable> staged=new ArrayList<>();
+    void stage(Runnable input){requireCoordinator();staged.add(input);}
+    private List<Runnable> drainStaged(){
+        requireCoordinator();var batch=List.copyOf(staged);staged.clear();return batch;
+    }
     private final ThreadPoolExecutor executor=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(1),task->{
                 var thread=new Thread(task,"IED-authority-owner");
@@ -25,7 +34,7 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         return result;
     }
     <T> T call(Supplier<T> action){
-        try{return submit(action).join();}
+        try{var batch=drainStaged();return submit(()->{batch.forEach(Runnable::run);return action.get();}).join();}
         catch(CompletionException ex){
             if(ex.getCause() instanceof RuntimeException failure)throw failure;
             if(ex.getCause() instanceof Error failure)throw failure;
@@ -36,7 +45,8 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
     CompletableFuture<Void> start(EmbeddedPermanentGrid grid,long tick,int substeps,boolean heat){
         requireCoordinator();
         if(!grid.permanentlyOwned())grid.activateOwner(this);
-        return submit(()->{grid.ownedTick(tick,substeps,heat);return null;});
+        var batch=drainStaged();
+        return submit(()->{batch.forEach(Runnable::run);grid.ownedTick(tick,substeps,heat);return null;});
     }
     @Override public void close(){requireCoordinator();executor.shutdown();}
 }

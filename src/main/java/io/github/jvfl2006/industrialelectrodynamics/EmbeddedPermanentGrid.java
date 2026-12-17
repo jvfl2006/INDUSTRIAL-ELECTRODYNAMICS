@@ -1453,7 +1453,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             Collection<NativeOwnedGrid.GeneratorAux> auxiliary){
         if(dispatchFromCoordinator()){
             var detachedDrives=List.copyOf(drives);var detachedAux=List.copyOf(auxiliary);
-            ownerCommand(()->applyGeneratorInputs(detachedDrives,detachedAux),false);return;
+            authorityWorker.stage(()->applyGeneratorInputs(detachedDrives,detachedAux));return;
         }
         editable();clearGeneratorSamples();
         for(var a:auxiliary){
@@ -1590,17 +1590,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         reactive.configure(value,resistance);invalidateSamples(id);
     }
     void sampleSupervisorServices(UUID id,int units){
-        if(dispatchFromCoordinator()){ownerCommand(()->sampleSupervisorServices(id,units),false);return;}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->sampleSupervisorServices(id,units));return;}
         editable();if(model(id) instanceof EmbeddedSupervisorDevice supervisor)supervisor.sampleServices(units);
     }
     boolean phaseRedstoneStart(UUID id){
         if(dispatchFromCoordinator()){return ownerRead(()->phaseRedstoneStart(id));}return model(id) instanceof EmbeddedPersistentGridDevice.Phase phase&&phase.model.redstoneStart();}
     void samplePhaseRedstone(UUID id,boolean powered){
-        if(dispatchFromCoordinator()){ownerCommand(()->samplePhaseRedstone(id,powered),false);return;}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->samplePhaseRedstone(id,powered));return;}
         editable();if(model(id) instanceof EmbeddedPersistentGridDevice.Phase phase)phase.model.sampleRedstone(powered);
     }
     void sampleCellAmbient(UUID id,double celsius){
-        if(dispatchFromCoordinator()){ownerCommand(()->sampleCellAmbient(id,celsius),false);return;}
+        if(dispatchFromCoordinator()){authorityWorker.stage(()->sampleCellAmbient(id,celsius));return;}
         editable();if(model(id) instanceof EmbeddedCellPackDevice cell)cell.setAmbient(celsius);
     }
     static boolean batteryType(String type){try{return LabKind.valueOf(type).battery();}catch(IllegalArgumentException ex){return false;}}
