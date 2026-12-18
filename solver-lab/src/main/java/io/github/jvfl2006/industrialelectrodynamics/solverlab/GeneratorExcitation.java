@@ -20,7 +20,7 @@ public final class GeneratorExcitation {
     private GeneratorExcitation() {}
     public static double field(double current) {
         if (!Double.isFinite(current)) return 0;
-        return 5.0 * (2.0 * Math.tanh(1.5 * current / 2.0) + 0.05 * current) + 0.001;
+        return 5.0 * (2.0 * Math.tanh(1.5 * current / 2.0) + 0.5 * Math.tanh(current / 10.0)) + 0.001;
     }
     public static double rotorField(boolean large, double... adjacentFields) {
         int slots = large ? 12 : 4;
@@ -31,6 +31,24 @@ public final class GeneratorExcitation {
             sum += f;
         }
         return sum / slots * (large ? 4 : 1);
+    }
+    /** Game winding defaults; coupling field is not measured in tesla. */
+    public static final double DEFAULT_TURNS = 120;
+    public static final double DEFAULT_MEAN_TURN_METRES = 0.8;
+    public static final double DEFAULT_COPPER_MM2 = 4;
+    public static double windingResistance(double turns,double meanTurnMetres,double copperMm2) {
+        if (!Double.isFinite(turns)||!Double.isFinite(meanTurnMetres)||!Double.isFinite(copperMm2)
+                ||turns<=0||meanTurnMetres<=0||copperMm2<=0) throw new IllegalArgumentException("Invalid winding geometry");
+        double r=.01724*turns*meanTurnMetres/copperMm2;
+        if (!Double.isFinite(r)||r<=0) throw new IllegalArgumentException("Invalid winding resistance");
+        return r;
+    }
+    public static double defaultResistance() {
+        return windingResistance(DEFAULT_TURNS,DEFAULT_MEAN_TURN_METRES,DEFAULT_COPPER_MM2);
+    }
+    public static double geometryInductance(double turns) {
+        if (!Double.isFinite(turns)||turns<=0||turns>100000) throw new IllegalArgumentException("Invalid turns");
+        return .075*Math.pow(turns/DEFAULT_TURNS,2);
     }
     public static double windingInductance(double resistance) {
         if (!Double.isFinite(resistance) || resistance <= 0) throw new IllegalArgumentException("Invalid winding resistance");
