@@ -12,6 +12,28 @@ class NativeGeneratorTopologyTest {
     static EmbeddedPermanentGrid.Device connector(int id,int x,int y,int z,EmbeddedPermanentGrid.Device target,int port){
         var n=new CompoundTag();n.putLong("target",target.position());n.putInt("port",port);var t=new CompoundTag();t.put("IEDGenerator",n);return new EmbeddedPermanentGrid.Device(new UUID(0,id),new BlockPos(x,y,z).asLong(),EmbeddedGeneratorDevices.CONNECTOR,t);
     }
+    @Test void existingTwoKilovoltExcitationRestartsWithoutChangingColdResistance(){
+        var id=new UUID(0,1);var sid=new UUID(0,2);
+        var winding=new CompoundTag();winding.putDouble("resistance",7.5);var wn=new CompoundTag();wn.put("IEDGenerator",winding);
+        var source=new CompoundTag();source.putBoolean("Enabled",true);source.putBoolean("EarthReference",false);
+        source.putDouble("DC",2000);source.putDouble("Resistance",.25);source.putDouble("TripAmps",1000);
+        var sn=new CompoundTag();sn.put("IEDSource",source);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(List.of(new EmbeddedPermanentGrid.Device(id,new BlockPos(0,64,0).asLong(),EmbeddedGeneratorDevices.WINDING,wn),
+                new EmbeddedPermanentGrid.Device(sid,new BlockPos(4,64,0).asLong(),"source",sn)),
+                List.of(new EmbeddedPermanentGrid.Cable(new UUID(1,1),new EmbeddedPermanentGrid.Terminal(sid,0),new EmbeddedPermanentGrid.Terminal(id,0),.25),
+                    new EmbeddedPermanentGrid.Cable(new UUID(1,2),new EmbeddedPermanentGrid.Terminal(sid,1),new EmbeddedPermanentGrid.Terminal(id,1),.25)));
+            for(int tick=0;tick<15;tick++){grid.tick(tick,128);assertFalse(grid.suspended(id));}
+            var before=grid.livePanel(id);
+            assertEquals(7.5,before.getDouble("resistance"));assertEquals(.075,before.getDouble("inductance"),1e-12);
+            assertTrue(before.getDouble("temperature")>20);assertTrue(Math.abs(before.getDouble("field"))<=12.501);
+            try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
+                for(int tick=15;tick<25;tick++){restored.tick(tick,128);assertFalse(restored.suspended(id));}
+                assertEquals(7.5,restored.livePanel(id).getDouble("resistance"));
+                assertTrue(restored.livePanel(id).getDouble("heatJ")>before.getDouble("heatJ"));
+            }
+        }
+    }
     @Test void rowsCornersAndConnectorsSelectWholeGroup(){
         var a=coil(1,0,0,0,"z","y");var b=coil(2,0,0,1,"z","y");var c=coil(3,1,0,0,"z","y");
         var h=d(4,EmbeddedGeneratorDevices.HOUSING,2,0,0,"side0","west","side1","up");

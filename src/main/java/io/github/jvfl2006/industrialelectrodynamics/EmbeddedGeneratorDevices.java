@@ -85,29 +85,56 @@ final class EmbeddedGeneratorDevices {
     }
     static final class Winding extends Part {
         private EmbeddedTrapezoidalReactiveWire wire;
-        private final double resistance,inductance;
+        private final double resistance,inductance,turns,length,area,capacity;
         private ReactiveCompanion.State history;
-        private double field;
+        private double field,temperature,heatJ,lossWatts,effectiveResistance,nextResistance;
         Winding(CompoundTag state){
-            super(state);resistance=boundedNumber(data,"resistance",7.5,.0001,1e6);
-            inductance=GeneratorExcitation.windingInductance(resistance);
+            super(state);
+            boolean designed=data.getInt("windingModel")==1;
+            turns=boundedNumber(data,"turns",WindingCalibration.TURNS,1,100000);
+            length=boundedNumber(data,"meanTurnMetres",WindingCalibration.MEAN_TURN_M,.01,100);
+            area=boundedNumber(data,"copperMm2",WindingCalibration.AREA_MM2,.01,10000);
+            // Legacy checkpoints keep the exact electrical parameters and stored
+            // companion history. Geometry is applied only on explicit new admission.
+            resistance=boundedNumber(data,"resistance",designed?WindingCalibration.coldResistance(turns,length,area):7.5,.0001,1e6);
+            inductance=boundedNumber(data,"inductance",designed?WindingCalibration.inductance(turns):GeneratorExcitation.windingInductance(resistance),1e-8,1e6);
+            capacity=WindingCalibration.capacity(turns,length,area);
+            temperature=boundedNumber(data,"temperature",20,-50,2000);
+            heatJ=boundedNumber(data,"heatJ",0,0,1e15);
+            effectiveResistance=boundedNumber(data,"effectiveResistance",resistance,.000025,1e7);
+            nextResistance=boundedNumber(data,"nextResistance",effectiveResistance,.000025,1e7);
             history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
-            field=GeneratorExcitation.field(history.current());
+            field=WindingCalibration.field(history.current(),turns);
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(2);
             if(wire!=null)history=wire.history();
-            wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,resistance,history,b.terminalNode(0),b.terminalNode(1),true){
-                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State next){
-                    double f=GeneratorExcitation.field(i);
-                    field=f;
+            wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,effectiveResistance,history,b.terminalNode(0),b.terminalNode(1),true){
+                @Override public void preSolve(){
+                    super.preSolve();
+                    // The target is frozen during every electrical interval.
+                    // At most a single bounded stamp update per game tick.
+                    if(effectiveResistance!=nextResistance){updateSeriesResistance(nextResistance);effectiveResistance=nextResistance;}
                 }
-                @Override protected void onInvalid(){field=0;}
+                @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State next){
+                    field=WindingCalibration.field(i,turns);
+                    lossWatts=i*i*seriesResistance();
+                    if(!Double.isFinite(lossWatts))throw new ArithmeticException("invalid winding heat");
+                    heatJ=Math.min(1e15,heatJ+lossWatts*dt);
+                    temperature=WindingCalibration.nextTemperature(temperature,lossWatts,dt,capacity);
+                }
+                @Override protected void onInvalid(){field=0;lossWatts=0;}
             };b.addWire(wire);
         }
+        @Override void endTick(long tick){
+            double target=WindingCalibration.hotResistance(resistance,temperature);
+            // Gradual thermal feedback avoids discontinuous R/L migration and
+            // repeated matrix refactorizations within a microstep loop.
+            nextResistance=Math.max(effectiveResistance*.995,Math.min(effectiveResistance*1.005,target));
+        }
         double solvedField(){return field;}
-        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
-        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
+        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putString("fieldUnit","coupling_coefficient");t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);t.putDouble("turns",turns);t.putDouble("meanTurnMetres",length);t.putDouble("copperMm2",area);t.putDouble("temperature",temperature);t.putDouble("hotResistance",effectiveResistance);t.putDouble("lossWatts",lossWatts);t.putDouble("heatJ",heatJ);if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
+        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("inductance",inductance);data.putDouble("effectiveResistance",effectiveResistance);data.putDouble("nextResistance",nextResistance);data.putDouble("turns",turns);data.putDouble("meanTurnMetres",length);data.putDouble("copperMm2",area);data.putDouble("temperature",temperature);data.putDouble("heatJ",heatJ);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
     }
     static final class Rheostat extends Part {
         private double resistance,arm;
