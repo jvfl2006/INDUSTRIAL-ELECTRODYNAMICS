@@ -7,7 +7,9 @@ import net.minecraft.nbt.CompoundTag;
 final class EmbeddedDcDcConverter extends EmbeddedPersistentGridDevice.Built {
     private final DcDcControl.Rating rating;
     private double target,amps,watts,stored,temp,lossJ,unresolvedJ,inputV,outputV,inputW,outputW;
-    private boolean enabled;
+    private boolean enabled, measured;
+    private double efficiencyMeasured, activeLimit;
+    private String mode="WAIT";
     private EmbeddedInverterPortWire output;
     EmbeddedDcDcConverter(DcDcControl.Rating rating,CompoundTag state){
         super(state);this.rating=rating;
@@ -46,14 +48,14 @@ final class EmbeddedDcDcConverter extends EmbeddedPersistentGridDevice.Built {
         @Override public void preSolve(){
             dt=getNetwork().getDeltaTime();budget=stored;reserved=0;
             var cmd=DcDcControl.command(rating,enabled,inputV,target,amps,watts,budget,outputW,temp,dt);
-            double limit=cmd.outputLimit();
+            double limit=cmd.outputLimit();activeLimit=limit;
             output.configureDirectional(limit>0?cmd.target():0,Math.max(.001,target*.005/rating.amps),limit,0);
             configureDirectional(0,Math.max(.001,inputV/Math.max(.001,cmd.inputLimit())),0,cmd.inputLimit());
             if(Double.isFinite(dt)&&dt>0)reserved=target*limit*dt;
         }
         private void unresolved(){
             double next=ConverterEnergy.afterUnresolvedExport(budget,reserved,rating.efficiency);
-            unresolvedJ=Math.min(1e15,unresolvedJ+budget-next);stored=next;inputW=outputW=0;
+            unresolvedJ=Math.min(1e15,unresolvedJ+budget-next);stored=next;inputW=outputW=0;measured=false;mode="UNRESOLVED";
         }
         @Override public void postUpperSolve(){
             if(!Double.isFinite(dt)||dt<=0)return;
@@ -69,12 +71,18 @@ final class EmbeddedDcDcConverter extends EmbeddedPersistentGridDevice.Built {
             double heat=step.dissipatedJ()+Math.max(0,inputW*dt-accepted)+Math.max(0,out)*dt;
             lossJ=Math.min(1e15,lossJ+heat);
             temp=DcDcControl.temperature(rating,temp,heat,dt);
+            measured=true;
+            double available=inputW*dt+budget-stored;
+            efficiencyMeasured=available>1e-6?100*step.deliveredJ()/available:Double.NaN;
+            double actual=outputV>1e-6?outputW/outputV:0;
+            mode=!enabled?"OFF":activeLimit<=1e-6?"WAIT":actual>=activeLimit*.98&&outputV<target*.99?"CC":Math.abs(outputV-target)<=target*.02?"CV":"LIMIT";
         }
     }
     @Override CompoundTag apiPanel(){
         var t=new CompoundTag();t.putString("kind","dc_dc");t.putString("rating",rating.name());
         t.putBoolean("enabled",enabled);t.putDouble("target",target);t.putDouble("amps",amps);t.putDouble("watts",watts);
         t.putDouble("stored",stored);t.putDouble("temperature",temp);t.putDouble("lossJ",lossJ);t.putDouble("unresolvedJ",unresolvedJ);
+        t.putBoolean("measured",measured);t.putString("mode",mode);t.putDouble("nominalEfficiency",100*rating.efficiency);if(measured&&Double.isFinite(efficiencyMeasured))t.putDouble("efficiency",efficiencyMeasured);t.putDouble("activeLimit",activeLimit);t.putInt("modeCode",switch(mode){case "CV"->1;case "CC"->2;case "LIMIT"->3;case "WAIT"->4;case "UNRESOLVED"->5;default->0;});
         t.putDouble("inputV",inputV);t.putDouble("outputV",outputV);t.putDouble("inputW",inputW);t.putDouble("outputW",outputW);return t;
     }
     @Override CompoundTag snapshot(){saved.put("IEDDcDc",apiPanel());return saved.copy();}
