@@ -52,7 +52,7 @@ public final class NativeAuthorityRuntime {
     static String recoverNonConvergence(ServerLevel level){
         check(level);var durable=committed.get(level);
         if(durable==null)throw new IllegalStateException("No committed native authority");
-        if(durable.healthy())return "IED explicit resume: "+durable.resumeSuspended()+" island(s); next tick validates the network.";
+        if(durable.healthy()){durable.queueEdit(g->g.resumeSuspended());return "IED explicit resume queued; next accepted tick validates the network.";}
         int disabled=durable.recoverNonConvergence();
         try{verifyCommitted(level,durable);}
         catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());throw ex;}
@@ -159,16 +159,12 @@ public final class NativeAuthorityRuntime {
         try{
             queued=owner.queueInstall(data,state,open,error->{
                 if(error!=null){entity.discard();complete.accept(error);return;}
-                if(entity.isRemoved()){
-                    // An unloaded provisional view must never become an unpaid
-                    // graph edge. Retire the accepted edge before refunding.
-                    if(!data.queueEdit(g->g.disconnect(state.id()),rollback->{
-                        if(rollback==null){data.retireProjectionCable(state.id());complete.accept(new IllegalArgumentException("cable projection unloaded"));}
-                        else data.fail("cable projection rollback: "+rollback.getMessage());
-                    }))data.fail("cable projection rollback unavailable");
-                    return;
-                }
-                entity.acceptProjection();entity.attach(owner);publishNativeGeometry(level,data);complete.accept(null);
+                // The graph is authoritative even if the chunk unloaded during
+                // admission. A committed debit may not be refunded while its
+                // edge exists; the projection reconciler will recreate the view.
+                complete.accept(null);
+                if(!entity.isRemoved()){entity.acceptProjection();entity.attach(owner);}
+                publishNativeGeometry(level,data);
             });return queued;
         }finally{if(!queued)entity.discard();}
     }
@@ -184,16 +180,13 @@ public final class NativeAuthorityRuntime {
                 if(error!=null){views.forEach(NativeHangingCableEntity::discard);complete.accept(error);return;}
                 // Old leases are retired by the acknowledgement. Their world
                 // callbacks therefore cannot submit a second removal.
+                complete.accept(null);
                 old.forEach(NativeHangingCableEntity::discard);
                 for(int n=0;n<views.size();n++){
                     var entity=views.get(n);
-                    if(entity.isRemoved()){
-                        entity=reserveCableProjection(level,data,data.grid().cableView(replacements.get(n).id()).orElseThrow());
-                        if(entity==null)throw new IllegalStateException("accepted replacement projection unavailable");
-                    }
-                    entity.acceptProjection();entity.attach(owner);
+                    if(!entity.isRemoved()){entity.acceptProjection();entity.attach(owner);}
                 }
-                publishNativeGeometry(level,data);complete.accept(null);
+                publishNativeGeometry(level,data);
             });return queued;
         }finally{if(!queued)views.forEach(NativeHangingCableEntity::discard);}
     }
@@ -268,6 +261,27 @@ public final class NativeAuthorityRuntime {
         }
         for(var id:previous)if(!next.contains(id))io.github.jvfl2006.industrialelectrodynamics.visual.CableVisualServer.remove(level,id);
         previous.clear();previous.addAll(next);
+    }
+    // Only repair projections in chunks whose entity storage has finished
+    // loading. Follow accepted identities; never create a second numerical edge
+    // and never force-load a chunk. Bound work across very large grids.
+    private static final Map<ServerLevel,Integer> cableRepairCursor=new IdentityHashMap<>();
+    private static final Map<ServerLevel,Long> lastCableRepairTick=new IdentityHashMap<>();
+    private static void repairCableProjections(ServerLevel level,NativeAuthoritySavedData data){
+        if(!data.healthy()||data.hasPending()||level.getGameTime()%20!=0)return;
+        if(Objects.equals(lastCableRepairTick.put(level,level.getGameTime()),level.getGameTime()))return;
+        var grid=data.grid();var ids=grid.physicalCableIds();if(ids.isEmpty()){cableRepairCursor.remove(level);return;}
+        int start=Math.floorMod(cableRepairCursor.getOrDefault(level,0),ids.size());int count=Math.min(128,ids.size());
+        for(int j=0;j<count;j++){
+            var id=ids.get((start+j)%ids.size());if(level.getEntity(id)!=null||data.retiredCable(id))continue;
+            var state=grid.cableView(id).orElse(null);if(state==null||state.physical().thermal().conductorFailed())continue;
+            var visual=state.visual();
+            var pos=net.minecraft.core.BlockPos.containing((visual.a().x+visual.b().x)*.5,visual.a().y,(visual.a().z+visual.b().z)*.5);
+            if(!NativeLoadedWorld.loaded(level,pos)||!level.areEntitiesLoaded(new net.minecraft.world.level.ChunkPos(pos).toLong()))continue;
+            var entity=reserveCableProjection(level,data,state);
+            if(entity!=null){entity.acceptProjection();entity.attach(data.cableOwner());}
+        }
+        cableRepairCursor.put(level,(start+count)%ids.size());
     }
     static float wireCutThreshold(){return compatibility.wireCutThreshold();}
     static NativeAuthoritySavedData durable(ServerLevel level){return committed.get(level);}
@@ -790,6 +804,7 @@ public final class NativeAuthorityRuntime {
         long began=System.nanoTime();
         try{
             verifyCommitted(level,data);if(data.hasPending())return;compatibility.reconcileCables(level,data);
+            repairCableProjections(level,data);
             long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
             NativeWorldEffects.prepare(level,data.grid());
@@ -849,6 +864,7 @@ public final class NativeAuthorityRuntime {
         if(ev.phase!=TickEvent.Phase.END)return;
         for(var entry:List.copyOf(committed.entrySet()))if(entry.getKey().getServer().isSameThread()){
             var level=entry.getKey();var data=entry.getValue();data.finishPending(false);
+            if(level.getGameTime()%20==0)try{repairCableProjections(level,data);}catch(RuntimeException ex){data.fail("cable projection recovery: "+ex.getMessage());}
             if(data.offerLateCatchUp(level.getServer().getTickCount()))advanceCommitted(level,data);
         }
     }
@@ -872,7 +888,7 @@ public final class NativeAuthorityRuntime {
         }
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);cableRepairCursor.remove(l);lastCableRepairTick.remove(l);supervisorValidation.remove(l);}
     }
 }
 

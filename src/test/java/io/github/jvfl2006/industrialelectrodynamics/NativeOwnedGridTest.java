@@ -540,6 +540,7 @@ class NativeOwnedGridTest {
         } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
     }
     @Test void inventoryReceiptsBecomeDurableWithAcceptedCheckpoint() throws Exception {
+        net.minecraft.SharedConstants.tryDetectVersion();
         try(var authority=new NativeAuthoritySavedData()){
             authority.commit(fixture(false),id(101),0);
             var debit=java.util.List.of(new NativeInventoryJournal.Material("minecraft:iron_ingot",4));
