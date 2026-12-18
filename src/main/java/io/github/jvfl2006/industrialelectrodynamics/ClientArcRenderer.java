@@ -58,14 +58,15 @@ public final class ClientArcRenderer{
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
    if(event.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();reset(mc.level);if(world==null||mc.player==null)return;
-   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->now-a.received>8);
+   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->now-a.received>32);
    var desired=new HashSet<Long>();var listener=mc.player.position();
    ArcClientAudio.tick();
    for(var e:HUMS.entrySet()){var h=e.getValue();if(desired.size()>=4)break;if(h.level<.02||listener.distanceToSqr(h.pos)>576)continue;
     voice(e.getKey()^0x7d4a25b6f0c1e593L,true,h.pos,.10f+.25f*h.level,.85f+.25f*h.level,desired);}
    var corona=new ArrayList<>(CORONAS.entrySet());corona.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().pos)));
    for(var e:corona){var h=e.getValue();if(desired.size()>=8||listener.distanceToSqr(h.pos)>256)break;
-    voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,.025f+.11f*h.level,1.5f+.25f*h.level,desired);}
+    float life=1-ArcAudioProfile.smooth(22,32,now-h.received);
+    if(h.level>.001f&&life>0)voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,(.025f+.11f*h.level)*life,1.5f+.25f*h.level,desired);}
    VOICES.retain(desired);
  }
  private static void voice(long key,boolean hum,Vec3 pos,float volume,float pitch,Set<Long> wanted){
