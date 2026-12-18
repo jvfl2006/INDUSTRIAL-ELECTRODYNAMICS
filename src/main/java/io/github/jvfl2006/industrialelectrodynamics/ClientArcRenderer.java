@@ -58,14 +58,15 @@ public final class ClientArcRenderer{
  }
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
    if(event.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();reset(mc.level);if(world==null||mc.player==null)return;
-   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->now-a.received>8);
+   long now=world.getGameTime();ACTIVE.values().removeIf(a->now-a.received>4);HUMS.values().removeIf(a->now-a.received>8);CORONAS.values().removeIf(a->CoronaPresentation.fade(now-a.received)<=0);
    var desired=new HashSet<Long>();var listener=mc.player.position();
    ArcClientAudio.tick();
    for(var e:HUMS.entrySet()){var h=e.getValue();if(desired.size()>=4)break;if(h.level<.02||listener.distanceToSqr(h.pos)>576)continue;
     voice(e.getKey()^0x7d4a25b6f0c1e593L,true,h.pos,.10f+.25f*h.level,.85f+.25f*h.level,desired);}
    var corona=new ArrayList<>(CORONAS.entrySet());corona.sort(Comparator.comparingDouble(e->listener.distanceToSqr(e.getValue().pos)));
    for(var e:corona){var h=e.getValue();if(desired.size()>=8||listener.distanceToSqr(h.pos)>256)break;
-    voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,.025f+.11f*h.level,1.5f+.25f*h.level,desired);}
+    float gain=CoronaPresentation.gain(h.level,now-h.received);
+    if(gain>0)voice(e.getKey()^0x2d56e3b791f4a203L,false,h.pos,gain,1.25f+.25f*h.level,desired);}
    VOICES.retain(desired);
  }
  private static void voice(long key,boolean hum,Vec3 pos,float volume,float pitch,Set<Long> wanted){
@@ -95,7 +96,7 @@ public final class ClientArcRenderer{
       Vec3 axis=b.subtract(a);double along=Math.max(0,Math.min(1,cam.subtract(a).dot(axis)/axis.lengthSqr()));
       channels.add(new CinematicArcRenderer.Arc(a,b,arc.seed,tick%100000L+partial,age,arc.joules,fade,cam.distanceTo(a.add(axis.scale(along)))));
     }
-    for(var e:CORONAS.entrySet()){var h=e.getValue();corona.add(new CinematicArcRenderer.Corona(h.pos,e.getKey(),h.level,tick-h.received+partial));}
+    for(var e:CORONAS.entrySet()){var h=e.getValue();float fade=CoronaPresentation.fade(tick-h.received+partial);if(fade>0)corona.add(new CinematicArcRenderer.Corona(h.pos,e.getKey(),h.level*fade,tick-h.received+partial));}
     count=CinematicArcRenderer.render(buf,pose,cam,channels,corona,IedClientSettings.sparks());drawn+=count;
     if(DEBUG&&tick-lastDebug>=40){lastDebug=tick;LogUtils.getLogger().info("IED cinematic arcs: packets={}, active={}, submitted={}, stage={}",packets,ACTIVE.size(),count,event.getStage());}return;
    }
