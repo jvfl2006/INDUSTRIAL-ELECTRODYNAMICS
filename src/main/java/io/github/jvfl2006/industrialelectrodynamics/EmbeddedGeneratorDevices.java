@@ -85,12 +85,19 @@ final class EmbeddedGeneratorDevices {
     }
     static final class Winding extends Part {
         private EmbeddedTrapezoidalReactiveWire wire;
-        private final double resistance,inductance;
+        private final double resistance,inductance,turns,meanTurnMetres,copperMm2;
         private ReactiveCompanion.State history;
         private double field;
         Winding(CompoundTag state){
-            super(state);resistance=boundedNumber(data,"resistance",7.5,.0001,1e6);
-            inductance=GeneratorExcitation.windingInductance(resistance);
+            super(state);
+            turns=boundedNumber(data,"turns",GeneratorExcitation.DEFAULT_TURNS,1,100000);
+            meanTurnMetres=boundedNumber(data,"meanTurnMetres",GeneratorExcitation.DEFAULT_MEAN_TURN_METRES,.01,100);
+            copperMm2=boundedNumber(data,"copperMm2",GeneratorExcitation.DEFAULT_COPPER_MM2,.01,10000);
+            double calculated=GeneratorExcitation.windingResistance(turns,meanTurnMetres,copperMm2);
+            // Migrate legacy default only; preserve explicit custom resistance.
+            double old=boundedNumber(data,"resistance",calculated,.0001,1e6);
+            resistance=!data.contains("turns")&&old==7.5?calculated:old;
+            inductance=GeneratorExcitation.geometryInductance(turns);
             history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
             field=GeneratorExcitation.field(history.current());
         }
@@ -106,8 +113,8 @@ final class EmbeddedGeneratorDevices {
             };b.addWire(wire);
         }
         double solvedField(){return field;}
-        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
-        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
+        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);t.putDouble("turns",turns);t.putDouble("copperMm2",copperMm2);t.putString("fieldUnit","coupling_coefficient");if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
+        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("turns",turns);data.putDouble("meanTurnMetres",meanTurnMetres);data.putDouble("copperMm2",copperMm2);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
     }
     static final class Rheostat extends Part {
         private double resistance,arm;
