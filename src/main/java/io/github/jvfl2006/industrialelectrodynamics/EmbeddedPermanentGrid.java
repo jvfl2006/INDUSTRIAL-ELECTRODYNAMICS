@@ -944,7 +944,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var kind=series.kind;
                 if(!(kind.bus()||kind.junction()||kind.compactConnector()||kind.extendedLab()
                     ||kind.family==GridKind.ANCHOR||kind.family==GridKind.POST||kind.family==GridKind.SUSPENSION
-                    ||kind.family==GridKind.BUSHING||kind.switching||kind==GridKind.FUSE))return false;
+                    ||kind.family==GridKind.BUSHING||kind.switching||kind==GridKind.FUSE
+                    // Ground electrode quality, branch history and protection are
+                    // all captured by the device checkpoint; retry reconstructs
+                    // the same finite earth return in its private network.
+                    ||kind==GridKind.GROUND))return false;
             }else return false;
         }
         return converter||(generator&&supervisor);

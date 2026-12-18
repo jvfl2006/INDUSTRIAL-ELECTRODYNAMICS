@@ -117,6 +117,42 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void groundedConverterIslandRetriesFromAcceptedCheckpoint() throws ReflectiveOperationException {
+        // A finite electrode belongs in the private rebuilt MNA network. It
+        // must not exclude an otherwise retryable converter island.
+        try(var g=new EmbeddedPermanentGrid()){
+            var inv=new EmbeddedPermanentGrid.Device(id(4),new BlockPos(0,64,3).asLong(),"converter:INVERTER_THREE",new CompoundTag());
+            g.importAll(List.of(source(1,0),resistor(2,1),ground(3,new BlockPos(0,64,2),.5),inv),List.of(
+                cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                cable(13,1,1,3,0,.25),cable(14,1,0,4,4,.25),cable(15,1,1,4,5,.25)));
+            for(int tick=0;tick<5;tick++){g.tick(tick,32);assertFalse(g.suspended(id(1)),g::diagnosticReport);}
+            var checkpoint=g.save();double before=energy(g);
+            var index=EmbeddedPermanentGrid.class.getDeclaredField("byDevice");index.setAccessible(true);
+            var island=((Map<?,?>)index.get(g)).get(id(1));
+            var field=island.getClass().getDeclaredField("network");field.setAccessible(true);
+            var network=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)field.get(island);
+            int stamp=network.getStamp();
+            network.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder residual){
+                    if(network.getStamp()>=stamp+2)throw new ArithmeticException("test-only grounded converter retry");
+                }
+            });
+            g.tick(5,32);
+            assertFalse(g.suspended(id(1)),g::diagnosticReport);
+            assertNotSame(island,((Map<?,?>)index.get(g)).get(id(1)),"failed island must be replaced by a validated retry");
+            assertTrue(g.allIslandsConvergedLastTick());
+            assertTrue(energy(g)>before);
+            // Compare with a clean interval at the same finer resolution;
+            // rejected microsteps must not debit the accepted energy twice.
+            try(var control=EmbeddedPermanentGrid.restore(checkpoint)){
+                control.tick(5,64);
+                assertFalse(control.suspended(id(1)),control::diagnosticReport);
+                near(energy(control),energy(g));
+            }
+            assertEquals(checkpoint.getList("Cables",10),g.save().getList("Cables",10));
+        }
+    }
     @Test void joinedHealthyIslandDoesNotInheritPermanentSuspension(){
         try(var g=new EmbeddedPermanentGrid()){
             g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(

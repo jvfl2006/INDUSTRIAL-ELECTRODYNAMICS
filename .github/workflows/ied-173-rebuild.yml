@@ -1,4 +1,4 @@
-name: IED 173.fodase.1 - gated candidate
+name: IED 173.fodase.2 - gated candidate
 on:
   push:
     branches: [dev/ied-173-rebuild]
@@ -23,21 +23,21 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: Package reobfuscated Forge JAR with bundled EJML
-        run: gradle -Pmod_version=0.5.0-alpha.8-integrated-collector-ror.173.fodase.1 --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
+        run: gradle -Pmod_version=0.5.0-alpha.8-integrated-collector-ror.173.fodase.2 --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
       - name: Independent solver regression
         run: gradle --no-daemon --max-workers=2 --console=plain -p solver-lab test
       - name: Verify distributable archive
         run: |
           python3 - <<'PY'
           import pathlib, zipfile, json, hashlib
-          candidates=list(pathlib.Path('build/libs').glob('*173.fodase.1*-all.jar'))
+          candidates=list(pathlib.Path('build/libs').glob('*173.fodase.2*-all.jar'))
           assert len(candidates)==1, str(list(pathlib.Path('build/libs').glob('*')))
           jar=candidates[0]
           with zipfile.ZipFile(jar) as z:
               assert z.testzip() is None
               names=set(z.namelist())
               assert 'META-INF/mods.toml' in names
-              assert '173.fodase.1' in z.read('META-INF/mods.toml').decode()
+              assert '173.fodase.2' in z.read('META-INF/mods.toml').decode()
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeInventoryJournal.class' in names
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeAuthorityTickWorker.class' in names
               assert 'META-INF/jarjar/metadata.json' in names
@@ -51,6 +51,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: IED-173.fodase.1-INTERNAL-${{ github.run_id }}
+          name: IED-173.fodase.2-INTERNAL-${{ github.run_id }}
           path: dist/*.jar
           if-no-files-found: error
