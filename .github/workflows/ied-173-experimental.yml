@@ -23,7 +23,7 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
       - name: Package reobfuscated Forge JAR with bundled EJML
-        run: gradle -Pmod_version=0.5.0-alpha.8-integrated-collector-ror.173 --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
+        run: gradle -Pmod_version=0.5.0-alpha.8-integrated-collector-ror.173.1 --no-daemon --max-workers=2 --console=plain test jarJar reobfJarJar
       - name: Verify distributable archive
         run: |
           python3 - <<'PY'

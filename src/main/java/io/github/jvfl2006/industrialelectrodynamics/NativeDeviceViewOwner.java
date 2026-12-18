@@ -39,6 +39,20 @@ final class NativeDeviceViewOwner<V> implements AutoCloseable {
         if(current!=null){if(same(current.view(),view))return;throw new IllegalStateException("different resident view already attached");}
         bindings.put(position,new Binding<>(view,data.attachView(position,view.device())));
     }
+    /** The coordinator has verified that this is the current loaded block and
+     * its persistent UUID/type/footprint match. Replace only the transient lease.
+     * Validate the graph before detaching, so a rejected identity is harmless. */
+    void rebind(long position,View<V> view){
+        if(closed)throw new IllegalStateException("device view owner closed");
+        if(!data.grid().deviceAt(position).equals(Optional.of(view.device())))
+            throw new IllegalArgumentException("resident view not in persistent graph");
+        var current=bindings.get(position);
+        if(current!=null){
+            if(same(current.view(),view))return;
+            data.detachView(current.lease());bindings.remove(position);
+        }
+        attach(position,view);
+    }
     boolean detach(long position,UUID device,V identity){
         if(!matches(position,device,identity))return false;
         var current=bindings.remove(position);return data.detachView(current.lease());

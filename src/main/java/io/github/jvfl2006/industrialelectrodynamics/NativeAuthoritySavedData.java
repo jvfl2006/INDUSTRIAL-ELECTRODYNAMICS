@@ -340,6 +340,15 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             if(tag.contains("InventoryReceipts",9))for(var entry:tag.getList("InventoryReceipts",10))
                 result.recordInventory(NativeInventoryJournal.Ticket.read((CompoundTag)entry));
             result.durableInventory=java.util.Set.copyOf(result.inventoryReceipts.keySet());
+            // 173 could persist a session-local lease failure as a dimension-wide
+            // numerical quarantine. Leases are rebuilt on world validation;
+            // they are not saved electrical state. Retry ONLY this exact legacy
+            // failure after validating both checkpoints and all retired receipts.
+            if("native solve: native device identity or resident lease mismatch".equals(result.failure)){
+                com.mojang.logging.LogUtils.getLogger().warn("IED retrying validated authority checkpoint after obsolete resident lease quarantine");
+                result.failure="";
+                result.setDirty();
+            }
             return result;
         }catch(RuntimeException|LinkageError ex){
             result.close();result.rejected=tag.copy();result.failure="quarantined: "+ex.getMessage();return result;

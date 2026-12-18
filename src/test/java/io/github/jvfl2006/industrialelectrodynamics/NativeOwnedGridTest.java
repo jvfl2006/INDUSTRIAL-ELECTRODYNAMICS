@@ -37,6 +37,47 @@ class NativeOwnedGridTest {
         }
     }
 
+    @Test void obsoleteLeaseQuarantineRecoversExactAcceptedGraph(){
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            assertTrue(authority.advance(1,128,true));
+            var checkpoint=authority.checkpoint();
+            authority.fail("native solve: native device identity or resident lease mismatch");
+            var saved=authority.save(new CompoundTag());
+            try(var recovered=NativeAuthoritySavedData.load(saved)){
+                assertTrue(recovered.healthy());
+                assertEquals(id(101),recovered.generation());
+                assertEquals(1,recovered.totalTicks());
+                assertEquals(checkpoint,recovered.checkpoint());
+                assertTrue(recovered.isDirty());
+                assertTrue(recovered.advance(2,128,true));
+            }
+            saved.putString("Failure","native solve: native island did not converge");
+            try(var rejected=NativeAuthoritySavedData.load(saved)){
+                assertFalse(rejected.healthy());
+                assertEquals(checkpoint,rejected.checkpoint());
+            }
+        }
+    }
+
+    @Test void residentLeaseRebindPreservesGraphAndRejectsWrongIdentity(){
+        try(var data=EmbeddedGridSavedData.load(fixture(false));
+            var owner=new NativeDeviceViewOwner<Object>(data)){
+            long position=new BlockPos(1,64,0).asLong();
+            var original=new Object();var replacement=new Object();
+            owner.attach(position,new NativeDeviceViewOwner.View<>(id(1),original));
+            var checkpoint=data.save(new CompoundTag());
+            assertThrows(IllegalArgumentException.class,()->owner.rebind(position,new NativeDeviceViewOwner.View<>(id(2),replacement)));
+            assertTrue(owner.matches(position,id(1),original));
+            owner.rebind(position,new NativeDeviceViewOwner.View<>(id(1),replacement));
+            assertTrue(owner.matches(position,id(1),replacement));
+            assertFalse(owner.matches(position,id(1),original));
+            assertFalse(owner.detach(position,id(1),original));
+            assertTrue(owner.matches(position,id(1),replacement));
+            assertEquals(checkpoint,data.save(new CompoundTag()));
+        }
+    }
+
     @Test void detachedEvolutionMatchesSynchronousGrid() throws Exception {
         compare(false);
     }

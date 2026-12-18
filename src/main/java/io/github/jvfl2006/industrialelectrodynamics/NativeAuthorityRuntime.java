@@ -343,7 +343,11 @@ public final class NativeAuthorityRuntime {
         var existing=data.grid().deviceAt(pos);
         if(existing.isPresent()){
             if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
-            data.deviceViews().attach(pos,new NativeDeviceViewOwner.View<>(id,view));return;
+            var spec=data.grid().deviceSpec(id).orElseThrow();
+            var footprint=PersistentGridFootprint.read(spec.state());
+            if(footprint.master()!=pos||footprint.verify(level)==PersistentGridFootprint.Status.BROKEN)
+                throw new IllegalStateException("native device footprint changed at "+view.getBlockPos());
+            data.deviceViews().rebind(pos,new NativeDeviceViewOwner.View<>(id,view));return;
         }
         if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
         var device=new EmbeddedPermanentGrid.Device(id,pos,type,state);
@@ -444,7 +448,7 @@ public final class NativeAuthorityRuntime {
                 publishNativeGeometry(level,data);
             }))throw new IllegalStateException("device removal mailbox unavailable");
     }
-    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
+    private static EmbeddedPermanentGrid.Device identityTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
         var data=committed.get(level);
         if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable"+(data==null?"":": "+data.failure()));
@@ -453,7 +457,22 @@ public final class NativeAuthorityRuntime {
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpec(id).orElseThrow();
         if(data.deviceRemovalPending(id))throw new IllegalStateException("device removal pending");
-        if(!view.matchesNativeIdentity(id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
+        if(!view.matchesNativeIdentity(id,spec.type()))
+            throw new IllegalStateException("native device identity mismatch at "+pos+" expected "+spec.type()+" "+id);
+        return spec;
+    }
+    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
+        var spec=identityTarget(level,view);
+        var data=committed.get(level);var position=spec.position();
+        var owner=data.deviceViews();
+        if(!owner.matches(position,spec.id(),view)){
+            // A chunk may reload while a detached interval is being finalized;
+            // residency is session-local and is not an electrical identity.
+            var footprint=PersistentGridFootprint.read(spec.state());
+            if(footprint.master()!=position||footprint.verify(level)==PersistentGridFootprint.Status.BROKEN)
+                throw new IllegalStateException("native device footprint changed at "+view.getBlockPos());
+            owner.rebind(position,new NativeDeviceViewOwner.View<>(spec.id(),view));
+        }
         return spec;
     }
     /** All resident commands use the same exclusive routing and identity gate.
@@ -470,7 +489,9 @@ public final class NativeAuthorityRuntime {
     private static <T> T read(ServerLevel level,IedDeviceBlockEntity view,
             java.util.function.BiFunction<EmbeddedPermanentGrid,UUID,T> action){
         if(!suppressed(level))return null;
-        var spec=controlTarget(level,view);
+        // An immutable accepted projection does not need a resident write lease.
+        // A live, matching block may be queried before the next reconciliation.
+        var spec=identityTarget(level,view);
         return Objects.requireNonNull(action.apply(committed.get(level).grid(),spec.id()));
     }
     static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){
