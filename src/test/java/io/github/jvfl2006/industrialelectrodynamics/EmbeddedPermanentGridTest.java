@@ -34,6 +34,33 @@ class EmbeddedPermanentGridTest {
     }
     private static double energy(EmbeddedPermanentGrid g){return g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");}
     private static void near(double a,double b){assertEquals(a,b,Math.max(1e-6,Math.abs(a)*1e-7));}
+    @Test void twoKilovoltOpposedTerminalsDoNotEmitCoronaAcrossCheckpoint(){
+        for(var kind:List.of(GridKind.IED_TERMINAL,GridKind.CLASS_IED_TERMINAL_LV,GridKind.POST)){
+            assertEquals(io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R,CoronaEnvelope.resistance(kind,2000,false,0));
+            assertEquals(io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R,CoronaEnvelope.resistance(kind,-2000,true,0));
+            assertTrue(CoronaEnvelope.resistance(kind,CoronaEnvelope.envelope(kind)*4,false,0)<io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R);
+        }
+        var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",2000);
+        var p=new CompoundTag();p.putDouble("limit",600);p.putBoolean("weatherWet",true);
+        try(var grid=new EmbeddedPermanentGrid()){
+            grid.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),n),
+                new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),"grid:CLASS_IED_TERMINAL_LV",state("IEDGrid",p.copy())),
+                new EmbeddedPermanentGrid.Device(id(3),new BlockPos(0,64,2).asLong(),"grid:CLASS_IED_TERMINAL_LV",state("IEDGrid",p.copy()))),
+                List.of(cable(11,1,0,2,0,.25),cable(12,1,1,3,0,.25)));
+            for(int tick=0;tick<10;tick++){
+                grid.tick(tick,32);
+                assertTrue(grid.drainDeviceEffects().stream().noneMatch(e->e.coronaJ()>0));
+                assertTrue(grid.allIslandsConvergedLastTick());
+            }
+            try(var restored=EmbeddedPermanentGrid.restore(grid.save())){
+                for(int tick=10;tick<15;tick++){
+                    restored.tick(tick,32);
+                    assertTrue(restored.drainDeviceEffects().stream().noneMatch(e->e.coronaJ()>0));
+                    assertTrue(restored.allIslandsConvergedLastTick());
+                }
+            }
+        }
+    }
     @Test void unavailableAuthorityDoesNotDereferenceAbsentGrid(){
         var access=new NativeAuthorityReadAccess(null);
         var loc=new io.github.jvfl2006.industrialelectrodynamics.api.ElectricalReadAccess.Location("test",0,64,0);
