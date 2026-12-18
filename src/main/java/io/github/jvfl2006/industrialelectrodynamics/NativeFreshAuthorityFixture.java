@@ -92,7 +92,7 @@ public final class NativeFreshAuthorityFixture {
         require(NativeAuthorityRuntime.installNativeCable(level,NativeCablePlacement.prepare(level,from,to,material,-1)),"colossal sandbox native cable");
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent ev){
-        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9)return;
+        if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel level)||!NativePreviewPolicy.freshFixture(level)||phase==9||NativeRebuildWorldFixture.enabled())return;
         try{
             require(++age<3000,"fresh fixture timeout phase "+phase);require(level.players().isEmpty(),"unexpected players");
             if ("1".equals(System.getenv("IED_REQUIRE_NO_PG"))) {

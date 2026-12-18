@@ -52,7 +52,7 @@ jobs:
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-server.log
           grep -F 'IED_AUTHORITY_SMOKE_PASS:' authority-server.log
           grep -F 'IED_AUTHORITY_COMMIT_PASS:' authority-server.log
-          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-server.log
+          ! grep -E 'IED_AUTHORITY_SMOKE_FAIL|IED_REBUILD_SMOKE_FAIL' authority-server.log
       - name: Restart the same world and verify durable native ownership
         if: matrix.mode == 'migration'
         env:
@@ -62,31 +62,29 @@ jobs:
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-restart.log
           grep -F 'IED_AUTHORITY_RESTART_PASS:' authority-restart.log
-          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-restart.log
+          ! grep -E 'IED_AUTHORITY_SMOKE_FAIL|IED_REBUILD_SMOKE_FAIL' authority-restart.log
       - name: Exercise fresh native dimension lifecycle with Power Grid installed
         if: matrix.mode == 'fresh'
         env:
           IED_AUTHORITY_SMOKE: '3'
+          IED_REBUILD_SMOKE: '1'
         shell: bash
         run: |
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-fresh.log
-          grep -F 'IED_NATIVE_D_METER_CONTACT_PASS:' authority-fresh.log
-          grep -F 'IED_NATIVE_D_ARC_PASS:' authority-fresh.log
-          grep -F 'IED_NATIVE_D_RF_PASS:' authority-fresh.log
-          grep -F 'IED_NATIVE_D_AC_CLAMP_PASS:' authority-fresh.log
-          grep -F 'IED_NATIVE_FRESH_PASS:' authority-fresh.log
-          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-fresh.log
+          grep -F 'IED_REBUILD_FRESH_PASS' authority-fresh.log
+          ! grep -E 'IED_AUTHORITY_SMOKE_FAIL|IED_REBUILD_SMOKE_FAIL' authority-fresh.log
       - name: Restart native source world and verify original IDs and checkpoints
         if: matrix.mode == 'fresh'
         env:
           IED_AUTHORITY_SMOKE: '4'
+          IED_REBUILD_SMOKE: '1'
         shell: bash
         run: |
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-fresh-restart.log
-          grep -F 'IED_NATIVE_FRESH_RESTART_PASS:' authority-fresh-restart.log
-          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-fresh-restart.log
+          grep -F 'IED_REBUILD_RESTART_PASS' authority-fresh-restart.log
+          ! grep -E 'IED_AUTHORITY_SMOKE_FAIL|IED_REBUILD_SMOKE_FAIL' authority-fresh-restart.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
