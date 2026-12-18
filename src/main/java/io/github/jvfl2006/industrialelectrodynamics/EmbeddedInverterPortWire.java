@@ -14,6 +14,9 @@ class EmbeddedInverterPortWire extends AbstractElectricWire implements ISolverHo
     private boolean reversed;
     EmbeddedInverterPortWire(IElectricNode p,IElectricNode n){super(p,n);referencePositive=p;}
     void configure(double target,double resistance,double limit){model=new AveragedInverterPort(target,resistance,limit);}
+    void configureDirectional(double target,double resistance,double exportLimit,double absorbLimit){
+        model=new AveragedInverterPort(target,resistance,exportLimit,absorbLimit);
+    }
     void configureArmature(double target,double resistance,double shaftLimit){
         model=AveragedInverterPort.armature(target,resistance,shaftLimit);
     }
