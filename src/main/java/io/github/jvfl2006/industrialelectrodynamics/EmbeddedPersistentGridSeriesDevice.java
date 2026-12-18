@@ -127,14 +127,21 @@ final class EmbeddedPersistentGridSeriesDevice extends EmbeddedPersistentGridDev
             var next=sampler.add(potentialDifference(),current(),getNetwork().getDeltaTime());if(next!=null)reading=next;
         }else{sampler.reset();reading=null;}}
     }
+    // Fictional gameplay envelope, independent of real electrode dimensions.
+    // Corona is not the same event as insulation failure or gap flashover.
+    private double coronaResistance(double volts){
+        double shape=kind.compactConnector()?1.5:kind.bus()?1.25:kind.airSwitch?1.0:1.4;
+        double envelope=Math.max(10000,kind.electricalClass.withstandPeak*shape);
+        return InsulationPhysics.coronaResistance(volts,envelope,wet,state.wear());
+    }
     private final class Corona extends EmbeddedMonitoredResistance implements IOuterHook{
         double previous,peak,pendingJ;
         Corona(IElectricNode a){super(GridProtection.OPEN_R,a,null);int i=corona.size();corona.add(this);if(i<savedCorona.size()){var c=savedCorona.getCompound(i);previous=c.getDouble("V");peak=c.getDouble("Peak");}}
-        @Override public void preSolve(){double r=InsulationPhysics.coronaResistance(previous,kind.voltage,wet,state.wear());if((r==GridProtection.OPEN_R)!=(getResistance()==GridProtection.OPEN_R)||Math.abs(Math.log(r/getResistance()))>.12)setResistance(r);}
+        @Override public void preSolve(){double r=coronaResistance(previous);if((r==GridProtection.OPEN_R)!=(getResistance()==GridProtection.OPEN_R)||Math.abs(Math.log(r/getResistance()))>.12)setResistance(r);}
         @Override public void postUpperSolve(){
             if(getNetwork()==null||!isConverged())return;
             previous=potentialDifference();double dt=getNetwork().getDeltaTime();peak=Math.max(Math.abs(previous),peak*Math.exp(-dt*5));
-            if(getResistance()<GridProtection.OPEN_R*.9){double e=GridProtection.dissipated(previous,current(),dt);if(InsulationPhysics.coronaResistance(previous,kind.voltage,wet,state.wear())<GridProtection.OPEN_R*.9)pendingJ=Math.min(1e9,pendingJ+e);
+            if(getResistance()<GridProtection.OPEN_R*.9){double e=GridProtection.dissipated(previous,current(),dt);if(coronaResistance(previous)<GridProtection.OPEN_R*.9)pendingJ=Math.min(1e9,pendingJ+e);
                 state=new GridBranchDynamics.State(state.requested(),state.tripped(),state.failed(),state.flashLatched(),state.temperature(),state.stress(),state.fuseHeat(),Math.min(1e15,state.loss()+e),InsulationPhysics.advanceWear(state.wear(),e,kind.voltage));}
         }
     }
