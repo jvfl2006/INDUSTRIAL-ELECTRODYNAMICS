@@ -68,6 +68,14 @@ public final class LabRegistry {
     }}
     public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> CELL_CHARGER_ENTITY=ENTITIES.register("cell_charger",
         ()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeCellChargerEntity::new,CELL_CHARGERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
+    public static final java.util.Map<io.github.jvfl2006.industrialelectrodynamics.physics.DcDcControl.Rating,RegistryObject<IedDeviceBlock>> DC_DC_BLOCKS=new java.util.EnumMap<>(io.github.jvfl2006.industrialelectrodynamics.physics.DcDcControl.Rating.class);
+    static {for(var r:io.github.jvfl2006.industrialelectrodynamics.physics.DcDcControl.Rating.values()){
+        String id="dc_dc_"+r.name().toLowerCase(java.util.Locale.ROOT);
+        DC_DC_BLOCKS.put(r,BLOCKS.register(id,()->new NativeDcDcBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),r)));
+        ITEMS.register(id,()->new BlockItem(DC_DC_BLOCKS.get(r).get(),new Item.Properties()));
+    }}
+    public static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> DC_DC_ENTITY=ENTITIES.register("dc_dc",
+        ()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(NativeDcDcEntity::new,DC_DC_BLOCKS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final java.util.Map<LabKind, RegistryObject<IedDeviceBlock>> DEVICES = new java.util.EnumMap<>(LabKind.class);
     public static final java.util.Map<LabKind, RegistryObject<Item>> DEVICE_ITEMS = new java.util.EnumMap<>(LabKind.class);
     static {
