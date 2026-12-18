@@ -78,7 +78,8 @@ public final class NativeAuthorityRuntime {
             try{
                 var directory=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(level.dimension(),
                     source.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve("ied_reset_backups");
-                var backup=durable.resetSolver(directory,level.getGameTime());
+                // The scheduler compares against server tick count, never dimension age.
+                var backup=durable.resetSolver(directory,source.getServer().getTickCount());
                 supervisorValidation.remove(level);
                 // Validate actual resident equipment, never reassign device UUIDs.
                 try{verifyCommitted(level,durable);}

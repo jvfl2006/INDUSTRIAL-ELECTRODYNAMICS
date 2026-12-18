@@ -555,7 +555,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Emergency cold rebuild from the last accepted graph, not the legacy
      * simulator or uncommitted worker state. Preserve stored electrical energy,
      * inventory receipts, device identities and all physical protection state. */
-    java.nio.file.Path resetSolver(java.nio.file.Path backupDirectory,long currentTick) throws java.io.IOException {
+    java.nio.file.Path resetSolver(java.nio.file.Path backupDirectory,long currentServerTick) throws java.io.IOException {
         requireCoordinator();
         finishPending(true);
         if(!owns()||unreadable||rejected!=null||generation==null||data==null||
@@ -583,16 +583,40 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 try(var channel=java.nio.channels.FileChannel.open(backup,java.nio.file.StandardOpenOption.WRITE)){channel.force(true);}
                 if(!root.equals(net.minecraft.nbt.NbtIo.readCompressed(backup.toFile())))throw new java.io.IOException("Backup verification failed");
             }catch(java.io.IOException|RuntimeException ex){java.nio.file.Files.deleteIfExists(backup);throw ex;}
+            // Publish only the verified candidate, then retire the previous
+            // graph while its original executor is still alive. The old owner
+            // must never be consulted by this authority after the swap.
             var old=data;
-            if(cableOwner!=null)cableOwner.close();cableOwner=null;
-            if(deviceViews!=null)deviceViews.close();deviceViews=null;
-            if(tickWorker!=null){tickWorker.close();tickWorker=null;}
+            var oldCableOwner=cableOwner;
+            var oldDeviceViews=deviceViews;
+            var oldWorker=tickWorker;
             publishCheckpoint(verified);
             data=next;installed=true;failure="";
-            serverTick=currentTick;lastAcceptedClock=currentTick;
+            cableOwner=null;deviceViews=null;tickWorker=null;
+            serverTick=currentServerTick;lastAcceptedClock=currentServerTick;
             lastCatchUpWorldTick=Long.MIN_VALUE;lastLateCatchUpWorldTick=Long.MIN_VALUE;intervalNanosEwma=0;
             forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
-            setDirty();old.close();
+            setDirty();
+            try{
+                if(oldCableOwner!=null)oldCableOwner.close();
+            }catch(RuntimeException|LinkageError ex){
+                com.mojang.logging.LogUtils.getLogger().warn("IED reset: old cable views cleanup failed",ex);
+            }
+            try{
+                if(oldDeviceViews!=null)oldDeviceViews.close();
+            }catch(RuntimeException|LinkageError ex){
+                com.mojang.logging.LogUtils.getLogger().warn("IED reset: old device views cleanup failed",ex);
+            }
+            try{
+                old.grid().installCoordinatorBarrier(null);
+                old.close();
+            }catch(RuntimeException|LinkageError ex){
+                // The replacement is already verified and installed. Cleanup
+                // of a failed old graph cannot invalidate the accepted one.
+                com.mojang.logging.LogUtils.getLogger().warn("IED reset: retired graph cleanup failed",ex);
+            }finally{
+                if(oldWorker!=null)oldWorker.close();
+            }
             return backup;
         }finally{if(!installed)next.close();}
     }

@@ -299,6 +299,36 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void liveAsyncSolverResetRetiresOldWorkerAndResumesRepeatedly(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws IOException {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            pair(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+            assertTrue(owner.submitRuntimeAdvance(1,32,true,frame->Map.of(),(frame,rf)->{}));
+            assertTrue(owner.finishPending(true),owner.failure());
+            assertTrue(owner.grid().permanentlyOwned());
+            // Reset a real running authority, not just a synchronous fixture.
+            for(long tick=2;tick<=6;tick+=2){
+                var before=owner.save(new CompoundTag());double delivered=energy(owner.grid());
+                long accepted=owner.totalTicks();var originalGrid=owner.grid();
+                var backup=owner.resetSolver(directory,tick);
+                assertEquals(before,NbtIo.readCompressed(backup.toFile()).getCompound("data"));
+                assertTrue(owner.healthy(),owner.failure());
+                assertNotSame(originalGrid,owner.grid());
+                assertEquals(id(500),owner.generation());
+                assertEquals(before.getCompound("Grid").getList("Devices",10),owner.checkpoint().getList("Devices",10));
+                assertEquals(before.getCompound("Grid").getList("Cables",10),owner.checkpoint().getList("Cables",10));
+                assertEquals(delivered,energy(owner.grid()));
+                assertEquals(tick+1,owner.nextRuntimeTick(tick+1));
+                assertTrue(owner.maySubmit(tick+1));
+                assertTrue(owner.submitRuntimeAdvance(tick+1,32,true,frame->Map.of(),(frame,rf)->{}));
+                assertTrue(owner.finishPending(true),owner.failure());
+                assertTrue(owner.grid().permanentlyOwned());
+                assertEquals(accepted+1,owner.totalTicks());
+                assertTrue(energy(owner.grid())>delivered);
+                assertEquals(0,owner.grid().suspendedIslandCount());
+            }
+        }
+    }
     @Test void numericalRecoveryDisablesProgrammableSourceAndPreservesSettingsAndTopology(){
         try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
             seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
