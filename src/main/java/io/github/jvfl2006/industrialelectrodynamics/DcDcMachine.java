@@ -47,8 +47,10 @@ final class DcDcMachine extends EmbeddedPersistentGridDevice.Built {
             boolean active=enabled&&Double.isFinite(dt)&&dt>0&&lastVin>=0&&lastVin<=rating.volts;
             double targetW=active?Math.min(watts,Math.max(0,(rating.joules*.5-buffer)/Math.max(dt,.05))):0;
             // Use a bounded passive input conductance and source-side current ceiling.
-            double v=Math.max(1,lastVin);double draw=Math.min(rating.amps,targetW/v);
+            double v=lastVin>1?lastVin:Math.max(1,target);double draw=Math.min(rating.amps,targetW/v);
             double resistance=draw>0?Math.max(.05,v/draw):1e9;
+            // Bootstrap with a passive, bounded conductance before enabling current limiting.
+            if(lastVin<=1 && active){ resistance=Math.max(1,v*v/Math.max(1,targetW)); draw=rating.amps; }
             configureDirectional(0,resistance,0,active?draw:0);
             stepExportLimit=active?AveragedInverterPort.limit(buffer,rating.eff,dt,1,target,Math.min(amps,watts/target)):0;
             output.configureDirectional(active?target:0,.025,stepExportLimit,0);
