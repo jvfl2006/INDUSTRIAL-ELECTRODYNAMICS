@@ -5,8 +5,8 @@ import io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode;
 import io.github.jvfl2006.industrialelectrodynamics.solverlab.IOuterHook;
 import io.github.jvfl2006.industrialelectrodynamics.physics.AveragedInverterPort;
 
-/** Averaged four-terminal game converter: independent DC ports, no direct
- * conductor from input to output. The buffer is the sole active energy source. */
+/** Averaged four-terminal game converter: independently regulated DC ports with a high-impedance common-mode reference.
+ * The buffer is the sole active energy source. */
 final class DcDcMachine extends EmbeddedPersistentGridDevice.Built {
     enum Rating{
         COMPACT(400,32,2400,240,.93),INDUSTRIAL(12000,250,250000,25000,.96);
@@ -38,6 +38,11 @@ final class DcDcMachine extends EmbeddedPersistentGridDevice.Built {
         input=new Input(b.terminalNode(0),b.terminalNode(1));
         output=new EmbeddedInverterPortWire(b.terminalNode(2),b.terminalNode(3));
         b.addWire(input);b.addWire(output);
+        // The two DC circuits share an MNA island but otherwise have independent
+        // floating common-mode voltages. Without this reference the matrix has
+        // an unanchored nullspace and factorization can fail as the load changes.
+        // Same reference as existing inverter ports; not PE or galvanic isolation.
+        b.connect(1e8,b.terminalNode(1),b.terminalNode(3));
     }
     private final class Input extends EmbeddedInverterPortWire implements IOuterHook {
         Input(IElectricNode p,IElectricNode n){super(p,n);}

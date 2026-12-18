@@ -269,6 +269,8 @@ class EmbeddedPermanentGridTest {
         }
     }
     @Test void coldSolverResetKeepsDurableIdentityEnergyAndBackup(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws IOException {
+        // Production has already detected the Minecraft version before commands run.
+        net.minecraft.SharedConstants.tryDetectVersion();
         try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
             pair(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
             assertTrue(owner.advance(1,32,true),owner.failure());
