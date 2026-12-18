@@ -16,7 +16,7 @@ class NativeGeneratorTopologyTest {
         var id=new UUID(0,1);var sid=new UUID(0,2);
         var winding=new CompoundTag();winding.putDouble("resistance",7.5);var wn=new CompoundTag();wn.put("IEDGenerator",winding);
         var source=new CompoundTag();source.putBoolean("Enabled",true);source.putBoolean("EarthReference",false);
-        source.putDouble("DC",2000);source.putDouble("Resistance",.25);source.putDouble("TripAmps",1000);
+        source.putDouble("DC",2000);source.putDouble("RMS",0);source.putDouble("Hz",0);source.putDouble("Phase",0);source.putDouble("Resistance",.25);source.putDouble("TripAmps",1000);
         var sn=new CompoundTag();sn.put("IEDSource",source);
         try(var grid=new EmbeddedPermanentGrid()){
             grid.importAll(List.of(new EmbeddedPermanentGrid.Device(id,new BlockPos(0,64,0).asLong(),EmbeddedGeneratorDevices.WINDING,wn),

@@ -41,7 +41,7 @@ class EmbeddedPermanentGridTest {
             assertTrue(CoronaEnvelope.resistance(kind,CoronaEnvelope.envelope(kind)*4,false,0)<io.github.jvfl2006.industrialelectrodynamics.physics.GridProtection.OPEN_R);
         }
         var src=source(1,0);var n=src.state();n.getCompound("IEDSource").putDouble("DC",2000);
-        var p=new CompoundTag();p.putDouble("limit",600);p.putBoolean("weatherWet",true);
+        var p=new CompoundTag();for(String key:List.of("heat","stress","fuseHeat","loss","insulationWear"))p.putDouble(key,0);p.putDouble("limit",600);p.putBoolean("weatherWet",true);
         try(var grid=new EmbeddedPermanentGrid()){
             grid.importAll(List.of(new EmbeddedPermanentGrid.Device(src.id(),src.position(),src.type(),n),
                 new EmbeddedPermanentGrid.Device(id(2),new BlockPos(0,64,1).asLong(),"grid:CLASS_IED_TERMINAL_LV",state("IEDGrid",p.copy())),

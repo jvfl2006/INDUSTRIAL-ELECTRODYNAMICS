@@ -86,11 +86,12 @@ final class EmbeddedGeneratorDevices {
     static final class Winding extends Part {
         private EmbeddedTrapezoidalReactiveWire wire;
         private final double resistance,inductance,turns,length,area,capacity;
+        private final boolean designed;
         private ReactiveCompanion.State history;
         private double field,temperature,heatJ,lossWatts,effectiveResistance,nextResistance;
         Winding(CompoundTag state){
             super(state);
-            boolean designed=data.getInt("windingModel")==1;
+            designed=data.getInt("windingModel")==1;
             turns=boundedNumber(data,"turns",WindingCalibration.TURNS,1,100000);
             length=boundedNumber(data,"meanTurnMetres",WindingCalibration.MEAN_TURN_M,.01,100);
             area=boundedNumber(data,"copperMm2",WindingCalibration.AREA_MM2,.01,10000);
@@ -127,6 +128,9 @@ final class EmbeddedGeneratorDevices {
             };b.addWire(wire);
         }
         @Override void endTick(long tick){
+            // Legacy loaded circuits retain their original stamps. Only newly admitted
+            // explicitly versioned windings receive the temperature-dependent branch.
+            if(!designed){nextResistance=effectiveResistance;return;}
             double target=WindingCalibration.hotResistance(resistance,temperature);
             // Gradual thermal feedback avoids discontinuous R/L migration and
             // repeated matrix refactorizations within a microstep loop.
