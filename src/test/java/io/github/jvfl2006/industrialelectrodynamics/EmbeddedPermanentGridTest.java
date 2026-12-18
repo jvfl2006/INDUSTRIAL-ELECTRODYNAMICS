@@ -268,6 +268,35 @@ class EmbeddedPermanentGridTest {
             }
         }
     }
+    @Test void coldSolverResetKeepsDurableIdentityEnergyAndBackup(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws IOException {
+        try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+            pair(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+            assertTrue(owner.advance(1,32,true),owner.failure());
+            var before=owner.save(new CompoundTag());
+            var graph=before.getCompound("Grid");
+            var suspended=new ListTag();suspended.add(NbtUtils.createUUID(id(1)));suspended.add(NbtUtils.createUUID(id(2)));
+            graph.put("NumericallySuspended",suspended);
+            before.putString("Failure","native solve: test quarantine");
+            try(var restored=NativeAuthoritySavedData.load(before)){
+                assertFalse(restored.healthy());
+                assertThrows(IOException.class,()->restored.resetSolver(java.nio.file.Files.createTempFile(directory,"not-directory",".tmp"),2));
+                assertFalse(restored.healthy());
+                var backup=restored.resetSolver(directory,2);
+                assertEquals(before,NbtIo.readCompressed(backup.toFile()).getCompound("data"));
+                assertTrue(restored.healthy(),restored.failure());assertEquals(id(500),restored.generation());
+                assertEquals(0,restored.grid().suspendedIslandCount());
+                assertEquals(graph.getList("Devices",10),restored.checkpoint().getList("Devices",10));
+                assertEquals(graph.getList("Cables",10),restored.checkpoint().getList("Cables",10));
+                double preserved=energy(restored.grid());
+                assertTrue(restored.advance(3,32,true),restored.failure());
+                assertTrue(energy(restored.grid())>preserved);
+                try(var reloaded=NativeAuthoritySavedData.load(restored.save(new CompoundTag()))){
+                    assertTrue(reloaded.healthy(),reloaded.failure());assertEquals(0,reloaded.grid().suspendedIslandCount());
+                    assertEquals(id(500),reloaded.generation());
+                }
+            }
+        }
+    }
     @Test void numericalRecoveryDisablesProgrammableSourceAndPreservesSettingsAndTopology(){
         try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
             seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
