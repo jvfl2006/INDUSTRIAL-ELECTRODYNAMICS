@@ -1,0 +1,83 @@
+name: IED comparative performance 172.68 vs 172.69
+on:
+  push:
+    branches: [perf/ied-comparative-benchmark-17269]
+    paths:
+      - 'tools/diagnostics/ied-perf-comparison/**'
+      - '.github/workflows/ied-comparative-performance.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [quick, full]
+        default: full
+        description: 'Quick validation or full repeated benchmark'
+permissions:
+  contents: read
+concurrency:
+  group: ied-comparative-performance
+  cancel-in-progress: true
+jobs:
+  comparative:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IED_PERF_MODE: ${{ github.event.inputs.mode || 'quick' }}
+      BASE_SHA: '033ca4a6901ccb90ef8357840145ca8421c30f34'
+      CANDIDATE_SHA: 'ed76d0fce04b12fac1f5c5ad4e29ce790975ecfa'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare identical fixture and environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          { uname -a; lscpu; free -h; java -version; gradle --version; echo "baseline=$BASE_SHA"; echo "candidate=$CANDIDATE_SHA"; echo "mode=$IED_PERF_MODE"; } >results/environment.txt 2>&1
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          harness="$GITHUB_WORKSPACE/harness/tools/diagnostics/ied-perf-comparison"
+          for version in baseline candidate; do
+            src="$version/src/test/java/io/github/jvfl2006/industrialelectrodynamics"
+            cp "$harness/ComparativeAuthorityBenchmarkTest.java" "$src/"
+            if [[ "$version" == baseline ]]; then adapter=BaselineDriver; else adapter=CandidateDriver; fi
+            cp "$harness/$adapter.java" "$src/ComparativeAuthorityDriver.java"
+            (cd "$version" && python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds && gradle --no-daemon --max-workers=2 --console=plain testClasses)
+          done
+      - name: Run on the same runner, alternating order
+        shell: bash
+        run: |
+          set -euo pipefail
+          order=(baseline candidate)
+          if [[ "$IED_PERF_MODE" == full ]]; then order=(baseline candidate candidate baseline baseline candidate); fi
+          n=0
+          for version in "${order[@]}"; do
+            n=$((n+1))
+            export IED_PERF_RESULT="$GITHUB_WORKSPACE/results/$version-$n.csv"
+            (cd "$version" && gradle --no-daemon --max-workers=2 --console=plain cleanTest test --tests '*ComparativeAuthorityBenchmarkTest') | tee "results/$version-$n.log"
+          done
+      - name: Compare paired results
+        run: python3 harness/tools/diagnostics/ied-perf-comparison/compare.py results | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ied-comparative-performance-${{ github.run_id }}
+          path: |
+            results/
+            baseline/build/test-results/test/
+            candidate/build/test-results/test/
