@@ -12,7 +12,7 @@ class DcDcMachineTest {
         for(var rating:DcDcMachine.Rating.values()){
             var src=new CompoundTag();src.putBoolean("Enabled",true);src.putDouble("DC",24);src.putBoolean("EarthReference",false);src.putDouble("RMS",0);src.putDouble("Hz",0);src.putDouble("Phase",0);src.putDouble("Resistance",.25);src.putDouble("TripAmps",100);
             var cfg=new CompoundTag();cfg.putBoolean("enabled",true);cfg.putDouble("target",12);cfg.putDouble("amps",5);cfg.putDouble("watts",100);
-            var resistance=new CompoundTag();resistance.putDouble("temperature",20);resistance.putDouble("resistance",10);
+            var resistance=new CompoundTag();resistance.putDouble("temperature",20);resistance.putDouble("dissipated",0);resistance.putDouble("damage",0);resistance.putDouble("resistance",10);
             try(var grid=new EmbeddedPermanentGrid()){
                 grid.importAll(List.of(device(1,"source","IEDSource",src),device(2,"dc_dc:"+rating,"IEDDcDc",cfg),device(3,"RESISTOR_BENCH","IEDDevice",resistance)),List.of(cable(11,1,0,2,0),cable(12,1,1,2,1),cable(13,2,2,3,0),cable(14,2,3,3,1)));
                 for(int t=0;t<60;t++){grid.tick(t,128);assertFalse(grid.suspended(id(2)));}
