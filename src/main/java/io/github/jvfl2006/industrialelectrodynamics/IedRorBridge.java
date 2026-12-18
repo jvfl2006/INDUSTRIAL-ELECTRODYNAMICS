@@ -81,6 +81,7 @@ public final class IedRorBridge {
             if(count>=MAX_METRICS)break;
             if(!key.matches("[a-z][a-zA-Z0-9_]{0,47}")||NOT_TELEMETRY.contains(key))continue;
             if(!panel.contains(key,99))continue;
+            if(kind.equals("dc_dc")&&!panel.getBoolean("measured")&&Set.of("inputV","outputV","inputW","outputW","efficiency").contains(key))continue;
             if((kind.equals("grid")&&!panel.getBoolean("measured")
                  &&Set.of("vrms","irms","watts","frequency").contains(key))
                 ||(kind.equals("transformer")&&key.matches("p[vipsf]|ppf")
@@ -131,6 +132,8 @@ public final class IedRorBridge {
             if(device instanceof LeviathanPartEntity){
                 list.addAll(Arrays.asList(FUNCTION+"trip",FUNCTION+"stop",
                     FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",FUNCTION+"brake_on",FUNCTION+"brake_off"));
+            }else if(device instanceof IedDeviceBlockEntity view&&view.nativeDeviceType()!=null&&view.nativeDeviceType().startsWith("dc_dc:")){
+                list.add(FUNCTION+"enable");list.add(FUNCTION+"disable");
             }else if(device instanceof IedSourceControl){
                 list.add(FUNCTION+"enable");
                 list.add(FUNCTION+"disable");
@@ -168,6 +171,9 @@ public final class IedRorBridge {
             boolean handled;
             if(device instanceof LeviathanPartEntity turbine){
                 handled=turbine.rorCommand(action);
+            }else if(device instanceof IedDeviceBlockEntity view&&view.nativeDeviceType()!=null&&view.nativeDeviceType().startsWith("dc_dc:")){
+                handled=action.equals("enable")||action.equals("disable");
+                if(handled){var panel=NativeAuthorityRuntime.livePanel(server,view);if(panel==null||!panel.contains("target",99)||!panel.contains("amps",99)||!panel.contains("watts",99))throw new IllegalStateException("No live converter settings");boolean enable=action.equals("enable");if(panel.getBoolean("enabled")!=enable){var config=new CompoundTag();for(String key:java.util.List.of("target","amps","watts"))config.putDouble(key,panel.getDouble(key));config.putBoolean("enabled",enable);if(!NativeAuthorityRuntime.configureFamily(server,view,config))throw new IllegalStateException("Authority refused");}}
             }else if(device instanceof IedSourceControl source){
                 handled=switch(action){
                     case "enable"->{source.setEnabled(true);yield true;}
