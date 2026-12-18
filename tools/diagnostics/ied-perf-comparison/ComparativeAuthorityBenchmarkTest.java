@@ -74,7 +74,7 @@ class ComparativeAuthorityBenchmarkTest {
             if(scenario.startsWith("rectifier")){
                 boolean three=scenario.contains("three");int phases=three?3:1,rect=o+5;
                 for(int j=0;j<phases;j++){
-                    f.device(o+1+j,"source",source(0,24,-120*j));
+                    f.device(o+1+j,"source",source(0,24,Math.IEEEremainder(-120*j,360)));
                     f.wire(o+1+j,0,rect,j);
                     if(j>0)f.wire(o+1,1,o+1+j,1);
                 }
@@ -143,18 +143,32 @@ class ComparativeAuthorityBenchmarkTest {
                 Arrays.stream(busy).sum(),alloc<0||afterAlloc<0?-1:afterAlloc-alloc,gcDelta,energy,minSoc,forced,a.totalTicks(),f.devices.size());
         }
     }
+    private static void record(List<String> lines,String scenario,int copies,int warm,int measured,boolean paced) throws Exception {
+        String result;
+        try{result=run(scenario,copies,warm,measured,paced)+",";}
+        catch(RuntimeException|AssertionError error){
+            error.printStackTrace(System.err);
+            var row=new ArrayList<String>(List.of(scenario,Integer.toString(copies),paced?"paced":"throughput",Integer.toString(warm),Integer.toString(measured)));
+            // Preserve the failed case, never substitute timing numbers for missing data.
+            for(int j=5;j<25;j++)row.add("NaN");
+            row.add(error.getClass().getSimpleName()+": "+String.valueOf(error.getMessage()).replace(',',';').replaceAll("[\\r\\n]+"," "));
+            result=String.join(",",row);
+        }
+        System.out.println(result);lines.add(result);
+        Files.write(Path.of(System.getenv("IED_PERF_RESULT")),lines);
+    }
     @Test void compare() throws Exception {
         String mode=System.getenv().getOrDefault("IED_PERF_MODE","quick");
         int warm=mode.equals("full")?160:40,measured=mode.equals("full")?200:40;
         var lines=new ArrayList<String>();
-        lines.add("scenario,copies,mode,warm,requested,accepted,lag,max_lag,suspended_devices,converter_faults,elapsed_ms,wall_p50_ms,wall_p95_ms,wall_p99_ms,coordinator_p50_ms,coordinator_p95_ms,coordinator_p99_ms,coordinator_total_ns,coordinator_alloc_bytes,gc_ms,load_j,min_soc,forced_waits,final_ticks,devices");
+        lines.add("scenario,copies,mode,warm,requested,accepted,lag,max_lag,suspended_devices,converter_faults,elapsed_ms,wall_p50_ms,wall_p95_ms,wall_p99_ms,coordinator_p50_ms,coordinator_p95_ms,coordinator_p99_ms,coordinator_total_ns,coordinator_alloc_bytes,gc_ms,load_j,min_soc,forced_waits,final_ticks,devices,error");
         for(var scenario:List.of("battery_idle","battery_load","inverter_single_idle","inverter_three_idle","inverter_three_balanced","inverter_three_unbalanced","inverter_three_heavy","rectifier_single","rectifier_three","room_open","room_loaded")){
-            var result=run(scenario,1,warm,measured,false);System.out.println(result);lines.add(result);
+            record(lines,scenario,1,warm,measured,false);
         }
         for(int copies:mode.equals("full")?new int[]{4,16}:new int[]{4}){
-            var result=run("room_loaded",copies,warm,measured,false);System.out.println(result);lines.add(result);
+            record(lines,"room_loaded",copies,warm,measured,false);
         }
-        var result=run("room_loaded",mode.equals("full")?4:1,warm,measured,true);System.out.println(result);lines.add(result);
+        record(lines,"room_loaded",mode.equals("full")?4:1,warm,measured,true);
         Files.write(Path.of(System.getenv("IED_PERF_RESULT")),lines);
     }
 }

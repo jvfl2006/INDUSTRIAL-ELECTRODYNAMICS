@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Aggregate A/B repetitions without treating failed or under-solved grids as speedups."""
-import csv, pathlib, statistics, sys
+import csv, pathlib, statistics, sys, math
 root=pathlib.Path(sys.argv[1])
 groups={}
 for file in sorted(root.glob("*.csv")):
@@ -20,7 +20,8 @@ print("|---|---:|---|---:|---:|---:|---:|---|")
 header=["scenario","copies","mode","reps_a","reps_b","coord_p95_a_ms","coord_p95_b_ms","coord_speedup","wall_p95_a_ms","wall_p95_b_ms","accepted_a","accepted_b","elapsed_a_ms","elapsed_b_ms","lag_a","lag_b","alloc_a","alloc_b","gc_a_ms","gc_b_ms","energy_a_j","energy_b_j","soc_a","soc_b","gate"]
 out=[]
 def med(rows,key):
-    return statistics.median(float(r[key]) for r in rows)
+    values=[float(r[key]) for r in rows if not r.get("error")]
+    return statistics.median(values) if values else math.nan
 for (scenario,copies,mode),pair in sorted(groups.items()):
     a,b=pair["baseline"],pair["candidate"]
     if not a or not b or len(a)!=len(b):
@@ -30,12 +31,13 @@ for (scenario,copies,mode),pair in sorted(groups.items()):
     ea,eb=med(a,"load_j"),med(b,"load_j")
     sa,sb=med(a,"min_soc"),med(b,"min_soc")
     reasons=[]
-    for rows in (a,b):
+    if any(r.get("error") for r in a+b): reasons.append("execution error")
+    for rows in ([r for r in a if not r.get("error")],[r for r in b if not r.get("error")]):
         if any(int(r["suspended_devices"]) or int(r["converter_faults"]) for r in rows):
             reasons.append("suspension/fault")
         if mode=="throughput" and any(int(r["accepted"])!=int(r["requested"]) for r in rows):
             reasons.append("incomplete")
-    if any(int(r["forced_waits"])>0 for r in b):
+    if any(int(r["forced_waits"])>0 for r in b if not r.get("error")):
         reasons.append("forced wait")
     # A paced run may legitimately retain a backlog; compare equal electrical history only.
     if mode=="throughput":
