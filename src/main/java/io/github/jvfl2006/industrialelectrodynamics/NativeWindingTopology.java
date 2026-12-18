@@ -54,6 +54,18 @@ final class NativeWindingTopology {
   }
   return supervisor.getInt(coil.getBoolean("secondary")?"s":"p");
  }
+ static Map<UUID,Integer> visualTurns(Collection<EmbeddedPermanentGrid.Device> devices){
+  var turns=new HashMap<UUID,Integer>();
+  for(var d:devices){
+   if(!d.type().equals("supervisor"))continue;var n=d.state().getCompound("IEDSupervisor");
+   if(!n.getBoolean("formed")||!n.getBoolean("bound"))continue;
+   for(var tag:n.getList("coils",10)){
+    var c=(CompoundTag)tag;var ms=c.getList("members",10);if(ms.isEmpty())continue;
+    int value=WindingGeometry.visualCellTurns(configuredTurns(n,c),ms.size(),c.getIntArray("windingCells"));
+    for(int j=0;j<ms.size();j++)turns.putIfAbsent(ms.getCompound(j).getUUID("id"),value);
+   }
+  }return Map.copyOf(turns);
+ }
  static int turns(EmbeddedPermanentGrid grid,UUID member){
   for(var d:grid.deviceSpecs()){
    if(!d.type().equals("supervisor"))continue;var n=d.state().getCompound("IEDSupervisor");

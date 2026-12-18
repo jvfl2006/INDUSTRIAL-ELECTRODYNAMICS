@@ -9,6 +9,8 @@ import java.util.function.Supplier;
  * coordinator submits detached commands; it never reacquires the grid. */
 final class NativeAuthorityTickWorker implements AutoCloseable {
     private final Thread coordinator=Thread.currentThread();
+    private volatile long solveNanos,finalizeNanos;
+    long intervalNanos(){return solveNanos+finalizeNanos;}
     // Coordinator-only staging: sampled inputs carry detached values, not world
     // references. A barrier or the next interval consumes them in FIFO order.
     private final ArrayList<Runnable> staged=new ArrayList<>();
@@ -46,7 +48,7 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         requireCoordinator();
         if(!grid.permanentlyOwned())grid.activateOwner(this);
         var batch=drainStaged();
-        return submit(()->{batch.forEach(Runnable::run);grid.openForgeWindows(windows);grid.ownedTick(tick,substeps,heat);return grid.captureWorldSolve();});
+        return submit(()->{long began=System.nanoTime();try{batch.forEach(Runnable::run);grid.openForgeWindows(windows);grid.ownedTick(tick,substeps,heat);return grid.captureWorldSolve();}finally{solveNanos=System.nanoTime()-began;}});
     }
     record MutationResult(EmbeddedPermanentGrid.CheckpointFrame checkpoint,RuntimeException rejection){}
     CompletableFuture<MutationResult> mutate(EmbeddedPermanentGrid grid,java.util.function.Consumer<EmbeddedPermanentGrid> command){
@@ -69,11 +71,13 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
             java.util.Map<java.util.UUID,Boolean> rf,java.util.List<java.util.UUID> retired){
         var batch=drainStaged();
         return submit(()->{
+            long began=System.nanoTime();try{
             batch.forEach(Runnable::run);
             grid.closeForgeWindows(windows);
             var energy=grid.settleTeslaRF(rf);
             if(!retired.isEmpty())grid.editTopology(List.of(),retired,List.of(),List.of());
             return new Finalized(grid.captureDeferredCheckpoint(),energy,List.copyOf(retired));
+            }finally{finalizeNanos=System.nanoTime()-began;}
         });
     }
     @Override public void close(){requireCoordinator();executor.shutdown();}

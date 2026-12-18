@@ -115,6 +115,7 @@ final class EmbeddedTransientEffects implements AutoCloseable {
     boolean hasContact(UUID id){return contacts.containsKey(id);}
     boolean hasArc(UUID id){return arcs.containsKey(id);}
     Set<UUID> arcIds(){return Set.copyOf(arcs.keySet());}
+    Set<UUID> contactIds(){return Set.copyOf(contacts.keySet());}
     void removeContact(UUID id){contactLeases.remove(id);var c=contacts.remove(id);if(c!=null)c.close();}
     void removeArc(UUID id){arcLeases.remove(id);var a=arcs.remove(id);if(a!=null){remove(a.wire);network.setDirty();}}
     /** Geometry/entity evidence is valid for one logical solve tick only. */

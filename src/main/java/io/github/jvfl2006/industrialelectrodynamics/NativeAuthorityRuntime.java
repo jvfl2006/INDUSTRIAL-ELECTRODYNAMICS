@@ -502,15 +502,6 @@ public final class NativeAuthorityRuntime {
             return new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(s.enabled(),s.dcVolts(),s.acRmsVolts(),s.frequencyHz(),s.phaseDegrees(),s.resistanceOhms(),s.peakTripAmps());
         });
     }
-    private static void returnMaterial(ServerLevel level,net.minecraft.server.level.ServerPlayer actor,net.minecraft.core.BlockPos pos,
-                                       net.minecraft.world.item.Item item,int count){
-        var player=level.getServer().getPlayerList().getPlayer(actor.getUUID());
-        while(count>0){int n=Math.min(count,item.getMaxStackSize());var stack=new net.minecraft.world.item.ItemStack(item,n);
-            if(player!=null)player.getInventory().placeItemBackInInventory(stack);
-            else net.minecraft.world.level.block.Block.popResource(level,pos,stack);
-            count-=n;
-        }
-    }
     private static void reportEdit(net.minecraft.server.level.ServerPlayer actor,RuntimeException error){
         if(error!=null)actor.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);
     }
@@ -529,11 +520,12 @@ public final class NativeAuthorityRuntime {
                     for(var stack:actor.getInventory().items)if(stack.is(item)&&!stack.isEmpty()){payment=stack;break;}
                     if(payment==null)throw new IllegalArgumentException("BMS module required");
                 }
-                var detached=config.copy();var pos=view.getBlockPos().immutable();
+                var detached=config.copy();
+                var ticket=creative?null:NativeInventoryJournal.create(level,actor,data,List.of(NativeInventoryJournal.Material.of(item,1)),List.of());
                 if(!data.queueEdit(g->g.configureBattery(id,detached,creative,operator),error->{
-                    if(error!=null&&!creative)returnMaterial(level,actor,pos,item,1);reportEdit(actor,error);
+                    if(ticket!=null)NativeInventoryJournal.complete(data,ticket,error);reportEdit(actor,error);
                 }))throw new IllegalStateException("edit mailbox unavailable");
-                if(payment!=null)payment.shrink(1);actor.getInventory().setChanged();return;
+                if(payment!=null){payment.shrink(1);NativeInventoryJournal.reserve(actor,data,ticket);}actor.getInventory().setChanged();return;
             }
             if(config.getBoolean("deposit")||config.getBoolean("withdraw")){
                 if(config.getBoolean("deposit")&&config.getBoolean("withdraw"))throw new IllegalArgumentException("Conflicting inventory commands");
@@ -564,18 +556,19 @@ public final class NativeAuthorityRuntime {
                         }
                     }
                 }
-                var pos=view.getBlockPos().immutable();
+                var debit=new ArrayList<NativeInventoryJournal.Material>();var credit=new ArrayList<NativeInventoryJournal.Material>();
+                for(int i=0;i<items.length;i++){
+                    int delta=stock[i]-before[i];
+                    if(delta>0)debit.add(NativeInventoryJournal.Material.of(items[i],delta));
+                    if(delta<0)credit.add(NativeInventoryJournal.Material.of(items[i],-delta));
+                }
+                if(debit.isEmpty()&&credit.isEmpty())return;
+                var ticket=NativeInventoryJournal.create(level,actor,data,debit,credit);
                 if(!data.queueEdit(g->{
                     if(!Arrays.equals(before,g.livePanel(id).getIntArray("stock")))throw new IllegalArgumentException("Battery inventory changed; retry");
                     g.batteryStock(id,stock,depositing);
-                },error->{
-                    for(int index=0;index<items.length;index++){
-                        int count=depositing?(error==null?0:stock[index]-before[index]):(error==null?before[index]-stock[index]:0);
-                        if(count>0)returnMaterial(level,actor,pos,items[index],count);
-                    }
-                    reportEdit(actor,error);
-                }))throw new IllegalStateException("edit mailbox unavailable");
-                payments.forEach((stack,count)->stack.shrink(count));inv.setChanged();
+                },error->{NativeInventoryJournal.complete(data,ticket,error);reportEdit(actor,error);}))throw new IllegalStateException("edit mailbox unavailable");
+                payments.forEach((stack,count)->stack.shrink(count));NativeInventoryJournal.reserve(actor,data,ticket);inv.setChanged();
             }else{
                 if(LabKind.valueOf(view.nativeDeviceType()).constructedBattery()&&!config.getBoolean("resetNumericalFault")&&!config.contains("creativeSoc",99)){
                     var state=level.getBlockState(view.getBlockPos());var layout=LargeEquipmentAssembly.layout(state);
@@ -599,12 +592,13 @@ public final class NativeAuthorityRuntime {
                 for(var stack:actor.getInventory().items)if(stack.is(item)&&!stack.isEmpty()){payment=stack;break;}
                 if(payment==null)throw new IllegalArgumentException("Replacement valve module required");
             }
-            var detached=config.copy();var pos=view.getBlockPos().immutable();
+            var detached=config.copy();
+            var ticket=creative?null:NativeInventoryJournal.create(level,actor,data,List.of(NativeInventoryJournal.Material.of(item,1)),List.of());
             if(!data.queueEdit(g->{
                 if(!g.incidentCables(id).isEmpty()||!fp.equals(PersistentGridFootprint.read(g.deviceState(id))))throw new IllegalArgumentException("Station changed; retry service");
                 g.configureFamily(id,detached);
-            },error->{if(error!=null&&!creative)returnMaterial(level,actor,pos,item,1);reportEdit(actor,error);}))throw new IllegalStateException("edit mailbox unavailable");
-            if(payment!=null)payment.shrink(1);actor.getInventory().setChanged();
+            },error->{if(ticket!=null)NativeInventoryJournal.complete(data,ticket,error);reportEdit(actor,error);}))throw new IllegalStateException("edit mailbox unavailable");
+            if(payment!=null){payment.shrink(1);NativeInventoryJournal.reserve(actor,data,ticket);}actor.getInventory().setChanged();
         });
     }
     static boolean configureFamily(ServerLevel level,IedDeviceBlockEntity view,CompoundTag config){
@@ -853,8 +847,10 @@ public final class NativeAuthorityRuntime {
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void pollCompleted(TickEvent.ServerTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END)return;
-        for(var entry:List.copyOf(committed.entrySet()))
-            if(entry.getKey().getServer().isSameThread())entry.getValue().finishPending(false);
+        for(var entry:List.copyOf(committed.entrySet()))if(entry.getKey().getServer().isSameThread()){
+            var level=entry.getKey();var data=entry.getValue();data.finishPending(false);
+            if(data.offerLateCatchUp(level.getServer().getTickCount()))advanceCommitted(level,data);
+        }
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void end(TickEvent.LevelTickEvent ev){
@@ -868,6 +864,12 @@ public final class NativeAuthorityRuntime {
             return;
         }
         compatibility.end(l);
+    }
+    @SubscribeEvent public static void inventoryJournalTick(TickEvent.PlayerTickEvent event){
+        if(event.phase==TickEvent.Phase.END&&event.player instanceof net.minecraft.server.level.ServerPlayer player&&player.tickCount%20==0){
+            try{NativeInventoryJournal.reconcile(player);}
+            catch(RuntimeException error){if(player.tickCount%100==0)com.mojang.logging.LogUtils.getLogger().error("IED inventory transaction recovery",error);}
+        }
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
         if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);supervisorValidation.remove(l);}

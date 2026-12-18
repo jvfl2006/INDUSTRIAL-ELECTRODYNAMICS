@@ -129,7 +129,10 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
             if(!owner.queueCut(authority,lease,correct,NativeAuthorityRuntime.wireCutThreshold(),(cut,error)->{
                 if(error!=null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);return;}
                 var result=cut.result();var dropped=BuiltInRegistries.ITEM.get(cut.item());
-                if(!creative)for(int count=result.recovered();count>0;count-=64)spawnAtLocation(new ItemStack(dropped,Math.min(64,count)));
+                if(!creative&&result.recovered()>0){
+                    var ticket=NativeInventoryJournal.create(server,player,authority,java.util.List.of(),java.util.List.of(NativeInventoryJournal.Material.of(dropped,result.recovered())));
+                    NativeInventoryJournal.reserve(player,authority,ticket);NativeInventoryJournal.complete(authority,ticket,null);
+                }
                 if(result.damage()>0&&!creative&&player.level()==server)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
                 if(!creative&&player.getItemInHand(hand)==stack&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
                 server.playSound(null,blockPosition(),net.minecraft.sounds.SoundEvents.SHEEP_SHEAR,net.minecraft.sounds.SoundSource.PLAYERS,.7f,1f);
@@ -173,7 +176,10 @@ public final class NativeHangingCableEntity extends Entity implements IEntityAdd
                 var result=io.github.jvfl2006.industrialelectrodynamics.physics.CableCut.calculate(plan.recovered(),current,NativeAuthorityRuntime.wireCutThreshold(),true);
                 if(!creative){
                     var dropped=BuiltInRegistries.ITEM.get(plan.original().installation().item());
-                    for(int count=result.recovered();count>0;count-=64)player.getInventory().placeItemBackInInventory(new ItemStack(dropped,Math.min(64,count)));
+                    if(result.recovered()>0){
+                        var ticket=NativeInventoryJournal.create(server,player,data,java.util.List.of(),java.util.List.of(NativeInventoryJournal.Material.of(dropped,result.recovered())));
+                        NativeInventoryJournal.reserve(player,data,ticket);NativeInventoryJournal.complete(data,ticket,null);
+                    }
                     if(result.damage()>0&&player.level()==server)player.hurt(ElectricalDamage.source(server,ElectricalDamage.SHOCK),result.damage());
                     if(player.getItemInHand(hand)==stack&&stack.isDamageableItem())stack.hurtAndBreak(1,player,p->p.broadcastBreakEvent(hand));
                 }

@@ -45,19 +45,17 @@ final class NativeCablePlacement {
     private static boolean queuePlacement(ServerLevel level,net.minecraft.world.entity.player.Player player,net.minecraft.world.item.ItemStack stack,
                                           NativeCableViewState view,EmbeddedPermanentGrid.Device open,BlockPos soundAt){
         int count=view.installation().count();if(!CableInventory.hasEnough(player,stack,count))return false;
-        boolean creative=player.isCreative();var item=stack.getItem();
+        var authority=NativeAuthorityRuntime.durable(level);if(authority==null)return false;
+        var ticket=player.isCreative()?null:NativeInventoryJournal.create(level,player,authority,
+            java.util.List.of(NativeInventoryJournal.Material.of(stack.getItem(),count)),java.util.List.of());
         if(!NativeAuthorityRuntime.queueNativeInstall(level,view,open,error->{
-            if(error!=null){
-                if(!creative)for(int left=count;left>0;left-=64){
-                    var refund=new net.minecraft.world.item.ItemStack(item,Math.min(64,left));
-                    var online=level.getServer().getPlayerList().getPlayer(player.getUUID());
-                    if(online!=null)online.getInventory().placeItemBackInInventory(refund);
-                    else net.minecraft.world.level.block.Block.popResource(level,soundAt,refund);
-                }
-                player.getInventory().setChanged();player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);
-            }else level.playSound(null,soundAt,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.1f);
+            if(ticket!=null)NativeInventoryJournal.complete(authority,ticket,error);
+            if(error!=null)player.displayClientMessage(net.minecraft.network.chat.Component.literal("IED: "+error.getMessage()),true);
+            else level.playSound(null,soundAt,net.minecraft.sounds.SoundEvents.CHAIN_PLACE,net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.1f);
         }))return false;
-        CableInventory.consume(player,stack,count);stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
+        CableInventory.consume(player,stack,count);
+        if(ticket!=null)NativeInventoryJournal.reserve(player,authority,ticket);
+        stack.removeTagKey(KEY);stack.removeTagKey(NativeCableRoute.KEY);stack.removeTagKey("Connection");
         return true;
     }
     static InteractionResult waypoint(ServerLevel level,UseOnContext ctx){

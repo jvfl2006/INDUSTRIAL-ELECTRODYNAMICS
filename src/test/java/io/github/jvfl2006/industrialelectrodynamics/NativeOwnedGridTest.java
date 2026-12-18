@@ -539,5 +539,40 @@ class NativeOwnedGridTest {
             } finally { reopened.closeAsync().get(20,TimeUnit.SECONDS); }
         } finally { worker.closeAsync().get(20,TimeUnit.SECONDS); }
     }
+    @Test void inventoryReceiptsBecomeDurableWithAcceptedCheckpoint() throws Exception {
+        try(var authority=new NativeAuthoritySavedData()){
+            authority.commit(fixture(false),id(101),0);
+            var debit=java.util.List.of(new NativeInventoryJournal.Material("minecraft:iron_ingot",4));
+            var ticket=new NativeInventoryJournal.Ticket(id(801),id(802),authority.generation(),"minecraft:overworld",debit,java.util.List.of());
+            authority.trackInventory(ticket);
+            assertTrue(authority.inventoryPending(ticket.id()));
+            assertFalse(authority.inventoryAccepted(ticket.id()));
+            authority.finishInventory(ticket,true);
+            assertTrue(authority.inventoryAccepted(ticket.id()));
+            assertFalse(authority.inventoryDurable(ticket.id()));
+            var rejected=new NativeInventoryJournal.Ticket(id(803),ticket.player(),authority.generation(),ticket.dimension(),debit,java.util.List.of());
+            authority.trackInventory(rejected);authority.finishInventory(rejected,false);
+            assertFalse(authority.inventoryAccepted(rejected.id()));
+            var directory=java.nio.file.Files.createTempDirectory("ied-receipts");
+            var file=directory.resolve("authority.dat").toFile();
+            try{
+                authority.save(file);
+                assertTrue(authority.inventoryDurable(ticket.id()));
+                var root=net.minecraft.nbt.NbtIo.readCompressed(file);
+                try(var restored=NativeAuthoritySavedData.load(root.getCompound("data"))){
+                    assertTrue(restored.healthy());
+                    assertTrue(restored.inventoryDurable(ticket.id()));
+                    assertEquals(java.util.List.of(ticket),restored.inventoryReceipts(ticket.player()));
+                    assertFalse(restored.inventoryAccepted(rejected.id()));
+                }
+            }finally{java.nio.file.Files.deleteIfExists(file.toPath());java.nio.file.Files.deleteIfExists(directory);}
+        }
+    }
+    @Test void extraCatchUpOnlyWhenBacklogAndMeasuredHeadroomExist(){
+        assertFalse(NativeAuthoritySavedData.lateCatchUpEligible(2,5_000_000));
+        assertFalse(NativeAuthoritySavedData.lateCatchUpEligible(3,0));
+        assertTrue(NativeAuthoritySavedData.lateCatchUpEligible(3,5_000_000));
+        assertFalse(NativeAuthoritySavedData.lateCatchUpEligible(10,20_000_000));
+    }
 }
 

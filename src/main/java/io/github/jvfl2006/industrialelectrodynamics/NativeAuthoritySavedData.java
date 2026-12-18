@@ -45,7 +45,21 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private CompletableFuture<NativeAuthorityTickWorker.Finalized> finalization;
     private java.util.Map<UUID,EmbeddedPermanentGrid.ForgeWindow> frozenForgeWindows=java.util.Map.of();
     boolean finalizationPending(){return finalization!=null;}
-    private long lastCatchUpWorldTick=Long.MIN_VALUE;
+    private long lastCatchUpWorldTick=Long.MIN_VALUE,lastLateCatchUpWorldTick=Long.MIN_VALUE;
+    private long lastAcceptedClock=Long.MIN_VALUE;
+    private double intervalNanosEwma;
+    static boolean lateCatchUpEligible(long lag,double measuredNanos){
+        return lag>=3&&measuredNanos>0&&measuredNanos<=12_000_000;
+    }
+    boolean offerLateCatchUp(long worldTick){
+        if(!healthy()||hasPending()||lastLateCatchUpWorldTick==worldTick||
+            !lateCatchUpEligible(numericalLag(worldTick),intervalNanosEwma))return false;
+        lastLateCatchUpWorldTick=worldTick;return true;
+    }
+    private void acceptClock(){
+        lastAcceptedClock=serverTick;
+        if(tickWorker!=null){long sample=tickWorker.intervalNanos();if(sample>0)intervalNanosEwma=intervalNanosEwma==0?sample:intervalNanosEwma*.8+sample*.2;}
+    }
     boolean offerCatchUp(long worldTick){
         if(!healthy()||hasPending()||numericalLag(worldTick)<2||lastCatchUpWorldTick==worldTick)return false;
         lastCatchUpWorldTick=worldTick;return true;
@@ -120,7 +134,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     long nextRuntimeTick(long worldTick){
         return serverTick==Long.MIN_VALUE?worldTick:Math.min(worldTick,serverTick+1);
     }
-    long numericalLag(long worldTick){return serverTick==Long.MIN_VALUE?0:Math.max(0,worldTick-serverTick);}
+    long numericalLag(long worldTick){long tick=lastAcceptedClock==Long.MIN_VALUE?serverTick:lastAcceptedClock;return tick==Long.MIN_VALUE?0:Math.max(0,worldTick-tick);}
 
     private void requireCoordinator(){if(tickWorker!=null)tickWorker.requireCoordinator();}
     boolean submitAdvance(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){
@@ -194,7 +208,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             grid.stageLateForgeEnergy(id,current.traded()-frozen.traded(),UrbanEnergyBridge.view(forgeAccounts.get(id).ledger()),current.after(),UrbanEnergyBridge.view(e.getValue()));
         }
         pending=null;runtime=null;finalization=null;settlementFrame=null;forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
-        totalTicks=Math.incrementExact(totalTicks);completedAsyncTicks++;setDirty();
+        totalTicks=Math.incrementExact(totalTicks);completedAsyncTicks++;acceptClock();setDirty();
         callbacks.accepted().accept(frame,result.rf());return true;
     }
     private <T> T await(CompletableFuture<T> future){
@@ -242,7 +256,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             forgeWindows.clear();
             settlementFrame=frame;
             if(!commitSolved(work.settle()))return false;
-            completedAsyncTicks++;
+            completedAsyncTicks++;acceptClock();
             work.accepted().run();
             return true;
         }catch(RuntimeException|LinkageError ex){
@@ -265,6 +279,26 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     // entity must never recreate an edge or yield a second item recovery.
     private final java.util.Set<UUID> retiredCables=new java.util.LinkedHashSet<>();
     private final java.util.Map<UUID,NativeRetiredMaster> retiredMasters=new java.util.LinkedHashMap<>();
+    private final java.util.Map<UUID,NativeInventoryJournal.Ticket> inventoryReceipts=new java.util.LinkedHashMap<>();
+    private final java.util.Map<UUID,java.util.List<NativeInventoryJournal.Ticket>> receiptsByPlayer=new java.util.HashMap<>();
+    private final java.util.Set<UUID> inventoryPending=new java.util.HashSet<>();
+    private java.util.Set<UUID> durableInventory=java.util.Set.of();
+    void trackInventory(NativeInventoryJournal.Ticket ticket){
+        requireCoordinator();if(!ticket.generation().equals(generation)||inventoryReceipts.containsKey(ticket.id())||!inventoryPending.add(ticket.id()))
+            throw new IllegalArgumentException("duplicate or stale inventory transaction");
+    }
+    private void recordInventory(NativeInventoryJournal.Ticket ticket){
+        if(!ticket.generation().equals(generation)||inventoryReceipts.putIfAbsent(ticket.id(),ticket)!=null)throw new IllegalArgumentException("invalid inventory receipt");
+        receiptsByPlayer.computeIfAbsent(ticket.player(),id->new java.util.ArrayList<>()).add(ticket);
+    }
+    void finishInventory(NativeInventoryJournal.Ticket ticket,boolean accepted){
+        requireCoordinator();if(!inventoryPending.remove(ticket.id()))throw new IllegalStateException("untracked inventory transaction");
+        if(accepted){recordInventory(ticket);setDirty();}
+    }
+    boolean inventoryPending(UUID id){return inventoryPending.contains(id);}
+    boolean inventoryAccepted(UUID id){return inventoryReceipts.containsKey(id);}
+    boolean inventoryDurable(UUID id){return durableInventory.contains(id);}
+    java.util.List<NativeInventoryJournal.Ticket> inventoryReceipts(UUID player){return java.util.List.copyOf(receiptsByPlayer.getOrDefault(player,java.util.List.of()));}
     static NativeAuthoritySavedData open(ServerLevel l){
         if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
         var path=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve(ID+".dat");
@@ -303,6 +337,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                     if(result.retiredMasters.putIfAbsent(master.device(),master)!=null||result.data.grid().deviceSpec(master.device()).isPresent())throw new IllegalArgumentException("retired master still live or duplicate");
                 }
             }
+            if(tag.contains("InventoryReceipts",9))for(var entry:tag.getList("InventoryReceipts",10))
+                result.recordInventory(NativeInventoryJournal.Ticket.read((CompoundTag)entry));
+            result.durableInventory=java.util.Set.copyOf(result.inventoryReceipts.keySet());
             return result;
         }catch(RuntimeException|LinkageError ex){
             result.close();result.rejected=tag.copy();result.failure="quarantined: "+ex.getMessage();return result;
@@ -513,7 +550,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             var state=next.grid().status();
             if(fresh?(state.devices()!=0||state.cables()!=0):(state.devices()==0||state.cables()==0))throw new IllegalArgumentException("invalid initial native authority topology");
         }catch(RuntimeException ex){next.close();throw ex;}
-        data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;setDirty();
+        data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;lastAcceptedClock=currentTick;setDirty();
     }
     /** Explicit operator recovery from a numerical failure only. Reopen the last
      * published graph, never the partially advanced model or legacy graph.
@@ -552,7 +589,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             publishCheckpoint(verified);
         }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
         if(data!=null)data.close();
-        data=next;failure="";setDirty();return disabled;
+        data=next;failure="";serverTick=lastAcceptedClock;setDirty();return disabled;
     }
     boolean advance(long tick,int substeps,boolean heat){return advance(tick,substeps,heat,g->{});}
     boolean advance(long tick,int substeps,boolean heat,java.util.function.Consumer<EmbeddedPermanentGrid> settle){
@@ -583,7 +620,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 if(cableOwner!=null)for(var id:failed)cableOwner.forgetRemoved(id);
             }
             var next=data.grid().captureCheckpoint();long count=Math.incrementExact(totalTicks);
-            publishCheckpoint(next);totalTicks=count;setDirty();return true;
+            publishCheckpoint(next);totalTicks=count;lastAcceptedClock=serverTick;setDirty();return true;
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
         finally{settling=false;}
     }
@@ -598,6 +635,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(owns()){
             t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",checkpoint());t.putLong("TotalTicks",totalTicks);
             t.putString("Failure",failure);
+            if(!inventoryReceipts.isEmpty()){var records=new net.minecraft.nbt.ListTag();for(var receipt:inventoryReceipts.values())records.add(receipt.write());t.put("InventoryReceipts",records);}
             if(!retiredCables.isEmpty()){
                 var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);
             }
@@ -606,6 +644,21 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
         }
         return t;
+    }
+    @Override public void save(java.io.File file){
+        requireCoordinator();if(!isDirty())return;
+        var root=new CompoundTag();root.put("data",save(new CompoundTag()));
+        root.putInt("DataVersion",net.minecraft.SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        var target=file.toPath().toAbsolutePath();java.nio.file.Path temp=null;
+        try{
+            java.nio.file.Files.createDirectories(target.getParent());
+            temp=java.nio.file.Files.createTempFile(target.getParent(),ID,".tmp");
+            net.minecraft.nbt.NbtIo.writeCompressed(root,temp.toFile());
+            try(var channel=java.nio.channels.FileChannel.open(temp,java.nio.file.StandardOpenOption.WRITE)){channel.force(true);}
+            java.nio.file.Files.move(temp,target,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            durableInventory=java.util.Set.copyOf(inventoryReceipts.keySet());setDirty(false);
+        }catch(java.io.IOException ex){com.mojang.logging.LogUtils.getLogger().error("IED durable checkpoint save failed",ex);}
+        finally{if(temp!=null)try{java.nio.file.Files.deleteIfExists(temp);}catch(java.io.IOException ignored){}}
     }
     @Override public void close(){
         finishPending(true);
