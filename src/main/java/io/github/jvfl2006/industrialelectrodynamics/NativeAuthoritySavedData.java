@@ -552,6 +552,50 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException ex){next.close();throw ex;}
         data=next;generation=id;initial=candidate.copy();publishCheckpoint(candidate.copy());serverTick=currentTick;lastAcceptedClock=currentTick;setDirty();
     }
+    /** Emergency cold rebuild from the last accepted graph, not the legacy
+     * simulator or uncommitted worker state. Preserve stored electrical energy,
+     * inventory receipts, device identities and all physical protection state. */
+    java.nio.file.Path resetSolver(java.nio.file.Path backupDirectory,long currentTick) throws java.io.IOException {
+        requireCoordinator();
+        finishPending(true);
+        if(!owns()||unreadable||rejected!=null||generation==null||data==null||
+            (lastGood==null&&lastFrame==null)||hasPending()||!inventoryPending.isEmpty())
+            throw new IllegalStateException("No verified idle authority checkpoint; reset refused");
+        var before=save(new CompoundTag());
+        var candidate=before.getCompound("Grid").copy();
+        candidate.remove("NumericallySuspended");
+        candidate.remove("NumericalDiagnostics");
+        var next=EmbeddedGridSavedData.load(candidate);
+        boolean installed=false;
+        try{
+            if(next.quarantined())throw new IllegalStateException("Reset candidate invalid: "+next.error());
+            var verified=next.save(new CompoundTag());
+            if(next.grid().suspendedIslandCount()!=0||
+                !candidate.getList("Devices",10).equals(verified.getList("Devices",10))||
+                !candidate.getList("Cables",10).equals(verified.getList("Cables",10)))
+                throw new IllegalStateException("Reset would change persisted devices or cables");
+            java.nio.file.Files.createDirectories(backupDirectory);
+            var backup=java.nio.file.Files.createTempFile(backupDirectory,"ied-before-reset-",".dat");
+            try{
+                var root=new CompoundTag();root.put("data",before);
+                root.putInt("DataVersion",net.minecraft.SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+                net.minecraft.nbt.NbtIo.writeCompressed(root,backup.toFile());
+                try(var channel=java.nio.channels.FileChannel.open(backup,java.nio.file.StandardOpenOption.WRITE)){channel.force(true);}
+                if(!root.equals(net.minecraft.nbt.NbtIo.readCompressed(backup.toFile())))throw new java.io.IOException("Backup verification failed");
+            }catch(java.io.IOException|RuntimeException ex){java.nio.file.Files.deleteIfExists(backup);throw ex;}
+            var old=data;
+            if(cableOwner!=null)cableOwner.close();cableOwner=null;
+            if(deviceViews!=null)deviceViews.close();deviceViews=null;
+            if(tickWorker!=null){tickWorker.close();tickWorker=null;}
+            publishCheckpoint(verified);
+            data=next;installed=true;failure="";
+            serverTick=currentTick;lastAcceptedClock=currentTick;
+            lastCatchUpWorldTick=Long.MIN_VALUE;lastLateCatchUpWorldTick=Long.MIN_VALUE;intervalNanosEwma=0;
+            forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
+            setDirty();old.close();
+            return backup;
+        }finally{if(!installed)next.close();}
+    }
     /** Explicit operator recovery from a numerical failure only. Reopen the last
      * published graph, never the partially advanced model or legacy graph.
      * Programmable sources and AC armatures must be explicitly enabled again.
