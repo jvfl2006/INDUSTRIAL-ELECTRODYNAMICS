@@ -3394,5 +3394,7 @@
   "ied.portable_radio.row.off": "DESLIG.",
   "item.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
   "block.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
-  "ied.catalog.ied_copper_70_insulated.description": "Condutor de cobre isolado de grande seção para distribuição elétrica."
+  "ied.catalog.ied_copper_70_insulated.description": "Condutor de cobre isolado de grande seção para distribuição elétrica.",
+  "block.industrialelectrodynamics.dc_dc_compact": "Conversor CC-CC compacto",
+  "block.industrialelectrodynamics.dc_dc_industrial": "Conversor CC-CC industrial"
 }

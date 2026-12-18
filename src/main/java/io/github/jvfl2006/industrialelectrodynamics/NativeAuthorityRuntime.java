@@ -444,7 +444,7 @@ public final class NativeAuthorityRuntime {
                 publishNativeGeometry(level,data);
             }))throw new IllegalStateException("device removal mailbox unavailable");
     }
-    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
+    static EmbeddedPermanentGrid.Device readTarget(ServerLevel level,IedDeviceBlockEntity view){
         check(level);
         var data=committed.get(level);
         if(data==null||!data.healthy())throw new IllegalStateException("native authority not writable"+(data==null?"":": "+data.failure()));
@@ -453,7 +453,17 @@ public final class NativeAuthorityRuntime {
         var id=data.grid().deviceAt(pos.asLong()).orElseThrow(()->new IllegalStateException("device absent from native graph"));
         var spec=data.grid().deviceSpec(id).orElseThrow();
         if(data.deviceRemovalPending(id))throw new IllegalStateException("device removal pending");
-        if(!view.matchesNativeIdentity(id,spec.type())||!data.deviceViews().matches(pos.asLong(),id,view))throw new IllegalStateException("native device identity or resident lease mismatch");
+        if(!view.matchesNativeIdentity(id,spec.type()))throw new IllegalStateException("native device identity mismatch at "+pos);
+        return spec;
+    }
+    static EmbeddedPermanentGrid.Device controlTarget(ServerLevel level,IedDeviceBlockEntity view){
+        var spec=readTarget(level,view);var owner=committed.get(level).deviceViews();
+        if(!owner.matches(spec.position(),spec.id(),view)){
+            var footprint=PersistentGridFootprint.read(spec.state());
+            if(footprint.master()!=spec.position()||footprint.verify(level)==PersistentGridFootprint.Status.BROKEN)
+                throw new IllegalStateException("native device footprint changed at "+view.getBlockPos());
+            owner.rebind(spec.position(),new NativeDeviceViewOwner.View<>(spec.id(),view));
+        }
         return spec;
     }
     /** All resident commands use the same exclusive routing and identity gate.
@@ -470,7 +480,7 @@ public final class NativeAuthorityRuntime {
     private static <T> T read(ServerLevel level,IedDeviceBlockEntity view,
             java.util.function.BiFunction<EmbeddedPermanentGrid,UUID,T> action){
         if(!suppressed(level))return null;
-        var spec=controlTarget(level,view);
+        var spec=readTarget(level,view);
         return Objects.requireNonNull(action.apply(committed.get(level).grid(),spec.id()));
     }
     static CompoundTag livePanel(ServerLevel level,IedDeviceBlockEntity view){

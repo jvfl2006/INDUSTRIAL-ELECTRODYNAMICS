@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/dc_dc_industrial","y":0},"facing=east":{"model":"industrialelectrodynamics:block/dc_dc_industrial","y":90},"facing=south":{"model":"industrialelectrodynamics:block/dc_dc_industrial","y":180},"facing=west":{"model":"industrialelectrodynamics:block/dc_dc_industrial","y":270}}}

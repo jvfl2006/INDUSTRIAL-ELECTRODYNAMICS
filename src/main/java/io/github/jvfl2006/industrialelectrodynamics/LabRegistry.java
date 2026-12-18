@@ -48,6 +48,14 @@ public final class LabRegistry {
     public static final RegistryObject<Item> ICS_GAUGE_ITEM = ITEMS.register("ics_gauge", () -> new BlockItem(ICS_GAUGE.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity>> ICS_PANEL_ENTITY = ENTITIES.register("ics_panel",
             () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get(),ICS_INDICATOR.get(),ICS_NUMITRON.get(),ICS_GRAPH.get(),ICS_BUTTON.get(),ICS_RADIO.get(),ICS_MATRIX.get()).build(null));
+    static final java.util.Map<DcDcMachine.Rating,RegistryObject<IedDeviceBlock>> DC_DC_BLOCKS=new java.util.EnumMap<>(DcDcMachine.Rating.class);
+    static {for(var rating:DcDcMachine.Rating.values()){
+        String name="dc_dc_"+rating.name().toLowerCase(java.util.Locale.ROOT);
+        DC_DC_BLOCKS.put(rating,BLOCKS.register(name,()->new DcDcBlock(BlockBehaviour.Properties.of().strength(4).noOcclusion(),rating)));
+        ITEMS.register(name,()->new BlockItem(DC_DC_BLOCKS.get(rating).get(),new Item.Properties()));
+    }}
+    static final RegistryObject<BlockEntityType<IedDeviceBlockEntity>> DC_DC_ENTITY=ENTITIES.register("dc_dc",
+        ()->BlockEntityType.Builder.<IedDeviceBlockEntity>of(DcDcBlock.View::new,DC_DC_BLOCKS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
     public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
             () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));

@@ -14,7 +14,7 @@ final class NativePanelDispatch {
     }
     static CompoundTag read(ServerLevel level,IedDeviceBlockEntity view){
         if(!NativeAuthorityRuntime.suppressed(level))throw new IllegalStateException("native panel requires authority");
-        var spec=NativeAuthorityRuntime.controlTarget(level,view);
+        var spec=NativeAuthorityRuntime.readTarget(level,view);
         var panel=NativeAuthorityRuntime.livePanel(level,view);
         panel.put(NativePanelStamp.KEY,stamp(level,spec).write());return panel;
     }

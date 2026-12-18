@@ -134,6 +134,8 @@ public final class IedRorBridge {
             }else if(device instanceof IedSourceControl){
                 list.add(FUNCTION+"enable");
                 list.add(FUNCTION+"disable");
+            }else if(device instanceof DcDcBlock.View){
+                list.add(FUNCTION+"enable");list.add(FUNCTION+"disable");
             }else if(device instanceof NativeGridEntity grid
                    &&NativeAuthorityRuntime.supportsSwitchControl(grid.nativeDeviceType())){
                 list.add(FUNCTION+"open");
@@ -174,6 +176,9 @@ public final class IedRorBridge {
                     case "disable"->{source.setEnabled(false);yield true;}
                     default->false;
                 };
+            }else if(device instanceof DcDcBlock.View view){
+                handled=action.equals("enable")||action.equals("disable");
+                if(handled){var panel=NativeAuthorityRuntime.livePanel(server,view);if(panel.getBoolean("numericalSuspended")||!panel.contains("target",99))throw new IllegalStateException("converter unavailable");boolean enable=action.equals("enable");if(enable!=panel.getBoolean("enabled")){var config=new CompoundTag();for(String k:java.util.List.of("target","amps","watts"))config.putDouble(k,panel.getDouble(k));config.putBoolean("enabled",enable);if(!NativeAuthorityRuntime.configureFamily(server,view,config))throw new IllegalStateException("command rejected");}}
             }else if(device instanceof NativeGridEntity grid
                     &&NativeAuthorityRuntime.supportsSwitchControl(grid.nativeDeviceType())){
                 handled=switch(action){
