@@ -87,7 +87,9 @@ final class EmbeddedGeneratorDevices {
         private EmbeddedTrapezoidalReactiveWire wire;
         private final double resistance,inductance,turns,meanTurnMetres,copperMm2;
         private ReactiveCompanion.State history;
-        private double field;
+        private double field,temperature,heatJ,lossWatts;
+        private final double thermalCapacity,cooling;
+        private double hotResistance(){return resistance*Math.max(.1,1+.00393*(temperature-20));}
         Winding(CompoundTag state){
             super(state);
             turns=boundedNumber(data,"turns",GeneratorExcitation.DEFAULT_TURNS,1,100000);
@@ -98,23 +100,37 @@ final class EmbeddedGeneratorDevices {
             double old=boundedNumber(data,"resistance",calculated,.0001,1e6);
             resistance=!data.contains("turns")&&old==7.5?calculated:old;
             inductance=GeneratorExcitation.geometryInductance(turns);
+            thermalCapacity=Math.max(100,turns*meanTurnMetres*copperMm2*.00896*385);
+            cooling=Math.max(2,Math.sqrt(thermalCapacity)*.25);
+            temperature=boundedNumber(data,"temperature",20,-50,2000);
+            heatJ=boundedNumber(data,"heatJ",0,0,1e15);
             history=new ReactiveCompanion.State(boundedNumber(data,"voltage",0,-1e9,1e9),boundedNumber(data,"current",0,-1e9,1e9));
             field=GeneratorExcitation.field(history.current());
         }
         void build(EmbeddedCircuitAccess b){
             b.setTerminalCount(2);
             if(wire!=null)history=wire.history();
-            wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,resistance,history,b.terminalNode(0),b.terminalNode(1),true){
+            wire=new EmbeddedTrapezoidalReactiveWire(ReactiveCompanion.Kind.INDUCTOR,inductance,hotResistance(),history,b.terminalNode(0),b.terminalNode(1),true){
                 @Override protected void onSolved(double v,double i,double dt,ReactiveCompanion.State next){
-                    double f=GeneratorExcitation.field(i);
-                    field=f;
+                    field=GeneratorExcitation.field(i);
+                    lossWatts=i*i*seriesResistance();
+                    if(Double.isFinite(lossWatts)&&Double.isFinite(dt)&&dt>0){
+                        heatJ=Math.min(1e15,heatJ+lossWatts*dt);
+                        double decay=-Math.expm1(-cooling*dt/thermalCapacity);
+                        temperature=Math.max(-50,Math.min(2000,temperature+(20-temperature+lossWatts/cooling)*decay));
+                    }
                 }
-                @Override protected void onInvalid(){field=0;}
+                @Override public void preSolve(){
+                    super.preSolve();
+                    double target=hotResistance();
+                    if(Math.abs(target-seriesResistance())>seriesResistance()*.005)updateSeriesResistance(target);
+                }
+                @Override protected void onInvalid(){field=0;lossWatts=0;}
             };b.addWire(wire);
         }
         double solvedField(){return field;}
-        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);t.putDouble("turns",turns);t.putDouble("copperMm2",copperMm2);t.putString("fieldUnit","coupling_coefficient");if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
-        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("turns",turns);data.putDouble("meanTurnMetres",meanTurnMetres);data.putDouble("copperMm2",copperMm2);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
+        CompoundTag apiPanel(){var t=panel("generator_winding");t.putDouble("field",field);t.putDouble("resistance",resistance);t.putDouble("inductance",inductance);t.putDouble("turns",turns);t.putDouble("copperMm2",copperMm2);t.putString("fieldUnit","coupling_coefficient");t.putDouble("temperature",temperature);t.putDouble("hotResistance",hotResistance());t.putDouble("lossWatts",lossWatts);t.putDouble("heatJ",heatJ);if(wire!=null&&wire.isConverged())t.putDouble("current",wire.current());return t;}
+        CompoundTag snapshot(){var h=wire==null?history:wire.history();data.putDouble("resistance",resistance);data.putDouble("turns",turns);data.putDouble("meanTurnMetres",meanTurnMetres);data.putDouble("temperature",temperature);data.putDouble("heatJ",heatJ);data.putDouble("copperMm2",copperMm2);data.putDouble("voltage",h.voltage());data.putDouble("current",h.current());data.putDouble("field",field);return saveData();}
     }
     static final class Rheostat extends Part {
         private double resistance,arm;
