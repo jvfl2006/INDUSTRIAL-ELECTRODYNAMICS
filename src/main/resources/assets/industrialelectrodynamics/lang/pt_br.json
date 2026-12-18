@@ -3395,4 +3395,11 @@
   "item.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
   "block.industrialelectrodynamics.ied_copper_70_insulated": "Cabo de cobre isolado 70 mm²",
   "ied.catalog.ied_copper_70_insulated.description": "Condutor de cobre isolado de grande seção para distribuição elétrica."
+,
+  "block.industrialelectrodynamics.dc_dc_compact": "Conversor CC-CC compacto",
+  "item.industrialelectrodynamics.dc_dc_compact": "Conversor CC-CC compacto",
+  "ied.catalog.dc_dc_compact.description": "Conversor CC-CC com entrada e saída de dois polos, regulação de tensão e limitação de corrente.",
+  "block.industrialelectrodynamics.dc_dc_industrial": "Conversor CC-CC industrial",
+  "item.industrialelectrodynamics.dc_dc_industrial": "Conversor CC-CC industrial",
+  "ied.catalog.dc_dc_industrial.description": "Conversor CC-CC com entrada e saída de dois polos, regulação de tensão e limitação de corrente."
 }

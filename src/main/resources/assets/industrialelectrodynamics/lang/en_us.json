@@ -3395,4 +3395,11 @@
   "item.industrialelectrodynamics.ied_copper_70_insulated": "Insulated Copper Cable 70 mm²",
   "block.industrialelectrodynamics.ied_copper_70_insulated": "Insulated Copper Cable 70 mm²",
   "ied.catalog.ied_copper_70_insulated.description": "Large insulated copper conductor for electrical distribution."
+,
+  "block.industrialelectrodynamics.dc_dc_compact": "Compact DC-DC Converter",
+  "item.industrialelectrodynamics.dc_dc_compact": "Compact DC-DC Converter",
+  "ied.catalog.dc_dc_compact.description": "DC-DC converter with two-pole input and output, voltage regulation and current limiting.",
+  "block.industrialelectrodynamics.dc_dc_industrial": "Industrial DC-DC Converter",
+  "item.industrialelectrodynamics.dc_dc_industrial": "Industrial DC-DC Converter",
+  "ied.catalog.dc_dc_industrial.description": "DC-DC converter with two-pole input and output, voltage regulation and current limiting."
 }

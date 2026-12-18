@@ -16,7 +16,7 @@ final class NativeDcDcBlock extends IedHorizontalDeviceBlock implements IedEntit
         setTerminalCollection(horizontalNorthTerminals(this,new IedTerminalBox[]{
             terminal("IN +",3,2,0xc94040),terminal("IN -",11,2,0x444444),
             terminal("OUT +",3,12,0xc94040),terminal("OUT -",11,12,0x444444)
-        },box(0,0,0,16,12,16)));
+        },r==DcDcControl.Rating.COMPACT ? box(1,0,1,15,12,15) : box(0,0,0,16,12,16)));
     }
     private static IedTerminalBox terminal(String name,int x,int z,int color){
         return new IedTerminalBox(Component.literal(name),x,12,z,x+2,16,z+2).withColor(color);
