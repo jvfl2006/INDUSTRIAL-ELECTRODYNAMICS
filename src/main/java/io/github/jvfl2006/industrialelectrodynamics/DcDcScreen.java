@@ -43,8 +43,8 @@ final class DcDcScreen extends Screen {
         if(!editable())return;
         try{var t=new CompoundTag();t.putDouble("target",enable?parse(voltage):data.getDouble("target"));t.putDouble("amps",enable?parse(current):data.getDouble("amps"));t.putDouble("watts",enable?parse(power):data.getDouble("watts"));if(t.getDouble("target")<1||t.getDouble("amps")<0||t.getDouble("watts")<0)throw new IllegalArgumentException();t.putBoolean("enabled",enable);LabNetwork.request(pos,true,t);error="";}catch(IllegalArgumentException e){error="Invalid settings";}
     }
-    private String n(String k){return age<=100&&data.contains(k,99)&&Double.isFinite(data.getDouble(k))?String.format(Locale.ROOT,"%.2f",data.getDouble(k)):"--";}
-    private String amps(String v,String p){double a=data.getDouble(v),b=data.getDouble(p);return age<=100&&Math.abs(a)>1e-6&&Double.isFinite(b/a)?String.format(Locale.ROOT,"%.2f",Math.abs(b/a)):"--";}
+    private String n(String k){return age<=100&&(!java.util.Set.of("inputV","outputV","inputW","outputW","efficiency").contains(k)||data.getBoolean("measured"))&&data.contains(k,99)&&Double.isFinite(data.getDouble(k))?String.format(Locale.ROOT,"%.2f",data.getDouble(k)):"--";}
+    private String amps(String v,String p){double a=data.getDouble(v),b=data.getDouble(p);return age<=100&&data.getBoolean("measured")&&Math.abs(a)>1e-6&&Double.isFinite(b/a)?String.format(Locale.ROOT,"%.2f",Math.abs(b/a)):"--";}
     private void line(GuiGraphics g,String s,int dx,int dy,int color){g.drawString(font,font.plainSubstrByWidth(s,w-dx-8),x+dx,y+dy,color,false);}
     @Override public void tick(){super.tick();if(++age==101)refresh();if(++ticks%10==0)LabNetwork.request(pos,false,new CompoundTag());}
     @Override public boolean isPauseScreen(){return false;}
@@ -57,7 +57,9 @@ final class DcDcScreen extends Screen {
         line(g,"DC OUTPUT",right+5,34,fg);line(g,n("outputV")+" V / "+amps("outputV","outputW")+" A",right+5,48,accent);line(g,n("outputW")+" W",right+5,63,fg);
         line(g,"Temperature: "+n("temperature")+" C",8,85,accent);line(g,"Buffer: "+n("stored")+" J",right,85,fg);
         line(g,"Total loss: "+n("lossJ")+" J",8,99,fg);
-        if(industrial){line(g,"BUCK-BOOST | INPUT > BUFFER > OUTPUT",8,114,accent);line(g,"Unresolved energy: "+n("unresolvedJ")+" J",8,128,fg);}
+        line(g,"Mode: "+(age<=100?data.getString("mode"):"--"),right,99,accent);
+        line(g,"Efficiency: "+n("efficiency")+"% / nominal "+n("nominalEfficiency")+"%",8,112,fg);
+        if(industrial){line(g,"Unresolved energy: "+n("unresolvedJ")+" J",8,128,fg);}
         int dy=h-77;line(g,"Target V",8,dy,fg);line(g,"Limit A",113,dy,fg);line(g,"Limit W",218,dy,fg);
         if(!error.isEmpty())line(g,error,8,h-13,0xffff9985);super.render(g,mx,my,partial);
     }
