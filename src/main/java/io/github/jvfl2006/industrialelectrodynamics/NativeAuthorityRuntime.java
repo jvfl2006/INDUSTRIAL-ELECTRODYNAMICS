@@ -59,6 +59,42 @@ public final class NativeAuthorityRuntime {
         if(!durable.healthy())throw new IllegalStateException(durable.failure());
         return "IED checkpoint restored; "+disabled+" programmable sources / AC collectors disabled. Next tick validates the network.";
     }
+    /** Registered independently so Brigadier merges the existing /ied api engine tree. */
+    @SubscribeEvent
+    public static void registerSolverReset(net.minecraftforge.event.RegisterCommandsEvent event){
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("ied")
+            .then(net.minecraft.commands.Commands.literal("api")
+            .then(net.minecraft.commands.Commands.literal("engine")
+            .then(net.minecraft.commands.Commands.literal("reset").requires(source->source.hasPermission(4))
+            .then(net.minecraft.commands.Commands.literal("confirm").executes(context->resetAllSolvers(context.getSource())))))));
+    }
+    private static int resetAllSolvers(net.minecraft.commands.CommandSourceStack source){
+        int count=0,failed=0;
+        for(var level:source.getServer().getAllLevels()){
+            check(level);
+            var durable=committed.get(level);
+            if(durable==null||!durable.owns())continue;
+            var name=level.dimension().location().toString();
+            try{
+                var directory=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(level.dimension(),
+                    source.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve("ied_reset_backups");
+                var backup=durable.resetSolver(directory,level.getGameTime());
+                supervisorValidation.remove(level);
+                // Validate actual resident equipment, never reassign device UUIDs.
+                try{verifyCommitted(level,durable);}
+                catch(RuntimeException|LinkageError ex){durable.fail("world validation after reset: "+ex.getMessage());throw ex;}
+                if(!durable.healthy())throw new IllegalStateException(durable.failure());
+                source.sendSuccess(()->net.minecraft.network.chat.Component.literal("IED "+name+": rebuilt; backup "+backup.getFileName()+". Await next accepted solve."),true);
+                count++;
+            }catch(java.io.IOException|RuntimeException|LinkageError ex){
+                failed++;
+                source.sendFailure(net.minecraft.network.chat.Component.literal("IED "+name+": reset refused or validation failed: "+ex.getMessage()));
+            }
+        }
+        final int success=count,errors=failed;
+        source.sendSuccess(()->net.minecraft.network.chat.Component.literal("IED solver reset: "+success+" dimension(s) rebuilt, "+errors+" failed. Physical protection and stored energy retained."),true);
+        return count;
+    }
     static String cancel(ServerLevel level){return durableOwns(level)?status(level):compatibility.cancel(level);}
     public static boolean suppressed(Level level){
         if(!(level instanceof ServerLevel l)||!l.getServer().isSameThread())return false;
