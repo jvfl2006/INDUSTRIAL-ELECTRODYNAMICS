@@ -162,3 +162,6 @@ Base: exact 172.69 commit 161cdfde0bf73be7bbabbe5b5826400406fbdf26. No previous 
 
 ## 173 Renewed.1 DC-DC rescue — isolated emergency branch
 Base 3d4a6e1c349559f757b6664dccbe3e9e0a8130d3. Only experimental dc_dc:COMPACT and dc_dc:INDUSTRIAL device records and their incident edges are removed before authority decoding; current removed cable UUIDs are retired; original authority file backed up before atomic replacement after candidate validation. No converter implementation or solver overhaul. Tests added for both ratings, independent circuit progression, save/reload, exact original backup and refusal of unrelated invalid data. CI pending; actual player save untested. Keep full world backup; old missing registry blocks/items are not restored. Known Renewed.1 failures remain. This is an emergency rescue candidate, not Renewed.2 or general release.
+
+
+Rescue.1 CI 50537275642: Java compilation succeeded; 2 of 3 focused tests passed, real file backup/reload failed at first recovery assertion. No JAR produced. Rescue.2 initializes Minecraft version metadata explicitly in standalone JUnit (suspected missing bootstrap in existing atomic writer), retains all assertions, and exposes logs/XML for diagnosis. No production behavior changed from rescue.1; CI pending. Full Renewed.1 audit remains separately red for known failures.

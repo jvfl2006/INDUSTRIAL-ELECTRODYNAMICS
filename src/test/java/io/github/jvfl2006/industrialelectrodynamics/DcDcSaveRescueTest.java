@@ -9,6 +9,8 @@ import static io.github.jvfl2006.industrialelectrodynamics.ReliabilityBaselineTe
 
 class DcDcSaveRescueTest {
     @TempDir Path dir;
+    // Standalone JUnit does not initialize the game's data version as Forge does.
+    @org.junit.jupiter.api.BeforeAll static void initializeGameVersion(){net.minecraft.SharedConstants.tryDetectVersion();}
     private CompoundTag dirty(String type){
         try(var o=owner()){
             var tag=o.save(new CompoundTag());
