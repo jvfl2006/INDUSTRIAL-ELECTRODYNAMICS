@@ -17,7 +17,10 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class NativeRebuildWorldFixture {
     private static int age,phase,acks;
-    private static long startTick;
+    private static long startTick, failedTick=-1;
+    private static int frozenTicks;
+    private static String expectedFailure(){return "No enum constant io.github.jvfl2006.industrialelectrodynamics.LabKind.dc_dc:"+rating().name();}
+    private static DcDcMachine.Rating rating(){return DcDcMachine.Rating.valueOf(System.getenv().getOrDefault("IED_REPRO_RATING","INDUSTRIAL"));}
     private static UUID sourceId,loadId;
     private static final UUID[] cables=new UUID[2];
     static boolean enabled(){return "1".equals(System.getenv("IED_REBUILD_SMOKE"));}
@@ -29,22 +32,34 @@ public final class NativeRebuildWorldFixture {
             require(++age<1800,"async world smoke deadline phase="+phase);
             require(l.players().isEmpty(),"unexpected players");
             var owner=NativeAuthorityRuntime.durable(l);
-            require(owner!=null&&owner.healthy(),"authority unhealthy "+(owner==null?"absent":owner.failure()));
-            var a=source(l);var b=a.offset(4,0,0);var g=owner.grid();
-            var receipt=l.getServer().getWorldPath(LevelResource.ROOT).resolve("ied-rebuild-test-receipt.txt");
-            if(!NativeLoadedWorld.loaded(l,a)||!NativeLoadedWorld.loaded(l,b))return;
+            require(owner!=null,"authority absent");
+            var a=source(l);var b=a.offset(4,0,0);var c=a.offset(0,0,4);
             if(NativePreviewPolicy.freshRestart()){
-                if(owner.totalTicks()<owner.restoredTicks()+10)return;
-                var saved=Files.readAllLines(receipt);
-                require(owner.generation().toString().equals(saved.get(0)),"generation changed");
-                sourceId=UUID.fromString(saved.get(1));loadId=UUID.fromString(saved.get(2));
-                require(g.deviceAt(a.asLong()).orElseThrow().equals(sourceId)&&g.deviceAt(b.asLong()).orElseThrow().equals(loadId),"device identity changed");
-                require(g.cableSpec(UUID.fromString(saved.get(3))).isPresent()&&g.cableSpec(UUID.fromString(saved.get(4))).isPresent(),"cable identity changed");
-                require(!g.suspended(sourceId)&&!g.suspended(loadId)&&g.suspendedIslandCount()==0,"restored network suspended");
-                require(g.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules()>Double.parseDouble(saved.get(5)),"energy history did not advance");
-                LogUtils.getLogger().info("IED_REBUILD_RESTART_PASS");
+                require(!owner.healthy()&&owner.failure().contains(expectedFailure()),"expected persisted quarantine; actual="+owner.failure());
+                require(l.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"existing source missing");
+                require(l.getBlockState(c).is(LabRegistry.DC_DC_BLOCKS.get(rating()).get()),"converter did not persist");
+                LogUtils.getLogger().info("IED_DCDC_REPRO_RESTART_PASS: {}",owner.failure());
+                phase=99;l.getServer().halt(false);return;
+            }
+            if(phase==5){
+                if(owner.healthy())return;
+                require(owner.failure().contains("native detached edit")&&owner.failure().contains(expectedFailure()),"wrong failure: "+owner.failure());
+                require(owner.grid()==null,"quarantined authority exposed a writable grid");
+                var av=(NativeProgrammableSourceEntity)l.getBlockEntity(a);
+                try{NativeAuthorityRuntime.readTarget(l,av);throw new AssertionError("unrelated source still writable");}
+                catch(IllegalStateException ex){require(ex.getMessage().contains("native authority not writable")&&ex.getMessage().contains(expectedFailure()),"wrong unrelated-source error: "+ex);}
+                if(failedTick<0)failedTick=owner.totalTicks();
+                require(owner.totalTicks()==failedTick,"authority tick advanced during quarantine");
+                if(++frozenTicks<10)return;
+                require(owner.checkpoint().getList("Devices",10).size()>=2,"prior device checkpoint missing");
+                require(owner.checkpoint().getList("Cables",10).size()>=2,"prior cables missing");
+                LogUtils.getLogger().info("IED_DCDC_REPRO_GLOBAL_PASS: {} ; independent source write blocked; authority ticks frozen at {}",owner.failure(),failedTick);
                 phase=99;l.getDataStorage().save();l.getServer().halt(false);return;
             }
+            require(owner.healthy(),"authority unhealthy "+owner.failure());
+            var g=owner.grid();
+            
+            if(!NativeLoadedWorld.loaded(l,a)||!NativeLoadedWorld.loaded(l,b))return;
             if(phase==0){
                 require(g.status().devices()==0&&g.status().cables()==0,"not a fresh graph");
                 require(l.setBlock(a,LabRegistry.SOURCE.get().defaultBlockState(),3),"source placement");
@@ -80,9 +95,9 @@ public final class NativeRebuildWorldFixture {
                 require(g.suspendedIslandCount()==0&&!g.suspended(sourceId),"energized network suspended");
                 double energy=g.observeSource(sourceId).snapshot().orElseThrow().deliveredJoules();
                 require(energy>0&&Double.isFinite(energy),"no accepted energy");
-                Files.write(receipt,java.util.List.of(owner.generation().toString(),sourceId.toString(),loadId.toString(),cables[0].toString(),cables[1].toString(),Double.toString(energy)));
-                LogUtils.getLogger().info("IED_REBUILD_FRESH_PASS");
-                phase=99;l.getDataStorage().save();l.getServer().halt(false);
+                LogUtils.getLogger().info("IED_DCDC_REPRO_CONTROL: existing independent circuit energized, delivered_J={}",energy);
+                phase=5;
+                require(l.setBlock(c,LabRegistry.DC_DC_BLOCKS.get(rating()).get().defaultBlockState(),3),"converter placement");
             }
         }catch(Exception|LinkageError ex){phase=99;LogUtils.getLogger().error("IED_REBUILD_SMOKE_FAIL",ex);l.getServer().halt(false);}
     }
