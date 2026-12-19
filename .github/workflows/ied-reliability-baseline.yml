@@ -1,0 +1,140 @@
+name: IED 172.69 vs 173 reliability comparison (no production changes)
+on:
+  push:
+    branches: [test/ied-reliability-baseline-17269]
+    paths: ['.github/workflows/ied-reliability-baseline.yml', 'src/test/java/io/github/jvfl2006/industrialelectrodynamics/ReliabilityBaselineTest.java']
+  workflow_dispatch:
+concurrency:
+  group: ied-reliability-comparison-17269
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  fault-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Ensure production tree is unchanged
+        run: |
+          git diff --exit-code 161cdfde0bf73be7bbabbe5b5826400406fbdf26 HEAD -- src/main solver-lab/src/main build.gradle gradle.properties
+      - name: Execute injected failures on unchanged production code
+        shell: bash
+        run: |
+          rm -f build/reliability-baseline.tsv
+          gradle --no-daemon --stacktrace test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*ReliabilityBaselineTest' --info
+      - name: Show recorded outcomes (UNSAFE is a reproduced defect)
+        if: always()
+        run: |
+          if [ -f build/reliability-baseline.tsv ]; then cat build/reliability-baseline.tsv | tee -a "$GITHUB_STEP_SUMMARY"; else echo 'No observations: see compilation/harness logs'; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reliability-fault-evidence
+          path: |
+            build/reliability-baseline.tsv
+            build/test-results/test/
+            build/reports/tests/test/
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 173-fodase2
+            ref: 55b387b8c7c92126837affe96856395eedcbb9b0
+          - version: 172.69
+            ref: 161cdfde0bf73be7bbabbe5b5826400406fbdf26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Run identical existing solver workload and energy ledger tests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*EmbeddedPermanentGridTest.reportDefinedNativeSolverWorkload' --tests '*EmbeddedPermanentGridTest.ordinaryGameEnergyLedgerBalancesAcrossStepSizesAndReload' --info 2>&1 | tee benchmark.log
+          grep IED_SOLVER_WORKLOAD benchmark.log | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ matrix.version }}
+          path: |
+            benchmark.log
+            build/test-results/test/
+  actual-forge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 173-fodase2
+            ref: 55b387b8c7c92126837affe96856395eedcbb9b0
+          - version: 172.69
+            ref: 161cdfde0bf73be7bbabbe5b5826400406fbdf26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare disposable world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          printf 'level-name=ied_authority_fresh_world\nlevel-type=minecraft:flat\nonline-mode=false\nserver-port=25570\nview-distance=3\nsimulation-distance=3\nspawn-animals=false\nspawn-monsters=false\ndifficulty=peaceful\ngenerate-structures=false\n' > run/server.properties
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Actual Forge lifecycle (cases 10, 11 and 12)
+        env:
+          IED_AUTHORITY_SMOKE: '3'
+        run: |
+          set -o pipefail
+          timeout 800s gradle --no-daemon --stacktrace runServer 2>&1 | tee forge.log
+          grep 'IED_NATIVE_CABLE_UNLOAD_PASS:' forge.log
+          grep 'IED_NATIVE_JUNCTION_PASS:' forge.log
+          grep 'IED_NATIVE_MERGE_PASS:' forge.log
+          grep 'IED_NATIVE_REMOTE_MASTER_PASS:' forge.log
+          ! grep -E 'IED_AUTHORITY_SMOKE_FAIL|IED_REBUILD_SMOKE_FAIL' forge.log
+      - name: Restart same disposable world
+        if: success()
+        env:
+          IED_AUTHORITY_SMOKE: '4'
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee forge-restart.log
+          grep 'IED_NATIVE_FRESH_RESTART_PASS:' forge-restart.log
+      - name: Publish observed game milestones
+        if: always()
+        run: grep -E 'IED_.*(PASS|FAIL)' forge*.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reliability-actual-forge-${{ matrix.version }}
+          path: |
+            forge*.log
+            run/logs/
+            run/crash-reports/
