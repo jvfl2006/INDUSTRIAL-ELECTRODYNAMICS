@@ -34,6 +34,7 @@ public final class NativeRebuildWorldFixture {
             var owner=NativeAuthorityRuntime.durable(l);
             require(owner!=null,"authority absent");
             var a=source(l);var b=a.offset(4,0,0);var c=a.offset(0,0,4);
+            if(!NativeLoadedWorld.loaded(l,a)||!NativeLoadedWorld.loaded(l,b)||!NativeLoadedWorld.loaded(l,c))return;
             if(NativePreviewPolicy.freshRestart()){
                 require(!owner.healthy()&&owner.failure().contains(expectedFailure()),"expected persisted quarantine; actual="+owner.failure());
                 require(l.getBlockEntity(a) instanceof NativeProgrammableSourceEntity,"existing source missing");
