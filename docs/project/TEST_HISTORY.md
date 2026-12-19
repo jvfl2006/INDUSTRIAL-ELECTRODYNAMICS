@@ -158,3 +158,27 @@ See [implementation evidence](../engine-overhaul/IMPLEMENTATION_STATUS.md). No p
 
 ## 173 Renewed.1 — isolated reliability candidate (2026-12-19)
 Base: exact 172.69 commit 161cdfde0bf73be7bbabbe5b5826400406fbdf26. No previous 173 source or DC-DC additions. Numerical rejection retries the rolled-back island on the next tick; topology edits clear obsolete suspension; unexpected runtime numerical exceptions are routed to the island rollback. Coordinator restores the last accepted frame plus FE ledger reservations after an authority exception; retired worker is not joined by recovery. A five-second deadline applies to pending edit/interval futures, not all synchronous owner calls. Edit acknowledgements and stale environmental inputs no longer globally fail authority. A valid current graph can load after a historical failure or invalid initial snapshot (raw initial retained; late legacy stub import fenced); live retirement metadata is ignored. Candidate only: shared-Earth grouping, truly unreadable current checkpoints, world reconciliation and worker stalls at the 200 ms audit threshold remain unresolved; no assertion of complete isolation or release readiness. Both unchanged original audit suites run in CI; require all 39 observations SAFE before release. Full native Forge fixture not yet validated. JAR artifact is internal until gate and world lifecycle tests pass. No physics features added.
+
+
+## Confirmed completion — 1250 distinct scenario IDs
+
+[Workflow 50524913235](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/50524913235). Exact source gate passed. 1250/1250 unique records after retrying only performance (initial Maven HTTP 429; retry job 155899822376 passed 60/60). **1100 PASS, 150 FAIL, zero missing and zero SETUP_ERROR.** Strict release gate remains red.
+
+| Group | PASS | FAIL |
+|---|---:|---:|
+| concurrency | 80 | 40 |
+| dimension-proxy | 80 | 0 |
+| environment-proxy | 100 | 0 |
+| integration-proxy | 100 | 0 |
+| machine | 120 | 0 |
+| migration-synthetic | 35 | 15 |
+| numeric | 135 | 15 |
+| performance | 60 | 0 |
+| persistence | 40 | 80 |
+| recovery | 100 | 0 |
+| residency-proxy | 100 | 0 |
+| topology | 150 | 0 |
+
+Failure families: numerical LinkageError escaped (15); after-mutation rejection leaves deletion (10), validation drops healthy interval (10), cancellation LinkageError escapes (10), held edit prevents independent progress (10); invalid device type, state missing, duplicate device/cable, nonexistent cable terminal, nonfinite cable resistance, wrong retired cable/master tag types (10 each). Migration variants: unknown device (5), malformed retirement tag (5), malformed diagnostic tag (5). Counts are case variants, not 150 unique bugs. For total unreadable envelopes, raw preservation and refusal to invent topology are tested separately, not silently treated as viable recovered worlds.
+
+The other 1100 approved scenarios are not proof of game-wide isolation. Shared earth immediate propagation remains known from previous audit A07. Existing 39+8 fault tests and regression evidence remain mandatory. Residency, FE boundaries, environmental contacts and separate native owners are proxies; actual Forge entity, chunk and multiplayer scenarios are outstanding. Load group is liveness over 8 intervals with measured durations; no claim of benchmark superiority. Synthetic migration does not validate all historical world files. 100,000 random sequences and one million ticks are not yet executed. No production code modified.
