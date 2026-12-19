@@ -1,4 +1,4 @@
-name: IED 172.69 vs 173 reliability comparison (no production changes)
+name: IED isolated original 172.69 reliability baseline
 on:
   push:
     branches: [test/ied-reliability-baseline-17269]
@@ -51,8 +51,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - version: 173-fodase2
-            ref: 55b387b8c7c92126837affe96856395eedcbb9b0
           - version: 172.69
             ref: 161cdfde0bf73be7bbabbe5b5826400406fbdf26
     steps:
@@ -86,8 +84,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - version: 173-fodase2
-            ref: 55b387b8c7c92126837affe96856395eedcbb9b0
           - version: 172.69
             ref: 161cdfde0bf73be7bbabbe5b5826400406fbdf26
     steps:
