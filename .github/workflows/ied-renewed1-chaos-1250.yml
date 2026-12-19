@@ -1,0 +1,68 @@
+name: IED Renewed.1 1250 deterministic chaos bench
+on:
+  push:
+    branches: [test/ied-renewed1-chaos-1250]
+    paths: ['.github/workflows/ied-renewed1-chaos-1250.yml','src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedChaos1250Test.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chaos:
+    name: chaos / ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {group: numeric, count: 150}
+          - {group: topology, count: 150}
+          - {group: machine, count: 120}
+          - {group: concurrency, count: 120}
+          - {group: persistence, count: 120}
+          - {group: residency-proxy, count: 100}
+          - {group: integration-proxy, count: 100}
+          - {group: environment-proxy, count: 100}
+          - {group: recovery, count: 100}
+          - {group: dimension-proxy, count: 80}
+          - {group: performance, count: 60}
+          - {group: migration-synthetic, count: 50}
+    env:
+      IED_CHAOS_GROUP: ${{ matrix.group }}
+      EXPECTED: ${{ matrix.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Ensure exact Renewed.1 production code
+        run: git diff --exit-code edb0414f147593ef307d9279842d81581a4fe18f HEAD -- src/main solver-lab/src/main build.gradle gradle.properties
+      - name: Run named fault cases
+        run: |
+          rm -f build/chaos1250.tsv
+          gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*RenewedChaos1250Test'
+      - name: Summarize and verify case coverage
+        if: always()
+        run: |
+          if [ ! -f build/chaos1250.tsv ]; then echo "NO CASES EXECUTED" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          cat build/chaos1250.tsv
+          awk -F'|' '{n[$3]++} END {for(k in n) print k,n[k]}' build/chaos1250.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(grep -c '^IED_CHAOS|' build/chaos1250.tsv)" -eq "$EXPECTED"
+          test "$(cut -d'|' -f2 build/chaos1250.tsv | sort -u | wc -l)" -eq "$EXPECTED"
+          ! grep -Eq '\|(FAIL|SETUP_ERROR)\|' build/chaos1250.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos1250-${{ matrix.group }}
+          path: |
+            build/chaos1250.tsv
+            build/test-results/test/
+            build/reports/tests/test/
+          if-no-files-found: warn
