@@ -64,6 +64,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Install audio generator dependency
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Run both unchanged 172.69 fault suites
         run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*ReliabilityBaselineTest' --tests '*ReliabilityExpandedAuditTest'
       - name: Upload fault evidence
@@ -76,6 +78,7 @@ jobs:
             build/test-results/test/
           if-no-files-found: warn
       - name: Require all original fault observations safe
+        if: always()
         run: |
           test -f build/reliability-baseline.tsv
           cat build/reliability-baseline.tsv
