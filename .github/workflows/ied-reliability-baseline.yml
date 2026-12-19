@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           rm -f build/reliability-baseline.tsv
-          gradle --no-daemon --stacktrace test --tests '*ReliabilityBaselineTest' --info
+          gradle --no-daemon --stacktrace test -x generateArcAudio --tests '*ReliabilityBaselineTest' --info
       - name: Show recorded outcomes (UNSAFE is a reproduced defect)
         if: always()
         run: |
@@ -67,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace test --tests '*EmbeddedPermanentGridTest.reportDefinedNativeSolverWorkload' --tests '*EmbeddedPermanentGridTest.ordinaryGameEnergyLedgerBalancesAcrossStepSizesAndReload' --info 2>&1 | tee benchmark.log
+          gradle --no-daemon --stacktrace test -x generateArcAudio --tests '*EmbeddedPermanentGridTest.reportDefinedNativeSolverWorkload' --tests '*EmbeddedPermanentGridTest.ordinaryGameEnergyLedgerBalancesAcrossStepSizesAndReload' --info 2>&1 | tee benchmark.log
           grep IED_SOLVER_WORKLOAD benchmark.log | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
