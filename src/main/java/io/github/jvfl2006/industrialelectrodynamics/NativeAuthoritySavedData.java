@@ -29,7 +29,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private final java.util.Map<UUID,CompoundTag> forgeReservations=new java.util.HashMap<>();
     private final java.util.Map<UUID,EmbeddedPermanentGrid.ForgeWindow> forgeWindows=new java.util.HashMap<>();
     private boolean settling;
-    private String failure="";
+    private String failure="",lastFault="";
+    private CompoundTag invalidInitial;
+    private static final long WORK_TIMEOUT_NANOS=TimeUnit.SECONDS.toNanos(5);
+    private long pendingSince,editSince;
+    private boolean recovering;
     private boolean unreadable;
     private NativeCableViewOwner cableOwner;
     private NativeDeviceViewOwner<IedDeviceBlockEntity> deviceViews;
@@ -73,7 +77,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
      * numerical command. Results and all world callbacks remain coordinator-side. */
     boolean queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){
         requireCoordinator();
-        if(!healthy()||edits.size()>=256)return false;
+        if(recovering||!healthy()||edits.size()>=256)return false;
         edits.addLast(new DetachedEdit(Objects.requireNonNull(command),Objects.requireNonNull(completion)));
         return true;
     }
@@ -87,13 +91,17 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
         var grid=data.grid();grid.restoreAcceptedReadBeforeSubmit();
         grid.installCoordinatorBarrier(()->finishPending(true));
-        editFuture=tickWorker.mutate(grid,activeEdit.command());
+        editSince=System.nanoTime();editFuture=tickWorker.mutate(grid,activeEdit.command());
     }
     private boolean pollEdit(boolean wait){
         if(activeEdit==null&&edits.isEmpty())return false;
         try{if(activeEdit==null)startEdit();}
         catch(RuntimeException|LinkageError ex){fail("native edit dispatch: "+ex.getMessage());return false;}
-        if(editFuture==null||!wait&&!editFuture.isDone())return false;
+        if(editFuture==null)return false;
+        if(!wait&&!editFuture.isDone()){
+            if(System.nanoTime()-editSince>=WORK_TIMEOUT_NANOS)fail("native edit deadline exceeded");
+            return false;
+        }
         var edit=activeEdit;NativeAuthorityTickWorker.MutationResult result;
         try{
             result=await(editFuture);var grid=data.grid();
@@ -103,18 +111,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             activeEdit=null;editFuture=null;
             if(data!=null)data.grid().installCoordinatorBarrier(null);
             fail("native detached edit: "+ex.getMessage());
-            edit.completion().accept(new IllegalStateException(failure,ex));return false;
+            rejectEdit(edit,new IllegalStateException("native detached edit",ex));return false;
         }
         activeEdit=null;editFuture=null;
         try{edit.completion().accept(result.rejection());}
-        catch(RuntimeException|LinkageError ex){fail("native edit acknowledgement: "+ex.getMessage());return false;}
+        catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit acknowledgement failed; accepted graph retained",ex);}
         return true;
-    }
-    private void cancelEdits(String reason){
-        if(editFuture!=null)try{editFuture.join();}catch(CompletionException ignored){}
-        var error=new IllegalStateException(reason);var active=activeEdit;activeEdit=null;editFuture=null;
-        if(active!=null)rejectEdit(active,error);
-        while(!edits.isEmpty())rejectEdit(edits.removeFirst(),error);
     }
     private static void rejectEdit(DetachedEdit edit,RuntimeException error){
         try{edit.completion().accept(error);}catch(RuntimeException ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit cancellation callback failed",ex);}
@@ -154,7 +156,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
             grid.restoreAcceptedReadBeforeSubmit();
             var result=tickWorker.start(grid,tick,substeps,heat,java.util.Map.copyOf(forgeWindows));
-            pending=new PendingTick(tick,generation,result,settle,accepted);
+            pendingSince=System.nanoTime();pending=new PendingTick(tick,generation,result,settle,accepted);
             serverTick=tick;
             return true;
         }catch(RuntimeException|LinkageError ex){
@@ -179,7 +181,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             var rf=java.util.Map.copyOf(runtime.validate().apply(frame));
             var retired=frame.physical().stream().filter(c->c.thermal().conductorFailed()).map(PhysicalCableSnapshot::id).toList();
             frozenForgeWindows=java.util.Map.copyOf(forgeWindows);
-            finalization=tickWorker.finalizeInterval(data.grid(),frozenForgeWindows,rf,retired);
+            pendingSince=System.nanoTime();finalization=tickWorker.finalizeInterval(data.grid(),frozenForgeWindows,rf,retired);
             if(!wait)return false;
         }
         if(!wait&&!finalization.isDone())return false;
@@ -209,11 +211,16 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }
         pending=null;runtime=null;finalization=null;settlementFrame=null;forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
         totalTicks=Math.incrementExact(totalTicks);completedAsyncTicks++;acceptClock();setDirty();
-        callbacks.accepted().accept(frame,result.rf());return true;
+        try{callbacks.accepted().accept(frame,result.rf());}
+        catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED world acknowledgement failed; accepted graph retained",ex);}
+        return true;
     }
     private <T> T await(CompletableFuture<T> future){
         long began=System.nanoTime();boolean forced=!future.isDone();
-        try{return future.join();}finally{if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}}
+        try{return future.get(WORK_TIMEOUT_NANOS,TimeUnit.NANOSECONDS);}
+        catch(InterruptedException ex){Thread.currentThread().interrupt();throw new CompletionException(ex);}
+        catch(ExecutionException|TimeoutException ex){throw new CompletionException(ex instanceof ExecutionException&&ex.getCause()!=null?ex.getCause():ex);}
+        finally{if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}}
     }
     /** Poll normally; wait only at a logical deadline or immediate live
      * operation which cannot safely use the last published projection. */
@@ -229,6 +236,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         requireCoordinator();
         var work=pending;
         if(work==null)return false;
+        if(!wait&&System.nanoTime()-pendingSince>=WORK_TIMEOUT_NANOS&&
+            !(finalization!=null?finalization.isDone():work.completion().isDone())){
+            fail("native interval deadline exceeded");return false;
+        }
         if(runtime!=null){
             try{return finishRuntime(wait);}catch(RuntimeException|LinkageError ex){
                 com.mojang.logging.LogUtils.getLogger().error("IED asynchronous finalization failed",ex);
@@ -237,12 +248,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
         }
         if(!wait&&!work.completion().isDone())return false;
-        long began=System.nanoTime();
-        boolean forced=!work.completion().isDone();
         Throwable error=null;
         EmbeddedPermanentGrid.WorldSolveFrame frame=null;
-        try{frame=work.completion().join();}catch(CompletionException ex){error=ex.getCause();}
-        if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}
+        try{frame=await(work.completion());}catch(CompletionException ex){error=ex.getCause();}
         pending=null;
         var grid=data.grid();
         grid.installCoordinatorBarrier(null);
@@ -257,21 +265,13 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             settlementFrame=frame;
             if(!commitSolved(work.settle()))return false;
             completedAsyncTicks++;acceptClock();
-            work.accepted().run();
+            try{work.accepted().run();}catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED world acknowledgement failed; accepted graph retained",ex);}
             return true;
         }catch(RuntimeException|LinkageError ex){
             com.mojang.logging.LogUtils.getLogger().error("IED native acceptance failed",ex);
             fail("native acceptance: "+ex.getMessage());
             return false;
         }finally{settlementFrame=null;}
-    }
-    private void discardPending(){
-        var work=pending;
-        if(work==null)return;
-        requireCoordinator();
-        try{if(finalization!=null)finalization.join();else work.completion().join();}catch(CompletionException ignored){}
-        pending=null;runtime=null;finalization=null;settlementFrame=null;forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
-        if(data!=null)data.grid().installCoordinatorBarrier(null);
     }
     private long totalTicks;
     private long restoredTicks;
@@ -316,17 +316,24 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 throw new IllegalArgumentException("invalid native authority");
             result.generation=tag.getUUID("Generation");result.initial=tag.getCompound("Initial").copy();
             result.lastGood=tag.getCompound("Grid").copy();result.totalTicks=tag.getLong("TotalTicks");result.restoredTicks=result.totalTicks;
-            result.failure=tag.getString("Failure");
-            try(var original=EmbeddedGridSavedData.load(result.initial)){if(original.quarantined())throw new IllegalArgumentException("invalid cutover snapshot");}
+            result.failure="";
+            result.lastFault=tag.getString("Failure");
+            if(result.lastFault.isEmpty())result.lastFault=tag.getString("LastFault");
             result.data=EmbeddedGridSavedData.load(result.lastGood);
             if(result.data.quarantined())throw new IllegalArgumentException(result.data.error());
             result.publishCheckpoint(result.lastGood);
+            try(var original=EmbeddedGridSavedData.load(result.initial)){if(original.quarantined()){
+                result.invalidInitial=result.initial.copy();result.initial=result.lastGood.copy();
+                com.mojang.logging.LogUtils.getLogger().warn("IED historical cutover checkpoint invalid; verified current graph retained");
+            }}
+            if(tag.contains("InvalidInitial",10))result.invalidInitial=tag.getCompound("InvalidInitial").copy();
             if(tag.contains("RetiredCables")){
                 if(!tag.contains("RetiredCables",9))throw new IllegalArgumentException("invalid retired cable list");
                 var retired=tag.getList("RetiredCables",11);
                 if(retired.size()!=((net.minecraft.nbt.ListTag)tag.get("RetiredCables")).size())throw new IllegalArgumentException("invalid retired cable ID type");
                 for(var entry:retired){var id=net.minecraft.nbt.NbtUtils.loadUUID(entry);
-                    if(!result.retiredCables.add(id)||result.data.grid().cableSpec(id).isPresent())throw new IllegalArgumentException("retired cable still live or duplicate");
+                    if(result.data.grid().cableSpec(id).isEmpty())result.retiredCables.add(id);
+                    else com.mojang.logging.LogUtils.getLogger().warn("IED ignored stale retirement for live cable {}",id);
                 }
             }
             if(tag.contains("RetiredMasters")){
@@ -334,7 +341,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 var entries=tag.getList("RetiredMasters",10);
                 if(entries.size()!=((net.minecraft.nbt.ListTag)tag.get("RetiredMasters")).size())throw new IllegalArgumentException("invalid retired master type");
                 for(var entry:entries){var master=NativeRetiredMaster.read((CompoundTag)entry);
-                    if(result.retiredMasters.putIfAbsent(master.device(),master)!=null||result.data.grid().deviceSpec(master.device()).isPresent())throw new IllegalArgumentException("retired master still live or duplicate");
+                    if(result.data.grid().deviceSpec(master.device()).isEmpty())result.retiredMasters.putIfAbsent(master.device(),master);
+                    else com.mojang.logging.LogUtils.getLogger().warn("IED ignored stale retirement for live master {}",master.device());
                 }
             }
             if(tag.contains("InventoryReceipts",9))for(var entry:tag.getList("InventoryReceipts",10))
@@ -474,7 +482,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Lazy migration of a previously unloaded, electrically incomplete wire.
      * Never import a completed unknown branch or reconnect to replacement equipment. */
     void importLegacyStub(EmbeddedWorldSnapshot.Part part){
-        if(!healthy()||retiredCable(part.id())||grid().cableSpec(part.id()).isPresent()||part.installation()==null||!part.supported())
+        if(invalidInitial!=null||!healthy()||retiredCable(part.id())||grid().cableSpec(part.id()).isPresent()||part.installation()==null||!part.supported())
             throw new IllegalArgumentException("invalid late legacy stub");
         var endpoints=java.util.List.of(part.a(),part.b());var nodes=new java.util.ArrayList<EmbeddedPermanentGrid.Device>();
         var terminals=new java.util.ArrayList<EmbeddedPermanentGrid.Terminal>();boolean open=false;
@@ -596,7 +604,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         finishPending(true);
         if(!owns())return false;
         if(serverTick==tick)return false;
-        if(tick<serverTick){fail("server tick order violation");return false;}
+        if(tick<serverTick){com.mojang.logging.LogUtils.getLogger().warn("IED ignored out-of-order server tick {}",tick);return false;}
         serverTick=tick;
         if(!healthy())return false;
         try{
@@ -624,7 +632,41 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().error("IED native solve failed",ex);fail("native solve: "+ex.getMessage());return false;}
         finally{settling=false;}
     }
-    void fail(String reason){discardPending();if(owns()&&!unreadable&&rejected==null&&failure.isEmpty()){failure=Objects.requireNonNull(reason);cancelEdits(failure);if(cableOwner!=null)cableOwner.close();cableOwner=null;if(deviceViews!=null)deviceViews.close();deviceViews=null;setDirty();}}
+    void fail(String reason){
+        if(!owns()||unreadable||rejected!=null||recovering)return;
+        lastFault=Objects.requireNonNull(reason);
+        com.mojang.logging.LogUtils.getLogger().warn("IED authority recovery: {}",reason);
+        recovering=true;
+        try{
+            // Materialize only the accepted frame, including irrevocable FE
+            // reservations. The rejected worker cannot publish another frame.
+            var accepted=checkpoint();
+            var next=accepted==null?null:EmbeddedGridSavedData.load(accepted);
+            if(next==null||next.quarantined()){
+                failure=reason+"; accepted checkpoint unavailable";
+                if(next!=null)next.close();
+                setDirty();return;
+            }
+            var old=data;var worker=tickWorker;
+            if(old!=null)old.grid().installCoordinatorBarrier(null);
+            pending=null;runtime=null;finalization=null;settlementFrame=null;
+            forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
+            var active=activeEdit;activeEdit=null;editFuture=null;
+            var queued=new java.util.ArrayList<>(edits);edits.clear();
+            if(cableOwner!=null)cableOwner.close();cableOwner=null;
+            // Old view leases belong to the detached graph; never dispatch
+            // synchronous commands back to that worker during replacement.
+            deviceViews=null;
+            data=next;tickWorker=null;publishCheckpoint(accepted);
+            serverTick=lastAcceptedClock;failure="";setDirty();
+            if(old!=null){if(worker!=null)worker.abandon(old::close);else old.close();}
+            else if(worker!=null)worker.close();
+            var error=new IllegalStateException(reason);
+            if(active!=null)rejectEdit(active,error);
+            for(var edit:queued)rejectEdit(edit,error);
+            pendingDeviceRemovals.clear();
+        }finally{recovering=false;}
+    }
     @Override public CompoundTag save(CompoundTag ignored){
         requireCoordinator();
         // A running interval is not yet committed. Persist the last accepted
@@ -634,7 +676,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         var t=new CompoundTag();t.putInt("Schema",1);t.putString("Owner",owns()?"NATIVE":"LEGACY");
         if(owns()){
             t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",checkpoint());t.putLong("TotalTicks",totalTicks);
-            t.putString("Failure",failure);
+            t.putString("Failure",failure);if(!lastFault.isEmpty())t.putString("LastFault",lastFault);
+            if(invalidInitial!=null)t.put("InvalidInitial",invalidInitial.copy());
             if(!inventoryReceipts.isEmpty()){var records=new net.minecraft.nbt.ListTag();for(var receipt:inventoryReceipts.values())records.add(receipt.write());t.put("InventoryReceipts",records);}
             if(!retiredCables.isEmpty()){
                 var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);

@@ -144,8 +144,8 @@ public final class NativeFreshAuthorityFixture {
                 phase=11;return;
             }
             if(phase==11){
-                var id=grid.deviceAt(modularPos.asLong()).orElseThrow();
-                var panel=grid.livePanel(id);
+                var registered=grid.deviceAt(modularPos.asLong());if(registered.isEmpty())return;
+                var id=registered.get();var panel=grid.livePanel(id);
                 if(!panel.getBoolean("formed"))return;
                 modularId=id;
                 require(level.getBlockEntity(modularPos) instanceof NativeTransformerEntity,"modular legacy view");

@@ -113,7 +113,7 @@ public final class NativeAuthorityRuntime {
             if(data.grid().cableSpec(entity.getUUID()).isEmpty()){entity.discard();return;}
             entity.acceptProjection();
         }
-        try{entity.attach(data.cableOwner());}catch(RuntimeException ex){data.fail("native cable view identity: "+ex.getMessage());}
+        try{entity.attach(data.cableOwner());}catch(RuntimeException ex){com.mojang.logging.LogUtils.getLogger().warn("IED local cable view rejected "+entity.getUUID(),ex);}
     }
     /** Server-thread installation boundary for a committed native graph. The caller
      * must validate player permission, inventory and terminal geometry before use.
@@ -305,9 +305,13 @@ public final class NativeAuthorityRuntime {
         for(var pos:List.copyOf(pending)){
             if(!NativeLoadedWorld.loaded(level,pos))continue;
             if(!(NativeLoadedWorld.state(level,pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
-            if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view))
-                throw new IllegalStateException("placed device view unavailable: "+pos);
-            admit(level,data,view);
+            if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view))continue;
+            try{admit(level,data,view);}
+            catch(IllegalArgumentException|IllegalStateException ex){
+                pending.remove(pos);
+                com.mojang.logging.LogUtils.getLogger().warn("IED local placement rejected at "+pos,ex);
+                continue;
+            }
             if(data.editing())return;
             pending.remove(pos);
         }
@@ -325,7 +329,7 @@ public final class NativeAuthorityRuntime {
             // Do not commit a partially built footprint.
             if(!state.getBoolean("IEDFootprintVerified")){queuePlacement(level,view.getBlockPos());return;}
             queuePlacement(level,view.getBlockPos());
-        }catch(RuntimeException|LinkageError ex){data.fail("native placement: "+ex.getMessage());}
+        }catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED local placement rejected at "+view.getBlockPos(),ex);}
     }
     private static void admit(ServerLevel level,NativeAuthoritySavedData data,IedDeviceBlockEntity view){
         requireEligibleView(level,view);
@@ -348,7 +352,7 @@ public final class NativeAuthorityRuntime {
         if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
         var device=new EmbeddedPermanentGrid.Device(id,pos,type,state);
         if(!data.queueEdit(g->g.putDevice(device),error->{
-            if(error!=null){data.fail("native device admission: "+error.getMessage());return;}
+            if(error!=null){cancelPlacement(level,view.getBlockPos());com.mojang.logging.LogUtils.getLogger().warn("IED local device admission rejected at "+view.getBlockPos(),error);return;}
             if(!NativeLoadedWorld.loaded(level,view.getBlockPos())){cancelPlacement(level,view.getBlockPos());return;}
             if(!view.isRemoved()&&NativeLoadedWorld.entity(level,view.getBlockPos())==view){
                 cancelPlacement(level,view.getBlockPos());

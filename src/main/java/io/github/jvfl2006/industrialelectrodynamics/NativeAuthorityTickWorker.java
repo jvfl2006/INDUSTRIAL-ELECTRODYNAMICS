@@ -80,5 +80,14 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
             }finally{finalizeNanos=System.nanoTime()-began;}
         });
     }
+    // The retired owner cannot publish to its replacement. Schedule cleanup
+    // on the original owner after any in-flight command; never join it here.
+    void abandon(Runnable cleanup){
+        requireCoordinator();staged.clear();
+        try{executor.execute(()->{try{cleanup.run();}catch(RuntimeException|LinkageError ex){
+            com.mojang.logging.LogUtils.getLogger().warn("IED retired owner cleanup failed",ex);
+        }});}catch(RejectedExecutionException ex){com.mojang.logging.LogUtils.getLogger().warn("IED retired owner cleanup deferred",ex);}
+        finally{executor.shutdown();}
+    }
     @Override public void close(){requireCoordinator();executor.shutdown();}
 }
