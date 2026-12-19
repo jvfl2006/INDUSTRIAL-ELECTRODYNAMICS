@@ -303,7 +303,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!l.getServer().isSameThread())throw new IllegalStateException("server thread required");
         var path=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("data").resolve(ID+".dat");
         boolean fileMayExist=!java.nio.file.Files.notExists(path);
-        var result=l.getDataStorage().computeIfAbsent(NativeAuthoritySavedData::load,NativeAuthoritySavedData::new,ID);
+        var result=l.getDataStorage().computeIfAbsent(tag->DcDcSaveRescue.load(tag,path),NativeAuthoritySavedData::new,ID);
         if(fileMayExist&&!result.owns())result.unreadableCheckpoint();
         return result;
     }
