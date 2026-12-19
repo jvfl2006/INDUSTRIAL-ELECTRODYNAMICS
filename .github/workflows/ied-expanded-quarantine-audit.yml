@@ -1,0 +1,41 @@
+name: IED 172.69 expanded quarantine audit
+on:
+  push:
+    branches: [test/ied-renewed-expanded-audit-17269]
+    paths: ['.github/workflows/ied-expanded-quarantine-audit.yml', 'src/test/java/io/github/jvfl2006/industrialelectrodynamics/ReliabilityExpandedAuditTest.java']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Check production unchanged
+        run: git diff --exit-code 161cdfde0bf73be7bbabbe5b5826400406fbdf26 HEAD -- src/main solver-lab/src/main build.gradle gradle.properties
+      - name: Execute additional scenarios (no packaged jar)
+        run: |
+          rm -f build/reliability-baseline.tsv
+          gradle --no-daemon --stacktrace test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*ReliabilityExpandedAuditTest.audit*' --info
+      - name: Report observations
+        if: always()
+        run: |
+          if [ -f build/reliability-baseline.tsv ]; then cat build/reliability-baseline.tsv | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expanded-quarantine-audit
+          path: |
+            build/reliability-baseline.tsv
+            build/test-results/test/
+            build/reports/tests/test/
