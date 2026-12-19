@@ -25,3 +25,26 @@ Build output uses PASS, FAIL, SETUP_ERROR; each scenario must have exactly one e
 Additional required work, not yet delivered: actual Forge events (including transformed/dead/replaced entity contacts, pistons, explosive block destruction, multiblock changes, real chunk ticket eviction, multiplayer/dimension lifecycle and Create/IE/HBM adapters), actual historical saves, randomized 100,000 sequence campaign, and 1 million accumulated ticks. Prior disposable fresh and migration jobs failed; do not use player world. Preserve original 39 + 8 observations and regression gates. No changes to this candidate solver until results are captured.
 
 [CI run 50524913235](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/50524913235).
+
+## Confirmed completion — 1250 distinct scenario IDs
+
+[Workflow 50524913235](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/50524913235). Exact source gate passed. 1250/1250 unique records after retrying only performance (initial Maven HTTP 429; retry job 155899822376 passed 60/60). **1100 PASS, 150 FAIL, zero missing and zero SETUP_ERROR.** Strict release gate remains red.
+
+| Group | PASS | FAIL |
+|---|---:|---:|
+| concurrency | 80 | 40 |
+| dimension-proxy | 80 | 0 |
+| environment-proxy | 100 | 0 |
+| integration-proxy | 100 | 0 |
+| machine | 120 | 0 |
+| migration-synthetic | 35 | 15 |
+| numeric | 135 | 15 |
+| performance | 60 | 0 |
+| persistence | 40 | 80 |
+| recovery | 100 | 0 |
+| residency-proxy | 100 | 0 |
+| topology | 150 | 0 |
+
+Failure families: numerical LinkageError escaped (15); after-mutation rejection leaves deletion (10), validation drops healthy interval (10), cancellation LinkageError escapes (10), held edit prevents independent progress (10); invalid device type, state missing, duplicate device/cable, nonexistent cable terminal, nonfinite cable resistance, wrong retired cable/master tag types (10 each). Migration variants: unknown device (5), malformed retirement tag (5), malformed diagnostic tag (5). Counts are case variants, not 150 unique bugs. For total unreadable envelopes, raw preservation and refusal to invent topology are tested separately, not silently treated as viable recovered worlds.
+
+The other 1100 approved scenarios are not proof of game-wide isolation. Shared earth immediate propagation remains known from previous audit A07. Existing 39+8 fault tests and regression evidence remain mandatory. Residency, FE boundaries, environmental contacts and separate native owners are proxies; actual Forge entity, chunk and multiplayer scenarios are outstanding. Load group is liveness over 8 intervals with measured durations; no claim of benchmark superiority. Synthetic migration does not validate all historical world files. 100,000 random sequences and one million ticks are not yet executed. No production code modified.
