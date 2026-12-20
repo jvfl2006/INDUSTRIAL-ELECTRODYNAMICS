@@ -1,0 +1,180 @@
+name: Renewed.2 independent recovery and real Forge audit
+on:
+  push:
+    branches: [test/ied-renewed2-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  injected-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Verify exact production build unchanged
+        run: git diff --exit-code 257c8472b94360b021341614ed1b3af5461dd95e HEAD -- src/main solver-lab/src/main build.gradle gradle.properties
+      - name: Inject eight new recovery-specific faults
+        run: |
+          rm -f build/renewed-recovery.tsv
+          gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*RenewedRecoveryAuditTest' --info
+      - name: Print results and enforce full coverage
+        if: always()
+        run: |
+          test -f build/renewed-recovery.tsv
+          cat build/renewed-recovery.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(grep -c '^IED_RENEWED_CASE|' build/renewed-recovery.tsv)" -eq 8
+          ! grep -q '|UNSAFE|' build/renewed-recovery.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renewed-recovery-fault-evidence
+          path: |
+            build/renewed-recovery.tsv
+            build/test-results/test/
+            build/reports/tests/test/
+          if-no-files-found: warn
+  recovered-dimensions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Verify recovery AND independent owner progress
+        run: gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*Renewed2RecoveredDimensionTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renewed2-recovered-dimension-evidence
+          path: build/test-results/test/
+          if-no-files-found: warn
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Existing native authority and grid tests
+        run: gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*NativeAuthority*Test' --tests '*EmbeddedPermanentGridTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renewed-native-grid-regression
+          path: |
+            build/test-results/test/
+            build/reports/tests/test/
+          if-no-files-found: warn
+
+  disposable-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [migration, fresh]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare disposable world only
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_authority_smoke_world
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25570
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          spawn-npcs=false
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+          if [ '${{ matrix.mode }}' = 'fresh' ]; then sed -i 's/ied_authority_smoke_world/ied_authority_fresh_world/' run/server.properties; fi
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Launch real Forge dedicated server and exercise actual takeover
+        if: matrix.mode == 'migration'
+        env:
+          IED_AUTHORITY_SMOKE: '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-server.log
+          grep -F 'IED_AUTHORITY_SMOKE_PASS:' authority-server.log
+          grep -F 'IED_AUTHORITY_COMMIT_PASS:' authority-server.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-server.log
+      - name: Restart the same world and verify durable native ownership
+        if: matrix.mode == 'migration'
+        env:
+          IED_AUTHORITY_SMOKE: '2'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-restart.log
+          grep -F 'IED_AUTHORITY_RESTART_PASS:' authority-restart.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-restart.log
+      - name: Exercise fresh native dimension lifecycle with Power Grid installed
+        if: matrix.mode == 'fresh'
+        env:
+          IED_AUTHORITY_SMOKE: '3'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-fresh.log
+          grep -F 'IED_NATIVE_D_METER_CONTACT_PASS:' authority-fresh.log
+          grep -F 'IED_NATIVE_D_ARC_PASS:' authority-fresh.log
+          grep -F 'IED_NATIVE_D_RF_PASS:' authority-fresh.log
+          grep -F 'IED_NATIVE_D_AC_CLAMP_PASS:' authority-fresh.log
+          grep -F 'IED_NATIVE_FRESH_PASS:' authority-fresh.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-fresh.log
+      - name: Restart native source world and verify original IDs and checkpoints
+        if: matrix.mode == 'fresh'
+        env:
+          IED_AUTHORITY_SMOKE: '4'
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee authority-fresh-restart.log
+          grep -F 'IED_NATIVE_FRESH_RESTART_PASS:' authority-fresh-restart.log
+          ! grep -F 'IED_AUTHORITY_SMOKE_FAIL' authority-fresh-restart.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: authority-server-logs-${{ matrix.mode }}
+          path: |
+            authority-server.log
+            authority-restart.log
+            authority-fresh.log
+            authority-fresh-restart.log
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: warn
