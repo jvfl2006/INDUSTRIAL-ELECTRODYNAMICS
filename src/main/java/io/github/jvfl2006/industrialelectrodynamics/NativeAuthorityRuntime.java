@@ -653,15 +653,15 @@ public final class NativeAuthorityRuntime {
     static boolean configureResistor(ServerLevel level,IedDeviceBlockEntity view,double resistance){
         return command(level,view,type->LabKind.valueOf(type).resistive(),(data,id)->data.queueEdit(g->g.configureResistor(id,resistance)));
     }
-    private static void verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
+    private static boolean verifyCommitted(ServerLevel level,NativeAuthoritySavedData data){
         if(NativePreviewPolicy.freshFixture(level))noPlayers(level);
         else if(NativePreviewPolicy.clientSmoke(level)&&level.players().size()>1)throw new IllegalStateException("graphical test admits at most one local CI player");
         reconcileRetiredMasters(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
-        drainPlacements(level,data);if(data.editing())return;
+        drainPlacements(level,data);if(data.editing())return false;
         drainCableAttachments(level,data);
         if(!data.healthy())throw new IllegalStateException(data.failure());
-        var grid=data.grid();if(grid==null)return;
+        var grid=data.grid();if(grid==null)return false;
         var resident=new LinkedHashMap<Long,NativeDeviceViewOwner.View<IedDeviceBlockEntity>>();
         var validation=supervisorValidation.computeIfAbsent(level,key->new NativeSupervisorValidation());
         validation.prune(grid);
@@ -676,12 +676,14 @@ public final class NativeAuthorityRuntime {
                 var fp=observed.footprint();var status=observed.status();
                 observedFootprint=fp;observedStatus=status;var n=observed.structure();var pos=net.minecraft.core.BlockPos.of(d.position());
                 if(n.getBoolean("formed")&&((status==PersistentGridFootprint.Status.BROKEN&&fp.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN)||!NativeSupervisorStructure.matchesLoaded(level,n))){
-                    var id=d.id();data.queueEdit(g->g.updateSupervisorStructure(id,null));return;
+                    // Critical loss of an already-formed magnetic path is committed
+                    // before any subsequent solve, not queued behind routine controls.
+                    data.updateSupervisorStructure(d.id(),null);return false;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE
                          &&Math.floorMod(level.getGameTime()+d.position(),10)==0){
                     var candidate=NativeSupervisorStructure.choose(NativeSupervisorStructure.scan(level,grid,d.id(),pos),n);
                     if(candidate!=null&&NativeSupervisorStructure.fits(candidate,n)){
-                        var id=d.id();data.queueEdit(g->g.updateSupervisorStructure(id,candidate));return;
+                        var id=d.id();data.queueEdit(g->g.updateSupervisorStructure(id,candidate));return false;
                     }
                 }
             }
@@ -689,10 +691,10 @@ public final class NativeAuthorityRuntime {
                 var current=PersistentGridFootprint.read(d.state());var status=current.verify(level);
                 var n=grid.deviceState(d.id()).getCompound("IEDHvdc");
                 if(n.getBoolean("formed")&&status==PersistentGridFootprint.Status.BROKEN&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){
-                    var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,null));return;
+                    var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,null));return false;
                 }else if(!n.getBoolean("formed")&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0&&grid.incidentCables(d.id()).isEmpty()&&n.getDouble("storedJ")<=1){
                     var fp=HvdcStructure.scan(level,net.minecraft.core.BlockPos.of(d.position()),HvdcRating.valueOf(d.type().substring(5)));
-                    if(fp!=null&&grid.hvdcCanClaim(d.id(),fp)){var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,fp));return;}
+                    if(fp!=null&&grid.hvdcCanClaim(d.id(),fp)){var id=d.id();data.queueEdit(g->g.updateHvdcStructure(id,fp));return false;}
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("tesla")){
@@ -704,19 +706,19 @@ public final class NativeAuthorityRuntime {
                     if(!changed&&status==PersistentGridFootprint.Status.COMPLETE&&level.getGameTime()%10==0){
                         var scan=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH);changed=!layout.equals(scan.layout());
                     }
-                    if(changed){var id=d.id();if(!data.queueEdit(g->g.updateTeslaStructure(id,null,null),error->{if(error==null){var controller=TeslaStructure.owner(level,layout.center());if(controller==null||controller.equals(pos))TeslaStructure.clearVisuals(level,layout);}}))throw new IllegalStateException("edit mailbox unavailable");return;}
+                    if(changed){var id=d.id();if(!data.queueEdit(g->g.updateTeslaStructure(id,null,null),error->{if(error==null){var controller=TeslaStructure.owner(level,layout.center());if(controller==null||controller.equals(pos))TeslaStructure.clearVisuals(level,layout);}}))throw new IllegalStateException("edit mailbox unavailable");return false;}
                 }else if(status==PersistentGridFootprint.Status.COMPLETE&&n.getDouble("stored")<=1e-3&&level.getGameTime()%10==0){
                     var layout=TeslaStructure.scan(level,pos,net.minecraft.core.Direction.NORTH).layout();
                     if(layout!=null){
                         boolean valid=true;try{new io.github.jvfl2006.industrialelectrodynamics.physics.TeslaDesign(layout.radius(),layout.secondary(),n.getInt("p"),n.getInt("s"),n.getDouble("trim"));}catch(IllegalArgumentException ex){valid=false;}
-                        if(valid){var id=d.id();var fp=TeslaStructure.footprint(level,pos,layout);data.queueEdit(g->g.updateTeslaStructure(id,layout,fp));return;}
+                        if(valid){var id=d.id();var fp=TeslaStructure.footprint(level,pos,layout);data.queueEdit(g->g.updateTeslaStructure(id,layout,fp));return false;}
                     }
                 }
             }
             if(NativePreviewPolicy.fresh(level)&&d.type().equals("transformer:modular")){
                 var current=PersistentGridFootprint.read(d.state());var pos=net.minecraft.core.BlockPos.of(d.position());var status=current.verify(level);
-                if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,null));return;}
-                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,layout));return;}}}
+                if(status==PersistentGridFootprint.Status.BROKEN&&d.state().getCompound("IEDTransformer").getBoolean("formed")&&current.masterOnly().verify(level)!=PersistentGridFootprint.Status.BROKEN){data.updateTransformerStructure(d.id(),null);return false;}
+                else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,layout));return false;}}}
             }
             if(d.type().startsWith("conductor:")){
                 var s=NativeLoadedWorld.state(level,net.minecraft.core.BlockPos.of(d.position()));
@@ -739,6 +741,7 @@ public final class NativeAuthorityRuntime {
         // Publish residency only after validating the entire loaded footprint.
         // Missing chunks detach views; they do not remove devices or cables.
         data.deviceViews().reconcile(resident);
+        return true;
     }
     private static boolean residentRedstone(ServerLevel level,net.minecraft.core.BlockPos pos){
         // Weak-power checks can sample the neighbors of the adjacent blocks.
@@ -809,7 +812,7 @@ public final class NativeAuthorityRuntime {
         if(!data.maySubmit(tick))return;
         long began=System.nanoTime();
         try{
-            verifyCommitted(level,data);if(data.hasPending())return;compatibility.reconcileCables(level,data);
+            if(!verifyCommitted(level,data)||data.hasPending())return;compatibility.reconcileCables(level,data);
             repairCableProjections(level,data);
             long validated=System.nanoTime();
             if(NativePreviewPolicy.fresh(level)&&level.getGameTime()%10==0)sampleResidentEnvironment(level,data);
@@ -861,7 +864,7 @@ public final class NativeAuthorityRuntime {
         // No deadline join on the world thread. A complete frame is accepted
         // exactly once; an overloaded electrical clock may fall behind.
         if(data!=null&&data.owns()){
-            data.finishPending(false);
+            data.finishPendingForWorldClock(l.getServer().getTickCount());
             if(data.offerCatchUp(l.getServer().getTickCount()))advanceCommitted(l,data);
         }
     }
@@ -869,7 +872,7 @@ public final class NativeAuthorityRuntime {
     public static void pollCompleted(TickEvent.ServerTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END)return;
         for(var entry:List.copyOf(committed.entrySet()))if(entry.getKey().getServer().isSameThread()){
-            var level=entry.getKey();var data=entry.getValue();data.finishPending(false);
+            var level=entry.getKey();var data=entry.getValue();data.finishPendingForWorldClock(level.getServer().getTickCount());
             if(level.getGameTime()%20==0)try{repairCableProjections(level,data);}catch(RuntimeException ex){data.fail("cable projection recovery: "+ex.getMessage());}
             if(data.offerLateCatchUp(level.getServer().getTickCount()))advanceCommitted(level,data);
         }
@@ -878,7 +881,7 @@ public final class NativeAuthorityRuntime {
     public static void end(TickEvent.LevelTickEvent ev){
         if(ev.phase!=TickEvent.Phase.END||!(ev.level instanceof ServerLevel l))return;
         var durable=committed.get(l);if(durable!=null&&durable.owns()){
-            durable.finishPending(false);
+            durable.finishPendingForWorldClock(l.getServer().getTickCount());
             if(durable.healthy()&&!durable.hasPending()){
                 if(durable.maySubmit(durable.nextRuntimeTick(l.getServer().getTickCount())))advanceCommitted(l,durable);
                 else try{verifyCommitted(l,durable);}catch(RuntimeException|LinkageError ex){durable.fail("world validation: "+ex.getMessage());}

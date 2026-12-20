@@ -31,7 +31,7 @@ jobs:
               }
           }
           EOF
-          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/ied-rescue-test-logging.gradle test --tests '*DcDcSaveRescueTest' --tests '*NativeSaveRecordRecoveryTest' --tests '*Renewed2OwnerIsolationTest' --tests '*Renewed2RecoveredDimensionTest' --tests '*EmbeddedPermanentGridTest.remoteElectrodesCompleteFiniteEarthReturnAndRestore'
+          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/ied-rescue-test-logging.gradle test --tests '*DcDcSaveRescueTest' --tests '*NativeSaveRecordRecoveryTest' --tests '*Renewed2OwnerIsolationTest' --tests '*Renewed3IntervalArbitrationTest' --tests '*Renewed2RecoveredDimensionTest' --tests '*EmbeddedPermanentGridTest.remoteElectrodesCompleteFiniteEarthReturnAndRestore'
       - name: Upload targeted test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,14 +45,14 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, zipfile, json, hashlib
-          candidates=list(pathlib.Path('build/libs').glob('*173-renewed.2-candidate.2*-all.jar'))
+          candidates=list(pathlib.Path('build/libs').glob('*173-renewed.2-candidate.3*-all.jar'))
           assert len(candidates)==1, str(list(pathlib.Path('build/libs').glob('*')))
           jar=candidates[0]
           with zipfile.ZipFile(jar) as z:
               assert z.testzip() is None
               names=set(z.namelist())
               assert 'META-INF/mods.toml' in names
-              assert '173-renewed.2-candidate.2' in z.read('META-INF/mods.toml').decode()
+              assert '173-renewed.2-candidate.3' in z.read('META-INF/mods.toml').decode()
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeInventoryJournal.class' in names
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeAuthorityTickWorker.class' in names
               assert 'io/github/jvfl2006/industrialelectrodynamics/DcDcSaveRescue.class' in names

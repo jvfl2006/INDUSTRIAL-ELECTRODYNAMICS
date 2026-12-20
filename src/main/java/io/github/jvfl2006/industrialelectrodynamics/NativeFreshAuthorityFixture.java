@@ -26,7 +26,7 @@ public final class NativeFreshAuthorityFixture {
     private static BlockPos cableSource,cableLoad;
     private static net.minecraft.world.level.ChunkPos cableChunk;
     private static double remoteEnergy;
-    private static long startTick;
+    private static long startTick,modularBrokenAt,modularBrokenWorldTick;
     private static net.minecraftforge.common.util.FakePlayer effectActor;
     private static UUID contactPig,clampCable;
     private static BlockPos arcSource,rfSupply,qualityPos;
@@ -150,12 +150,18 @@ public final class NativeFreshAuthorityFixture {
                 modularId=id;
                 require(level.getBlockEntity(modularPos) instanceof NativeTransformerEntity,"modular legacy view");
                 require(PersistentGridFootprint.read(grid.deviceState(id)).verify(level)==PersistentGridFootprint.Status.COMPLETE,"modular footprint incomplete");
+                modularBrokenAt=owner.totalTicks();modularBrokenWorldTick=level.getGameTime();
                 require(level.removeBlock(modularPos.offset(2,1,0),false),"break core");
                 phase=12;return;
             }
             if(phase==12){
                 require(grid.deviceAt(modularPos.asLong()).orElseThrow().equals(modularId),"core failure changed identity");
-                require(!grid.livePanel(modularId).getBoolean("formed"),"broken core remained active");
+                if(grid.livePanel(modularId).getBoolean("formed")){
+                    // One interval already dispatched before block destruction
+                    // can finish; no subsequent interval may solve a broken core.
+                    require(owner.totalTicks()<=modularBrokenAt+1,"broken core solved after physical destruction");
+                    require(level.getGameTime()-modularBrokenWorldTick<=40,"broken core remained active");return;
+                }
                 require(level.removeBlock(modularPos,false),"modular removal");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(modularPos.offset(x,y,0),false);
                 require(grid.deviceAt(modularPos.asLong()).isEmpty(),"modular removal left device");

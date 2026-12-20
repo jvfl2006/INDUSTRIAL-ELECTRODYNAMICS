@@ -117,5 +117,6 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         }});}catch(RejectedExecutionException ex){com.mojang.logging.LogUtils.getLogger().warn("IED retired owner cleanup deferred",ex);}
         finally{executor.shutdown();}
     }
+    boolean terminated(){return executor.isTerminated();}
     @Override public void close(){requireCoordinator();revoked=true;staged.clear();executor.shutdown();}
 }

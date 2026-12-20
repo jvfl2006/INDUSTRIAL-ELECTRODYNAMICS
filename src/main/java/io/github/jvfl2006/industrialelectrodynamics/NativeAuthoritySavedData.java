@@ -36,6 +36,15 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     boolean recoveryBlocked(UUID id){return recoveryBlockedDevices.contains(id);}
     private static final long WORK_TIMEOUT_NANOS=TimeUnit.SECONDS.toNanos(5);
     private static final long EDIT_TIMEOUT_NANOS=NativeAuthorityTickWorker.ACCESS_TIMEOUT_NANOS;
+    // A requested numerical interval grants a running edit a short opportunity
+    // to finish. Never merge a stale edit into a newer electrical frame.
+    private static final long INTERVAL_EDIT_GRACE_NANOS=TimeUnit.MILLISECONDS.toNanos(35);
+    private static final int MAX_RETIRED_EDIT_OWNERS=4;
+    private final java.util.ArrayList<NativeAuthorityTickWorker> retiredEditOwners=new java.util.ArrayList<>();
+    private int retiredEditOwnerCount(){
+        retiredEditOwners.removeIf(NativeAuthorityTickWorker::terminated);
+        return retiredEditOwners.size();
+    }
     private long pendingSince,editSince;
     private boolean recovering;
     private boolean unreadable;
@@ -81,7 +90,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
      * numerical command. Results and all world callbacks remain coordinator-side. */
     boolean queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){
         requireCoordinator();
-        if(recovering||!healthy()||edits.size()>=256)return false;
+        if(recovering||!healthy()||edits.size()>=256||retiredEditOwnerCount()>=MAX_RETIRED_EDIT_OWNERS)return false;
         edits.addLast(new DetachedEdit(Objects.requireNonNull(command),Objects.requireNonNull(completion)));
         return true;
     }
@@ -97,28 +106,33 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         grid.installCoordinatorBarrier(()->finishPending(true));
         editSince=System.nanoTime();editFuture=tickWorker.mutate(grid,activeEdit.command());
     }
-    private boolean pollEdit(boolean wait){
+    private boolean pollEdit(boolean wait){return pollEdit(wait,Long.MAX_VALUE);}
+    private boolean pollEdit(boolean wait,long budgetDeadline){
         if(activeEdit==null&&edits.isEmpty())return false;
         try{if(activeEdit==null)startEdit();}
         catch(RuntimeException|LinkageError ex){fail("native edit dispatch: "+ex.getMessage());return false;}
         if(editFuture==null)return false;
+        long remaining=Math.max(0,Math.min(EDIT_TIMEOUT_NANOS-(System.nanoTime()-editSince),
+            budgetDeadline==Long.MAX_VALUE?Long.MAX_VALUE:budgetDeadline-System.nanoTime()));
         if(!wait&&!editFuture.isDone()){
-            if(System.nanoTime()-editSince>=EDIT_TIMEOUT_NANOS)fail("native edit deadline exceeded");
+            if(remaining==0)fail("native edit deadline exceeded");
             return false;
         }
         var edit=activeEdit;NativeAuthorityTickWorker.MutationResult result;
         try{
-            result=await(editFuture,Math.max(0,EDIT_TIMEOUT_NANOS-(System.nanoTime()-editSince)));var grid=data.grid();
+            result=await(editFuture,remaining);var grid=data.grid();
             // Rejected edits may have partially mutated the detached graph. Do
             // not accept any post-command checkpoint if the edit was rejected.
             if(result.rejection()!=null&&!Objects.equals(checkpoint(),result.checkpoint().materialize()))throw result.rejection();
             grid.installCoordinatorBarrier(null);grid.acceptDeferredCheckpoint(result.checkpoint());
             publishCheckpoint(result.checkpoint());setDirty();
         }catch(RuntimeException|LinkageError ex){
-            activeEdit=null;editFuture=null;
             if(data!=null)data.grid().installCoordinatorBarrier(null);
+            // Keep the active edit visible to recovery so it can fence/count
+            // the old owner and deliver the rejection exactly once.
             fail("native detached edit: "+ex.getMessage());
-            rejectEdit(edit,new IllegalStateException("native detached edit",ex));return false;
+            if(activeEdit==edit){activeEdit=null;editFuture=null;rejectEdit(edit,new IllegalStateException("native detached edit",ex));}
+            return false;
         }
         activeEdit=null;editFuture=null;
         try{edit.completion().accept(result.rejection());}
@@ -128,6 +142,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private static void rejectEdit(DetachedEdit edit,RuntimeException error){
         try{edit.completion().accept(error);}catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit cancellation callback failed",ex);}
     }
+    private record AdvanceRequest(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,
+            Runnable accepted,RuntimeCallbacks runtime,long deadline){}
+    // Coordinator-owned reservation only: no serverTick or energy publication
+    // occurs until an actual replacement/ready worker accepts the interval.
+    private AdvanceRequest deferredAdvance;
+    private boolean arbitratingAdvance;
     private PendingTick pending;
     private EmbeddedPermanentGrid.WorldSolveFrame settlementFrame;
     EmbeddedPermanentGrid.WorldSolveFrame worldFrame(){
@@ -137,7 +157,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     record AsyncTiming(long accepted,long waits,long waitNanos,boolean pending){}
     AsyncTiming asyncTiming(){return new AsyncTiming(completedAsyncTicks,forcedWaits,forcedWaitNanos,hasPending());}
     boolean maySubmit(long tick){return healthy()&&!hasPending()&&tick>serverTick;}
-    boolean hasPending(){return pending!=null||editing();}
+    boolean hasPending(){return pending!=null||deferredAdvance!=null||arbitratingAdvance||editing();}
     // World ticks never wait for the numeric clock. If overloaded, the
     // electrical clock advances one complete interval when the owner is ready.
     long nextRuntimeTick(long worldTick){
@@ -147,9 +167,24 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
 
     private void requireCoordinator(){if(tickWorker!=null)tickWorker.requireCoordinator();}
     boolean submitAdvance(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,Runnable accepted){
+        return requestAdvance(tick,substeps,heat,settle,accepted,null);
+    }
+    private boolean requestAdvance(long tick,int substeps,boolean heat,Consumer<EmbeddedPermanentGrid> settle,Runnable accepted,RuntimeCallbacks callbacks){
         requireCoordinator();
-        if(!maySubmit(tick))return false;
         Objects.requireNonNull(settle);Objects.requireNonNull(accepted);
+        if(!healthy()||recovering||arbitratingAdvance||pending!=null||deferredAdvance!=null||tick<=serverTick)return false;
+        var request=new AdvanceRequest(tick,substeps,heat,settle,accepted,callbacks,System.nanoTime()+INTERVAL_EDIT_GRACE_NANOS);
+        if(editing()){
+            // Do not overtake operations that were queued before this request.
+            // A single running detached transaction can be cancelled safely.
+            if(activeEdit==null||!edits.isEmpty())return false;
+            deferredAdvance=request;return true;
+        }
+        return dispatchAdvance(request);
+    }
+    private boolean dispatchAdvance(AdvanceRequest request){
+        if(!healthy()||recovering||pending!=null||activeEdit!=null||request.tick()<=serverTick)return false;
+        long tick=request.tick();int substeps=request.substeps();boolean heat=request.heat();
         var grid=data.grid();
         if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker(this::fail);
         grid.installCoordinatorBarrier(()->finishPending(true));
@@ -163,8 +198,8 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
             grid.restoreAcceptedReadBeforeSubmit();
             var result=tickWorker.start(grid,tick,substeps,heat,java.util.Map.copyOf(forgeWindows));
-            pendingSince=System.nanoTime();pending=new PendingTick(tick,generation,result,settle,accepted);
-            serverTick=tick;
+            pendingSince=System.nanoTime();pending=new PendingTick(tick,generation,result,request.settle(),request.accepted());
+            runtime=request.runtime();serverTick=tick;
             return true;
         }catch(RuntimeException|LinkageError ex){
             grid.installCoordinatorBarrier(null);
@@ -175,8 +210,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     boolean submitRuntimeAdvance(long tick,int substeps,boolean heat,
             java.util.function.Function<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Boolean>> validate,
             java.util.function.BiConsumer<EmbeddedPermanentGrid.WorldSolveFrame,java.util.Map<UUID,Double>> accepted){
-        if(!submitAdvance(tick,substeps,heat,g->{},()->{}))return false;
-        runtime=new RuntimeCallbacks(validate,accepted);return true;
+        return requestAdvance(tick,substeps,heat,g->{},()->{},new RuntimeCallbacks(Objects.requireNonNull(validate),Objects.requireNonNull(accepted)));
     }
     private boolean finishRuntime(boolean wait){
         var work=pending;
@@ -243,12 +277,35 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     }
     /** Poll normally; wait only at a logical deadline or immediate live
      * operation which cannot safely use the last published projection. */
-    boolean finishPending(boolean wait){
+    boolean finishPending(boolean wait){return finishPending(wait,Long.MAX_VALUE);}
+    // Runtime sampling must be recreated after rollback, not retained from
+    // the superseded graph. Give overdue edits a bounded arbitration budget.
+    boolean finishPendingForWorldClock(long worldTick){
+        long deadline=activeEdit!=null&&numericalLag(worldTick)>=2
+            ?editSince+INTERVAL_EDIT_GRACE_NANOS:Long.MAX_VALUE;
+        return finishPending(false,deadline);
+    }
+    private boolean finishPending(boolean wait,long editDeadline){
         requireCoordinator();
+        if(arbitratingAdvance)return false;
         boolean completed=finishNumerical(wait);
         if(pending!=null||!healthy())return completed;
+        if(deferredAdvance!=null){
+            // Keep the admitted intent locally through a possible edit
+            // rollback. All other recovery paths discard old callbacks.
+            var request=deferredAdvance;deferredAdvance=null;
+            arbitratingAdvance=true;
+            try{if(activeEdit!=null)completed=pollEdit(wait,request.deadline())||completed;}
+            finally{arbitratingAdvance=false;}
+            if(!healthy())return completed;
+            if(activeEdit!=null){deferredAdvance=request;return completed;}
+            if(!dispatchAdvance(request))return completed;
+            if(!wait)return completed;
+            completed=finishNumerical(true)||completed;
+            if(pending!=null||!healthy())return completed;
+        }
         if(wait){while(editing()&&healthy())completed=pollEdit(true)||completed;}
-        else if(editing())completed=pollEdit(false)||completed;
+        else if(editing())completed=pollEdit(false,editDeadline)||completed;
         return completed;
     }
     private boolean finishNumerical(boolean wait){
@@ -519,7 +576,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         requireCoordinator();
         // The synchronous Forge API returns an exact reservation without waiting
         // for the electrical owner. No unaccepted solve may be spent.
-        if(settling||activeEdit!=null||!healthy()||requested<=0)return 0;
+        if(settling||arbitratingAdvance||activeEdit!=null||!healthy()||requested<=0)return 0;
         var a=forgeAccounts.get(id);
         if(a==null||!acceptedForgeDevice(a.position(),id))return 0;
         var old=forgeReservations.getOrDefault(id,a.ledger());var before=UrbanEnergyBridge.view(old);
@@ -708,7 +765,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
             var old=data;var worker=tickWorker;
             if(old!=null)old.grid().installCoordinatorBarrier(null);
-            pending=null;runtime=null;finalization=null;settlementFrame=null;
+            pending=null;runtime=null;finalization=null;settlementFrame=null;deferredAdvance=null;
             forgeWindows.clear();frozenForgeWindows=java.util.Map.of();
             var active=activeEdit;activeEdit=null;editFuture=null;
             var queued=new java.util.ArrayList<>(edits);edits.clear();
@@ -718,7 +775,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             deviceViews=null;
             data=next;tickWorker=null;publishCheckpoint(accepted);
             serverTick=lastAcceptedClock;failure="";setDirty();
-            if(old!=null){if(worker!=null)worker.abandon(old::close);else old.close();}
+            if(old!=null){if(worker!=null){
+                if(active!=null){retiredEditOwners.add(worker);retiredEditOwnerCount();}
+                worker.abandon(old::close);
+            }else old.close();}
             else if(worker!=null)worker.close();
             var error=new IllegalStateException(reason);
             if(active!=null)rejectEdit(active,error);
