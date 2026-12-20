@@ -1,0 +1,38 @@
+name: Candidate 4 numerical worker retirement accumulation
+on:
+  push:
+    branches: [test/ied-renewed2-c4-retired-numerical]
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Ensure exact candidate 4 production
+        run: git diff --exit-code 00d24564c323395531509dfd8de1a7c460b2ea44 HEAD -- src/main solver-lab build.gradle gradle.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Run deep fault and endurance bench
+        run: |
+          cat > /tmp/deep.gradle <<'EOF'
+          allprojects { tasks.withType(Test).configureEach {
+              systemProperty 'ied.ase.workers', '4'
+              testLogging { showStandardStreams = true; events 'passed', 'failed', 'skipped' }
+          } }
+          EOF
+          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/deep.gradle test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*DeepNumericalContainmentTest.sixSuccessiveRetiredNumericalGenerationsMustNotAccumulateUnbounded'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate4-deep-numerical-evidence
+          path: build/test-results/test/
+          if-no-files-found: warn
