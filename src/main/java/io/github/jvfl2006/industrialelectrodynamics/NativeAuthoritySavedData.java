@@ -89,9 +89,16 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     /** Admission is coordinator-only; the worker receives only the detached
      * numerical command. Results and all world callbacks remain coordinator-side. */
     static final class RetryableEditFailure extends IllegalStateException {RetryableEditFailure(String reason){super(reason);}}
+    private boolean pressureNotified;
     boolean mayQueueEdit(){
-        requireCoordinator();return !recovering&&healthy()&&edits.size()<256&&retiredEditOwnerCount()<MAX_RETIRED_EDIT_OWNERS
-            &&data.grid().retiredNumericalCount()<EmbeddedPermanentGrid.NUMERICAL_RETIRE_RESERVE;
+        requireCoordinator();
+        if(recovering||!healthy()||edits.size()>=256||retiredEditOwnerCount()>=MAX_RETIRED_EDIT_OWNERS)return false;
+        if(data.grid().retiredNumericalCount()>=EmbeddedPermanentGrid.NUMERICAL_RETIRE_RESERVE){
+            data.grid().releaseRetiredWorkers();
+            // Coalesce the first pressure event, then keep physical edits available.
+            if(!pressureNotified){pressureNotified=true;return false;}
+        }else pressureNotified=false;
+        return true;
     }
     boolean queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){
         requireCoordinator();

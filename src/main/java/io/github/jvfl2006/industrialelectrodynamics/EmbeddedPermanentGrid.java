@@ -138,7 +138,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private final int workerLimit;
     static final int NUMERICAL_RETIRE_RESERVE=4;
     private static final long NUMERICAL_TIMEOUT=TimeUnit.MILLISECONDS.toNanos(200);
-    private static final class NumericalBudget {final java.util.concurrent.atomic.AtomicInteger retired=new java.util.concurrent.atomic.AtomicInteger();}
+    private static final class NumericalBudget {
+        final java.util.concurrent.atomic.AtomicInteger retired=new java.util.concurrent.atomic.AtomicInteger();
+        final Set<NumericalInput> held=ConcurrentHashMap.newKeySet();
+        // Interrupt only a revoked task that still owns its thread. A reused pool
+        // thread must never receive a cancellation intended for an older task.
+        void relievePressure(){
+            if(retired.get()>=NUMERICAL_RETIRE_RESERVE)
+                for(var task:held)task.requestExit();
+        }
+        boolean overlaps(NumericalInput next){
+            if(retired.get()<NUMERICAL_RETIRE_RESERVE||Math.floorMod(next.frame.tick(),40)==0)return false;
+            for(var task:held)if(!Collections.disjoint(task.before.keySet(),next.before.keySet()))return true;
+            return false;
+        }
+    }
+    void releaseRetiredWorkers(){numericalBudget.relievePressure();}
     private volatile NumericalBudget numericalBudget=new NumericalBudget();
     int retiredNumericalCount(){return numericalBudget.retired.get();}
     void inheritNumericalBudget(EmbeddedPermanentGrid previous){if(authorityWorker!=null)throw new IllegalStateException("active replacement");numericalBudget=previous.numericalBudget;}
@@ -331,16 +346,24 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return faulted||m==null?Optional.empty():Optional.ofNullable(m.reading);
     }
     private record MeterBinding(CableMeter meter,ElectricWire wire){}
-    private void sampleMeters(Island island,List<MeterBinding> bindings,long tick){
-        for(var e:bindings){
-            var meter=e.meter();var w=e.wire();
-            if(!island.network.isConverged()){meter.reset();continue;}
-            double v=w.potentialDifference(),i=w.current(),dt=island.network.getDeltaTime();
-            if(!Double.isFinite(v)||!Double.isFinite(i)||!Double.isFinite(v*v)||!Double.isFinite(i*i)||!Double.isFinite(v*i)||!Double.isFinite(dt)||dt<=0){
-                meter.reset();continue;
+    private static final class MeterSamples {
+        final ElectricWire wire;
+        final double[] samples;
+        MeterSamples(ElectricWire wire,int steps){this.wire=wire;samples=new double[steps*3];}
+        void take(int step,ElectricalNetwork n){
+            if(!n.isConverged())return;
+            int k=step*3;
+            samples[k]=wire.potentialDifference();samples[k+1]=wire.current();samples[k+2]=n.getDeltaTime();
+        }
+        void accept(CableMeter meter,long tick){
+            for(int k=0;k<samples.length;k+=3){
+                double v=samples[k],i=samples[k+1],dt=samples[k+2];
+                if(!Double.isFinite(v*v)||!Double.isFinite(i*i)||!Double.isFinite(v*i)||!Double.isFinite(dt)||dt<=0){
+                    meter.reset();continue;
+                }
+                var reading=meter.sampler.add(v,i,dt);
+                if(reading!=null)meter.reading=new CableReading(reading.reading(),reading.frequency(),tick);
             }
-            var reading=meter.sampler.add(v,i,dt);
-            if(reading!=null)meter.reading=new CableReading(reading.reading(),reading.frequency(),tick);
         }
     }
     private final Set<UUID> resident=new HashSet<>();
@@ -356,12 +379,11 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private void traceLine(String line){if(timelineActive())timeline.line(line);}
     void traceMechanical(String line){
         if(dispatchFromCoordinator()){authorityWorker.stage(()->traceMechanical(line));return;}traceLine("MECHANICAL "+line);}
-    private void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub){
-        if(!timelineActive()||(ids.isEmpty()&&island.cables.isEmpty()))return;
+    private static void traceStep(Island island,List<UUID> ids,long tick,int attempt,int sub,TraceBuffer log){
         try{
             var n=island.network;
             String prefix="S "+tick+" "+island.specs.keySet().iterator().next()+" "+attempt+" "+sub+" "+n.getDeltaTime()+" "+n.lastSolveValid()+" "+n.isConverged()+" "+n.lastSolveResidual()+" "+n.lastSolveIterations();
-            if(!n.lastSolveValid()||!n.isConverged()){timeline.line(prefix+" INVALID_OR_WARMUP");return;}
+            if(!n.lastSolveValid()||!n.isConverged()){log.add(prefix+" INVALID_OR_WARMUP");return;}
             var branches=new StringBuilder();
             for(var cable:island.cables.values()){
                 var wire=island.branches.get(cable.id());if(wire==null)continue;
@@ -370,14 +392,29 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var line=island.reactiveCables.get(cable.id());if(line!=null)branches.append(line.diagnostic());branches.append("}");
             }
             if(!island.effects.empty())branches.append(island.effects.timelineDiagnostic());
-            if(!branches.isEmpty())timeline.line("BRANCHES "+prefix.substring(2)+" |"+branches);
+            if(!branches.isEmpty())log.add("BRANCHES "+prefix.substring(2)+" |"+branches);
             for(var id:ids){
                 var m=island.models.get(id);var d=island.specs.get(id);
                 if(m==null||d==null)continue;
                 String sample=m instanceof EmbeddedAcGenerator ac?ac.timelineSample():m instanceof EmbeddedSupervisorDevice supervisor?supervisor.timelineSample():null;
-                if(sample!=null)timeline.line(prefix+" "+id+" "+d.type()+" "+net.minecraft.core.BlockPos.of(d.position()).toShortString()+" | "+sample);
+                if(sample!=null)log.add(prefix+" "+id+" "+d.type()+" "+net.minecraft.core.BlockPos.of(d.position()).toShortString()+" | "+sample);
             }
-        }catch(RuntimeException ex){timeline.finish("PARTIAL: observer exception "+ex);}
+        }catch(RuntimeException ex){log.error="PARTIAL: observer exception "+ex;}
+    }
+    private static final class TraceBuffer {
+        final List<String> lines=new ArrayList<>();
+        int remaining=1<<20;
+        String error;
+        void add(String line){
+            if(error!=null)return;
+            if(line.length()>remaining){error="PARTIAL: island trace buffer limit";return;}
+            remaining-=line.length();lines.add(line);
+        }
+    }
+    private void publishTrace(TraceBuffer trace){
+        if(trace==null||!timelineActive())return;
+        for(var line:trace.lines)traceLine(line);
+        if(trace.error!=null&&timelineActive())timeline.finish(trace.error);
     }
     private List<UUID> traceDevices(Island island){
         if(!timelineActive()||island.cables.isEmpty())return List.of();
@@ -998,7 +1035,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(int n=0;n<terminals.length;n++)terminals[n]=next.nodes.get(new Terminal(d.id(),n));
                 model.bind(next.network,terminals);next.models.put(d.id(),model);
                 if(model instanceof EmbeddedAcGenerator ac){
-                    var drive=driveSamples.get(d.id());ac.mechanicalSample(drive.rpm(),drive.inertia(),drive.field(),drive.resistance());
+                    var drive=driveSamples.get(d.id());if(drive!=null)ac.mechanicalSample(drive.rpm(),drive.inertia(),drive.field(),drive.resistance());
                 }
             }
             for(var c:next.cables.values()){
@@ -1025,7 +1062,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         list.set(index,next);var owners=new HashMap<>(byDevice);for(var id:next.specs.keySet())owners.put(id,next);
         islands=List.copyOf(list);byDevice=Map.copyOf(owners);if(closeOld)old.close();
     }
-    private void applySubstepExcitation(Island island,int sub,int steps){
+    private static void applySubstepExcitation(Island island,int sub,int steps,Map<UUID,DriveSample> driveSamples,Map<UUID,double[]> acceptedFieldWaveforms){
         for(var entry:island.models.entrySet()){
             if(!(entry.getValue() instanceof EmbeddedAcGenerator ac))continue;
             var drive=driveSamples.get(entry.getKey());
@@ -1034,7 +1071,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var e:drive.excitation().entrySet()){
                 double value=0;
                 if(island.models.get(e.getKey()) instanceof EmbeddedGeneratorDevices.Winding w)value=w.solvedField();
-                else if(!suspendedDevices.contains(e.getKey())){
+                else{
                     var waveform=acceptedFieldWaveforms.get(e.getKey());
                     if(waveform!=null){
                         double p=(double)sub/steps*(waveform.length-1);
@@ -1053,29 +1090,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         return traces;
     }
-    private void sampleFieldWaveforms(Island island,Map<UUID,double[]> traces,int sub){
+    private static void sampleFieldWaveforms(Island island,Map<UUID,double[]> traces,int sub){
         for(var e:traces.entrySet())e.getValue()[sub+1]=((EmbeddedGeneratorDevices.Winding)island.models.get(e.getKey())).solvedField();
     }
-    // Conservative dependency gate: no generator, external energy bridge,
-    // linked protection, active probe, transient contact or world-effect model.
-    // These device families have only island-local numerical state.
-    private boolean isolatedNumerics(Island i,Set<UUID> trackedFields,
-            List<Terminal> watched,List<MeterBinding> bindings,boolean tracing){
-        if(tracing||!bindings.isEmpty()||!i.instruments.isEmpty()
-                ||!i.effects.empty()||!i.lightning.isEmpty()||!Collections.disjoint(i.specs.keySet(),trackedFields))return false;
-        for(var d:i.specs.values()){
-            var m=i.models.get(d.id());String k=d.type();
-            if(m instanceof EmbeddedPersistentGridDevice.Source||m instanceof EmbeddedPersistentGridDevice.Resistor
-                    ||m instanceof EmbeddedPersistentGridDevice.Reactive||m instanceof EmbeddedPersistentGridDevice.Battery
-                    ||m instanceof EmbeddedCellPackDevice||k.startsWith("transformer:")||k.startsWith("converter:")
-                    ||k.startsWith("coil:")||k.startsWith("conductor:")||k.equals(NativeCableJunction.TYPE))continue;
-            return false;
-        }
-        return true;
-    }
+    // Only immutable drive samples and prior accepted waveform arrays cross island boundaries.
+    // Workers own their networks exclusively. Meter history and trace output stay on the owner.
+    private record Interval(long tick,Map<UUID,DriveSample> drives,Map<UUID,double[]> waves,Set<UUID> fields,boolean tracing){}
     private record NumericalResult(int attempts,long idleSteps,long nanos,double[] i2t,
             Throwable failure,SolverWork work){}
     private static final class NumericalInput {
+        private final Interval frame;
+        private final Map<UUID,double[]> fieldTraces;
+        private final List<MeterSamples> meterSamples;
+        private final TraceBuffer trace;
+        private final List<UUID> traceIds;
+        private final boolean trial,allowIdle;
+        private final Map<UUID,EmbeddedDM300Session.Spec> probes=new HashMap<>();
         private final Island island;
         private final int steps;
         private final Map<UUID,Device> before;
@@ -1086,11 +1116,17 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         private final CompletableFuture<NumericalResult> result=new CompletableFuture<>();
         // queued -> running -> completed OR revoked; cleanup only on old task.
         private volatile long queuedAt,startedAt;
-        private boolean revoked,finished,detached;
+        private volatile boolean revoked;
+        private boolean finished,detached;
         private Runnable task;
         private final long budget;
         NumericalInput(Island island,int steps,Map<UUID,Device> before,
-                Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,SolverWork original,List<Terminal> watched){
+                Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,SolverWork original,List<Terminal> watched,
+                Interval frame,Map<UUID,double[]> fieldTraces,List<MeterSamples> samples,List<UUID> traceIds,boolean trial,boolean allowIdle){
+            this.frame=frame;this.fieldTraces=fieldTraces;this.meterSamples=samples;this.traceIds=traceIds;
+            this.trial=trial;this.allowIdle=allowIdle;
+            trace=frame.tracing()&&!island.cables.isEmpty()?new TraceBuffer():null;
+            island.instruments.forEach((id,session)->probes.put(id,session.spec));
             this.island=island;this.steps=steps;this.before=before;this.lines=lines;this.thermalBranches=thermalBranches;this.original=original;this.watched=List.copyOf(watched);
             this.budget=Math.max(NUMERICAL_TIMEOUT,Math.min(TimeUnit.SECONDS.toNanos(2),Math.max(Math.max(0,island.numericalNanos)*8,(long)island.network.size()*steps*1000L)));
         }
@@ -1099,12 +1135,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         List<Map.Entry<UUID,ElectricWire>> thermalBranches(){return thermalBranches;}
         SolverWork original(){return original;} CompletableFuture<NumericalResult> result(){return result;}
         boolean expired(long now){long start=startedAt;return start==0?now-queuedAt>=NUMERICAL_TIMEOUT:now-start>=budget;}
-        synchronized boolean begin(){if(revoked)return false;startedAt=System.nanoTime();return true;}
+        private Thread runner;
+        synchronized void requestExit(){if(detached&&!finished&&runner!=null)runner.interrupt();}
+        synchronized boolean begin(){if(revoked)return false;runner=Thread.currentThread();startedAt=System.nanoTime();return true;}
         synchronized boolean revoke(NumericalBudget ledger){
             if(finished||revoked)return false;
             revoked=true;
             if(startedAt!=0){
-                detached=true;island.retiredNumerical=true;ledger.retired.incrementAndGet();
+                detached=true;island.retiredNumerical=true;ledger.held.add(this);ledger.retired.incrementAndGet();
             }
             result.complete(null);return true;
         }
@@ -1115,21 +1153,34 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             finally{
                 boolean clean;
                 synchronized(this){
-                    finished=true;clean=detached;
+                    finished=true;runner=null;clean=detached;
                     if(!revoked){if(failure==null)result.complete(value);else result.completeExceptionally(failure);}
                 }
                 try{if(clean)island.closeResources();}
-                finally{if(clean)ledger.retired.decrementAndGet();notification.release();}
+                finally{if(clean){ledger.held.remove(this);ledger.retired.decrementAndGet();}notification.release();}
             }
         }
     }
-    private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat,List<Terminal> watched){
+    private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat,List<Terminal> watched,
+            List<MeterBinding> bindings,Interval frame,boolean trial){
         var before=new LinkedHashMap<UUID,Device>();
         for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
-        int steps=Math.max(i.retrySteps,multiTicks);
-        for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
+        i.effects.expire(solvedTicks);
+        int steps=trial?multiTicks:Math.max(i.retrySteps,i.lightning.isEmpty()?multiTicks:Math.max(128,multiTicks));
+        boolean idle=!trial&&!frame.tracing()&&i.effects.empty()&&i.lightning.isEmpty()&&i.instruments.isEmpty()
+                &&bindings.isEmpty()&&watched.isEmpty()&&Collections.disjoint(i.specs.keySet(),frame.fields());
+        for(var model:i.models.values()){
+            if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
+            if(!trial)steps=Math.max(steps,model.requiredSubsteps());
+            idle&=model instanceof EmbeddedPersistentGridDevice.Source||model instanceof EmbeddedPersistentGridDevice.Resistor
+                ||model instanceof EmbeddedPersistentGridDevice.Reactive||model instanceof EmbeddedPersistentGridDevice.Battery
+                ||model instanceof EmbeddedCellPackDevice;
+        }
         var branches=heat?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i),watched);
+        var samples=new ArrayList<MeterSamples>();
+        for(var binding:bindings)samples.add(new MeterSamples(binding.wire(),steps));
+        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i),watched,
+            frame,beginFieldWaveforms(i,frame.fields(),steps),samples,traceDevices(i),trial,idle);
     }
     // Runs with exclusive ownership of this island. No grid or world callback.
     private static NumericalResult solveIsolated(NumericalInput input){
@@ -1140,15 +1191,22 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         try{
             input.island().voltageSweep.begin(input.watched,input.steps());
             network.prepare(input.steps());
-            if(branches.isEmpty()&&input.watched.isEmpty()&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
+            if(branches.isEmpty()&&input.allowIdle&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
             else for(int sub=0;sub<input.steps();sub++){
-                attempts++;network.singleTick();
+                attempts++;
+                if(input.revoked)break;
+                if(!input.frame.drives().isEmpty())applySubstepExcitation(input.island,sub,input.steps,input.frame.drives(),input.frame.waves());
+                network.singleTick();
+                if(network.isConverged())sampleFieldWaveforms(input.island,input.fieldTraces,sub);
+                if(input.trace!=null&&input.trace.error==null)traceStep(input.island,input.traceIds,input.frame.tick(),input.trial?1:0,sub,input.trace);
                 if(!network.lastSolveValid())break;
                 if(network.isConverged())for(int k=0;k<branches.size();k++){
                     double amps=branches.get(k).getValue().current();
                     i2t[k]+=amps*amps*network.getDeltaTime();
                     if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
                 }
+                for(var instrument:input.island.instruments.values())instrument.sample(input.frame.tick());
+                for(var sample:input.meterSamples)sample.take(sub,network);
                 if(!input.watched.isEmpty())input.island().voltageSweep.sample(input.island().nodes,network.isConverged());
             }
         }catch(RuntimeException|LinkageError ex){failure=ex;}
@@ -1156,6 +1214,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 SolverWork.capture(input.island()).minus(input.original()));
     }
     private void restoreRevokedNumerical(NumericalInput input,long tick){
+        if(input.trial)return; // Unpublished retry workspaces are disposable.
         var old=input.island();var current=old;
         if(input.detached){
             current=retryCandidate(old,input.before(),input.lines(),false);
@@ -1165,6 +1224,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
         var representative=current.specs.keySet().iterator().next();
         suspendIsland(representative);
+        for(var entry:input.probes.entrySet()){
+            var spec=entry.getValue();
+            current.instruments.put(entry.getKey(),new EmbeddedDM300Session(spec,current.network,
+                spec.mode().probes?current.nodes.get(spec.red()):null,spec.mode().probes?current.nodes.get(spec.black()):null,
+                spec.mode().clamp?current.branches.get(spec.clamp()):null,
+                spec.mode().clamp?current.nodes.get(current.cables.get(spec.clamp()).a()):null));
+        }
         var diagnostic=new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
             representative,input.detached?"numerical_worker_deadline":"numerical_capacity_pending",tick,input.steps(),0,-1,
             OptionalDouble.empty(),diagnosticEquipment(current),"rollback_then_automatic_retry");
@@ -1180,6 +1246,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var active=new ArrayList<NumericalInput>();
         var notification=new Semaphore(0);
         var ledger=numericalBudget;
+        ledger.relievePressure();
         var pool=numericalWorkers();
         int capacity=workerLimit+NUMERICAL_RETIRE_RESERVE;
         try{
@@ -1188,6 +1255,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 boolean changed=false;
                 while(active.size()<slots&&!waiting.isEmpty()){
                     var input=waiting.removeFirst();input.queuedAt=System.nanoTime();
+                    if(ledger.overlaps(input)){
+                        input.revoke(ledger);restoreRevokedNumerical(input,tick);changed=true;continue;
+                    }
                     input.task=()->input.run(ledger,notification);
                     try{pool.execute(input.task);active.add(input);}
                     catch(RejectedExecutionException ex){input.revoke(ledger);restoreRevokedNumerical(input,tick);}
@@ -1262,19 +1332,18 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var submitted=new ArrayList<NumericalInput>();
         long workerNanos=0,idleMicrosteps=0;int parallelIslands=0;
         try{
-            boolean tracing=timelineActive();
-            for(var i:islands)if(!i.specs.keySet().stream().anyMatch(suspendedDevices::contains)
-                    &&isolatedNumerics(i,trackedFields,watchesByIsland.getOrDefault(i,List.of()),
-                    metersByIsland.getOrDefault(i,List.of()),tracing)){
-                var input=captureIsolated(i,multiTicks,heatEnabled,watchesByIsland.getOrDefault(i,List.of()));
-                isolated.put(i,input);
-                submitted.add(input);
+            var frame=new Interval(gameTick,Map.copyOf(driveSamples),acceptedFieldWaveforms,Set.copyOf(trackedFields),timelineActive());
+            for(var i:islands){
+                var input=captureIsolated(i,multiTicks,heatEnabled,watchesByIsland.getOrDefault(i,List.of()),
+                    metersByIsland.getOrDefault(i,List.of()),frame,false);
+                isolated.put(i,input);submitted.add(input);
             }
             boolean parallel=workerLimit>0&&(permanentlyOwned()||submitted.size()>=2);
             if(parallel)dispatchNumericalBatches(submitted,gameTick);
             for(var i:islands){
                 var input=isolated.get(i);
-                NumericalResult completed=input==null?null:parallel?input.result().join():solveIsolated(input);
+                if(input==null||input.revoked)continue;
+                NumericalResult completed=parallel?input.result().join():solveIsolated(input);
                 if(completed!=null){
                     i.numericalNanos=completed.nanos();
                     idleMicrosteps+=completed.idleSteps();
@@ -1282,100 +1351,49 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 }
                 i.sampled=false;
                 var traceIds=traceDevices(i);boolean traceIsland=timelineActive()&&(!traceIds.isEmpty()||!i.cables.isEmpty());
-                if(i.specs.keySet().stream().anyMatch(suspendedDevices::contains)){
-                    if(traceIsland)traceLine("SUSPENDED "+gameTick+" "+i.specs.keySet().iterator().next());
-                    // A newly joined device is blocked while electrically connected
-                    // to this island but does not acquire a permanent suspension.
-                    i.effects.close();i.clearLightning();continue;
-                }
-                // Capture only persistent device histories before any microstep.
-                // A failed island must not publish partially integrated histories.
-                Map<UUID,Device> before=input==null?new LinkedHashMap<>():input.before();
-                var beforeLines=input==null?cableCheckpoint(i):input.lines();
-                if(input==null)for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
-                i.effects.expire(solvedTicks);
-                for(var model:i.models.values())if(model instanceof EmbeddedTeslaDevice tesla)tesla.model.beginTick();
+                var before=input.before();var beforeLines=input.lines();
                 var watched=watchesByIsland.getOrDefault(i,List.of());
                 var meterBindings=metersByIsland.getOrDefault(i,List.of());
                 attemptedIslands++;
-                boolean storm=!i.lightning.isEmpty();
-                int steps=input==null?Math.max(i.retrySteps,storm?Math.max(128,multiTicks):multiTicks):input.steps();
-                if(input==null)for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
-                if(input==null)i.voltageSweep.begin(watched,steps);
-                var fieldTraces=beginFieldWaveforms(i,trackedFields,steps);
-                var thermalBranches=input!=null?input.thermalBranches():heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-                double[] i2t=completed!=null?completed.i2t():new double[thermalBranches.size()];
-                boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
-                Throwable numericalFailure=null;
-                int islandAttempts=0;
-                var originalWork=SolverWork.capture(i);
-                if(completed!=null){
-                    islandAttempts=completed.attempts();
-                    attemptedSubsteps+=islandAttempts;
-                    numericalFailure=completed.failure();
-                    solverWork=solverWork.plus(completed.work());
-                }else try{
-                    i.network.prepare(steps);
-                    for(int sub=0;sub<steps;sub++){
-                        attemptedSubsteps++;islandAttempts++;applySubstepExcitation(i,sub,steps);i.network.singleTick();
-                        if(i.network.isConverged())sampleFieldWaveforms(i,fieldTraces,sub);
-                        if(traceIsland)traceStep(i,traceIds,gameTick,0,sub);
-                        if(!i.network.lastSolveValid())break;
-                        if(i.network.isConverged())for(int k=0;k<thermalBranches.size();k++){
-                            double amps=thermalBranches.get(k).getValue().current();
-                            i2t[k]+=amps*amps*i.network.getDeltaTime();
-                            if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
-                        }
-                        if(!sampledExtras)continue;
-                        for(var instrument:i.instruments.values())instrument.sample(gameTick);
-                        sampleMeters(i,meterBindings,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
-                    }
-                }catch(RuntimeException|LinkageError ex){
-                    // Reject the interval of this island, not unrelated islands.
-                    numericalFailure=ex;
-                    if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
-                }
-                if(completed==null)solverWork=solverWork.plus(SolverWork.capture(i).minus(originalWork));
+                int steps=input.steps();
+                var fieldTraces=input.fieldTraces;
+                var thermalBranches=input.thermalBranches();
+                double[] i2t=completed.i2t();
+                Throwable numericalFailure=completed.failure();
+                int islandAttempts=completed.attempts();
+                attemptedSubsteps+=islandAttempts;
+                solverWork=solverWork.plus(completed.work());
+                publishTrace(input.trace);
                 // Re-run the entire game interval from its pre-tick checkpoint.
                 // No rejected substep contributes energy, effects or thermal samples.
                 // Keep the original diagnostic if every bounded trial fails.
                 boolean retried=false;
                 if((numericalFailure!=null||!i.network.lastSolveValid())&&steps<1024&&canRetry(i)){
                     for(int finer=Math.min(1024,steps*2);;finer=Math.min(1024,finer*2)){
-                    Island candidate=null;boolean accepted=false;SolverWork retryStart=SolverWork.ZERO;
+                    Island candidate=null;boolean accepted=false;
                     try{
                         candidate=retryCandidate(i,before,beforeLines);
-                        retryStart=SolverWork.capture(candidate);
-                        candidate.voltageSweep.begin(watched,finer);
-                        var trialFieldTraces=beginFieldWaveforms(candidate,trackedFields,finer);
-                        var trialBranches=heatEnabled?candidate.branches.entrySet().stream().filter(x->thermal.containsKey(x.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-                        var trialI2t=new double[trialBranches.size()];
-                        candidate.network.prepare(finer);
-                        for(int sub=0;sub<finer;sub++){
-                            attemptedSubsteps++;islandAttempts++;applySubstepExcitation(candidate,sub,finer);candidate.network.singleTick();
-                            if(candidate.network.isConverged())sampleFieldWaveforms(candidate,trialFieldTraces,sub);
-                            if(traceIsland)traceStep(candidate,traceIds,gameTick,1,sub);
-                            if(!candidate.network.lastSolveValid())break;
-                            if(candidate.network.isConverged())for(int k=0;k<trialBranches.size();k++){
-                                double amps=trialBranches.get(k).getValue().current();trialI2t[k]+=amps*amps*candidate.network.getDeltaTime();
-                                if(!Double.isFinite(trialI2t[k]))throw new ArithmeticException("retry cable I2t");
-                            }
-                            for(var instrument:candidate.instruments.values())instrument.sample(gameTick);
-                            if(!watched.isEmpty())candidate.voltageSweep.sample(candidate.nodes,candidate.network.isConverged());
+                        var trialMeters=new ArrayList<MeterBinding>();
+                        for(var e:meters.entrySet()){
+                            var wire=candidate.branches.get(e.getKey());
+                            if(wire!=null)trialMeters.add(new MeterBinding(e.getValue(),wire));
                         }
-                        if(candidate.network.lastSolveValid()){
+                        var trial=captureIsolated(candidate,finer,heatEnabled,watched,trialMeters,frame,true);
+                        if(parallel)dispatchNumericalBatches(new ArrayList<>(List.of(trial)),gameTick);
+                        var result=parallel?trial.result().join():solveIsolated(trial);
+                        if(result==null)break;
+                        publishTrace(trial.trace);
+                        attemptedSubsteps+=result.attempts();islandAttempts+=result.attempts();
+                        solverWork=solverWork.plus(result.work());
+                        if(result.failure()==null&&candidate.network.lastSolveValid()){
                             if(traceIsland)traceLine("RETRY_ACCEPTED "+gameTick+" "+i.specs.keySet().iterator().next());
                             candidate.retrySteps=finer;
-                            publishRetry(i,candidate);i=candidate;thermalBranches=trialBranches;i2t=trialI2t;fieldTraces=trialFieldTraces;accepted=true;retried=true;numericalFailure=null;
-                            // Old cable meters sampled part of the rejected interval.
-                            // Restart their windows instead of publishing mixed measurements.
-                            for(var binding:meterBindings)binding.meter().reset();
+                            publishRetry(i,candidate);i=candidate;input=trial;meterBindings=trialMeters;
+                            thermalBranches=trial.thermalBranches();i2t=result.i2t();fieldTraces=trial.fieldTraces;
+                            accepted=true;retried=true;numericalFailure=null;
                         }
-                    }catch(RuntimeException|LinkageError ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
-                    finally{if(candidate!=null){
-                        solverWork=solverWork.plus(SolverWork.capture(candidate).minus(retryStart));
-                        if(!accepted)candidate.close();
-                    }}
+                    }catch(RuntimeException|LinkageError ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);}
+                    finally{if(candidate!=null&&!accepted)candidate.close();}
                     if(accepted||finer>=1024)break;
                     }
                 }
@@ -1399,6 +1417,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
                 }
+                for(int k=0;k<meterBindings.size();k++)input.meterSamples.get(k).accept(meterBindings.get(k).meter(),gameTick);
                 if(!retried&&i.retrySteps>0&&++i.stableTicks>=40){
                     i.retrySteps/=2;i.stableTicks=0;
                     if(i.retrySteps<=multiTicks)i.retrySteps=0;

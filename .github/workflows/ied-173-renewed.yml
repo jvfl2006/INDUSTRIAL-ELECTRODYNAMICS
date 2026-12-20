@@ -45,14 +45,14 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, zipfile, json, hashlib
-          candidates=list(pathlib.Path('build/libs').glob('*173-renewed.2-candidate.5.1*-all.jar'))
+          candidates=list(pathlib.Path('build/libs').glob('*173-renewed.2-candidate.6*-all.jar'))
           assert len(candidates)==1, str(list(pathlib.Path('build/libs').glob('*')))
           jar=candidates[0]
           with zipfile.ZipFile(jar) as z:
               assert z.testzip() is None
               names=set(z.namelist())
               assert 'META-INF/mods.toml' in names
-              assert '173-renewed.2-candidate.5.1' in z.read('META-INF/mods.toml').decode()
+              assert '173-renewed.2-candidate.6' in z.read('META-INF/mods.toml').decode()
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeInventoryJournal.class' in names
               assert 'io/github/jvfl2006/industrialelectrodynamics/NativeAuthorityTickWorker.class' in names
               assert 'io/github/jvfl2006/industrialelectrodynamics/DcDcSaveRescue.class' in names

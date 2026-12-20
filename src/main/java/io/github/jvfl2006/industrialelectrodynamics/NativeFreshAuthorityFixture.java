@@ -30,7 +30,8 @@ public final class NativeFreshAuthorityFixture {
     private static net.minecraftforge.common.util.FakePlayer effectActor;
     private static UUID contactPig,clampCable;
     private static BlockPos arcSource,rfSupply,qualityPos;
-    private static long rfStarted;
+    private static long rfStarted,teslaRequest;
+    private static UUID teslaId;
     private static boolean rfObserved;
     private static int workloadIndex;
     private static final long[] authorityNanos=new long[20],validationNanos=new long[20],solverNanos=new long[20];
@@ -220,11 +221,21 @@ public final class NativeFreshAuthorityFixture {
                 phase=14;return;
             }
             if(phase==14){
-                var pos=modularPos.offset(0,0,5);var id=grid.deviceAt(pos.asLong()).orElseThrow();
+                var pos=modularPos.offset(0,0,5);var registered=grid.deviceAt(pos.asLong());
+                if(registered.isEmpty())return;
+                var id=registered.get();
                 if(!grid.livePanel(id).getBoolean("formed"))return;
                 require(level.getBlockEntity(pos) instanceof NativeTeslaEntity,"Tesla legacy view");
                 var view=(IedDeviceBlockEntity)level.getBlockEntity(pos);var config=NativePanelDispatch.read(level,view);config.putBoolean("enabled",true);NativePanelDispatch.apply(level,view,config);
-                require(grid.livePanel(id).getBoolean("enabled"),"Tesla enable");
+                teslaId=id;teslaRequest=level.getGameTime();phase=1401;return;
+            }
+            if(phase==1401){
+                var pos=modularPos.offset(0,0,5);
+                require(grid.deviceAt(pos.asLong()).orElseThrow().equals(teslaId),"Tesla identity changed");
+                if(!grid.livePanel(teslaId).getBoolean("enabled")){
+                    require(level.getGameTime()-teslaRequest<80,"Tesla enable acknowledgement timeout");return;
+                }
+                LogUtils.getLogger().info("IED_TESLA_ASYNC_PASS: original identity enabled");
                 rfSupply=pos.offset(0,0,4);
                 require(level.isEmptyBlock(rfSupply)&&level.setBlock(rfSupply,LabRegistry.SOURCE.get().defaultBlockState(),3),"RF supply placement");
                 phase=35;return;

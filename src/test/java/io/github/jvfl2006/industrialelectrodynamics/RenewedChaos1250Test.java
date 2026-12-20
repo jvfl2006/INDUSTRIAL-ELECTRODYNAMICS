@@ -226,6 +226,8 @@ class RenewedChaos1250Test {
                assertTrue(o.queueEdit(g->{entered.countDown();try{release.await(5,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}},e->{}));
                try{o.finishPending(false);assertTrue(entered.await(2,TimeUnit.SECONDS));assertTrue(o.submitRuntimeAdvance(tick,32,true,fm->Map.of(),(a,b)->{}),"held edit blocked independent interval");}
                finally{release.countDown();o.finishPending(true);}
+               assertTrue(energy(o)>before,"held worker lost independent interval");
+               assertFalse(advance(o,tick),"duplicate tick accepted");tick++;
              }
              default -> throw new AssertionError(f);
            }
@@ -333,7 +335,11 @@ class RenewedChaos1250Test {
          if(phase==1){assertTrue(advance(a,2));assertTrue(advance(b,2));}long tick=phase+2;double before=energy(b);
          switch(f){
            case "fault-other-owner" -> a.fail("other dimension failed");
-           case "invalid-other-save" -> {var s=a.save(new CompoundTag());device(s.getCompound("Grid"),2).putString("Type","UNKNOWN");try(var next=NativeAuthoritySavedData.load(s)){assertFalse(next.healthy());}}
+           case "invalid-other-save" -> {var s=a.save(new CompoundTag());device(s.getCompound("Grid"),2).putString("Type","UNKNOWN");try(var next=NativeAuthoritySavedData.load(s)){
+               assertTrue(next.healthy(),next.failure());assertTrue(next.recoveryBlocked(id(2)));
+               assertTrue(next.grid().deviceSpec(id(2)).isEmpty());assertTrue(next.retiredCable(id(11)));
+               assertTrue(next.retiredCable(id(12)));controls(next,energy(next),tick);
+             }}
            case "remove-other-device" -> {assertTrue(a.queueEdit(g->g.removeDevice(id(2)),e->{}));a.finishPending(true);}
            case "stop-other-worker" -> a.fail("worker replacement");
            case "other-owner-backward" -> a.advance(0,32,true);

@@ -91,6 +91,11 @@ public final class DeepSaveFixture {
                     if("1".equals(System.getenv("IED_DEEP_NUMERICAL_HOLD"))){
                         require(o.queueEdit(owned->{
                             var watched=(Set<?>)field(owned,"effectMonitors");
+                            var edge=owned.save().getList("Cables",10).stream().map(t->(CompoundTag)t)
+                                .filter(c->sourceIds[2].equals(c.getUUID("A"))||sourceIds[2].equals(c.getUUID("B"))).findFirst().orElseThrow();
+                            owned.monitorCable(edge.getUUID("Id"));
+                            owned.connectInstrument(new UUID(0,900),new EmbeddedDM300Session.Spec(DM300Mode.DCV,
+                                new EmbeddedPermanentGrid.Terminal(sourceIds[2],0),new EmbeddedPermanentGrid.Terminal(sourceIds[2],1),null,false,1,1));
                             require(watched.contains(new EmbeddedPermanentGrid.Terminal(sourceIds[2],0)),"actual effect terminal not watched");
                             var net=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)field(((Map<?,?>)field(owned,"byDevice")).get(sourceIds[2]),"network");
                             int stamp=net.getStamp();
@@ -157,6 +162,15 @@ public final class DeepSaveFixture {
                 for(var t:manifest.getList("Retire",11))require(o.retiredCable(NbtUtils.loadUUID(t)),"damaged cable not retired");
                 for(var t:cp.getList("Devices",10)){
                     String k=((CompoundTag)t).getString("Type");require(!k.startsWith("dc_dc:")&&!k.equals("DEEP_UNKNOWN_DEVICE"),"bad record survived "+k);
+                }
+                if("upgrade".equals(mode)){
+                    require(healthyIds.size()==10&&healthyEdges==10,"incomplete migration");
+                    require(o.totalTicks()>manifest.getLong("Ticks"),"nonmonotonic authority time");
+                    manifest.putLong("Ticks",o.totalTicks());
+                    NbtIo.writeCompressed(manifest,root(l).resolve("deep-manifest.nbt").toFile());
+                    phase=99;l.getDataStorage().save();
+                    LogUtils.getLogger().info("IED_UPGRADE_PASS devices=10 cables=10 ticks={}",o.totalTicks());
+                    l.getServer().halt(false);return;
                 }
                 byte[] corrupt=Files.readAllBytes(root(l).resolve("deep-corrupt-original.bin"));
                 int backups=0;boolean exact=false;
