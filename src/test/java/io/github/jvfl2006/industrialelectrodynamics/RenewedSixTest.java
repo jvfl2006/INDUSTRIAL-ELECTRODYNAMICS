@@ -18,7 +18,7 @@ class RenewedSixTest {
     @Test void monitoredStormRollback(){
         try(var g=new EmbeddedPermanentGrid(2);var ref=new EmbeddedPermanentGrid(0)){
             five(g);five(ref);meters(g);meters(ref);
-            for(int t=1;t<=8;t++){g.tick(t,32);ref.tick(t,32);}
+            for(int t=1;t<=25;t++){g.tick(t,32);ref.tick(t,32);}
             assertTrue(g.meterReading(id(109)).isPresent());
             var before=joules(g.save(),1);
             assertTrue(g.lightning(new EmbeddedPermanentGrid.Terminal(id(1),0),new EmbeddedPermanentGrid.Terminal(id(1),1),false));
@@ -28,12 +28,12 @@ class RenewedSixTest {
                 try{release.await(10,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
             });
             try{
-                g.tick(9,32);ref.tick(9,32);
+                g.tick(26,32);ref.tick(26,32);
                 assertEquals("IED-island-worker",entered.get());
                 assertEquals(1,g.retiredNumericalCount());assertEquals(before,joules(g.save(),1));
                 assertEquals(ref.meterReading(id(109)),g.meterReading(id(109)));
                 assertTrue(g.meterReading(id(101)).isEmpty());assertTrue(g.readInstrument(id(900)).isPresent());
-                g.tick(10,32);ref.tick(10,32);
+                g.tick(27,32);ref.tick(27,32);
                 assertTrue(joules(g.save(),1)>before);assertEquals(joules(ref.save(),9),joules(g.save(),9),1e-7);
             }finally{release.countDown();}
         }

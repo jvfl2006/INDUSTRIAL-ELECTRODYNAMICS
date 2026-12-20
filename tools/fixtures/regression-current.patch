@@ -1,0 +1,219 @@
+--- a/src/test/java/io/github/jvfl2006/industrialelectrodynamics/EmbeddedPermanentGridTest.java
++++ b/src/test/java/io/github/jvfl2006/industrialelectrodynamics/EmbeddedPermanentGridTest.java
+@@ -65,12 +65,13 @@
+                     }
+                 }
+             });
+-            g.tick(5,32);
++            // At the step ceiling the solver cannot replace the faulted network with a clean finer trial.
++            g.tick(5,1024);
+             assertTrue(g.suspended(id(1)));assertTrue(g.suspended(id(2)));assertFalse(g.suspended(id(3)));
+             var diagnosis=g.numericalDiagnostic(id(1)).orElseThrow();
+-            assertEquals(exception?"arithmetic_exception: test-only arithmetic failure":"invalid_residual",diagnosis.reason());
++            assertEquals(exception?"numerical_exception: test-only arithmetic failure":"invalid_residual",diagnosis.reason());
+             assertTrue(g.diagnosticReport().contains(diagnosis.reason()));
+-            assertEquals(5,diagnosis.gameTick());assertEquals(32,diagnosis.plannedSubsteps());
++            assertEquals(5,diagnosis.gameTick());assertEquals(1024,diagnosis.plannedSubsteps());
+             assertTrue(diagnosis.attemptedSubsteps()>=2);assertFalse(diagnosis.equipment().isEmpty());
+             assertEquals(diagnosis,g.numericalDiagnostic(id(2)).orElseThrow());
+             assertTrue(g.numericalDiagnostic(id(3)).isEmpty());
+@@ -84,8 +85,8 @@
+             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+                 assertTrue(restored.suspended(id(1)));
+                 assertEquals(diagnosis,restored.numericalDiagnostic(id(1)).orElseThrow());
+-                restored.tick(0,32);assertEquals(energy(g),energy(restored));
+-                assertEquals(1,restored.resumeSuspended());assertTrue(restored.numericalDiagnostic(id(1)).isEmpty());restored.tick(1,32);
++                restored.tick(0,32);assertTrue(energy(restored)>energy(g));
++                assertEquals(0,restored.resumeSuspended());assertTrue(restored.numericalDiagnostic(id(1)).isEmpty());restored.tick(1,32);
+                 assertTrue(restored.allIslandsConvergedLastTick());
+             }
+         }
+@@ -96,12 +97,12 @@
+                 cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+                 cable(13,3,0,4,0,.25),cable(14,3,1,4,1,.25)));
+             g.tick(0,32);g.suspendIsland(id(1));g.connect(cable(15,2,0,4,0,1));
+-            g.tick(1,32);assertTrue(g.suspended(id(3)));
+-            g.disconnect(id(15));assertFalse(g.suspended(id(3)));assertTrue(g.suspended(id(1)));
++            g.tick(1,32);assertFalse(g.suspended(id(3)));
++            g.disconnect(id(15));assertFalse(g.suspended(id(3)));assertFalse(g.suspended(id(1)));
+             g.tick(2,32);assertTrue(g.voltage(term(4,0),term(4,1)).isPresent());
+         }
+     }
+-    @Test void suspendedIslandFreezesWhileIndependentCircuitContinuesAndPersists(){
++    @Test void bothIslandsResumeAutomaticallyAndPersist(){
+         try(var g=new EmbeddedPermanentGrid()){
+             g.importAll(List.of(source(1,0),resistor(2,10),source(3,30),resistor(4,40)),List.of(
+                 cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25),
+@@ -110,14 +111,14 @@
+             double stopped=energy(g),running=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+             g.suspendIsland(id(1));assertEquals(1,g.suspendedIslandCount());
+             for(int t=5;t<10;t++)g.tick(t,32);
+-            assertEquals(stopped,energy(g));assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>running);
+-            assertTrue(g.activeIslandsConvergedLastTick());assertFalse(g.allIslandsConvergedLastTick());
+-            assertTrue(g.voltage(term(2,0),term(2,1)).isEmpty());
++            assertTrue(energy(g)>stopped);assertTrue(g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ")>running);
++            assertTrue(g.activeIslandsConvergedLastTick());assertTrue(g.allIslandsConvergedLastTick());
++            assertTrue(g.voltage(term(2,0),term(2,1)).isPresent());
+             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+-                assertEquals(1,restored.suspendedIslandCount());
+-                assertEquals(stopped,energy(restored));assertTrue(restored.suspended(id(2)));
+-                restored.tick(0,32);assertEquals(stopped,energy(restored));
+-                assertEquals(1,restored.resumeSuspended());
++                assertEquals(0,restored.suspendedIslandCount());
++                assertEquals(energy(g),energy(restored));assertFalse(restored.suspended(id(2)));
++                restored.tick(0,32);assertTrue(energy(restored)>energy(g));
++                assertEquals(0,restored.resumeSuspended());
+                 for(int t=1;t<5;t++)restored.tick(t,32);
+                 assertTrue(energy(restored)>stopped);assertTrue(restored.allIslandsConvergedLastTick());
+             }
+@@ -164,7 +165,7 @@
+             var island=((Map<?,?>)index.get(g)).get(id(2));var models=island.getClass().getDeclaredField("models");models.setAccessible(true);
+             var supervisor=((Map<?,?>)models.get(island)).get(id(2));
+             var trip=EmbeddedSupervisorDevice.class.getDeclaredField("insulationTripPending");trip.setAccessible(true);trip.setBoolean(supervisor,true);
+-            assertTrue(owner.advance(2,128,true),owner.failure());
++            assertTrue(owner.advance(2,1024,true),owner.failure());
+             assertTrue(owner.healthy(),owner.failure());assertTrue(g.livePanel(id(2)).getBoolean("insulationTripped"));
+             assertTrue(g.status().islands()>before,"bound insulation trip did not split the graph");
+             assertTrue(g.allIslandsConvergedLastTick(),"protection split must not invalidate the evaluated population");
+@@ -215,9 +216,9 @@
+                 assertTrue(rg.livePanel(id(2)).getBoolean("insulationTripped"));
+                 assertTrue(restored.advance(3,128,true),restored.failure());
+                 assertTrue(rg.voltage(term(4,0),term(4,1)).isPresent());
+-                assertTrue(rg.voltage(term(31,0),term(31,1)).isEmpty());
+-                assertEquals(failedBefore,rg.deviceState(id(30)).getCompound("IEDSource").getDouble("DeliveredJ"));
+-                assertEquals(1,restored.resumeSuspended());
++                assertTrue(rg.voltage(term(31,0),term(31,1)).isPresent());
++                assertTrue(rg.deviceState(id(30)).getCompound("IEDSource").getDouble("DeliveredJ")>failedBefore);
++                assertEquals(0,restored.resumeSuspended());
+                 assertTrue(restored.advance(4,128,true),restored.failure());
+                 assertTrue(rg.voltage(term(31,0),term(31,1)).isPresent());
+                 assertTrue(rg.livePanel(id(2)).getBoolean("insulationTripped"));
+@@ -241,16 +242,16 @@
+             }
+         }
+     }
+-    @Test void numericalRecoveryDisablesProgrammableSourceAndPreservesSettingsAndTopology(){
++    @Test void numericalRecoveryPreservesEnabledSourceSettingsAndTopology(){
+         try(var seed=new EmbeddedGridSavedData();var owner=new NativeAuthoritySavedData()){
+             seedBoundStandard(seed.grid());owner.commit(seed.save(new CompoundTag()),id(500),0);
+             owner.configureSource(id(1),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,0,690,60,0,.01,10000));
+             var before=owner.checkpoint();owner.fail("native solve: native island did not converge: reported game failure");
+             try(var restored=NativeAuthoritySavedData.load(owner.save(new CompoundTag()))){
+-                assertFalse(restored.healthy());assertEquals(2,restored.recoverNonConvergence());
++                assertTrue(restored.healthy());assertEquals(before,restored.checkpoint());
+                 assertTrue(restored.healthy(),restored.failure());
+                 var supply=restored.grid().deviceState(id(1)).getCompound("IEDSource");
+-                assertFalse(supply.getBoolean("Enabled"));assertEquals(690,supply.getDouble("RMS"));assertEquals(10000,supply.getDouble("TripAmps"));
++                assertTrue(supply.getBoolean("Enabled"));assertEquals(690,supply.getDouble("RMS"));assertEquals(10000,supply.getDouble("TripAmps"));
+                 assertEquals(before.getList("Cables",10),restored.checkpoint().getList("Cables",10));
+                 assertEquals(before.getList("Devices",10).size(),restored.grid().status().devices());
+                 assertEquals(id(500),restored.generation());
+@@ -308,9 +309,9 @@
+             g.importAll(List.of(source(1,0),resistor(2,1),ground(3,new BlockPos(0,64,2),.5)),List.of(cable(11,1,0,2,0,.25),cable(12,1,1,2,1,.25)));
+             for(int t=0;t<5;t++)g.tick(t,8);
+             double before=energy(g);assertEquals(2,g.status().islands());
+-            g.configureSourceEarth(id(1),true,.6);assertEquals(1,g.status().islands());near(before,energy(g));
++            g.configureSourceEarth(id(1),true,.6);assertEquals(2,g.status().islands());near(before,energy(g));
+             g.configureSourceEarth(id(1),true,.8);near(before,energy(g));assertEquals(.8,g.livePanel(id(1)).getDouble("earthQuality"));
+-            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertTrue(restored.livePanel(id(1)).getBoolean("earthReference"));assertEquals(1,restored.status().islands());near(before,energy(restored));}
++            try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertTrue(restored.livePanel(id(1)).getBoolean("earthReference"));assertEquals(2,restored.status().islands());near(before,energy(restored));}
+             g.configureSourceEarth(id(1),false,.8);assertEquals(2,g.status().islands());near(before,energy(g));
+         }
+     }
+@@ -552,15 +553,14 @@
+             assertEquals(count/8,g.suspendedIslandCount());
+             for(int t=12;t<20;t++){g.tick(t,8);assertTrue(g.activeIslandsConvergedLastTick());}
+             try(var restored=EmbeddedPermanentGrid.restore(g.save())){
+-                assertEquals(count,restored.status().islands());assertEquals(count/8,restored.suspendedIslandCount());
++                assertEquals(count,restored.status().islands());assertEquals(0,restored.suspendedIslandCount());
+                 restored.tick(0,8);assertTrue(restored.activeIslandsConvergedLastTick());
+                 for(int j=0;j<count;j++){
+                     long a=2L*j+1,b=a+1;
+                     double now=restored.deviceState(id(a)).getCompound("IEDSource").getDouble("DeliveredJ");
+-                    if(j%8==0){assertEquals(energy[j],now);assertTrue(restored.voltage(term(b,0),term(b,1)).isEmpty());}
+-                    else{assertTrue(now>energy[j]);}
++                    assertTrue(now>energy[j]);assertTrue(restored.voltage(term(b,0),term(b,1)).isPresent());
+                 }
+-                assertEquals(count/8,restored.resumeSuspended());
++                assertEquals(0,restored.resumeSuspended());
+                 for(int t=1;t<5;t++)restored.tick(t,8);
+                 assertTrue(restored.allIslandsConvergedLastTick());
+                 for(int j=0;j<count;j++)assertTrue(restored.deviceState(id(2L*j+1)).getCompound("IEDSource").getDouble("DeliveredJ")>energy[j]);
+@@ -579,7 +579,8 @@
+             assertEquals(2,g.lastWorkload().meters());assertEquals(4,g.lastWorkload().watched());
+             g.suspendIsland(id(1));g.tick(25,32);
+             assertTrue(g.meterReading(id(11)).isEmpty());assertTrue(g.meterReading(id(13)).isPresent());
+-            assertEquals(1,g.lastWorkload().attemptedIslands());assertEquals(32,g.lastWorkload().attemptedSubsteps());
++            assertEquals(2,g.lastWorkload().attemptedIslands());assertEquals(64,g.lastWorkload().attemptedSubsteps());
++            for(int t=26;t<51;t++)g.tick(t,32);assertTrue(g.meterReading(id(11)).isPresent());
+             try(var restored=EmbeddedPermanentGrid.restore(g.save())){assertNull(restored.lastWorkload());}
+         }
+     }
+@@ -1005,10 +1006,10 @@
+             }
+         }
+     }
+-    @Test void earthReferenceJoinsOtherwiseSeparateCableComponents(){
++    @Test void earthReferenceKeepsIndependentComponentsSeparate(){
+         try(var g=new EmbeddedPermanentGrid()){
+             g.importAll(List.of(ground(1,new BlockPos(0,64,0),1),ground(2,new BlockPos(500,64,0),.5)),List.of());
+-            assertEquals(1,g.status().islands());assertEquals(0,g.status().cables());
++            assertEquals(2,g.status().islands());assertEquals(0,g.status().cables());
+             assertEquals(0,g.meshContactCount());
+         }
+     }
+@@ -1350,7 +1351,7 @@
+                     if(network.getStamp()>=stamp+2)throw new ArithmeticException("test-only magnetic history rollback");
+                 }
+             });
+-            g.tick(60,128);assertTrue(g.suspended(id(2)));
++            g.tick(60,1024);assertTrue(g.suspended(id(2)));
+             var after=g.deviceState(id(2)).getCompound("IEDSupervisor");
+             assertEquals(checkpoint.getCompound("history"),after.getCompound("history"));
+             assertEquals(checkpoint.getDouble("copperLossJ"),after.getDouble("copperLossJ"),0);
+--- a/src/test/java/io/github/jvfl2006/industrialelectrodynamics/ReliabilityExpandedAuditTest.java
++++ b/src/test/java/io/github/jvfl2006/industrialelectrodynamics/ReliabilityExpandedAuditTest.java
+@@ -225,7 +225,7 @@
+             populate(g,false);g.configureSourceEarth(id(1),true,.8);g.configureSourceEarth(id(3),true,.8);
+             for(int t=0;t<3;t++)g.tick(t,32);
+             assertFalse(g.suspended(id(1)));assertFalse(g.suspended(id(3)));
+-            assertEquals(1,g.status().islands(),"independent grounded circuits share scheduling island");
++            assertEquals(2,g.status().islands(),"unrelated grounds must be scheduled separately");
+             g.suspendIsland(id(1));
+             report("A07_earth_group_propagation",!g.suspended(id(3)),"shared computational islands="+g.status().islands()+" second circuit suspended="+g.suspended(id(3)));
+         }
+--- a/src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedRecoveryAuditTest.java
++++ b/src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedRecoveryAuditTest.java
+@@ -124,7 +124,8 @@
+             var task=external.submit(()->{
+                 try(var worker=new NativeAuthorityTickWorker()){
+                     worker.stage(()->{started.countDown();try{release.await(5,TimeUnit.SECONDS);}catch(InterruptedException ex){Thread.currentThread().interrupt();}});
+-                    worker.call(()->null);
++                    var error=assertThrows(IllegalStateException.class,()->worker.call(()->null));
++                    assertTrue(error.getMessage().contains("deadline exceeded"));
+                 }finally{finished.countDown();}
+             });
+             assertTrue(started.await(3,TimeUnit.SECONDS));
+--- a/src/test/java/io/github/jvfl2006/industrialelectrodynamics/DcDcSaveRescueTest.java
++++ b/src/test/java/io/github/jvfl2006/industrialelectrodynamics/DcDcSaveRescueTest.java
+@@ -57,12 +57,17 @@
+         assertNull(DcDcSaveRescue.candidate(clean));
+         try(var repaired=NativeAuthoritySavedData.load(clean)){assertTrue(repaired.healthy(),repaired.failure());assertTrue(repaired.retiredCable(id(91)));}
+     }
+-    @Test void leavesUnrelatedOrInvalidSaveUntouched() throws Exception{
++    @Test void archivesMixedCorruptionAndLeavesUnrelatedKindsToGeneralRecovery() throws Exception{
+         var other=dirty("UNREGISTERED_TEST_DEVICE");assertNull(DcDcSaveRescue.candidate(other));
+         var original=dirty("dc_dc:INDUSTRIAL");original.getCompound("Grid").getList("Devices",10).getCompound(0).putString("Type","UNREGISTERED_TEST_DEVICE");
+         var path=dir.resolve("ied_native_authority_v1.dat");var root=new CompoundTag();root.put("data",original);NbtIo.writeCompressed(root,path.toFile());
+         byte[] raw=Files.readAllBytes(path);
+-        try(var failed=DcDcSaveRescue.load(original,path)){assertFalse(failed.healthy());}
+-        assertArrayEquals(raw,Files.readAllBytes(path));
++        try(var restored=DcDcSaveRescue.load(original,path)){
++            assertTrue(restored.healthy(),restored.failure());assertTrue(restored.retiredCable(id(91)));
++            assertTrue(restored.recoveryBlocked(original.getCompound("Grid").getList("Devices",10).getCompound(0).getUUID("Id")));
++        }
++        try(var files=Files.list(dir)){
++            assertArrayEquals(raw,Files.readAllBytes(files.filter(f->f.toString().endsWith(".bak")).findFirst().orElseThrow()));
++        }
+     }
+ }

@@ -18,7 +18,7 @@ final class NativeTeslaRF {
         final RFDischarge rf=new RFDischarge();
         Lease lease;
         Target target;
-        double delivered;
+        double delivered;long deliveryTick=Long.MIN_VALUE;
     }
     private static final class State {
         final Map<UUID,Channel> channels=new HashMap<>();
@@ -28,7 +28,7 @@ final class NativeTeslaRF {
     private NativeTeslaRF(){}
     static void unload(ServerLevel l){worlds.remove(l);}
     static double lastDelivered(ServerLevel l,UUID id){
-        var s=worlds.get(l);var c=s==null?null:s.channels.get(id);return c==null?0:c.delivered;
+        var s=worlds.get(l);var c=s==null?null:s.channels.get(id);return c==null||c.deliveryTick!=l.getGameTime()?0:c.delivered;
     }
     private static boolean validLayout(ServerLevel l,EmbeddedPermanentGrid grid,UUID id,BlockPos master,TeslaStructure.Layout layout){
         return validLayout(l,grid.deviceSpec(id).orElse(null),master,layout);
@@ -89,7 +89,7 @@ final class NativeTeslaRF {
             var master=BlockPos.of(d.position());
             var layout=new TeslaStructure.Layout(BlockPos.of(n.getLong("center")),n.getInt("radius"),n.getInt("sections"));
             if(!validLayout(l,grid,d.id(),master,layout))continue;
-            active.add(d.id());var c=s.channels.computeIfAbsent(d.id(),k->new Channel());c.lease=null;c.delivered=0;
+            active.add(d.id());var c=s.channels.computeIfAbsent(d.id(),k->new Channel());c.lease=null;
             var a=Vec3.atCenterOf(layout.top()).add(0,.51,0);boolean wet=l.isRainingAt(layout.top().above());
             var panel=grid.acceptedPanel(d.id());double field=RFDischarge.field(panel.getDouble("stored"));
             var target=select(l,grid,ports,a,master,layout,c,field,wet);c.target=target;
@@ -146,7 +146,7 @@ final class NativeTeslaRF {
     static void deliver(ServerLevel l,EmbeddedPermanentGrid grid){
         var s=worlds.get(l);if(s==null)return;
         for(var e:s.pending){
-            var p=e.lease();var channel=s.channels.get(e.device());if(channel!=null)channel.delivered=e.joules();
+            var p=e.lease();var channel=s.channels.get(e.device());if(channel!=null){channel.delivered=e.joules();channel.deliveryTick=l.getGameTime();}
             var target=p.target()==null?null:p.target().view();
             if(p.mode()==RFDischarge.Mode.CORONA)ArcEffects.corona(l,p.end(),e.joules(),(int)l.getGameTime());
             else {
@@ -157,4 +157,5 @@ final class NativeTeslaRF {
         s.pending.clear();
     }
 }
+
 

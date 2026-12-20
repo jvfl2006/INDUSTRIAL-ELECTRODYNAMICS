@@ -43,6 +43,10 @@ class RenewedBenchTest {
     @Test void comparison(){
         for(int workers:new int[]{0,4})try(var g=new EmbeddedPermanentGrid(workers)){
             five(g);
+            for(int i=1;i<=9;i+=2){
+                g.configureSource(id(i),new io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings(true,24,0,0,0,.25,100));
+                g.configureResistor(id(i+1),1000);
+            }
             var watched=new HashSet<EmbeddedPermanentGrid.Terminal>();
             for(int k=1;k<=10;k++)for(int j=0;j<2;j++)watched.add(new EmbeddedPermanentGrid.Terminal(id(k),j));
             g.monitorEffectTerminals(watched);
@@ -52,7 +56,7 @@ class RenewedBenchTest {
                 if(t>=1000)ns[t-1000]=System.nanoTime()-start;
                 assertEquals(0,g.suspendedIslandCount());
             }
-            Arrays.sort(ns);double j=joules(g.save(),9);assertTrue(j>0&&Double.isFinite(j));
+            Arrays.sort(ns);double j=joules(g.save(),9);assertTrue(j>165&&j<180&&Double.isFinite(j));
             System.out.println("IED_COMPARE workers="+workers+" p50us="+ns[2499]/1000+" p95us="+ns[4749]/1000+" p99us="+ns[4949]/1000+" J="+j);
         }
     }

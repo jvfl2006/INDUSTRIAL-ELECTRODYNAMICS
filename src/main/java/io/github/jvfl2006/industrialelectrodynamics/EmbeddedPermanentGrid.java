@@ -158,7 +158,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     int retiredNumericalCount(){return numericalBudget.retired.get();}
     void inheritNumericalBudget(EmbeddedPermanentGrid previous){if(authorityWorker!=null)throw new IllegalStateException("active replacement");numericalBudget=previous.numericalBudget;}
     private ThreadPoolExecutor numericalWorkers;
-    EmbeddedPermanentGrid(){this(Integer.getInteger("ied.ase.workers",Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()-2))));}
+    EmbeddedPermanentGrid(){this(Math.max(1,Integer.getInteger("ied.ase.workers",Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()-2)))));}
     EmbeddedPermanentGrid(int workers){workerLimit=Math.max(0,Math.min(6,workers));}
     private ThreadPoolExecutor numericalWorkers(){
         if(numericalWorkers==null){
@@ -1099,6 +1099,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     private record NumericalResult(int attempts,long idleSteps,long nanos,double[] i2t,
             Throwable failure,SolverWork work){}
     private static final class NumericalInput {
+        private final ArrayList<DeviceEffect> effects=new ArrayList<>();
         private final Interval frame;
         private final Map<UUID,double[]> fieldTraces;
         private final List<MeterSamples> meterSamples;
@@ -1208,6 +1209,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(var instrument:input.island.instruments.values())instrument.sample(input.frame.tick());
                 for(var sample:input.meterSamples)sample.take(sub,network);
                 if(!input.watched.isEmpty())input.island().voltageSweep.sample(input.island().nodes,network.isConverged());
+            }
+            if(!input.revoked&&network.lastSolveValid()){
+                for(var entry:input.island.models.entrySet()){
+                    if(entry.getValue() instanceof EmbeddedPersistentGridSeriesDevice g)
+                        input.effects.addAll(g.drainEffects(entry.getKey()));
+                    entry.getValue().endTick(input.frame.tick());
+                }
             }
         }catch(RuntimeException|LinkageError ex){failure=ex;}
         return new NumericalResult(attempts,idle,System.nanoTime()-began,i2t,failure,
@@ -1417,6 +1425,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         com.mojang.logging.LogUtils.getLogger().warn("IED suspended nonconvergent island: {} devices, {} cables",i.specs.size(),i.cables.size());
                     continue;
                 }
+                deviceSamples.addAll(input.effects);
                 for(int k=0;k<meterBindings.size();k++)input.meterSamples.get(k).accept(meterBindings.get(k).meter(),gameTick);
                 if(!retried&&i.retrySteps>0&&++i.stableTicks>=40){
                     i.retrySteps/=2;i.stableTicks=0;
@@ -1425,8 +1434,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 for(int k=0;k<thermalBranches.size();k++)transientI2t.put(thermalBranches.get(k).getKey(),i2t[k]);
                 for(var entry:i.models.entrySet()){
                     var model=entry.getValue();
-                    if(model instanceof EmbeddedPersistentGridSeriesDevice g)deviceSamples.addAll(g.drainEffects(entry.getKey()));
-                    model.endTick(gameTick);
                     if(model instanceof EmbeddedAcGenerator ac)committedGeneratorReactions.put(entry.getKey(),ac.reactionTorque());
                     else if(model instanceof EmbeddedGeneratorDevices.Commutator dc)committedGeneratorReactions.put(entry.getKey(),dc.reactionTorque());
                 }

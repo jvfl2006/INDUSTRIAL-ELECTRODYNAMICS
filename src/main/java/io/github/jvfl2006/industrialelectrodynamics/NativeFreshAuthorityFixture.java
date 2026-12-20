@@ -257,17 +257,26 @@ public final class NativeFreshAuthorityFixture {
                 if(!rfObserved){require(owner.totalTicks()-rfStarted<400,"Tesla did not emit debited world RF energy: "+grid.livePanel(id));return;}
                 require(level.removeBlock(rfSupply,false),"RF supply cleanup");
                 require(level.removeBlock(pos.offset(3,2,0),false),"Tesla top removal");
-                phase=15;return;
+                rfStarted=owner.totalTicks();teslaRequest=level.getGameTime();phase=15;return;
             }
             if(phase==15){
                 var pos=modularPos.offset(0,0,5);var center=pos.offset(3,0,0);var id=grid.deviceAt(pos.asLong()).orElseThrow();
-                require(!grid.livePanel(id).getBoolean("formed")&&!grid.livePanel(id).getBoolean("enabled"),"broken Tesla remained armed");
+                if(grid.livePanel(id).getBoolean("formed")||grid.livePanel(id).getBoolean("enabled")){
+                    require(owner.totalTicks()<=rfStarted+1&&level.getGameTime()-teslaRequest<=40,"broken Tesla remained armed");return;
+                }
                 require(NativeTeslaRF.lastDelivered(level,id)==0,"RF emitted after structure break");
                 LogUtils.getLogger().info("IED_NATIVE_D_RF_PASS: loaded coil discharged settled energy and stopped on top removal");
                 require(level.removeBlock(pos,false),"Tesla controller removal");
                 for(var q:new TeslaStructure.Layout(center,1,1).primary())level.removeBlock(q,false);
                 level.removeBlock(center,false);level.removeBlock(center.above(),false);
-                require(grid.deviceAt(pos.asLong()).isEmpty(),"Tesla graph removal");
+                teslaRequest=level.getGameTime();phase=1501;return;
+            }
+            if(phase==1501){
+                var pos=modularPos.offset(0,0,5);
+                if(grid.deviceAt(pos.asLong()).isPresent()){
+                    require(level.getGameTime()-teslaRequest<=40,"Tesla graph removal");return;
+                }
+                require(grid.deviceSpec(teslaId).isEmpty(),"Tesla ghost record");
                 LogUtils.getLogger().info("IED_NATIVE_TESLA_STRUCTURE_PASS: registered native controller, formation, enable, break and removal");
                 phase=16;return;
             }

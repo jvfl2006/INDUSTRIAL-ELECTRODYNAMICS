@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [RenewedSixTest, RenewedSoakTest.longRun, RenewedSoakTest.churn, RenewedSoakTest.held500, RenewedChaos1250Test]
+        suite: [RenewedSixTest, RenewedSoakTest.longRun, RenewedSoakTest.churn, RenewedSoakTest.held500, RenewedChaos1250Test, current-contract, CheckpointCrashTest]
     env:
       IED_SOAK: '1'
     steps:
@@ -30,9 +30,34 @@ jobs:
         run: |
           echo "allprojects { tasks.withType(Test).configureEach { testLogging { showStandardStreams = true; events 'passed', 'failed' } } }" >/tmp/log.gradle
 
+      - name: Apply separate current contract in disposable test workspace
+        if: matrix.suite == 'RenewedChaos1250Test' || matrix.suite == 'current-contract'
+        run: |
+          if [ '${{ matrix.suite }}' = current-contract ]; then
+            git apply tools/fixtures/regression-current.patch
+          else
+            git apply tools/fixtures/chaos-current.patch
+          fi
+          git diff --exit-code -- src/main
+      - name: Instrument exclusively the disposable crash-test JVM
+        if: matrix.suite == 'CheckpointCrashTest'
+        run: |
+          cp tools/fixtures/CheckpointCrashTest.java src/test/java/io/github/jvfl2006/industrialelectrodynamics/
+          echo 'allprojects { tasks.withType(Test).configureEach { doFirst { systemProperty "ied.crash.classpath", classpath.asPath } } }' >>/tmp/log.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("src/main/java/io/github/jvfl2006/industrialelectrodynamics/NativeAuthoritySavedData.java")
+          s=p.read_text()
+          move=next(l for l in s.splitlines() if 'Files.move(temp,target,' in l)
+          p.write_text(s.replace(move,'if("before".equals(System.getProperty("ied.test.stop")))Runtime.getRuntime().halt(87);\n'+move+'\nif("after".equals(System.getProperty("ied.test.stop")))Runtime.getRuntime().halt(87);'))
+          PY
       - name: Run suite
         run: |
-          gradle --max-workers=2 --console=plain -I /tmp/log.gradle test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*${{ matrix.suite }}'
+          filters=(--tests '*${{ matrix.suite }}')
+          if [ '${{ matrix.suite }}' = current-contract ]; then
+            filters=(--tests '*EmbeddedPermanentGridTest' --tests '*ReliabilityExpandedAuditTest' --tests '*RenewedRecoveryAuditTest' --tests '*DcDcSaveRescueTest' --tests '*DeepNumericalContainmentTest' --tests '*Renewed5MixedRecoveryTest')
+          fi
+          gradle --max-workers=2 --console=plain -I /tmp/log.gradle test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures "${filters[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -40,8 +65,57 @@ jobs:
           path: |
             build/test-results/test/
             build/chaos1250.tsv
+  chunks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare fresh disposable world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_deep_recovery_world
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25570
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          spawn-npcs=false
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+
+      - name: Load and unload one hundred real chunks one hundred times
+        env:
+          IED_REAL_CHUNKS: '1'
+        run: |
+          set -euo pipefail
+          cp tools/fixtures/DeepChunkFixture.java src/main/java/io/github/jvfl2006/industrialelectrodynamics/
+          timeout 1600s gradle --max-workers=2 --console=plain runServer 2>&1 | tee chunks.log
+          grep -F IED_CHUNKS_PASS chunks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chunks-evidence
+          path: chunks.log
   baseline:
     runs-on: ubuntu-latest
+    outputs:
+      world: ${{ steps.world.outputs.artifact-id }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +162,8 @@ jobs:
           s=Path('tools/fixtures/DeepSaveFixture.java').read_text()
           s=s[:s.index('                    if("1".equals(System.getenv("IED_DEEP_NUMERICAL_HOLD"))')] + s[s.index('                    manifest=new CompoundTag();'):]
           s=s[:s.index('                if(phase==5)')]+'            }\n'+s[s.index('        }catch(Throwable t)'):]
+          # 172.69 groups all five grounded circuits into a single computational island.
+          s=s.replace('g.status().islands()==5','g.status().islands()==1')
           Path('../stable/src/main/java/io/github/jvfl2006/industrialelectrodynamics/DeepSaveFixture.java').write_text(s)
           PYTHON
           cd ../stable
@@ -116,7 +192,7 @@ jobs:
           done
   restart:
     needs: baseline
-    if: always() && needs.baseline.result != 'cancelled'
+    if: always() && needs.baseline.outputs.world != ''
     strategy:
       fail-fast: false
       matrix:
