@@ -344,6 +344,7 @@ public final class NativeAuthorityRuntime {
         requireEligibleView(level,view);
         var type=view.nativeDeviceType();
         long pos=view.getBlockPos().asLong();var id=view.nativeDeviceToken();
+        if(data.recoveryBlocked(id))throw new IllegalStateException("device state archived by record recovery; replace the affected device");
         var existing=data.grid().deviceAt(pos);
         if(existing.isPresent()){
             if(!existing.get().equals(id)||!data.grid().deviceSpec(id).orElseThrow().type().equals(type))throw new IllegalStateException("placement identity conflict");
@@ -368,6 +369,7 @@ public final class NativeAuthorityRuntime {
         try{
             if(!NativePreviewPolicy.permitted(level))throw new IllegalStateException("native removal outside disposable preview");
             boolean pending=cancelPlacement(level,view.getBlockPos());
+            if(data.recoveryBlocked(view.nativeDeviceToken()))return;
             long pos=view.getBlockPos().asLong();var existing=data.grid().deviceAt(pos);
             if(pending&&(existing.isEmpty()||!existing.get().equals(view.nativeDeviceToken())))return;
             if(existing.isEmpty()&&data.retiredMaster(view.nativeDeviceToken(),pos,view.nativeDeviceType()))return;

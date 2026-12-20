@@ -1062,7 +1062,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return true;
     }
     private record NumericalResult(int attempts,long idleSteps,long nanos,double[] i2t,
-            RuntimeException failure,SolverWork work){}
+            Throwable failure,SolverWork work){}
     private record NumericalInput(Island island,int steps,Map<UUID,Device> before,
             Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,
             SolverWork original,CompletableFuture<NumericalResult> result){}
@@ -1079,7 +1079,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var network=input.island().network;
         int attempts=0;long idle=0,began=System.nanoTime();
         var branches=input.thermalBranches();var i2t=new double[branches.size()];
-        RuntimeException failure=null;
+        Throwable failure=null;
         try{
             network.prepare(input.steps());
             if(branches.isEmpty()&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
@@ -1092,7 +1092,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
                 }
             }
-        }catch(RuntimeException ex){failure=ex;}
+        }catch(RuntimeException|LinkageError ex){failure=ex;}
         return new NumericalResult(attempts,idle,System.nanoTime()-began,i2t,failure,
                 SolverWork.capture(input.island()).minus(input.original()));
     }
@@ -1210,7 +1210,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 var thermalBranches=input!=null?input.thermalBranches():heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
                 double[] i2t=completed!=null?completed.i2t():new double[thermalBranches.size()];
                 boolean sampledExtras=!meterBindings.isEmpty()||!watched.isEmpty()||!i.instruments.isEmpty();
-                RuntimeException numericalFailure=null;
+                Throwable numericalFailure=null;
                 int islandAttempts=0;
                 var originalWork=SolverWork.capture(i);
                 if(completed!=null){
@@ -1234,7 +1234,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                         for(var instrument:i.instruments.values())instrument.sample(gameTick);
                         sampleMeters(i,meterBindings,gameTick);if(!watched.isEmpty())i.voltageSweep.sample(i.nodes,i.network.isConverged());
                     }
-                }catch(RuntimeException ex){
+                }catch(RuntimeException|LinkageError ex){
                     // Reject the interval of this island, not unrelated islands.
                     numericalFailure=ex;
                     if(traceIsland)traceLine("EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" 0 substep="+islandAttempts+" "+ex);
@@ -1275,7 +1275,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                             // Restart their windows instead of publishing mixed measurements.
                             for(var binding:meterBindings)binding.meter().reset();
                         }
-                    }catch(RuntimeException ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
+                    }catch(RuntimeException|LinkageError ex){if(traceIsland)traceLine("RETRY_EXCEPTION "+gameTick+" "+i.specs.keySet().iterator().next()+" "+ex);/* original diagnostic remains */}
                     finally{if(candidate!=null){
                         solverWork=solverWork.plus(SolverWork.capture(candidate).minus(retryStart));
                         if(!accepted)candidate.close();

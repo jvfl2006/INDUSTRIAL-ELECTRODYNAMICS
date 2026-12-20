@@ -31,6 +31,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private boolean settling;
     private String failure="",lastFault="";
     private CompoundTag invalidInitial;
+    private net.minecraft.nbt.ListTag recoveryEvidence;
+    private final java.util.Set<UUID> recoveryBlockedDevices=new java.util.HashSet<>();
+    boolean recoveryBlocked(UUID id){return recoveryBlockedDevices.contains(id);}
     private static final long WORK_TIMEOUT_NANOS=TimeUnit.SECONDS.toNanos(5);
     private long pendingSince,editSince;
     private boolean recovering;
@@ -105,6 +108,9 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         var edit=activeEdit;NativeAuthorityTickWorker.MutationResult result;
         try{
             result=await(editFuture);var grid=data.grid();
+            // Rejected edits may have partially mutated the detached graph. Do
+            // not accept any post-command checkpoint if the edit was rejected.
+            if(result.rejection()!=null&&!Objects.equals(checkpoint(),result.checkpoint().materialize()))throw result.rejection();
             grid.installCoordinatorBarrier(null);grid.acceptDeferredCheckpoint(result.checkpoint());
             publishCheckpoint(result.checkpoint());setDirty();
         }catch(RuntimeException|LinkageError ex){
@@ -119,7 +125,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         return true;
     }
     private static void rejectEdit(DetachedEdit edit,RuntimeException error){
-        try{edit.completion().accept(error);}catch(RuntimeException ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit cancellation callback failed",ex);}
+        try{edit.completion().accept(error);}catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED edit cancellation callback failed",ex);}
     }
     private PendingTick pending;
     private EmbeddedPermanentGrid.WorldSolveFrame settlementFrame;
@@ -178,7 +184,18 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(finalization==null){
             if(!wait&&!work.completion().isDone())return false;
             var frame=await(work.completion());settlementFrame=frame;
-            var rf=java.util.Map.copyOf(runtime.validate().apply(frame));
+            java.util.Map<UUID,Boolean> rf;
+            try{rf=java.util.Map.copyOf(runtime.validate().apply(frame));}
+            catch(RuntimeException|LinkageError ex){
+                // The current runtime validation callback authorizes Tesla RF
+                // settlement. Without a Tesla, no external authorization can
+                // have been lost; retain the electrical result. With Tesla,
+                // fail closed until the independent RF receipt path is proven.
+                if(frame.specs().values().stream().anyMatch(d->"tesla".equals(d.type())))throw ex;
+                lastFault="runtime validation (no RF devices): "+ex;
+                com.mojang.logging.LogUtils.getLogger().warn("IED validation callback failed without RF devices; numerical frame retained",ex);
+                rf=java.util.Map.of();
+            }
             var retired=frame.physical().stream().filter(c->c.thermal().conductorFailed()).map(PhysicalCableSnapshot::id).toList();
             frozenForgeWindows=java.util.Map.copyOf(forgeWindows);
             pendingSince=System.nanoTime();finalization=tickWorker.finalizeInterval(data.grid(),frozenForgeWindows,rf,retired);
@@ -308,6 +325,40 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         return result;
     }
     static NativeAuthoritySavedData load(CompoundTag tag){
+        var original=loadStrict(tag);
+        if(original.healthy()||!original.owns())return original;
+        NativeAuthoritySavedData recovered=null;
+        try{
+            var candidate=NativeSaveRecordRecovery.candidate(tag);
+            if(candidate==null)return original;
+            recovered=loadStrict(candidate);
+            if(!recovered.healthy()){recovered.close();return original;}
+            recovered.setDirty();
+            original.close();
+            return recovered;
+        }catch(RuntimeException|LinkageError ex){
+            if(recovered!=null)recovered.close();
+            com.mojang.logging.LogUtils.getLogger().warn("IED record recovery refused; original retained",ex);
+            return original;
+        }
+    }
+    static NativeAuthoritySavedData loadFromWorld(CompoundTag tag,java.nio.file.Path path){
+        var recovered=load(tag);
+        if(!recovered.healthy()||!recovered.isDirty())return recovered;
+        try{
+            var backup=path.resolveSibling(path.getFileName()+".before-record-rescue-"+UUID.randomUUID()+".bak");
+            java.nio.file.Files.copy(path,backup);
+            try(var channel=java.nio.channels.FileChannel.open(backup,java.nio.file.StandardOpenOption.WRITE)){channel.force(true);}
+            recovered.save(path.toFile());
+            if(recovered.isDirty())throw new java.io.IOException("record recovery write failed");
+            com.mojang.logging.LogUtils.getLogger().warn("IED record recovery backup: {}",backup);
+            return recovered;
+        }catch(java.io.IOException|RuntimeException|LinkageError ex){
+            recovered.close();com.mojang.logging.LogUtils.getLogger().error("IED record recovery could not persist",ex);
+            return loadStrict(tag);
+        }
+    }
+    static NativeAuthoritySavedData loadStrict(CompoundTag tag){
         var result=new NativeAuthoritySavedData();
         try{
             if(tag.getInt("Schema")!=1||!tag.contains("Owner",8))throw new IllegalArgumentException("authority schema");
@@ -347,6 +398,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             }
             if(tag.contains("InventoryReceipts",9))for(var entry:tag.getList("InventoryReceipts",10))
                 result.recordInventory(NativeInventoryJournal.Ticket.read((CompoundTag)entry));
+            if(tag.contains("RecoveryEvidence",9))result.recoveryEvidence=tag.getList("RecoveryEvidence",10).copy();
+            if(tag.contains("RecoveryBlockedDevices",9))for(var entry:tag.getList("RecoveryBlockedDevices",11)){
+                var id=net.minecraft.nbt.NbtUtils.loadUUID(entry);
+                if(result.data.grid().deviceSpec(id).isPresent())throw new IllegalArgumentException("blocked device is live");
+                result.recoveryBlockedDevices.add(id);
+            }
             result.durableInventory=java.util.Set.copyOf(result.inventoryReceipts.keySet());
             return result;
         }catch(RuntimeException|LinkageError ex){
@@ -678,6 +735,11 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             t.putUUID("Generation",generation);t.put("Initial",initial.copy());t.put("Grid",checkpoint());t.putLong("TotalTicks",totalTicks);
             t.putString("Failure",failure);if(!lastFault.isEmpty())t.putString("LastFault",lastFault);
             if(invalidInitial!=null)t.put("InvalidInitial",invalidInitial.copy());
+            if(recoveryEvidence!=null)t.put("RecoveryEvidence",recoveryEvidence.copy());
+            if(!recoveryBlockedDevices.isEmpty()){
+                var blocked=new net.minecraft.nbt.ListTag();recoveryBlockedDevices.stream().sorted().forEach(id->blocked.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
+                t.put("RecoveryBlockedDevices",blocked);
+            }
             if(!inventoryReceipts.isEmpty()){var records=new net.minecraft.nbt.ListTag();for(var receipt:inventoryReceipts.values())records.add(receipt.write());t.put("InventoryReceipts",records);}
             if(!retiredCables.isEmpty()){
                 var list=new net.minecraft.nbt.ListTag();retiredCables.stream().sorted().forEach(id->list.add(net.minecraft.nbt.NbtUtils.createUUID(id)));t.put("RetiredCables",list);

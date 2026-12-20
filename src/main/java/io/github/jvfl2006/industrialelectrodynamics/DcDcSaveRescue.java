@@ -84,8 +84,8 @@ final class DcDcSaveRescue {
         NativeAuthoritySavedData validated=null;
         try{
             var next=candidate(original);
-            if(next==null)return NativeAuthoritySavedData.load(original);
-            validated=NativeAuthoritySavedData.load(next);
+            if(next==null)return NativeAuthoritySavedData.loadFromWorld(original,path);
+            validated=NativeAuthoritySavedData.loadStrict(next);
             if(!validated.healthy())throw new IllegalStateException("DC-DC rescue did not validate: "+validated.failure());
             // Do not silently replace a malformed historical checkpoint via fallback.
             try(var initial=EmbeddedGridSavedData.load(next.getCompound("Initial"))){
@@ -104,7 +104,7 @@ final class DcDcSaveRescue {
         }catch(IOException|RuntimeException|LinkageError ex){
             if(validated!=null)validated.close();
             com.mojang.logging.LogUtils.getLogger().error("IED DC-DC rescue refused; original authority retained",ex);
-            return NativeAuthoritySavedData.load(original);
+            return NativeAuthoritySavedData.loadStrict(original);
         }
     }
 }
