@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        corruption: [unknown, dcdc, mixed, admission]
+        corruption: [unknown, dcdc, mixed, admission, numerical]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,19 +49,21 @@ jobs:
         env:
           IED_DEEP_SAVE_PHASE: create
           IED_DEEP_PLACEMENT_REJECT: ${{ matrix.corruption == 'admission' && '1' || '0' }}
+          IED_DEEP_NUMERICAL_HOLD: ${{ matrix.corruption == 'numerical' && '1' || '0' }}
         run: |
           set -o pipefail
           timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee deep-create.log
           grep -F 'IED_DEEP_WORLD_CREATE_PASS:' deep-create.log
           ! grep -F 'IED_DEEP_WORLD_FAIL' deep-create.log
           if [ '${{ matrix.corruption }}' = admission ]; then grep -F 'IED_DEEP_ADMISSION_RETRY_PASS:' deep-create.log; fi
+          if [ '${{ matrix.corruption }}' = numerical ]; then grep -F 'IED_DEEP_WORLD_NUMERICAL_HOLD_PASS:' deep-create.log; fi
       - name: Corrupt the actual offline NBT file
-        if: matrix.corruption != 'admission'
+        if: matrix.corruption != 'admission' && matrix.corruption != 'numerical'
         env:
           IED_DEEP_SAVE_MUTATION: ${{ matrix.corruption }}
         run: gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*DeepWorldOfflineMutationTest'
       - name: Restart corrupted world and validate healthy real circuits
-        if: matrix.corruption != 'admission'
+        if: matrix.corruption != 'admission' && matrix.corruption != 'numerical'
         env:
           IED_DEEP_SAVE_PHASE: verify
         run: |
@@ -70,7 +72,7 @@ jobs:
           grep -F 'IED_DEEP_WORLD_VERIFY_PASS:' deep-verify.log
           ! grep -F 'IED_DEEP_WORLD_FAIL' deep-verify.log
       - name: Restart recovered world again
-        if: matrix.corruption != 'admission'
+        if: matrix.corruption != 'admission' && matrix.corruption != 'numerical'
         env:
           IED_DEEP_SAVE_PHASE: again
         run: |

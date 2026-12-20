@@ -1061,7 +1061,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // These device families have only island-local numerical state.
     private boolean isolatedNumerics(Island i,Set<UUID> trackedFields,
             List<Terminal> watched,List<MeterBinding> bindings,boolean tracing){
-        if(tracing||!watched.isEmpty()||!bindings.isEmpty()||!i.instruments.isEmpty()
+        if(tracing||!bindings.isEmpty()||!i.instruments.isEmpty()
                 ||!i.effects.empty()||!i.lightning.isEmpty()||!Collections.disjoint(i.specs.keySet(),trackedFields))return false;
         for(var d:i.specs.values()){
             var m=i.models.get(d.id());String k=d.type();
@@ -1082,6 +1082,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         private final Map<UUID,EmbeddedCableDynamics.State> lines;
         private final List<Map.Entry<UUID,ElectricWire>> thermalBranches;
         private final SolverWork original;
+        private final List<Terminal> watched;
         private final CompletableFuture<NumericalResult> result=new CompletableFuture<>();
         // queued -> running -> completed OR revoked; cleanup only on old task.
         private volatile long queuedAt,startedAt;
@@ -1089,8 +1090,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         private Runnable task;
         private final long budget;
         NumericalInput(Island island,int steps,Map<UUID,Device> before,
-                Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,SolverWork original){
-            this.island=island;this.steps=steps;this.before=before;this.lines=lines;this.thermalBranches=thermalBranches;this.original=original;
+                Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,SolverWork original,List<Terminal> watched){
+            this.island=island;this.steps=steps;this.before=before;this.lines=lines;this.thermalBranches=thermalBranches;this.original=original;this.watched=List.copyOf(watched);
             this.budget=Math.max(NUMERICAL_TIMEOUT,Math.min(TimeUnit.SECONDS.toNanos(2),Math.max(Math.max(0,island.numericalNanos)*8,(long)island.network.size()*steps*1000L)));
         }
         Island island(){return island;} int steps(){return steps;} Map<UUID,Device> before(){return before;}
@@ -1122,13 +1123,13 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             }
         }
     }
-    private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat){
+    private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat,List<Terminal> watched){
         var before=new LinkedHashMap<UUID,Device>();
         for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
         int steps=Math.max(i.retrySteps,multiTicks);
         for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
         var branches=heat?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i));
+        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i),watched);
     }
     // Runs with exclusive ownership of this island. No grid or world callback.
     private static NumericalResult solveIsolated(NumericalInput input){
@@ -1137,8 +1138,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         var branches=input.thermalBranches();var i2t=new double[branches.size()];
         Throwable failure=null;
         try{
+            input.island().voltageSweep.begin(input.watched,input.steps());
             network.prepare(input.steps());
-            if(branches.isEmpty()&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
+            if(branches.isEmpty()&&input.watched.isEmpty()&&network.skipIdleMicrosteps(input.steps()))idle=input.steps();
             else for(int sub=0;sub<input.steps();sub++){
                 attempts++;network.singleTick();
                 if(!network.lastSolveValid())break;
@@ -1147,6 +1149,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                     i2t[k]+=amps*amps*network.getDeltaTime();
                     if(!Double.isFinite(i2t[k]))throw new ArithmeticException("nonfinite cable I2t");
                 }
+                if(!input.watched.isEmpty())input.island().voltageSweep.sample(input.island().nodes,network.isConverged());
             }
         }catch(RuntimeException|LinkageError ex){failure=ex;}
         return new NumericalResult(attempts,idle,System.nanoTime()-began,i2t,failure,
@@ -1263,7 +1266,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var i:islands)if(!i.specs.keySet().stream().anyMatch(suspendedDevices::contains)
                     &&isolatedNumerics(i,trackedFields,watchesByIsland.getOrDefault(i,List.of()),
                     metersByIsland.getOrDefault(i,List.of()),tracing)){
-                var input=captureIsolated(i,multiTicks,heatEnabled);
+                var input=captureIsolated(i,multiTicks,heatEnabled,watchesByIsland.getOrDefault(i,List.of()));
                 isolated.put(i,input);
                 submitted.add(input);
             }
@@ -1298,7 +1301,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 boolean storm=!i.lightning.isEmpty();
                 int steps=input==null?Math.max(i.retrySteps,storm?Math.max(128,multiTicks):multiTicks):input.steps();
                 if(input==null)for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
-                i.voltageSweep.begin(watched,steps);
+                if(input==null)i.voltageSweep.begin(watched,steps);
                 var fieldTraces=beginFieldWaveforms(i,trackedFields,steps);
                 var thermalBranches=input!=null?input.thermalBranches():heatEnabled?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
                 double[] i2t=completed!=null?completed.i2t():new double[thermalBranches.size()];

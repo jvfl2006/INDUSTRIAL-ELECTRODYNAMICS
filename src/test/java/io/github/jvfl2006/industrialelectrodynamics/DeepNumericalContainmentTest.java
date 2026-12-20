@@ -191,6 +191,42 @@ class DeepNumericalContainmentTest {
             }finally{release.countDown();}
         }
     }
+    @Test void watchedThirdIslandKeepsHealthyVoltageSamplesWhileNumericalTaskHeld()throws Exception{
+        try(var o=new NativeAuthoritySavedData()){
+            try(var g=new EmbeddedPermanentGrid(4)){five(g);o.commit(g.save(),id(500),0);}
+            assertTrue(advance(o,1));
+            var watched=new ArrayList<EmbeddedPermanentGrid.Terminal>();
+            for(int n=1;n<=10;n++)for(int t=0;t<2;t++)watched.add(new EmbeddedPermanentGrid.Terminal(id(n),t));
+            var before=o.checkpoint();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+            assertTrue(o.queueEdit(g->{g.monitorEffectTerminals(watched);hook(network(g,5),r->{
+                entered.countDown();try{if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("fixture deadline");}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
+            });},e->{if(e!=null)throw new AssertionError(e);}));
+            o.finishPending(true);
+            try{
+                long count=o.totalTicks();
+                assertTrue(o.submitRuntimeAdvance(2,32,true,f->Map.of(),(f,r)->{}));
+                assertTrue(entered.await(2,TimeUnit.SECONDS));assertTrue(poll(o,count+1,1000));
+                var accepted=o.checkpoint();assertEquals(joules(before,5),joules(accepted,5),1e-12);
+                assertTrue(o.grid().suspended(id(5)));assertEquals(1,o.grid().retiredNumericalCount());
+                try(var clean=EmbeddedPermanentGrid.restore(before)){
+                    clean.monitorEffectTerminals(watched);clean.tick(2,32);var expected=clean.save();
+                    for(long n:new long[]{1,3,7,9}){
+                        assertEquals(joules(expected,n),joules(accepted,n),1e-6);
+                        var a=new EmbeddedPermanentGrid.Terminal(id(n),0);var b=new EmbeddedPermanentGrid.Terminal(id(n),1);
+                        assertEquals(clean.effectPeak(a,b).orElseThrow(),o.grid().effectPeak(a,b).orElseThrow(),1e-6);
+                    }
+                }
+                assertTrue(advance(o,3));assertFalse(o.grid().suspended(id(5)));
+                var recovered=o.checkpoint();assertTrue(joules(recovered,5)>joules(accepted,5));
+                assertEquals(1,release.getCount());release.countDown();
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
+                while(o.grid().retiredNumericalCount()!=0&&System.nanoTime()<deadline)Thread.sleep(5);
+                assertEquals(0,o.grid().retiredNumericalCount());assertEquals(recovered,o.checkpoint());
+                System.out.println("IED_DEEP|WATCHED_LOCAL_RETRY|healthy_reference_match=true|retired_result_fenced=true");
+            }finally{release.countDown();}
+        }
+    }
     @Test void actualSingularJacobianInThirdIsland(){
         try(var g=new EmbeddedPermanentGrid(4)){
             five(g);for(int t=0;t<5;t++)g.tick(t,32);

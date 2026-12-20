@@ -18,6 +18,11 @@ import com.mojang.logging.LogUtils;
 public final class DeepSaveFixture {
     private static int phase,age;
     private static boolean admissionFault;
+    private static final java.util.concurrent.CountDownLatch numericalEntered=new java.util.concurrent.CountDownLatch(1),numericalRelease=new java.util.concurrent.CountDownLatch(1);
+    private static final java.util.concurrent.atomic.AtomicReference<String> numericalThread=new java.util.concurrent.atomic.AtomicReference<>();
+    private static final java.util.concurrent.atomic.AtomicReference<RuntimeException> numericalEditError=new java.util.concurrent.atomic.AtomicReference<>();
+    private static double[] heldEnergy;private static long heldTick;
+    private static Object field(Object object,String name){try{var f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(ReflectiveOperationException ex){throw new IllegalStateException(ex);}}
     private static final Map<BlockPos,UUID> originalPlacementIds=new HashMap<>();
     private static long tick;
     private static final BlockPos[] sources=new BlockPos[5],loads=new BlockPos[5];
@@ -83,6 +88,24 @@ public final class DeepSaveFixture {
                 }
                 if(phase==2&&o.totalTicks()>=tick+15){
                     require(g.status().devices()==10&&g.status().cables()==10&&g.status().islands()==5,"wrong baseline graph "+g.status());
+                    if("1".equals(System.getenv("IED_DEEP_NUMERICAL_HOLD"))){
+                        require(o.queueEdit(owned->{
+                            var watched=(Set<?>)field(owned,"effectMonitors");
+                            require(watched.contains(new EmbeddedPermanentGrid.Terminal(sourceIds[2],0)),"actual effect terminal not watched");
+                            var net=(io.github.jvfl2006.industrialelectrodynamics.solverlab.ElectricalNetwork)field(((Map<?,?>)field(owned,"byDevice")).get(sourceIds[2]),"network");
+                            int stamp=net.getStamp();
+                            net.innerHooks.add(new io.github.jvfl2006.industrialelectrodynamics.solverlab.ISolverHook(){
+                                public Collection<io.github.jvfl2006.industrialelectrodynamics.solverlab.IElectricNode> coupledNodes(){return List.of();}
+                                public void addResidual(io.github.jvfl2006.industrialelectrodynamics.solverlab.IResidualAdder r){
+                                    if(net.getStamp()<stamp+2)return;
+                                    numericalThread.set(Thread.currentThread().getName());numericalEntered.countDown();
+                                    try{if(!numericalRelease.await(20,java.util.concurrent.TimeUnit.SECONDS))throw new IllegalStateException("fixture latch deadline");}
+                                    catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
+                                }
+                            });
+                        },numericalEditError::set),"numerical fixture edit not admitted");
+                        tick=o.totalTicks();phase=5;return;
+                    }
                     manifest=new CompoundTag();var records=new ListTag();
                     for(int j=0;j<5;j++){
                         var e=new CompoundTag();e.putUUID("Source",sourceIds[j]);e.putUUID("Load",loadIds[j]);e.putLong("SourcePos",sources[j].asLong());e.putLong("LoadPos",loads[j].asLong());
@@ -91,6 +114,21 @@ public final class DeepSaveFixture {
                     manifest.put("Circuits",records);manifest.putLong("Ticks",o.totalTicks());
                     NbtIo.writeCompressed(manifest,root(l).resolve("deep-manifest.nbt").toFile());
                     phase=99;l.getDataStorage().save();LogUtils.getLogger().info("IED_DEEP_WORLD_CREATE_PASS: five registered live circuits");l.getServer().halt(false);
+                }
+                if(phase==5){
+                    require(numericalEditError.get()==null,"numerical fixture edit rejected: "+numericalEditError.get());
+                    if(numericalEntered.getCount()!=0){require(o.totalTicks()<tick+30,"numerical hook did not execute");return;}
+                    require("IED-island-worker".equals(numericalThread.get()),"actual world solve ran on shared owner: "+numericalThread.get());
+                    heldTick=o.totalTicks();heldEnergy=new double[5];for(int i:new int[]{0,1,3,4})heldEnergy[i]=energy(g,sourceIds[i]);
+                    phase=6;return;
+                }
+                if(phase==6&&o.totalTicks()>heldTick){
+                    require(numericalRelease.getCount()==1&&g.retiredNumericalCount()>0,"old numerical task not held");
+                    for(int i:new int[]{0,1,3,4})require(!g.suspended(sourceIds[i])&&energy(g,sourceIds[i])>heldEnergy[i],"healthy circuit did not progress "+i);
+                    numericalRelease.countDown();phase=99;l.getDataStorage().save();
+                    LogUtils.getLogger().info("IED_DEEP_WORLD_NUMERICAL_HOLD_PASS: actual watched circuits advanced while old solver held");
+                    LogUtils.getLogger().info("IED_DEEP_WORLD_CREATE_PASS: five registered live circuits");
+                    l.getServer().halt(false);
                 }
                 return;
             }
@@ -135,6 +173,6 @@ public final class DeepSaveFixture {
                 LogUtils.getLogger().info("IED_DEEP_WORLD_{}_PASS: healthy devices {}, cables {}, exact backup, accepted ticks {}",mode.toUpperCase(Locale.ROOT),healthyIds.size(),healthyEdges,o.totalTicks());
                 l.getServer().halt(false);
             }
-        }catch(Throwable t){phase=99;LogUtils.getLogger().error("IED_DEEP_WORLD_FAIL",t);l.getServer().halt(false);}
+        }catch(Throwable t){numericalRelease.countDown();phase=99;LogUtils.getLogger().error("IED_DEEP_WORLD_FAIL",t);l.getServer().halt(false);}
     }
 }
