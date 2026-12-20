@@ -1,0 +1,126 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import io.github.jvfl2006.industrialelectrodynamics.physics.SourceSettings;
+import com.mojang.logging.LogUtils;
+
+// CI-only fixture, copied into the development source set by the disposable-world workflow.
+@Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
+public final class DeepSaveFixture {
+    private static int phase,age;
+    private static long tick;
+    private static final BlockPos[] sources=new BlockPos[5],loads=new BlockPos[5];
+    private static final UUID[] sourceIds=new UUID[5],loadIds=new UUID[5];
+    private static CompoundTag manifest;
+    private static void require(boolean ok,String why){if(!ok)throw new IllegalStateException(why);}
+    private static Path root(ServerLevel l){return l.getServer().getWorldPath(LevelResource.ROOT);}
+    private static double energy(EmbeddedPermanentGrid g,UUID id){return g.observeSource(id).snapshot().orElseThrow().deliveredJoules();}
+    @SubscribeEvent public static void run(TickEvent.LevelTickEvent ev){
+        String mode=System.getenv("IED_DEEP_SAVE_PHASE");
+        if(mode==null||FMLEnvironment.production||ev.phase!=TickEvent.Phase.END||
+            !(ev.level instanceof ServerLevel l)||l!=l.getServer().overworld()||
+            !l.getServer().isDedicatedServer()||!"ied_deep_recovery_world".equals(l.getServer().getWorldData().getLevelName())||phase==99)return;
+        try{
+            require(++age<1200,"fixture timeout "+phase);
+            require(l.players().isEmpty(),"unexpected players");
+            var o=NativeAuthorityRuntime.durable(l);
+            if(o==null){require(age<100,"authority absent");return;}
+            require(o.healthy(),"authority unhealthy: "+o.failure());
+            var g=o.grid();
+            if("create".equals(mode)){
+                if(phase==0){
+                    var spawn=l.getSharedSpawnPos();int x=(spawn.getX()>>4)*16+4,z=(spawn.getZ()>>4)*16+4;
+                    for(int j=0;j<5;j++){
+                        sources[j]=new BlockPos(x+(j%2)*6,spawn.getY()+8+(j/4)*4,z+((j/2)%2)*6);
+                        loads[j]=sources[j].offset(3,0,0);
+                        if(!l.hasChunkAt(sources[j])||!l.hasChunkAt(loads[j]))return;
+                    }
+                    for(int j=0;j<5;j++){
+                        require(l.isEmptyBlock(sources[j])&&l.isEmptyBlock(loads[j]),"occupied position");
+                        require(l.setBlock(sources[j],LabRegistry.SOURCE.get().defaultBlockState(),3),"place source");
+                        require(l.setBlock(loads[j],LabRegistry.DEVICES.get(LabKind.RESISTOR_BENCH).get().defaultBlockState(),3),"place resistor");
+                    }
+                    phase=1;return;
+                }
+                if(phase==1){
+                    for(int j=0;j<5;j++){
+                        var a=g.deviceAt(sources[j].asLong());var b=g.deviceAt(loads[j].asLong());
+                        if(a.isEmpty()||b.isEmpty())return;sourceIds[j]=a.get();loadIds[j]=b.get();
+                    }
+                    var material=NativeCableMaterial.of(io.github.jvfl2006.industrialelectrodynamics.physics.CableProfile.IED_COPPER_16_INSULATED);
+                    for(int j=0;j<5;j++){
+                        ((NativeProgrammableSourceEntity)l.getBlockEntity(sources[j])).configure(new SourceSettings(true,24,0,0,0,.25,100));
+                        ((NativeLabDeviceEntity)l.getBlockEntity(loads[j])).configure(0,100);
+                        for(int i=0;i<2;i++){
+                            var a=NativeCablePlacement.select(l,new CableSavedState.Endpoint(sources[j],i));var b=NativeCablePlacement.select(l,new CableSavedState.Endpoint(loads[j],i));
+                            require(NativeAuthorityRuntime.installNativeCable(l,NativeCablePlacement.prepare(l,a,b,material,-1)),"physical cable");
+                        }
+                    }
+                    phase=2;tick=o.totalTicks();return;
+                }
+                if(phase==2&&o.totalTicks()>=tick+15){
+                    require(g.status().devices()==10&&g.status().cables()==10&&g.status().islands()==5,"wrong baseline graph "+g.status());
+                    manifest=new CompoundTag();var records=new ListTag();
+                    for(int j=0;j<5;j++){
+                        var e=new CompoundTag();e.putUUID("Source",sourceIds[j]);e.putUUID("Load",loadIds[j]);e.putLong("SourcePos",sources[j].asLong());e.putLong("LoadPos",loads[j].asLong());
+                        double v=energy(g,sourceIds[j]);require(v>0&&!g.suspended(sourceIds[j]),"baseline energy "+j);e.putDouble("J",v);records.add(e);
+                    }
+                    manifest.put("Circuits",records);manifest.putLong("Ticks",o.totalTicks());
+                    NbtIo.writeCompressed(manifest,root(l).resolve("deep-manifest.nbt").toFile());
+                    phase=99;l.getDataStorage().save();LogUtils.getLogger().info("IED_DEEP_WORLD_CREATE_PASS: five registered live circuits");l.getServer().halt(false);
+                }
+                return;
+            }
+            if(phase==0){
+                manifest=NbtIo.readCompressed(root(l).resolve("deep-manifest.nbt").toFile());
+                tick=o.totalTicks();phase=3;return;
+            }
+            if(phase==3&&o.totalTicks()>=tick+15){
+                var records=manifest.getList("Circuits",10);
+                var cp=o.checkpoint();var healthyIds=new HashSet<UUID>();
+                for(int j=0;j<5;j++){
+                    var e=records.getCompound(j);var a=e.getUUID("Source");var b=e.getUUID("Load");
+                    if(e.getBoolean("Damaged"))continue;
+                    require(g.deviceAt(e.getLong("SourcePos")).orElseThrow().equals(a),"healthy source UUID changed "+j);
+                    require(g.deviceAt(e.getLong("LoadPos")).orElseThrow().equals(b),"healthy load UUID changed "+j);
+                    double actual=energy(g,a);
+                    require(Double.isFinite(actual)&&actual>e.getDouble("J")&&!g.suspended(a),"healthy source not advancing "+j);
+                    e.putDouble("J",actual);healthyIds.add(a);healthyIds.add(b);
+                    LogUtils.getLogger().info("IED_DEEP_WORLD_ENERGY: circuit {} source {} J {}",j,a,actual);
+                }
+                int healthyEdges=0;
+                for(var t:cp.getList("Cables",10)){
+                    var c=(CompoundTag)t;if(healthyIds.contains(c.getUUID("A"))&&healthyIds.contains(c.getUUID("B")))healthyEdges++;
+                }
+                require(healthyEdges==2*healthyIds.size()/2,"lost healthy physical cables "+healthyEdges);
+                for(var t:manifest.getList("Retire",11))require(o.retiredCable(NbtUtils.loadUUID(t)),"damaged cable not retired");
+                for(var t:cp.getList("Devices",10)){
+                    String k=((CompoundTag)t).getString("Type");require(!k.startsWith("dc_dc:")&&!k.equals("DEEP_UNKNOWN_DEVICE"),"bad record survived "+k);
+                }
+                byte[] corrupt=Files.readAllBytes(root(l).resolve("deep-corrupt-original.bin"));
+                int backups=0;boolean exact=false;
+                try(var files=Files.list(root(l).resolve("data"))){
+                    for(var f:files.filter(p->p.getFileName().toString().endsWith(".bak")).toList()){
+                        backups++;if(Arrays.equals(corrupt,Files.readAllBytes(f)))exact=true;
+                    }
+                }
+                require(exact,"no exact original-file backup");
+                if("verify".equals(mode))manifest.putInt("BackupCount",backups);
+                else require(backups==manifest.getInt("BackupCount"),"recovery duplicated on second restart");
+                manifest.putLong("Ticks",o.totalTicks());NbtIo.writeCompressed(manifest,root(l).resolve("deep-manifest.nbt").toFile());
+                phase=99;l.getDataStorage().save();
+                LogUtils.getLogger().info("IED_DEEP_WORLD_{}_PASS: healthy devices {}, cables {}, exact backup, accepted ticks {}",mode.toUpperCase(Locale.ROOT),healthyIds.size(),healthyEdges,o.totalTicks());
+                l.getServer().halt(false);
+            }
+        }catch(Throwable t){phase=99;LogUtils.getLogger().error("IED_DEEP_WORLD_FAIL",t);l.getServer().halt(false);}
+    }
+}
