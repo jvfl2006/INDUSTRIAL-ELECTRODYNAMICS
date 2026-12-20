@@ -36,9 +36,10 @@ final class NativeSaveRecordRecovery {
                 if(!prior.equals(t))return null;
                 record(archive,"Devices","identical duplicate",t);continue;
             }
+            if("dc_dc:COMPACT".equals(t.getString("Type"))||"dc_dc:INDUSTRIAL".equals(t.getString("Type")))return null; // dedicated rescue owns this compatibility case
             boolean valid=t.contains("Pos",4)&&t.contains("Type",8)&&t.contains("State",10);
             int count=0;
-            if(valid)try{count=EmbeddedPersistentGridDevice.terminals(t.getString("Type"));valid=count>=1&&count<=32;}
+            if(valid)try{count=EmbeddedPersistentGridDevice.terminals(t.getString("Type"));valid=count>=1&&count<=32;if(valid)EmbeddedPersistentGridDevice.create(t.getString("Type"),t.getCompound("State").copy());}
             catch(IllegalArgumentException|NoSuchElementException ex){valid=false;}
             if(!valid){blocked.add(id);record(archive,"Devices","invalid type or required state",t);continue;}
             if(blocked.contains(id))return null;

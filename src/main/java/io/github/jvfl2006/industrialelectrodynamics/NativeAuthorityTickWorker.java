@@ -36,10 +36,8 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         return result;
     }
     <T> T call(Supplier<T> action){
-        try{var batch=drainStaged();return submit(()->{batch.forEach(Runnable::run);return action.get();}).get(5,TimeUnit.SECONDS);}
-        catch(InterruptedException ex){Thread.currentThread().interrupt();throw new CompletionException(ex);}
-        catch(TimeoutException ex){throw new CompletionException("IED synchronous owner deadline exceeded",ex);}
-        catch(ExecutionException ex){
+        try{var batch=drainStaged();return submit(()->{batch.forEach(Runnable::run);return action.get();}).join();}
+        catch(CompletionException ex){
             if(ex.getCause() instanceof RuntimeException failure)throw failure;
             if(ex.getCause() instanceof Error failure)throw failure;
             throw ex;
