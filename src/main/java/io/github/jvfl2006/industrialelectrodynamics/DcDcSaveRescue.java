@@ -31,13 +31,13 @@ final class DcDcSaveRescue {
         }
         var seenCables=new HashSet<UUID>();
         for(var entry:cables){
-            if(!(entry instanceof CompoundTag t)||!t.hasUUID("Id")||!t.hasUUID("A")||!t.hasUUID("B"))
+            if(!(entry instanceof CompoundTag t)||!t.hasUUID("Id"))
                 throw new IllegalArgumentException("invalid cable during DC-DC rescue");
             if(!seenCables.add(t.getUUID("Id")))throw new IllegalArgumentException("ambiguous duplicate cable during DC-DC rescue");
         }
         for(int i=cables.size()-1;i>=0;i--){
             var t=cables.getCompound(i);
-            if(removed.contains(t.getUUID("A"))||removed.contains(t.getUUID("B"))){
+            if((t.hasUUID("A")&&removed.contains(t.getUUID("A")))||(t.hasUUID("B")&&removed.contains(t.getUUID("B")))){
                 retired.add(t.getUUID("Id"));cables.remove(i);
             }
         }
@@ -66,6 +66,16 @@ final class DcDcSaveRescue {
         var next=original.copy();
         var removed=new HashSet<UUID>();
         var retired=cleanGraph(next.getCompound("Grid"),removed);
+        // Fence obsolete identities from the current graph, not historical IDs
+        // which could legitimately have been replaced in the accepted graph.
+        if(!removed.isEmpty()){
+            if(next.contains("RecoveryBlockedDevices")&&!(next.get("RecoveryBlockedDevices") instanceof ListTag))throw new IllegalArgumentException("invalid recovery fence");
+            var blocked=next.getList("RecoveryBlockedDevices",11);
+            if(next.contains("RecoveryBlockedDevices")&&blocked.size()!=((ListTag)next.get("RecoveryBlockedDevices")).size())throw new IllegalArgumentException("invalid recovery fence IDs");
+            var existing=new HashSet<UUID>();for(var entry:blocked)existing.add(NbtUtils.loadUUID(entry));
+            removed.stream().filter(id->!existing.contains(id)).sorted().forEach(id->blocked.add(NbtUtils.createUUID(id)));
+            next.put("RecoveryBlockedDevices",blocked);
+        }
         cleanGraph(next.getCompound("Initial"),removed);
         if(removed.isEmpty())return null;
         if(!retired.isEmpty()){
@@ -85,8 +95,15 @@ final class DcDcSaveRescue {
         try{
             var next=candidate(original);
             if(next==null)return NativeAuthoritySavedData.loadFromWorld(original,path);
+            // Compose the two record recovery passes in memory; write the raw
+            // original backup once, only after the final graph validates.
             validated=NativeAuthoritySavedData.loadStrict(next);
-            if(!validated.healthy())throw new IllegalStateException("DC-DC rescue did not validate: "+validated.failure());
+            if(!validated.healthy()){
+                validated.close();validated=null;
+                var combined=NativeSaveRecordRecovery.candidate(next);
+                if(combined!=null){next=combined;validated=NativeAuthoritySavedData.loadStrict(next);}
+            }
+            if(validated==null||!validated.healthy())throw new IllegalStateException("composed DC-DC recovery did not validate: "+(validated==null?"ambiguous records":validated.failure()));
             // Do not silently replace a malformed historical checkpoint via fallback.
             try(var initial=EmbeddedGridSavedData.load(next.getCompound("Initial"))){
                 if(initial.quarantined())throw new IllegalStateException("DC-DC rescue initial checkpoint invalid: "+initial.error());

@@ -55,7 +55,9 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         int retrySteps,stableTicks;
         long numericalNanos;
         void clearLightning(){if(lightning.isEmpty())return;for(var w:lightning)if(w.getNetwork()!=null)w.remove();lightning.clear();network.setDirty();}
-        void close(){closeInstruments();effects.close();clearLightning();network.cleanup();}
+        volatile boolean retiredNumerical;
+        void close(){if(!retiredNumerical)closeResources();}
+        void closeResources(){closeInstruments();effects.close();clearLightning();network.cleanup();}
     }
     private record DriveSample(double rpm,double inertia,double field,double resistance,Map<UUID,Double> excitation){}
     private Map<UUID,double[]> acceptedFieldWaveforms=Map.of();
@@ -134,16 +136,24 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     // The authority owner retains topology ownership; isolated numerical workspaces
     // can be temporarily transferred to the bounded numerical pool.
     private final int workerLimit;
+    static final int NUMERICAL_RETIRE_RESERVE=4;
+    private static final long NUMERICAL_TIMEOUT=TimeUnit.MILLISECONDS.toNanos(200);
+    private static final class NumericalBudget {final java.util.concurrent.atomic.AtomicInteger retired=new java.util.concurrent.atomic.AtomicInteger();}
+    private volatile NumericalBudget numericalBudget=new NumericalBudget();
+    int retiredNumericalCount(){return numericalBudget.retired.get();}
+    void inheritNumericalBudget(EmbeddedPermanentGrid previous){if(authorityWorker!=null)throw new IllegalStateException("active replacement");numericalBudget=previous.numericalBudget;}
     private ThreadPoolExecutor numericalWorkers;
     EmbeddedPermanentGrid(){this(Integer.getInteger("ied.ase.workers",Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()-2))));}
     EmbeddedPermanentGrid(int workers){workerLimit=Math.max(0,Math.min(6,workers));}
     private ThreadPoolExecutor numericalWorkers(){
         if(numericalWorkers==null){
-            numericalWorkers=new ThreadPoolExecutor(workerLimit,workerLimit,0,TimeUnit.MILLISECONDS,
-                    new ArrayBlockingQueue<>(workerLimit),task->{
+            int capacity=workerLimit+NUMERICAL_RETIRE_RESERVE;
+            numericalWorkers=new ThreadPoolExecutor(capacity,capacity,1,TimeUnit.SECONDS,
+                    new ArrayBlockingQueue<>(Math.max(1,workerLimit)),task->{
                 var thread=new Thread(task,"IED-island-worker");
                 thread.setDaemon(true);return thread;
             });
+            numericalWorkers.allowCoreThreadTimeOut(true);
         }
         return numericalWorkers;
     }
@@ -971,6 +981,10 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         }
     }
     private Island retryCandidate(Island original,Map<UUID,Device> checkpoint,Map<UUID,EmbeddedCableDynamics.State> lineHistory){
+        return retryCandidate(original,checkpoint,lineHistory,true);
+    }
+    // Only stable topology and pre-interval snapshots may be used after revocation.
+    private Island retryCandidate(Island original,Map<UUID,Device> checkpoint,Map<UUID,EmbeddedCableDynamics.State> lineHistory,boolean includeInstruments){
         var next=new Island();
         try{
             next.specs.putAll(original.specs);next.cables.putAll(original.cables);
@@ -993,7 +1007,7 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             for(var link:next.meshContacts)next.network.addWire(new ElectricWire(NativeEarthTopology.MESH_CONTACT_OHMS,next.nodes.get(link.a()),next.nodes.get(link.b())));
             for(var link:next.metalContacts)next.network.addWire(new ElectricWire(.02f,next.nodes.get(link.a()),next.nodes.get(link.b())));
             markInstrumentPrecision(next);
-            for(var e:original.instruments.entrySet()){
+            if(includeInstruments)for(var e:original.instruments.entrySet()){
                 var spec=e.getValue().spec;
                 var red=spec.mode().probes?next.nodes.get(spec.red()):null;
                 var black=spec.mode().probes?next.nodes.get(spec.black()):null;
@@ -1004,11 +1018,12 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             next.network.setDirty();return next;
         }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
     }
-    private void publishRetry(Island old,Island next){
+    private void publishRetry(Island old,Island next){publishRetry(old,next,true);}
+    private void publishRetry(Island old,Island next,boolean closeOld){
         var list=new ArrayList<>(islands);int index=list.indexOf(old);
         if(index<0)throw new IllegalStateException("retry island not found");
         list.set(index,next);var owners=new HashMap<>(byDevice);for(var id:next.specs.keySet())owners.put(id,next);
-        islands=List.copyOf(list);byDevice=Map.copyOf(owners);old.close();
+        islands=List.copyOf(list);byDevice=Map.copyOf(owners);if(closeOld)old.close();
     }
     private void applySubstepExcitation(Island island,int sub,int steps){
         for(var entry:island.models.entrySet()){
@@ -1060,16 +1075,60 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
     }
     private record NumericalResult(int attempts,long idleSteps,long nanos,double[] i2t,
             Throwable failure,SolverWork work){}
-    private record NumericalInput(Island island,int steps,Map<UUID,Device> before,
-            Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,
-            SolverWork original,CompletableFuture<NumericalResult> result){}
+    private static final class NumericalInput {
+        private final Island island;
+        private final int steps;
+        private final Map<UUID,Device> before;
+        private final Map<UUID,EmbeddedCableDynamics.State> lines;
+        private final List<Map.Entry<UUID,ElectricWire>> thermalBranches;
+        private final SolverWork original;
+        private final CompletableFuture<NumericalResult> result=new CompletableFuture<>();
+        // queued -> running -> completed OR revoked; cleanup only on old task.
+        private volatile long queuedAt,startedAt;
+        private boolean revoked,finished,detached;
+        private Runnable task;
+        private final long budget;
+        NumericalInput(Island island,int steps,Map<UUID,Device> before,
+                Map<UUID,EmbeddedCableDynamics.State> lines,List<Map.Entry<UUID,ElectricWire>> thermalBranches,SolverWork original){
+            this.island=island;this.steps=steps;this.before=before;this.lines=lines;this.thermalBranches=thermalBranches;this.original=original;
+            this.budget=Math.max(NUMERICAL_TIMEOUT,Math.min(TimeUnit.SECONDS.toNanos(2),Math.max(Math.max(0,island.numericalNanos)*8,(long)island.network.size()*steps*1000L)));
+        }
+        Island island(){return island;} int steps(){return steps;} Map<UUID,Device> before(){return before;}
+        Map<UUID,EmbeddedCableDynamics.State> lines(){return lines;}
+        List<Map.Entry<UUID,ElectricWire>> thermalBranches(){return thermalBranches;}
+        SolverWork original(){return original;} CompletableFuture<NumericalResult> result(){return result;}
+        boolean expired(long now){long start=startedAt;return start==0?now-queuedAt>=NUMERICAL_TIMEOUT:now-start>=budget;}
+        synchronized boolean begin(){if(revoked)return false;startedAt=System.nanoTime();return true;}
+        synchronized boolean revoke(NumericalBudget ledger){
+            if(finished||revoked)return false;
+            revoked=true;
+            if(startedAt!=0){
+                detached=true;island.retiredNumerical=true;ledger.retired.incrementAndGet();
+            }
+            result.complete(null);return true;
+        }
+        void run(NumericalBudget ledger,Semaphore notification){
+            if(!begin()){notification.release();return;}
+            NumericalResult value=null;Throwable failure=null;
+            try{value=solveIsolated(this);}catch(Throwable ex){failure=ex;}
+            finally{
+                boolean clean;
+                synchronized(this){
+                    finished=true;clean=detached;
+                    if(!revoked){if(failure==null)result.complete(value);else result.completeExceptionally(failure);}
+                }
+                try{if(clean)island.closeResources();}
+                finally{if(clean)ledger.retired.decrementAndGet();notification.release();}
+            }
+        }
+    }
     private NumericalInput captureIsolated(Island i,int multiTicks,boolean heat){
         var before=new LinkedHashMap<UUID,Device>();
         for(var d:i.specs.values())before.put(d.id(),new Device(d.id(),d.position(),d.type(),i.models.get(d.id()).snapshot()));
         int steps=Math.max(i.retrySteps,multiTicks);
         for(var model:i.models.values())steps=Math.max(steps,model.requiredSubsteps());
         var branches=heat?i.branches.entrySet().stream().filter(e->thermal.containsKey(e.getKey())).toList():List.<Map.Entry<UUID,ElectricWire>>of();
-        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i),new CompletableFuture<>());
+        return new NumericalInput(i,steps,before,cableCheckpoint(i),branches,SolverWork.capture(i));
     }
     // Runs with exclusive ownership of this island. No grid or world callback.
     private static NumericalResult solveIsolated(NumericalInput input){
@@ -1093,28 +1152,66 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
         return new NumericalResult(attempts,idle,System.nanoTime()-began,i2t,failure,
                 SolverWork.capture(input.island()).minus(input.original()));
     }
-    private static void finishNumericalJobs(List<CompletableFuture<Void>> jobs){
-        // All tasks must be finished before a fault path disposes any island.
-        for(var job:jobs)try{job.join();}catch(CompletionException ignored){}
-    }
-    private void dispatchNumericalBatches(List<NumericalInput> inputs,List<CompletableFuture<Void>> jobs){
-        if(inputs.isEmpty())return;
-        int batches=Math.min(workerLimit,inputs.size());
-        var groups=new ArrayList<List<NumericalInput>>(batches);var loads=new long[batches];
-        for(int n=0;n<batches;n++)groups.add(new ArrayList<>());
-        // Longest estimated job first, then least-loaded batch. Use measured
-        // cost from the previous interval, not device count alone.
-        inputs.sort(Comparator.comparingLong((NumericalInput v)->numericalCost(v)).reversed());
-        for(var input:inputs){
-            int target=0;for(int n=1;n<batches;n++)if(loads[n]<loads[target])target=n;
-            groups.get(target).add(input);loads[target]+=numericalCost(input);
+    private void restoreRevokedNumerical(NumericalInput input,long tick){
+        var old=input.island();var current=old;
+        if(input.detached){
+            current=retryCandidate(old,input.before(),input.lines(),false);
+            // Use only observed successful cost, never a hung interval as a cost estimate.
+            current.numericalNanos=old.numericalNanos;
+            publishRetry(old,current,false);
         }
-        for(var group:groups)jobs.add(CompletableFuture.runAsync(()->{
-            for(var input:group){
-                try{input.result().complete(solveIsolated(input));}
-                catch(Throwable ex){input.result().completeExceptionally(ex);}
+        var representative=current.specs.keySet().iterator().next();
+        suspendIsland(representative);
+        var diagnostic=new io.github.jvfl2006.industrialelectrodynamics.api.DeviceReadAccess.NumericalDiagnostic(
+            representative,input.detached?"numerical_worker_deadline":"numerical_capacity_pending",tick,input.steps(),0,-1,
+            OptionalDouble.empty(),diagnosticEquipment(current),"rollback_then_automatic_retry");
+        for(var id:current.specs.keySet())numericalDiagnostics.put(id,diagnostic);
+        com.mojang.logging.LogUtils.getLogger().warn("IED local numerical interval rejected: {}",diagnostic);
+    }
+    private void dispatchNumericalBatches(List<NumericalInput> inputs,long tick){
+        if(inputs.isEmpty())return;
+        // Never put several islands into a single runnable that can hold the
+        // queued healthy islands hostage. Spares are bounded, not unbounded.
+        inputs.sort(Comparator.comparingLong((NumericalInput v)->numericalCost(v)).reversed());
+        var waiting=new ArrayDeque<>(inputs);
+        var active=new ArrayList<NumericalInput>();
+        var notification=new Semaphore(0);
+        var ledger=numericalBudget;
+        var pool=numericalWorkers();
+        int capacity=workerLimit+NUMERICAL_RETIRE_RESERVE;
+        try{
+            while(!waiting.isEmpty()||!active.isEmpty()){
+                int slots=Math.max(0,Math.min(workerLimit,capacity-ledger.retired.get()));
+                boolean changed=false;
+                while(active.size()<slots&&!waiting.isEmpty()){
+                    var input=waiting.removeFirst();input.queuedAt=System.nanoTime();
+                    input.task=()->input.run(ledger,notification);
+                    try{pool.execute(input.task);active.add(input);}
+                    catch(RejectedExecutionException ex){input.revoke(ledger);restoreRevokedNumerical(input,tick);}
+                    changed=true;
+                }
+                for(var it=active.iterator();it.hasNext();){
+                    var input=it.next();
+                    if(input.result().isDone()){it.remove();changed=true;continue;}
+                    if(input.expired(System.nanoTime())&&input.revoke(ledger)){
+                        pool.remove(input.task);it.remove();changed=true;restoreRevokedNumerical(input,tick);
+                    }
+                }
+                if(active.isEmpty()&&!waiting.isEmpty()&&slots==0){
+                    while(!waiting.isEmpty()){
+                        var input=waiting.removeFirst();input.revoke(ledger);restoreRevokedNumerical(input,tick);
+                    }
+                }
+                if(!changed&&!active.isEmpty()){
+                    try{notification.tryAcquire(1,TimeUnit.MILLISECONDS);}
+                    catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("numerical dispatcher interrupted",ex);}
+                }
             }
-        },numericalWorkers()));
+        }catch(RuntimeException|Error ex){
+            // Fence every live workspace before the graph can be discarded.
+            for(var input:active)if(input.revoke(ledger))pool.remove(input.task);
+            throw ex;
+        }
     }
     private static long numericalCost(NumericalInput i){
         long last=i.island().numericalNanos;
@@ -1158,7 +1255,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             var wire=island.branches.get(e.getKey());
             if(wire!=null)metersByIsland.computeIfAbsent(island,k->new ArrayList<>()).add(new MeterBinding(e.getValue(),wire));
         }
-        var jobs=new ArrayList<CompletableFuture<Void>>();
         var isolated=new IdentityHashMap<Island,NumericalInput>();
         var submitted=new ArrayList<NumericalInput>();
         long workerNanos=0,idleMicrosteps=0;int parallelIslands=0;
@@ -1171,8 +1267,8 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 isolated.put(i,input);
                 submitted.add(input);
             }
-            boolean parallel=workerLimit>=2&&submitted.size()>=2;
-            if(parallel)dispatchNumericalBatches(submitted,jobs);
+            boolean parallel=workerLimit>0&&(permanentlyOwned()||submitted.size()>=2);
+            if(parallel)dispatchNumericalBatches(submitted,gameTick);
             for(var i:islands){
                 var input=isolated.get(i);
                 NumericalResult completed=input==null?null:parallel?input.result().join():solveIsolated(input);
@@ -1317,7 +1413,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 validIslandsLastTick++;i.sampled=i.network.isConverged();if(i.sampled)convergedIslandsLastTick++;
                 var effects=i.effects.drain();contactSamples.addAll(effects.contacts());arcSamples.addAll(effects.arcs());
             }
-            finishNumericalJobs(jobs);
             // Validate the solve population BEFORE rollback/protection rebuilds it.
             // Newly separated islands must not be counted as failed microsteps.
             if(islands.size()!=evaluatedIslandPopulationLastTick||validIslandsLastTick+suspendedIslandCount()!=evaluatedIslandPopulationLastTick)
@@ -1346,7 +1441,6 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
                 timeline.tickEnd(gameTick,"suspended="+suspendedIslandCount()+" work="+lastWorkload);
             }
         }catch(RuntimeException|LinkageError ex){
-            finishNumericalJobs(jobs);
             if(timelineActive())timeline.finish("PARTIAL: grid fault "+ex);
             lastWorkload=null;faulted=true;for(var i:islands){i.sampled=false;i.clearLightning();}throw ex;
         }

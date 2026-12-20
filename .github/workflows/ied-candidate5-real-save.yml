@@ -1,0 +1,92 @@
+name: Candidate 5 real Forge corrupt save and double restart
+on:
+  push:
+    branches: [dev/ied-173-renewed-2]
+permissions:
+  contents: read
+jobs:
+  actual-world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        corruption: [unknown, dcdc, mixed, admission]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install disposable fixture in CI source set
+        run: |
+          cp tools/fixtures/DeepSaveFixture.java src/main/java/io/github/jvfl2006/industrialelectrodynamics/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare fresh disposable world
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          level-name=ied_deep_recovery_world
+          level-type=minecraft:flat
+          online-mode=false
+          server-port=25570
+          view-distance=3
+          simulation-distance=3
+          spawn-animals=false
+          spawn-monsters=false
+          spawn-npcs=false
+          difficulty=peaceful
+          generate-structures=false
+          EOF
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 tools/generate_electrical_audio.py src/main/resources/assets/industrialelectrodynamics/sounds
+      - name: Create five actual native circuits and shut down
+        env:
+          IED_DEEP_SAVE_PHASE: create
+          IED_DEEP_PLACEMENT_REJECT: ${{ matrix.corruption == 'admission' && '1' || '0' }}
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee deep-create.log
+          grep -F 'IED_DEEP_WORLD_CREATE_PASS:' deep-create.log
+          ! grep -F 'IED_DEEP_WORLD_FAIL' deep-create.log
+          if [ '${{ matrix.corruption }}' = admission ]; then grep -F 'IED_DEEP_ADMISSION_RETRY_PASS:' deep-create.log; fi
+      - name: Corrupt the actual offline NBT file
+        if: matrix.corruption != 'admission'
+        env:
+          IED_DEEP_SAVE_MUTATION: ${{ matrix.corruption }}
+        run: gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*DeepWorldOfflineMutationTest'
+      - name: Restart corrupted world and validate healthy real circuits
+        if: matrix.corruption != 'admission'
+        env:
+          IED_DEEP_SAVE_PHASE: verify
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee deep-verify.log
+          grep -F 'IED_DEEP_WORLD_VERIFY_PASS:' deep-verify.log
+          ! grep -F 'IED_DEEP_WORLD_FAIL' deep-verify.log
+      - name: Restart recovered world again
+        if: matrix.corruption != 'admission'
+        env:
+          IED_DEEP_SAVE_PHASE: again
+        run: |
+          set -o pipefail
+          timeout 420s gradle --no-daemon --stacktrace runServer 2>&1 | tee deep-again.log
+          grep -F 'IED_DEEP_WORLD_AGAIN_PASS:' deep-again.log
+          ! grep -F 'IED_DEEP_WORLD_FAIL' deep-again.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-save-evidence-${{ matrix.corruption }}
+          path: |
+            deep-*.log
+            run/logs/
+            run/crash-reports/
+            run/ied_deep_recovery_world/deep-*
+            run/ied_deep_recovery_world/data/ied_native_authority_v1.dat*
+            build/test-results/test/
+          if-no-files-found: warn

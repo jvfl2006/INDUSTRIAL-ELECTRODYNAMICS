@@ -1,0 +1,59 @@
+name: Candidate 5 deep fault bench and historical comparison
+on:
+  push:
+    branches: [dev/ied-173-renewed-2]
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify original historical tests unchanged
+        run: git diff --exit-code 00d24564c323395531509dfd8de1a7c460b2ea44 HEAD -- src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedChaos1250Test.java src/test/java/io/github/jvfl2006/industrialelectrodynamics/DcDcSaveRescueTest.java
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Run deep fault and endurance bench
+        run: |
+          cat > /tmp/deep.gradle <<'EOF'
+          allprojects { tasks.withType(Test).configureEach {
+              systemProperty 'ied.ase.workers', '4'
+              testLogging { showStandardStreams = true; events 'passed', 'failed', 'skipped' }
+          } }
+          EOF
+          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/deep.gradle test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*DeepNumericalContainmentTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate5-deep-numerical-evidence
+          path: build/test-results/test/
+          if-no-files-found: warn
+  disk-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Rerun disk recovery and independent dimension proofs
+        run: |
+          gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*DcDcSaveRescueTest' --tests '*Renewed5MixedRecoveryTest' --tests '*NativeSaveRecordRecoveryTest' --tests '*Renewed2RecoveredDimensionTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate5-disk-recovery-evidence
+          path: build/test-results/test/
+          if-no-files-found: warn

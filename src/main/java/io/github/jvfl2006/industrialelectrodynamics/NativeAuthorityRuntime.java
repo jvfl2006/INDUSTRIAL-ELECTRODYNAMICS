@@ -17,6 +17,8 @@ public final class NativeAuthorityRuntime {
     private static final Map<ServerLevel,Set<UUID>> published=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<UUID>> pendingCableAttachments=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<net.minecraft.core.BlockPos>> pendingPlacements=new IdentityHashMap<>();
+    private record PlacementRetry(UUID device,int attempts,long afterTick){}
+    private static final Map<ServerLevel,Map<net.minecraft.core.BlockPos,PlacementRetry>> placementRetries=new IdentityHashMap<>();
     private static final Map<ServerLevel,NativeSupervisorValidation> supervisorValidation=new IdentityHashMap<>();
     private static volatile AuthorityCompatibility compatibility=AuthorityCompatibility.NONE;
     static void installCompatibility(AuthorityCompatibility adapter){
@@ -293,7 +295,14 @@ public final class NativeAuthorityRuntime {
         check(level);pendingPlacements.computeIfAbsent(level,k->new LinkedHashSet<>()).add(pos.immutable());
     }
     static boolean cancelPlacement(ServerLevel level,net.minecraft.core.BlockPos pos){
+        var retries=placementRetries.get(level);if(retries!=null)retries.remove(pos);
         var pending=pendingPlacements.get(level);return pending!=null&&pending.remove(pos);
+    }
+    private static void retryPlacement(ServerLevel level,net.minecraft.core.BlockPos pos,UUID id){
+        var retries=placementRetries.computeIfAbsent(level,k->new HashMap<>());
+        var prior=retries.get(pos);int attempts=prior!=null&&prior.device().equals(id)?Math.min(8,prior.attempts()+1):1;
+        retries.put(pos.immutable(),new PlacementRetry(id,attempts,level.getGameTime()+Math.min(40,1L<<attempts)));
+        queuePlacement(level,pos);
     }
     static void detachResident(ServerLevel level,IedDeviceBlockEntity view){
         check(level);var data=committed.get(level);if(data==null||!data.healthy())return;
@@ -304,16 +313,23 @@ public final class NativeAuthorityRuntime {
         var pending=pendingPlacements.get(level);if(pending==null||pending.isEmpty())return;
         for(var pos:List.copyOf(pending)){
             if(!NativeLoadedWorld.loaded(level,pos))continue;
-            if(!(NativeLoadedWorld.state(level,pos).getBlock() instanceof IedDeviceBlock)){pending.remove(pos);continue;}
+            if(!(NativeLoadedWorld.state(level,pos).getBlock() instanceof IedDeviceBlock)){cancelPlacement(level,pos);continue;}
             if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view))continue;
+            var retries=placementRetries.get(level);var retry=retries==null?null:retries.get(pos);
+            if(retry!=null){
+                if(!retry.device().equals(view.nativeDeviceToken()))retries.remove(pos);
+                else if(level.getGameTime()<retry.afterTick())continue;
+            }
+            // Mailbox backpressure is not proof that a physical block is invalid.
+            if(!data.mayQueueEdit())return;
             try{admit(level,data,view);}
             catch(IllegalArgumentException|IllegalStateException ex){
-                pending.remove(pos);
+                cancelPlacement(level,pos);
                 com.mojang.logging.LogUtils.getLogger().warn("IED local placement rejected at "+pos,ex);
                 continue;
             }
             if(data.editing())return;
-            pending.remove(pos);
+            cancelPlacement(level,pos);
         }
     }
     // Explicit placement and block replacement hooks. Preview admission remains
@@ -353,7 +369,15 @@ public final class NativeAuthorityRuntime {
         if(!state.getBoolean("IEDFootprintVerified"))throw new IllegalStateException("unverified new native device footprint");
         var device=new EmbeddedPermanentGrid.Device(id,pos,type,state);
         if(!data.queueEdit(g->g.putDevice(device),error->{
-            if(error!=null){cancelPlacement(level,view.getBlockPos());com.mojang.logging.LogUtils.getLogger().warn("IED local device admission rejected at "+view.getBlockPos(),error);return;}
+            if(error!=null){
+                var bp=view.getBlockPos();
+                if(error instanceof NativeAuthoritySavedData.RetryableEditFailure&&data.healthy()&&!data.recoveryBlocked(id)
+                        &&(!NativeLoadedWorld.loaded(level,bp)||(NativeLoadedWorld.entity(level,bp) instanceof IedDeviceBlockEntity live&&id.equals(live.nativeDeviceToken())&&type.equals(live.nativeDeviceType())))){
+                    retryPlacement(level,bp,id);
+                    com.mojang.logging.LogUtils.getLogger().warn("IED local admission will retry at {}: {}",bp,error.getMessage());
+                }else{cancelPlacement(level,bp);com.mojang.logging.LogUtils.getLogger().warn("IED local device admission rejected at "+bp,error);}
+                return;
+            }
             if(!NativeLoadedWorld.loaded(level,view.getBlockPos())){cancelPlacement(level,view.getBlockPos());return;}
             if(!view.isRemoved()&&NativeLoadedWorld.entity(level,view.getBlockPos())==view){
                 cancelPlacement(level,view.getBlockPos());
@@ -921,7 +945,7 @@ public final class NativeAuthorityRuntime {
         }
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
-        if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);pendingCableAttachments.remove(l);cableRepairCursor.remove(l);lastCableRepairTick.remove(l);supervisorValidation.remove(l);}
+        if(e.getLevel() instanceof ServerLevel l){var pending=committed.get(l);if(pending!=null)pending.finishPending(true);UrbanLightProjection.unload(l);NativeWorldEffects.unload(l);NativeDM300Runtime.unload(l);compatibility.unload(l);var data=committed.remove(l);if(data!=null)data.close();published.remove(l);pendingPlacements.remove(l);placementRetries.remove(l);pendingCableAttachments.remove(l);cableRepairCursor.remove(l);lastCableRepairTick.remove(l);supervisorValidation.remove(l);}
     }
 }
 

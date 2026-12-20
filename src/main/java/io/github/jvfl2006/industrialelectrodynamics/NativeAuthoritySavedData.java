@@ -88,9 +88,14 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     boolean editing(){return activeEdit!=null||!edits.isEmpty();}
     /** Admission is coordinator-only; the worker receives only the detached
      * numerical command. Results and all world callbacks remain coordinator-side. */
+    static final class RetryableEditFailure extends IllegalStateException {RetryableEditFailure(String reason){super(reason);}}
+    boolean mayQueueEdit(){
+        requireCoordinator();return !recovering&&healthy()&&edits.size()<256&&retiredEditOwnerCount()<MAX_RETIRED_EDIT_OWNERS
+            &&data.grid().retiredNumericalCount()<EmbeddedPermanentGrid.NUMERICAL_RETIRE_RESERVE;
+    }
     boolean queueEdit(java.util.function.Consumer<EmbeddedPermanentGrid> command,Consumer<RuntimeException> completion){
         requireCoordinator();
-        if(recovering||!healthy()||edits.size()>=256||retiredEditOwnerCount()>=MAX_RETIRED_EDIT_OWNERS)return false;
+        if(!mayQueueEdit())return false;
         edits.addLast(new DetachedEdit(Objects.requireNonNull(command),Objects.requireNonNull(completion)));
         return true;
     }
@@ -712,7 +717,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             var verified=next.save(new CompoundTag());
             publishCheckpoint(verified);
         }catch(RuntimeException|LinkageError ex){next.close();throw ex;}
-        if(data!=null)data.close();
+        if(data!=null){next.grid().inheritNumericalBudget(data.grid());data.close();}
         data=next;failure="";serverTick=lastAcceptedClock;setDirty();return disabled;
     }
     boolean advance(long tick,int substeps,boolean heat){return advance(tick,substeps,heat,g->{});}
@@ -773,6 +778,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
             // Old view leases belong to the detached graph; never dispatch
             // synchronous commands back to that worker during replacement.
             deviceViews=null;
+            if(old!=null)next.grid().inheritNumericalBudget(old.grid());
             data=next;tickWorker=null;publishCheckpoint(accepted);
             serverTick=lastAcceptedClock;failure="";setDirty();
             if(old!=null){if(worker!=null){
@@ -780,7 +786,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
                 worker.abandon(old::close);
             }else old.close();}
             else if(worker!=null)worker.close();
-            var error=new IllegalStateException(reason);
+            var error=new RetryableEditFailure(reason);
             if(active!=null)rejectEdit(active,error);
             for(var edit:queued)rejectEdit(edit,error);
             pendingDeviceRemovals.clear();
