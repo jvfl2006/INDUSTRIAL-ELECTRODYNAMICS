@@ -831,17 +831,14 @@ final class EmbeddedPermanentGrid implements AutoCloseable {
             if(!c.a().device().equals(c.b().device()))adjacency.get(c.b().device()).add(c.id());
             var a=find(parent,c.a().device());var b=find(parent,c.b().device());if(!a.equals(b))parent.put(b,a);
         }
-        // The return path is through finite electrode/source resistances to
-        // the common earth reference. Group potential earth participants even
-        // when a rod currently has no soil contact, so soil changes need no rebuild.
-        UUID earthAnchor=null;var meshes=new ArrayList<NativeEarthTopology.Mesh>();
-        for(var d:ds.values()){
-            if(NativeEarthTopology.participates(d.type(),d.state())){
-                if(earthAnchor==null)earthAnchor=d.id();
-                else parent.put(find(parent,d.id()),find(parent,earthAnchor));
-            }
+        // Soil is a fixed zero-potential MNA reference, not an unknown
+        // shared impedance. Each circuit retains its finite electrode/source
+        // resistance to that reference. Joining otherwise uncoupled circuits
+        // would spread numerical faults without changing their equations.
+        // Actual conductive, magnetic and transient contacts still join below.
+        var meshes=new ArrayList<NativeEarthTopology.Mesh>();
+        for(var d:ds.values())
             if(d.type().equals("grid:MESH"))meshes.add(NativeEarthTopology.mesh(d.id(),d.position(),d.state()));
-        }
         var contacts=new ArrayList<>(NativeEarthTopology.contacts(meshes));contacts.addAll(NativeEarthTopology.busContacts(ds.values()));contacts.addAll(NativeEarthTopology.conductorContacts(ds.values()));contacts.addAll(NativeWindingTopology.contacts(ds));contacts.addAll(NativeGeneratorTopology.contacts(ds.values()));
         for(var link:contacts)parent.put(find(parent,link.a().device()),find(parent,link.b().device()));
         var validMetal=worldMetal.stream().filter(c->validTransient(ds,c.a())&&validTransient(ds,c.b())).toList();

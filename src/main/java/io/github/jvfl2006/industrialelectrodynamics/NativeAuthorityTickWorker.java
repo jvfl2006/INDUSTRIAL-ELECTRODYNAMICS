@@ -9,12 +9,24 @@ import java.util.function.Supplier;
  * coordinator submits detached commands; it never reacquires the grid. */
 final class NativeAuthorityTickWorker implements AutoCloseable {
     private final Thread coordinator=Thread.currentThread();
+    // Four 20-TPS ticks: synchronous owner access must report failure, not
+    // keep the Minecraft server thread waiting indefinitely.
+    static final long ACCESS_TIMEOUT_NANOS=TimeUnit.MILLISECONDS.toNanos(200);
+    private final java.util.function.Consumer<String> timeoutRecovery;
+    private volatile boolean revoked;
+    NativeAuthorityTickWorker(){this(reason->{});}
+    NativeAuthorityTickWorker(java.util.function.Consumer<String> timeoutRecovery){
+        this.timeoutRecovery=java.util.Objects.requireNonNull(timeoutRecovery);
+    }
+    private void requireLive(){
+        if(revoked)throw new IllegalStateException("retired electrical owner");
+    }
     private volatile long solveNanos,finalizeNanos;
     long intervalNanos(){return solveNanos+finalizeNanos;}
     // Coordinator-only staging: sampled inputs carry detached values, not world
     // references. A barrier or the next interval consumes them in FIFO order.
     private final ArrayList<Runnable> staged=new ArrayList<>();
-    void stage(Runnable input){requireCoordinator();staged.add(input);}
+    void stage(Runnable input){requireCoordinator();requireLive();staged.add(input);}
     private List<Runnable> drainStaged(){
         requireCoordinator();var batch=List.copyOf(staged);staged.clear();return batch;
     }
@@ -27,21 +39,34 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
         if(Thread.currentThread()!=coordinator)throw new IllegalStateException("authority coordinator thread required");
     }
     private <T> CompletableFuture<T> submit(Supplier<T> action){
-        requireCoordinator();
+        requireCoordinator();requireLive();
         var result=new CompletableFuture<T>();
         executor.execute(()->{
-            try{result.complete(action.get());}
+            try{requireLive();var value=action.get();requireLive();result.complete(value);}
             catch(Throwable ex){result.completeExceptionally(ex);}
         });
         return result;
     }
     <T> T call(Supplier<T> action){
-        try{var batch=drainStaged();return submit(()->{batch.forEach(Runnable::run);return action.get();}).join();}
-        catch(CompletionException ex){
+        try{
+            var batch=drainStaged();
+            return submit(()->{batch.forEach(Runnable::run);requireLive();return action.get();})
+                .get(ACCESS_TIMEOUT_NANOS,TimeUnit.NANOSECONDS);
+        }catch(TimeoutException ex){throw revokeAccess("native synchronous owner deadline exceeded",ex);}
+        catch(InterruptedException ex){
+            Thread.currentThread().interrupt();throw revokeAccess("native synchronous owner interrupted",ex);
+        }catch(ExecutionException ex){
             if(ex.getCause() instanceof RuntimeException failure)throw failure;
             if(ex.getCause() instanceof Error failure)throw failure;
-            throw ex;
+            throw new CompletionException(ex.getCause());
         }
+    }
+    private IllegalStateException revokeAccess(String reason,Exception cause){
+        revoked=true;staged.clear();
+        var failure=new IllegalStateException(reason,cause);
+        try{timeoutRecovery.accept(reason);}
+        catch(RuntimeException|LinkageError ex){failure.addSuppressed(ex);}
+        return failure;
     }
     void adopt(EmbeddedPermanentGrid grid){call(()->{grid.adoptOwner(this);return null;});}
     CompletableFuture<EmbeddedPermanentGrid.WorldSolveFrame> start(EmbeddedPermanentGrid grid,long tick,int substeps,boolean heat,java.util.Map<java.util.UUID,EmbeddedPermanentGrid.ForgeWindow> windows){
@@ -83,11 +108,14 @@ final class NativeAuthorityTickWorker implements AutoCloseable {
     // The retired owner cannot publish to its replacement. Schedule cleanup
     // on the original owner after any in-flight command; never join it here.
     void abandon(Runnable cleanup){
-        requireCoordinator();staged.clear();
+        requireCoordinator();revoked=true;staged.clear();
+        // If a timed-out call was still queued, complete its future as
+        // retired without executing its command; reserve the slot for cleanup.
+        var queued=executor.getQueue().poll();if(queued!=null)queued.run();
         try{executor.execute(()->{try{cleanup.run();}catch(RuntimeException|LinkageError ex){
             com.mojang.logging.LogUtils.getLogger().warn("IED retired owner cleanup failed",ex);
         }});}catch(RejectedExecutionException ex){com.mojang.logging.LogUtils.getLogger().warn("IED retired owner cleanup deferred",ex);}
         finally{executor.shutdown();}
     }
-    @Override public void close(){requireCoordinator();executor.shutdown();}
+    @Override public void close(){requireCoordinator();revoked=true;staged.clear();executor.shutdown();}
 }

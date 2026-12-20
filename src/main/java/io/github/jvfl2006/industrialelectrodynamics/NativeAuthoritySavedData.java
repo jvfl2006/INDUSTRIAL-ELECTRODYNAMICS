@@ -35,6 +35,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private final java.util.Set<UUID> recoveryBlockedDevices=new java.util.HashSet<>();
     boolean recoveryBlocked(UUID id){return recoveryBlockedDevices.contains(id);}
     private static final long WORK_TIMEOUT_NANOS=TimeUnit.SECONDS.toNanos(5);
+    private static final long EDIT_TIMEOUT_NANOS=NativeAuthorityTickWorker.ACCESS_TIMEOUT_NANOS;
     private long pendingSince,editSince;
     private boolean recovering;
     private boolean unreadable;
@@ -91,7 +92,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
     private void startEdit(){
         if(activeEdit!=null||pending!=null||edits.isEmpty()||!healthy())return;
         activeEdit=edits.removeFirst();
-        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
+        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker(this::fail);
         var grid=data.grid();grid.restoreAcceptedReadBeforeSubmit();
         grid.installCoordinatorBarrier(()->finishPending(true));
         editSince=System.nanoTime();editFuture=tickWorker.mutate(grid,activeEdit.command());
@@ -102,12 +103,12 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         catch(RuntimeException|LinkageError ex){fail("native edit dispatch: "+ex.getMessage());return false;}
         if(editFuture==null)return false;
         if(!wait&&!editFuture.isDone()){
-            if(System.nanoTime()-editSince>=WORK_TIMEOUT_NANOS)fail("native edit deadline exceeded");
+            if(System.nanoTime()-editSince>=EDIT_TIMEOUT_NANOS)fail("native edit deadline exceeded");
             return false;
         }
         var edit=activeEdit;NativeAuthorityTickWorker.MutationResult result;
         try{
-            result=await(editFuture);var grid=data.grid();
+            result=await(editFuture,Math.max(0,EDIT_TIMEOUT_NANOS-(System.nanoTime()-editSince)));var grid=data.grid();
             // Rejected edits may have partially mutated the detached graph. Do
             // not accept any post-command checkpoint if the edit was rejected.
             if(result.rejection()!=null&&!Objects.equals(checkpoint(),result.checkpoint().materialize()))throw result.rejection();
@@ -150,7 +151,7 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         if(!maySubmit(tick))return false;
         Objects.requireNonNull(settle);Objects.requireNonNull(accepted);
         var grid=data.grid();
-        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker();
+        if(tickWorker==null)tickWorker=new NativeAuthorityTickWorker(this::fail);
         grid.installCoordinatorBarrier(()->finishPending(true));
         try{
             forgeWindows.clear();
@@ -232,9 +233,10 @@ final class NativeAuthoritySavedData extends SavedData implements AutoCloseable 
         catch(RuntimeException|LinkageError ex){com.mojang.logging.LogUtils.getLogger().warn("IED world acknowledgement failed; accepted graph retained",ex);}
         return true;
     }
-    private <T> T await(CompletableFuture<T> future){
+    private <T> T await(CompletableFuture<T> future){return await(future,WORK_TIMEOUT_NANOS);}
+    private <T> T await(CompletableFuture<T> future,long timeoutNanos){
         long began=System.nanoTime();boolean forced=!future.isDone();
-        try{return future.get(WORK_TIMEOUT_NANOS,TimeUnit.NANOSECONDS);}
+        try{return future.get(timeoutNanos,TimeUnit.NANOSECONDS);}
         catch(InterruptedException ex){Thread.currentThread().interrupt();throw new CompletionException(ex);}
         catch(ExecutionException|TimeoutException ex){throw new CompletionException(ex instanceof ExecutionException&&ex.getCause()!=null?ex.getCause():ex);}
         finally{if(forced){forcedWaits++;forcedWaitNanos+=System.nanoTime()-began;}}
