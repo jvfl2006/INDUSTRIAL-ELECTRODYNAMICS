@@ -12,7 +12,7 @@ import static io.github.jvfl2006.industrialelectrodynamics.ReliabilityExpandedAu
 class Renewed2OwnerIsolationTest {
     private static EmbeddedPermanentGrid.Device ground(long id,int x,int z,double quality){
         var c=new CompoundTag();c.putDouble("heat",0);c.putDouble("stress",0);
-        c.putDouble("flash",0);c.putDouble("loss",0);c.putDouble("insulationWear",0);c.putDouble("limit",500);
+        c.putDouble("fuseHeat",0);c.putDouble("loss",0);c.putDouble("insulationWear",0);c.putDouble("limit",500);
         new GroundElectrodeState(quality,true).write(c);
         var state=new CompoundTag();state.put("IEDGrid",c);
         return new EmbeddedPermanentGrid.Device(id(id),new BlockPos(x,64,z).asLong(),"grid:GROUND",state);
