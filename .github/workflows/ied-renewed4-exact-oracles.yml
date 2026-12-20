@@ -1,0 +1,35 @@
+name: Renewed.2 candidate.4 exact replacement oracles
+on:
+  push:
+    branches: [test/ied-renewed2-candidate4-exact-oracles]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-oracles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Preserve production code and historical tests
+        run: |
+          git diff --exit-code 00d24564c323395531509dfd8de1a7c460b2ea44 HEAD -- src/main solver-lab/src/main build.gradle gradle.properties
+          git show 24ec5eb6d1eb8d7fde56dd53dd21f11895e3eb7d:src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedChaos1250Test.java > /tmp/original.java
+          cmp /tmp/original.java src/test/java/io/github/jvfl2006/industrialelectrodynamics/RenewedChaos1250Test.java
+      - name: Run twenty exact profile-and-phase supplemental cases
+        run: gradle --no-daemon --max-workers=2 --console=plain test -x generateArcAudio -x generateLeviathanAudio -x generateLeviathanMeshes -x generateLeviathanPartTextures --tests '*Renewed3BlockedWorkerProfilesTest' --tests '*Renewed4RecoveredDimensionProfilesTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-oracle-test-evidence
+          path: build/test-results/test/
+          if-no-files-found: warn
