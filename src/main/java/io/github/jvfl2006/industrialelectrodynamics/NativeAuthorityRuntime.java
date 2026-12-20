@@ -667,6 +667,30 @@ public final class NativeAuthorityRuntime {
         validation.prune(grid);
         for(var d:grid.deviceSpecs()){
             if(d.type().equals(NativeCableJunction.TYPE)){NativeCableJunction.point(d);continue;}
+            // A lost/cancelled removal callback must not strand the entire
+            // dimension on a permanently invalid master. Only retire an identity
+            // when the loaded world proves that its block has been replaced or
+            // a different live device now owns its position. Unloaded chunks,
+            // changed orientation and temporarily missing BEs are not proof.
+            var masterPos=net.minecraft.core.BlockPos.of(d.position());
+            var masterState=NativeLoadedWorld.state(level,masterPos);
+            var masterEntity=masterState==null?null:NativeLoadedWorld.entity(level,masterPos);
+            if(masterState!=null){
+                boolean sameIdentity=masterEntity instanceof IedDeviceBlockEntity view&&view.matchesNativeIdentity(d.id(),d.type());
+                boolean replacement=masterEntity instanceof IedDeviceBlockEntity view&&!view.isRemoved()
+                    &&view.nativeDeviceToken()!=null&&!d.id().equals(view.nativeDeviceToken());
+                if(!sameIdentity){
+                    // Do not parse a large footprint again on the usual path.
+                    var expected=PersistentGridFootprint.read(d.state()).masterOnly().cells().get(0).block();
+                    var actual=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(masterState.getBlock()).toString();
+                    boolean definitelyAbsent=!expected.equals(actual)&&!(masterState.getBlock() instanceof IedDeviceBlock);
+                    if(definitelyAbsent||replacement){
+                        removePhysical(level,data,d,null,null,masterPos);
+                        if(replacement)queuePlacement(level,masterPos);
+                        return false;
+                    }
+                }
+            }
             // Reuse the supervisor footprint observation in this synchronous
             // validation pass. Structural mutation invalidates the observation.
             PersistentGridFootprint observedFootprint=null;
@@ -721,17 +745,17 @@ public final class NativeAuthorityRuntime {
                 else if(status==PersistentGridFootprint.Status.COMPLETE&&!d.state().getCompound("IEDTransformer").getBoolean("formed")&&grid.incidentCables(d.id()).isEmpty()){var layout=NativeTransformerStructure.scan(level,pos);if(layout!=null){var settings=grid.deviceState(d.id()).getCompound("IEDTransformer");if((long)layout.primary()*settings.getInt("p")<=6400&&(long)layout.secondary()*settings.getInt("s")<=6400){var id=d.id();data.queueEdit(g->g.updateTransformerStructure(id,layout));return false;}}}
             }
             if(d.type().startsWith("conductor:")){
-                var s=NativeLoadedWorld.state(level,net.minecraft.core.BlockPos.of(d.position()));
+                var s=masterState;
                 if(s!=null&&(!s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)||!s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING).getName().equals(d.state().getCompound("IEDConductor").getString("axis"))))throw new IllegalStateException("conductor orientation changed without topology transaction");
             }
             var fp=observedFootprint==null?PersistentGridFootprint.read(d.state()):observedFootprint;
             var footprintStatus=observedStatus==null?fp.verify(level):observedStatus;
             if(fp.master()!=d.position()||footprintStatus==PersistentGridFootprint.Status.BROKEN)
                 throw new IllegalStateException("native device footprint changed at "+d.position());
-            var pos=net.minecraft.core.BlockPos.of(d.position());
-            boolean loaded=NativeLoadedWorld.loaded(level,pos);
+            var pos=masterPos;
+            boolean loaded=masterState!=null;
             if(loaded){
-                if(!(NativeLoadedWorld.entity(level,pos) instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
+                if(!(masterEntity instanceof IedDeviceBlockEntity view)||!view.matchesNativeIdentity(d.id(),d.type()))
                     throw new IllegalStateException("native device identity changed at "+pos);
                 resident.put(d.position(),new NativeDeviceViewOwner.View<>(d.id(),view));
             }

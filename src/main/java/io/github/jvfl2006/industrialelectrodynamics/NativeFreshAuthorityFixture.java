@@ -162,10 +162,24 @@ public final class NativeFreshAuthorityFixture {
                     require(owner.totalTicks()<=modularBrokenAt+1,"broken core solved after physical destruction");
                     require(level.getGameTime()-modularBrokenWorldTick<=40,"broken core remained active");return;
                 }
+                modularBrokenAt=owner.totalTicks();modularBrokenWorldTick=level.getGameTime();
                 require(level.removeBlock(modularPos,false),"modular removal");
                 for(int x=1;x<=3;x++)for(int y=-1;y<=1;y++)if(x!=2||y!=0)level.removeBlock(modularPos.offset(x,y,0),false);
+                // Disposable-world fault injection: lose the unaccepted removal
+                // transaction. Runtime validation must retire the proven missing
+                // master, rather than restore the same ghost graph forever.
+                require(grid.deviceSpec(modularId).isPresent(),"expected detached removal before acceptance");
+                owner.fail("fixture: interrupted modular removal");
+                phase=1120;return;
+            }
+            if(phase==1120){
+                if(grid.deviceSpec(modularId).isPresent()){
+                    require(owner.totalTicks()<=modularBrokenAt+1,"retired modular master solved after removal");
+                    require(level.getGameTime()-modularBrokenWorldTick<=40,"modular removal left ghost device");return;
+                }
                 require(grid.deviceAt(modularPos.asLong()).isEmpty(),"modular removal left device");
                 LogUtils.getLogger().info("IED_NATIVE_MODULAR_PASS: core formed, invalidated and removed without replacing identity");
+                LogUtils.getLogger().info("IED_NATIVE_GHOST_RETIREMENT_PASS: interrupted physical removal recovered without world quarantine");
                 phase=157;return;
             }
             if(phase==157){
