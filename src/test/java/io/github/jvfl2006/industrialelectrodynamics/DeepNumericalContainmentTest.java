@@ -62,7 +62,7 @@ class DeepNumericalContainmentTest {
                     try{if(!release.await(20,TimeUnit.SECONDS))throw new IllegalStateException("fixture escape deadline");}
                     catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
                 });
-            },e->{throw new AssertionError(e);}));
+            },e->{if(e!=null)throw new AssertionError(e);}));
             o.finishPending(true);
             boolean timely=false,afterWatchdog=false,lateSafe=false;
             try{
