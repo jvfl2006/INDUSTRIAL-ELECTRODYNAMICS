@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "as_of": "2026-12-21",
+  "repository": "jvfl2006/INDUSTRIAL-ELECTRODYNAMICS",
+  "active_branch": "dev/ied-173-renewed-2",
+  "default_branch": "main",
+  "code_anchor": "968660d410117c4ea85c3036331f2e635cbd5f44",
+  "prior_handoff_anchor": "b886a4bac173d58857ccb8178493fca3c23847b3",
+  "snapshot_tree": "967a6911303bcac3d34defd2e229fe7f02c21607",
+  "tracked_blobs_prior": 2406,
+  "version": "0.5.0-alpha.8-integrated-collector-ror.173-renewed.2-candidate.6.1-ror-registry.1-linktool.2-multipanel.1-linktool.3",
+  "base_user_reported_good": "161cdfde0bf73be7bbabbe5b5826400406fbdf26",
+  "environment": {
+    "minecraft": "1.20.1",
+    "forge": "47.4.28",
+    "java": 17,
+    "gradle": "8.8",
+    "gradle_wrapper": false,
+    "ejml": "0.44.0",
+    "architectury_required": true,
+    "power_grid_required": false,
+    "hbm_optional": true
+  },
+  "priority": [
+    "Preserve world/solver containment; diagnose regressions if present",
+    "Refine universal virtual channels and existing IED panels",
+    "Verify actual adapter and graphical-client coverage"
+  ],
+  "excluded": [
+    "experimental standalone DC-DC from old 173",
+    "OpenComputers for now",
+    "custom programmable blocks for now",
+    "unrequested solver modifications during UI/ROR"
+  ],
+  "evidence": {
+    "build_run": 50728652735,
+    "build_job": 156537203081,
+    "build": "success",
+    "audit_job": 156537202877,
+    "audit": "failure",
+    "artifact": 17406474616,
+    "artifact_expiration": "2027-03-21T04:31:14Z",
+    "real_forge_recovery_run": 50728652767,
+    "real_forge_recovery": "5 jobs passed",
+    "deep_run": 50728652802,
+    "deep": "numerical passed; disk failed",
+    "chaos_run": 50728652746,
+    "chaos": "concurrency and dimension-proxy failed",
+    "stability_run": 50728652757,
+    "stability": "current-contract failed; some restart jobs in progress at inspection",
+    "user_plant_working": "user report only",
+    "latest_gui_verified": false
+  },
+  "instructions": "Resolve live HEAD first; do not assume this snapshot is up to date. Detailed evidence and caveats in EVIDENCE_LEDGER.md. Docs pass does not run tests.",
+  "entry_points": [
+    "../../AGENTS.md",
+    "../../GEMINI.md",
+    "START_HERE.md",
+    "MAINTAINER_PROTOCOL.md",
+    "REPOSITORY_MAP.md",
+    "USER_REQUIREMENTS.md",
+    "BUILD_RUNBOOK.md",
+    "RELIABILITY_RUNBOOK.md",
+    "INSTRUMENTATION_ACCEPTANCE.md",
+    "EVIDENCE_LEDGER.md",
+    "VERSION_LINEAGE.md",
+    "inventory/README.md"
+  ]
+}

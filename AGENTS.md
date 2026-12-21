@@ -1,12 +1,17 @@
-# Industrial Electrodynamics — maintainer instructions
-Read docs/project/HANDOVER.md first, then all docs/project records and relevant existing technical docs. These instructions apply to humans and automated contributors.
-- Preserve full mod functionality, registry IDs, assets, interfaces and existing worlds. Never replace the full mod with a limited prototype.
-- Functional pre-migration baseline: build-129.3-cable-render, f4672ab62da3ae3c7b5cd8a9f94511d7bb1c0b5c. Working branch is build-130-consolidation; not the baseline.
-- Verify actual source, commits, CI and test output. Distinguish implemented, tested, reported, planned and unknown. Never claim a build or test ran without evidence.
-- Native engine must ultimately activate automatically, no manual JVM flags or silent fallback; PG optional compatibility only. Do not switch live ownership until migration and persistence are verified.
-- Keep one authoritative simulation per circuit; no double energy integration. Chunk residency is not topology deletion.
-- Preserve experimental branches. Do not force push, delete history, or overwrite baseline.
-- Update HANDOVER, MIGRATION_STATUS, TEST_HISTORY, BACKLOG and DECISIONS as applicable with every build. Record exact commit, test commands/results, blockers and intentional behavior changes.
-- User-facing help and interfaces should support pt-BR and en-US. Keep realistic physics accessible, avoid needless gameplay bureaucracy.
-- Laboratory is not a required deliverable. HBM is outside initial scope. Do not add new features during ownership migration unless necessary.
-- Follow docs/project/MIGRATION_EXECUTION_PLAN.md for grouped migration and exit gates; consult PG_DEPENDENCY_INVENTORY.json. Keep PG installed until static and behavioral preflight gates are met. No no-PG startup before then. Do not claim complete independence from partial layer checks.
+# IED — standing instructions for maintainers and coding agents
+## Before taking any action
+1. Resolve actual branch HEAD and inspect clean/dirty state. Work on `dev/ied-173-renewed-2` unless owner explicitly changes direction. Default main and old build-130-consolidation references are historical. Read `GEMINI.md`, `docs/handoff/START_HERE.md`, and relevant modules in the handoff; follow nearest nested instructions if present.
+2. Read user request literally; distinguish investigation, planning, source edit, compilation, release and world repair. Do not do extra work outside authorized scope. Communicate in Brazilian Portuguese. Don't claim unobserved results.
+3. Locate source, tests, resources, registration, persistence, networking and CI using the repository map and actual call graph. Check old docs against the source. Never replace working systems with incomplete prototypes.
+
+## Nonnegotiable invariants
+- Preserve saves, stable registry IDs, UUIDs, NBT, cable/terminal identity, structures, translations and existing features. Preserve one authoritative simulation per circuit. Chunk residency is not topology removal. No duplicate energy accounting.
+- No dimension-wide or indefinite solver shutdown as normal response to localized failures. Local recovery/retry, bounded work, generation-fenced publication; preserve legitimate energy and damage semantics. Do not hide faults, disable protection indiscriminately or fabricate samples.
+- 172.69 exact code is recovery comparison baseline. Never import discarded experimental 173 DC-DC devices. No destructive reset, delete save, force push, history rewrite or branch deletion. Repair against cloned disposable world first.
+- Native-only runtime: do not silently reintroduce Power Grid dependency, switch ownership or add new dependencies. Preserve optional integrations' absence behavior. HBM work now in scope; earlier "HBM outside scope" is superseded. Do not copy third-party assets or bypass license requirements.
+- ROR/UI work must not touch numerical solver. No OpenComputers or custom programmable blocks unless owner explicitly requests. Keep HBM native torch RTTY separate from read-only virtual named telemetry.
+- Keep test history intact. A passed build is not a passed audit. No green-by-deleting-tests, fake metrics, smoke-test inflation or claim that proxy equals actual Forge. Distinguish exact baseline, current contract, historical test, unit, game, user report, planned and unknown.
+- Java 17, installed Gradle 8.8, current checked-in scripts/workflows. Version uniquely for functional builds, record build SHA and run/job/artifact. Prefer targeted tests; no pointless compute/polling.
+- Preserve Portuguese/English localization, industrial aesthetic and practical UI. Keep server authority on packet validation; no client trusted measurements.
+- Maintain docs with each meaningful change: dated checkpoint, exact commit, changed paths, evidence, remaining gaps. See `docs/handoff/MAINTAINER_PROTOCOL.md`. Do not expose personal/secret data.
+Original instructions retained at `docs/historical/pre-handoff-AGENTS.md`; historical migration constraints remain useful context but obsolete branch and scope instructions do not override these rules.

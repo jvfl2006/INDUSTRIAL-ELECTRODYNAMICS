@@ -1,56 +1,25 @@
-# Industrial Electrodynamics
+# Industrial Electrodynamics (IED)
 
-**Experimental electrical and electromechanical simulation for Minecraft Forge 1.20.1.**
+Experimental industrial electrical and electromechanical simulation for Minecraft Forge 1.20.1. Closed-alpha maturity: not a real-world electrical engineering or safety design tool.
 
-![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-green) ![Forge 47.4.28](https://img.shields.io/badge/Forge-47.4.28-orange) ![Java 17](https://img.shields.io/badge/Java-17-blue) ![Status](https://img.shields.io/badge/Status-Closed%20Alpha-yellow)
+## Where development actually happens
 
-IED is an educational laboratory and industrial power-system addon built on Create: Power Grid. Its goal is to make electrical engineering concepts tangible through configurable circuits, instrumentation and large-scale equipment, while preserving the enjoyment of Minecraft. Technical review, reproducible experiments and correction of implementation errors are central to its development.
+**Working branch: [dev/ied-173-renewed-2](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/tree/dev/ied-173-renewed-2).** The default branch and historical documents may describe older builds. Do not use them to decide current scope.
 
-## Start here — closed alpha
+- [AI maintainer instructions](GEMINI.md) — Gemini, Codex, other assistants.
+- [Maintainer rules](AGENTS.md) — persistent rules for humans and agents.
+- [Current handoff](docs/handoff/START_HERE.md) — evidence, priorities and detailed navigation.
+- [Repository map](docs/handoff/REPOSITORY_MAP.md) — all directory roles, indexed snapshot and history.
+- [Build and test](docs/handoff/BUILD_RUNBOOK.md) — actual commands, outputs, evidence.
+- [Issue triage and user requirements](docs/handoff/USER_REQUIREMENTS.md).
+- [Historical technical documentation](docs/project/HANDOVER.md) — retain, but current rules take precedence.
 
-**Current development candidate: Alpha 7, build 128.1**, rebuilt directly from the recommended build 127.1. This is the main development version; installation is pending CI and client validation.
+Current code anchor: `968660d410117c4ea85c3036331f2e635cbd5f44` (LinkTool 3). Package built successfully, historical fault audit failed; no general stable-release claim. See [CI evidence](docs/handoff/EVIDENCE_LEDGER.md). The emergency rollback anchor is exact 172.69, `161cdfde0bf73be7bbabbe5b5826400406fbdf26`, reported functional by owner; a world saved with experimental DC-DC may first need narrow rescue.
 
-- [Current build and CI](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/workflows/build.yml?query=branch%3Aalpha7-tesla)
-- [Build 127.1 fallback](https://github.com/jvfl2006/INDUSTRIAL-ELECTRODYNAMICS/actions/runs/47231612207/artifacts/15785094226)
-- [Installation and first circuit](docs/INSTALLATION.md)
-- [Experimental test protocol](docs/TESTING.md)
-- [Long-distance grid changes and remaining work](docs/LONG_DISTANCE_GRID.md)
+## Scope
+Native electrical authority, AC/DC and three phase, sources, R/C/L, protection, transformers, batteries, generators, high-voltage infrastructure, measurement, heat and in-game electrical effects. Leviathan steam turbine, Create mechanical coupling, Forge Energy, optional HBM steam and radio telemetry, virtual instrument channels and independent IED monitoring panels. Maturity and real-client coverage differ per family. Experimental 173 DC-DC devices excluded from Renewed; programmable blocks and OpenComputers deferred.
 
-Build 128.1 preserves the 127.1 electrical implementation and adds client cable visibility and related tests. It contains no remote testing addon or Supabase integration. Independent graphical validation is pending. Persistent simulation of unloaded electrical components and Distant Horizons compatibility remain future work. Logical build numbers are set in gradle.properties; Actions run numbers are separate.
+## Build
+JDK 17, installed Gradle 8.8 (no wrapper on this branch), Python 3, FFmpeg. Read [build.gradle](build.gradle) and [actual CI](.github/workflows/ied-173-renewed.yml). Pinned dependencies are in `gradle.properties` and `META-INF/mods.toml`. Power Grid is not mandatory in this native-only candidate; Create optional at runtime, Architectury mandatory. HBM is not bundled. Use the reobfuscated `-all.jar` with pinned EJML; check exact artifact and test evidence.
 
-Use a separate creative test world, keep backups and report the exact JAR version. Do not assume that worlds created in one experimental build can safely be opened in another.
-
-## What is in development?
-
-| System | Implemented families / experimental features |
-| --- | --- |
-| Laboratory | Programmable AC/DC and three-phase sources, resistors, capacitors, reactors, block-based voltage/frequency and current meters, oscilloscope, portable DM-300 clamp multimeter |
-| Transformers | Compact and modular assemblies, configurable windings, magnetic coupling, approximate saturation |
-| Three-phase power | Star/delta boards, neutral connections, line models and diagnostics |
-| Power conversion | Single/three-phase diode rectifiers and averaged inverters |
-| Protection | Fuses, breakers, residual-current, voltage, overload and phase-monitor protection |
-| Infrastructure | Busbars, instrument transformers, substations, towers, electrodes and cables with material/section/thermal properties |
-| Energy storage | Configurable lead-acid construction, material and layout editor, diagnostics, powered CC/CV bench charger |
-| High voltage | Modular Tesla coil, simulated arcs, corona, contact, insulation and grounding effects |
-
-These features exist in the development source; their implementation and validation maturity differ. See [component guide](docs/COMPONENTS.md) and [physics reference](docs/PHYSICS.md).
-
-## Technical approach
-
-SI quantities, solver-derived measurements, explicit return paths, reactive companion models and finite energy budgets where implemented. IED extends the Power Grid backend rather than replacing it. Energy conservation is a validation objective, not a claim of perfect conservation in every circuit or topology change.
-
-## Documentation
-
-[Dependencies](docs/DEPENDENCIES.md) · [Physics](docs/PHYSICS.md) · [Components](docs/COMPONENTS.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
-
-Screenshots and annotated circuit diagrams will be added after the test round; see [image guidelines](docs/images/README.md).
-
-## Build from source
-
-JDK 17, Gradle 8.8 and the pinned dependencies are required. Use the [CI workflow](.github/workflows/build.yml) as the build reference, including electrical audio generation. Run `gradle --no-daemon clean build` after preparing the required assets. CI development versions use the logical build number in gradle.properties and the workflow attempt; artifact names also include the unique workflow run ID.
-
-## Project status and safety
-
-The repository is private during closed testing. The project license is pending; no permission for public redistribution is implied. Third-party mods are not bundled. IED is independent of the dependency authors. Immersive Engineering and HBM integration are not current requirements.
-
-This is a game-scale educational approximation, not certified engineering, medical, electrical-safety or design software. Never use game behavior to establish real safe voltages, PPE, equipment ratings or procedures.
+Project license pending / All Rights Reserved per mod metadata. Repository visibility is not permission to redistribute. Preserve third-party attribution. Original older README preserved [here](docs/historical/pre-handoff-README.md).
