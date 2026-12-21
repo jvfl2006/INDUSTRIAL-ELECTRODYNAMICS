@@ -3418,7 +3418,7 @@
   "ied.link.no_source": "Clique numa máquina para capturar leituras",
   "ied.link.metric": "Grandeza",
   "ied.link.channel": "Canal",
-  "ied.link.assign": "Criar / atualizar canal",
+  "ied.link.assign": "Salvar canal",
   "ied.link.select": "Selecionar",
   "ied.link.remove": "Excluir",
   "ied.link.refresh": "Atualizar lista",
@@ -3427,5 +3427,9 @@
   "ied.link.linked": "Painel vinculado a %s",
   "ied.link.unlinked": "Painel desvinculado",
   "ied.link.denied": "Vínculo negado, leitura indisponível ou limite atingido",
-  "ied.link.unsupported": "Nenhuma fonte de telemetria compatível aqui"
+  "ied.link.unsupported": "Nenhuma fonte de telemetria compatível aqui",
+  "ied.link.search": "Buscar",
+  "ied.link.channels": "Canais",
+  "ied.link.confirm_delete": "Confirmar",
+  "ied.link.confirm_update": "Confirmar mudança"
 }

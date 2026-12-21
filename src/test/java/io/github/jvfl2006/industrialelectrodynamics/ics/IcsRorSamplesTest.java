@@ -52,4 +52,21 @@ class IcsRorSamplesTest {
         assertEquals(IcsRorSamples.MAX_VALUES,readings.size());
         assertTrue(count.get()<=IcsRorSamples.MAX_VALUES);
     }
+    @Test void caseSensitiveAdvertisedGettersAndBooleanStates(){
+        var values=IcsRorSamples.typed(new String[]{"VAL:burnRate","VAL:active","VAL:state","FUN:ignored"},key->switch(key){
+            case "VAL:burnRate" -> "87.5";
+            case "VAL:active" -> "true";
+            case "VAL:state" -> "off";
+            default -> null;
+        });
+        assertEquals(87.5,values.get("hbm_burnrate").value());
+        assertEquals(new IcsRorSamples.Sample(1,"bool"),values.get("hbm_active"));
+        assertEquals(new IcsRorSamples.Sample(0,"bool"),values.get("hbm_state"));
+        assertEquals(3,values.size());
+    }
+    @Test void normalizedFallbackAndTextStatesRemainUnavailable(){
+        var values=IcsRorSamples.typed(new String[]{"VAL:MixedCase","VAL:recipe"},key->key.equals("VAL:mixedcase")?"12":"unknown");
+        assertEquals(12,values.get("hbm_mixedcase").value());
+        assertFalse(values.containsKey("hbm_recipe"));
+    }
 }

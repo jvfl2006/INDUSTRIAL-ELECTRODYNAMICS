@@ -5,7 +5,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,7 +15,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class UniversalLinkNetwork {
-    private static final String VERSION="1";
+    private static final String VERSION="2";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"universal_link"),()->VERSION,VERSION::equals,VERSION::equals);
     static final int SELECT=0,ASSIGN=1,REMOVE=2,REFRESH=3;
     record Command(InteractionHand hand,int action,String channel,String metric){}
@@ -35,7 +34,9 @@ final class UniversalLinkNetwork {
         var tag=new CompoundTag();var list=new ListTag();
         for(String channel:state.owned(player.getUUID())){
             var e=state.ownedEntry(player.getUUID(),channel);var row=new CompoundTag();
-            row.putString("name",channel);row.putString("metric",e.source().metric());row.putString("block",e.source().block());list.add(row);
+            row.putString("name",channel);row.putString("metric",e.source().metric());row.putString("block",e.source().block());
+            var pos=net.minecraft.core.BlockPos.of(e.source().pos());row.putString("coords",pos.getX()+", "+pos.getY()+", "+pos.getZ());
+            putReading(row,state.reading(player.getUUID(),channel,player.serverLevel().getGameTime()));list.add(row);
         }
         tag.put("channels",list);String selected=UniversalLinkItem.selected(stack);
         tag.putString("selected",state.ownedEntry(player.getUUID(),selected)!=null?selected:"");
@@ -43,10 +44,19 @@ final class UniversalLinkNetwork {
         if(pos!=null){
             tag.putString("source",UniversalLinkChannels.blockId(player.serverLevel(),pos));
             tag.putString("coords",pos.getX()+", "+pos.getY()+", "+pos.getZ());
-            for(String metric:UniversalLinkChannels.metrics(player.serverLevel(),pos))metrics.add(StringTag.valueOf(metric));
+            var bus=io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.bus(player.serverLevel());
+            for(String metric:UniversalLinkChannels.metrics(player.serverLevel(),pos)){
+                var row=new CompoundTag();row.putString("metric",metric);
+                putReading(row,bus.current(io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.key(player.serverLevel(),pos,metric),player.serverLevel().getGameTime()));metrics.add(row);
+            }
         }
-        tag.put("metrics",metrics);
+        tag.put("metrics",metrics);tag.putInt("capacity",UniversalLinkChannels.MAX_PER_OWNER);
         CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new Snapshot(hand,open,tag));
+    }
+    private static void putReading(CompoundTag tag,io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBus.Reading reading){
+        boolean good=reading!=null&&reading.quality()==io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBus.Quality.GOOD&&reading.value().isPresent();
+        tag.putString("quality",reading==null?"OFFLINE":reading.quality().name());tag.putBoolean("available",good);
+        if(good){tag.putDouble("value",reading.value().getAsDouble());tag.putString("unit",reading.unit());}
     }
     private static void receive(Command message,Supplier<NetworkEvent.Context> supplier){
         var ctx=supplier.get();
@@ -54,7 +64,13 @@ final class UniversalLinkNetwork {
             var player=ctx.getSender();if(player==null||player.isSpectator()||!player.getAbilities().mayBuild)return;
             var stack=player.getItemInHand(message.hand());if(!(stack.getItem() instanceof UniversalLinkItem))return;
             if(message.action()<SELECT||message.action()>REFRESH)return;
-            if(message.action()==REFRESH){sync(player,message.hand(),false);return;}
+            if(message.action()==REFRESH){
+                if(player.getCooldowns().isOnCooldown(stack.getItem()))return;
+                player.getCooldowns().addCooldown(stack.getItem(),10);
+                var pos=UniversalLinkItem.source(player,stack);
+                if(pos!=null&&UniversalLinkItem.canEditSource(player,pos))UniversalLinkChannels.observe(player.serverLevel(),pos);
+                sync(player,message.hand(),false);return;
+            }
             if(!UniversalLinkChannels.validName(message.channel()))return;
             var state=UniversalLinkChannels.get(player.serverLevel());
             boolean ok=false;

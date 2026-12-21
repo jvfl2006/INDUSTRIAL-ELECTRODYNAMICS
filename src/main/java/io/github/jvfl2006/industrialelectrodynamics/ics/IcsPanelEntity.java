@@ -98,6 +98,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
+                IcsLeviathanTelemetry.observe(server,target);
                 IcsHbmRbmkTelemetry.observe(server,target);
                 // Every 60 ticks archive a six-tick window, one distinct matrix slot per tick.
                 if((now/IcsMatrixState.CHANNELS)%10==0){
@@ -209,6 +210,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 io.github.jvfl2006.industrialelectrodynamics.IcsForgeCapabilityAdapter.observe(server,target);
                 IcsExternalTelemetryRegistry.observe(server,target);
                 IcsHbmRorTelemetry.observe(server,target);
+                IcsLeviathanTelemetry.observe(server,target);
                 IcsHbmRbmkTelemetry.observe(server,target);
             }
             var reading=IcsServerTelemetry.bus(server).current(IcsServerTelemetry.key(server,target,metric),now);

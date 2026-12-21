@@ -2,6 +2,7 @@ package io.github.jvfl2006.industrialelectrodynamics;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -12,70 +13,118 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
+/** Searchable two-column engineering handheld: live source readings and named channels. */
 final class UniversalLinkScreen extends Screen {
+    private record Row(String name,String metric,String quality,String unit,double value,boolean available,String block,String coords){
+        String reading(){return available?String.format(Locale.ROOT,"%.4g %s",value,unit).trim():quality;}
+    }
     private final InteractionHand hand;
-    private final List<String> channels=new ArrayList<>(),metrics=new ArrayList<>();
-    private String source="",coords="",selected="";
-    private int metricIndex,channelIndex;
-    private EditBox name;
-    private Button metricButton,channelButton,assignButton,selectButton,removeButton;
-    private UniversalLinkScreen(InteractionHand hand,CompoundTag data){
-        super(Component.translatable("ied.link.title"));this.hand=hand;load(data);
+    private final List<Row> metrics=new ArrayList<>(),channels=new ArrayList<>();
+    private final List<Button> metricRows=new ArrayList<>(),channelRows=new ArrayList<>();
+    private String source="",coords="",selected="",chosenMetric="",deleteConfirm="",updateConfirm="";
+    private int mo,co,capacity=128,refreshTicks;
+    private EditBox name,metricSearch,channelSearch;
+    private Button assign,remove;
+    private UniversalLinkScreen(InteractionHand hand,CompoundTag data){super(tr("title"));this.hand=hand;load(data);}
+    private static Component tr(String key){return Component.translatable("ied.link."+key);}
+    private static Row row(CompoundTag t,String key){
+        return new Row(t.getString(key),t.getString("metric"),t.getString("quality"),t.getString("unit"),
+            t.getDouble("value"),t.getBoolean("available")&&Double.isFinite(t.getDouble("value")),t.getString("block"),t.getString("coords"));
+    }
+    private void load(CompoundTag data){
+        if(data==null)return;
+        channels.clear();metrics.clear();
+        for(var raw:data.getList("channels",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&channels.size()<128)channels.add(row(r,"name"));
+        for(var raw:data.getList("metrics",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&metrics.size()<256)metrics.add(row(r,"metric"));
+        source=data.getString("source");coords=data.getString("coords");selected=data.getString("selected");
+        capacity=Math.max(1,Math.min(128,data.getInt("capacity")));
+        if(metrics.stream().noneMatch(r->r.name().equals(chosenMetric)))chosenMetric="";
+        if(chosenMetric.isEmpty()&&!metrics.isEmpty())chosenMetric=metrics.get(0).name();
+        if(!deleteConfirm.equals(selected))deleteConfirm="";
     }
     static void receive(UniversalLinkNetwork.Snapshot packet){
         var mc=Minecraft.getInstance();
         if(mc.player==null||!(mc.player.getItemInHand(packet.hand()).getItem() instanceof UniversalLinkItem))return;
         if(mc.screen instanceof UniversalLinkScreen screen&&screen.hand==packet.hand()){
-            String entered=screen.name==null?"":screen.name.getValue();screen.load(packet.data());screen.clearWidgets();screen.init();
-            if(screen.name!=null&&!entered.isEmpty())screen.name.setValue(entered);
+            screen.load(packet.data());screen.updateRows();
         }else if(packet.open())mc.setScreen(new UniversalLinkScreen(packet.hand(),packet.data()));
     }
-    private void load(CompoundTag data){
-        if(data==null)return;
-        String prior=metrics.isEmpty()?"":metrics.get(Math.min(metricIndex,metrics.size()-1));
-        channels.clear();metrics.clear();
-        for(var raw:data.getList("channels",Tag.TAG_COMPOUND)){
-            if(raw instanceof CompoundTag row&&channels.size()<32)channels.add(row.getString("name"));
-        }
-        var list=data.getList("metrics",Tag.TAG_STRING);
-        for(int i=0;i<Math.min(96,list.size());i++)metrics.add(list.getString(i));
-        source=data.getString("source");coords=data.getString("coords");selected=data.getString("selected");
-        channelIndex=Math.max(0,channels.indexOf(selected));metricIndex=Math.max(0,metrics.indexOf(prior));
+    private int w(){return Math.min(480,width-12);}
+    private int rows(){return Math.max(2,Math.min(7,(height-126)/20));}
+    private int h(){return 126+20*rows();}
+    private int x(){return (width-w())/2;}
+    private int y(){return (height-h())/2;}
+    private int cw(){return (w()-32)/2;}
+    private int right(){return x()+20+cw();}
+    private int rowY(){return y()+58;}
+    private List<Row> filtered(List<Row> values,EditBox filter){
+        String q=filter==null?"":filter.getValue().toLowerCase(Locale.ROOT).trim();
+        return values.stream().filter(r->(r.name()+" "+r.metric()+" "+r.block()+" "+r.unit()).toLowerCase(Locale.ROOT).contains(q)).toList();
     }
-    private String channel(){return channels.isEmpty()?"":channels.get(channelIndex);}
-    private String metric(){return metrics.isEmpty()?"":metrics.get(metricIndex);}
-    private Component tr(String key){return Component.translatable("ied.link."+key);}
-    private int left(){return (width-320)/2;} private int top(){return (height-210)/2;}
+    private void page(int side,int delta){
+        if(side==0)mo=Math.max(0,mo+delta);else co=Math.max(0,co+delta);updateRows();
+    }
+    private void updateRows(){
+        if(metricRows.isEmpty()||channelRows.isEmpty())return;
+        var ms=filtered(metrics,metricSearch);var cs=filtered(channels,channelSearch);
+        mo=Math.min(mo,Math.max(0,ms.size()-rows()));co=Math.min(co,Math.max(0,cs.size()-rows()));
+        for(int i=0;i<rows();i++){
+            configureRow(metricRows.get(i),ms,mo+i,chosenMetric);
+            configureRow(channelRows.get(i),cs,co+i,selected);
+        }
+        if(assign!=null){assign.active=!chosenMetric.isEmpty()&&!source.isEmpty();assign.setMessage(tr(updateConfirm.isEmpty()?"assign":"confirm_update"));}
+        if(remove!=null){remove.active=!selected.isEmpty();remove.setMessage(tr(deleteConfirm.equals(selected)&&!selected.isEmpty()?"confirm_delete":"remove"));}
+    }
+    private void configureRow(Button button,List<Row> list,int index,String active){
+        boolean visible=index<list.size();button.visible=visible;button.active=visible;
+        if(visible){Row r=list.get(index);String marker=r.name().equals(active)?"* ":"";
+            String value=r.reading();int room=Math.max(12,cw()-13-font.width(value)-font.width(marker));
+            button.setMessage(Component.literal(marker+font.plainSubstrByWidth(r.name(),room)+" "+value));
+        }
+    }
     @Override protected void init(){
-        int x=left(),y=top();
-        metricButton=addRenderableWidget(Button.builder(Component.literal(metric().isEmpty()?"—":metric()),b->{
-            if(!metrics.isEmpty()){metricIndex=(metricIndex+1)%metrics.size();b.setMessage(Component.literal(metric()));}
-        }).bounds(x+96,y+54,210,20).build());
-        metricButton.active=!metrics.isEmpty();
-        name=new EditBox(font,x+96,y+82,210,20,tr("channel"));name.setMaxLength(32);name.setValue(selected);addRenderableWidget(name);
-        assignButton=addRenderableWidget(Button.builder(tr("assign"),b->{
-            String value=name.getValue().trim();if(value.matches("[A-Za-z0-9_.-]{1,32}")&&!metric().isEmpty())
-                UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN,value,metric());
-        }).bounds(x+14,y+109,292,20).build());assignButton.active=!metrics.isEmpty();
-        channelButton=addRenderableWidget(Button.builder(Component.literal(channel().isEmpty()?"—":channel()),b->{
-            if(!channels.isEmpty()){channelIndex=(channelIndex+1)%channels.size();b.setMessage(Component.literal(channel()));}
-        }).bounds(x+14,y+146,158,20).build());channelButton.active=!channels.isEmpty();
-        selectButton=addRenderableWidget(Button.builder(tr("select"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.SELECT,channel(),"")).bounds(x+177,y+146,77,20).build());
-        removeButton=addRenderableWidget(Button.builder(tr("remove"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REMOVE,channel(),"")).bounds(x+259,y+146,47,20).build());
-        selectButton.active=removeButton.active=!channels.isEmpty();
-        addRenderableWidget(Button.builder(tr("refresh"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","")).bounds(x+14,y+176,292,20).build());
+        String oldName=name==null?selected:name.getValue(),mf=metricSearch==null?"":metricSearch.getValue(),cf=channelSearch==null?"":channelSearch.getValue();
+        metricRows.clear();channelRows.clear();
+        int left=x()+12,right=right(),yy=y(),col=cw();
+        metricSearch=new EditBox(font,left,yy+34,col-44,18,tr("search"));metricSearch.setMaxLength(48);metricSearch.setHint(tr("search"));metricSearch.setValue(mf);addRenderableWidget(metricSearch);
+        channelSearch=new EditBox(font,right,yy+34,col-44,18,tr("search"));channelSearch.setMaxLength(48);channelSearch.setHint(tr("search"));channelSearch.setValue(cf);addRenderableWidget(channelSearch);
+        for(int side=0;side<2;side++){int s=side,l=side==0?left:right;addRenderableWidget(Button.builder(Component.literal("<"),b->page(s,-rows())).bounds(l+col-42,yy+34,20,18).build());addRenderableWidget(Button.builder(Component.literal(">"),b->page(s,rows())).bounds(l+col-21,yy+34,20,18).build());}
+        for(int i=0;i<rows();i++){
+            final int slot=i;
+            metricRows.add(addRenderableWidget(Button.builder(Component.empty(),b->{var list=filtered(metrics,metricSearch);if(mo+slot<list.size()){chosenMetric=list.get(mo+slot).name();updateConfirm="";updateRows();}}).bounds(left,rowY()+20*i,col,18).build()));
+            channelRows.add(addRenderableWidget(Button.builder(Component.empty(),b->{var list=filtered(channels,channelSearch);if(co+slot<list.size()){
+                String id=list.get(co+slot).name();name.setValue(id);deleteConfirm="";UniversalLinkNetwork.request(hand,UniversalLinkNetwork.SELECT,id,"");
+            }}).bounds(right,rowY()+20*i,col,18).build()));
+        }
+        metricSearch.setResponder(v->{mo=0;updateRows();});channelSearch.setResponder(v->{co=0;updateRows();});
+        int mid=rowY()+20*rows()+4;
+        name=new EditBox(font,left,mid+12,w()-24,18,tr("channel"));name.setMaxLength(32);name.setValue(oldName);name.setHint(tr("channel"));addRenderableWidget(name);name.setResponder(v->{updateConfirm="";updateRows();});
+        int buttonY=mid+34, third=(w()-28)/3;
+        assign=addRenderableWidget(Button.builder(tr("assign"),b->{String id=name.getValue().trim();if(id.matches("[A-Za-z0-9_.-]{1,32}")&&!chosenMetric.isEmpty()){
+            if(channels.stream().anyMatch(r->r.name().equals(id))&&!id.equals(updateConfirm)){updateConfirm=id;updateRows();return;}
+            updateConfirm="";deleteConfirm="";UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN,id,chosenMetric);updateRows();}}).bounds(left,buttonY,third,20).build());
+        remove=addRenderableWidget(Button.builder(tr("remove"),b->{if(selected.isEmpty())return;if(!selected.equals(deleteConfirm)){deleteConfirm=selected;updateRows();return;}deleteConfirm="";UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REMOVE,selected,"");}).bounds(left+third+2,buttonY,third,20).build());
+        addRenderableWidget(Button.builder(tr("refresh"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","")).bounds(left+2*(third+2),buttonY,third,20).build());
+        updateRows();
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double delta){
+        if(my>=rowY()&&my<=rowY()+20*rows()&&mx>=x()&&mx<x()+w()){page(mx<right()?0:1,delta>0?-1:1);return true;}
+        return super.mouseScrolled(mx,my,delta);
     }
     @Override public boolean isPauseScreen(){return false;}
-    @Override public void tick(){super.tick();if(minecraft==null||minecraft.player==null||!(minecraft.player.getItemInHand(hand).getItem() instanceof UniversalLinkItem))onClose();}
+    @Override public void tick(){
+        super.tick();if(minecraft==null||minecraft.player==null||!(minecraft.player.getItemInHand(hand).getItem() instanceof UniversalLinkItem)){onClose();return;}
+        if(++refreshTicks%60==0)UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","");
+    }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
-        renderBackground(g);int x=left(),y=top();
-        g.fill(x,y,x+320,y+210,0xff14212b);g.fill(x,y,x+320,y+3,0xff39c4b2);
-        g.drawString(font,title,x+14,y+10,0xffe2eff4,false);
+        renderBackground(g);int left=x()+12,yy=y(),right=right(),col=cw(),mid=rowY()+20*rows()+4;
+        g.fill(x(),yy,x()+w(),yy+h(),0xff14212b);g.fill(x(),yy,x()+w(),yy+3,0xff39c4b2);
+        g.drawString(font,title,left,yy+8,0xffe2eff4,false);
         String src=source.isEmpty()?tr("no_source").getString():source+" @ "+coords;
-        g.drawString(font,font.plainSubstrByWidth(src,292),x+14,y+30,0xffaac7d1,false);
-        g.drawString(font,tr("metric"),x+14,y+60,0xffb5d3de,false);
-        g.drawString(font,tr("channel"),x+14,y+88,0xffb5d3de,false);
-        g.drawString(font,tr("selected").getString()+": "+selected,x+14,y+133,0xff70d9c6,false);
+        g.drawString(font,font.plainSubstrByWidth(src,col),left,yy+21,0xffaac7d1,false);
+        g.drawString(font,tr("channels").getString()+" "+channels.size()+"/"+capacity,right,yy+21,0xffaac7d1,false);
+        String info=tr("metric").getString()+": "+chosenMetric+" | "+tr("selected").getString()+": "+selected;
+        g.drawString(font,font.plainSubstrByWidth(info,w()-24),left,mid,0xff70d9c6,false);
         super.render(g,mouseX,mouseY,partial);
     }
 }

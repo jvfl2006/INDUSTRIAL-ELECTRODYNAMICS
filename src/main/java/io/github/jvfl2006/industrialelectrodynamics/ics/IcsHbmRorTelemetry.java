@@ -60,7 +60,7 @@ public final class IcsHbmRorTelemetry {
             // Always discover names at the target, never guess reactor metrics.
             Object rawInfo = api.info().invoke(target);
             if (!(rawInfo instanceof String[] advertised)) return 0;
-            var samples = IcsRorSamples.sample(advertised, name -> {
+            var samples = IcsRorSamples.typed(advertised, name -> {
                 try {
                     Object value = api.value().invoke(target, name);
                     return value instanceof String text ? text : null;
@@ -76,7 +76,7 @@ public final class IcsHbmRorTelemetry {
                 // ROR source strings are unitless. Unit inference without verified
                 // HBM documentation would misleadingly invent physical dimensions.
                 if (bus.publish(IcsServerTelemetry.key(level, pos, item.getKey()),
-                        tick, item.getValue(), "")) written++;
+                        tick, item.getValue().value(), item.getValue().unit())) written++;
             }
             return written;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {

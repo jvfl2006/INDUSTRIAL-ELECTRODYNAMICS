@@ -18,7 +18,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 /** Dimension-local, read-only, named telemetry channels. No solver writes or chunk tickets. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class UniversalLinkChannels extends SavedData {
-    public static final int MAX_CHANNELS=256, MAX_PER_OWNER=32, SAMPLES_PER_TICK=8;
+    public static final int MAX_CHANNELS=256, MAX_PER_OWNER=128, SAMPLES_PER_TICK=8;
     public record Source(long pos,String block,String metric){}
     public record Entry(UUID owner,Source source){}
     private record Sample(long captured,IcsSignalBus.Reading reading){}
@@ -88,6 +88,7 @@ public final class UniversalLinkChannels extends SavedData {
     public static void observe(ServerLevel level,BlockPos pos){
         // Failure of any optional adapter is local; the remaining adapters still run.
         try{IcsNativeReadAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
+        try{IcsLeviathanTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsForgeCapabilityAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsExternalTelemetryRegistry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsHbmRorTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
@@ -99,18 +100,19 @@ public final class UniversalLinkChannels extends SavedData {
         long now=level.getGameTime();
         return bus.signalsAt(level.dimension().location().toString(),pos.asLong()).stream()
             .filter(k->bus.current(k,now).quality()==IcsSignalBus.Quality.GOOD)
-            .map(IcsSignalBus.Key::metric).distinct().sorted().limit(96).toList();
+            .map(IcsSignalBus.Key::metric).distinct().sorted().limit(256).toList();
     }
     private void tick(ServerLevel level){
         if(channels.isEmpty())return;
         var keys=List.copyOf(channels.keySet());
+        var observed=new HashSet<Long>();
         for(int i=0;i<Math.min(SAMPLES_PER_TICK,keys.size());i++){
             String name=keys.get(Math.floorMod(cursor++,keys.size()));
             Entry entry=channels.get(name);
             var src=entry.source();var pos=BlockPos.of(src.pos());
             try{
                 if(!src.block().equals(blockId(level,pos))){samples.remove(name);continue;}
-                observe(level,pos);
+                if(observed.add(pos.asLong()))observe(level,pos);
                 long now=level.getGameTime();
                 var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,src.metric()),now);
                 if(reading.quality()!=IcsSignalBus.Quality.GOOD||reading.value().isEmpty())samples.remove(name);
