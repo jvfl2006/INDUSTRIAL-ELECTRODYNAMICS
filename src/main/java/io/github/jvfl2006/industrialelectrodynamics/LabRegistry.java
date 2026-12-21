@@ -75,6 +75,7 @@ public final class LabRegistry {
     public static final RegistryObject<Item> ROR_LEVER_ITEM=ITEMS.register("ror_lever",()->new BlockItem(ROR_LEVER.get(),new Item.Properties()));
     public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_DISPLAY=BLOCKS.register("ror_display",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.MONITOR));
     public static final RegistryObject<Item> ROR_DISPLAY_ITEM=ITEMS.register("ror_display",()->new BlockItem(ROR_DISPLAY.get(),new Item.Properties()));
+    public static final RegistryObject<Item> UNIVERSAL_LINK_TOOL=ITEMS.register("universal_link_tool",()->new UniversalLinkItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> ROR_DESIGNATOR=ITEMS.register("ror_designator",()->new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> ROR_PAGER=ITEMS.register("ror_pager",()->new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Block> ROR_TELEX=BLOCKS.register("ror_telex",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));

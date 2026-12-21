@@ -97,6 +97,6 @@ public final class IcsNativeReadAdapter {
                             long tick, CompoundTag panel, String key, String unit) {
         if (!panel.contains(key, 99)) return;
         double value = panel.getDouble(key);
-        if (Double.isFinite(value)) bus.publish(IcsServerTelemetry.key(level,pos,key),tick,value,unit);
+        if (Double.isFinite(value)) bus.publish(IcsServerTelemetry.key(level,pos,key.toLowerCase(java.util.Locale.ROOT)),tick,value,unit);
     }
 }

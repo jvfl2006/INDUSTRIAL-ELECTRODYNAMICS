@@ -47,6 +47,29 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private BlockPos target;
     private String metric = "rpm";
     private String radioChannel="";
+    private String virtualChannel="";
+    private UUID virtualOwner;
+    private boolean virtualInstrument(){return virtualOwner!=null&&!virtualChannel.isEmpty();}
+
+    /** Server-side tool binding; supports independent monitor variants without modifying HBM. */
+    public boolean bindVirtual(ServerPlayer player,String channel){
+        if(!(level instanceof ServerLevel server)||player.isSpectator()||!player.getAbilities().mayBuild
+                ||!level.mayInteract(player,worldPosition)||!canEdit(player)||matrixInstrument()
+                ||!(getBlockState().getBlock() instanceof IcsPanelBlock block)||block.form()==IcsPanelBlock.Form.BUTTON)return false;
+        int previous=redstoneOutput();
+        if(channel.isEmpty()){
+            if(!virtualInstrument())return false;
+            virtualChannel=""; virtualOwner=null;
+            target=radioInstrument()?worldPosition:null;metric=radioInstrument()?"rtty_value":"rpm";
+        }else{
+            if(UniversalLinkChannels.get(server).ownedEntry(player.getUUID(),channel)==null)return false;
+            virtualChannel=channel;virtualOwner=player.getUUID();target=worldPosition;metric="virtual_value";
+            requireCable=false;
+            IcsServerTelemetry.bus(server).publish(IcsServerTelemetry.key(server,worldPosition,metric),server.getGameTime(),Double.NaN,"");
+        }
+        resetAlarmStates();routeState=IcsNetworkRoutes.Status.DISCONNECTED;routeCheckedAt=Long.MIN_VALUE;
+        notifyUpdate();notifyRedstoneChange(previous);return true;
+    }
     private final IcsMatrixState matrix=new IcsMatrixState();
     private final IcsNetworkRoutes.Status[] matrixRoutes=new IcsNetworkRoutes.Status[IcsMatrixState.CHANNELS];
     private final long[] matrixRouteTicks=new long[IcsMatrixState.CHANNELS];
@@ -174,7 +197,12 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if(now%10==Math.floorMod(worldPosition.asLong(),10)){
-            if(radioInstrument()){
+            if(virtualInstrument()){
+                var sample=UniversalLinkChannels.get(server).reading(virtualOwner,virtualChannel,now);
+                var key=IcsServerTelemetry.key(server,worldPosition,"virtual_value");
+                if(sample!=null&&sample.value().isPresent())IcsServerTelemetry.bus(server).publish(key,now,sample.value().getAsDouble(),sample.unit());
+                else IcsServerTelemetry.bus(server).publish(key,now,Double.NaN,"");
+            }else if(radioInstrument()){
                 if(!radioChannel.isEmpty())IcsHbmRttyTelemetry.observe(server,worldPosition,radioChannel);
             }else{
                 io.github.jvfl2006.industrialelectrodynamics.IcsNativeReadAdapter.observe(server,target);
@@ -218,11 +246,12 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 ? b.form().name().toLowerCase(java.util.Locale.ROOT) : "monitor");
         out.putBoolean("linked", target != null);
         out.putString("metric", metric);
-        out.putString("radioChannel",radioChannel);
+        out.putString("radioChannel",virtualInstrument()?virtualChannel:radioChannel);
+        out.putString("virtualChannel",virtualChannel);
         out.putBoolean("wiredMode",requireCable);
         out.putBoolean("redstoneEnabled",redstoneEnabled);
         out.putInt("redstonePower",redstoneOutput());
-        out.putString("routeStatus",radioInstrument()?"RADIO":requireCable?routeState.name():"DIRECT");
+        out.putString("routeStatus",virtualInstrument()?"VIRTUAL":radioInstrument()?"RADIO":requireCable?routeState.name():"DIRECT");
         writeAlarmState(out,"high",high);
         writeAlarmState(out,"low",low);
         if (target != null) {
@@ -386,7 +415,9 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             String proposed=request.getString("channel");
             if(!proposed.isEmpty()&&!proposed.matches("[A-Za-z0-9_./:-]{1,48}"))
                 throw new IllegalArgumentException("Invalid radio channel");
-            if(!proposed.equals(radioChannel)){
+            boolean wasVirtual=virtualInstrument();
+            if(wasVirtual){virtualChannel="";virtualOwner=null;target=worldPosition;metric="rtty_value";}
+            if(wasVirtual||!proposed.equals(radioChannel)){
                 radioChannel=proposed;
                 IcsServerTelemetry.bus(server).publish(IcsServerTelemetry.key(server,worldPosition,"rtty_value"),
                         server.getGameTime(),Double.NaN,"");
@@ -396,7 +427,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         if("networkMode".equals(action)){
-            if(radioInstrument())throw new IllegalArgumentException("Wireless receiver has no cable route");
+            if(radioInstrument()||virtualInstrument())throw new IllegalArgumentException("Wireless receiver has no cable route");
             if(matrixInstrument()){
                 requireCable=request.getBoolean("wired");
                 for(int i=0;i<IcsMatrixState.CHANNELS;i++)resetMatrixRoute(i);
@@ -484,6 +515,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         }
         if ("unlink".equals(action)) {
             if(radioInstrument())throw new IllegalArgumentException("Configure the radio channel instead");
+            virtualChannel="";virtualOwner=null;
             target = null;
             metric = "rpm";
             resetAlarmStates();
@@ -505,6 +537,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             throw new IllegalArgumentException("ICS position outside world limits");
         // A remote machine may be unloaded. Do not force load it just to save a link.
         if(!next.equals(target)||!nextMetric.equals(metric))resetAlarmStates();
+        virtualChannel="";virtualOwner=null;
         target = next;
         metric = nextMetric;
         routeState=IcsNetworkRoutes.Status.DISCONNECTED;
@@ -589,6 +622,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             tag.put("IcsMatrixSlots",list);
         }
         tag.putString("IcsRadioChannel",radioChannel);
+        if(virtualInstrument()){tag.putString("IcsVirtualChannel",virtualChannel);tag.putUUID("IcsVirtualOwner",virtualOwner);}
         tag.putBoolean("IcsRequireCable",requireCable);
         tag.putBoolean("IcsRedstoneEnabled",redstoneEnabled);
         tag.put("IcsAlarmHigh",serializeAlarm(high));
@@ -648,7 +682,12 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         redstoneEnabled=tag.contains("IcsRedstoneEnabled",1)&&tag.getBoolean("IcsRedstoneEnabled");
         routeState=IcsNetworkRoutes.Status.DISCONNECTED;
         routeCheckedAt=Long.MIN_VALUE;
-        if(radioInstrument()){
+        String savedVirtual=tag.getString("IcsVirtualChannel");
+        virtualOwner=tag.hasUUID("IcsVirtualOwner")?tag.getUUID("IcsVirtualOwner"):null;
+        virtualChannel=UniversalLinkChannels.validName(savedVirtual)&&virtualOwner!=null?savedVirtual:"";
+        if(virtualInstrument()){
+            target=worldPosition;metric="virtual_value";requireCable=false;
+        }else if(radioInstrument()){
             target=worldPosition;
             metric="rtty_value";
             requireCable=false;

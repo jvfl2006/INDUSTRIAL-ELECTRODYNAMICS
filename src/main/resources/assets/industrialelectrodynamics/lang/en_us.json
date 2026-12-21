@@ -3412,5 +3412,20 @@
   "item.industrialelectrodynamics.ror_designator": "IED RoR — Designator (experimental base)",
   "item.industrialelectrodynamics.ror_pager": "IED RoR — Pager (experimental base)",
   "block.industrialelectrodynamics.ror_telex": "IED RoR — Telex (experimental base)",
-  "block.industrialelectrodynamics.ror_autocal": "IED RoR — Autocal (experimental base)"
+  "block.industrialelectrodynamics.ror_autocal": "IED RoR — Autocal (experimental base)",
+  "item.industrialelectrodynamics.universal_link_tool": "Universal Link Tool",
+  "ied.link.title": "Virtual channel manager",
+  "ied.link.no_source": "Click a machine to capture its readings",
+  "ied.link.metric": "Measurement",
+  "ied.link.channel": "Channel",
+  "ied.link.assign": "Create / update channel",
+  "ied.link.select": "Select",
+  "ied.link.remove": "Delete",
+  "ied.link.refresh": "Refresh list",
+  "ied.link.selected": "Selected",
+  "ied.link.select_first": "Select a channel first",
+  "ied.link.linked": "Panel linked to %s",
+  "ied.link.unlinked": "Panel unlinked",
+  "ied.link.denied": "Link denied, unavailable metric or channel limit",
+  "ied.link.unsupported": "No compatible telemetry source here"
 }

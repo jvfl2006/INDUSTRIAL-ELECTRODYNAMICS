@@ -3412,5 +3412,20 @@
   "item.industrialelectrodynamics.ror_designator": "IED RoR — Designador (base experimental)",
   "item.industrialelectrodynamics.ror_pager": "IED RoR — Pager (base experimental)",
   "block.industrialelectrodynamics.ror_telex": "IED RoR — Telex (base experimental)",
-  "block.industrialelectrodynamics.ror_autocal": "IED RoR — Autocal (base experimental)"
+  "block.industrialelectrodynamics.ror_autocal": "IED RoR — Autocal (base experimental)",
+  "item.industrialelectrodynamics.universal_link_tool": "Instrumento universal de linkagem",
+  "ied.link.title": "Gerenciador de canais virtuais",
+  "ied.link.no_source": "Clique numa máquina para capturar leituras",
+  "ied.link.metric": "Grandeza",
+  "ied.link.channel": "Canal",
+  "ied.link.assign": "Criar / atualizar canal",
+  "ied.link.select": "Selecionar",
+  "ied.link.remove": "Excluir",
+  "ied.link.refresh": "Atualizar lista",
+  "ied.link.selected": "Selecionado",
+  "ied.link.select_first": "Selecione um canal primeiro",
+  "ied.link.linked": "Painel vinculado a %s",
+  "ied.link.unlinked": "Painel desvinculado",
+  "ied.link.denied": "Vínculo negado, leitura indisponível ou limite atingido",
+  "ied.link.unsupported": "Nenhuma fonte de telemetria compatível aqui"
 }

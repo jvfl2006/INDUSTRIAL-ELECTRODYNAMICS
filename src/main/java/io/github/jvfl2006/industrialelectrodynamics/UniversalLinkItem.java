@@ -1,0 +1,66 @@
+package io.github.jvfl2006.industrialelectrodynamics;
+
+import io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity;
+import io.github.jvfl2006.industrialelectrodynamics.ics.UniversalLinkChannels;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+
+final class UniversalLinkItem extends Item {
+    UniversalLinkItem(Properties properties){super(properties);}
+    static String selected(ItemStack stack){return stack.getOrCreateTag().getString("IedLinkSelected");}
+    static void select(ItemStack stack,String channel){stack.getOrCreateTag().putString("IedLinkSelected",channel);}
+    static BlockPos source(ServerPlayer player,ItemStack stack){
+        var tag=stack.getTag();
+        if(tag==null||!tag.contains("IedLinkSource",4)||!tag.getString("IedLinkDimension").equals(player.serverLevel().dimension().location().toString()))return null;
+        var pos=BlockPos.of(tag.getLong("IedLinkSource"));
+        String block=UniversalLinkChannels.blockId(player.serverLevel(),pos);
+        if(block.isEmpty()||!tag.getString("IedLinkBlock").equals(block))return null;
+        return pos;
+    }
+    private static boolean permitted(ServerPlayer player,BlockPos pos){
+        return !player.isSpectator()&&player.getAbilities().mayBuild&&player.serverLevel().mayInteract(player,pos)
+            &&player.distanceToSqr(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)<=64;
+    }
+    static boolean canEditSource(ServerPlayer player,BlockPos pos){return permitted(player,pos);}
+    @Override public InteractionResult onItemUseFirst(ItemStack stack,UseOnContext context){
+        if(context.getLevel().isClientSide)return InteractionResult.SUCCESS;
+        if(!(context.getPlayer() instanceof ServerPlayer player))return InteractionResult.PASS;
+        var level=player.serverLevel();var pos=context.getClickedPos();
+        if(!permitted(player,pos))return InteractionResult.FAIL;
+        var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk==null)return InteractionResult.FAIL;
+        if(chunk.getBlockEntity(pos) instanceof IcsPanelEntity panel){
+            String channel=player.isShiftKeyDown()?"":selected(stack);
+            if(!player.isShiftKeyDown()&&channel.isEmpty()){
+                player.displayClientMessage(Component.translatable("ied.link.select_first"),true);return InteractionResult.SUCCESS;
+            }
+            if(panel.bindVirtual(player,channel)){
+                player.displayClientMessage(Component.translatable(channel.isEmpty()?"ied.link.unlinked":"ied.link.linked",channel),true);
+            }else player.displayClientMessage(Component.translatable("ied.link.denied"),true);
+            return InteractionResult.SUCCESS;
+        }
+        String id=UniversalLinkChannels.blockId(level,pos);
+        if(id.isEmpty()){player.displayClientMessage(Component.translatable("ied.link.unsupported"),true);return InteractionResult.SUCCESS;}
+        if(player.getCooldowns().isOnCooldown(this))return InteractionResult.SUCCESS;
+        player.getCooldowns().addCooldown(this,10);
+        UniversalLinkChannels.observe(level,pos);
+        var tag=stack.getOrCreateTag();
+        tag.putLong("IedLinkSource",pos.asLong());tag.putString("IedLinkDimension",level.dimension().location().toString());tag.putString("IedLinkBlock",id);
+        player.getInventory().setChanged();
+        UniversalLinkNetwork.sync(player,context.getHand(),true);
+        return InteractionResult.SUCCESS;
+    }
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
+        if(player instanceof ServerPlayer server&&!server.isSpectator())UniversalLinkNetwork.sync(server,hand,true);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
+    }
+}
