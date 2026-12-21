@@ -41,6 +41,7 @@ final class UniversalLinkNetwork {
         tag.put("channels",list);String selected=UniversalLinkItem.selected(stack);
         tag.putString("selected",state.ownedEntry(player.getUUID(),selected)!=null?selected:"");
         var pos=UniversalLinkItem.source(player,stack);var metrics=new ListTag();
+        tag.putBoolean("sourceEditable",!tool.viewer()&&pos!=null&&UniversalLinkItem.canEditSource(player,pos));
         if(pos!=null){
             tag.putString("source",UniversalLinkChannels.blockId(player.serverLevel(),pos));
             tag.putString("coords",pos.getX()+", "+pos.getY()+", "+pos.getZ());
@@ -86,7 +87,10 @@ final class UniversalLinkNetwork {
                     &&!player.getCooldowns().isOnCooldown(stack.getItem())){
                     player.getCooldowns().addCooldown(stack.getItem(),5);
                     UniversalLinkChannels.observe(player.serverLevel(),pos);
-                    if(UniversalLinkChannels.metrics(player.serverLevel(),pos).contains(message.metric()))
+                    var now=player.serverLevel().getGameTime();
+                    var reading=io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.bus(player.serverLevel())
+                        .current(io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.key(player.serverLevel(),pos,message.metric()),now);
+                    if(reading.observedAt(now))
                         ok=state.put(player.getUUID(),message.channel(),new UniversalLinkChannels.Source(pos.asLong(),UniversalLinkChannels.blockId(player.serverLevel(),pos),message.metric()));
                 }
             }

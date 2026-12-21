@@ -118,7 +118,7 @@ public final class UniversalLinkChannels extends SavedData {
                 if(observed.add(pos.asLong()))observe(level,pos);
                 long now=level.getGameTime();
                 var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,src.metric()),now);
-                if(reading.quality()!=IcsSignalBus.Quality.GOOD||reading.value().isEmpty())samples.remove(name);
+                if(!reading.observedAt(now))samples.remove(name);
                 else samples.put(name,new Sample(now,reading));
             }catch(RuntimeException|LinkageError ignored){samples.remove(name);}
         }

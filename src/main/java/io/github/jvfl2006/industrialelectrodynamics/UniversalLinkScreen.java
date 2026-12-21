@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -25,7 +26,7 @@ final class UniversalLinkScreen extends Screen {
     private int mo,co,capacity=128,refreshTicks,slot;
     private EditBox name,metricSearch,channelSearch;
     private Button assign,remove,slotButton;
-    private boolean viewer;
+    private boolean viewer,sourceEditable;
     private UniversalLinkScreen(InteractionHand hand,CompoundTag data){super(tr("title"));this.hand=hand;load(data);}
     private static Component tr(String key){return Component.translatable("ied.link."+key);}
     private static Row row(CompoundTag t,String key){
@@ -37,10 +38,12 @@ final class UniversalLinkScreen extends Screen {
         channels.clear();metrics.clear();
         for(var raw:data.getList("channels",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&channels.size()<128)channels.add(row(r,"name"));
         for(var raw:data.getList("metrics",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&metrics.size()<256)metrics.add(row(r,"metric"));
-        source=data.getString("source");coords=data.getString("coords");selected=data.getString("selected");
+        String nextSource=data.getString("source"),nextCoords=data.getString("coords");
+        if(!source.equals(nextSource)||!coords.equals(nextCoords)){chosenMetric="";updateConfirm="";}
+        source=nextSource;coords=nextCoords;selected=data.getString("selected");sourceEditable=data.getBoolean("sourceEditable");
         capacity=Math.max(1,Math.min(128,data.getInt("capacity")));slot=Math.max(0,Math.min(5,data.getInt("slot")));viewer=data.getBoolean("viewer");
-        if(metrics.stream().noneMatch(r->r.name().equals(chosenMetric)))chosenMetric="";
-        if(chosenMetric.isEmpty()&&!metrics.isEmpty())chosenMetric=metrics.get(0).name();
+        // Never substitute another metric after a refresh or a temporarily missing reading.
+        if(metrics.stream().noneMatch(r->r.name().equals(chosenMetric)&&r.available()))updateConfirm="";
         if(!deleteConfirm.equals(selected))deleteConfirm="";
     }
     static void receive(UniversalLinkNetwork.Snapshot packet){
@@ -73,13 +76,15 @@ final class UniversalLinkScreen extends Screen {
             configureRow(metricRows.get(i),ms,mo+i,chosenMetric);
             configureRow(channelRows.get(i),cs,co+i,selected);
         }
-        if(assign!=null){assign.active=!viewer&&!chosenMetric.isEmpty()&&!source.isEmpty();assign.setMessage(tr(updateConfirm.isEmpty()?"assign":"confirm_update"));}
+        if(assign!=null){assign.active=!viewer&&sourceEditable&&name!=null&&name.getValue().trim().matches("[A-Za-z0-9_.-]{1,32}")&&metrics.stream().anyMatch(r->r.name().equals(chosenMetric)&&r.available());assign.setMessage(tr(updateConfirm.isEmpty()?"assign":"confirm_update"));}
         if(slotButton!=null){slotButton.setMessage(Component.translatable("ied.link.slot",slot+1));slotButton.active=!viewer;}
         if(remove!=null){remove.active=!viewer&&!selected.isEmpty();remove.setMessage(tr(deleteConfirm.equals(selected)&&!selected.isEmpty()?"confirm_delete":"remove"));}
     }
     private void configureRow(Button button,List<Row> list,int index,String active){
         boolean visible=index<list.size();button.visible=visible;button.active=visible;
+        button.setTooltip(null);
         if(visible){Row r=list.get(index);String marker=r.name().equals(active)?"* ":"";
+            button.setTooltip(Tooltip.create(Component.literal(r.name()+" | "+r.reading()+(r.coords().isEmpty()?"":"\n"+r.metric()+" | "+r.block()+" @ "+r.coords()))));
             String value=r.reading();int room=Math.max(12,cw()-13-font.width(value)-font.width(marker));
             button.setMessage(Component.literal(marker+font.plainSubstrByWidth(r.name(),room)+" "+value));
         }

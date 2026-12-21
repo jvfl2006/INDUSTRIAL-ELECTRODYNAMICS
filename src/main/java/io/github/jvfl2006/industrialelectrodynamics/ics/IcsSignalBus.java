@@ -47,6 +47,8 @@ public final class IcsSignalBus {
             if (quality == Quality.GOOD && value.isEmpty())
                 throw new IllegalArgumentException("Good sample must contain a value");
         }
+        /** A channel sweep or binding must see an observation from this tick, not a cached good value. */
+        public boolean observedAt(long now) { return tick == now && quality == Quality.GOOD && value.isPresent(); }
         Reading withQuality(Quality target) { return new Reading(tick, value, unit, target); }
     }
 

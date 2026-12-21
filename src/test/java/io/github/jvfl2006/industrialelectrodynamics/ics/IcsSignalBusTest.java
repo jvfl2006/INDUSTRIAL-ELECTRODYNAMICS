@@ -24,6 +24,20 @@ final class IcsSignalBusTest {
         assertEquals(IcsSignalBus.Quality.STALE, bus.current(RPM, 5).quality(), "clock rewind is stale");
     }
 
+    @Test void channelSweepRequiresObservationFromCurrentTick() {
+        IcsSignalBus bus = new IcsSignalBus();
+        assertFalse(bus.current(RPM, 10).observedAt(10));
+        bus.publish(RPM, 10, 0, "rpm");
+        assertTrue(bus.current(RPM, 10).observedAt(10), "a real zero is valid");
+        assertFalse(bus.current(RPM, 11).observedAt(11), "cached GOOD is not a fresh observation");
+        assertFalse(bus.current(RPM, 51).observedAt(51), "expired observation");
+        assertFalse(bus.current(RPM, 9).observedAt(9), "clock rewind");
+        bus.publish(RPM, 12, Double.NaN, "rpm");
+        assertFalse(bus.current(RPM, 12).observedAt(12));
+        bus.publish(RPM, 13, 1500, "rpm");
+        assertTrue(bus.current(RPM, 13).observedAt(13), "recovery is immediate");
+    }
+
     @Test void nanAndInfinityRemainInvalidNotPretendZero() {
         IcsSignalBus bus = new IcsSignalBus();
         bus.publish(RPM, 5, Double.NaN, "rpm");
