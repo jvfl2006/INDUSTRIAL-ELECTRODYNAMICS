@@ -15,9 +15,9 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class UniversalLinkNetwork {
-    private static final String VERSION="2";
+    private static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"universal_link"),()->VERSION,VERSION::equals,VERSION::equals);
-    static final int SELECT=0,ASSIGN=1,REMOVE=2,REFRESH=3;
+    static final int SELECT=0,ASSIGN=1,REMOVE=2,REFRESH=3,SLOT=4;
     record Command(InteractionHand hand,int action,String channel,String metric){}
     record Snapshot(InteractionHand hand,boolean open,CompoundTag data){}
     static void init(){
@@ -29,7 +29,7 @@ final class UniversalLinkNetwork {
     static void request(InteractionHand hand,int action,String channel,String metric){CHANNEL.sendToServer(new Command(hand,action,channel,metric));}
     static void sync(ServerPlayer player,InteractionHand hand,boolean open){
         var stack=player.getItemInHand(hand);
-        if(!(stack.getItem() instanceof UniversalLinkItem))return;
+        if(!(stack.getItem() instanceof UniversalLinkItem tool))return;
         var state=UniversalLinkChannels.get(player.serverLevel());
         var tag=new CompoundTag();var list=new ListTag();
         for(String channel:state.owned(player.getUUID())){
@@ -50,7 +50,7 @@ final class UniversalLinkNetwork {
                 putReading(row,bus.current(io.github.jvfl2006.industrialelectrodynamics.ics.IcsServerTelemetry.key(player.serverLevel(),pos,metric),player.serverLevel().getGameTime()));metrics.add(row);
             }
         }
-        tag.put("metrics",metrics);tag.putInt("capacity",UniversalLinkChannels.MAX_PER_OWNER);
+        tag.put("metrics",metrics);tag.putInt("capacity",UniversalLinkChannels.MAX_PER_OWNER);tag.putInt("slot",UniversalLinkItem.slot(stack));tag.putBoolean("viewer",tool.viewer());
         CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new Snapshot(hand,open,tag));
     }
     private static void putReading(CompoundTag tag,io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBus.Reading reading){
@@ -62,8 +62,10 @@ final class UniversalLinkNetwork {
         var ctx=supplier.get();
         ctx.enqueueWork(()->{
             var player=ctx.getSender();if(player==null||player.isSpectator()||!player.getAbilities().mayBuild)return;
-            var stack=player.getItemInHand(message.hand());if(!(stack.getItem() instanceof UniversalLinkItem))return;
-            if(message.action()<SELECT||message.action()>REFRESH)return;
+            var stack=player.getItemInHand(message.hand());if(!(stack.getItem() instanceof UniversalLinkItem tool))return;
+            if(tool.viewer()&&message.action()!=REFRESH&&message.action()!=SELECT)return;
+            if(message.action()<SELECT||message.action()>SLOT)return;
+            if(message.action()==SLOT){try{int slot=Integer.parseInt(message.channel());if(slot>=0&&slot<6){UniversalLinkItem.slot(stack,slot);player.getInventory().setChanged();sync(player,message.hand(),false);}}catch(NumberFormatException ignored){}return;}
             if(message.action()==REFRESH){
                 if(player.getCooldowns().isOnCooldown(stack.getItem()))return;
                 player.getCooldowns().addCooldown(stack.getItem(),10);

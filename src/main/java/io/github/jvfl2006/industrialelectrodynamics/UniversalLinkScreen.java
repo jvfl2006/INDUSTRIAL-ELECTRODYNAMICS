@@ -22,9 +22,10 @@ final class UniversalLinkScreen extends Screen {
     private final List<Row> metrics=new ArrayList<>(),channels=new ArrayList<>();
     private final List<Button> metricRows=new ArrayList<>(),channelRows=new ArrayList<>();
     private String source="",coords="",selected="",chosenMetric="",deleteConfirm="",updateConfirm="";
-    private int mo,co,capacity=128,refreshTicks;
+    private int mo,co,capacity=128,refreshTicks,slot;
     private EditBox name,metricSearch,channelSearch;
-    private Button assign,remove;
+    private Button assign,remove,slotButton;
+    private boolean viewer;
     private UniversalLinkScreen(InteractionHand hand,CompoundTag data){super(tr("title"));this.hand=hand;load(data);}
     private static Component tr(String key){return Component.translatable("ied.link."+key);}
     private static Row row(CompoundTag t,String key){
@@ -37,7 +38,7 @@ final class UniversalLinkScreen extends Screen {
         for(var raw:data.getList("channels",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&channels.size()<128)channels.add(row(r,"name"));
         for(var raw:data.getList("metrics",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&metrics.size()<256)metrics.add(row(r,"metric"));
         source=data.getString("source");coords=data.getString("coords");selected=data.getString("selected");
-        capacity=Math.max(1,Math.min(128,data.getInt("capacity")));
+        capacity=Math.max(1,Math.min(128,data.getInt("capacity")));slot=Math.max(0,Math.min(5,data.getInt("slot")));viewer=data.getBoolean("viewer");
         if(metrics.stream().noneMatch(r->r.name().equals(chosenMetric)))chosenMetric="";
         if(chosenMetric.isEmpty()&&!metrics.isEmpty())chosenMetric=metrics.get(0).name();
         if(!deleteConfirm.equals(selected))deleteConfirm="";
@@ -72,8 +73,9 @@ final class UniversalLinkScreen extends Screen {
             configureRow(metricRows.get(i),ms,mo+i,chosenMetric);
             configureRow(channelRows.get(i),cs,co+i,selected);
         }
-        if(assign!=null){assign.active=!chosenMetric.isEmpty()&&!source.isEmpty();assign.setMessage(tr(updateConfirm.isEmpty()?"assign":"confirm_update"));}
-        if(remove!=null){remove.active=!selected.isEmpty();remove.setMessage(tr(deleteConfirm.equals(selected)&&!selected.isEmpty()?"confirm_delete":"remove"));}
+        if(assign!=null){assign.active=!viewer&&!chosenMetric.isEmpty()&&!source.isEmpty();assign.setMessage(tr(updateConfirm.isEmpty()?"assign":"confirm_update"));}
+        if(slotButton!=null){slotButton.setMessage(Component.translatable("ied.link.slot",slot+1));slotButton.active=!viewer;}
+        if(remove!=null){remove.active=!viewer&&!selected.isEmpty();remove.setMessage(tr(deleteConfirm.equals(selected)&&!selected.isEmpty()?"confirm_delete":"remove"));}
     }
     private void configureRow(Button button,List<Row> list,int index,String active){
         boolean visible=index<list.size();button.visible=visible;button.active=visible;
@@ -99,12 +101,13 @@ final class UniversalLinkScreen extends Screen {
         metricSearch.setResponder(v->{mo=0;updateRows();});channelSearch.setResponder(v->{co=0;updateRows();});
         int mid=rowY()+20*rows()+4;
         name=new EditBox(font,left,mid+12,w()-24,18,tr("channel"));name.setMaxLength(32);name.setValue(oldName);name.setHint(tr("channel"));addRenderableWidget(name);name.setResponder(v->{updateConfirm="";updateRows();});
-        int buttonY=mid+34, third=(w()-28)/3;
+        int buttonY=mid+34, third=(w()-30)/4;
         assign=addRenderableWidget(Button.builder(tr("assign"),b->{String id=name.getValue().trim();if(id.matches("[A-Za-z0-9_.-]{1,32}")&&!chosenMetric.isEmpty()){
             if(channels.stream().anyMatch(r->r.name().equals(id))&&!id.equals(updateConfirm)){updateConfirm=id;updateRows();return;}
             updateConfirm="";deleteConfirm="";UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN,id,chosenMetric);updateRows();}}).bounds(left,buttonY,third,20).build());
         remove=addRenderableWidget(Button.builder(tr("remove"),b->{if(selected.isEmpty())return;if(!selected.equals(deleteConfirm)){deleteConfirm=selected;updateRows();return;}deleteConfirm="";UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REMOVE,selected,"");}).bounds(left+third+2,buttonY,third,20).build());
         addRenderableWidget(Button.builder(tr("refresh"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","")).bounds(left+2*(third+2),buttonY,third,20).build());
+        slotButton=addRenderableWidget(Button.builder(Component.translatable("ied.link.slot",slot+1),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.SLOT,Integer.toString((slot+1)%6),"")).bounds(left+3*(third+2),buttonY,third,20).build());
         updateRows();
     }
     @Override public boolean mouseScrolled(double mx,double my,double delta){

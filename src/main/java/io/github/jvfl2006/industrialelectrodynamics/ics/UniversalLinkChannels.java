@@ -81,11 +81,14 @@ public final class UniversalLinkChannels extends SavedData {
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null)return "";
         var entity=chunk.getBlockEntity(pos);
-        if(entity==null||entity.isRemoved()||entity instanceof IcsPanelEntity)return "";
+        if(!(chunk.getBlockState(pos).getBlock() instanceof RorInputBlock)&&(entity==null||entity.isRemoved()||entity instanceof IcsPanelEntity))return "";
         var id=ForgeRegistries.BLOCKS.getKey(chunk.getBlockState(pos).getBlock());
         return id==null?"":id.toString();
     }
     public static void observe(ServerLevel level,BlockPos pos){
+        // Local input sources have registered block state, not an invented entity or remote command.
+        var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk!=null&&chunk.getBlockState(pos).getBlock() instanceof RorInputBlock input){input.observe(level,pos,chunk.getBlockState(pos));return;}
         // Failure of any optional adapter is local; the remaining adapters still run.
         try{IcsNativeReadAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsLeviathanTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}

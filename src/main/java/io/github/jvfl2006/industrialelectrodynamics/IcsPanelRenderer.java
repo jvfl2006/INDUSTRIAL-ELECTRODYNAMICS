@@ -72,6 +72,24 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
         }
     }
 
+    private static void multi(PoseStack stack,MultiBufferSource buffers,Font font,java.util.List<IcsPanelEntity.RorReading> rows,IcsPanelBlock.Form form,int light){
+        if(form==IcsPanelBlock.Form.GRAPH){
+            for(int i=0;i<Math.min(2,rows.size());i++){
+                var r=rows.get(i);int y=-43+i*46;String name=r.channel().isEmpty()?"---":r.channel();
+                centered(stack,buffers,font,(i+1)+": "+name+" "+(r.valid()?String.format(Locale.ROOT,"%.4g %s",r.value(),r.unit()):r.quality()),y,r.valid()?0xffb8f6d8:0xffa5a9ad,light);
+                stack.pushPose();stack.translate(0,y+21,0);stack.scale(0.92f,0.55f,1);chart(stack,buffers,r.trace());stack.popPose();
+            }return;
+        }
+        centered(stack,buffers,font,"IED | "+form.name(),-46,0xffc5d9df,light);
+        for(int i=0;i<Math.min(6,rows.size());i++){
+            var r=rows.get(i);String title=r.channel().isEmpty()?"---":r.channel();
+            String value=r.valid()?String.format(Locale.ROOT,"%.4g %s",r.value(),r.unit()):r.quality();
+            if(form==IcsPanelBlock.Form.INDICATOR&&r.valid())value=r.active()?"ON":"GOOD";
+            int tint=r.active()?0xffffbd70:r.valid()?0xffb8f6d8:0xffa5a9ad;
+            centered(stack,buffers,font,(i+1)+": "+title+" "+value,-30+i*13,tint,light);
+        }
+    }
+
     @Override public void render(IcsPanelEntity entity,float partialTick,PoseStack stack,
                                  MultiBufferSource buffers,int packedLight,int overlay) {
         if(entity.getLevel()==null || Minecraft.getInstance().player==null) return;
@@ -98,6 +116,9 @@ public final class IcsPanelRenderer implements BlockEntityRenderer<IcsPanelEntit
         stack.translate(0,0,0.508);
         stack.scale(-0.0072f,-0.0072f,0.0072f);
         int light=block.form()==IcsPanelBlock.Form.MONITOR?0x00f000f0:packedLight;
+        if(!entity.rorVisual().isEmpty()){
+            multi(stack,buffers,font,entity.rorVisual(),block.form(),light);stack.popPose();return;
+        }
         switch(block.form()){
             case MONITOR -> {
                 centered(stack,buffers,font,"IED | INDUSTRIAL CONTROL",-44,0xffd5e5ee,light);

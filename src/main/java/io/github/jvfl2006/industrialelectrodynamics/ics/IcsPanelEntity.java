@@ -48,6 +48,69 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private String metric = "rpm";
     private String radioChannel="";
     private String virtualChannel="";
+    private final RorMultiState rorMulti=new RorMultiState();
+    private final UniversalLinkChannels.Source[] lastRorSource=new UniversalLinkChannels.Source[RorMultiState.MAX];
+    private boolean rorMultiEnabled,rorLogicActive;
+    private boolean rorLogic(){return getBlockState().is(LabRegistry.ROR_LOGIC.get());}
+    private java.util.List<RorReading> rorVisual=java.util.List.of();
+    public record RorReading(String channel,String metric,String unit,String quality,double value,boolean valid,boolean active,java.util.List<TracePoint> trace){public RorReading{trace=java.util.List.copyOf(trace);}}
+    public java.util.List<RorReading> rorVisual(){return rorVisual;}
+    public int virtualSlotCapacity(){
+        var key=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(getBlockState().getBlock());
+        if(key==null||!key.getNamespace().equals("industrialelectrodynamics"))return 1;
+        return switch(key.getPath()){
+            case "ror_gauge" -> 4;
+            case "ror_graph","ror_numitron" -> 2;
+            case "ror_indicator","ror_display","ror_logic","ics_matrix" -> 6;
+            default -> 1;
+        };
+    }
+    private boolean rorMultiMode(){return rorMultiEnabled&&virtualSlotCapacity()>1;}
+    private boolean canBindRor(ServerPlayer player){return level instanceof ServerLevel&&player!=null&&!player.isSpectator()&&player.getAbilities().mayBuild&&level.mayInteract(player,worldPosition)&&canEdit(player)&&getBlockState().getBlock() instanceof IcsPanelBlock block&&block.form()!=IcsPanelBlock.Form.BUTTON;}
+    public boolean bindVirtual(ServerPlayer player,String channel,int slot){
+        if(slot<0||slot>=virtualSlotCapacity()||!canBindRor(player))return false;
+        if(virtualSlotCapacity()==1)return bindVirtual(player,channel);
+        var server=(ServerLevel)level;
+        var state=UniversalLinkChannels.get(server);
+        if(!channel.isEmpty()&&state.ownedEntry(player.getUUID(),channel)==null)return false;
+        if(channel.isEmpty()&&rorMulti.binding(slot)==null)return false;
+        rorMulti.bind(slot,channel.isEmpty()?null:new RorMultiState.Binding(player.getUUID(),channel));
+        if(channel.isEmpty())rorMulti.range(slot,new RorMultiState.Range(false,0,1));
+        int previous=redstoneOutput();lastRorSource[slot]=null;rorMultiEnabled=rorMulti.any(virtualSlotCapacity());rorLogicActive=false;
+        notifyUpdate();notifyRedstoneChange(previous);return true;
+    }
+    private CompoundTag rorRow(ServerLevel server,int slot){
+        var row=new CompoundTag();row.putInt("index",slot);
+        var binding=rorMulti.binding(slot);var range=rorMulti.range(slot);
+        row.putBoolean("rangeEnabled",range.enabled());row.putDouble("min",range.min());row.putDouble("max",range.max());
+        row.putString("quality","OFFLINE");
+        if(binding==null)return row;
+        row.putBoolean("linked",true);row.putString("channel",binding.channel());
+        var ledger=UniversalLinkChannels.get(server);var entry=ledger.ownedEntry(binding.owner(),binding.channel());
+        if(entry!=null)row.putString("metric",entry.source().metric());
+        var sample=ledger.reading(binding.owner(),binding.channel(),server.getGameTime());
+        if(sample!=null&&sample.quality()==IcsSignalBus.Quality.GOOD&&sample.value().isPresent()){
+            double v=sample.value().getAsDouble();row.putBoolean("valid",true);row.putDouble("value",v);row.putString("unit",sample.unit());row.putString("quality","GOOD");row.putBoolean("active",range.active(v));
+        }
+        var trace=new ListTag();for(var point:rorMulti.trace(slot)){var t=new CompoundTag();t.putBoolean("valid",point.valid());if(point.valid())t.putDouble("value",point.value());trace.add(t);}row.put("trace",trace);return row;
+    }
+    private ListTag rorRows(ServerLevel server){var rows=new ListTag();for(int i=0;i<virtualSlotCapacity();i++)rows.add(rorRow(server,i));return rows;}
+    private CompoundTag rorPanel(ServerLevel server){var data=new CompoundTag();data.putString("kind","ics_panel");data.putString("device","ror_multi");data.putUUID("token",identity);showAccess(data);data.putInt("capacity",virtualSlotCapacity());data.put("rorRows",rorRows(server));return data;}
+    private void tickRorMulti(ServerLevel server){
+        long now=server.getGameTime();if(now%10==Math.floorMod(worldPosition.asLong(),10)){
+            var ledger=UniversalLinkChannels.get(server);boolean active=false;int previous=redstoneOutput();
+            for(int i=0;i<virtualSlotCapacity();i++){
+                var binding=rorMulti.binding(i);if(binding==null)continue;
+                var entry=ledger.ownedEntry(binding.owner(),binding.channel());var src=entry==null?null:entry.source();
+                if(!java.util.Objects.equals(src,lastRorSource[i])){rorMulti.clearTrace(i);lastRorSource[i]=src;}
+                var reading=ledger.reading(binding.owner(),binding.channel(),now);
+                boolean valid=reading!=null&&reading.quality()==IcsSignalBus.Quality.GOOD&&reading.value().isPresent();
+                rorMulti.record(i,new RorMultiState.Point(valid,valid?reading.value().getAsDouble():0));
+                if(valid&&rorMulti.range(i).active(reading.value().getAsDouble()))active=true;
+            }
+            rorLogicActive=rorLogic()&&active;notifyRedstoneChange(previous);sendData();
+        }
+    }
     private UUID virtualOwner;
     private boolean virtualInstrument(){return virtualOwner!=null&&!virtualChannel.isEmpty();}
 
@@ -150,6 +213,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     private boolean requireCable = true; // new panels use the physical data bus by default
     private boolean redstoneEnabled;
     public int redstoneOutput(){
+        if(rorMultiMode())return rorLogic()&&rorLogicActive?15:0;
         return redstoneEnabled && (high.active()||low.active()) ? 15 : 0;
     }
     private void notifyRedstoneChange(int previous){
@@ -182,6 +246,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     @Override public void tick() {
         super.tick();
+        if(level instanceof ServerLevel server&&rorMultiMode()){tickRorMulti(server);return;}
         if(level instanceof ServerLevel s && matrixInstrument()){
             tickMatrix(s);
             return;
@@ -239,6 +304,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
 
     public CompoundTag panel(){return panel(false);}
     public CompoundTag panel(boolean includeRbmk) {
+        if(rorMultiMode()&&level instanceof ServerLevel server)return rorPanel(server);
         if(matrixInstrument())return matrixPanel();
         CompoundTag out = new CompoundTag();
         out.putString("kind", "ics_panel");
@@ -351,6 +417,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 || !level.mayInteract(player, worldPosition) || !canEdit(player))
             throw new IllegalArgumentException("ICS access denied or stale instrument identity");
         String action = request.getString("action");
+        if("rorSlot".equals(action)||"rorRange".equals(action)){
+            if(virtualSlotCapacity()<=1||!request.contains("slot",3))throw new IllegalArgumentException("invalid ROR slot");
+            int slot=request.getInt("slot");if(slot<0||slot>=virtualSlotCapacity())throw new IllegalArgumentException("invalid ROR slot");
+            if("rorSlot".equals(action)){if(!bindVirtual(player,request.getString("channel"),slot))throw new IllegalArgumentException("channel unavailable");}
+            else{if(rorMulti.binding(slot)==null||!request.contains("enabled",1)||!request.contains("min",99)||!request.contains("max",99))throw new IllegalArgumentException("invalid range");
+                rorMulti.range(slot,new RorMultiState.Range(request.getBoolean("enabled"),request.getDouble("min"),request.getDouble("max")));notifyUpdate();}
+            return;
+        }
+        if(rorMultiMode()&&!action.startsWith("acl"))throw new IllegalArgumentException("use per-slot virtual configuration");
         if("redstoneOutput".equals(action)){
             if(matrixInstrument()||radioInstrument()||!request.contains("enabled",1))
                 throw new IllegalArgumentException("ICS Redstone output unavailable");
@@ -550,6 +625,7 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     @Override protected void write(CompoundTag tag, boolean client) {
         super.write(tag, client);
         if (client){
+            if(rorMultiMode()&&level instanceof ServerLevel server){tag.putBoolean("IcsRorMultiVisual",true);tag.put("IcsRorRows",rorRows(server));return;}
             if(matrixInstrument()){
                 var list=new ListTag();
                 if(level instanceof ServerLevel server){
@@ -599,6 +675,13 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
             return;
         }
         tag.putUUID("IcsIdentity", identity);
+        if(rorMultiMode()){
+            var slots=new ListTag();for(int i=0;i<virtualSlotCapacity();i++){
+                var binding=rorMulti.binding(i);if(binding==null)continue;
+                var row=new CompoundTag();row.putInt("slot",i);row.putUUID("owner",binding.owner());row.putString("channel",binding.channel());
+                var range=rorMulti.range(i);row.putBoolean("enabled",range.enabled());row.putDouble("min",range.min());row.putDouble("max",range.max());slots.add(row);
+            }tag.put("IcsRorSlots",slots);
+        }
         if(access.owner()!=null)tag.putUUID("IcsAccessOwner",access.owner());
         var grants=new ListTag();
         for(var e:access.delegates().entrySet()){
@@ -634,6 +717,15 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
     @Override protected void read(CompoundTag tag, boolean client) {
         super.read(tag, client);
         if (client){
+            if(tag.getBoolean("IcsRorMultiVisual")){
+                var incoming=new java.util.ArrayList<RorReading>();var rows=tag.getList("IcsRorRows",10);
+                for(int i=0;i<Math.min(virtualSlotCapacity(),rows.size());i++){
+                    var row=rows.getCompound(i);var trace=new java.util.ArrayList<TracePoint>();var series=row.getList("trace",10);
+                    for(int n=0;n<Math.min(RorMultiState.TRACE,series.size());n++){var point=series.getCompound(n);boolean good=point.getBoolean("valid")&&Double.isFinite(point.getDouble("value"));trace.add(new TracePoint(good,good?point.getDouble("value"):0));}
+                    double v=row.getDouble("value");incoming.add(new RorReading(row.getString("channel"),row.getString("metric"),row.getString("unit"),row.getString("quality"),v,row.getBoolean("valid")&&Double.isFinite(v),row.getBoolean("active"),trace));
+                }rorVisual=java.util.List.copyOf(incoming);return;
+            }
+            rorVisual=java.util.List.of();
             if(matrixInstrument()){
                 var incoming=new java.util.ArrayList<MatrixReading>();
                 var list=tag.getList("IcsMatrixDisplay",10);
@@ -663,6 +755,12 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
                 shown.getBoolean("LowAlarm"),shown.getLong("SampleTick"),trace);
             return;
         }
+        rorLogicActive=false;
+        for(int i=0;i<RorMultiState.MAX;i++){rorMulti.bind(i,null);rorMulti.range(i,new RorMultiState.Range(false,0,1));lastRorSource[i]=null;}
+        var rorRows=tag.getList("IcsRorSlots",10);for(int i=0;i<Math.min(RorMultiState.MAX,rorRows.size());i++){
+            var row=rorRows.getCompound(i);int slot=row.getInt("slot");if(slot<0||slot>=virtualSlotCapacity()||!row.hasUUID("owner"))continue;
+            try{rorMulti.bind(slot,new RorMultiState.Binding(row.getUUID("owner"),row.getString("channel")));rorMulti.range(slot,new RorMultiState.Range(row.getBoolean("enabled"),row.getDouble("min"),row.getDouble("max")));}catch(IllegalArgumentException ignored){}
+        }rorMultiEnabled=virtualSlotCapacity()>1&&rorMulti.any(virtualSlotCapacity());
         if (tag.hasUUID("IcsIdentity")) identity = tag.getUUID("IcsIdentity");
         UUID owner=tag.hasUUID("IcsAccessOwner")?tag.getUUID("IcsAccessOwner"):null;
         var entries=new java.util.LinkedHashMap<UUID,IcsAccessList.Role>();
@@ -687,6 +785,10 @@ public final class IcsPanelEntity extends IedBaseBlockEntity {
         String savedVirtual=tag.getString("IcsVirtualChannel");
         virtualOwner=tag.hasUUID("IcsVirtualOwner")?tag.getUUID("IcsVirtualOwner"):null;
         virtualChannel=UniversalLinkChannels.validName(savedVirtual)&&virtualOwner!=null?savedVirtual:"";
+        if(virtualInstrument()&&virtualSlotCapacity()>1&&!rorMultiEnabled){
+            rorMulti.bind(0,new RorMultiState.Binding(virtualOwner,virtualChannel));rorMultiEnabled=true;
+            virtualOwner=null;virtualChannel="";target=null;metric="rpm";requireCable=false;
+        }
         if(virtualInstrument()){
             target=worldPosition;metric="virtual_value";requireCable=false;
         }else if(radioInstrument()){

@@ -15,9 +15,14 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 final class UniversalLinkItem extends Item {
-    UniversalLinkItem(Properties properties){super(properties);}
+    private final boolean viewer;
+    UniversalLinkItem(Properties properties){this(properties,false);}
+    UniversalLinkItem(Properties properties,boolean viewer){super(properties);this.viewer=viewer;}
+    boolean viewer(){return viewer;}
     static String selected(ItemStack stack){return stack.getOrCreateTag().getString("IedLinkSelected");}
     static void select(ItemStack stack,String channel){stack.getOrCreateTag().putString("IedLinkSelected",channel);}
+    static int slot(ItemStack stack){return Math.max(0,Math.min(5,stack.getOrCreateTag().getInt("IedLinkSlot")));}
+    static void slot(ItemStack stack,int slot){if(slot>=0&&slot<6)stack.getOrCreateTag().putInt("IedLinkSlot",slot);}
     static BlockPos source(ServerPlayer player,ItemStack stack){
         var tag=stack.getTag();
         if(tag==null||!tag.contains("IedLinkSource",4)||!tag.getString("IedLinkDimension").equals(player.serverLevel().dimension().location().toString()))return null;
@@ -35,6 +40,7 @@ final class UniversalLinkItem extends Item {
         if(context.getLevel().isClientSide)return InteractionResult.SUCCESS;
         if(!(context.getPlayer() instanceof ServerPlayer player))return InteractionResult.PASS;
         var level=player.serverLevel();var pos=context.getClickedPos();
+        if(viewer){UniversalLinkNetwork.sync(player,context.getHand(),true);return InteractionResult.SUCCESS;}
         if(!permitted(player,pos))return InteractionResult.FAIL;
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null)return InteractionResult.FAIL;
@@ -43,8 +49,12 @@ final class UniversalLinkItem extends Item {
             if(!player.isShiftKeyDown()&&channel.isEmpty()){
                 player.displayClientMessage(Component.translatable("ied.link.select_first"),true);return InteractionResult.SUCCESS;
             }
-            if(panel.bindVirtual(player,channel)){
-                player.displayClientMessage(Component.translatable(channel.isEmpty()?"ied.link.unlinked":"ied.link.linked",channel),true);
+            int slot=slot(stack);
+            if(slot>=panel.virtualSlotCapacity()){
+                player.displayClientMessage(Component.translatable("ied.link.slot_limit",panel.virtualSlotCapacity()),true);return InteractionResult.SUCCESS;
+            }
+            if(panel.bindVirtual(player,channel,slot)){
+                player.displayClientMessage(Component.translatable(channel.isEmpty()?"ied.link.slot_unlinked":"ied.link.slot_linked",slot+1,channel),true);
             }else player.displayClientMessage(Component.translatable("ied.link.denied"),true);
             return InteractionResult.SUCCESS;
         }

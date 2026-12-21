@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"industrialelectrodynamics:block/ror_logic"}}}
+{"variants":{"facing=north":{"model":"industrialelectrodynamics:block/ror_logic","y":0},"facing=east":{"model":"industrialelectrodynamics:block/ror_logic","y":90},"facing=south":{"model":"industrialelectrodynamics:block/ror_logic","y":180},"facing=west":{"model":"industrialelectrodynamics:block/ror_logic","y":270}}}

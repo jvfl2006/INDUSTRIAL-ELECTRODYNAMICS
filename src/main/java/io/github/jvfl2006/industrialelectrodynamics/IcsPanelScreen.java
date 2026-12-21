@@ -37,9 +37,10 @@ final class IcsPanelScreen extends Screen {
     static void receive(LabNetwork.Panel packet) {
         var minecraft=Minecraft.getInstance();
         if (packet.open())
-            minecraft.setScreen("matrix".equals(packet.data().getString("device"))
+            minecraft.setScreen("ror_multi".equals(packet.data().getString("device"))?new RorMultiPanelScreen(packet.pos(),packet.data()):"matrix".equals(packet.data().getString("device"))
                     ?new IcsMatrixScreen(packet.pos(),packet.data())
                     :new IcsPanelScreen(packet.pos(),packet.data()));
+        else if (minecraft.screen instanceof RorMultiPanelScreen) RorMultiPanelScreen.receive(packet);
         else if (minecraft.screen instanceof IcsMatrixScreen) IcsMatrixScreen.receive(packet);
         else if (minecraft.screen instanceof IcsRbmkScreen) IcsRbmkScreen.receive(packet);
         else if (minecraft.screen instanceof IcsAccessScreen) IcsAccessScreen.receive(packet);
