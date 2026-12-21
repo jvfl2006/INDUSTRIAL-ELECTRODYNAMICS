@@ -58,7 +58,12 @@ def main():
             validate_model(model)
         validate_model(ASSETS / "models" / "item" / f"{name}.json")
         load(DATA / "loot_tables" / "blocks" / f"{name}.json")
-        recipe = load(DATA / "recipes" / f"{name}.json")
+        recipe_path = DATA / "recipes" / f"{name}.json"
+        if name in INSTRUMENTS:
+            if recipe_path.exists():
+                raise AssertionError(f"Retired instrument still craftable: {name}")
+            continue
+        recipe = load(recipe_path)
         if recipe.get("type") != "minecraft:crafting_shaped":
             raise AssertionError(f"No survival crafting recipe: {name}")
         if recipe.get("result", {}).get("item") != f"{NS}:{name}":
@@ -83,7 +88,7 @@ def main():
             raise AssertionError(f"Missing translated block name: {name}")
     print(
         f"ICS static asset check passed: {len(BLOCKS)} blocks, "
-        f"{len(en_keys)} bilingual keys, recipes, models and loot tables."
+        f"{len(en_keys)} bilingual keys, retired recipe absence, models and loot tables."
     )
 
 

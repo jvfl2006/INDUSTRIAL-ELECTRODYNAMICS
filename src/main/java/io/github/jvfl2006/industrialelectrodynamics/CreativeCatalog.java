@@ -21,7 +21,7 @@ public final class CreativeCatalog {
         INFRASTRUCTURE("substation", "hv_busbar", 0x9ab8c8),
         URBAN("urban_electrification", "urban_street_led", 0x79c9b5),
         PROTECTION("protection_control", "industrial_fuse", 0xff9b91),
-        AUTOMATION("automation_control", "ics_monitor", 0x6ec8df),
+        AUTOMATION("automation_control", "portable_radio_remote", 0x6ec8df),
         TOOLS("tools_safety", "hot_stick", 0xf6bbdf),
         HBM("hbm_integration", "leviathan_supervisor", 0x80b6da);
         public final String id, icon;public final int color;
@@ -138,7 +138,7 @@ public final class CreativeCatalog {
         case HBM -> List.of(
             family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust"),
             family("Universal link management", "universal_link_tool"),
-            family("IED ROR independent variants", "ror_transmitter", "ror_receiver", "ror_reader", "ror_controller", "ror_logic", "ror_counter", "ror_blank_panel", "ror_gauge", "ror_graph", "ror_numitron", "ror_indicator", "ror_keypad", "ror_lever", "ror_display", "ror_designator", "ror_pager", "ror_telex", "ror_autocal")
+            family("Legacy ROR IDs (save compatibility)", "ror_transmitter", "ror_receiver", "ror_reader", "ror_controller", "ror_logic", "ror_counter", "ror_blank_panel", "ror_gauge", "ror_graph", "ror_numitron", "ror_indicator", "ror_keypad", "ror_lever", "ror_display", "ror_designator", "ror_pager", "ror_telex", "ror_autocal")
         );
         case TOOLS -> List.of(
             family("Tools", "wire_cutters", "hot_stick", "protection_link"),
@@ -152,7 +152,7 @@ public final class CreativeCatalog {
     private static Map<String,Section> buildIndex(){var m=new LinkedHashMap<String,Section>();for(var s:Section.values())for(var id:items(s))if(m.putIfAbsent(id,s)!=null)throw new IllegalStateException("Duplicate catalog item "+id);return Map.copyOf(m);}
     public static Section section(String id){return BY_ID.get(id);}
     // Preserve old registry IDs for decoding existing saves, but retire them from creative selection.
-    public static boolean retired(String id){return Set.of("transformer_controller","module_winding","module_secondary_winding","heavy_copper_cable","insulated_control_cable","overhead_aluminium","hv_industrial_supervisor","ehv_industrial_supervisor","uhv_supervisor","experimental_supervisor","leviathan_foundation","leviathan_bearing","leviathan_hp_body","leviathan_lp_body","leviathan_hp_rotor","leviathan_lp_rotor","leviathan_coupling","leviathan_inlet","leviathan_exhaust").contains(id);}
+    public static boolean retired(String id){return Set.of("ror_transmitter","ror_receiver","ror_reader","ror_controller","ror_logic","ror_counter","ror_blank_panel","ror_gauge","ror_graph","ror_numitron","ror_indicator","ror_keypad","ror_lever","ror_display","ror_telex","ror_autocal","ics_monitor","ics_gauge","ics_graph","ics_numitron","ics_indicator","ics_matrix","ics_button","ics_radio","transformer_controller","module_winding","module_secondary_winding","heavy_copper_cable","insulated_control_cable","overhead_aluminium","hv_industrial_supervisor","ehv_industrial_supervisor","uhv_supervisor","experimental_supervisor","leviathan_foundation","leviathan_bearing","leviathan_hp_body","leviathan_lp_body","leviathan_hp_rotor","leviathan_lp_rotor","leviathan_coupling","leviathan_inlet","leviathan_exhaust").contains(id);}
     public static List<String> items(Section section) {
         return families(section).stream().flatMap(f->f.items().stream()).toList();
     }

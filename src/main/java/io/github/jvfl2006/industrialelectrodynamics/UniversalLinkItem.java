@@ -1,6 +1,7 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
 import io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity;
+import io.github.jvfl2006.industrialelectrodynamics.ics.HbmNativePanelLink;
 import io.github.jvfl2006.industrialelectrodynamics.ics.UniversalLinkChannels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -44,7 +45,24 @@ final class UniversalLinkItem extends Item {
         if(!permitted(player,pos))return InteractionResult.FAIL;
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null)return InteractionResult.FAIL;
-        if(chunk.getBlockEntity(pos) instanceof IcsPanelEntity panel){
+        var target=chunk.getBlockEntity(pos);
+        int nativeSlots=HbmNativePanelLink.capacity(target);
+        if(nativeSlots>0){
+            String channel=player.isShiftKeyDown()?"":selected(stack);
+            if(!player.isShiftKeyDown()&&channel.isEmpty()){
+                player.displayClientMessage(Component.translatable("ied.link.select_first"),true);return InteractionResult.SUCCESS;
+            }
+            int slot=slot(stack);
+            if(slot>=nativeSlots){
+                player.displayClientMessage(Component.translatable("ied.link.slot_limit",nativeSlots),true);return InteractionResult.SUCCESS;
+            }
+            if(HbmNativePanelLink.bind(level,target,player.getUUID(),channel,slot))
+                player.displayClientMessage(Component.translatable(channel.isEmpty()?"ied.link.slot_unlinked":"ied.link.slot_linked",slot+1,channel),true);
+            else player.displayClientMessage(Component.translatable("ied.link.denied"),true);
+            return InteractionResult.SUCCESS;
+        }
+        // Legacy saved IED panels remain functional but are no longer offered for new placement.
+        if(target instanceof IcsPanelEntity panel){
             String channel=player.isShiftKeyDown()?"":selected(stack);
             if(!player.isShiftKeyDown()&&channel.isEmpty()){
                 player.displayClientMessage(Component.translatable("ied.link.select_first"),true);return InteractionResult.SUCCESS;

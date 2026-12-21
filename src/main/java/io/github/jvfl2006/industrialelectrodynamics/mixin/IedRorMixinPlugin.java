@@ -35,7 +35,8 @@ public final class IedRorMixinPlugin implements IMixinConfigPlugin {
     @Override public boolean shouldApplyMixin(String target,String name) {
         if(name.endsWith("HbmBoxDuctConnectionMixin")
                 || name.endsWith("IedRorInterfaceMixin")
-                || name.endsWith("LeviathanProxyRorMixin"))
+                || name.endsWith("LeviathanProxyRorMixin")
+                || name.endsWith("HbmVirtualRttyMixin"))
             return isHbmInstalled();
         return true;
     }

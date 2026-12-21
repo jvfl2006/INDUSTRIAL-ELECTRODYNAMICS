@@ -24,6 +24,7 @@ public final class UniversalLinkChannels extends SavedData {
     private record Sample(long captured,IcsSignalBus.Reading reading){}
     private final Map<String,Entry> channels=new LinkedHashMap<>();
     private final Map<String,Sample> samples=new HashMap<>();
+    private final Map<String,String> radioNames=new HashMap<>();
     private int cursor;
     public static boolean validName(String name){return name!=null&&name.matches("[A-Za-z0-9_.-]{1,32}");}
     public static boolean validMetric(String metric){return metric!=null&&metric.matches("[a-z][a-z0-9_]{0,47}");}
@@ -64,17 +65,29 @@ public final class UniversalLinkChannels extends SavedData {
         Entry previous=channels.get(name);
         if(previous!=null&&!previous.owner().equals(owner))return false;
         if(previous==null&&(channels.size()>=MAX_CHANNELS||owned(owner).size()>=MAX_PER_OWNER))return false;
-        channels.put(name,new Entry(owner,source));samples.remove(name);setDirty();return true;
+        String alias=HbmVirtualChannelId.of(owner,name);
+        String collision=radioNames.get(alias);if(collision!=null&&!collision.equals(name))return false;
+        channels.put(name,new Entry(owner,source));radioNames.put(alias,name);samples.remove(name);setDirty();return true;
     }
     public boolean remove(UUID owner,String name){
         if(ownedEntry(owner,name)==null)return false;
-        channels.remove(name);samples.remove(name);setDirty();return true;
+        channels.remove(name);radioNames.remove(HbmVirtualChannelId.of(owner,name));samples.remove(name);setDirty();return true;
     }
     public IcsSignalBus.Reading reading(UUID owner,String name,long now){
         if(ownedEntry(owner,name)==null)return null;
         Sample sample=samples.get(name);
         if(sample==null||now<sample.captured()||now-sample.captured()>40||now<sample.reading().tick()||now-sample.reading().tick()>40)return null;
         return sample.reading();
+    }
+    /** Read-only native HBM delivery; no source scanning on a panel poll. */
+    public IcsSignalBus.Reading radioReading(ServerLevel level,String alias){
+        String name=radioNames.get(alias);if(name==null)return null;
+        Entry entry=channels.get(name);if(entry==null)return null;
+        if(!entry.source().block().equals(blockId(level,BlockPos.of(entry.source().pos()))))return null;
+        if((entry.source().block().equals("hbm_m:rbmk_key_pad")&&entry.source().metric().matches("button_[1-4]"))
+            ||(entry.source().block().equals("hbm_m:rbmk_lever")&&entry.source().metric().matches("lever_[1-2]")))
+            return HbmNativePanelLink.inputReading(level,BlockPos.of(entry.source().pos()),entry.source().metric());
+        return reading(entry.owner(),name,level.getGameTime());
     }
     public static String blockId(ServerLevel level,BlockPos pos){
         if(!level.getWorldBorder().isWithinBounds(pos)||pos.getY()<level.getMinBuildHeight()||pos.getY()>=level.getMaxBuildHeight())return "";
@@ -94,6 +107,7 @@ public final class UniversalLinkChannels extends SavedData {
         try{IcsLeviathanTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsForgeCapabilityAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsExternalTelemetryRegistry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
+        try{HbmNativePanelLink.observeInputs(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsHbmRorTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsHbmRbmkTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
     }

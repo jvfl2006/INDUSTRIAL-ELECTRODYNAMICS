@@ -31,7 +31,7 @@ jobs:
               }
           }
           EOF
-          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/ied-rescue-test-logging.gradle test --tests '*DcDcSaveRescueTest.industrialAndCompactPreserveUnrelatedState' --tests '*DcDcSaveRescueTest.writesBackupAndRestarts' --tests '*Renewed5MixedRecoveryTest' --tests '*NativeSaveRecordRecoveryTest' --tests '*Renewed2OwnerIsolationTest' --tests '*Renewed3IntervalArbitrationTest' --tests '*Renewed3BlockedWorkerProfilesTest' --tests '*Renewed3RetryEnergyTest' --tests '*Renewed2RecoveredDimensionTest' --tests '*EmbeddedPermanentGridTest.remoteElectrodesCompleteFiniteEarthReturnAndRestore'
+          gradle --no-daemon --max-workers=2 --console=plain -I /tmp/ied-rescue-test-logging.gradle test --tests '*DcDcSaveRescueTest.industrialAndCompactPreserveUnrelatedState' --tests '*DcDcSaveRescueTest.writesBackupAndRestarts' --tests '*Renewed5MixedRecoveryTest' --tests '*NativeSaveRecordRecoveryTest' --tests '*Renewed2OwnerIsolationTest' --tests '*Renewed3IntervalArbitrationTest' --tests '*Renewed3BlockedWorkerProfilesTest' --tests '*Renewed3RetryEnergyTest' --tests '*Renewed2RecoveredDimensionTest' --tests '*EmbeddedPermanentGridTest.remoteElectrodesCompleteFiniteEarthReturnAndRestore' --tests '*HbmVirtualChannelIdTest' --tests '*CreativeCatalogTest.retiredItemsAreNotNewEquipment' --tests '*CreativeCatalogTest.leviathanIsOneVisibleInventoryItem'
       - name: Upload targeted test evidence
         if: always()
         uses: actions/upload-artifact@v4

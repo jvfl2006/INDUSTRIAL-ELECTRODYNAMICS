@@ -23,7 +23,7 @@
   },
   "priority": [
     "Preserve world/solver containment; diagnose regressions if present",
-    "Refine universal virtual channels and existing IED panels",
+    "Original HBM instruments only; integrate virtual channels directly; legacy IED panel IDs retained but retired",
     "Verify actual adapter and graphical-client coverage"
   ],
   "excluded": [
@@ -65,5 +65,7 @@
     "EVIDENCE_LEDGER.md",
     "VERSION_LINEAGE.md",
     "inventory/README.md"
-  ]
+  ],
+  "next_candidate_version": "0.5.0-alpha.8-integrated-collector-ror.173-renewed.2-candidate.6.1-ror-registry.1-linktool.2-multipanel.1-linktool.3-hbm-native.1",
+  "next_candidate_evidence": "Native HBM adapter source change; actual Forge validation pending. See docs/project/HBM_NATIVE_LINK_V1.md."
 }

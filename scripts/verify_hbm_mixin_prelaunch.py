@@ -12,6 +12,6 @@ for unsupported in ("Class.forName(", ".loadClass(", "BoxDuctBlock.class", "getD
     # Only executable calls count; comments can describe the forbidden behavior.
     code="\n".join(l for l in src.splitlines() if not l.strip().startswith(("//","*","/*")))
     assert unsupported not in code, f"mixin plugin may eagerly resolve a Block: {unsupported}"
-for name in ("HbmBoxDuctConnectionMixin","IedRorInterfaceMixin","LeviathanProxyRorMixin"):
+for name in ("HbmBoxDuctConnectionMixin","IedRorInterfaceMixin","LeviathanProxyRorMixin","HbmVirtualRttyMixin"):
     assert f'name.endsWith("{name}")' in src, name
 print("IED_STARTUP_CLASSLOADING_GUARD_PASS: optional HBM mixins gated via metadata, no eager Block loading")
