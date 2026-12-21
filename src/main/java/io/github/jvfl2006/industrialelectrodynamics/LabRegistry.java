@@ -238,6 +238,20 @@ public final class LabRegistry {
                 .displayItems((params,out)->{
                     CreativeCatalog.validate(ITEMS.getEntries().stream().map(i->i.getId().getPath()).toList());
                     for(String id:CreativeCatalog.items(section))if(!CreativeCatalog.retired(id))out.accept(creativeItem(id).get());
+                    // Show the original HBM items, without registering copies or requiring HBM.
+                    if(section==CreativeCatalog.Section.HBM) {
+                        for(String path:java.util.List.of(
+                            "radio_torch_sender", "radio_torch_receiver", "radio_torch_reader", "radio_torch_controller", "radio_torch_logic", "radio_torch_counter",
+                            "rbmk_display_blank", "rbmk_gauge", "rbmk_graph", "rbmk_numitron", "rbmk_indicator", "rbmk_key_pad", "rbmk_lever", "rbmk_display",
+                            "rtty_designator", "rtty_pager", "radio_telex", "radio_autocal")) {
+                            var key=new net.minecraft.resources.ResourceLocation("hbm_m",path);
+                            if(ForgeRegistries.ITEMS.containsKey(key)) {
+                                Item item=ForgeRegistries.ITEMS.getValue(key);
+                                if(item!=null&&item!=net.minecraft.world.item.Items.AIR)
+                                    out.accept(new ItemStack(item),CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
+                            }
+                        }
+                    }
                 });
             if(previous!=null)builder.withTabsAfter(new net.minecraft.resources.ResourceLocation(IndustrialElectrodynamics.MOD_ID,previous.id));
             return builder.build();
