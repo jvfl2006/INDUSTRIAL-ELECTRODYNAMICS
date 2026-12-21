@@ -46,8 +46,43 @@ public final class LabRegistry {
     public static final RegistryObject<Item> ICS_MATRIX_ITEM = ITEMS.register("ics_matrix", () -> new BlockItem(ICS_MATRIX.get(),new Item.Properties()));
     public static final RegistryObject<Item> ICS_MONITOR_ITEM = ITEMS.register("ics_monitor", () -> new BlockItem(ICS_MONITOR.get(),new Item.Properties()));
     public static final RegistryObject<Item> ICS_GAUGE_ITEM = ITEMS.register("ics_gauge", () -> new BlockItem(ICS_GAUGE.get(),new Item.Properties()));
+    // Independent IED ROR variants; unimplemented roles are deliberately inert.
+    public static final RegistryObject<Block> ROR_TRANSMITTER=BLOCKS.register("ror_transmitter",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_TRANSMITTER_ITEM=ITEMS.register("ror_transmitter",()->new BlockItem(ROR_TRANSMITTER.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_RECEIVER=BLOCKS.register("ror_receiver",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.RADIO));
+    public static final RegistryObject<Item> ROR_RECEIVER_ITEM=ITEMS.register("ror_receiver",()->new BlockItem(ROR_RECEIVER.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_READER=BLOCKS.register("ror_reader",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_READER_ITEM=ITEMS.register("ror_reader",()->new BlockItem(ROR_READER.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_CONTROLLER=BLOCKS.register("ror_controller",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_CONTROLLER_ITEM=ITEMS.register("ror_controller",()->new BlockItem(ROR_CONTROLLER.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_LOGIC=BLOCKS.register("ror_logic",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_LOGIC_ITEM=ITEMS.register("ror_logic",()->new BlockItem(ROR_LOGIC.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_COUNTER=BLOCKS.register("ror_counter",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_COUNTER_ITEM=ITEMS.register("ror_counter",()->new BlockItem(ROR_COUNTER.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_BLANK_PANEL=BLOCKS.register("ror_blank_panel",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_BLANK_PANEL_ITEM=ITEMS.register("ror_blank_panel",()->new BlockItem(ROR_BLANK_PANEL.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_GAUGE=BLOCKS.register("ror_gauge",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.GAUGE));
+    public static final RegistryObject<Item> ROR_GAUGE_ITEM=ITEMS.register("ror_gauge",()->new BlockItem(ROR_GAUGE.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_GRAPH=BLOCKS.register("ror_graph",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.GRAPH));
+    public static final RegistryObject<Item> ROR_GRAPH_ITEM=ITEMS.register("ror_graph",()->new BlockItem(ROR_GRAPH.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_NUMITRON=BLOCKS.register("ror_numitron",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.NUMITRON));
+    public static final RegistryObject<Item> ROR_NUMITRON_ITEM=ITEMS.register("ror_numitron",()->new BlockItem(ROR_NUMITRON.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_INDICATOR=BLOCKS.register("ror_indicator",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.INDICATOR));
+    public static final RegistryObject<Item> ROR_INDICATOR_ITEM=ITEMS.register("ror_indicator",()->new BlockItem(ROR_INDICATOR.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_KEYPAD=BLOCKS.register("ror_keypad",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_KEYPAD_ITEM=ITEMS.register("ror_keypad",()->new BlockItem(ROR_KEYPAD.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_LEVER=BLOCKS.register("ror_lever",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_LEVER_ITEM=ITEMS.register("ror_lever",()->new BlockItem(ROR_LEVER.get(),new Item.Properties()));
+    public static final RegistryObject<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock> ROR_DISPLAY=BLOCKS.register("ror_display",()->new io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelBlock.Form.MONITOR));
+    public static final RegistryObject<Item> ROR_DISPLAY_ITEM=ITEMS.register("ror_display",()->new BlockItem(ROR_DISPLAY.get(),new Item.Properties()));
+    public static final RegistryObject<Item> ROR_DESIGNATOR=ITEMS.register("ror_designator",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ROR_PAGER=ITEMS.register("ror_pager",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Block> ROR_TELEX=BLOCKS.register("ror_telex",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_TELEX_ITEM=ITEMS.register("ror_telex",()->new BlockItem(ROR_TELEX.get(),new Item.Properties()));
+    public static final RegistryObject<Block> ROR_AUTOCAL=BLOCKS.register("ror_autocal",()->new Block(BlockBehaviour.Properties.of().strength(3).noOcclusion()));
+    public static final RegistryObject<Item> ROR_AUTOCAL_ITEM=ITEMS.register("ror_autocal",()->new BlockItem(ROR_AUTOCAL.get(),new Item.Properties()));
     public static final RegistryObject<BlockEntityType<io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity>> ICS_PANEL_ENTITY = ENTITIES.register("ics_panel",
-            () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get(),ICS_INDICATOR.get(),ICS_NUMITRON.get(),ICS_GRAPH.get(),ICS_BUTTON.get(),ICS_RADIO.get(),ICS_MATRIX.get()).build(null));
+            () -> BlockEntityType.Builder.of(io.github.jvfl2006.industrialelectrodynamics.ics.IcsPanelEntity::new,ICS_MONITOR.get(),ICS_GAUGE.get(),ICS_INDICATOR.get(),ICS_NUMITRON.get(),ICS_GRAPH.get(),ICS_BUTTON.get(),ICS_RADIO.get(),ICS_MATRIX.get(),ROR_RECEIVER.get(),ROR_GAUGE.get(),ROR_GRAPH.get(),ROR_NUMITRON.get(),ROR_INDICATOR.get(),ROR_DISPLAY.get()).build(null));
     public static final RegistryObject<IedDeviceBlock> SOURCE = BLOCKS.register("programmable_source",
             () -> SourceViewFactory.block(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
     public static final RegistryObject<Item> SOURCE_ITEM = ITEMS.register("programmable_source", () -> new BlockItem(SOURCE.get(), new Item.Properties()));

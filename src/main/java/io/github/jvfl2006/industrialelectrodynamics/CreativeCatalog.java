@@ -136,7 +136,8 @@ public final class CreativeCatalog {
             family("Engineering handbook", "handbook_automation_control")
         );
         case HBM -> List.of(
-            family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust")
+            family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust"),
+            family("IED ROR independent variants", "ror_transmitter", "ror_receiver", "ror_reader", "ror_controller", "ror_logic", "ror_counter", "ror_blank_panel", "ror_gauge", "ror_graph", "ror_numitron", "ror_indicator", "ror_keypad", "ror_lever", "ror_display", "ror_designator", "ror_pager", "ror_telex", "ror_autocal")
         );
         case TOOLS -> List.of(
             family("Tools", "wire_cutters", "hot_stick", "protection_link"),
