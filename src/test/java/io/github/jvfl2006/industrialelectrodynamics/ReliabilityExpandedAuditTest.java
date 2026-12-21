@@ -220,14 +220,33 @@ class ReliabilityExpandedAuditTest {
         saved.getCompound("Initial").putInt("Schema",999);
         try(var o=NativeAuthoritySavedData.load(saved)){control("A06_initial_snapshot_only_invalid",o,energy(o),2);}
     }
+    // Current-contract oracle for the historical A07 fault. The original 172.69
+    // oracle required a shared scheduling island before checking containment;
+    // this is intentionally no longer a prerequisite for Renewed.2.
     @Test void auditGroundedCircuitsShareSuspension(){
         try(var g=new EmbeddedPermanentGrid(4)){
             populate(g,false);g.configureSourceEarth(id(1),true,.8);g.configureSourceEarth(id(3),true,.8);
             for(int t=0;t<3;t++)g.tick(t,32);
-            assertFalse(g.suspended(id(1)));assertFalse(g.suspended(id(3)));
-            assertEquals(1,g.status().islands(),"independent grounded circuits share scheduling island");
+            int islands=g.status().islands();
+            double affectedBefore=g.deviceState(id(1)).getCompound("IEDSource").getDouble("DeliveredJ");
+            double independentBefore=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            boolean initiallyHealthy=!g.suspended(id(1))&&!g.suspended(id(3))
+                &&Double.isFinite(affectedBefore)&&affectedBefore>0
+                &&Double.isFinite(independentBefore)&&independentBefore>0;
             g.suspendIsland(id(1));
-            report("A07_earth_group_propagation",!g.suspended(id(3)),"shared computational islands="+g.status().islands()+" second circuit suspended="+g.suspended(id(3)));
+            boolean localSuspension=g.suspended(id(1))&&g.suspended(id(2))
+                &&!g.suspended(id(3))&&!g.suspended(id(4))&&g.suspendedIslandCount()==1;
+            g.tick(3,32);
+            double independentAfter=g.deviceState(id(3)).getCompound("IEDSource").getDouble("DeliveredJ");
+            boolean independentDelivery=!g.suspended(id(3))&&!g.suspended(id(4))
+                &&Double.isFinite(independentAfter)&&independentAfter>independentBefore
+                &&g.voltage(new EmbeddedPermanentGrid.Terminal(id(4),0),new EmbeddedPermanentGrid.Terminal(id(4),1)).isPresent();
+            boolean safe=islands==2&&initiallyHealthy&&localSuspension&&independentDelivery;
+            String detail="computational islands="+islands+" initiallyHealthy="+initiallyHealthy
+                +" localSuspension="+localSuspension+" independentDelivery="+independentDelivery
+                +" J_before="+independentBefore+" J_after="+independentAfter;
+            report("A07_earth_group_propagation",safe,detail);
+            assertTrue(safe,detail);
         }
     }
     @Test void auditSuspensionSurvivesFaultRemoval(){

@@ -84,7 +84,7 @@ jobs:
           gradle-version: '8.8'
       - name: Install audio generator dependency
         run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-      - name: Run both unchanged 172.69 fault suites
+      - name: Run baseline fault suite and current-contract expanded audit
         run: gradle --no-daemon --max-workers=2 --console=plain test --tests '*ReliabilityBaselineTest' --tests '*ReliabilityExpandedAuditTest'
       - name: Upload fault evidence
         if: always()
@@ -95,10 +95,11 @@ jobs:
             build/reliability-baseline.tsv
             build/test-results/test/
           if-no-files-found: warn
-      - name: Require all original fault observations safe
+      - name: Require all historical fault IDs and current observations safe
         if: always()
         run: |
           test -f build/reliability-baseline.tsv
           cat build/reliability-baseline.tsv
           test "$(grep -c '^IED_REL_CASE|' build/reliability-baseline.tsv)" -eq 39
+          test "$(grep -c '^IED_REL_CASE|A07_earth_group_propagation|SAFE|' build/reliability-baseline.tsv)" -eq 1
           ! grep -q '|UNSAFE|' build/reliability-baseline.tsv
