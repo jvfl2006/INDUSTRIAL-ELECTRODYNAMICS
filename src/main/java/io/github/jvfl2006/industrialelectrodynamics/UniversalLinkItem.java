@@ -46,6 +46,10 @@ final class UniversalLinkItem extends Item {
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null)return InteractionResult.FAIL;
         var target=chunk.getBlockEntity(pos);
+        if(target instanceof ModularPanel.Tile panel){
+            if(panel.allowed(player))PanelWire.open(player,panel);
+            return InteractionResult.SUCCESS;
+        }
         int nativeSlots=HbmNativePanelLink.capacity(target);
         if(nativeSlots>0){
             String channel=player.isShiftKeyDown()?"":selected(stack);

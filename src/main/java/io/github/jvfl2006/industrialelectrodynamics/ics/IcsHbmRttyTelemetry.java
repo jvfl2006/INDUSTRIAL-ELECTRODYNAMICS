@@ -44,23 +44,27 @@ public final class IcsHbmRttyTelemetry {
 
     /** A real radio channel updates only at its original HBM transmission tick. */
     public static boolean observe(ServerLevel level,BlockPos receiver,String channel) {
+        NumericSample number=readNumeric(level,channel);
+        return number!=null && IcsServerTelemetry.bus(level).publish(
+                IcsServerTelemetry.key(level,receiver,"rtty_value"),number.tick(),number.value(),"");
+    }
+
+    /** Per-frequency read without sharing a receiver-position key between instruments. */
+    public static NumericSample readNumeric(ServerLevel level,String channel) {
         if(!level.getServer().isSameThread()||!ModList.get().isLoaded("hbm_m")
-                ||channel==null||!channel.matches("[A-Za-z0-9_./:-]{1,48}"))return false;
+                ||channel==null||!channel.matches("[A-Za-z0-9_./:-]{1,48}"))return null;
         try{
             Method method=listen(level.getClass().getClassLoader());
-            if(method==null)return false;
+            if(method==null)return null;
             Object entry=method.invoke(null,level,channel);
-            if(entry==null)return false;
+            if(entry==null)return null;
             var clazz=entry.getClass();
             long timestamp=clazz.getField("timeStamp").getLong(entry);
             Object signal=clazz.getField("signal").get(entry);
             NumericSample number=numeric(level.getGameTime(),timestamp,signal);
-            return number!=null && IcsServerTelemetry.bus(level).publish(
-                    IcsServerTelemetry.key(level,receiver,"rtty_value"),
-                    number.tick(),number.value(),"");
+            return number;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){
-            // No fake zero or synthetic keepalive for absent or stale channel.
-            return false;
+            return null;
         }
     }
 }

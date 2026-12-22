@@ -137,7 +137,7 @@ public final class CreativeCatalog {
         );
         case HBM -> List.of(
             family("Leviathan complete deployment", "leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust"),
-            family("Universal link management", "universal_link_tool"),
+            family("Universal link management", "universal_link_tool", "modular_panel"),
             family("Legacy ROR IDs (save compatibility)", "ror_transmitter", "ror_receiver", "ror_reader", "ror_controller", "ror_logic", "ror_counter", "ror_blank_panel", "ror_gauge", "ror_graph", "ror_numitron", "ror_indicator", "ror_keypad", "ror_lever", "ror_display", "ror_designator", "ror_pager", "ror_telex", "ror_autocal")
         );
         case TOOLS -> List.of(

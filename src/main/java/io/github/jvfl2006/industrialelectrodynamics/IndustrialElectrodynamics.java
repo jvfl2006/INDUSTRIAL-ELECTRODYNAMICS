@@ -15,6 +15,7 @@ public final class IndustrialElectrodynamics {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
         net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> IedClientSettings::register);
         io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalServerConfig.register();
+        ModularPanel.init();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
