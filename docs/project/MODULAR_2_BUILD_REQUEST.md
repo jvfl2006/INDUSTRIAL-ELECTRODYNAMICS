@@ -1,3 +1,3 @@
 # Modular.2 — build request
-2026-12-21. Active branch: dev/ied-173-renewed-2.
-Owner requested a playable Forge build of the modular instruments. Source checkpoint: 8a8c82109cb3d8016fd277bc4e1640152c2d0646. Previous commits skipped CI while under development. This documentation-only commit triggers the existing workflow without altering source, version, registry, solver or tests. Build and client validation pending; no stability assertion.
+2026-12-21. Active branch: dev/ied-173-renewed-2. Source checkpoint 8a8c82109cb3d8016fd277bc4e1640152c2d0646.
+Owner requested playable Forge build. Run 50943531551, build job 157265289530: Java compilation completed; targeted tests 33/34 passed; CreativeCatalogTest.leviathanIsOneVisibleInventoryItem expected the pre-panel catalog and failed on intentional new modular_panel ID. Separate audit job 157265290019 passed. Update registered-ID fixture, visible catalog ordering and retired-item check; no tests removed and no runtime or solver changes. Re-run CI; packaging and client validation pending.
