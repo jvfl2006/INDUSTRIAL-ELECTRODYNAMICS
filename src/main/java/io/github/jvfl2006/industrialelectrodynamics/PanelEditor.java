@@ -8,10 +8,15 @@ import net.minecraft.network.chat.Component;
 import static io.github.jvfl2006.industrialelectrodynamics.PanelLayout.*;
 
 final class PanelEditor extends Screen {
-    private static PanelLayout clipboard;
+    static PanelLayout clipboard;
+    static PanelLayout clipboard(){
+        if(clipboard==null)clipboard=PanelTemplates.load();
+        return clipboard;
+    }
     private final PanelWire.Address address;
     private final String linked;
     private PanelLayout draft,before;
+    private final PanelLayout original;
     private final Deque<PanelLayout> past=new ArrayDeque<>();
     private int left,top,scale,side,index=-1,dx,dy;
     private boolean drag,resize,bad;
@@ -22,7 +27,7 @@ final class PanelEditor extends Screen {
     private String error="";
     private static Component tr(String key){return Component.translatable("ied.mp."+key);}
     PanelEditor(PanelWire.Open msg){
-        super(tr("title"));address=msg.edit().target();linked=msg.selected();draft=PanelLayout.decode(msg.edit().data());
+        super(tr("title"));address=msg.edit().target();linked=msg.selected();draft=PanelLayout.decode(msg.edit().data());original=draft;
     }
     private Button button(int x,int y,int w,Component text,Runnable run){
         return addRenderableWidget(Button.builder(text,b->run.run()).bounds(x,y,w,16).build());
@@ -54,8 +59,8 @@ final class PanelEditor extends Screen {
             Widget w=current();set(draft.replace(index,w.style((w.color()+1)%ACCENTS.length,w.label(),w.source(),w.channel(),w.low(),w.high())));
         });
         button(side+67,y+155,68,tr("apply"),this::apply);
-        button(side,y+173,65,tr("copy"),()->{if(apply())clipboard=draft.template();});
-        button(side+67,y+173,68,tr("paste"),()->{if(clipboard!=null){index=-1;set(clipboard.template());fill();}});
+        button(side,y+173,65,tr("copy"),()->{if(apply()){clipboard=draft.template();if(!PanelTemplates.save(clipboard))error="template_unsaved";}});
+        button(side+67,y+173,68,tr("paste"),()->{if(clipboard()!=null){index=-1;set(clipboard.template());fill();}});
         button(side,y+191,65,tr("delete"),()->{if(index>=0){set(draft.replace(index,null));index=-1;fill();}});
         button(side+67,y+191,68,tr("save"),()->{if(apply()){PanelWire.submit(address,draft);onClose();}});
         fill();
@@ -65,6 +70,16 @@ final class PanelEditor extends Screen {
         error="";
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(!(getFocused() instanceof EditBox)&&hasControlDown()&&key==80){
+            index=-1;set(PanelLayout.compact());fill();return true;
+        }
+        if(!(getFocused() instanceof EditBox)&&hasControlDown()&&key==77){
+            if(apply()){if(!draft.equals(original)){error="save_first";return true;}PanelWire.wall(address);onClose();}return true;
+        }
+        if(index>=0&&!(getFocused() instanceof EditBox)&&hasControlDown()&&key==82){
+            if(apply())try{set(draft.replace(index,current().rotate()));}catch(IllegalArgumentException invalid){error="invalid";}
+            return true;
+        }
         if(index>=0&&!(getFocused() instanceof EditBox)&&hasControlDown()&&key==68){
             if(!apply())return true;
             Widget w=current();
@@ -99,7 +114,7 @@ final class PanelEditor extends Screen {
     }
     private void add(){
         if(!apply())return;
-        int w=switch(addKind){case DIAL,GRAPH,NUMBER,LABEL->10;default->5;};
+        int w=switch(addKind){case DIAL,GRAPH,NUMBER,LABEL,SYMBOL->10;default->5;};
         int h=switch(addKind){case DIAL->9;case GRAPH,LEVER->6;default->4;};
         for(int y=4;y<=32-h;y++)for(int x=0;x<=32-w;x++){
             Widget n=piece(addKind,x,y,w,h,0,"");
@@ -159,7 +174,11 @@ final class PanelEditor extends Screen {
             if(j>=4)g.fill(left,top+j*scale,left+32*scale,top+j*scale+1,tint);
         }
         for(int i=0;i<draft.widgets().size();i++){
-            var w=draft.widgets().get(i);art.instrument(w,Double.NaN,Double.NaN,null,"--");
+            var w=draft.widgets().get(i);
+            float cx=left+(w.x()+w.w()/2f)*scale,cy=top+(w.y()+w.h()/2f)*scale;
+            g.pose().pushPose();
+            g.pose().translate(cx,cy,0);g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90*w.turn()));g.pose().translate(-cx,-cy,0);
+            art.instrument(w,Double.NaN,Double.NaN,null,"--");g.pose().popPose();
             if(i==index){
                 int x=left+w.x()*scale,y=top+w.y()*scale,a=w.w()*scale,b=w.h()*scale;
                 int c=bad?0xffed614c:0xffffce70;
@@ -171,6 +190,7 @@ final class PanelEditor extends Screen {
         g.drawString(font,tr("label"),side,y+64,0xffdeedf1);
         g.drawString(font,tr("range"),side,y+128,0xffdeedf1);
         g.drawString(font,tr(error.isEmpty()?"help":error),left,top+32*scale+7,error.isEmpty()?0xffc2d7da:0xffff8066);
+        g.drawString(font,tr("wall_shortcuts"),left,Math.min(height-10,top+32*scale+18),0xffacbac4);
         super.render(g,mx,my,partial);
     }
 }

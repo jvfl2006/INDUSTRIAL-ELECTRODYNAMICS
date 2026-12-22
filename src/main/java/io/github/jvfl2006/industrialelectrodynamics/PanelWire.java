@@ -16,7 +16,7 @@ import static io.github.jvfl2006.industrialelectrodynamics.PanelLayout.*;
 
 final class PanelWire {
     private static final SimpleChannel NET=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"1","1"::equals,"1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"2","2"::equals,"2"::equals);
     record Address(ResourceLocation dimension,BlockPos pos,UUID id,long revision){
         Address(ModularPanel.Tile t){this(t.getLevel().dimension().location(),t.getBlockPos(),t.identity,t.revision);}
         Address(FriendlyByteBuf b){this(b.readResourceLocation(),b.readBlockPos(),b.readUUID(),b.readLong());}
@@ -36,12 +36,30 @@ final class PanelWire {
         void put(FriendlyByteBuf b){target.put(b);b.writeLong(tick);b.writeByte(values.length);for(double v:values)b.writeDouble(v);}
     }
     record Open(Edit edit,String selected){}
+    record WallRequest(Address anchor){
+        WallRequest(FriendlyByteBuf b){this(new Address(b));}
+        void put(FriendlyByteBuf b){anchor.put(b);}
+    }
+    record WallView(UUID token,byte[] mask){
+        WallView(FriendlyByteBuf b){this(b.readUUID(),b.readByteArray(29));}
+        void put(FriendlyByteBuf b){b.writeUUID(token);b.writeByteArray(mask);}
+    }
+    record WallAction(UUID token, int mode, byte[] mask, byte[] template){
+        WallAction(FriendlyByteBuf b){this(b.readUUID(),b.readUnsignedByte(),b.readByteArray(29),b.readByteArray(BYTES));}
+        void put(FriendlyByteBuf b){b.writeUUID(token);b.writeByte(mode);b.writeByteArray(mask);b.writeByteArray(template);}
+    }
+    private record WallSession(UUID token,Address anchor,long expires,Map<Integer,Address> cells){}
+    private static final Map<ServerPlayer,WallSession> walls=new WeakHashMap<>();
     static void init(){
         NET.registerMessage(0,Edit.class,Edit::put,Edit::new,PanelWire::save,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         NET.registerMessage(1,Open.class,(m,b)->{m.edit.put(b);b.writeUtf(m.selected,32);},
             b->new Open(new Edit(b),b.readUtf(32)),(m,c)->client(c,()->()->PanelClient.open(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(2,Frame.class,Frame::put,Frame::read,
             (m,c)->client(c,()->()->PanelClient.frame(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(3,WallRequest.class,WallRequest::put,WallRequest::new,PanelWire::requestWall,Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        NET.registerMessage(4,WallView.class,WallView::put,WallView::new,
+            (m,c)->client(c,()->()->PanelClient.wall(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(5,WallAction.class,WallAction::put,WallAction::new,PanelWire::wallAction,Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
     private static void client(Supplier<NetworkEvent.Context> supplier,Supplier<Runnable> task){
         var ctx=supplier.get();ctx.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->task.get()));ctx.setPacketHandled(true);
@@ -70,6 +88,89 @@ final class PanelWire {
             p.displayClientMessage(Component.translatable(ok?"ied.mp.saved":"ied.mp.denied"),true);
         });ctx.setPacketHandled(true);
     }
+    static void wall(Address a){NET.sendToServer(new WallRequest(a));}
+    static void wallAction(UUID token,BitSet mask,PanelLayout template){
+        NET.sendToServer(new WallAction(token,template!=null?1:0,mask.toByteArray(),
+            template==null?new byte[0]:template.template().encode()));
+    }
+    static void wallLabels(UUID token,BitSet mask){
+        NET.sendToServer(new WallAction(token,2,mask.toByteArray(),new byte[0]));
+    }
+    private static ModularPanel.Tile known(ServerPlayer player,Address a){
+        var l=player.serverLevel();var pos=a.pos();
+        if(!l.dimension().location().equals(a.dimension())||!l.getWorldBorder().isWithinBounds(pos)
+            ||pos.getY()<l.getMinBuildHeight()||pos.getY()>=l.getMaxBuildHeight())return null;
+        var chunk=l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk==null||!(chunk.getBlockEntity(pos) instanceof ModularPanel.Tile t)
+            ||t.isRemoved()||!t.allowed(player)||!a.id().equals(t.identity)||a.revision()!=t.revision)return null;
+        return t;
+    }
+    private static void requestWall(WallRequest m,Supplier<NetworkEvent.Context> supplier){
+        var ctx=supplier.get();ctx.enqueueWork(()->{
+            var p=ctx.getSender();if(p==null)return;
+            if(Objects.equals(edits.put(p,p.serverLevel().getGameTime()),p.serverLevel().getGameTime()))return;
+            var anchor=known(p,m.anchor());if(anchor!=null)sendWall(p,anchor);
+        });ctx.setPacketHandled(true);
+    }
+    private static void sendWall(ServerPlayer p,ModularPanel.Tile anchor){
+        var l=p.serverLevel();var pos=anchor.getBlockPos();
+        var face=anchor.getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING);
+        var right=ModularPanel.right(face);var down=ModularPanel.down(face);
+        BitSet eligible=new BitSet(PanelWall.MAX);
+        Map<Integer,Address> candidates=new HashMap<>();
+        for(int i=0;i<PanelWall.MAX;i++){
+            var cell=PanelWall.Cell.from(i);var target=pos.relative(right,cell.u()).relative(down,cell.v());
+            if(!l.getWorldBorder().isWithinBounds(target)||target.getY()<l.getMinBuildHeight()||target.getY()>=l.getMaxBuildHeight())continue;
+            var c=l.getChunkSource().getChunkNow(target.getX()>>4,target.getZ()>>4);
+            if(c!=null&&c.getBlockEntity(target) instanceof ModularPanel.Tile t&&!t.isRemoved()&&t.allowed(p)
+                &&t.getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)==face){
+                eligible.set(i);candidates.put(i,new Address(t));
+            }
+        }
+        BitSet connected=PanelWall.connected(eligible);candidates.keySet().removeIf(i->!connected.get(i));
+        UUID token=UUID.randomUUID();
+        walls.put(p,new WallSession(token,new Address(anchor),l.getGameTime()+2400,Map.copyOf(candidates)));
+        NET.send(PacketDistributor.PLAYER.with(()->p),new WallView(token,connected.toByteArray()));
+    }
+    private static void wallAction(WallAction m,Supplier<NetworkEvent.Context> supplier){
+        var ctx=supplier.get();ctx.enqueueWork(()->{
+            var p=ctx.getSender();if(p==null)return;
+            var l=p.serverLevel();if(Objects.equals(edits.put(p,l.getGameTime()),l.getGameTime()))return;
+            var session=walls.get(p);
+            if(session==null||!session.token().equals(m.token())||l.getGameTime()>session.expires())return;
+            var anchor=known(p,session.anchor());
+            if(anchor==null){p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;}
+            BitSet selected=BitSet.valueOf(m.mask());
+            if(selected.isEmpty()||selected.length()>PanelWall.MAX||(m.mode()==0&&selected.cardinality()!=1)||m.mode()>2)return;
+            var tiles=new LinkedHashMap<Integer,ModularPanel.Tile>();
+            for(int i=selected.nextSetBit(0);i>=0;i=selected.nextSetBit(i+1)){
+                var a=session.cells().get(i);var tile=a==null?null:known(p,a);
+                if(tile==null){p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;}
+                tiles.put(i,tile);
+            }
+            if(m.mode()==0){
+                walls.remove(p);open(p,tiles.values().iterator().next());return;
+            }
+            PanelLayout template=null;
+            if(m.mode()==1)try{template=PanelLayout.decode(m.template()).template();}catch(IllegalArgumentException invalid){return;}
+            // Preflight all preserved IED references for label-only edits before mutating any tile.
+            if(m.mode()==2)for(var tile:tiles.values())for(var w:tile.layout.widgets()){
+                if(w.source()==Source.IED&&UniversalLinkChannels.get(l).ownedEntry(tile.owner==null?p.getUUID():tile.owner,w.channel())==null){
+                    p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;
+                }
+            }
+            // Each cell keeps its original title; copied instruments have fresh IDs and no bindings.
+            for(var entry:tiles.entrySet()){
+                var a=session.cells().get(entry.getKey());var tile=entry.getValue();
+                PanelLayout next=m.mode()==2?tile.layout.renamed(PanelWall.coordinate(PanelWall.Cell.from(entry.getKey()))):
+                    template.template().renamed(tile.layout.title());
+                if(!tile.commit(p,a.id(),a.revision(),next))
+                    {p.displayClientMessage(Component.translatable("ied.mp.denied"),true);walls.remove(p);return;}
+            }
+            walls.remove(p);p.displayClientMessage(Component.translatable("ied.mp.batch_done",tiles.size()),true);
+            sendWall(p,anchor);
+        });ctx.setPacketHandled(true);
+    }
     private record Key(UUID owner,Source source,String name){}
     private static final class Cache {
         long tick=-1;final Map<Key,Double> samples=new HashMap<>();
@@ -94,7 +195,7 @@ final class PanelWire {
             values[i]=v;
         }
         boolean chart=widgets.stream().anyMatch(w->w.kind()==Kind.GRAPH);
-        if(Arrays.equals(values,tile.values)&&now-tile.lastFrame<(chart?4:20))return;
+        if(tile.lastFrame!=Long.MIN_VALUE&&Arrays.equals(values,tile.values)&&now-tile.lastFrame<(chart?4:20))return;
         tile.values=values;tile.lastFrame=now;
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return;
         NET.send(PacketDistributor.TRACKING_CHUNK.with(()->level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)),new Frame(new Address(tile),now,values));

@@ -26,6 +26,9 @@ public final class PanelClient {
         if(mc.level!=null&&a.dimension().equals(mc.level.dimension().location()))
             mc.setScreen(new PanelEditor(packet));
     }
+    static void wall(PanelWire.WallView packet){
+        Minecraft.getInstance().setScreen(new PanelWallScreen(packet));
+    }
     static void frame(PanelWire.Frame packet){
         var l=Minecraft.getInstance().level;var a=packet.target();
         if(l==null||!l.dimension().location().equals(a.dimension())||!l.hasChunkAt(a.pos())||
@@ -71,7 +74,12 @@ public final class PanelClient {
                         double f=Math.min(1,Math.max(0,(now-t.lastFrame+partial)/4.0));
                         move=t.prior[i]*(1-f)+v*f;
                     }
-                    art.instrument(w,v,move,t.traces.get(i),w.kind()==Kind.NUMBER?formats.computeIfAbsent(v,PanelArt::number):"");
+                    pose.pushPose();
+                    try{
+                        float x=w.x()+w.w()/2f,y=w.y()+w.h()/2f;
+                        pose.translate(x,y,0);pose.mulPose(Axis.ZP.rotationDegrees(90*w.turn()));pose.translate(-x,-y,0);
+                        art.instrument(w,v,move,t.traces.get(i),w.kind()==Kind.NUMBER?formats.computeIfAbsent(v,PanelArt::number):"");
+                    }finally{pose.popPose();}
                 }
             }finally{pose.popPose();}
         }

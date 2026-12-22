@@ -54,13 +54,30 @@ abstract class PanelArt {
         }
     }
     void instrument(Widget item,double value,double motion,Deque<Double> history,String formatted){
-        float x=item.x(),y=item.y(),w=item.w(),h=item.h();
+        float cx=item.x()+item.w()/2f,cy=item.y()+item.h()/2f;
+        float w=(item.turn()&1)==0?item.w():item.h(),h=(item.turn()&1)==0?item.h():item.w();
+        instrumentAt(item,value,motion,history,formatted,cx-w/2,cy-h/2,w,h);
+    }
+    private void instrumentAt(Widget item,double value,double motion,Deque<Double> history,String formatted,float x,float y,float w,float h){
         int c=ACCENTS[item.color()];boolean ok=Double.isFinite(value);
         float f=ok?(float)Math.max(0,Math.min(1,(motion-item.low())/(item.high()-item.low()))):0;
         plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x20292d);
         rect(x+.2f,y+.2f,w-.4f,.12f,.19f,EDGE);
         x+=.4f;y+=.4f;w-=.8f;h-=.8f;
         float cx=x+w/2,cy=y+h/2;
+        if(item.kind()==Kind.SYMBOL){
+            float r=Math.min(w,h)*.35f;
+            switch(item.label().toLowerCase(Locale.ROOT)){
+                case "circle" -> {dot(cx,cy,r,.25f,c);dot(cx,cy,r*.60f,.27f,DARK);}
+                case "cross" -> {rect(cx-r,cy-r*.19f,2*r,r*.38f,.27f,c);rect(cx-r*.19f,cy-r,r*.38f,r*2,.27f,c);}
+                case "diamond" -> {line(cx-r,cy,cx,cy-r,.2f,.27f,c);line(cx,cy-r,cx+r,cy,.2f,.27f,c);line(cx+r,cy,cx,cy+r,.2f,.27f,c);line(cx,cy+r,cx-r,cy,.2f,.27f,c);}
+                case "bars" -> {for(int k=-1;k<=1;k++)rect(cx+k*r*.65f-r*.19f,cy-r,r*.38f,2*r,.27f,c);}
+                case "square" -> {rect(cx-r,cy-r,2*r,2*r,.24f,c);rect(cx-r*.7f,cy-r*.7f,r*1.4f,r*1.4f,.27f,DARK);}
+                default -> {for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)
+                    rect(cx+a*r*.65f-r*.23f,cy+b*r*.65f-r*.23f,r*.46f,r*.46f,.27f,c);}
+            }
+            return;
+        }
         if(item.kind()==Kind.LABEL){text(item.label(),x,y,w,h,.3f,c);return;}
         if(item.kind()==Kind.LAMP){
             float r=Math.min(w,h)*.36f;

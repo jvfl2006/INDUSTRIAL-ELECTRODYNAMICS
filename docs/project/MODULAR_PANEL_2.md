@@ -1,0 +1,12 @@
+# IED modular.2 — edição em parede e modelos
+Base 8b7720da384cb85a573bc2f642cc50ac8e7d9ad3. Branch dev/ied-173-renewed-2. Escopo: visualização no jogo, leitura numérica existente e editor. Sem mudanças no solver, máquinas ou comandos externos.
+## Uso previsto
+- Shift + clique para abrir o painel. Ctrl+P carrega o modelo compacto no rascunho. Ctrl+R gira 90° a peça selecionada, rejeitando dimensões inválidas ou colisões. Símbolos novos: grade (padrão), cross, circle, diamond, bars e square, selecionar pelo texto do widget Symbol.
+- Copiar armazena o modelo local no config/ied-panel-template.bin. Conserva aparência, retira vínculos e estados. Colar restaura o modelo. Sem upload de arquivos.
+- Ctrl+M abre a visão de parede; salvar antes se houver alterações. O bloco aberto é H08, centro da grade local 15×15. O servidor localiza apenas membros coplanares conectados, carregados e individualmente permitidos dentro do alcance existente. A seleção é explícita com Shift+clique ou Todos. Editar abre uma célula. Aplicar e confirmar substitui os layouts selecionados pelo modelo copiado (ou compacto se não houver cópia), sem copiar vínculos, preservando títulos. Identificar e confirmar altera os títulos A01–O15, mantendo os instrumentos e vínculos válidos. A grade não é um mapa automático de máquinas.
+- Sessão do editor temporária, capacidade 225 posições, token por jogador, revisão e identidade por bloco, validação de alcance e chunk ao executar. Não carrega chunks nem envia comandos. Copiar para vários painéis requer confirmação explícita.
+- Layout v2 armazena rotação 0–3, lê v1 com rotação zero. Sem substituir IDs anteriores.
+## Evidência
+Teste Java isolado em OpenJDK 21 com -source/-target 17: 10.000 retângulos, 517 truncamentos v2, 5.000 máscaras aleatórias de conectividade, 225 índices, rotação, modelo e migração v1→v2. Análise sintática de 11 arquivos. Sem compile Forge ou teste in-game. Sem garantia de compatibilidade em execução.
+## Pendências
+O editor agrupa seleção e aplicação de modelos, mas cada entidade de bloco conserva seu próprio layout. Não implementa recorte de instrumento que cruza blocos, zoom e pan de superfície contínua, importação automática de layout ou telemetria específica adicional. Validar o renderizador e a GUI em cliente real, NBT e servidor dedicado, ROR HBM Beta 3, carga e permissões. O estado local dos botões não aciona equipamentos externos.
