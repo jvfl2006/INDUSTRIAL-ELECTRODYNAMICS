@@ -85,4 +85,22 @@ class UniversalLinkChannelsTest {
         assertEquals("", UniversalLinkChannels.resolvePayloadParams("", "1"));
         assertEquals("50", UniversalLinkChannels.resolvePayloadParams("50", "1"));
     }
+
+    @Test void persistsAndEnforcesWholeDeviceChannels() {
+        UUID ownerA = new UUID(101, 202);
+        UUID ownerB = new UUID(303, 404);
+        var state = new UniversalLinkChannels();
+        assertTrue(state.putDevice(ownerA, "rod_a1", new UniversalLinkChannels.DeviceTarget(777L, "hbm_m:rbmk_element")));
+        assertFalse(state.putDevice(ownerB, "rod_a1", new UniversalLinkChannels.DeviceTarget(888L, "hbm_m:rbmk_boiler")));
+
+        CompoundTag saved = state.save(new CompoundTag());
+        UniversalLinkChannels reloaded = UniversalLinkChannels.load(saved);
+        var dev = reloaded.ownedDevice(ownerA, "rod_a1");
+        assertNotNull(dev);
+        assertEquals(777L, dev.target().pos());
+        assertEquals("hbm_m:rbmk_element", dev.target().block());
+        assertNull(reloaded.ownedDevice(ownerB, "rod_a1"));
+        assertTrue(reloaded.removeDevice(ownerA, "rod_a1"));
+        assertNull(reloaded.ownedDevice(ownerA, "rod_a1"));
+    }
 }

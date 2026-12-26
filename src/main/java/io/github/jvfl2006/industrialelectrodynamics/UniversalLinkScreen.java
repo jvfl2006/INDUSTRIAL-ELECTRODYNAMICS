@@ -14,19 +14,22 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
-/** Searchable two-column engineering handheld: live source telemetry/commands and named channels. */
+/** Searchable two-column engineering handheld: live source telemetry/commands and named channels/devices. */
 final class UniversalLinkScreen extends Screen {
     private record Row(String name,String metric,String quality,String unit,double value,boolean available,String block,String coords,String extra){
         String reading(){return available?String.format(Locale.ROOT,"%.4g %s",value,unit).trim():quality;}
     }
 
+    private static final int RIGHT_READ=0, RIGHT_CTRL=1, RIGHT_DEV=2;
+
     private final InteractionHand hand;
-    private final List<Row> metrics=new ArrayList<>(), commands=new ArrayList<>(), channels=new ArrayList<>(), controls=new ArrayList<>();
+    private final List<Row> metrics=new ArrayList<>(), commands=new ArrayList<>(),
+                            channels=new ArrayList<>(), controls=new ArrayList<>(), devices=new ArrayList<>();
     private final List<Button> leftRows=new ArrayList<>(), rightRows=new ArrayList<>();
     private String source="",coords="",selected="",selectedKind="read",chosenMetric="",chosenCommand="",deleteConfirm="",updateConfirm="";
-    private int mo,co,capacity=128,controlCapacity=128,refreshTicks,slot;
+    private int mo,co,capacity=128,controlCapacity=128,deviceCapacity=128,refreshTicks,slot,rightTab=RIGHT_DEV;
     private EditBox name,paramBox,metricSearch,channelSearch;
-    private Button assign,remove,slotButton,leftTabRead,leftTabCtrl,rightTabRead,rightTabCtrl,testButton;
+    private Button assign,assignDev,remove,slotButton,leftTabRead,leftTabCtrl,rightTabRead,rightTabCtrl,rightTabDev,testButton;
     private boolean viewer,sourceEditable,controlMode;
 
     private UniversalLinkScreen(InteractionHand hand,CompoundTag data){super(tr("title"));this.hand=hand;load(data);}
@@ -52,11 +55,20 @@ final class UniversalLinkScreen extends Screen {
         return new Row(t.getString("name"),cmd,ok?summary:"OFFLINE","",0,ok,t.getString("block"),t.getString("coords"),params);
     }
 
+    private static Row deviceRow(CompoundTag t){
+        boolean ok=t.getBoolean("available");
+        String block=t.getString("block");
+        int colon=block.indexOf(':');
+        String shortBlock=colon>=0?block.substring(colon+1):block;
+        return new Row(t.getString("name"),block,ok?shortBlock:"OFFLINE","",0,ok,block,t.getString("coords"),"");
+    }
+
     private void load(CompoundTag data){
         if(data==null)return;
-        channels.clear();controls.clear();metrics.clear();commands.clear();
+        channels.clear();controls.clear();devices.clear();metrics.clear();commands.clear();
         for(var raw:data.getList("channels",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&channels.size()<128)channels.add(metricRow(r,"name"));
         for(var raw:data.getList("controls",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&controls.size()<128)controls.add(controlRow(r));
+        for(var raw:data.getList("devices",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&devices.size()<128)devices.add(deviceRow(r));
         for(var raw:data.getList("metrics",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&metrics.size()<256)metrics.add(metricRow(r,"metric"));
         for(var raw:data.getList("commands",Tag.TAG_COMPOUND))if(raw instanceof CompoundTag r&&commands.size()<64)commands.add(commandRow(r));
 
@@ -69,10 +81,10 @@ final class UniversalLinkScreen extends Screen {
         source=nextSource;coords=nextCoords;
         selected=data.getString("selected");
         selectedKind=data.getString("selectedKind");
-        if("ctrl".equals(selectedKind)&&!selected.isEmpty()&&metrics.isEmpty()&&!controls.isEmpty())controlMode=true;
         sourceEditable=data.getBoolean("sourceEditable");
         capacity=Math.max(1,Math.min(128,data.getInt("capacity")));
         controlCapacity=Math.max(1,Math.min(128,data.contains("controlCapacity")?data.getInt("controlCapacity"):128));
+        deviceCapacity=Math.max(1,Math.min(128,data.contains("deviceCapacity")?data.getInt("deviceCapacity"):128));
         slot=Math.max(0,Math.min(5,data.getInt("slot")));
         viewer=data.getBoolean("viewer");
 
@@ -106,24 +118,33 @@ final class UniversalLinkScreen extends Screen {
         if(side==0)mo=Math.max(0,mo+delta);else co=Math.max(0,co+delta);updateRows();
     }
 
+    private List<Row> activeRightList(){
+        return rightTab==RIGHT_DEV?devices:rightTab==RIGHT_CTRL?controls:channels;
+    }
+
+    private String activeRightKind(){
+        return rightTab==RIGHT_DEV?UniversalLinkItem.KIND_DEVICE:rightTab==RIGHT_CTRL?UniversalLinkItem.KIND_CTRL:UniversalLinkItem.KIND_READ;
+    }
+
     private void updateRows(){
         if(leftRows.isEmpty()||rightRows.isEmpty())return;
         List<Row> leftSource=controlMode?commands:metrics;
-        List<Row> rightSource=controlMode?controls:channels;
+        List<Row> rightSource=activeRightList();
         var ms=filtered(leftSource,metricSearch);var cs=filtered(rightSource,channelSearch);
         mo=Math.min(mo,Math.max(0,ms.size()-rows()));co=Math.min(co,Math.max(0,cs.size()-rows()));
         String leftActive=controlMode?chosenCommand:chosenMetric;
-        String rightActive=(controlMode&&"ctrl".equals(selectedKind))||(!controlMode&&!"ctrl".equals(selectedKind))?selected:"";
+        String rightActive=activeRightKind().equals(selectedKind)?selected:"";
         for(int i=0;i<rows();i++){
             configureRow(leftRows.get(i),ms,mo+i,leftActive,controlMode);
-            configureRow(rightRows.get(i),cs,co+i,rightActive,controlMode);
+            configureRow(rightRows.get(i),cs,co+i,rightActive,rightTab!=RIGHT_READ);
         }
 
         if(leftTabRead!=null){
             leftTabRead.setMessage(Component.literal((controlMode?"":"* ")+tr("tab_read").getString()+" ("+metrics.size()+")"));
             leftTabCtrl.setMessage(Component.literal((controlMode?"* ":"")+tr("tab_ctrl").getString()+" ("+commands.size()+")"));
-            rightTabRead.setMessage(Component.literal((controlMode?"":"* ")+tr("channels").getString()+" "+channels.size()+"/"+capacity));
-            rightTabCtrl.setMessage(Component.literal((controlMode?"* ":"")+tr("ctrl_channels").getString()+" "+controls.size()+"/"+controlCapacity));
+            rightTabDev.setMessage(Component.literal((rightTab==RIGHT_DEV?"* ":"")+tr("tab_dev").getString()+" "+devices.size()));
+            rightTabRead.setMessage(Component.literal((rightTab==RIGHT_READ?"* ":"")+tr("tab_read").getString()+" "+channels.size()));
+            rightTabCtrl.setMessage(Component.literal((rightTab==RIGHT_CTRL?"* ":"")+tr("tab_ctrl").getString()+" "+controls.size()));
         }
 
         if(paramBox!=null){
@@ -135,8 +156,11 @@ final class UniversalLinkScreen extends Screen {
             testButton.active=!viewer&&controlMode&&((sourceEditable&&!chosenCommand.isEmpty())||(!selected.isEmpty()&&"ctrl".equals(selectedKind)));
         }
 
+        boolean validName=name!=null&&name.getValue().trim().matches("[A-Za-z0-9_.-]{1,32}");
+        if(assignDev!=null){
+            assignDev.active=!viewer&&sourceEditable&&validName;
+        }
         if(assign!=null){
-            boolean validName=name!=null&&name.getValue().trim().matches("[A-Za-z0-9_.-]{1,32}");
             boolean validSource=controlMode
                 ? (sourceEditable&&commands.stream().anyMatch(r->r.name().equals(chosenCommand)))
                 : (sourceEditable&&metrics.stream().anyMatch(r->r.name().equals(chosenMetric)&&r.available()));
@@ -151,14 +175,14 @@ final class UniversalLinkScreen extends Screen {
         }
     }
 
-    private void configureRow(Button button,List<Row> list,int index,String active,boolean isCtrl){
+    private void configureRow(Button button,List<Row> list,int index,String active,boolean rawQuality){
         boolean visible=index<list.size();button.visible=visible;button.active=visible;
         button.setTooltip(null);
         if(visible){
             Row r=list.get(index);String marker=r.name().equals(active)?"* ":"";
-            String detail=isCtrl&&r.coords().isEmpty()?r.metric():r.reading();
+            String detail=rawQuality?r.quality():r.reading();
             button.setTooltip(Tooltip.create(Component.literal(r.name()+" | "+detail+(r.coords().isEmpty()?"":"\n"+r.metric()+" | "+r.block()+" @ "+r.coords()))));
-            String value=isCtrl&&r.coords().isEmpty()?r.quality():r.reading();
+            String value=rawQuality?r.quality():r.reading();
             int room=Math.max(12,cw()-13-font.width(value)-font.width(marker));
             button.setMessage(Component.literal(marker+font.plainSubstrByWidth(r.name(),room)+" "+value));
         }
@@ -171,10 +195,13 @@ final class UniversalLinkScreen extends Screen {
         int left=x()+12,right=right(),yy=y(),col=cw();
 
         int half=(col-2)/2;
-        leftTabRead=addRenderableWidget(Button.builder(tr("tab_read"),b->{controlMode=false;updateConfirm="";deleteConfirm="";mo=0;co=0;updateRows();}).bounds(left,yy+32,half,16).build());
-        leftTabCtrl=addRenderableWidget(Button.builder(tr("tab_ctrl"),b->{controlMode=true;updateConfirm="";deleteConfirm="";mo=0;co=0;updateRows();}).bounds(left+half+2,yy+32,half,16).build());
-        rightTabRead=addRenderableWidget(Button.builder(tr("channels"),b->{controlMode=false;updateConfirm="";deleteConfirm="";mo=0;co=0;updateRows();}).bounds(right,yy+32,half,16).build());
-        rightTabCtrl=addRenderableWidget(Button.builder(tr("ctrl_channels"),b->{controlMode=true;updateConfirm="";deleteConfirm="";mo=0;co=0;updateRows();}).bounds(right+half+2,yy+32,half,16).build());
+        leftTabRead=addRenderableWidget(Button.builder(tr("tab_read"),b->{controlMode=false;updateConfirm="";mo=0;updateRows();}).bounds(left,yy+32,half,16).build());
+        leftTabCtrl=addRenderableWidget(Button.builder(tr("tab_ctrl"),b->{controlMode=true;updateConfirm="";mo=0;updateRows();}).bounds(left+half+2,yy+32,half,16).build());
+
+        int rThird=(col-4)/3;
+        rightTabDev=addRenderableWidget(Button.builder(tr("tab_dev"),b->{rightTab=RIGHT_DEV;deleteConfirm="";co=0;updateRows();}).bounds(right,yy+32,rThird,16).build());
+        rightTabRead=addRenderableWidget(Button.builder(tr("tab_read"),b->{rightTab=RIGHT_READ;deleteConfirm="";co=0;updateRows();}).bounds(right+rThird+2,yy+32,rThird,16).build());
+        rightTabCtrl=addRenderableWidget(Button.builder(tr("tab_ctrl"),b->{rightTab=RIGHT_CTRL;deleteConfirm="";co=0;updateRows();}).bounds(right+2*(rThird+2),yy+32,col-2*(rThird+2),16).build());
 
         metricSearch=new EditBox(font,left,yy+52,col-44,18,tr("search"));metricSearch.setMaxLength(48);metricSearch.setHint(tr("search"));metricSearch.setValue(mf);addRenderableWidget(metricSearch);
         channelSearch=new EditBox(font,right,yy+52,col-44,18,tr("search"));channelSearch.setMaxLength(48);channelSearch.setHint(tr("search"));channelSearch.setValue(cf);addRenderableWidget(channelSearch);
@@ -194,14 +221,15 @@ final class UniversalLinkScreen extends Screen {
                 }
             }).bounds(left,rowY()+20*i,col,18).build()));
             rightRows.add(addRenderableWidget(Button.builder(Component.empty(),b->{
-                var list=filtered(controlMode?controls:channels,channelSearch);
+                var list=filtered(activeRightList(),channelSearch);
                 if(co+idx<list.size()){
                     Row picked=list.get(co+idx);
                     String id=picked.name();
                     name.setValue(id);
-                    if(controlMode&&paramBox!=null)paramBox.setValue(picked.extra());
+                    if(rightTab==RIGHT_CTRL&&paramBox!=null)paramBox.setValue(picked.extra());
                     deleteConfirm="";
-                    UniversalLinkNetwork.request(hand,controlMode?UniversalLinkNetwork.SELECT_CTRL:UniversalLinkNetwork.SELECT,id,"");
+                    int act=rightTab==RIGHT_DEV?UniversalLinkNetwork.SELECT_DEV:rightTab==RIGHT_CTRL?UniversalLinkNetwork.SELECT_CTRL:UniversalLinkNetwork.SELECT;
+                    UniversalLinkNetwork.request(hand,act,id,"");
                 }
             }).bounds(right,rowY()+20*i,col,18).build()));
         }
@@ -218,33 +246,42 @@ final class UniversalLinkScreen extends Screen {
             UniversalLinkNetwork.request(hand,UniversalLinkNetwork.TEST_CTRL,selected,chosenCommand,p);
         }).bounds(right+col-50,mid+12,50,18).build());
 
-        int buttonY=mid+34, fourth=(w()-30)/4;
+        int buttonY=mid+34, fifth=(w()-32)/5;
+        assignDev=addRenderableWidget(Button.builder(tr("save_device"),b->{
+            String id=name.getValue().trim();
+            if(!id.matches("[A-Za-z0-9_.-]{1,32}"))return;
+            rightTab=RIGHT_DEV;updateConfirm="";deleteConfirm="";
+            UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN_DEV,id,"","");
+            updateRows();
+        }).bounds(left,buttonY,fifth,20).build());
+
         assign=addRenderableWidget(Button.builder(tr("assign"),b->{
             String id=name.getValue().trim();
             if(!id.matches("[A-Za-z0-9_.-]{1,32}"))return;
             if(controlMode){
                 if(chosenCommand.isEmpty())return;
                 if(controls.stream().anyMatch(r->r.name().equals(id))&&!id.equals(updateConfirm)){updateConfirm=id;updateRows();return;}
-                updateConfirm="";deleteConfirm="";
+                rightTab=RIGHT_CTRL;updateConfirm="";deleteConfirm="";
                 UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN_CTRL,id,chosenCommand,paramBox==null?"":paramBox.getValue().trim());
             }else{
                 if(chosenMetric.isEmpty())return;
                 if(channels.stream().anyMatch(r->r.name().equals(id))&&!id.equals(updateConfirm)){updateConfirm=id;updateRows();return;}
-                updateConfirm="";deleteConfirm="";
+                rightTab=RIGHT_READ;updateConfirm="";deleteConfirm="";
                 UniversalLinkNetwork.request(hand,UniversalLinkNetwork.ASSIGN,id,chosenMetric,"");
             }
             updateRows();
-        }).bounds(left,buttonY,fourth,20).build());
+        }).bounds(left+fifth+2,buttonY,fifth,20).build());
 
         remove=addRenderableWidget(Button.builder(tr("remove"),b->{
             if(selected.isEmpty())return;
             if(!selected.equals(deleteConfirm)){deleteConfirm=selected;updateRows();return;}
             deleteConfirm="";
-            UniversalLinkNetwork.request(hand,controlMode?UniversalLinkNetwork.REMOVE_CTRL:UniversalLinkNetwork.REMOVE,selected,"");
-        }).bounds(left+fourth+2,buttonY,fourth,20).build());
+            int act=rightTab==RIGHT_DEV?UniversalLinkNetwork.REMOVE_DEV:rightTab==RIGHT_CTRL?UniversalLinkNetwork.REMOVE_CTRL:UniversalLinkNetwork.REMOVE;
+            UniversalLinkNetwork.request(hand,act,selected,"");
+        }).bounds(left+2*(fifth+2),buttonY,fifth,20).build());
 
-        addRenderableWidget(Button.builder(tr("refresh"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","")).bounds(left+2*(fourth+2),buttonY,fourth,20).build());
-        slotButton=addRenderableWidget(Button.builder(tr("slot",slot+1),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.SLOT,Integer.toString((slot+1)%6),"")).bounds(left+3*(fourth+2),buttonY,fourth,20).build());
+        addRenderableWidget(Button.builder(tr("refresh"),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","")).bounds(left+3*(fifth+2),buttonY,fifth,20).build());
+        slotButton=addRenderableWidget(Button.builder(tr("slot",slot+1),b->UniversalLinkNetwork.request(hand,UniversalLinkNetwork.SLOT,Integer.toString((slot+1)%6),"")).bounds(left+4*(fifth+2),buttonY,w()-24-4*(fifth+2),20).build());
         updateRows();
     }
 
@@ -258,13 +295,14 @@ final class UniversalLinkScreen extends Screen {
         if(++refreshTicks%60==0)UniversalLinkNetwork.request(hand,UniversalLinkNetwork.REFRESH,"","");
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
-        renderBackground(g);int left=x()+12,yy=y(),right=right(),col=cw(),mid=rowY()+20*rows()+4;
+        renderBackground(g);int left=x()+12,yy=y(),col=cw(),mid=rowY()+20*rows()+4;
         g.fill(x(),yy,x()+w(),yy+h(),0xff14212b);g.fill(x(),yy,x()+w(),yy+3,0xff39c4b2);
         g.drawString(font,title,left,yy+8,0xffe2eff4,false);
         String src=source.isEmpty()?tr("no_source").getString():source+" @ "+coords;
         g.drawString(font,font.plainSubstrByWidth(src,w()-24),left,yy+20,0xffaac7d1,false);
         String activePick=controlMode?chosenCommand:chosenMetric;
-        String info=(controlMode?tr("command"):tr("metric")).getString()+": "+activePick+" | "+tr("selected").getString()+": "+selected+(selectedKind.equals("ctrl")?" [CMD]":"");
+        String suffix="ctrl".equals(selectedKind)?" [CMD]":"dev".equals(selectedKind)?" [DEV]":"";
+        String info=(controlMode?tr("command"):tr("metric")).getString()+": "+activePick+" | "+tr("selected").getString()+": "+selected+suffix;
         g.drawString(font,font.plainSubstrByWidth(info,w()-24),left,mid,0xff70d9c6,false);
         if(!source.isEmpty()&&((controlMode&&commands.isEmpty())||(!controlMode&&metrics.isEmpty()))){
             g.drawString(font,font.plainSubstrByWidth(tr(controlMode?"no_commands":"no_metrics").getString(),col),left,rowY()+4,0xff8fa3ad,false);

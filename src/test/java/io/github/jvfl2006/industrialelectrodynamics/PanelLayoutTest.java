@@ -30,6 +30,17 @@ public final class PanelLayoutTest {
         var b=a.replace(1,a.widgets().get(1).style(1,"HE",Source.HBM,"bus/01",0,500));
         check(b.equals(decode(b.encode())));
         check(b.template().widgets().stream().allMatch(t->t.source()==Source.LOCAL&&t.channel().isEmpty()));
+        var devLayout=p.withDevice("rod_a1")
+            .replace(0,w.style(2,"Heat",Source.DEVICE,"hbm_rodheat",0,1500))
+            .replace(4,p.widgets().get(4).style(3,"SCRAM",Source.DEVICE,"setrods!0",0,1));
+        check(devLayout.equals(decode(devLayout.encode())));
+        check("rod_a1".equals(decode(devLayout.encode()).device()));
+        var devTpl=devLayout.template();
+        check(devTpl.device().isEmpty());
+        check(devTpl.widgets().get(0).source()==Source.DEVICE&&"hbm_rodheat".equals(devTpl.widgets().get(0).channel()));
+        check(devTpl.widgets().get(4).source()==Source.DEVICE&&"setrods!0".equals(devTpl.widgets().get(4).channel()));
+        reject(()->p.withDevice("bad/dev"));
+        reject(()->w.style(0,"",Source.DEVICE,"",0,1));
         check(b.hit(1,5)==0&&b.hit(15,5)==-1&&b.hit(15,18)==-1);
         check(PanelArt.number(Double.NaN).equals("--")&&PanelArt.number(-12.125).equals("-12.125"));
         Random r=new Random(173);
@@ -39,6 +50,6 @@ public final class PanelLayoutTest {
             PanelLayout one=new PanelLayout("A",1,List.of(moved));
             check(decode(one.encode()).equals(one)&&one.hit(x+.5,y+.5)==0&&one.hit(x+width,y)==-1);
         }
-        System.out.println("PASS: 10000 rectangles, "+bytes.length+" truncations, identity, overlap, formatting, mixed sources and templates");
+        System.out.println("PASS: 10000 rectangles, "+bytes.length+" truncations, identity, overlap, formatting, mixed sources, device bindings and templates");
     }
 }

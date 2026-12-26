@@ -14,20 +14,20 @@ final class PanelEditor extends Screen {
         return clipboard;
     }
     private final PanelWire.Address address;
-    private final String linked;
+    private final String linked, linkedKind;
     private PanelLayout draft,before;
     private final PanelLayout original;
     private final Deque<PanelLayout> past=new ArrayDeque<>();
     private int left,top,scale,side,index=-1,dx,dy;
     private boolean drag,resize,bad;
-    private EditBox titleBox,label,channel,low,high;
+    private EditBox titleBox,deviceBox,label,channel,low,high;
     private Button sourceButton;
     private Source source=Source.LOCAL;
     private Kind addKind=Kind.DIAL;
     private String error="";
     private static Component tr(String key){return Component.translatable("ied.mp."+key);}
     PanelEditor(PanelWire.Open msg){
-        super(tr("title"));address=msg.edit().target();linked=msg.selected();draft=PanelLayout.decode(msg.edit().data());original=draft;
+        super(tr("title"));address=msg.edit().target();linked=msg.selected();linkedKind=msg.selectedKind();draft=PanelLayout.decode(msg.edit().data());original=draft;
     }
     private Button button(int x,int y,int w,Component text,Runnable run){
         return addRenderableWidget(Button.builder(text,b->run.run()).bounds(x,y,w,16).build());
@@ -39,20 +39,27 @@ final class PanelEditor extends Screen {
         scale=Math.max(2,Math.min((width-154)/32,(height-56)/32));
         int size=32*scale;left=(width-size-144)/2;top=Math.max(22,(height-size)/2);side=left+size+8;
         int y=Math.max(3,(height-228)/2);
-        titleBox=box(side,y+10,134,24,"title");
-        button(side,y+28,65,tr("bg"),()->set(new PanelLayout(draft.title(),(draft.background()+1)%COLORS.length,draft.widgets())));
+        titleBox=box(side,y+10,65,24,"title");
+        deviceBox=box(side+68,y+10,66,32,"device");
+        deviceBox.setHint(tr("device"));
+        button(side,y+28,65,tr("bg"),()->set(new PanelLayout(draft.title(),(draft.background()+1)%COLORS.length,draft.device(),draft.widgets())));
         button(side+67,y+28,68,tr("undo"),()->{if(!past.isEmpty()){draft=past.removeLast();index=-1;fill();}});
         addRenderableWidget(Button.builder(tr("kind."+addKind.name()),b->{addKind=Kind.values()[(addKind.ordinal()+1)%Kind.values().length];b.setMessage(tr("kind."+addKind.name()));}).bounds(side,y+46,97,16).build());
         button(side+99,y+46,36,Component.literal("+"),this::add);
         label=box(side,y+74,134,24,"label");
         sourceButton=button(side,y+91,65,Component.literal("LOCAL"),()->{
-            source=Source.values()[(source.ordinal()+1)%3];channel.setValue("");sourceButton.setMessage(Component.literal(source.name()));
+            source=Source.values()[(source.ordinal()+1)%Source.values().length];channel.setValue("");sourceButton.setMessage(Component.literal(source.name()));
         });
         button(side+67,y+91,68,tr("link"),()->{
             if(linked.isEmpty()){error="no_link";return;}
-            source=Source.IED;sourceButton.setMessage(Component.literal("IED"));channel.setValue(linked);
+            if(UniversalLinkItem.KIND_DEVICE.equals(linkedKind)){
+                deviceBox.setValue(linked);
+                if(index>=0){source=Source.DEVICE;sourceButton.setMessage(Component.literal("DEVICE"));}
+            }else{
+                source=Source.IED;sourceButton.setMessage(Component.literal("IED"));channel.setValue(linked);
+            }
         });
-        channel=box(side,y+110,134,48,"channel");
+        channel=box(side,y+110,134,64,"channel");
         low=box(side,y+138,65,24,"min");high=box(side+68,y+138,66,24,"max");
         button(side,y+155,65,tr("tint"),()->{
             if(index<0||!apply())return;
@@ -95,7 +102,7 @@ final class PanelEditor extends Screen {
     }
     private Widget current(){return draft.widgets().get(index);}
     private void fill(){
-        titleBox.setValue(draft.title());Widget w=index<0?null:current();
+        titleBox.setValue(draft.title());deviceBox.setValue(draft.device());Widget w=index<0?null:current();
         label.setValue(w==null?"":w.label());source=w==null?Source.LOCAL:w.source();
         channel.setValue(w==null?"":w.channel());sourceButton.setMessage(Component.literal(source.name()));
         low.setValue(w==null?"0":Double.toString(w.low()));high.setValue(w==null?"100":Double.toString(w.high()));
@@ -103,7 +110,7 @@ final class PanelEditor extends Screen {
     }
     private boolean apply(){
         try{
-            PanelLayout next=new PanelLayout(titleBox.getValue(),draft.background(),draft.widgets());
+            PanelLayout next=new PanelLayout(titleBox.getValue(),draft.background(),deviceBox.getValue().trim(),draft.widgets());
             if(index>=0){
                 Widget w=current();
                 next=next.replace(index,w.style(w.color(),label.getValue(),source,channel.getValue().trim(),
@@ -187,6 +194,7 @@ final class PanelEditor extends Screen {
         }
         int y=Math.max(3,(height-228)/2);
         g.drawString(font,tr("title"),side,y,0xffdeedf1);
+        g.drawString(font,tr("device"),side+68,y,0xff70d9c6);
         g.drawString(font,tr("label"),side,y+64,0xffdeedf1);
         g.drawString(font,tr("range"),side,y+128,0xffdeedf1);
         g.drawString(font,tr(error.isEmpty()?"help":error),left,top+32*scale+7,error.isEmpty()?0xffc2d7da:0xffff8066);

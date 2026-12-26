@@ -5,7 +5,10 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /** Integer coordinates on the front face. No Minecraft or client dependencies. */
-record PanelLayout(String title, int background, List<Widget> widgets) {
+record PanelLayout(String title, int background, String device, List<Widget> widgets) {
+    PanelLayout(String title, int background, List<Widget> widgets){
+        this(title,background,"",widgets);
+    }
     static final int SIZE=32, MAX=32, BYTES=8192;
     static final int[] COLORS={
         0x53646b,0x745154,0x376759,0x405578,0x846838,0x523f65,0x28353e,
@@ -16,9 +19,10 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
         0xffee00,0x39ff14,0xff5e00,0x2979ff,0xff1493,0x00ffd5
     };
     enum Kind { DIAL, NUMBER, GRAPH, LAMP, BUTTON, LEVER, LABEL, SYMBOL }
-    enum Source { LOCAL, IED, HBM }
+    enum Source { LOCAL, IED, HBM, DEVICE }
     static final Pattern HBM=Pattern.compile("[A-Za-z0-9_./:-]{1,48}");
     static final Pattern IED=Pattern.compile("[A-Za-z0-9_.-]{1,32}");
+    static final Pattern DEV_CHANNEL=Pattern.compile("[A-Za-z0-9_<>#!|:.-]{1,64}");
     static String clean(String s){
         if(s.length()>24 || s.chars().anyMatch(c->Character.isISOControl(c)||c==167||Character.isSurrogate((char)c)))
             throw new IllegalArgumentException("label");
@@ -34,8 +38,13 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
             if(x<0||y<4||w<4||h<3||w>SIZE||h>SIZE||x>SIZE-w||y>SIZE-h||
                turn<0||turn>3||color<0||color>=ACCENTS.length||!Double.isFinite(low)||!Double.isFinite(high)||
                high<=low||!Double.isFinite(high-low))throw new IllegalArgumentException("bounds");
-            if(source==Source.LOCAL?!channel.isEmpty():source==Source.IED?!IED.matcher(channel).matches():
-               !HBM.matcher(channel).matches()||channel.startsWith("iedv.")||channel.startsWith("iedc."))throw new IllegalArgumentException("channel");
+            boolean okChannel=switch(source){
+                case LOCAL -> channel.isEmpty();
+                case IED -> IED.matcher(channel).matches();
+                case HBM -> HBM.matcher(channel).matches()&&!channel.startsWith("iedv.")&&!channel.startsWith("iedc.");
+                case DEVICE -> DEV_CHANNEL.matcher(channel).matches();
+            };
+            if(!okChannel)throw new IllegalArgumentException("channel");
             if((kind==Kind.LABEL||kind==Kind.SYMBOL)&&source!=Source.LOCAL)
                 throw new IllegalArgumentException("local");
         }
@@ -45,14 +54,21 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
         Widget style(int tint,String caption,Source input,String name,double min,double max){
             return new Widget(id,kind,x,y,w,h,tint,caption,input,name,min,max,turn);
         }
-        Widget copy(int a,int b){return new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.LOCAL,"",low,high,turn);}
+        Widget copy(int a,int b){
+            return source==Source.DEVICE
+                ? new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.DEVICE,channel,low,high,turn)
+                : new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.LOCAL,"",low,high,turn);
+        }
         Widget rotate(){
             return new Widget(id,kind,x,y,h,w,color,label,source,channel,low,high,(turn+1)&3);
         }
         boolean control(){return kind==Kind.BUTTON||kind==Kind.LEVER;}
     }
     PanelLayout {
-        clean(title);widgets=List.copyOf(widgets);
+        clean(title);
+        device=device==null?"":device.trim();
+        if(!device.isEmpty()&&!IED.matcher(device).matches())throw new IllegalArgumentException("device");
+        widgets=List.copyOf(widgets);
         if(background<0||background>=COLORS.length||widgets.size()>MAX)throw new IllegalArgumentException("size");
         for(int i=0;i<widgets.size();i++)for(int j=0;j<i;j++){
             Widget a=widgets.get(i),b=widgets.get(j);
@@ -66,15 +82,16 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
     PanelLayout replace(int i,Widget w){
         var list=new ArrayList<>(widgets);
         if(w==null)list.remove(i);else if(i==list.size())list.add(w);else list.set(i,w);
-        return new PanelLayout(title,background,list);
+        return new PanelLayout(title,background,device,list);
     }
     PanelLayout template(){
-        return new PanelLayout(title,background,widgets.stream().map(w->w.copy(w.x,w.y)).toList());
+        return new PanelLayout(title,background,"",widgets.stream().map(w->w.copy(w.x,w.y)).toList());
     }
     static Widget piece(Kind k,int x,int y,int w,int h,int color,String text){
         return new Widget(UUID.randomUUID(),k,x,y,w,h,color,text,Source.LOCAL,"",0,100);
     }
-    PanelLayout renamed(String name){return new PanelLayout(name,background,widgets);}
+    PanelLayout renamed(String name){return new PanelLayout(name,background,device,widgets);}
+    PanelLayout withDevice(String nextDevice){return new PanelLayout(title,background,nextDevice,widgets);}
     static PanelLayout compact(){
         return new PanelLayout("CELL",6,List.of(
             piece(Kind.SYMBOL,1,5,9,10,2,"grid"),
@@ -96,7 +113,7 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
     byte[] encode(){
         try{
             var bytes=new ByteArrayOutputStream();var out=new DataOutputStream(bytes);
-            out.writeByte(2);out.writeUTF(title);out.writeByte(background);out.writeByte(widgets.size());
+            out.writeByte(3);out.writeUTF(title);out.writeByte(background);out.writeUTF(device);out.writeByte(widgets.size());
             for(Widget w:widgets){
                 out.writeLong(w.id.getMostSignificantBits());out.writeLong(w.id.getLeastSignificantBits());
                 out.writeUTF(w.kind.name());out.writeByte(w.x);out.writeByte(w.y);out.writeByte(w.w);out.writeByte(w.h);
@@ -111,15 +128,17 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
         if(data.length>BYTES)throw new IllegalArgumentException("payload");
         try{
             var in=new DataInputStream(new ByteArrayInputStream(data));
-            int schema=in.readUnsignedByte();if(schema!=1&&schema!=2)throw new IllegalArgumentException("schema");
-            String title=in.readUTF();int bg=in.readUnsignedByte(),n=in.readUnsignedByte();
+            int schema=in.readUnsignedByte();if(schema<1||schema>3)throw new IllegalArgumentException("schema");
+            String title=in.readUTF();int bg=in.readUnsignedByte();
+            String dev=schema>=3?in.readUTF():"";
+            int n=in.readUnsignedByte();
             if(n>MAX)throw new IllegalArgumentException("widgets");
             var list=new ArrayList<Widget>();
             for(int i=0;i<n;i++)list.add(new Widget(new UUID(in.readLong(),in.readLong()),Kind.valueOf(in.readUTF()),
                 in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),
-                in.readUTF(),Source.valueOf(in.readUTF()),in.readUTF(),in.readDouble(),in.readDouble(),schema==2?in.readUnsignedByte():0));
+                in.readUTF(),Source.valueOf(in.readUTF()),in.readUTF(),in.readDouble(),in.readDouble(),schema>=2?in.readUnsignedByte():0));
             if(in.available()!=0)throw new IllegalArgumentException("trailing");
-            return new PanelLayout(title,bg,list);
+            return new PanelLayout(title,bg,dev,list);
         }catch(IOException ex){throw new IllegalArgumentException("layout",ex);}
     }
 }

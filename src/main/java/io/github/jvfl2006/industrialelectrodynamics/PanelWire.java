@@ -16,7 +16,7 @@ import static io.github.jvfl2006.industrialelectrodynamics.PanelLayout.*;
 
 final class PanelWire {
     private static final SimpleChannel NET=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"2","2"::equals,"2"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"3","3"::equals,"3"::equals);
     record Address(ResourceLocation dimension,BlockPos pos,UUID id,long revision){
         Address(ModularPanel.Tile t){this(t.getLevel().dimension().location(),t.getBlockPos(),t.identity,t.revision);}
         Address(FriendlyByteBuf b){this(b.readResourceLocation(),b.readBlockPos(),b.readUUID(),b.readLong());}
@@ -35,7 +35,7 @@ final class PanelWire {
         }
         void put(FriendlyByteBuf b){target.put(b);b.writeLong(tick);b.writeByte(values.length);for(double v:values)b.writeDouble(v);}
     }
-    record Open(Edit edit,String selected){}
+    record Open(Edit edit,String selected,String selectedKind){}
     record WallRequest(Address anchor){
         WallRequest(FriendlyByteBuf b){this(new Address(b));}
         void put(FriendlyByteBuf b){anchor.put(b);}
@@ -52,8 +52,8 @@ final class PanelWire {
     private static final Map<ServerPlayer,WallSession> walls=new WeakHashMap<>();
     static void init(){
         NET.registerMessage(0,Edit.class,Edit::put,Edit::new,PanelWire::save,Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        NET.registerMessage(1,Open.class,(m,b)->{m.edit.put(b);b.writeUtf(m.selected,32);},
-            b->new Open(new Edit(b),b.readUtf(32)),(m,c)->client(c,()->()->PanelClient.open(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(1,Open.class,(m,b)->{m.edit.put(b);b.writeUtf(m.selected,32);b.writeUtf(m.selectedKind,16);},
+            b->new Open(new Edit(b),b.readUtf(32),b.readUtf(16)),(m,c)->client(c,()->()->PanelClient.open(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(2,Frame.class,Frame::put,Frame::read,
             (m,c)->client(c,()->()->PanelClient.frame(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(3,WallRequest.class,WallRequest::put,WallRequest::new,PanelWire::requestWall,Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -65,13 +65,13 @@ final class PanelWire {
         var ctx=supplier.get();ctx.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->task.get()));ctx.setPacketHandled(true);
     }
     static void open(ServerPlayer p,ModularPanel.Tile tile){
-        String name="";
+        String name="", kind="";
         for(var stack:List.of(p.getMainHandItem(),p.getOffhandItem()))
             if(stack.getItem() instanceof UniversalLinkItem tool&&!tool.viewer()){
                 String s=UniversalLinkItem.selected(stack);
-                if(UniversalLinkChannels.validName(s))name=s;
+                if(UniversalLinkChannels.validName(s)){name=s;kind=UniversalLinkItem.selectedKind(stack);}
             }
-        NET.send(PacketDistributor.PLAYER.with(()->p),new Open(new Edit(new Address(tile),tile.layout.encode()),name));
+        NET.send(PacketDistributor.PLAYER.with(()->p),new Open(new Edit(new Address(tile),tile.layout.encode()),name,kind));
     }
     static void submit(Address a,PanelLayout layout){NET.sendToServer(new Edit(a,layout.encode()));}
     private static final Map<ServerPlayer,Long> edits=new WeakHashMap<>();
@@ -155,10 +155,15 @@ final class PanelWire {
             if(m.mode()==1)try{template=PanelLayout.decode(m.template()).template();}catch(IllegalArgumentException invalid){return;}
             if(m.mode()==2){
                 var ledger=UniversalLinkChannels.get(l);
-                for(var tile:tiles.values())for(var w:tile.layout.widgets())if(w.source()==Source.IED){
+                for(var tile:tiles.values()){
                     UUID who=tile.owner==null?p.getUUID():tile.owner;
-                    boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
-                    if(!valid){p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;}
+                    if(!tile.layout.device().isEmpty()&&ledger.ownedDevice(who,tile.layout.device())==null){
+                        p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;
+                    }
+                    for(var w:tile.layout.widgets())if(w.source()==Source.IED){
+                        boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
+                        if(!valid){p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;}
+                    }
                 }
             }
             // Each cell keeps its original title; copied instruments have fresh IDs and no bindings.
@@ -173,7 +178,7 @@ final class PanelWire {
             sendWall(p,anchor);
         });ctx.setPacketHandled(true);
     }
-    private record Key(UUID owner,Source source,String name){}
+    private record Key(UUID owner,Source source,String device,String name){}
     private static final class Cache {
         long tick=-1;final Map<Key,Double> samples=new HashMap<>();
     }
@@ -191,8 +196,11 @@ final class PanelWire {
             var w=widgets.get(i);double v=Double.NaN;
             if(w.control())v=(tile.levers.contains(w.id())||tile.until.getOrDefault(w.id(),-1L)>now)?1:0;
             else if(w.source()!=Source.LOCAL&&tile.owner!=null){
-                Key k=new Key(w.source()==Source.IED?tile.owner:null,w.source(),w.channel());
-                v=c.samples.computeIfAbsent(k,key->read(level,key));
+                String dev=w.source()==Source.DEVICE?tile.layout.device():"";
+                if(w.source()!=Source.DEVICE||!dev.isEmpty()){
+                    Key k=new Key(w.source()==Source.HBM?null:tile.owner,w.source(),dev,w.channel());
+                    v=c.samples.computeIfAbsent(k,key->read(level,key));
+                }
             }
             values[i]=v;
         }
@@ -209,6 +217,10 @@ final class PanelWire {
                 var entry=state.ownedEntry(key.owner,key.name);
                 if(entry==null||!entry.source().block().equals(UniversalLinkChannels.blockId(level,BlockPos.of(entry.source().pos()))))return Double.NaN;
                 var sample=state.reading(key.owner,key.name,level.getGameTime());
+                if(sample!=null&&sample.quality()==IcsSignalBus.Quality.GOOD)return sample.value().orElse(Double.NaN);
+            }else if(key.source==Source.DEVICE){
+                var state=UniversalLinkChannels.get(level);
+                var sample=state.deviceReading(level,key.owner,key.device,key.name,level.getGameTime());
                 if(sample!=null&&sample.quality()==IcsSignalBus.Quality.GOOD)return sample.value().orElse(Double.NaN);
             }else if(key.source==Source.HBM){
                 var n=IcsHbmRttyTelemetry.readNumeric(level,key.name);

@@ -15,16 +15,19 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Dimension-local, named telemetry and remote-control channels. No solver writes or chunk tickets. */
+/** Dimension-local, named telemetry, control, and whole-device channels. No solver writes or chunk tickets. */
 @Mod.EventBusSubscriber(modid=IndustrialElectrodynamics.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class UniversalLinkChannels extends SavedData {
     public static final int MAX_CHANNELS=256, MAX_PER_OWNER=128, SAMPLES_PER_TICK=8;
     public static final int MAX_CONTROLS=256, MAX_CONTROLS_PER_OWNER=128;
+    public static final int MAX_DEVICES=256, MAX_DEVICES_PER_OWNER=128;
 
     public record Source(long pos,String block,String metric){}
     public record Entry(UUID owner,Source source){}
     public record ControlTarget(long pos,String block,String command,String params){}
     public record ControlEntry(UUID owner,ControlTarget target){}
+    public record DeviceTarget(long pos,String block){}
+    public record DeviceEntry(UUID owner,DeviceTarget target){}
 
     private record Sample(long captured,IcsSignalBus.Reading reading){}
 
@@ -35,7 +38,9 @@ public final class UniversalLinkChannels extends SavedData {
     private final Map<String,ControlEntry> controls=new LinkedHashMap<>();
     private final Map<String,String> controlAliases=new HashMap<>();
 
-    private int cursor;
+    private final Map<String,DeviceEntry> devices=new LinkedHashMap<>();
+
+    private int cursor, deviceCursor;
 
     public static boolean validName(String name){return name!=null&&name.matches("[A-Za-z0-9_.-]{1,32}");}
     public static boolean validMetric(String metric){return metric!=null&&metric.matches("[a-z][a-z0-9_]{0,47}");}
@@ -65,6 +70,14 @@ public final class UniversalLinkChannels extends SavedData {
             var target=new ControlTarget(row.getLong("pos"),row.getString("block"),row.getString("command"),row.getString("params"));
             state.putControl(row.getUUID("owner"),name,target);
         }
+        var devRows=tag.getList("devices",Tag.TAG_COMPOUND);
+        for(int i=0;i<Math.min(devRows.size(),MAX_DEVICES);i++){
+            var raw=devRows.get(i);
+            if(!(raw instanceof CompoundTag row)||!row.hasUUID("owner")||!row.contains("pos",Tag.TAG_LONG))continue;
+            String name=row.getString("name");
+            var target=new DeviceTarget(row.getLong("pos"),row.getString("block"));
+            state.putDevice(row.getUUID("owner"),name,target);
+        }
         return state;
     }
 
@@ -88,6 +101,16 @@ public final class UniversalLinkChannels extends SavedData {
                 ctrlList.add(row);
             });
             tag.put("controls",ctrlList);
+        }
+        if(!devices.isEmpty()){
+            var devList=new ListTag();
+            devices.forEach((name,entry)->{
+                var row=new CompoundTag();
+                row.putString("name",name);row.putUUID("owner",entry.owner());
+                row.putLong("pos",entry.target().pos());row.putString("block",entry.target().block());
+                devList.add(row);
+            });
+            tag.put("devices",devList);
         }
         return tag;
     }
@@ -132,6 +155,53 @@ public final class UniversalLinkChannels extends SavedData {
         controls.remove(name);controlAliases.remove(HbmVirtualChannelId.controlOf(owner,name));setDirty();return true;
     }
 
+    public List<String> ownedDevices(UUID owner){
+        return devices.entrySet().stream().filter(e->e.getValue().owner().equals(owner)).map(Map.Entry::getKey).sorted().toList();
+    }
+    public DeviceEntry ownedDevice(UUID owner,String name){
+        DeviceEntry e=devices.get(name);return e!=null&&e.owner().equals(owner)?e:null;
+    }
+    public boolean putDevice(UUID owner,String name,DeviceTarget target){
+        if(owner==null||!validName(name)||target==null||!validBlock(target.block()))return false;
+        DeviceEntry previous=devices.get(name);
+        if(previous!=null&&!previous.owner().equals(owner))return false;
+        if(previous==null&&(devices.size()>=MAX_DEVICES||ownedDevices(owner).size()>=MAX_DEVICES_PER_OWNER))return false;
+        devices.put(name,new DeviceEntry(owner,target));setDirty();return true;
+    }
+    public boolean removeDevice(UUID owner,String name){
+        if(ownedDevice(owner,name)==null)return false;
+        devices.remove(name);setDirty();return true;
+    }
+
+    /** Reads any live metric from a named whole-device channel. */
+    public IcsSignalBus.Reading deviceReading(ServerLevel level,UUID owner,String deviceName,String metric,long now){
+        if(!validMetric(metric))return null;
+        DeviceEntry entry=ownedDevice(owner,deviceName);
+        if(entry==null)return null;
+        BlockPos pos=BlockPos.of(entry.target().pos());
+        if(!entry.target().block().equals(blockId(level,pos)))return null;
+        var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,metric),now);
+        return reading.quality()==IcsSignalBus.Quality.GOOD&&reading.value().isPresent()?reading:null;
+    }
+
+    /** Executes a remote command on a named whole-device channel. commandSpec is "cmd" or "cmd!params". */
+    public IcsRorControl.ExecutionResult dispatchDeviceControl(ServerLevel level,UUID owner,String deviceName,String commandSpec,Object payload){
+        DeviceEntry entry=ownedDevice(owner,deviceName);
+        if(entry==null)return new IcsRorControl.ExecutionResult(false,"Unknown or unauthorized device channel");
+        if(commandSpec==null||commandSpec.isBlank())return new IcsRorControl.ExecutionResult(false,"Missing command");
+        int bang=commandSpec.indexOf('!');
+        String cmd=(bang>=0?commandSpec.substring(0,bang):commandSpec).trim();
+        String params=bang>=0?commandSpec.substring(bang+1).trim():"";
+        if(!validCommand(cmd)||!validParams(params))return new IcsRorControl.ExecutionResult(false,"Invalid command specification");
+        BlockPos pos=BlockPos.of(entry.target().pos());
+        if(!entry.target().block().equals(blockId(level,pos))){
+            return new IcsRorControl.ExecutionResult(false,"Target block missing, unloaded, or replaced");
+        }
+        String resolved=resolvePayloadParams(params,payload);
+        if(resolved==null)return new IcsRorControl.ExecutionResult(true,"Ignored off edge");
+        return IcsRorControl.execute(level,pos,cmd,resolved);
+    }
+
     public IcsRorControl.ExecutionResult dispatchControl(ServerLevel level,UUID owner,String name,Object payload){
         ControlEntry entry=ownedControl(owner,name);
         if(entry==null)return new IcsRorControl.ExecutionResult(false,"Unknown or unauthorized control channel");
@@ -154,7 +224,6 @@ public final class UniversalLinkChannels extends SavedData {
         }
         String resolvedParams=resolvePayloadParams(target.params(),payload);
         if(resolvedParams==null){
-            // Edge-triggered off signal for a trigger-only command; safely ignore without error.
             return new IcsRorControl.ExecutionResult(true,"Ignored off edge");
         }
         return IcsRorControl.execute(level,pos,target.command(),resolvedParams);
@@ -211,10 +280,8 @@ public final class UniversalLinkChannels extends SavedData {
     }
 
     public static void observe(ServerLevel level,BlockPos pos){
-        // Local input sources have registered block state, not an invented entity or remote command.
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk!=null&&chunk.getBlockState(pos).getBlock() instanceof RorInputBlock input){input.observe(level,pos,chunk.getBlockState(pos));return;}
-        // Failure of any optional adapter is local; the remaining adapters still run.
         try{IcsNativeReadAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsLeviathanTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{IcsForgeCapabilityAdapter.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
@@ -234,22 +301,36 @@ public final class UniversalLinkChannels extends SavedData {
     }
 
     private void tick(ServerLevel level){
-        if(channels.isEmpty())return;
-        var keys=List.copyOf(channels.keySet());
         var observed=new HashSet<Long>();
-        for(int i=0;i<Math.min(SAMPLES_PER_TICK,keys.size());i++){
-            String name=keys.get(Math.floorMod(cursor++,keys.size()));
-            Entry entry=channels.get(name);
-            if(entry==null)continue;
-            var src=entry.source();var pos=BlockPos.of(src.pos());
-            try{
-                if(!src.block().equals(blockId(level,pos))){samples.remove(name);continue;}
-                if(observed.add(pos.asLong()))observe(level,pos);
-                long now=level.getGameTime();
-                var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,src.metric()),now);
-                if(!reading.observedAt(now))samples.remove(name);
-                else samples.put(name,new Sample(now,reading));
-            }catch(RuntimeException|LinkageError ignored){samples.remove(name);}
+        if(!channels.isEmpty()){
+            var keys=List.copyOf(channels.keySet());
+            for(int i=0;i<Math.min(SAMPLES_PER_TICK,keys.size());i++){
+                String name=keys.get(Math.floorMod(cursor++,keys.size()));
+                Entry entry=channels.get(name);
+                if(entry==null)continue;
+                var src=entry.source();var pos=BlockPos.of(src.pos());
+                try{
+                    if(!src.block().equals(blockId(level,pos))){samples.remove(name);continue;}
+                    if(observed.add(pos.asLong()))observe(level,pos);
+                    long now=level.getGameTime();
+                    var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,src.metric()),now);
+                    if(!reading.observedAt(now))samples.remove(name);
+                    else samples.put(name,new Sample(now,reading));
+                }catch(RuntimeException|LinkageError ignored){samples.remove(name);}
+            }
+        }
+        if(!devices.isEmpty()){
+            var devKeys=List.copyOf(devices.keySet());
+            for(int i=0;i<Math.min(SAMPLES_PER_TICK,devKeys.size());i++){
+                String name=devKeys.get(Math.floorMod(deviceCursor++,devKeys.size()));
+                DeviceEntry entry=devices.get(name);
+                if(entry==null)continue;
+                var target=entry.target();var pos=BlockPos.of(target.pos());
+                try{
+                    if(!target.block().equals(blockId(level,pos)))continue;
+                    if(observed.add(pos.asLong()))observe(level,pos);
+                }catch(RuntimeException|LinkageError ignored){}
+            }
         }
     }
 

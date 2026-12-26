@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 final class UniversalLinkItem extends Item {
     static final String KIND_READ = "read";
     static final String KIND_CTRL = "ctrl";
+    static final String KIND_DEVICE = "dev";
 
     private final boolean viewer;
     UniversalLinkItem(Properties properties){this(properties,false);}
@@ -28,13 +29,13 @@ final class UniversalLinkItem extends Item {
     static String selected(ItemStack stack){return stack.getOrCreateTag().getString("IedLinkSelected");}
     static String selectedKind(ItemStack stack){
         String k=stack.getOrCreateTag().getString("IedLinkKind");
-        return KIND_CTRL.equals(k)?KIND_CTRL:KIND_READ;
+        return KIND_CTRL.equals(k)?KIND_CTRL:KIND_DEVICE.equals(k)?KIND_DEVICE:KIND_READ;
     }
     static void select(ItemStack stack,String channel){select(stack,channel,KIND_READ);}
     static void select(ItemStack stack,String channel,String kind){
         var tag=stack.getOrCreateTag();
         tag.putString("IedLinkSelected",channel);
-        tag.putString("IedLinkKind",KIND_CTRL.equals(kind)?KIND_CTRL:KIND_READ);
+        tag.putString("IedLinkKind",KIND_CTRL.equals(kind)?KIND_CTRL:KIND_DEVICE.equals(kind)?KIND_DEVICE:KIND_READ);
     }
     static int slot(ItemStack stack){return Math.max(0,Math.min(5,stack.getOrCreateTag().getInt("IedLinkSlot")));}
     static void slot(ItemStack stack,int slot){if(slot>=0&&slot<6)stack.getOrCreateTag().putInt("IedLinkSlot",slot);}

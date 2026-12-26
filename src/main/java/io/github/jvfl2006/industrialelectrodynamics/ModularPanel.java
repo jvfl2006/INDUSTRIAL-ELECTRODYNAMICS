@@ -73,6 +73,10 @@ final class ModularPanel extends Block implements EntityBlock {
                 UUID who=tile.owner!=null?tile.owner:sp.getUUID();
                 var res=UniversalLinkChannels.get(sp.serverLevel()).dispatchControl(sp.serverLevel(),who,w.channel(),active?"1":"0");
                 if(!res.ok())sp.displayClientMessage(Component.literal(res.message()),true);
+            }else if(w.source()==Source.DEVICE&&!tile.layout.device().isEmpty()&&!w.channel().isEmpty()){
+                UUID who=tile.owner!=null?tile.owner:sp.getUUID();
+                var res=UniversalLinkChannels.get(sp.serverLevel()).dispatchDeviceControl(sp.serverLevel(),who,tile.layout.device(),w.channel(),active?"1":"0");
+                if(!res.ok())sp.displayClientMessage(Component.literal(res.message()),true);
             }else if(w.source()==Source.HBM&&!w.channel().isEmpty()&&net.minecraftforge.fml.ModList.get().isLoaded("hbm_m")){
                 try{
                     Class<?> net=Class.forName("com.hbm_m.blockentity.network.radio.RTTYNetwork",false,ModularPanel.class.getClassLoader());
@@ -104,9 +108,14 @@ final class ModularPanel extends Block implements EntityBlock {
             if(!allowed(p)||!identity.equals(expected)||revision!=rev)return false;
             UUID who=owner==null?p.getUUID():owner;
             var ledger=UniversalLinkChannels.get(p.serverLevel());
-            for(var w:next.widgets())if(w.source()==Source.IED){
-                boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
-                if(!valid)return false;
+            if(!next.device().isEmpty()&&ledger.ownedDevice(who,next.device())==null)return false;
+            for(var w:next.widgets()){
+                if(w.source()==Source.IED){
+                    boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
+                    if(!valid)return false;
+                }else if(w.source()==Source.DEVICE&&next.device().isEmpty()){
+                    return false;
+                }
             }
             owner=who;layout=next;revision++;until.clear();
             levers.removeIf(id->next.widgets().stream().noneMatch(w->w.kind()==Kind.LEVER&&w.id().equals(id)));

@@ -19,12 +19,13 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class UniversalLinkNetwork {
-    private static final String VERSION="4";
+    private static final String VERSION="5";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"universal_link"),()->VERSION,VERSION::equals,VERSION::equals);
 
     static final int SELECT=0, ASSIGN=1, REMOVE=2, REFRESH=3, SLOT=4,
-                     SELECT_CTRL=5, ASSIGN_CTRL=6, REMOVE_CTRL=7, TEST_CTRL=8;
+                     SELECT_CTRL=5, ASSIGN_CTRL=6, REMOVE_CTRL=7, TEST_CTRL=8,
+                     SELECT_DEV=9, ASSIGN_DEV=10, REMOVE_DEV=11;
 
     record Command(InteractionHand hand,int action,String channel,String metric,String extra){}
     record Snapshot(InteractionHand hand,boolean open,CompoundTag data){}
@@ -83,11 +84,28 @@ final class UniversalLinkNetwork {
         }
         tag.put("controls",ctrlList);
 
+        var devList=new ListTag();
+        for(String dname:state.ownedDevices(player.getUUID())){
+            var e=state.ownedDevice(player.getUUID(),dname);
+            if(e==null)continue;
+            var row=new CompoundTag();
+            row.putString("name",dname);
+            row.putString("block",e.target().block());
+            var pos=BlockPos.of(e.target().pos());
+            row.putString("coords",pos.getX()+", "+pos.getY()+", "+pos.getZ());
+            boolean loaded=e.target().block().equals(UniversalLinkChannels.blockId(level,pos));
+            row.putBoolean("available",loaded);
+            devList.add(row);
+        }
+        tag.put("devices",devList);
+
         String selected=UniversalLinkItem.selected(stack);
         String selectedKind=UniversalLinkItem.selectedKind(stack);
         boolean validSelection=UniversalLinkItem.KIND_CTRL.equals(selectedKind)
             ? state.ownedControl(player.getUUID(),selected)!=null
-            : state.ownedEntry(player.getUUID(),selected)!=null;
+            : UniversalLinkItem.KIND_DEVICE.equals(selectedKind)
+                ? state.ownedDevice(player.getUUID(),selected)!=null
+                : state.ownedEntry(player.getUUID(),selected)!=null;
         tag.putString("selected",validSelection?selected:"");
         tag.putString("selectedKind",validSelection?selectedKind:UniversalLinkItem.KIND_READ);
 
@@ -116,6 +134,7 @@ final class UniversalLinkNetwork {
         tag.put("commands",commands);
         tag.putInt("capacity",UniversalLinkChannels.MAX_PER_OWNER);
         tag.putInt("controlCapacity",UniversalLinkChannels.MAX_CONTROLS_PER_OWNER);
+        tag.putInt("deviceCapacity",UniversalLinkChannels.MAX_DEVICES_PER_OWNER);
         tag.putInt("slot",UniversalLinkItem.slot(stack));
         tag.putBoolean("viewer",tool.viewer());
         CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new Snapshot(hand,open,tag));
@@ -132,8 +151,8 @@ final class UniversalLinkNetwork {
         ctx.enqueueWork(()->{
             var player=ctx.getSender();if(player==null||player.isSpectator()||!player.getAbilities().mayBuild)return;
             var stack=player.getItemInHand(message.hand());if(!(stack.getItem() instanceof UniversalLinkItem tool))return;
-            if(tool.viewer()&&message.action()!=REFRESH&&message.action()!=SELECT&&message.action()!=SELECT_CTRL)return;
-            if(message.action()<SELECT||message.action()>TEST_CTRL)return;
+            if(tool.viewer()&&message.action()!=REFRESH&&message.action()!=SELECT&&message.action()!=SELECT_CTRL&&message.action()!=SELECT_DEV)return;
+            if(message.action()<SELECT||message.action()>REMOVE_DEV)return;
 
             if(message.action()==SLOT){
                 try{
@@ -164,7 +183,7 @@ final class UniversalLinkNetwork {
                     res=new IcsRorControl.ExecutionResult(false,"No valid control target");
                 }
                 player.displayClientMessage(Component.literal((res.ok()?"[OK] ":"[ERR] ")+res.message()),true);
-                UniversalLinkChannels.observe(player.serverLevel(),pos!=null?pos:player.blockPosition());
+                if(pos!=null)UniversalLinkChannels.observe(player.serverLevel(),pos);
                 sync(player,message.hand(),false);
                 return;
             }
@@ -179,6 +198,9 @@ final class UniversalLinkNetwork {
             }else if(message.action()==SELECT_CTRL){
                 ok=state.ownedControl(player.getUUID(),message.channel())!=null;
                 kind=UniversalLinkItem.KIND_CTRL;
+            }else if(message.action()==SELECT_DEV){
+                ok=state.ownedDevice(player.getUUID(),message.channel())!=null;
+                kind=UniversalLinkItem.KIND_DEVICE;
             }else if(message.action()==REMOVE){
                 ok=state.remove(player.getUUID(),message.channel());
                 if(ok&&UniversalLinkItem.selected(stack).equals(message.channel())&&UniversalLinkItem.KIND_READ.equals(UniversalLinkItem.selectedKind(stack)))
@@ -188,6 +210,11 @@ final class UniversalLinkNetwork {
                 if(ok&&UniversalLinkItem.selected(stack).equals(message.channel())&&UniversalLinkItem.KIND_CTRL.equals(UniversalLinkItem.selectedKind(stack)))
                     UniversalLinkItem.select(stack,"",UniversalLinkItem.KIND_READ);
                 kind=UniversalLinkItem.KIND_CTRL;
+            }else if(message.action()==REMOVE_DEV){
+                ok=state.removeDevice(player.getUUID(),message.channel());
+                if(ok&&UniversalLinkItem.selected(stack).equals(message.channel())&&UniversalLinkItem.KIND_DEVICE.equals(UniversalLinkItem.selectedKind(stack)))
+                    UniversalLinkItem.select(stack,"",UniversalLinkItem.KIND_READ);
+                kind=UniversalLinkItem.KIND_DEVICE;
             }else if(message.action()==ASSIGN){
                 var pos=UniversalLinkItem.source(player,stack);
                 if(pos!=null&&UniversalLinkItem.canEditSource(player,pos)&&UniversalLinkChannels.validMetric(message.metric())
@@ -212,9 +239,20 @@ final class UniversalLinkNetwork {
                         kind=UniversalLinkItem.KIND_CTRL;
                     }
                 }
+            }else if(message.action()==ASSIGN_DEV){
+                var pos=UniversalLinkItem.source(player,stack);
+                if(pos!=null&&UniversalLinkItem.canEditSource(player,pos)&&!player.getCooldowns().isOnCooldown(stack.getItem())){
+                    player.getCooldowns().addCooldown(stack.getItem(),5);
+                    UniversalLinkChannels.observe(player.serverLevel(),pos);
+                    String block=UniversalLinkChannels.blockId(player.serverLevel(),pos);
+                    if(!block.isEmpty()){
+                        ok=state.putDevice(player.getUUID(),message.channel(),new UniversalLinkChannels.DeviceTarget(pos.asLong(),block));
+                        kind=UniversalLinkItem.KIND_DEVICE;
+                    }
+                }
             }
 
-            if(ok&&message.action()!=REMOVE&&message.action()!=REMOVE_CTRL){
+            if(ok&&message.action()!=REMOVE&&message.action()!=REMOVE_CTRL&&message.action()!=REMOVE_DEV){
                 UniversalLinkItem.select(stack,message.channel(),kind);
             }
             if(ok)player.getInventory().setChanged();
