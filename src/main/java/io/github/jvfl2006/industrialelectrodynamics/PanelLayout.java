@@ -7,8 +7,14 @@ import java.util.regex.Pattern;
 /** Integer coordinates on the front face. No Minecraft or client dependencies. */
 record PanelLayout(String title, int background, List<Widget> widgets) {
     static final int SIZE=32, MAX=32, BYTES=8192;
-    static final int[] COLORS={0x53646b,0x745154,0x376759,0x405578,0x846838,0x523f65,0x28353e};
-    static final int[] ACCENTS={0x88efbc,0xffbd68,0x63d8f1,0xff7567,0xe8edf0,0xc6a1ff};
+    static final int[] COLORS={
+        0x53646b,0x745154,0x376759,0x405578,0x846838,0x523f65,0x28353e,
+        0x00d4ff,0x00ff66,0xffe600,0xff6a00,0xff1744,0xd500f9,0x11181f
+    };
+    static final int[] ACCENTS={
+        0x00ff88,0xffaa00,0x00e5ff,0xff2a4b,0xffffff,0xd946ff,
+        0xffee00,0x39ff14,0xff5e00,0x2979ff,0xff1493,0x00ffd5
+    };
     enum Kind { DIAL, NUMBER, GRAPH, LAMP, BUTTON, LEVER, LABEL, SYMBOL }
     enum Source { LOCAL, IED, HBM }
     static final Pattern HBM=Pattern.compile("[A-Za-z0-9_./:-]{1,48}");

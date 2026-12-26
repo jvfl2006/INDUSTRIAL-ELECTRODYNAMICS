@@ -21,15 +21,24 @@ abstract class PanelArt {
         for(int i=0;i<=n;i++)rect(x+(a-x)*i/n-weight/2,y+(b-y)*i/n-weight/2,weight,weight,z,color);
     }
     void base(PanelLayout l){
-        rect(0,0,32,32,0,COLORS[l.background()]);
-        rect(.25f,.25f,31.5f,.12f,.01f,EDGE);
-        rect(.25f,31.62f,31.5f,.15f,.01f,INK);
+        int bg=COLORS[l.background()];
+        boolean neonBg=l.background()>=7&&l.background()<=12;
+        rect(0,0,32,32,0,neonBg?0x11181f:bg);
+        if(neonBg){
+            rect(0,0,32,.45f,.29f,bg);
+            rect(0,31.55f,32,.45f,.29f,bg);
+            rect(0,0,.45f,32,.29f,bg);
+            rect(31.55f,0,.45f,32,.29f,bg);
+        }else{
+            rect(.25f,.25f,31.5f,.12f,.01f,EDGE);
+            rect(.25f,31.62f,31.5f,.15f,.01f,INK);
+        }
         plate(1,.7f,30,2.8f,.07f,DARK);
         for(int i:new int[]{2,30}){
-            dot(i,2.1f,.45f,.09f,EDGE);
+            dot(i,2.1f,.45f,.09f,neonBg?bg:EDGE);
             rect(i-.27f,2.05f,.54f,.12f,.1f,INK);
         }
-        text(l.title(),3,1.15f,26,1.85f,.12f,PAPER);
+        text(l.title(),3,1.15f,26,1.85f,.29f,neonBg?bg:PAPER);
     }
     static String number(double v){
         if(!Double.isFinite(v))return "--";
@@ -61,20 +70,20 @@ abstract class PanelArt {
     private void instrumentAt(Widget item,double value,double motion,Deque<Double> history,String formatted,float x,float y,float w,float h){
         int c=ACCENTS[item.color()];boolean ok=Double.isFinite(value);
         float f=ok?(float)Math.max(0,Math.min(1,(motion-item.low())/(item.high()-item.low()))):0;
-        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x20292d);
-        rect(x+.2f,y+.2f,w-.4f,.12f,.19f,EDGE);
+        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x1a2227);
+        rect(x+.18f,y+.18f,w-.36f,.18f,.29f,c);
         x+=.4f;y+=.4f;w-=.8f;h-=.8f;
         float cx=x+w/2,cy=y+h/2;
         if(item.kind()==Kind.SYMBOL){
             float r=Math.min(w,h)*.35f;
             switch(item.label().toLowerCase(Locale.ROOT)){
-                case "circle" -> {dot(cx,cy,r,.25f,c);dot(cx,cy,r*.60f,.27f,DARK);}
-                case "cross" -> {rect(cx-r,cy-r*.19f,2*r,r*.38f,.27f,c);rect(cx-r*.19f,cy-r,r*.38f,r*2,.27f,c);}
-                case "diamond" -> {line(cx-r,cy,cx,cy-r,.2f,.27f,c);line(cx,cy-r,cx+r,cy,.2f,.27f,c);line(cx+r,cy,cx,cy+r,.2f,.27f,c);line(cx,cy+r,cx-r,cy,.2f,.27f,c);}
-                case "bars" -> {for(int k=-1;k<=1;k++)rect(cx+k*r*.65f-r*.19f,cy-r,r*.38f,2*r,.27f,c);}
-                case "square" -> {rect(cx-r,cy-r,2*r,2*r,.24f,c);rect(cx-r*.7f,cy-r*.7f,r*1.4f,r*1.4f,.27f,DARK);}
+                case "circle" -> {dot(cx,cy,r,.29f,c);dot(cx,cy,r*.60f,.31f,DARK);}
+                case "cross" -> {rect(cx-r,cy-r*.19f,2*r,r*.38f,.29f,c);rect(cx-r*.19f,cy-r,r*.38f,r*2,.29f,c);}
+                case "diamond" -> {line(cx-r,cy,cx,cy-r,.2f,.29f,c);line(cx,cy-r,cx+r,cy,.2f,.29f,c);line(cx+r,cy,cx,cy+r,.2f,.29f,c);line(cx,cy+r,cx-r,cy,.2f,.29f,c);}
+                case "bars" -> {for(int k=-1;k<=1;k++)rect(cx+k*r*.65f-r*.19f,cy-r,r*.38f,2*r,.29f,c);}
+                case "square" -> {rect(cx-r,cy-r,2*r,2*r,.29f,c);rect(cx-r*.7f,cy-r*.7f,r*1.4f,r*1.4f,.31f,DARK);}
                 default -> {for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)
-                    rect(cx+a*r*.65f-r*.23f,cy+b*r*.65f-r*.23f,r*.46f,r*.46f,.27f,c);}
+                    rect(cx+a*r*.65f-r*.23f,cy+b*r*.65f-r*.23f,r*.46f,r*.46f,.29f,c);}
             }
             return;
         }
@@ -82,8 +91,9 @@ abstract class PanelArt {
         if(item.kind()==Kind.LAMP){
             float r=Math.min(w,h)*.36f;
             dot(x+r+.2f,cy,r+.12f,.22f,EDGE);
-            dot(x+r+.2f,cy,r,.24f,!ok?0x5e6368:value>=item.low()&&value<=item.high()?c:INK);
-            text(ok?item.label():"? "+item.label(),x+2*r+.55f,y+.18f,w-2*r-.6f,h-.36f,.28f,PAPER);return;
+            boolean lit=ok&&value>=item.low()&&value<=item.high();
+            dot(x+r+.2f,cy,r,lit?.30f:.24f,!ok?0x5e6368:lit?c:INK);
+            text(ok?item.label():"? "+item.label(),x+2*r+.55f,y+.18f,w-2*r-.6f,h-.36f,.29f,PAPER);return;
         }
         if(!item.label().isEmpty()){
             float label=Math.min(1.35f,h*.25f);
