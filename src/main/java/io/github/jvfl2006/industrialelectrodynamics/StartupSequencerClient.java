@@ -73,6 +73,8 @@ public final class StartupSequencerClient {
                 int beaconCol;
                 if (lampTest) {
                     beaconCol = ((now / 4) % 3 == 0) ? 0x00ff66 : ((now / 4) % 3 == 1) ? 0xffaa00 : 0xff1744;
+                } else if (t.lotoLockout) {
+                    beaconCol = (now & 8) != 0 ? 0xaa00ff : 0xffab00;
                 } else if (t.masterPermissive && t.masterReleased) {
                     beaconCol = 0x00ff66;
                 } else if (t.masterPermissive) {

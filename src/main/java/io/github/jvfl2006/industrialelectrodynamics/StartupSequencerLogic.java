@@ -87,11 +87,29 @@ public final class StartupSequencerLogic {
         boolean currentlyMasterReleased,
         MetricReader reader
     ) {
+        return evaluate(configs, runtimes, sequentialMode, currentlyMasterReleased, false, false, true, reader);
+    }
+
+    public static StepOutcome evaluate(
+        List<StageConfig> configs,
+        List<StageRuntime> runtimes,
+        boolean sequentialMode,
+        boolean currentlyMasterReleased,
+        boolean hotRestartMode,
+        boolean lotoLockout,
+        boolean selfTestDone,
+        MetricReader reader
+    ) {
         int count = Math.min(configs.size(), runtimes.size());
         boolean allPreviousConfirmed = true;
-        boolean allEnabledConfirmed = false;
         int enabledCount = 0;
         String firstBlocker = "";
+
+        if (lotoLockout) {
+            firstBlocker = "LOTO ATIVO (Em manutenção)";
+        } else if (!selfTestDone) {
+            firstBlocker = "SELF-TEST pendente (aperte LAMP TEST)";
+        }
 
         for (int i = 0; i < count; i++) {
             StageConfig cfg = configs.get(i).normalized();
@@ -103,6 +121,13 @@ public final class StartupSequencerLogic {
                 continue;
             }
             enabledCount++;
+
+            if (lotoLockout || !selfTestDone) {
+                rt.state = StageState.LOCKED_PREVIOUS;
+                rt.holdTicks = 0;
+                allPreviousConfirmed = false;
+                continue;
+            }
 
             if (sequentialMode && !allPreviousConfirmed) {
                 rt.state = StageState.LOCKED_PREVIOUS;
@@ -128,18 +153,23 @@ public final class StartupSequencerLogic {
             rt.lastValue = val;
             rt.hasValue = true;
 
-            if (!cfg.op().matches(val, cfg.target())) {
+            double effectiveTarget = cfg.target();
+            if (hotRestartMode && cfg.op() == CompareOp.LEQ && cfg.label().toLowerCase(Locale.ROOT).contains("térmica")) {
+                effectiveTarget = Math.max(effectiveTarget, cfg.metric().contains("pct") ? 75.0 : 600.0);
+            }
+
+            if (!cfg.op().matches(val, effectiveTarget)) {
                 rt.holdTicks = 0;
                 rt.state = StageState.CONDITION_FAILED;
                 allPreviousConfirmed = false;
                 if (firstBlocker.isEmpty()) {
-                    firstBlocker = String.format(Locale.ROOT, "%s (%.1f %s %.1f)", cfg.label(), val, cfg.op().symbol(), cfg.target());
+                    firstBlocker = String.format(Locale.ROOT, "%s (%.1f %s %.1f)", cfg.label(), val, cfg.op().symbol(), effectiveTarget);
                 }
                 continue;
             }
 
-            // Condition matches!
-            int requiredTicks = Math.max(0, cfg.holdSeconds()) * 20;
+            int holdSec = hotRestartMode ? cfg.holdSeconds() * 2 : cfg.holdSeconds();
+            int requiredTicks = Math.max(0, holdSec) * 20;
             if (rt.state == StageState.CONFIRMED) {
                 rt.holdTicks = requiredTicks;
             } else if (rt.holdTicks < requiredTicks) {
@@ -147,7 +177,7 @@ public final class StartupSequencerLogic {
                 rt.state = StageState.STABILIZING;
                 allPreviousConfirmed = false;
                 if (firstBlocker.isEmpty()) {
-                    firstBlocker = String.format(Locale.ROOT, "%s (estabilizando %ds/%ds)", cfg.label(), rt.holdTicks / 20, cfg.holdSeconds());
+                    firstBlocker = String.format(Locale.ROOT, "%s (estabilizando %ds/%ds)", cfg.label(), rt.holdTicks / 20, holdSec);
                 }
             } else {
                 rt.state = StageState.READY_FOR_CONFIRM;
@@ -156,7 +186,7 @@ public final class StartupSequencerLogic {
             }
         }
 
-        allEnabledConfirmed = enabledCount > 0 && allPreviousConfirmed;
+        boolean allEnabledConfirmed = !lotoLockout && selfTestDone && enabledCount > 0 && allPreviousConfirmed;
         boolean revoked = currentlyMasterReleased && !allEnabledConfirmed;
         if (allEnabledConfirmed && !currentlyMasterReleased && firstBlocker.isEmpty()) {
             firstBlocker = "Aguardando chave MASTER RELEASE";

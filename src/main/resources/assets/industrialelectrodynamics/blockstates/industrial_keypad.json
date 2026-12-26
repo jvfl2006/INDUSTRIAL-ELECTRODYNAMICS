@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/industrial_keypad"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/industrial_keypad",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/industrial_keypad",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/industrial_keypad",
+      "y": 90
+    }
+  }
+}

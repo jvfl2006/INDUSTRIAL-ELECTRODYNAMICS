@@ -22,6 +22,9 @@ public final class IndustrialElectrodynamics {
         ProtectionRelay.init();
         IndustrialSiren.init();
         StartupSequencer.init();
+        IndustrialKeypad.init();
+        ControlRoomDecor.init();
+        java.util.Objects.requireNonNull(ReactorMasterKeyItem.ITEM);
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);

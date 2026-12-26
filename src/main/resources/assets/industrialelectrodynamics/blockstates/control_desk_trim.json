@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/control_desk_trim"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/control_desk_trim",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/control_desk_trim",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/control_desk_trim",
+      "y": 90
+    }
+  }
+}

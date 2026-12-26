@@ -64,4 +64,31 @@ class StartupSequencerLogicTest {
         assertEquals("steam_pressure", stages.get(3).metric());
         assertEquals("bearing_temp", stages.get(4).metric());
     }
+
+    @Test void lotoSelfTestAndHotRestartBehaveCorrectly() {
+        var configs = List.of(
+            new StageConfig(true, "Integridade Térmica", "rbmk_core", "meltdown_pct", CompareOp.LEQ, 45.0, 2)
+        );
+        var runtimes = List.of(new StageRuntime());
+        MetricReader reader = (d, m) -> OptionalDouble.of(60.0); // 60% temp (too hot for cold start, valid for hot restart)
+
+        // LOTO blocks everything
+        var lotoOut = StartupSequencerLogic.evaluate(configs, runtimes, true, false, true, true, true, reader);
+        assertFalse(lotoOut.masterPermissive());
+        assertTrue(lotoOut.blockingReason().contains("LOTO"));
+
+        // Self-Test not done blocks everything
+        var stOut = StartupSequencerLogic.evaluate(configs, runtimes, true, false, true, false, false, reader);
+        assertFalse(stOut.masterPermissive());
+        assertTrue(stOut.blockingReason().contains("SELF-TEST"));
+
+        // Cold start rejects 60% > 45%
+        var coldOut = StartupSequencerLogic.evaluate(configs, runtimes, true, false, false, false, true, reader);
+        assertEquals(StageState.CONDITION_FAILED, runtimes.get(0).state);
+
+        // Hot restart accepts 60% <= 75% and doubles hold time (2s -> 4s = 80 ticks)
+        var hotOut = StartupSequencerLogic.evaluate(configs, runtimes, true, false, true, false, true, reader);
+        assertEquals(StageState.STABILIZING, runtimes.get(0).state);
+        assertTrue(hotOut.blockingReason().contains("/4s"));
+    }
 }

@@ -36,7 +36,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Modular multi-block Startup Sequencer & Permissive Interlock system (Master Console + Stackable Stage Modules). */
+/** Modular multi-block Startup Sequencer & Permissive Interlock system with Master Key, LOTO, Self-Test, Hot Restart, and Audit Log. */
 public final class StartupSequencer {
     private StartupSequencer() {}
 
@@ -54,7 +54,7 @@ public final class StartupSequencer {
         () -> BlockEntityType.Builder.of(StageTile::new, STAGE_BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "startup_sequencer"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "startup_sequencer"), () -> "2", "2"::equals, "2"::equals);
 
     public record InterlockResult(boolean released, String blocker) {}
 
@@ -64,6 +64,9 @@ public final class StartupSequencer {
         }
         if (!(level.getBlockEntity(masterPos) instanceof MasterTile master)) {
             return new InterlockResult(false, "Console Mestre não encontrado");
+        }
+        if (master.lotoLockout) {
+            return new InterlockResult(false, "LOTO ATIVO (Em manutenção)");
         }
         if (master.masterReleased && master.masterPermissive) {
             return new InterlockResult(true, "");
@@ -87,6 +90,17 @@ public final class StartupSequencer {
         return found;
     }
 
+    /** Called by IndustrialKeypad when a valid authorization PIN is entered. */
+    public static void notifyPinAuthorized(ServerLevel level, BlockPos keypadPos, String playerName) {
+        for (BlockPos p : findNearbyMasters(level, keypadPos, 16)) {
+            if (level.getBlockEntity(p) instanceof MasterTile master) {
+                master.pinAuthorizedUntil = level.getGameTime() + 1200; // 60s window
+                master.log(level, playerName, "PIN autorizado no teclado");
+                master.sync();
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Network Packets
     // -------------------------------------------------------------------------
@@ -94,13 +108,17 @@ public final class StartupSequencer {
     record StageSummary(int index, String label, String device, String metric, StageState state,
                         double value, boolean hasValue, int holdTicks, int requiredTicks) {}
 
-    record OpenMaster(BlockPos pos, String linkedDevice, boolean sequentialMode, boolean masterPermissive,
-                      boolean masterReleased, String blockingReason, List<StageSummary> stages, List<String> devices) {
+    record OpenMaster(BlockPos pos, String linkedDevice, boolean sequentialMode, boolean hotRestartMode,
+                      boolean lotoLockout, boolean selfTestDone, boolean masterPermissive,
+                      boolean masterReleased, String boundKeySerial, String blockingReason,
+                      int windowSecondsLeft, List<StageSummary> stages, List<String> devices, List<String> auditLog) {
         static OpenMaster read(FriendlyByteBuf b) {
             BlockPos pos = b.readBlockPos();
             String dev = b.readUtf(32);
-            boolean seq = b.readBoolean(), perm = b.readBoolean(), rel = b.readBoolean();
-            String blk = b.readUtf(96);
+            boolean seq = b.readBoolean(), hot = b.readBoolean(), loto = b.readBoolean(), stOk = b.readBoolean();
+            boolean perm = b.readBoolean(), rel = b.readBoolean();
+            String keySer = b.readUtf(24), blk = b.readUtf(96);
+            int win = b.readVarInt();
             int sc = Math.min(MAX_STAGES, b.readVarInt());
             var st = new ArrayList<StageSummary>(sc);
             for (int i = 0; i < sc; i++) {
@@ -110,14 +128,20 @@ public final class StartupSequencer {
             int dc = Math.min(128, b.readVarInt());
             var ds = new ArrayList<String>(dc);
             for (int i = 0; i < dc; i++) ds.add(b.readUtf(32));
-            return new OpenMaster(pos, dev, seq, perm, rel, blk, List.copyOf(st), List.copyOf(ds));
+            int lc = Math.min(10, b.readVarInt());
+            var logs = new ArrayList<String>(lc);
+            for (int i = 0; i < lc; i++) logs.add(b.readUtf(96));
+            return new OpenMaster(pos, dev, seq, hot, loto, stOk, perm, rel, keySer, blk, win, List.copyOf(st), List.copyOf(ds), List.copyOf(logs));
         }
 
         void put(FriendlyByteBuf b) {
             b.writeBlockPos(pos);
             b.writeUtf(linkedDevice, 32);
-            b.writeBoolean(sequentialMode); b.writeBoolean(masterPermissive); b.writeBoolean(masterReleased);
-            b.writeUtf(blockingReason, 96);
+            b.writeBoolean(sequentialMode); b.writeBoolean(hotRestartMode);
+            b.writeBoolean(lotoLockout); b.writeBoolean(selfTestDone);
+            b.writeBoolean(masterPermissive); b.writeBoolean(masterReleased);
+            b.writeUtf(boundKeySerial, 24); b.writeUtf(blockingReason, 96);
+            b.writeVarInt(windowSecondsLeft);
             b.writeVarInt(stages.size());
             for (var s : stages) {
                 b.writeVarInt(s.index()); b.writeUtf(s.label(), 32); b.writeUtf(s.device(), 32); b.writeUtf(s.metric(), 48);
@@ -127,13 +151,19 @@ public final class StartupSequencer {
             int dc = Math.min(128, devices.size());
             b.writeVarInt(dc);
             for (int i = 0; i < dc; i++) b.writeUtf(devices.get(i), 32);
+            int lc = Math.min(10, auditLog.size());
+            b.writeVarInt(lc);
+            for (int i = 0; i < lc; i++) b.writeUtf(auditLog.get(i), 96);
         }
     }
 
-    record MasterAction(BlockPos pos, int mode, String linkedDevice, boolean sequentialMode) {
-        static final int SAVE = 0, AUTO_DETECT = 1, LAMP_TEST = 2, RESET = 3, RELEASE = 4, TOGGLE_MODE = 5;
-        MasterAction(FriendlyByteBuf b) { this(b.readBlockPos(), b.readVarInt(), b.readUtf(32), b.readBoolean()); }
-        void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeVarInt(mode); b.writeUtf(linkedDevice, 32); b.writeBoolean(sequentialMode); }
+    record MasterAction(BlockPos pos, int mode, String linkedDevice, boolean sequentialMode, boolean hotRestartMode) {
+        static final int SAVE = 0, AUTO_DETECT = 1, LAMP_TEST = 2, RESET = 3, RELEASE = 4, TOGGLE_LOTO = 5;
+        MasterAction(FriendlyByteBuf b) { this(b.readBlockPos(), b.readVarInt(), b.readUtf(32), b.readBoolean(), b.readBoolean()); }
+        void put(FriendlyByteBuf b) {
+            b.writeBlockPos(pos); b.writeVarInt(mode); b.writeUtf(linkedDevice, 32);
+            b.writeBoolean(sequentialMode); b.writeBoolean(hotRestartMode);
+        }
     }
 
     record OpenStage(BlockPos pos, BlockPos masterPos, int stageIdx, StageConfig cfg, List<String> devices) {
@@ -221,8 +251,8 @@ public final class StartupSequencer {
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
-    static void sendMasterAction(BlockPos pos, int mode, String linkedDevice, boolean sequentialMode) {
-        NET.sendToServer(new MasterAction(pos, mode, linkedDevice, sequentialMode));
+    static void sendMasterAction(BlockPos pos, int mode, String linkedDevice, boolean sequentialMode, boolean hotRestartMode) {
+        NET.sendToServer(new MasterAction(pos, mode, linkedDevice, sequentialMode, hotRestartMode));
     }
 
     static void sendStageSave(BlockPos pos, StageConfig cfg) {
@@ -248,12 +278,13 @@ public final class StartupSequencer {
             tile.owner = who;
             tile.linkedDevice = dev;
             tile.sequentialMode = msg.sequentialMode();
+            tile.hotRestartMode = msg.hotRestartMode();
             switch (msg.mode()) {
                 case MasterAction.AUTO_DETECT -> tile.runAutoDetect(sp.serverLevel(), who, sp);
-                case MasterAction.LAMP_TEST -> tile.triggerLampTest(sp.serverLevel());
+                case MasterAction.LAMP_TEST -> tile.triggerLampTest(sp.serverLevel(), sp);
                 case MasterAction.RESET -> tile.resetAll(sp.serverLevel(), sp);
                 case MasterAction.RELEASE -> tile.tryRelease(sp.serverLevel(), sp);
-                case MasterAction.TOGGLE_MODE -> tile.sequentialMode = !tile.sequentialMode;
+                case MasterAction.TOGGLE_LOTO -> tile.toggleLoto(sp.serverLevel(), sp);
                 default -> {}
             }
             tile.sync();
@@ -277,6 +308,7 @@ public final class StartupSequencer {
             stage.owner = who;
             if (stage.masterPos != null && sp.serverLevel().getBlockEntity(stage.masterPos) instanceof MasterTile master) {
                 master.setStageConfig(stage.stageIdx, cfg);
+                master.log(sp.serverLevel(), sp.getGameProfile().getName(), "Editou etapa #" + (stage.stageIdx + 1));
                 master.sync();
             }
             stage.sync();
@@ -312,12 +344,19 @@ public final class StartupSequencer {
         for (int i = 0; i < tile.stageCount; i++) {
             StageConfig c = tile.configs[i];
             StageRuntime r = tile.runtimes[i];
+            int holdSec = tile.hotRestartMode ? c.holdSeconds() * 2 : c.holdSeconds();
             summaries.add(new StageSummary(i, c.label(), c.device(), c.metric(), r.state,
-                r.lastValue, r.hasValue, r.holdTicks, c.holdSeconds() * 20));
+                r.lastValue, r.hasValue, r.holdTicks, holdSec * 20));
+        }
+        int winLeft = 0;
+        if (tile.confirmWindowUntil > 0 && tile.masterPermissive && !tile.masterReleased) {
+            long diff = tile.confirmWindowUntil - sp.serverLevel().getGameTime();
+            winLeft = diff > 0 ? (int) (diff / 20) : 0;
         }
         NET.send(PacketDistributor.PLAYER.with(() -> sp), new OpenMaster(
-            tile.getBlockPos(), tile.linkedDevice, tile.sequentialMode, tile.masterPermissive,
-            tile.masterReleased, tile.blockingReason, summaries, devs
+            tile.getBlockPos(), tile.linkedDevice, tile.sequentialMode, tile.hotRestartMode,
+            tile.lotoLockout, tile.selfTestDone, tile.masterPermissive, tile.masterReleased,
+            tile.boundKeySerial, tile.blockingReason, winLeft, summaries, devs, List.copyOf(tile.auditLog)
         ));
     }
 
@@ -334,7 +373,7 @@ public final class StartupSequencer {
     }
 
     // -------------------------------------------------------------------------
-    // ROR Integration (Master Console can be observed & commanded remotely)
+    // ROR Integration
     // -------------------------------------------------------------------------
 
     public static void observe(ServerLevel level, BlockPos pos) {
@@ -342,7 +381,8 @@ public final class StartupSequencer {
         var bus = IcsServerTelemetry.bus(level);
         long now = level.getGameTime();
         bus.publish(IcsServerTelemetry.key(level, pos, "permissive"), now, tile.masterPermissive ? 1.0 : 0.0, "bool");
-        bus.publish(IcsServerTelemetry.key(level, pos, "released"), now, (tile.masterPermissive && tile.masterReleased) ? 1.0 : 0.0, "bool");
+        bus.publish(IcsServerTelemetry.key(level, pos, "released"), now, (tile.masterPermissive && tile.masterReleased && !tile.lotoLockout) ? 1.0 : 0.0, "bool");
+        bus.publish(IcsServerTelemetry.key(level, pos, "loto_lockout"), now, tile.lotoLockout ? 1.0 : 0.0, "bool");
         bus.publish(IcsServerTelemetry.key(level, pos, "confirmed_stages"), now, (double) tile.confirmedCount(), "");
         bus.publish(IcsServerTelemetry.key(level, pos, "total_stages"), now, (double) tile.enabledCount(), "");
     }
@@ -361,8 +401,10 @@ public final class StartupSequencer {
         String c = cmd == null ? "" : cmd.trim().toLowerCase(Locale.ROOT);
         switch (c) {
             case "release" -> {
-                if (!tile.masterPermissive) return new IcsRorControl.ExecutionResult(false, "Checklist incomplete: " + tile.blockingReason);
+                if (tile.boundKeyUuid != null) return new IcsRorControl.ExecutionResult(false, "Physical Master Key required");
+                if (!tile.masterPermissive || tile.lotoLockout) return new IcsRorControl.ExecutionResult(false, "Checklist incomplete: " + tile.blockingReason);
                 tile.masterReleased = true;
+                tile.log(level, "ROR", "MASTER RELEASE remoto");
                 tile.sync();
                 level.updateNeighborsAt(tile.getBlockPos(), MASTER_BLOCK.get());
                 return new IcsRorControl.ExecutionResult(true, "Master permissive released");
@@ -373,7 +415,7 @@ public final class StartupSequencer {
                 return new IcsRorControl.ExecutionResult(true, "Sequencer reset & locked");
             }
             case "lamp_test" -> {
-                tile.triggerLampTest(level);
+                tile.triggerLampTest(level, null);
                 return new IcsRorControl.ExecutionResult(true, "Lamp test active");
             }
             default -> { return new IcsRorControl.ExecutionResult(false, "Unknown command: " + cmd); }
@@ -403,7 +445,7 @@ public final class StartupSequencer {
         @Override public boolean isSignalSource(BlockState s) { return true; }
 
         @Override public int getSignal(BlockState s, BlockGetter l, BlockPos p, Direction d) {
-            return l.getBlockEntity(p) instanceof MasterTile t && t.masterPermissive && t.masterReleased ? 15 : 0;
+            return l.getBlockEntity(p) instanceof MasterTile t && t.masterPermissive && t.masterReleased && !t.lotoLockout ? 15 : 0;
         }
 
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) {
@@ -425,6 +467,28 @@ public final class StartupSequencer {
                 return InteractionResult.FAIL;
             }
             ItemStack held = pl.getItemInHand(h);
+
+            // Bind / Unbind unique ReactorMasterKey on Shift+Click
+            if (pl.isShiftKeyDown() && held.getItem() instanceof ReactorMasterKeyItem) {
+                String serial = ReactorMasterKeyItem.ensureBoundSerial(held, sp);
+                UUID keyId = ReactorMasterKeyItem.keyId(held);
+                if (tile.boundKeyUuid == null) {
+                    tile.boundKeyUuid = keyId;
+                    tile.boundKeySerial = serial;
+                    tile.log(sp.serverLevel(), sp.getGameProfile().getName(), "Vinculou Chave " + serial);
+                    sp.displayClientMessage(Component.literal("Chave Mestre vinculada: " + serial), true);
+                } else if (tile.boundKeyUuid.equals(keyId)) {
+                    tile.boundKeyUuid = null;
+                    tile.boundKeySerial = "";
+                    tile.log(sp.serverLevel(), sp.getGameProfile().getName(), "Desvinculou Chave " + serial);
+                    sp.displayClientMessage(Component.literal("Chave Mestre desvinculada."), true);
+                } else {
+                    sp.displayClientMessage(Component.literal("ACESSO NEGADO: Requer Chave " + tile.boundKeySerial), true);
+                }
+                tile.sync();
+                return InteractionResult.CONSUME;
+            }
+
             if (held.getItem() instanceof UniversalLinkItem tool && !tool.viewer()) {
                 String sel = UniversalLinkItem.selected(held);
                 String kind = UniversalLinkItem.selectedKind(held);
@@ -445,7 +509,6 @@ public final class StartupSequencer {
                 sendOpenMaster(sp, tile);
                 return InteractionResult.CONSUME;
             }
-            // Hit-zone 3D interaction on front face
             Vec3 rel = hit.getLocation().subtract(Vec3.atLowerCornerOf(p));
             Direction facing = s.getValue(BlockStateProperties.HORIZONTAL_FACING);
             double localX = switch (facing) {
@@ -457,8 +520,8 @@ public final class StartupSequencer {
             };
             if (localX < 0.44) {
                 if (rel.y >= 0.50) {
-                    tile.triggerLampTest(sp.serverLevel());
-                    sp.displayClientMessage(Component.literal("LAMP TEST ativo (3s)"), true);
+                    tile.triggerLampTest(sp.serverLevel(), sp);
+                    sp.displayClientMessage(Component.literal("SELF-TEST / LAMP TEST OK (3s)"), true);
                 } else {
                     tile.resetAll(sp.serverLevel(), sp);
                 }
@@ -474,14 +537,23 @@ public final class StartupSequencer {
         UUID owner;
         String linkedDevice = "";
         boolean sequentialMode = true;
+        boolean hotRestartMode = false;
+        boolean lotoLockout = false;
+        boolean selfTestDone = false;
         boolean masterPermissive = false;
         boolean masterReleased = false;
-        String blockingReason = "Nenhuma etapa configurada";
+        UUID boundKeyUuid;
+        String boundKeySerial = "";
+        String blockingReason = "SELF-TEST pendente (aperte LAMP TEST)";
         long lampTestUntil = 0;
+        long confirmWindowUntil = 0;
+        long pinAuthorizedUntil = 0;
+        int telemetryLostTicks = 0;
         int stageCount = 0;
         final StageConfig[] configs = new StageConfig[MAX_STAGES];
         final StageRuntime[] runtimes = new StageRuntime[MAX_STAGES];
         final List<BlockPos> stagePositions = new ArrayList<>();
+        final List<String> auditLog = new ArrayList<>();
         private int tickCounter = 0;
 
         MasterTile(BlockPos p, BlockState s) {
@@ -498,12 +570,38 @@ public final class StartupSequencer {
                 && (owner == null || owner.equals(p.getUUID()) || p.hasPermissions(2));
         }
 
+        void log(ServerLevel level, String actor, String event) {
+            long sec = level != null ? (level.getGameTime() / 20) % 86400 : 0;
+            String entry = String.format(Locale.ROOT, "%02d:%02d [%s] %s", sec / 60, sec % 60, actor, event);
+            if (entry.length() > 96) entry = entry.substring(0, 96);
+            auditLog.add(0, entry);
+            while (auditLog.size() > 5) auditLog.remove(auditLog.size() - 1);
+        }
+
+        boolean hasRequiredKey(ServerPlayer sp) {
+            if (boundKeyUuid == null) return true;
+            if (sp == null) return false;
+            UUID main = ReactorMasterKeyItem.keyId(sp.getMainHandItem());
+            UUID off = ReactorMasterKeyItem.keyId(sp.getOffhandItem());
+            return boundKeyUuid.equals(main) || boundKeyUuid.equals(off);
+        }
+
+        boolean hasNearbyKeypad(ServerLevel level) {
+            for (BlockPos p : BlockPos.betweenClosed(worldPosition.offset(-8, -3, -8), worldPosition.offset(8, 3, 8))) {
+                if (level.hasChunkAt(p) && level.getBlockEntity(p) instanceof IndustrialKeypad.Tile kp && kp.pinRequired) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         void setStageConfig(int idx, StageConfig cfg) {
             if (idx >= 0 && idx < MAX_STAGES) {
                 configs[idx] = cfg.normalized();
                 runtimes[idx].state = StageState.CONDITION_FAILED;
                 runtimes[idx].holdTicks = 0;
                 masterReleased = false;
+                confirmWindowUntil = 0;
             }
         }
 
@@ -521,7 +619,6 @@ public final class StartupSequencer {
             return c;
         }
 
-        /** BFS over adjacent sequencer_stage_module blocks so players can build multi-block control walls effortlessly. */
         void discoverConnectedStages(ServerLevel level) {
             stagePositions.clear();
             var visited = new HashSet<BlockPos>();
@@ -569,16 +666,37 @@ public final class StartupSequencer {
             }
             masterReleased = false;
             masterPermissive = false;
+            confirmWindowUntil = 0;
+            log(level, sp != null ? sp.getGameProfile().getName() : "SYS", "Auto-Detect (" + detected.size() + " etapas)");
             level.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7f, 1.2f);
             if (sp != null) {
                 sp.displayClientMessage(Component.literal("Auto-Detect: " + detected.size() + " etapas configuradas!"), true);
             }
         }
 
-        void triggerLampTest(ServerLevel level) {
+        void triggerLampTest(ServerLevel level, ServerPlayer sp) {
             lampTestUntil = level.getGameTime() + 60;
+            selfTestDone = true;
+            log(level, sp != null ? sp.getGameProfile().getName() : "SYS", "Self-Test / Lamp Test OK");
             level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.7f, 1.5f);
             sync();
+        }
+
+        void toggleLoto(ServerLevel level, ServerPlayer sp) {
+            if (!hasRequiredKey(sp)) {
+                level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.6f);
+                log(level, sp.getGameProfile().getName(), "Negado LOTO (sem Chave " + boundKeySerial + ")");
+                sp.displayClientMessage(Component.literal("ACESSO NEGADO: Requer Chave " + boundKeySerial), true);
+                return;
+            }
+            lotoLockout = !lotoLockout;
+            if (lotoLockout) {
+                masterReleased = false;
+                masterPermissive = false;
+                level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
+            }
+            log(level, sp.getGameProfile().getName(), lotoLockout ? "Ativou LOTO (Manutenção)" : "Removeu LOTO");
+            level.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.7f, lotoLockout ? 0.7f : 1.2f);
         }
 
         void resetAll(ServerLevel level, ServerPlayer sp) {
@@ -588,14 +706,31 @@ public final class StartupSequencer {
             }
             masterReleased = false;
             masterPermissive = false;
+            selfTestDone = false;
+            confirmWindowUntil = 0;
+            log(level, sp != null ? sp.getGameProfile().getName() : "SYS", "RESET / SCRAM LOCK");
             level.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 0.9f);
             level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
-            if (sp != null) sp.displayClientMessage(Component.literal("Sequenciador RESETADO e travado."), true);
+            if (sp != null) sp.displayClientMessage(Component.literal("Sequenciador RESETADO (Self-Test exigido)."), true);
         }
 
         void tryRelease(ServerLevel level, ServerPlayer sp) {
+            if (lotoLockout) {
+                level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.6f);
+                if (sp != null) sp.displayClientMessage(Component.literal("BLOQUEADO: LOTO (Manutenção) ativo!"), true);
+                return;
+            }
+            if (!hasRequiredKey(sp)) {
+                level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.6f);
+                if (sp != null) {
+                    log(level, sp.getGameProfile().getName(), "Negado: sem Chave " + boundKeySerial);
+                    sp.displayClientMessage(Component.literal("ACESSO NEGADO: Segure a Chave Mestre [" + boundKeySerial + "]"), true);
+                }
+                return;
+            }
             if (masterReleased && masterPermissive) {
                 masterReleased = false;
+                log(level, sp != null ? sp.getGameProfile().getName() : "SYS", "Desativou MASTER RELEASE");
                 level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.7f, 0.8f);
                 level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
                 if (sp != null) sp.displayClientMessage(Component.literal("MASTER RELEASE desativado (travado)."), true);
@@ -606,13 +741,34 @@ public final class StartupSequencer {
                 if (sp != null) sp.displayClientMessage(Component.literal("BLOQUEADO: " + blockingReason), true);
                 return;
             }
+            if (hasNearbyKeypad(level) && level.getGameTime() > pinAuthorizedUntil) {
+                level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.6f);
+                if (sp != null) {
+                    log(level, sp.getGameProfile().getName(), "Negado: PIN do teclado pendente");
+                    sp.displayClientMessage(Component.literal("BLOQUEADO: Digite o PIN no Teclado Numérico primeiro!"), true);
+                }
+                return;
+            }
             masterReleased = true;
+            confirmWindowUntil = 0;
+            log(level, sp != null ? sp.getGameProfile().getName() : "SYS", "MASTER PERMISSIVE LIBERADO");
+            // Pre-Start Horn sound!
+            level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.0f, 0.55f);
             level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.8f, 1.1f);
             level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
             if (sp != null) sp.displayClientMessage(Component.literal("MASTER PERMISSIVE LIBERADO!"), true);
         }
 
         void confirmStage(ServerLevel level, int idx, ServerPlayer sp) {
+            if (lotoLockout) {
+                if (sp != null) sp.displayClientMessage(Component.literal("BLOQUEADO: LOTO (Manutenção) ativo!"), true);
+                return;
+            }
+            if (!selfTestDone) {
+                level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.7f);
+                if (sp != null) sp.displayClientMessage(Component.literal("Execute LAMP TEST (Self-Test) no Console Mestre primeiro!"), true);
+                return;
+            }
             if (idx < 0 || idx >= MAX_STAGES || !configs[idx].enabled()) {
                 if (sp != null) sp.displayClientMessage(Component.literal("Etapa não configurada."), true);
                 return;
@@ -635,8 +791,11 @@ public final class StartupSequencer {
                 return;
             }
             rt.state = StageState.CONFIRMED;
+            if (sp != null) {
+                log(level, sp.getGameProfile().getName(), "Confirmou " + configs[idx].label());
+                sp.displayClientMessage(Component.literal("Etapa confirmada: " + configs[idx].label()), true);
+            }
             level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 0.8f, 1.4f);
-            if (sp != null) sp.displayClientMessage(Component.literal("Etapa confirmada: " + configs[idx].label()), true);
             sync();
         }
 
@@ -652,17 +811,57 @@ public final class StartupSequencer {
 
             var cfgs = Arrays.asList(configs);
             var rts = Arrays.asList(runtimes);
-            StepOutcome out = StartupSequencerLogic.evaluate(cfgs, rts, sequentialMode, masterReleased, (dev, met) -> {
+            StepOutcome out = StartupSequencerLogic.evaluate(cfgs, rts, sequentialMode, masterReleased, hotRestartMode, lotoLockout, selfTestDone, (dev, met) -> {
                 var reading = ch.deviceReading(level, who, dev, met, now);
                 return (reading != null && reading.value().isPresent()) ? reading.value() : OptionalDouble.empty();
             });
+
             // Advance holdTicks faster to match 10-tick polling interval
             for (int i = 0; i < MAX_STAGES; i++) {
                 if (rts.get(i).state == StageState.STABILIZING) {
-                    int req = configs[i].holdSeconds() * 20;
+                    int holdSec = hotRestartMode ? configs[i].holdSeconds() * 2 : configs[i].holdSeconds();
+                    int req = holdSec * 20;
                     rts.get(i).holdTicks = Math.min(req, rts.get(i).holdTicks + 9);
                     if (rts.get(i).holdTicks >= req) rts.get(i).state = StageState.READY_FOR_CONFIRM;
                 }
+            }
+
+            // 30s confirmation window to turn MASTER RELEASE once checklist is 100% green
+            if (out.masterPermissive() && !masterReleased) {
+                if (confirmWindowUntil == 0) {
+                    confirmWindowUntil = now + 600;
+                } else if (now >= confirmWindowUntil) {
+                    confirmWindowUntil = 0;
+                    for (int i = MAX_STAGES - 1; i >= 0; i--) {
+                        if (configs[i].enabled() && runtimes[i].state == StageState.CONFIRMED) {
+                            runtimes[i].state = StageState.READY_FOR_CONFIRM;
+                            break;
+                        }
+                    }
+                    log(level, "SYS", "Janela 30s expirou — reconfirme última etapa");
+                }
+            } else {
+                confirmWindowUntil = 0;
+            }
+
+            // Blackout Fail-Safe: if any enabled stage has no telemetry for > 5s while released
+            boolean anyEnabled = false, anyTelemetry = false;
+            for (int i = 0; i < MAX_STAGES; i++) {
+                if (configs[i].enabled()) {
+                    anyEnabled = true;
+                    if (runtimes[i].hasValue) anyTelemetry = true;
+                }
+            }
+            if (anyEnabled && !anyTelemetry) {
+                telemetryLostTicks += 10;
+                if (masterReleased && telemetryLostTicks >= 100) {
+                    masterReleased = false;
+                    log(level, "SYS", "FAIL-SAFE: Perda de telemetria");
+                    level.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 0.6f);
+                    level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
+                }
+            } else {
+                telemetryLostTicks = 0;
             }
 
             boolean changed = (masterPermissive != out.masterPermissive()) || out.revokedMaster() || !blockingReason.equals(out.blockingReason());
@@ -670,11 +869,11 @@ public final class StartupSequencer {
             blockingReason = out.blockingReason();
             if (out.revokedMaster()) {
                 masterReleased = false;
+                log(level, "SYS", "PERMISSIVO REVOGADO: " + blockingReason);
                 level.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 0.7f);
                 level.updateNeighborsAt(worldPosition, MASTER_BLOCK.get());
             }
 
-            // Push live visual state to all linked StageTiles
             for (int i = 0; i < stagePositions.size(); i++) {
                 BlockPos spPos = stagePositions.get(i);
                 if (level.hasChunkAt(spPos) && level.getBlockEntity(spPos) instanceof StageTile st) {
@@ -699,10 +898,16 @@ public final class StartupSequencer {
             if (owner != null) tag.putUUID("Owner", owner);
             if (!linkedDevice.isEmpty()) tag.putString("LinkedDevice", linkedDevice);
             tag.putBoolean("Sequential", sequentialMode);
+            tag.putBoolean("HotRestart", hotRestartMode);
+            tag.putBoolean("Loto", lotoLockout);
+            tag.putBoolean("SelfTest", selfTestDone);
             tag.putBoolean("Permissive", masterPermissive);
             tag.putBoolean("Released", masterReleased);
+            if (boundKeyUuid != null) tag.putUUID("BoundKey", boundKeyUuid);
+            if (!boundKeySerial.isEmpty()) tag.putString("BoundSerial", boundKeySerial);
             tag.putString("Blocker", blockingReason);
             tag.putLong("LampTestUntil", lampTestUntil);
+            tag.putLong("PinAuthUntil", pinAuthorizedUntil);
             tag.putInt("StageCount", stageCount);
             var list = new ListTag();
             for (int i = 0; i < MAX_STAGES; i++) {
@@ -720,6 +925,9 @@ public final class StartupSequencer {
                 list.add(t);
             }
             tag.put("Stages", list);
+            var logs = new ListTag();
+            for (String s : auditLog) logs.add(StringTag.valueOf(s));
+            tag.put("AuditLog", logs);
         }
 
         @Override public CompoundTag getUpdateTag() { var t = new CompoundTag(); writeView(t); return t; }
@@ -731,10 +939,16 @@ public final class StartupSequencer {
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             linkedDevice = tag.getString("LinkedDevice");
             sequentialMode = !tag.contains("Sequential") || tag.getBoolean("Sequential");
+            hotRestartMode = tag.getBoolean("HotRestart");
+            lotoLockout = tag.getBoolean("Loto");
+            selfTestDone = tag.getBoolean("SelfTest");
             masterPermissive = tag.getBoolean("Permissive");
             masterReleased = tag.getBoolean("Released");
+            boundKeyUuid = tag.hasUUID("BoundKey") ? tag.getUUID("BoundKey") : null;
+            boundKeySerial = tag.getString("BoundSerial");
             blockingReason = tag.getString("Blocker");
             lampTestUntil = tag.getLong("LampTestUntil");
+            pinAuthorizedUntil = tag.getLong("PinAuthUntil");
             stageCount = tag.getInt("StageCount");
             if (tag.contains("Stages", Tag.TAG_LIST)) {
                 var list = tag.getList("Stages", Tag.TAG_COMPOUND);
@@ -749,6 +963,11 @@ public final class StartupSequencer {
                     runtimes[i].state = st;
                     runtimes[i].holdTicks = t.getInt("HT");
                 }
+            }
+            auditLog.clear();
+            if (tag.contains("AuditLog", Tag.TAG_LIST)) {
+                var logs = tag.getList("AuditLog", Tag.TAG_STRING);
+                for (int i = 0; i < Math.min(5, logs.size()); i++) auditLog.add(logs.getString(i));
             }
         }
     }
@@ -789,7 +1008,6 @@ public final class StartupSequencer {
                 sendOpenStage(sp, tile);
                 return InteractionResult.CONSUME;
             }
-            // Physical 3D CONFIRM STEP button press!
             tile.pressedUntil = l.getGameTime() + 10;
             tile.sync();
             l.playSound(null, p, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5f, 1.15f);

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/hazard_warning_plate"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/hazard_warning_plate",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/hazard_warning_plate",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/hazard_warning_plate",
+      "y": 90
+    }
+  }
+}
