@@ -26,6 +26,9 @@ public final class PanelClient {
         if(mc.level!=null&&a.dimension().equals(mc.level.dimension().location()))
             mc.setScreen(new PanelEditor(packet));
     }
+    static void deviceInfo(PanelWire.DeviceInfo packet){
+        if(Minecraft.getInstance().screen instanceof PanelEditor editor)editor.receiveDeviceInfo(packet);
+    }
     static void wall(PanelWire.WallView packet){
         Minecraft.getInstance().setScreen(new PanelWallScreen(packet));
     }

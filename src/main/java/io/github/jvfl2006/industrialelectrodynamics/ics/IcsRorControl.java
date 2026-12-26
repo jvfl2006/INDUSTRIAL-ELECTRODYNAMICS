@@ -226,4 +226,31 @@ public final class IcsRorControl {
         if (trimmed.isEmpty()) return new String[0];
         return trimmed.split(":", -1);
     }
+
+    /** Generates ready-to-use button/lever action strings ("cmd" or "cmd!params") from advertised specs. */
+    public static List<String> presetActions(List<CommandSpec> specs) {
+        if (specs == null || specs.isEmpty()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (CommandSpec spec : specs) {
+            if (spec == null || spec.name() == null || spec.name().isEmpty()) continue;
+            if (!spec.requiresParam()) {
+                out.add(spec.name());
+                continue;
+            }
+            String p = spec.paramSpec().toLowerCase(Locale.ROOT);
+            String n = spec.name().toLowerCase(Locale.ROOT);
+            if (p.contains("percent") || p.contains("0-100") || p.contains("level")
+                    || n.contains("rod") || n.contains("level")) {
+                out.add(spec.name() + "!100|0");
+                out.add(spec.name() + "!0");
+                out.add(spec.name() + "!50");
+                out.add(spec.name() + "!100");
+            } else {
+                out.add(spec.name() + "!1|0");
+                out.add(spec.name() + "!1");
+                out.add(spec.name() + "!0");
+            }
+        }
+        return List.copyOf(out);
+    }
 }

@@ -42,4 +42,20 @@ class IcsRorControlTest {
         assertArrayEquals(new String[]{"50"}, IcsRorControl.splitParams("50"));
         assertArrayEquals(new String[]{"100", "-200"}, IcsRorControl.splitParams("100:-200"));
     }
+
+    @Test void generatesPresetActionsForPicker() {
+        var specs = List.of(
+            new IcsRorControl.CommandSpec("rbmk_az5", "", "FUN:rbmk_az5"),
+            new IcsRorControl.CommandSpec("setrods", "percent (0-100)", "FUN:setrods!percent (0-100)"),
+            new IcsRorControl.CommandSpec("toggle_mode", "mode", "FUN:toggle_mode!mode")
+        );
+        var presets = IcsRorControl.presetActions(specs);
+        assertTrue(presets.contains("rbmk_az5"));
+        assertTrue(presets.contains("setrods!100|0"));
+        assertTrue(presets.contains("setrods!0"));
+        assertTrue(presets.contains("setrods!50"));
+        assertTrue(presets.contains("setrods!100"));
+        assertTrue(presets.contains("toggle_mode!1|0"));
+        assertTrue(presets.stream().allMatch(s -> s.matches("[A-Za-z0-9_<>#!|:.-]{1,64}")));
+    }
 }

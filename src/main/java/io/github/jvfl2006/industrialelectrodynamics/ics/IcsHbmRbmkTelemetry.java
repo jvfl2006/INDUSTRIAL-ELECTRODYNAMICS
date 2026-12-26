@@ -131,7 +131,10 @@ public final class IcsHbmRbmkTelemetry {
         }
 
         ColumnBinding colApi = columnBinding(loader);
-        if (colApi != null && colApi.baseCol().isInstance(entity)) {
+        if (colApi != null && (colApi.baseCol().isInstance(entity)
+                || (colApi.autoloaderCol() != null && colApi.autoloaderCol().isInstance(entity))
+                || (colApi.craneCol() != null && colApi.craneCol().isInstance(entity))
+                || (colApi.panelCol() != null && colApi.panelCol().isInstance(entity)))) {
             return observeColumn(level, pos, entity, colApi);
         }
         return 0;
@@ -188,25 +191,27 @@ public final class IcsHbmRbmkTelemetry {
         long tick = level.getGameTime();
         int written = 0;
         try {
-            double heat = api.heat() != null ? api.heat().getDouble(entity) : Double.NaN;
-            if (publish(bus, level, pos, tick, "rbmk_heat", heat, "C")) written++;
+            if (api.baseCol().isInstance(entity)) {
+                double heat = api.heat() != null ? api.heat().getDouble(entity) : Double.NaN;
+                if (publish(bus, level, pos, tick, "rbmk_heat", heat, "C")) written++;
 
-            double maxH = api.maxHeat() != null ? ((Number) api.maxHeat().invoke(entity)).doubleValue() : Double.NaN;
-            if (Double.isFinite(maxH) && maxH > 0) {
-                if (publish(bus, level, pos, tick, "rbmk_max_heat", maxH, "C")) written++;
-                if (Double.isFinite(heat)) {
-                    if (publish(bus, level, pos, tick, "rbmk_heat_pct", (heat / maxH) * 100.0, "%")) written++;
+                double maxH = api.maxHeat() != null ? ((Number) api.maxHeat().invoke(entity)).doubleValue() : Double.NaN;
+                if (Double.isFinite(maxH) && maxH > 0) {
+                    if (publish(bus, level, pos, tick, "rbmk_max_heat", maxH, "C")) written++;
+                    if (Double.isFinite(heat)) {
+                        if (publish(bus, level, pos, tick, "rbmk_heat_pct", (heat / maxH) * 100.0, "%")) written++;
+                    }
                 }
-            }
-            if (api.hasLid() != null) {
-                boolean lid = Boolean.TRUE.equals(api.hasLid().invoke(entity));
-                if (publish(bus, level, pos, tick, "rbmk_lid", lid ? 1.0 : 0.0, "bool")) written++;
-            }
-            if (api.reasimWater() != null) {
-                if (publish(bus, level, pos, tick, "rbmk_reasim_water", api.reasimWater().getInt(entity), "mB")) written++;
-            }
-            if (api.reasimSteam() != null) {
-                if (publish(bus, level, pos, tick, "rbmk_reasim_steam", api.reasimSteam().getInt(entity), "mB")) written++;
+                if (api.hasLid() != null) {
+                    boolean lid = Boolean.TRUE.equals(api.hasLid().invoke(entity));
+                    if (publish(bus, level, pos, tick, "rbmk_lid", lid ? 1.0 : 0.0, "bool")) written++;
+                }
+                if (api.reasimWater() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_reasim_water", api.reasimWater().getInt(entity), "mB")) written++;
+                }
+                if (api.reasimSteam() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_reasim_steam", api.reasimSteam().getInt(entity), "mB")) written++;
+                }
             }
 
             if (api.controlCol() != null && api.controlCol().isInstance(entity)) {

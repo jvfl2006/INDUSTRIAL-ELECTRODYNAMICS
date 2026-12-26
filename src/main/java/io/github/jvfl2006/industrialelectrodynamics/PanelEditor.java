@@ -8,6 +8,8 @@ import net.minecraft.network.chat.Component;
 import static io.github.jvfl2006.industrialelectrodynamics.PanelLayout.*;
 
 final class PanelEditor extends Screen {
+    private static final int PICK_W=116, PICK_ROWS=8;
+    private static final Set<String> DEFAULT_LABELS=Set.of("","A","B","C","1","2","3");
     static PanelLayout clipboard;
     static PanelLayout clipboard(){
         if(clipboard==null)clipboard=PanelTemplates.load();
@@ -18,16 +20,32 @@ final class PanelEditor extends Screen {
     private PanelLayout draft,before;
     private final PanelLayout original;
     private final Deque<PanelLayout> past=new ArrayDeque<>();
-    private int left,top,scale,side,index=-1,dx,dy;
-    private boolean drag,resize,bad;
+    private int left,top,scale,side,pickerX,pickerY,index=-1,dx,dy,pickOffset;
+    private boolean drag,resize,bad,showPicker,pickActions;
     private EditBox titleBox,deviceBox,label,channel,low,high;
-    private Button sourceButton;
+    private Button sourceButton,devCycleButton,tabReadBtn,tabActBtn,pickUpBtn,pickDownBtn;
+    private final List<Button> pickButtons=new ArrayList<>();
     private Source source=Source.LOCAL;
     private Kind addKind=Kind.DIAL;
     private String error="";
+
+    private String infoDevice="", queriedDevice="";
+    private boolean deviceOnline;
+    private List<String> ownedDevices=List.of(), deviceMetrics=List.of(), deviceActions=List.of();
+
     private static Component tr(String key){return Component.translatable("ied.mp."+key);}
     PanelEditor(PanelWire.Open msg){
         super(tr("title"));address=msg.edit().target();linked=msg.selected();linkedKind=msg.selectedKind();draft=PanelLayout.decode(msg.edit().data());original=draft;
+        queriedDevice=!draft.device().isEmpty()?draft.device():(UniversalLinkItem.KIND_DEVICE.equals(linkedKind)?linked:"");
+    }
+    void receiveDeviceInfo(PanelWire.DeviceInfo info){
+        ownedDevices=info.devices();
+        infoDevice=info.device();
+        deviceOnline=info.online();
+        deviceMetrics=info.metrics();
+        deviceActions=info.actions();
+        pickOffset=0;
+        refreshPicker();
     }
     private Button button(int x,int y,int w,Component text,Runnable run){
         return addRenderableWidget(Button.builder(text,b->run.run()).bounds(x,y,w,16).build());
@@ -36,12 +54,47 @@ final class PanelEditor extends Screen {
         var b=addRenderableWidget(new EditBox(font,x,y,w,14,tr(name)));b.setMaxLength(length);return b;
     }
     @Override protected void init(){
-        scale=Math.max(2,Math.min((width-154)/32,(height-56)/32));
-        int size=32*scale;left=(width-size-144)/2;top=Math.max(22,(height-size)/2);side=left+size+8;
-        int y=Math.max(3,(height-228)/2);
+        showPicker=width>=376;
+        int reserve=showPicker?(154+PICK_W+10):154;
+        scale=Math.max(2,Math.min((width-reserve)/32,(height-56)/32));
+        int size=32*scale;
+        int totalW=(showPicker?PICK_W+8:0)+size+8+136;
+        int startX=Math.max(4,(width-totalW)/2);
+        pickerX=startX;
+        left=showPicker?(startX+PICK_W+8):startX;
+        top=Math.max(22,(height-size)/2);
+        pickerY=Math.max(3,(height-228)/2);
+        side=left+size+8;
+        int y=pickerY;
+
+        pickButtons.clear();
+        if(showPicker){
+            tabReadBtn=button(pickerX,y+12,PICK_W/2-1,tr("reads"),()->{pickActions=false;pickOffset=0;refreshPicker();});
+            tabActBtn=button(pickerX+PICK_W/2+1,y+12,PICK_W/2-1,tr("actions"),()->{pickActions=true;pickOffset=0;refreshPicker();});
+            for(int i=0;i<PICK_ROWS;i++){
+                int row=i;
+                pickButtons.add(addRenderableWidget(Button.builder(Component.empty(),b->onPickRow(row))
+                    .bounds(pickerX,y+30+i*18,PICK_W,16).build()));
+            }
+            pickUpBtn=button(pickerX,y+30+PICK_ROWS*18+2,PICK_W/2-1,Component.literal("▲"),()->scrollPicker(-1));
+            pickDownBtn=button(pickerX+PICK_W/2+1,y+30+PICK_ROWS*18+2,PICK_W/2-1,Component.literal("▼"),()->scrollPicker(1));
+        }else{
+            tabReadBtn=tabActBtn=pickUpBtn=pickDownBtn=null;
+        }
+
         titleBox=box(side,y+10,65,24,"title");
-        deviceBox=box(side+68,y+10,66,32,"device");
+        deviceBox=box(side+68,y+10,50,32,"device");
         deviceBox.setHint(tr("device"));
+        deviceBox.setResponder(v->{
+            String trimmed=v==null?"":v.trim();
+            if(!trimmed.isEmpty()&&ownedDevices.contains(trimmed)&&!trimmed.equals(queriedDevice)){
+                queriedDevice=trimmed;
+                PanelWire.queryDevice(trimmed);
+            }
+        });
+        devCycleButton=addRenderableWidget(Button.builder(Component.literal("▾"),b->cycleDevice())
+            .bounds(side+120,y+9,15,16).build());
+
         button(side,y+28,65,tr("bg"),()->set(new PanelLayout(draft.title(),(draft.background()+1)%COLORS.length,draft.device(),draft.widgets())));
         button(side+67,y+28,68,tr("undo"),()->{if(!past.isEmpty()){draft=past.removeLast();index=-1;fill();}});
         addRenderableWidget(Button.builder(tr("kind."+addKind.name()),b->{addKind=Kind.values()[(addKind.ordinal()+1)%Kind.values().length];b.setMessage(tr("kind."+addKind.name()));}).bounds(side,y+46,97,16).build());
@@ -49,12 +102,18 @@ final class PanelEditor extends Screen {
         label=box(side,y+74,134,24,"label");
         sourceButton=button(side,y+91,65,Component.literal("LOCAL"),()->{
             source=Source.values()[(source.ordinal()+1)%Source.values().length];channel.setValue("");sourceButton.setMessage(Component.literal(source.name()));
+            refreshPicker();
         });
         button(side+67,y+91,68,tr("link"),()->{
             if(linked.isEmpty()){error="no_link";return;}
             if(UniversalLinkItem.KIND_DEVICE.equals(linkedKind)){
                 deviceBox.setValue(linked);
-                if(index>=0){source=Source.DEVICE;sourceButton.setMessage(Component.literal("DEVICE"));}
+                if(!linked.equals(queriedDevice)){queriedDevice=linked;PanelWire.queryDevice(linked);}
+                if(index>=0&&!isStatic(current())){
+                    source=Source.DEVICE;sourceButton.setMessage(Component.literal("DEVICE"));
+                    autoFillIfEmpty(current());
+                }
+                refreshPicker();
             }else{
                 source=Source.IED;sourceButton.setMessage(Component.literal("IED"));channel.setValue(linked);
             }
@@ -69,8 +128,139 @@ final class PanelEditor extends Screen {
         button(side,y+173,65,tr("copy"),()->{if(apply()){clipboard=draft.template();if(!PanelTemplates.save(clipboard))error="template_unsaved";}});
         button(side+67,y+173,68,tr("paste"),()->{if(clipboard()!=null){index=-1;set(clipboard.template());fill();}});
         button(side,y+191,65,tr("delete"),()->{if(index>=0){set(draft.replace(index,null));index=-1;fill();}});
-        button(side+67,y+191,68,tr("save"),()->{if(apply()){PanelWire.submit(address,draft);onClose();}});
+        button(side+67,y+191,68,tr("save"),this::saveAndClose);
         fill();
+        refreshPicker();
+    }
+    private static boolean isStatic(Widget w){return w.kind()==Kind.LABEL||w.kind()==Kind.SYMBOL;}
+    private void cycleDevice(){
+        if(ownedDevices.isEmpty()){error="no_devices";return;}
+        String cur=deviceBox.getValue().trim();
+        int idx=ownedDevices.indexOf(cur);
+        String next=ownedDevices.get((idx+1)%ownedDevices.size());
+        deviceBox.setValue(next);
+        queriedDevice=next;
+        PanelWire.queryDevice(next);
+        error="";
+    }
+    private List<String> activePickList(){return pickActions?deviceActions:deviceMetrics;}
+    private void scrollPicker(int delta){
+        int max=Math.max(0,activePickList().size()-PICK_ROWS);
+        pickOffset=Math.max(0,Math.min(max,pickOffset+delta));
+        refreshPicker();
+    }
+    private void refreshPicker(){
+        if(devCycleButton!=null)devCycleButton.active=!ownedDevices.isEmpty();
+        if(!showPicker||pickButtons.isEmpty())return;
+        if(tabReadBtn!=null){
+            tabReadBtn.active=pickActions;
+            tabReadBtn.setMessage(Component.literal(tr("reads").getString()+" ("+deviceMetrics.size()+")"));
+        }
+        if(tabActBtn!=null){
+            tabActBtn.active=!pickActions;
+            tabActBtn.setMessage(Component.literal(tr("actions").getString()+" ("+deviceActions.size()+")"));
+        }
+        List<String> list=activePickList();
+        int max=Math.max(0,list.size()-PICK_ROWS);
+        pickOffset=Math.max(0,Math.min(max,pickOffset));
+        String curChan=channel==null?"":channel.getValue().trim();
+        boolean canBind=index>=0&&!isStatic(current());
+        for(int i=0;i<pickButtons.size();i++){
+            Button b=pickButtons.get(i);
+            int idx=pickOffset+i;
+            if(idx<list.size()){
+                String item=list.get(idx);
+                String prefix=source==Source.DEVICE&&item.equals(curChan)?"> ":"";
+                b.visible=true;
+                b.active=canBind;
+                b.setMessage(Component.literal(font.plainSubstrByWidth(prefix+shortPickName(item),PICK_W-8)));
+            }else{
+                b.visible=false;b.active=false;
+            }
+        }
+        if(pickUpBtn!=null)pickUpBtn.active=pickOffset>0;
+        if(pickDownBtn!=null)pickDownBtn.active=pickOffset<max;
+    }
+    private static String shortPickName(String raw){
+        if(raw.startsWith("hbm_console_"))return raw.substring(12);
+        if(raw.startsWith("hbm_"))return raw.substring(4);
+        if(raw.startsWith("rbmk_"))return raw.substring(5);
+        return raw;
+    }
+    private void onPickRow(int row){
+        List<String> list=activePickList();
+        int idx=pickOffset+row;
+        if(idx<0||idx>=list.size())return;
+        if(index<0||isStatic(current())){error="select_widget";return;}
+        String picked=list.get(idx);
+        if(deviceBox.getValue().trim().isEmpty()&&!infoDevice.isEmpty())deviceBox.setValue(infoDevice);
+        source=Source.DEVICE;
+        sourceButton.setMessage(Component.literal("DEVICE"));
+        channel.setValue(picked);
+        applySmartDefaults(picked,pickActions);
+        apply();
+        refreshPicker();
+    }
+    private void autoFillIfEmpty(Widget w){
+        if(!channel.getValue().trim().isEmpty())return;
+        List<String> list=w.control()?deviceActions:deviceMetrics;
+        if(!list.isEmpty()){
+            String first=list.get(0);
+            channel.setValue(first);
+            applySmartDefaults(first,w.control());
+        }
+    }
+    private void applySmartDefaults(String picked,boolean isAction){
+        String curLabel=label.getValue().trim();
+        if(DEFAULT_LABELS.contains(curLabel)){
+            label.setValue(suggestLabel(picked,isAction));
+        }
+        if(!isAction&&"0".equals(low.getValue().trim())&&("100".equals(high.getValue().trim())||"100.0".equals(high.getValue().trim()))){
+            double hi=suggestMax(picked);
+            if(hi!=100.0)high.setValue(Double.toString(hi));
+        }
+    }
+    static String suggestLabel(String picked,boolean isAction){
+        String s=picked.toLowerCase(Locale.ROOT);
+        if(isAction){
+            if(s.contains("az5"))return "AZ-5";
+            if(s.endsWith("!0"))return "0%";
+            if(s.endsWith("!50"))return "50%";
+            if(s.endsWith("!100"))return "100%";
+            if(s.contains("rod"))return "RODS";
+            int bang=picked.indexOf('!');
+            String base=bang>=0?picked.substring(0,bang):picked;
+            return base.length()>8?base.substring(0,8).toUpperCase(Locale.ROOT):base.toUpperCase(Locale.ROOT);
+        }
+        if(s.contains("heat_pct"))return "HEAT%";
+        if(s.contains("rodheat")||s.contains("skin_heat")||s.contains("core_heat")||s.endsWith("heat"))return "TEMP";
+        if(s.contains("depletion"))return "DEPL";
+        if(s.contains("enrichment"))return "ENRICH";
+        if(s.contains("flux"))return "FLUX";
+        if(s.contains("steam"))return "STEAM";
+        if(s.contains("water"))return "H2O";
+        if(s.contains("xenon"))return "XENON";
+        if(s.contains("level"))return "RODS";
+        if(s.contains("power")||s.contains("energy"))return "PWR";
+        String clean=shortPickName(picked);
+        return clean.length()>8?clean.substring(0,8).toUpperCase(Locale.ROOT):clean.toUpperCase(Locale.ROOT);
+    }
+    static double suggestMax(String metric){
+        String s=metric.toLowerCase(Locale.ROOT);
+        if(s.contains("pct")||s.contains("depletion")||s.contains("enrichment")||s.contains("progress")||s.contains("level")||s.contains("xenon"))return 100.0;
+        if(s.contains("heat"))return 1500.0;
+        if(s.contains("flux"))return 1000.0;
+        if(s.contains("steam"))return 1000.0;
+        if(s.contains("water"))return 10000.0;
+        if(s.contains("power")||s.contains("energy"))return 100000.0;
+        return 100.0;
+    }
+    private void saveAndClose(){
+        if(!apply())return;
+        boolean usesDevice=draft.widgets().stream().anyMatch(w->w.source()==Source.DEVICE);
+        if(usesDevice&&draft.device().isEmpty()){error="need_device";return;}
+        PanelWire.submit(address,draft);
+        onClose();
     }
     private void set(PanelLayout next){
         if(!next.equals(draft)){if(past.size()>=32)past.removeFirst();past.addLast(draft);draft=next;}
@@ -106,7 +296,9 @@ final class PanelEditor extends Screen {
         label.setValue(w==null?"":w.label());source=w==null?Source.LOCAL:w.source();
         channel.setValue(w==null?"":w.channel());sourceButton.setMessage(Component.literal(source.name()));
         low.setValue(w==null?"0":Double.toString(w.low()));high.setValue(w==null?"100":Double.toString(w.high()));
+        if(w!=null&&!isStatic(w)){pickActions=w.control();pickOffset=0;}
         error="";
+        refreshPicker();
     }
     private boolean apply(){
         try{
@@ -131,10 +323,22 @@ final class PanelEditor extends Screen {
         }
         error="full";
     }
+    @Override public boolean mouseScrolled(double mx,double my,double delta){
+        if(showPicker&&mx>=pickerX&&mx<=pickerX+PICK_W&&my>=pickerY&&my<=pickerY+210){
+            scrollPicker(delta>0?-1:1);
+            return true;
+        }
+        return super.mouseScrolled(mx,my,delta);
+    }
     @Override public boolean mouseClicked(double mx,double my,int b){
         if(b==0&&mx>=left&&my>=top&&mx<left+32*scale&&my<top+32*scale){
             int x=(int)(mx-left)/scale,y=(int)(my-top)/scale;
-            if(!apply())return true;
+            if(!apply()){
+                // Allow switching widgets cleanly if the user merely switched source without filling channel yet.
+                if(index>=0&&source!=Source.LOCAL&&channel.getValue().trim().isEmpty()){
+                    error="";
+                }else return true;
+            }
             setFocused(null);index=draft.hit(x,y);fill();bad=false;
             if(index>=0){
                 var w=current();dx=x-w.x();dy=y-w.y();resize=dx>=w.w()-2&&dy>=w.h()-2;
@@ -161,6 +365,16 @@ final class PanelEditor extends Screen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         renderBackground(g);
+        if(showPicker){
+            g.fill(pickerX-3,pickerY-3,pickerX+PICK_W+3,pickerY+200,0xcc111a20);
+            String devLabel=infoDevice.isEmpty()?tr("no_device_short").getString():(deviceOnline?"● ":"○ ")+infoDevice;
+            int devCol=infoDevice.isEmpty()?0xff8fa3ad:(deviceOnline?0xff00ff88:0xffff8066);
+            g.drawString(font,font.plainSubstrByWidth(devLabel,PICK_W),pickerX,pickerY,devCol,false);
+            if(activePickList().isEmpty()){
+                String emptyKey=infoDevice.isEmpty()?"pick_choose_dev":(deviceOnline?(pickActions?"pick_no_actions":"pick_no_reads"):"pick_offline");
+                g.drawWordWrap(font,tr(emptyKey),pickerX+2,pickerY+36,PICK_W-4,0xff8fa3ad);
+            }
+        }
         g.fill(left-5,top-4,left+32*scale+4,top+32*scale+4,0xff111a20);
         var art=new PanelArt(){
             void rect(float x,float y,float w,float h,float z,int c){
@@ -192,7 +406,7 @@ final class PanelEditor extends Screen {
                 g.renderOutline(x,y,a,b,c);g.fill(x+a-2*scale,y+b-2*scale,x+a,y+b,c);
             }
         }
-        int y=Math.max(3,(height-228)/2);
+        int y=pickerY;
         g.drawString(font,tr("title"),side,y,0xffdeedf1);
         g.drawString(font,tr("device"),side+68,y,0xff70d9c6);
         g.drawString(font,tr("label"),side,y+64,0xffdeedf1);

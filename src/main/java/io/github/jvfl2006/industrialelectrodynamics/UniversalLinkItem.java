@@ -88,7 +88,7 @@ final class UniversalLinkItem extends Item {
                     player.displayClientMessage(Component.translatable("ied.link.control_panel_needs_ctrl"),true);
                     return InteractionResult.SUCCESS;
                 }
-                if(!controlPanel&&KIND_CTRL.equals(kind)){
+                if(!controlPanel&&!KIND_READ.equals(kind)){
                     player.displayClientMessage(Component.translatable("ied.link.read_panel_needs_read"),true);
                     return InteractionResult.SUCCESS;
                 }

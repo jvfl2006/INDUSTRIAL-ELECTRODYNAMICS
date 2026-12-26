@@ -173,6 +173,28 @@ public final class UniversalLinkChannels extends SavedData {
         devices.remove(name);setDirty();return true;
     }
 
+    public record DeviceCapabilities(List<String> metrics,List<IcsRorControl.CommandSpec> commands,boolean online){}
+
+    private long observedTick=Long.MIN_VALUE;
+    private final Set<Long> observedPositions=new HashSet<>();
+
+    private void ensureObserved(ServerLevel level,BlockPos pos,long now){
+        if(observedTick!=now){observedTick=now;observedPositions.clear();}
+        if(observedPositions.add(pos.asLong()))observe(level,pos);
+    }
+
+    /** Inspects live readable metrics and advertised remote commands for a named whole-device channel. */
+    public DeviceCapabilities inspectDevice(ServerLevel level,UUID owner,String deviceName){
+        DeviceEntry entry=ownedDevice(owner,deviceName);
+        if(entry==null)return new DeviceCapabilities(List.of(),List.of(),false);
+        BlockPos pos=BlockPos.of(entry.target().pos());
+        if(!entry.target().block().equals(blockId(level,pos))){
+            return new DeviceCapabilities(List.of(),List.of(),false);
+        }
+        ensureObserved(level,pos,level.getGameTime());
+        return new DeviceCapabilities(metrics(level,pos),IcsRorControl.discover(level,pos),true);
+    }
+
     /** Reads any live metric from a named whole-device channel. */
     public IcsSignalBus.Reading deviceReading(ServerLevel level,UUID owner,String deviceName,String metric,long now){
         if(!validMetric(metric))return null;
@@ -180,7 +202,13 @@ public final class UniversalLinkChannels extends SavedData {
         if(entry==null)return null;
         BlockPos pos=BlockPos.of(entry.target().pos());
         if(!entry.target().block().equals(blockId(level,pos)))return null;
-        var reading=IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level,pos,metric),now);
+        var bus=IcsServerTelemetry.bus(level);
+        var key=IcsServerTelemetry.key(level,pos,metric);
+        var reading=bus.current(key,now);
+        if(reading.quality()!=IcsSignalBus.Quality.GOOD||reading.value().isEmpty()){
+            ensureObserved(level,pos,now);
+            reading=bus.current(key,now);
+        }
         return reading.quality()==IcsSignalBus.Quality.GOOD&&reading.value().isPresent()?reading:null;
     }
 

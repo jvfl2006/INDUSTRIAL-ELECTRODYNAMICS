@@ -102,5 +102,16 @@ class UniversalLinkChannelsTest {
         assertNull(reloaded.ownedDevice(ownerB, "rod_a1"));
         assertTrue(reloaded.removeDevice(ownerA, "rod_a1"));
         assertNull(reloaded.ownedDevice(ownerA, "rod_a1"));
+
+        var capState = new UniversalLinkChannels();
+        UUID ownerC = new UUID(505, 606);
+        for (int i = 0; i < UniversalLinkChannels.MAX_DEVICES_PER_OWNER; i++) {
+            assertTrue(capState.putDevice(ownerA, "da_" + i, new UniversalLinkChannels.DeviceTarget(i, "hbm_m:rbmk_element")));
+            assertTrue(capState.putDevice(ownerB, "db_" + i, new UniversalLinkChannels.DeviceTarget(i, "hbm_m:rbmk_element")));
+        }
+        assertFalse(capState.putDevice(ownerA, "da_extra", new UniversalLinkChannels.DeviceTarget(999, "hbm_m:rbmk_element")));
+        assertFalse(capState.putDevice(ownerC, "dc_0", new UniversalLinkChannels.DeviceTarget(1, "hbm_m:rbmk_element")));
+        assertTrue(capState.removeDevice(ownerA, "da_0"));
+        assertTrue(capState.putDevice(ownerC, "dc_0", new UniversalLinkChannels.DeviceTarget(1, "hbm_m:rbmk_element")));
     }
 }

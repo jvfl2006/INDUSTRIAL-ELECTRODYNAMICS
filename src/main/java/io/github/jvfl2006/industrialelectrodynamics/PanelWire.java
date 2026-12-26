@@ -16,7 +16,7 @@ import static io.github.jvfl2006.industrialelectrodynamics.PanelLayout.*;
 
 final class PanelWire {
     private static final SimpleChannel NET=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"3","3"::equals,"3"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"modular_panel"),()->"4","4"::equals,"4"::equals);
     record Address(ResourceLocation dimension,BlockPos pos,UUID id,long revision){
         Address(ModularPanel.Tile t){this(t.getLevel().dimension().location(),t.getBlockPos(),t.identity,t.revision);}
         Address(FriendlyByteBuf b){this(b.readResourceLocation(),b.readBlockPos(),b.readUUID(),b.readLong());}
@@ -36,6 +36,32 @@ final class PanelWire {
         void put(FriendlyByteBuf b){target.put(b);b.writeLong(tick);b.writeByte(values.length);for(double v:values)b.writeDouble(v);}
     }
     record Open(Edit edit,String selected,String selectedKind){}
+    record DeviceQuery(String device){
+        DeviceQuery(FriendlyByteBuf b){this(b.readUtf(32));}
+        void put(FriendlyByteBuf b){b.writeUtf(device,32);}
+    }
+    record DeviceInfo(String device,boolean online,List<String> devices,List<String> metrics,List<String> actions){
+        static DeviceInfo read(FriendlyByteBuf b){
+            String dev=b.readUtf(32);boolean on=b.readBoolean();
+            List<String> devs=readList(b,128,32);
+            List<String> mets=readList(b,128,48);
+            List<String> acts=readList(b,128,64);
+            return new DeviceInfo(dev,on,devs,mets,acts);
+        }
+        void put(FriendlyByteBuf b){
+            b.writeUtf(device,32);b.writeBoolean(online);
+            writeList(b,devices,128,32);writeList(b,metrics,128,48);writeList(b,actions,128,64);
+        }
+        private static List<String> readList(FriendlyByteBuf b,int max,int strMax){
+            int n=Math.min(max,b.readVarInt());var out=new ArrayList<String>(n);
+            for(int i=0;i<n;i++)out.add(b.readUtf(strMax));
+            return List.copyOf(out);
+        }
+        private static void writeList(FriendlyByteBuf b,List<String> list,int max,int strMax){
+            int n=Math.min(max,list.size());b.writeVarInt(n);
+            for(int i=0;i<n;i++)b.writeUtf(list.get(i),strMax);
+        }
+    }
     record WallRequest(Address anchor){
         WallRequest(FriendlyByteBuf b){this(new Address(b));}
         void put(FriendlyByteBuf b){anchor.put(b);}
@@ -60,6 +86,9 @@ final class PanelWire {
         NET.registerMessage(4,WallView.class,WallView::put,WallView::new,
             (m,c)->client(c,()->()->PanelClient.wall(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(5,WallAction.class,WallAction::put,WallAction::new,PanelWire::wallAction,Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        NET.registerMessage(6,DeviceQuery.class,DeviceQuery::put,DeviceQuery::new,PanelWire::onDeviceQuery,Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        NET.registerMessage(7,DeviceInfo.class,DeviceInfo::put,DeviceInfo::read,
+            (m,c)->client(c,()->()->PanelClient.deviceInfo(m)),Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
     private static void client(Supplier<NetworkEvent.Context> supplier,Supplier<Runnable> task){
         var ctx=supplier.get();ctx.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->task.get()));ctx.setPacketHandled(true);
@@ -72,6 +101,29 @@ final class PanelWire {
                 if(UniversalLinkChannels.validName(s)){name=s;kind=UniversalLinkItem.selectedKind(stack);}
             }
         NET.send(PacketDistributor.PLAYER.with(()->p),new Open(new Edit(new Address(tile),tile.layout.encode()),name,kind));
+        String initialDev=!tile.layout.device().isEmpty()?tile.layout.device():(UniversalLinkItem.KIND_DEVICE.equals(kind)?name:"");
+        sendDeviceInfo(p,initialDev);
+    }
+    static void queryDevice(String device){NET.sendToServer(new DeviceQuery(device==null?"":device));}
+    private static void onDeviceQuery(DeviceQuery m,Supplier<NetworkEvent.Context> supplier){
+        var ctx=supplier.get();
+        ctx.enqueueWork(()->{
+            var p=ctx.getSender();if(p==null||p.isSpectator())return;
+            sendDeviceInfo(p,m.device());
+        });
+        ctx.setPacketHandled(true);
+    }
+    private static void sendDeviceInfo(ServerPlayer p,String device){
+        var state=UniversalLinkChannels.get(p.serverLevel());
+        var devs=state.ownedDevices(p.getUUID());
+        String clean=device==null?"":device.trim();
+        if(!clean.isEmpty()&&UniversalLinkChannels.validName(clean)){
+            var caps=state.inspectDevice(p.serverLevel(),p.getUUID(),clean);
+            var actions=IcsRorControl.presetActions(caps.commands());
+            NET.send(PacketDistributor.PLAYER.with(()->p),new DeviceInfo(clean,caps.online(),devs,caps.metrics(),actions));
+        }else{
+            NET.send(PacketDistributor.PLAYER.with(()->p),new DeviceInfo("",false,devs,List.of(),List.of()));
+        }
     }
     static void submit(Address a,PanelLayout layout){NET.sendToServer(new Edit(a,layout.encode()));}
     private static final Map<ServerPlayer,Long> edits=new WeakHashMap<>();
