@@ -63,8 +63,33 @@ final class ModularPanel extends Block implements EntityBlock {
         if(l.isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer sp)||!(l.getBlockEntity(pos) instanceof Tile tile)||!tile.allowed(sp))
             return InteractionResult.FAIL;
+        if(player.getItemInHand(hand).getItem() instanceof ReactorMasterKeyItem){
+            if(tile.interlockPos!=null){
+                tile.interlockPos=null;
+                sp.displayClientMessage(Component.literal("ModularPanel Interlock: OFF"),true);
+            }else{
+                var ms=StartupSequencer.findNearbyMasters(sp.serverLevel(),pos,32);
+                if(ms.isEmpty()){
+                    sp.displayClientMessage(Component.literal("Nenhum Console Mestre próximo encontrado"),true);
+                }else{
+                    tile.interlockPos=ms.get(0);
+                    sp.displayClientMessage(Component.literal("ModularPanel Interlock: ON ("+tile.interlockPos.toShortString()+")"),true);
+                }
+            }
+            tile.setChanged();
+            l.playSound(null,pos,net.minecraft.sounds.SoundEvents.LEVER_CLICK,net.minecraft.sounds.SoundSource.BLOCKS,.4f,1.1f);
+            return InteractionResult.CONSUME;
+        }
         int i=target(tile,hit);
         if(!player.isShiftKeyDown()&&i>=0&&tile.layout.widgets().get(i).control()){
+            if(tile.interlockPos!=null){
+                var il=StartupSequencer.checkInterlock(sp.serverLevel(),tile.interlockPos);
+                if(!il.released()){
+                    l.playSound(null,pos,net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),net.minecraft.sounds.SoundSource.BLOCKS,.7f,.6f);
+                    sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: "+il.blocker()),true);
+                    return InteractionResult.CONSUME;
+                }
+            }
             Widget w=tile.layout.widgets().get(i);
             boolean active=true;
             if(w.kind()==Kind.BUTTON)tile.until.put(w.id(),l.getGameTime()+6);
@@ -91,6 +116,7 @@ final class ModularPanel extends Block implements EntityBlock {
     static final class Tile extends BlockEntity {
         PanelLayout layout=PanelLayout.initial();
         UUID identity=UUID.randomUUID(), owner;
+        BlockPos interlockPos;
         long revision;
         byte[] unsupported;
         final Set<UUID> levers=new HashSet<>();
@@ -131,12 +157,14 @@ final class ModularPanel extends Block implements EntityBlock {
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
         @Override protected void saveAdditional(CompoundTag tag){
             super.saveAdditional(tag);writeView(tag);if(owner!=null)tag.putUUID("Owner",owner);
+            if(interlockPos!=null)tag.putLong("InterlockPos",interlockPos.asLong());
             for(UUID id:levers)tag.putBoolean("Switch_"+id,true);
         }
         @Override public void load(CompoundTag tag){
             super.load(tag);reset();levers.clear();until.clear();
             if(tag.hasUUID("PanelId"))identity=tag.getUUID("PanelId");
             owner=tag.hasUUID("Owner")?tag.getUUID("Owner"):null;revision=tag.getLong("Revision");
+            interlockPos=tag.contains("InterlockPos")?BlockPos.of(tag.getLong("InterlockPos")):null;
             byte[] bytes=tag.getByteArray("Layout");
             try{layout=PanelLayout.decode(bytes);unsupported=null;}
             catch(IllegalArgumentException bad){unsupported=bytes;layout=new PanelLayout("LAYOUT ?",1,List.of());return;}
