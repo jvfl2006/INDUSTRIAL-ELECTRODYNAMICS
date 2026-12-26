@@ -195,6 +195,15 @@ public final class UniversalLinkChannels extends SavedData {
         return new DeviceCapabilities(metrics(level,pos),IcsRorControl.discover(level,pos),true);
     }
 
+    /** Reads the 15x15 thermal percentage grid from a named whole-device channel (e.g. RBMK Console). */
+    public byte[] deviceThermalGrid(ServerLevel level,UUID owner,String deviceName){
+        DeviceEntry entry=ownedDevice(owner,deviceName);
+        if(entry==null)return null;
+        BlockPos pos=BlockPos.of(entry.target().pos());
+        if(!entry.target().block().equals(blockId(level,pos)))return null;
+        return IcsHbmRbmkTelemetry.readThermalGrid(level,pos);
+    }
+
     /** Reads any live metric from a named whole-device channel. */
     public IcsSignalBus.Reading deviceReading(ServerLevel level,UUID owner,String deviceName,String metric,long now){
         if(!validMetric(metric))return null;

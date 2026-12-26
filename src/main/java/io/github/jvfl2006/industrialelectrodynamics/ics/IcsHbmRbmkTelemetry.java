@@ -140,6 +140,45 @@ public final class IcsHbmRbmkTelemetry {
         return 0;
     }
 
+    /** Reads the 15x15 (225-cell) thermal percentage grid from an RBMK Console. -1 = empty, 0..120 = % of maxHeat. */
+    public static byte[] readThermalGrid(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null || !level.getServer().isSameThread() || !ModList.get().isLoaded("hbm_m")) {
+            return null;
+        }
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return null;
+        BlockEntity entity = chunk.getBlockEntity(pos);
+        if (entity == null || entity.isRemoved()) return null;
+
+        ConsoleBinding api = consoleBinding(entity.getClass().getClassLoader());
+        if (api == null || !api.console().isInstance(entity)) return null;
+        try {
+            if (!(api.reactorOrigin().get(entity) instanceof BlockPos)) return null;
+            Object raw = api.columns().get(entity);
+            if (!(raw instanceof Object[] columns)) return null;
+            byte[] grid = new byte[225];
+            java.util.Arrays.fill(grid, (byte) -1);
+            for (int i = 0; i < Math.min(columns.length, 225); i++) {
+                Object column = columns[i];
+                if (column == null) continue;
+                Object payload = api.data().get(column);
+                if (payload instanceof CompoundTag data && data.contains("heat", 99)) {
+                    double heat = data.getDouble("heat");
+                    double maxHeat = data.contains("maxHeat", 99) ? data.getDouble("maxHeat") : 1500.0;
+                    if (!Double.isFinite(maxHeat) || maxHeat <= 0) maxHeat = 1500.0;
+                    if (!Double.isFinite(heat) || heat < 0) heat = 0.0;
+                    int pct = (int) Math.round(Math.max(0.0, Math.min(120.0, (heat / maxHeat) * 100.0)));
+                    grid[i] = (byte) pct;
+                } else {
+                    grid[i] = 0;
+                }
+            }
+            return grid;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private static int observeConsole(ServerLevel level, BlockPos pos, BlockEntity entity, ConsoleBinding api) {
         try {
             if (!(api.reactorOrigin().get(entity) instanceof BlockPos)) return 0;

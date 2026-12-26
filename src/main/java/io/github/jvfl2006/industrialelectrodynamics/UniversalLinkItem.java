@@ -73,6 +73,9 @@ final class UniversalLinkItem extends Item {
             if(panel.allowed(player))PanelWire.open(player,panel);
             return InteractionResult.SUCCESS;
         }
+        if(target instanceof ThermalMonitor.Tile){
+            return InteractionResult.PASS;
+        }
 
         int nativeSlots=HbmNativePanelLink.capacity(target);
         if(nativeSlots>0){

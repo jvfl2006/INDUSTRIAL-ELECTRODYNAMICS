@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "industrialelectrodynamics:block/rbmk_thermal_monitor"
+    }
+  }
+}
