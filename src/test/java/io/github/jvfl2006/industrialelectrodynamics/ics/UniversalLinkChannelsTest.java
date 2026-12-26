@@ -113,5 +113,17 @@ class UniversalLinkChannelsTest {
         assertFalse(capState.putDevice(ownerC, "dc_0", new UniversalLinkChannels.DeviceTarget(1, "hbm_m:rbmk_element")));
         assertTrue(capState.removeDevice(ownerA, "da_0"));
         assertTrue(capState.putDevice(ownerC, "dc_0", new UniversalLinkChannels.DeviceTarget(1, "hbm_m:rbmk_element")));
+
+        assertTrue(state.putDevice(ownerA, "rod_bank", new UniversalLinkChannels.DeviceTarget(10L, "hbm_m:rbmk_control")));
+        assertTrue(state.addDeviceTarget(ownerA, "rod_bank", new UniversalLinkChannels.DeviceTarget(20L, "hbm_m:rbmk_control")));
+        assertTrue(state.addDeviceTarget(ownerA, "rod_bank", new UniversalLinkChannels.DeviceTarget(20L, "hbm_m:rbmk_control"))); // deduplicated
+        CompoundTag groupSaved = state.save(new CompoundTag());
+        UniversalLinkChannels groupReloaded = UniversalLinkChannels.load(groupSaved);
+        var group = groupReloaded.ownedDevice(ownerA, "rod_bank");
+        assertNotNull(group);
+        assertEquals(2, group.targets().size());
+        assertTrue(UniversalLinkChannels.validDeviceMetric("rbmk_heat:max"));
+        assertTrue(UniversalLinkChannels.validDeviceMetric("rbmk_steam_output:sum"));
+        assertFalse(UniversalLinkChannels.validDeviceMetric("rbmk_heat:bad"));
     }
 }

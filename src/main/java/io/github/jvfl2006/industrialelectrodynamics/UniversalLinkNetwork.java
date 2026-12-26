@@ -19,13 +19,13 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class UniversalLinkNetwork {
-    private static final String VERSION="5";
+    private static final String VERSION="6";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation(IndustrialElectrodynamics.MOD_ID,"universal_link"),()->VERSION,VERSION::equals,VERSION::equals);
 
     static final int SELECT=0, ASSIGN=1, REMOVE=2, REFRESH=3, SLOT=4,
                      SELECT_CTRL=5, ASSIGN_CTRL=6, REMOVE_CTRL=7, TEST_CTRL=8,
-                     SELECT_DEV=9, ASSIGN_DEV=10, REMOVE_DEV=11;
+                     SELECT_DEV=9, ASSIGN_DEV=10, REMOVE_DEV=11, ADD_TO_DEV=12;
 
     record Command(InteractionHand hand,int action,String channel,String metric,String extra){}
     record Snapshot(InteractionHand hand,boolean open,CompoundTag data){}
@@ -91,9 +91,10 @@ final class UniversalLinkNetwork {
             var row=new CompoundTag();
             row.putString("name",dname);
             row.putString("block",e.target().block());
+            row.putInt("count",e.targets().size());
             var pos=BlockPos.of(e.target().pos());
             row.putString("coords",pos.getX()+", "+pos.getY()+", "+pos.getZ());
-            boolean loaded=e.target().block().equals(UniversalLinkChannels.blockId(level,pos));
+            boolean loaded=e.targets().stream().anyMatch(t->t.block().equals(UniversalLinkChannels.blockId(level,BlockPos.of(t.pos()))));
             row.putBoolean("available",loaded);
             devList.add(row);
         }
@@ -152,7 +153,7 @@ final class UniversalLinkNetwork {
             var player=ctx.getSender();if(player==null||player.isSpectator()||!player.getAbilities().mayBuild)return;
             var stack=player.getItemInHand(message.hand());if(!(stack.getItem() instanceof UniversalLinkItem tool))return;
             if(tool.viewer()&&message.action()!=REFRESH&&message.action()!=SELECT&&message.action()!=SELECT_CTRL&&message.action()!=SELECT_DEV)return;
-            if(message.action()<SELECT||message.action()>REMOVE_DEV)return;
+            if(message.action()<SELECT||message.action()>ADD_TO_DEV)return;
 
             if(message.action()==SLOT){
                 try{
@@ -239,14 +240,17 @@ final class UniversalLinkNetwork {
                         kind=UniversalLinkItem.KIND_CTRL;
                     }
                 }
-            }else if(message.action()==ASSIGN_DEV){
+            }else if(message.action()==ASSIGN_DEV||message.action()==ADD_TO_DEV){
                 var pos=UniversalLinkItem.source(player,stack);
                 if(pos!=null&&UniversalLinkItem.canEditSource(player,pos)&&!player.getCooldowns().isOnCooldown(stack.getItem())){
                     player.getCooldowns().addCooldown(stack.getItem(),5);
                     UniversalLinkChannels.observe(player.serverLevel(),pos);
                     String block=UniversalLinkChannels.blockId(player.serverLevel(),pos);
                     if(!block.isEmpty()){
-                        ok=state.putDevice(player.getUUID(),message.channel(),new UniversalLinkChannels.DeviceTarget(pos.asLong(),block));
+                        var dt=new UniversalLinkChannels.DeviceTarget(pos.asLong(),block);
+                        ok=message.action()==ADD_TO_DEV
+                            ? state.addDeviceTarget(player.getUUID(),message.channel(),dt)
+                            : state.putDevice(player.getUUID(),message.channel(),dt);
                         kind=UniversalLinkItem.KIND_DEVICE;
                     }
                 }

@@ -73,7 +73,7 @@ final class UniversalLinkItem extends Item {
             if(panel.allowed(player))PanelWire.open(player,panel);
             return InteractionResult.SUCCESS;
         }
-        if(target instanceof ThermalMonitor.Tile){
+        if(target instanceof ThermalMonitor.Tile || target instanceof LeviathanMonitor.Tile){
             return InteractionResult.PASS;
         }
 

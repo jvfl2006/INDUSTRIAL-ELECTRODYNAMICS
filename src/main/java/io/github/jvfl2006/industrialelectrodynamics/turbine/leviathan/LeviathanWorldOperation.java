@@ -170,6 +170,20 @@ public final class LeviathanWorldOperation {
  public void brakeForRadio(boolean desired){
   if(shaftBrake!=desired)toggleShaftBrake();
  }
+ public void setOpeningForRadio(double pct){
+  if(!available()||maintenance)throw new IllegalArgumentException("Leviathan unavailable");
+  double clamped=Math.max(0.0,Math.min(100.0,pct));
+  if(clamped>0&&(venting()||inletVenting()||returnInlet||shaftBrake))
+   throw new IllegalArgumentException("release brake and close vents before admitting steam");
+  settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.MANUAL,settings.targetRpm(),clamped/100.0,settings.kp(),settings.ki(),settings.rampPerSecond());
+ }
+ public void setTargetRpmForRadio(double rpm){
+  if(!available()||maintenance)throw new IllegalArgumentException("Leviathan unavailable");
+  double clamped=Math.max(0.0,Math.min(1600.0,rpm));
+  if(clamped>0&&(venting()||inletVenting()||returnInlet||shaftBrake))
+   throw new IllegalArgumentException("release brake and close vents before starting");
+  settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.SPEED,clamped,settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());
+ }
  public void emergencyStop(){simulation.trip();settings=new LeviathanGovernor.Settings(LeviathanGovernor.Mode.TRIP,settings.targetRpm(),settings.manualOpening(),settings.kp(),settings.ki(),settings.rampPerSecond());}
  public void structureLost(){
   emergencyStop();pushing=false;lastSteamMassUnits=0;lastDeliveredJ=0;

@@ -131,6 +131,8 @@ public final class IcsRorControl {
         if (target instanceof IedBaseBlockEntity ied) {
             return parseFunctionInfo(IedRorBridge.functions(ied));
         }
+        var relayCmds = io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.commands(target);
+        if (!relayCmds.isEmpty()) return relayCmds;
         return List.of();
     }
 
@@ -178,6 +180,9 @@ public final class IcsRorControl {
             String res = IedRorBridge.command(ied, "FUN:" + normalizedCmd, params);
             boolean ok = res != null && !res.startsWith("Exception:");
             return new ExecutionResult(ok, res != null ? res : "OK");
+        }
+        if (!io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.commands(target).isEmpty()) {
+            return io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.execute(level, target, normalizedCmd, params);
         }
         return new ExecutionResult(false, "Target does not support remote control");
     }
@@ -239,8 +244,13 @@ public final class IcsRorControl {
             }
             String p = spec.paramSpec().toLowerCase(Locale.ROOT);
             String n = spec.name().toLowerCase(Locale.ROOT);
-            if (p.contains("percent") || p.contains("0-100") || p.contains("level")
-                    || n.contains("rod") || n.contains("level")) {
+            if (n.contains("rpm") || p.contains("rpm") || p.contains("1600")) {
+                out.add(spec.name() + "!1500");
+                out.add(spec.name() + "!1200");
+                out.add(spec.name() + "!600");
+                out.add(spec.name() + "!0");
+            } else if (p.contains("percent") || p.contains("0-100") || p.contains("level")
+                    || n.contains("rod") || n.contains("level") || n.contains("opening")) {
                 out.add(spec.name() + "!100|0");
                 out.add(spec.name() + "!0");
                 out.add(spec.name() + "!50");

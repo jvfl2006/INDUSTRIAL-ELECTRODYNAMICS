@@ -49,7 +49,7 @@ class CreativeCatalogTest {
         ids.addAll(List.of("station_alarm_beacon","lab_extended_terminal","lab_extended_junction","conversion_operations_console","substation_operations_console","uhv_thermal_service","uhv_tank_cladding","uhv_gantry_column","uhv_cooling_facade","uhv_service_deck","uhv_access_ladder","uhv_guarded_catwalk","station_event_logger","converter_pause_module","three_phase_observation_panel","uhv_voltage_divider","uhv_disconnector"));
         ids.addAll(List.of("urban_street_led","urban_street_sodium","urban_floodlight","urban_high_bay","urban_ceiling_led","urban_tube_light","urban_concrete_pole","urban_wood_pole","urban_crossarm","urban_street_bracket","urban_transformer_bracket","urban_pole_transformer_single","urban_pole_transformer_three","urban_distribution_board","urban_energy_bridge"));
         ids.addAll(List.of("leviathan_supervisor", "leviathan_foundation", "leviathan_bearing", "leviathan_hp_body", "leviathan_lp_body", "leviathan_hp_rotor", "leviathan_lp_rotor", "leviathan_coupling", "leviathan_inlet", "leviathan_exhaust"));
-        ids.addAll(List.of("universal_link_tool","modular_panel","rbmk_thermal_monitor","ror_transmitter","ror_receiver","ror_reader","ror_controller","ror_logic","ror_counter","ror_blank_panel","ror_gauge","ror_graph","ror_numitron","ror_indicator","ror_keypad","ror_lever","ror_display","ror_designator","ror_pager","ror_telex","ror_autocal"));
+        ids.addAll(List.of("universal_link_tool","modular_panel","rbmk_thermal_monitor","leviathan_monitor","industrial_button","industrial_lever","reactor_protection_relay","ror_transmitter","ror_receiver","ror_reader","ror_controller","ror_logic","ror_counter","ror_blank_panel","ror_gauge","ror_graph","ror_numitron","ror_indicator","ror_keypad","ror_lever","ror_display","ror_designator","ror_pager","ror_telex","ror_autocal"));
         for(var section:CreativeCatalog.Section.values())if(section!=CreativeCatalog.Section.URBAN&&section!=CreativeCatalog.Section.HBM)ids.add("handbook_"+section.id);
         for(var k:GridKind.values())if(k.name().startsWith("CLASS_"))ids.add(k.id);
         assertEquals(ids,CreativeCatalog.validate(ids));
@@ -74,10 +74,10 @@ class CreativeCatalogTest {
         assertFalse(CreativeCatalog.retired("linked_primary_coil"));
         assertFalse(CreativeCatalog.retired("wire_cutters"));
         for(String id:List.of("ror_gauge","ror_graph","ror_numitron","ror_indicator","ror_keypad","ror_lever","ics_monitor","ics_graph","ics_button"))assertTrue(CreativeCatalog.retired(id));
-        for(String id:List.of("universal_link_tool","modular_panel","rbmk_thermal_monitor","ror_designator","ror_pager"))assertFalse(CreativeCatalog.retired(id));
+        for(String id:List.of("universal_link_tool","modular_panel","rbmk_thermal_monitor","leviathan_monitor","industrial_button","industrial_lever","reactor_protection_relay","ror_designator","ror_pager"))assertFalse(CreativeCatalog.retired(id));
     }
     @Test void leviathanIsOneVisibleInventoryItem(){
-        assertEquals(List.of("leviathan_supervisor","universal_link_tool","modular_panel","rbmk_thermal_monitor","ror_designator","ror_pager"),CreativeCatalog.items(CreativeCatalog.Section.HBM).stream().filter(id->!CreativeCatalog.retired(id)).toList());
+        assertEquals(List.of("leviathan_supervisor","universal_link_tool","modular_panel","rbmk_thermal_monitor","leviathan_monitor","industrial_button","industrial_lever","reactor_protection_relay","ror_designator","ror_pager"),CreativeCatalog.items(CreativeCatalog.Section.HBM).stream().filter(id->!CreativeCatalog.retired(id)).toList());
     }
     @Test void familyOrderAndNoOrphans() {
         var infrastructure=CreativeCatalog.items(CreativeCatalog.Section.INFRASTRUCTURE);

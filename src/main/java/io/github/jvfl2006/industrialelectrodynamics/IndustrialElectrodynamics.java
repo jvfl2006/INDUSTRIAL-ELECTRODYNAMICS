@@ -17,6 +17,9 @@ public final class IndustrialElectrodynamics {
         io.github.jvfl2006.industrialelectrodynamics.mechanics.MechanicalServerConfig.register();
         ModularPanel.init();
         ThermalMonitor.init();
+        LeviathanMonitor.init();
+        DeskControlBlock.init();
+        ProtectionRelay.init();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);

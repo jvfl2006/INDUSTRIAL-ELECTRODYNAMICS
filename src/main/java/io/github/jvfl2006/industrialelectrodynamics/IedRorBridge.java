@@ -129,8 +129,11 @@ public final class IedRorBridge {
         }
         if(radioControlEnabled(device)){
             if(device instanceof LeviathanPartEntity){
-                list.addAll(Arrays.asList(FUNCTION+"trip",FUNCTION+"stop",
-                    FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",FUNCTION+"brake_on",FUNCTION+"brake_off"));
+                list.addAll(Arrays.asList(
+                    FUNCTION+"trip",FUNCTION+"stop",FUNCTION+"reset_trip",
+                    FUNCTION+"shaft_brake!on|off",FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",
+                    FUNCTION+"set_opening!percent (0-100)",FUNCTION+"set_target_rpm!rpm (0-1600)",
+                    FUNCTION+"brake_on",FUNCTION+"brake_off"));
             }else if(device instanceof IedSourceControl){
                 list.add(FUNCTION+"enable");
                 list.add(FUNCTION+"disable");
@@ -162,12 +165,13 @@ public final class IedRorBridge {
            ||device.isRemoved()||!server.getServer().isSameThread()
            ||!server.hasChunkAt(device.getBlockPos()))
             return "Exception: Offline IED machine";
-        if(params==null||params.length!=0)return "Exception: Unexpected ROR parameters";
+        if(params==null||(params.length!=0&&!(device instanceof LeviathanPartEntity&&params.length<=1)))
+            return "Exception: Unexpected ROR parameters";
         String action=name.substring(FUNCTION.length()).trim().toLowerCase(Locale.ROOT);
         try{
             boolean handled;
             if(device instanceof LeviathanPartEntity turbine){
-                handled=turbine.rorCommand(action);
+                handled=turbine.rorCommand(action,params);
             }else if(device instanceof IedSourceControl source){
                 handled=switch(action){
                     case "enable"->{source.setEnabled(true);yield true;}

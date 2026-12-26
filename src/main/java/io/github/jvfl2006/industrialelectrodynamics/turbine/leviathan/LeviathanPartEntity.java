@@ -250,7 +250,8 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  /** Original governor/interlocks still own actions. Radio control must be
   * explicitly enabled on the supervisor by an OP player first. */
- public boolean rorCommand(String action){
+ public boolean rorCommand(String action){return rorCommand(action,new String[0]);}
+ public boolean rorCommand(String action,String[] params){
   if(level==null||level.isClientSide||isRemoved())return false;
   var c=controller();
   if(c==null||!c.formed||!c.ready||!c.rorControlEnabled())return false;
@@ -259,8 +260,26 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   switch(action){
    case "trip"->{op.emergencyStop();acted=true;}
    case "stop"->{op.stopForRadio();acted=true;}
+   case "reset_trip"->{op.resetLocalFault();acted=true;}
    case "brake_on"->{op.brakeForRadio(true);acted=true;}
    case "brake_off"->{op.brakeForRadio(false);acted=true;}
+   case "shaft_brake"->{
+    if(params!=null&&params.length>0&&!params[0].isBlank()){
+     String p=params[0].trim();
+     op.brakeForRadio("1".equals(p)||"on".equalsIgnoreCase(p)||"true".equalsIgnoreCase(p));
+    }else op.toggleShaftBrake();
+    acted=true;
+   }
+   case "set_opening"->{
+    if(params==null||params.length==0)return false;
+    op.setOpeningForRadio(Double.parseDouble(params[0].trim()));
+    acted=true;
+   }
+   case "set_target_rpm"->{
+    if(params==null||params.length==0)return false;
+    op.setTargetRpmForRadio(Double.parseDouble(params[0].trim()));
+    acted=true;
+   }
    case "vent_inlet"->{
     acted=op.requestInletVent();
     if(acted&&level instanceof net.minecraft.server.level.ServerLevel server)
