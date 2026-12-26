@@ -29,8 +29,8 @@ record PanelLayout(String title, int background, List<Widget> widgets) {
                turn<0||turn>3||color<0||color>=ACCENTS.length||!Double.isFinite(low)||!Double.isFinite(high)||
                high<=low||!Double.isFinite(high-low))throw new IllegalArgumentException("bounds");
             if(source==Source.LOCAL?!channel.isEmpty():source==Source.IED?!IED.matcher(channel).matches():
-               !HBM.matcher(channel).matches()||channel.startsWith("iedv."))throw new IllegalArgumentException("channel");
-            if((kind==Kind.LABEL||kind==Kind.SYMBOL||kind==Kind.BUTTON||kind==Kind.LEVER)&&source!=Source.LOCAL)
+               !HBM.matcher(channel).matches()||channel.startsWith("iedv.")||channel.startsWith("iedc."))throw new IllegalArgumentException("channel");
+            if((kind==Kind.LABEL||kind==Kind.SYMBOL)&&source!=Source.LOCAL)
                 throw new IllegalArgumentException("local");
         }
         boolean contains(double u,double v){return u>=x&&v>=y&&u<x+w&&v<y+h;}

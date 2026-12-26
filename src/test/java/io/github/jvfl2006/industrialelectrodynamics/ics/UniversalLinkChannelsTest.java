@@ -1,0 +1,88 @@
+package io.github.jvfl2006.industrialelectrodynamics.ics;
+
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class UniversalLinkChannelsTest {
+    @Test void persistsAndReloadsReadAndControlChannels() {
+        UUID ownerA = new UUID(10, 20);
+        UUID ownerB = new UUID(30, 40);
+        var state = new UniversalLinkChannels();
+        assertTrue(state.put(ownerA, "rod_heat", new UniversalLinkChannels.Source(12345L, "hbm_m:rbmk_element", "hbm_rodheat")));
+        assertTrue(state.putControl(ownerA, "rods_all", new UniversalLinkChannels.ControlTarget(12345L, "hbm_m:rbmk_control", "setrods", "100|0")));
+        assertFalse(state.put(ownerB, "rod_heat", new UniversalLinkChannels.Source(99L, "hbm_m:rbmk_boiler", "hbm_steam")));
+        assertFalse(state.putControl(ownerB, "rods_all", new UniversalLinkChannels.ControlTarget(99L, "hbm_m:rbmk_control", "setrods", "50")));
+
+        CompoundTag saved = state.save(new CompoundTag());
+        UniversalLinkChannels reloaded = UniversalLinkChannels.load(saved);
+
+        var readEntry = reloaded.ownedEntry(ownerA, "rod_heat");
+        assertNotNull(readEntry);
+        assertEquals(12345L, readEntry.source().pos());
+        assertEquals("hbm_m:rbmk_element", readEntry.source().block());
+        assertEquals("hbm_rodheat", readEntry.source().metric());
+
+        var ctrlEntry = reloaded.ownedControl(ownerA, "rods_all");
+        assertNotNull(ctrlEntry);
+        assertEquals("setrods", ctrlEntry.target().command());
+        assertEquals("100|0", ctrlEntry.target().params());
+        assertNull(reloaded.ownedControl(ownerB, "rods_all"));
+    }
+
+    @Test void loadsLegacySaveWithoutControlsTag() {
+        UUID owner = new UUID(1, 2);
+        CompoundTag legacy = new CompoundTag();
+        ListTag list = new ListTag();
+        CompoundTag row = new CompoundTag();
+        row.putString("name", "legacy_temp");
+        row.putUUID("owner", owner);
+        row.putLong("pos", 555L);
+        row.putString("block", "hbm_m:rbmk_boiler");
+        row.putString("metric", "rbmk_heat");
+        list.add(row);
+        legacy.put("channels", list);
+
+        UniversalLinkChannels loaded = UniversalLinkChannels.load(legacy);
+        assertNotNull(loaded.ownedEntry(owner, "legacy_temp"));
+        assertTrue(loaded.ownedControls(owner).isEmpty());
+    }
+
+    @Test void enforcesPerOwnerAndGlobalChannelLimits() {
+        UUID ownerA = new UUID(1, 1);
+        UUID ownerB = new UUID(2, 2);
+        UUID ownerC = new UUID(3, 3);
+        var state = new UniversalLinkChannels();
+        for (int i = 0; i < UniversalLinkChannels.MAX_PER_OWNER; i++) {
+            assertTrue(state.put(ownerA, "a_" + i, new UniversalLinkChannels.Source(i, "hbm_m:rbmk_element", "hbm_flux")));
+            assertTrue(state.putControl(ownerA, "ca_" + i, new UniversalLinkChannels.ControlTarget(i, "hbm_m:rbmk_control", "setrods", "50")));
+        }
+        assertFalse(state.put(ownerA, "a_extra", new UniversalLinkChannels.Source(999, "hbm_m:rbmk_element", "hbm_flux")));
+        assertFalse(state.putControl(ownerA, "ca_extra", new UniversalLinkChannels.ControlTarget(999, "hbm_m:rbmk_control", "setrods", "50")));
+
+        for (int i = 0; i < UniversalLinkChannels.MAX_PER_OWNER; i++) {
+            assertTrue(state.put(ownerB, "b_" + i, new UniversalLinkChannels.Source(i, "hbm_m:rbmk_element", "hbm_flux")));
+            assertTrue(state.putControl(ownerB, "cb_" + i, new UniversalLinkChannels.ControlTarget(i, "hbm_m:rbmk_control", "setrods", "50")));
+        }
+        assertFalse(state.put(ownerC, "c_0", new UniversalLinkChannels.Source(1, "hbm_m:rbmk_element", "hbm_flux")));
+        assertFalse(state.putControl(ownerC, "cc_0", new UniversalLinkChannels.ControlTarget(1, "hbm_m:rbmk_control", "setrods", "50")));
+
+        assertTrue(state.remove(ownerA, "a_0"));
+        assertTrue(state.removeControl(ownerA, "ca_0"));
+        assertTrue(state.put(ownerC, "c_0", new UniversalLinkChannels.Source(1, "hbm_m:rbmk_element", "hbm_flux")));
+        assertTrue(state.putControl(ownerC, "cc_0", new UniversalLinkChannels.ControlTarget(1, "hbm_m:rbmk_control", "setrods", "50")));
+    }
+
+    @Test void resolvesButtonAndLeverPayloadsCleanly() {
+        assertEquals("100", UniversalLinkChannels.resolvePayloadParams("100|0", "1"));
+        assertEquals("0", UniversalLinkChannels.resolvePayloadParams("100|0", "0"));
+        assertEquals("100", UniversalLinkChannels.resolvePayloadParams("100|0", "on"));
+        assertEquals("0", UniversalLinkChannels.resolvePayloadParams("100|0", "off"));
+        assertEquals("75", UniversalLinkChannels.resolvePayloadParams("100|0", "75"));
+        assertNull(UniversalLinkChannels.resolvePayloadParams("", "0"));
+        assertEquals("", UniversalLinkChannels.resolvePayloadParams("", "1"));
+        assertEquals("50", UniversalLinkChannels.resolvePayloadParams("50", "1"));
+    }
+}

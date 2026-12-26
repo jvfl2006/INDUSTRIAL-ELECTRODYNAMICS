@@ -66,8 +66,19 @@ final class ModularPanel extends Block implements EntityBlock {
         int i=target(tile,hit);
         if(!player.isShiftKeyDown()&&i>=0&&tile.layout.widgets().get(i).control()){
             Widget w=tile.layout.widgets().get(i);
+            boolean active=true;
             if(w.kind()==Kind.BUTTON)tile.until.put(w.id(),l.getGameTime()+6);
-            else {if(!tile.levers.add(w.id()))tile.levers.remove(w.id());tile.setChanged();}
+            else {active=tile.levers.add(w.id());if(!active)tile.levers.remove(w.id());tile.setChanged();}
+            if(w.source()==Source.IED&&!w.channel().isEmpty()){
+                UUID who=tile.owner!=null?tile.owner:sp.getUUID();
+                var res=UniversalLinkChannels.get(sp.serverLevel()).dispatchControl(sp.serverLevel(),who,w.channel(),active?"1":"0");
+                if(!res.ok())sp.displayClientMessage(Component.literal(res.message()),true);
+            }else if(w.source()==Source.HBM&&!w.channel().isEmpty()&&net.minecraftforge.fml.ModList.get().isLoaded("hbm_m")){
+                try{
+                    Class<?> net=Class.forName("com.hbm_m.blockentity.network.radio.RTTYNetwork",false,ModularPanel.class.getClassLoader());
+                    net.getMethod("broadcast",Level.class,String.class,Object.class).invoke(null,l,w.channel(),active?"1":"0");
+                }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+            }
             PanelWire.sampleNow(sp.serverLevel(),tile);
             l.playSound(null,pos,net.minecraft.sounds.SoundEvents.LEVER_CLICK,net.minecraft.sounds.SoundSource.BLOCKS,.35f,.95f);
         }else PanelWire.open(sp,tile);
@@ -92,8 +103,11 @@ final class ModularPanel extends Block implements EntityBlock {
         boolean commit(ServerPlayer p,UUID expected,long rev,PanelLayout next){
             if(!allowed(p)||!identity.equals(expected)||revision!=rev)return false;
             UUID who=owner==null?p.getUUID():owner;
-            for(var w:next.widgets())if(w.source()==Source.IED&&
-                UniversalLinkChannels.get(p.serverLevel()).ownedEntry(who,w.channel())==null)return false;
+            var ledger=UniversalLinkChannels.get(p.serverLevel());
+            for(var w:next.widgets())if(w.source()==Source.IED){
+                boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
+                if(!valid)return false;
+            }
             owner=who;layout=next;revision++;until.clear();
             levers.removeIf(id->next.widgets().stream().noneMatch(w->w.kind()==Kind.LEVER&&w.id().equals(id)));
             reset();setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);

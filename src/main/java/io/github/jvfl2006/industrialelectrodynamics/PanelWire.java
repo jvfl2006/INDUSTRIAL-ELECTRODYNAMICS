@@ -153,10 +153,12 @@ final class PanelWire {
             }
             PanelLayout template=null;
             if(m.mode()==1)try{template=PanelLayout.decode(m.template()).template();}catch(IllegalArgumentException invalid){return;}
-            // Preflight all preserved IED references for label-only edits before mutating any tile.
-            if(m.mode()==2)for(var tile:tiles.values())for(var w:tile.layout.widgets()){
-                if(w.source()==Source.IED&&UniversalLinkChannels.get(l).ownedEntry(tile.owner==null?p.getUUID():tile.owner,w.channel())==null){
-                    p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;
+            if(m.mode()==2){
+                var ledger=UniversalLinkChannels.get(l);
+                for(var tile:tiles.values())for(var w:tile.layout.widgets())if(w.source()==Source.IED){
+                    UUID who=tile.owner==null?p.getUUID():tile.owner;
+                    boolean valid=w.control()?ledger.ownedControl(who,w.channel())!=null:ledger.ownedEntry(who,w.channel())!=null;
+                    if(!valid){p.displayClientMessage(Component.translatable("ied.mp.denied"),true);return;}
                 }
             }
             // Each cell keeps its original title; copied instruments have fresh IDs and no bindings.

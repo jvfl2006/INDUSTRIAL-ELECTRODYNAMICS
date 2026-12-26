@@ -49,10 +49,7 @@ repositories {
     }
     mavenCentral()
     maven { url = 'https://maven.createmod.net' }
-    maven {
-        url = 'https://maven.ithundxr.dev/mirror'
-        content { excludeGroup 'org.apache.logging.log4j' }
-    }
+    maven { url = 'https://maven.tterrag.com' }
     maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
     maven {
         url = 'https://api.modrinth.com/maven'

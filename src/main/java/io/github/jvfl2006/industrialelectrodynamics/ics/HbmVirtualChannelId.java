@@ -10,6 +10,10 @@ public final class HbmVirtualChannelId {
         return "iedv."+UUID.nameUUIDFromBytes((owner.toString()+":"+name).getBytes(StandardCharsets.UTF_8))
             .toString().replace("-","").substring(0,24);
     }
+    public static String controlOf(UUID owner,String name){
+        return "iedc."+UUID.nameUUIDFromBytes(("ctrl:"+owner.toString()+":"+name).getBytes(StandardCharsets.UTF_8))
+            .toString().replace("-","").substring(0,24);
+    }
     /** Native HBM torch receiver uses Integer.parseInt; preserve integral spelling. */
     public static String wireValue(double value){
         if(!Double.isFinite(value))return null;
@@ -17,4 +21,6 @@ public final class HbmVirtualChannelId {
         return Double.toString(value);
     }
     public static boolean reserved(String name){return name!=null&&name.length()==29&&name.startsWith("iedv.")&&name.substring(5).matches("[a-f0-9]{24}");}
+    public static boolean reservedControl(String name){return name!=null&&name.length()==29&&name.startsWith("iedc.")&&name.substring(5).matches("[a-f0-9]{24}");}
+    public static boolean anyReserved(String name){return reserved(name)||reservedControl(name);}
 }

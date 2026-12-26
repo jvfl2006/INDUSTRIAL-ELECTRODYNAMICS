@@ -1,102 +1,277 @@
 package io.github.jvfl2006.industrialelectrodynamics.ics;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.fml.ModList;
 
 /**
- * Optional, read-only inspection of the official HBM 0.3.0-beta.2 RBMK
- * console's *already scanned* column snapshot.
+ * Optional, read-only inspection of HBM 0.3.0-beta.2/beta.3 RBMK console
+ * snapshots and RBMK column/equipment block entities.
  *
- * The HBM console decides what reactor columns are visible. We do not walk
- * HBM reactor chunks, simulate heat/flux, activate an RBMK or send controls.
- * It is safe for beta variants lacking these public fields to simply return.
+ * Never walks unloaded chunks, never force-loads chunks, never simulates
+ * heat/flux, and never mutates RBMK state.
  */
 public final class IcsHbmRbmkTelemetry {
-    private static final String CLASS =
+    private static final String CONSOLE_CLASS =
             "com.hbm_m.blockentity.machines.MachineRbmkConsoleBlockEntity";
-    private record Binding(Class<?> console,Field columns,Field reactorOrigin,
-                           Field fluxBuffer,Field data){}
-    private static volatile Binding binding;
-    private static volatile boolean attempted;
-    private IcsHbmRbmkTelemetry(){}
+    private static final String RBMK_PKG = "com.hbm_m.blockentity.machines.rbmk.";
 
-    private static Binding binding(ClassLoader loader){
-        if(attempted)return binding;
-        synchronized(IcsHbmRbmkTelemetry.class){
-            if(!attempted){
-                try{
-                    Class<?> console=Class.forName(CLASS,false,loader);
-                    Field columns=console.getField("columns");
-                    Field reactorOrigin=console.getField("reactorOrigin");
-                    Field fluxBuffer=console.getField("fluxBuffer");
-                    Class<?> column=columns.getType().getComponentType();
-                    Field data=column.getField("data");
-                    if(columns.getType().isArray()
-                            &&data.getType().equals(CompoundTag.class)
-                            &&fluxBuffer.getType().equals(int[].class)
-                            &&reactorOrigin.getType().equals(BlockPos.class))
-                        binding=new Binding(console,columns,reactorOrigin,fluxBuffer,data);
-                }catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
-                attempted=true;
+    private record ConsoleBinding(Class<?> console, Field columns, Field reactorOrigin,
+                                  Field fluxBuffer, Field data) {}
+
+    private record ColumnBinding(
+        Class<?> baseCol, Field heat, Field reasimWater, Field reasimSteam, Method maxHeat, Method hasLid,
+        Class<?> controlCol, Field targetLevel, Field power, Field hasPower,
+        Class<?> boilerCol, Field lastOutput, Method getSteamGrade,
+        Class<?> coolerCol, Field lastCooled,
+        Class<?> outgasserCol, Field progress, Field duration, Field lastUsedFlux,
+        Class<?> autoloaderCol, Field cycle, Method hasFuel, Method hasSpace,
+        Class<?> craneCol, Field setUpCrane, Field craneProgress, Field loadedHeat, Field loadedEnrichment, Method hasItemLoaded,
+        Class<?> panelCol, Field displayValue, Field panelChannel
+    ) {}
+
+    private static volatile ConsoleBinding consoleBinding;
+    private static volatile boolean consoleAttempted;
+    private static volatile ColumnBinding columnBinding;
+    private static volatile boolean columnAttempted;
+
+    private IcsHbmRbmkTelemetry() {}
+
+    private static ConsoleBinding consoleBinding(ClassLoader loader) {
+        if (consoleAttempted) return consoleBinding;
+        synchronized (IcsHbmRbmkTelemetry.class) {
+            if (!consoleAttempted) {
+                try {
+                    Class<?> console = Class.forName(CONSOLE_CLASS, false, loader);
+                    Field columns = console.getField("columns");
+                    Field reactorOrigin = console.getField("reactorOrigin");
+                    Field fluxBuffer = console.getField("fluxBuffer");
+                    Class<?> column = columns.getType().getComponentType();
+                    Field data = column.getField("data");
+                    if (columns.getType().isArray()
+                            && data.getType().equals(CompoundTag.class)
+                            && fluxBuffer.getType().equals(int[].class)
+                            && reactorOrigin.getType().equals(BlockPos.class)) {
+                        consoleBinding = new ConsoleBinding(console, columns, reactorOrigin, fluxBuffer, data);
+                    }
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {}
+                consoleAttempted = true;
             }
         }
-        return binding;
+        return consoleBinding;
     }
 
-    public static int observe(ServerLevel level,BlockPos pos){
-        if(!level.getServer().isSameThread()||!ModList.get().isLoaded("hbm_m"))
+    private static Class<?> tryClass(String name, ClassLoader loader) {
+        try { return Class.forName(name, false, loader); }
+        catch (ReflectiveOperationException | LinkageError ignored) { return null; }
+    }
+
+    private static Field tryField(Class<?> cls, String name) {
+        if (cls == null) return null;
+        try { return cls.getField(name); }
+        catch (ReflectiveOperationException | LinkageError ignored) { return null; }
+    }
+
+    private static Method tryMethod(Class<?> cls, String name) {
+        if (cls == null) return null;
+        try { return cls.getMethod(name); }
+        catch (ReflectiveOperationException | LinkageError ignored) { return null; }
+    }
+
+    private static ColumnBinding columnBinding(ClassLoader loader) {
+        if (columnAttempted) return columnBinding;
+        synchronized (IcsHbmRbmkTelemetry.class) {
+            if (!columnAttempted) {
+                Class<?> baseCol = tryClass(RBMK_PKG + "RBMKColumnBlockEntity", loader);
+                if (baseCol != null) {
+                    Class<?> controlCol = tryClass(RBMK_PKG + "RBMKControlBlockEntity", loader);
+                    Class<?> boilerCol = tryClass(RBMK_PKG + "RBMKBoilerBlockEntity", loader);
+                    Class<?> coolerCol = tryClass(RBMK_PKG + "RBMKCoolerBlockEntity", loader);
+                    Class<?> outgasserCol = tryClass(RBMK_PKG + "RBMKOutgasserBlockEntity", loader);
+                    Class<?> autoloaderCol = tryClass(RBMK_PKG + "RBMKAutoloaderBlockEntity", loader);
+                    Class<?> craneCol = tryClass(RBMK_PKG + "RBMKCraneConsoleBlockEntity", loader);
+                    Class<?> panelCol = tryClass(RBMK_PKG + "RBMKPanelBlockEntity", loader);
+
+                    columnBinding = new ColumnBinding(
+                        baseCol, tryField(baseCol, "heat"), tryField(baseCol, "reasimWater"), tryField(baseCol, "reasimSteam"),
+                        tryMethod(baseCol, "maxHeat"), tryMethod(baseCol, "hasLid"),
+                        controlCol, tryField(controlCol, "targetLevel"), tryField(controlCol, "power"), tryField(controlCol, "hasPower"),
+                        boilerCol, tryField(boilerCol, "lastOutput"), tryMethod(boilerCol, "getSteamGrade"),
+                        coolerCol, tryField(coolerCol, "lastCooled"),
+                        outgasserCol, tryField(outgasserCol, "progress"), tryField(outgasserCol, "duration"), tryField(outgasserCol, "lastUsedFlux"),
+                        autoloaderCol, tryField(autoloaderCol, "cycle"), tryMethod(autoloaderCol, "hasFuel"), tryMethod(autoloaderCol, "hasSpace"),
+                        craneCol, tryField(craneCol, "setUpCrane"), tryField(craneCol, "progress"), tryField(craneCol, "loadedHeat"),
+                        tryField(craneCol, "loadedEnrichment"), tryMethod(craneCol, "hasItemLoaded"),
+                        panelCol, tryField(panelCol, "displayValue"), tryField(panelCol, "channel")
+                    );
+                }
+                columnAttempted = true;
+            }
+        }
+        return columnBinding;
+    }
+
+    public static int observe(ServerLevel level, BlockPos pos) {
+        if (!level.getServer().isSameThread() || !ModList.get().isLoaded("hbm_m")) {
             return 0;
-        var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
-        if(chunk==null)return 0;
-        var entity=chunk.getBlockEntity(pos);
-        if(entity==null||entity.isRemoved())return 0;
-        var api=binding(entity.getClass().getClassLoader());
-        if(api==null||!api.console().isInstance(entity))return 0;
-        try{
-            if(!(api.reactorOrigin().get(entity) instanceof BlockPos))return 0;
-            Object raw=api.columns().get(entity);
-            if(!(raw instanceof Object[] columns))return 0;
-            double maximum=Double.NEGATIVE_INFINITY,mean=0;
-            int scanned=0,heatCount=0,rods=0;
-            for(int i=0;i<Math.min(columns.length,225);i++){
-                Object column=columns[i];
-                if(column==null)continue;
+        }
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return 0;
+        BlockEntity entity = chunk.getBlockEntity(pos);
+        if (entity == null || entity.isRemoved()) return 0;
+
+        ClassLoader loader = entity.getClass().getClassLoader();
+        ConsoleBinding consoleApi = consoleBinding(loader);
+        if (consoleApi != null && consoleApi.console().isInstance(entity)) {
+            return observeConsole(level, pos, entity, consoleApi);
+        }
+
+        ColumnBinding colApi = columnBinding(loader);
+        if (colApi != null && colApi.baseCol().isInstance(entity)) {
+            return observeColumn(level, pos, entity, colApi);
+        }
+        return 0;
+    }
+
+    private static int observeConsole(ServerLevel level, BlockPos pos, BlockEntity entity, ConsoleBinding api) {
+        try {
+            if (!(api.reactorOrigin().get(entity) instanceof BlockPos)) return 0;
+            Object raw = api.columns().get(entity);
+            if (!(raw instanceof Object[] columns)) return 0;
+            double maximum = Double.NEGATIVE_INFINITY, mean = 0;
+            int scanned = 0, heatCount = 0, rods = 0, overheat = 0;
+            for (int i = 0; i < Math.min(columns.length, 225); i++) {
+                Object column = columns[i];
+                if (column == null) continue;
                 scanned++;
-                Object payload=api.data().get(column);
-                if(!(payload instanceof CompoundTag data))continue;
-                if(data.contains("heat",99)){
-                    double value=data.getDouble("heat");
-                    if(Double.isFinite(value)){
-                        maximum=Math.max(maximum,value);
-                        mean+=value;
+                Object payload = api.data().get(column);
+                if (!(payload instanceof CompoundTag data)) continue;
+                if (data.contains("heat", 99)) {
+                    double value = data.getDouble("heat");
+                    if (Double.isFinite(value)) {
+                        maximum = Math.max(maximum, value);
+                        mean += value;
                         heatCount++;
+                        if (data.contains("maxHeat", 99)) {
+                            double maxH = data.getDouble("maxHeat");
+                            if (Double.isFinite(maxH) && maxH > 0 && value >= 0.8 * maxH) overheat++;
+                        }
                     }
                 }
-                if(data.contains("level",99))rods++;
+                if (data.contains("level", 99)) rods++;
             }
-            IcsSignalBus bus=IcsServerTelemetry.bus(level);
-            long tick=level.getGameTime();
-            int written=0;
-            if(publish(bus,level,pos,tick,"hbm_console_columns",scanned))written++;
-            if(publish(bus,level,pos,tick,"hbm_console_control_rods",rods))written++;
-            if(heatCount>0){
-                if(publish(bus,level,pos,tick,"hbm_console_max_heat",maximum))written++;
-                if(publish(bus,level,pos,tick,"hbm_console_mean_heat",mean/heatCount))written++;
+            IcsSignalBus bus = IcsServerTelemetry.bus(level);
+            long tick = level.getGameTime();
+            int written = 0;
+            if (publish(bus, level, pos, tick, "hbm_console_columns", scanned, "")) written++;
+            if (publish(bus, level, pos, tick, "hbm_console_control_rods", rods, "")) written++;
+            if (publish(bus, level, pos, tick, "hbm_console_overheat", overheat, "")) written++;
+            if (heatCount > 0) {
+                if (publish(bus, level, pos, tick, "hbm_console_max_heat", maximum, "C")) written++;
+                if (publish(bus, level, pos, tick, "hbm_console_mean_heat", mean / heatCount, "C")) written++;
             }
-            if(api.fluxBuffer().get(entity) instanceof int[] flux && flux.length>0){
-                if(publish(bus,level,pos,tick,"hbm_console_flux",flux[flux.length-1]))written++;
+            if (api.fluxBuffer().get(entity) instanceof int[] flux && flux.length > 0) {
+                if (publish(bus, level, pos, tick, "hbm_console_flux", flux[flux.length - 1], "")) written++;
             }
             return written;
-        }catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             return 0;
         }
     }
-    private static boolean publish(IcsSignalBus bus,ServerLevel level,BlockPos position,
-                                   long tick,String metric,double value){
-        return Double.isFinite(value)&&bus.publish(
-                IcsServerTelemetry.key(level,position,metric),tick,value,"");
+
+    private static int observeColumn(ServerLevel level, BlockPos pos, BlockEntity entity, ColumnBinding api) {
+        IcsSignalBus bus = IcsServerTelemetry.bus(level);
+        long tick = level.getGameTime();
+        int written = 0;
+        try {
+            double heat = api.heat() != null ? api.heat().getDouble(entity) : Double.NaN;
+            if (publish(bus, level, pos, tick, "rbmk_heat", heat, "C")) written++;
+
+            double maxH = api.maxHeat() != null ? ((Number) api.maxHeat().invoke(entity)).doubleValue() : Double.NaN;
+            if (Double.isFinite(maxH) && maxH > 0) {
+                if (publish(bus, level, pos, tick, "rbmk_max_heat", maxH, "C")) written++;
+                if (Double.isFinite(heat)) {
+                    if (publish(bus, level, pos, tick, "rbmk_heat_pct", (heat / maxH) * 100.0, "%")) written++;
+                }
+            }
+            if (api.hasLid() != null) {
+                boolean lid = Boolean.TRUE.equals(api.hasLid().invoke(entity));
+                if (publish(bus, level, pos, tick, "rbmk_lid", lid ? 1.0 : 0.0, "bool")) written++;
+            }
+            if (api.reasimWater() != null) {
+                if (publish(bus, level, pos, tick, "rbmk_reasim_water", api.reasimWater().getInt(entity), "mB")) written++;
+            }
+            if (api.reasimSteam() != null) {
+                if (publish(bus, level, pos, tick, "rbmk_reasim_steam", api.reasimSteam().getInt(entity), "mB")) written++;
+            }
+
+            if (api.controlCol() != null && api.controlCol().isInstance(entity)) {
+                if (api.targetLevel() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_target_level", api.targetLevel().getDouble(entity) * 100.0, "%")) written++;
+                }
+                if (api.power() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_power", api.power().getLong(entity), "HE")) written++;
+                }
+                if (api.hasPower() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_has_power", api.hasPower().getBoolean(entity) ? 1.0 : 0.0, "bool")) written++;
+                }
+            }
+
+            if (api.boilerCol() != null && api.boilerCol().isInstance(entity)) {
+                if (api.getSteamGrade() != null) {
+                    int grade = ((Number) api.getSteamGrade().invoke(entity)).intValue();
+                    if (publish(bus, level, pos, tick, "rbmk_steam_grade", grade, "")) written++;
+                }
+                if (api.lastOutput() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_steam_output", api.lastOutput().getInt(entity), "mB/t")) written++;
+                }
+            }
+
+            if (api.coolerCol() != null && api.coolerCol().isInstance(entity) && api.lastCooled() != null) {
+                if (publish(bus, level, pos, tick, "rbmk_cooled", api.lastCooled().getInt(entity), "HU")) written++;
+            }
+
+            if (api.outgasserCol() != null && api.outgasserCol().isInstance(entity)) {
+                if (api.progress() != null && api.duration() != null) {
+                    double prog = api.progress().getDouble(entity);
+                    int dur = api.duration().getInt(entity);
+                    double pct = dur > 0 ? Math.max(0.0, Math.min(100.0, (prog / dur) * 100.0)) : 0.0;
+                    if (publish(bus, level, pos, tick, "rbmk_progress", pct, "%")) written++;
+                }
+                if (api.lastUsedFlux() != null) {
+                    if (publish(bus, level, pos, tick, "rbmk_used_flux", api.lastUsedFlux().getDouble(entity), "")) written++;
+                }
+            }
+
+            if (api.autoloaderCol() != null && api.autoloaderCol().isInstance(entity)) {
+                if (api.hasFuel() != null && publish(bus, level, pos, tick, "rbmk_has_fuel", Boolean.TRUE.equals(api.hasFuel().invoke(entity)) ? 1.0 : 0.0, "bool")) written++;
+                if (api.hasSpace() != null && publish(bus, level, pos, tick, "rbmk_has_space", Boolean.TRUE.equals(api.hasSpace().invoke(entity)) ? 1.0 : 0.0, "bool")) written++;
+                if (api.cycle() != null && publish(bus, level, pos, tick, "rbmk_cycle", api.cycle().getInt(entity), "")) written++;
+            }
+
+            if (api.craneCol() != null && api.craneCol().isInstance(entity)) {
+                if (api.setUpCrane() != null && publish(bus, level, pos, tick, "rbmk_crane_ready", api.setUpCrane().getBoolean(entity) ? 1.0 : 0.0, "bool")) written++;
+                if (api.hasItemLoaded() != null && publish(bus, level, pos, tick, "rbmk_crane_loaded", Boolean.TRUE.equals(api.hasItemLoaded().invoke(entity)) ? 1.0 : 0.0, "bool")) written++;
+                if (api.craneProgress() != null && publish(bus, level, pos, tick, "rbmk_crane_progress", api.craneProgress().getDouble(entity), "")) written++;
+                if (api.loadedHeat() != null && publish(bus, level, pos, tick, "rbmk_loaded_heat", api.loadedHeat().getDouble(entity), "C")) written++;
+                if (api.loadedEnrichment() != null && publish(bus, level, pos, tick, "rbmk_loaded_enrichment", api.loadedEnrichment().getDouble(entity) * 100.0, "%")) written++;
+            }
+
+            if (api.panelCol() != null && api.panelCol().isInstance(entity)) {
+                if (api.displayValue() != null && publish(bus, level, pos, tick, "rbmk_display_value", api.displayValue().getDouble(entity), "")) written++;
+                if (api.panelChannel() != null && publish(bus, level, pos, tick, "rbmk_channel", api.panelChannel().getInt(entity), "")) written++;
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {}
+        return written;
+    }
+
+    private static boolean publish(IcsSignalBus bus, ServerLevel level, BlockPos position,
+                                   long tick, String metric, double value, String unit) {
+        return Double.isFinite(value) && bus.publish(
+                IcsServerTelemetry.key(level, position, metric), tick, value, unit);
     }
 }

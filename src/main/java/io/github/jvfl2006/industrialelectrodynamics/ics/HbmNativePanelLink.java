@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.fml.ModList;
 
-/** Adapter for the original HBM beta.2 instrument entities. No cloned blocks or UI. */
+/** Adapter for the original HBM beta.2/beta.3 instrument entities. No cloned blocks or UI. */
 public final class HbmNativePanelLink {
     private static final String RBMK="com.hbm_m.blockentity.machines.rbmk.RBMK";
     private static final String TORCH="com.hbm_m.blockentity.network.radio.RadioTorch";
@@ -18,25 +18,35 @@ public final class HbmNativePanelLink {
     private static final Set<String> ARRAY_RECEIVERS=Set.of(RBMK+"GaugeBlockEntity",RBMK+"GraphBlockEntity",
         RBMK+"NumitronBlockEntity",RBMK+"IndicatorBlockEntity");
     private static final Set<String> SINGLE_RECEIVERS=Set.of(TORCH+"ReceiverBlockEntity",TORCH+"LogicBlockEntity");
+    private static final Set<String> CONTROL_ARRAY_SENDERS=Set.of(RBMK+"KeyPadBlockEntity",RBMK+"LeverBlockEntity");
+    private static final Set<String> CONTROL_SINGLE_SENDERS=Set.of(TORCH+"SenderBlockEntity");
+
     private static volatile java.lang.reflect.Constructor<?> ctor;
-    private static volatile boolean hookSeen;
+    private static volatile boolean hookSeen, hookBroadcastSeen;
     private static volatile java.lang.reflect.Field stamp,signal;
     private HbmNativePanelLink(){}
 
     public static int capacity(BlockEntity target){
         if(target==null||target.isRemoved()||!ModList.get().isLoaded("hbm_m"))return 0;
         String name=target.getClass().getName();
-        if(SINGLE_RECEIVERS.contains(name))return 1;
-        if(!ARRAY_RECEIVERS.contains(name))return 0;
+        if(SINGLE_RECEIVERS.contains(name)||CONTROL_SINGLE_SENDERS.contains(name))return 1;
+        if(!ARRAY_RECEIVERS.contains(name)&&!CONTROL_ARRAY_SENDERS.contains(name))return 0;
         try{
             Object channels=target.getClass().getField("channel").get(target);
             return channels instanceof String[] array?Math.min(6,array.length):0;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return 0;}
     }
 
-    /** Invoke HBM's own server-side configuration and synchronization method. */
+    public static boolean isControlPanel(BlockEntity target){
+        if(target==null||target.isRemoved())return false;
+        String name=target.getClass().getName();
+        return CONTROL_ARRAY_SENDERS.contains(name)||CONTROL_SINGLE_SENDERS.contains(name);
+    }
+
+    /** Invoke HBM's own server-side configuration and synchronization method for read instruments. */
     public static boolean bind(ServerLevel level,BlockEntity target,UUID owner,String name,int slot){
         if(!level.getServer().isSameThread()||target==null||target.getLevel()!=level||owner==null||name==null)return false;
+        if(isControlPanel(target))return false;
         int count=capacity(target);if(slot<0||slot>=count)return false;
         boolean clear=name.isEmpty();
         if(!clear&&UniversalLinkChannels.get(level).ownedEntry(owner,name)==null)return false;
@@ -54,7 +64,7 @@ public final class HbmNativePanelLink {
             boolean array=ARRAY_RECEIVERS.contains(target.getClass().getName());
             String previous=array?((String[])channel.get(target))[slot]:(String)channel.get(target);
             // Do not silently clear an unrelated native HBM frequency.
-            if(clear&&!HbmVirtualChannelId.reserved(previous))return false;
+            if(clear&&!HbmVirtualChannelId.anyReserved(previous))return false;
             CompoundTag config=new CompoundTag();
             config.putString(array?"channel"+slot:"channel",alias);
             if(array&&!clear){
@@ -62,6 +72,50 @@ public final class HbmNativePanelLink {
                 var reading=UniversalLinkChannels.get(level).reading(owner,name,level.getGameTime());
                 String unit=reading==null?"":reading.unit();
                 config.putString("ulabel"+slot,unit.isEmpty()?name:name+" ["+unit+"]");
+            }
+            Method apply=target.getClass().getMethod("receiveControl",CompoundTag.class);
+            apply.invoke(target,config);
+            String actual=array?((String[])channel.get(target))[slot]:(String)channel.get(target);
+            return alias.equals(actual);
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
+
+    /** Bind a native HBM KeyPad, Lever, or RadioTorchSender to a virtual control channel (iedc.*). */
+    public static boolean bindControl(ServerLevel level,BlockEntity target,UUID owner,String name,int slot){
+        if(!level.getServer().isSameThread()||target==null||target.getLevel()!=level||owner==null||name==null)return false;
+        if(!isControlPanel(target))return false;
+        int count=capacity(target);if(slot<0||slot>=count)return false;
+        boolean clear=name.isEmpty();
+        if(!clear&&UniversalLinkChannels.get(level).ownedControl(owner,name)==null)return false;
+        String alias=clear?"":HbmVirtualChannelId.controlOf(owner,name);
+        if(!clear&&!hookBroadcastSeen){
+            try{
+                Class<?> network=Class.forName("com.hbm_m.blockentity.network.radio.RTTYNetwork",false,target.getClass().getClassLoader());
+                network.getMethod("broadcast",Level.class,String.class,Object.class).invoke(null,level,alias,"__probe__");
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+            if(!hookBroadcastSeen)return false;
+        }
+        try{
+            String clsName=target.getClass().getName();
+            var channel=target.getClass().getField("channel");
+            boolean array=CONTROL_ARRAY_SENDERS.contains(clsName);
+            String previous=array?((String[])channel.get(target))[slot]:(String)channel.get(target);
+            if(clear&&!HbmVirtualChannelId.anyReserved(previous))return false;
+            CompoundTag config=new CompoundTag();
+            config.putString(array?"channel"+slot:"channel",alias);
+            if(array&&!clear){
+                config.putBoolean("active"+slot,true);
+                config.putString("ulabel"+slot,name);
+                if(clsName.endsWith("KeyPadBlockEntity")){
+                    config.putString("command"+slot,"1");
+                    config.putBoolean("polling"+slot,false);
+                }else if(clsName.endsWith("LeverBlockEntity")){
+                    config.putString("commandOn"+slot,"1");
+                    config.putString("commandOff"+slot,"0");
+                    config.putBoolean("lpolling"+slot,false);
+                }
+            }else if(!array&&!clear){
+                config.putBoolean("polling",false);
             }
             Method apply=target.getClass().getMethod("receiveControl",CompoundTag.class);
             apply.invoke(target,config);
@@ -89,6 +143,16 @@ public final class HbmNativePanelLink {
             signal.set(row,HbmVirtualChannelId.wireValue(value));
             return row;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
+    }
+
+    /** Called only by the optional native RTTY broadcast hook for reserved iedc.* control aliases. */
+    public static void controlBroadcast(Level world,String alias,Object payload){
+        if(!(world instanceof ServerLevel level)||!level.getServer().isSameThread())return;
+        hookBroadcastSeen=true;
+        if("__probe__".equals(payload))return;
+        try{
+            UniversalLinkChannels.get(level).dispatchControlAlias(level,alias,payload);
+        }catch(RuntimeException|LinkageError ignored){}
     }
 
     /** The native buttons' actual current state is cheap to read, so a short press
