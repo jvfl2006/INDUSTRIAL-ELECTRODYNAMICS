@@ -97,7 +97,7 @@ public final class PanelClient {
         }
         @Override void rect(float x,float y,float w,float h,float z,int c){
             if(w<=0||h<=0)return;
-            int l=z>=.28f&&c!=INK?LightTexture.FULL_BRIGHT:light;
+            int l=(z>=.28f||z==.005f)&&c!=INK?LightTexture.FULL_BRIGHT:light;
             quad(x,y,z,x,y+h,z,x+w,y+h,z,x+w,y,z,c,l);
         }
         @Override void plate(float x,float y,float w,float h,float z,int c){

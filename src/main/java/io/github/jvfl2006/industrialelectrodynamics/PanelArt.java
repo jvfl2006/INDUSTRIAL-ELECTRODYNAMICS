@@ -23,22 +23,15 @@ abstract class PanelArt {
     void base(PanelLayout l){
         int bg=COLORS[l.background()];
         boolean neonBg=l.background()>=7&&l.background()<=12;
-        rect(0,0,32,32,0,neonBg?0x11181f:bg);
-        if(neonBg){
-            rect(0,0,32,.45f,.29f,bg);
-            rect(0,31.55f,32,.45f,.29f,bg);
-            rect(0,0,.45f,32,.29f,bg);
-            rect(31.55f,0,.45f,32,.29f,bg);
-        }else{
-            rect(.25f,.25f,31.5f,.12f,.01f,EDGE);
-            rect(.25f,31.62f,31.5f,.15f,.01f,INK);
-        }
+        rect(0,0,32,32,neonBg?.005f:0,bg);
+        rect(.25f,.25f,31.5f,.12f,.01f,EDGE);
+        rect(.25f,31.62f,31.5f,.15f,.01f,INK);
         plate(1,.7f,30,2.8f,.07f,DARK);
         for(int i:new int[]{2,30}){
-            dot(i,2.1f,.45f,.09f,neonBg?bg:EDGE);
+            dot(i,2.1f,.45f,.09f,EDGE);
             rect(i-.27f,2.05f,.54f,.12f,.1f,INK);
         }
-        text(l.title(),3,1.15f,26,1.85f,.29f,neonBg?bg:PAPER);
+        text(l.title(),3,1.15f,26,1.85f,.29f,PAPER);
     }
     static String number(double v){
         if(!Double.isFinite(v))return "--";
@@ -70,8 +63,8 @@ abstract class PanelArt {
     private void instrumentAt(Widget item,double value,double motion,Deque<Double> history,String formatted,float x,float y,float w,float h){
         int c=ACCENTS[item.color()];boolean ok=Double.isFinite(value);
         float f=ok?(float)Math.max(0,Math.min(1,(motion-item.low())/(item.high()-item.low()))):0;
-        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x1a2227);
-        rect(x+.18f,y+.18f,w-.36f,.18f,.29f,c);
+        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x20292d);
+        rect(x+.2f,y+.2f,w-.4f,.12f,.19f,EDGE);
         x+=.4f;y+=.4f;w-=.8f;h-=.8f;
         float cx=x+w/2,cy=y+h/2;
         if(item.kind()==Kind.SYMBOL){
