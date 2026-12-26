@@ -47,18 +47,23 @@ final class DeskControlBlock extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BUTTON_BLOCK.get(), LEVER_BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "desk_control"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "desk_control"), () -> "2", "2"::equals, "2"::equals);
 
     record OpenScreen(BlockPos pos, boolean isLever, String device, String action, int colorIdx,
-                      List<String> devices, List<String> actions) {
+                      BlockPos interlockPos, List<BlockPos> masters, List<String> devices, List<String> actions) {
         static OpenScreen read(FriendlyByteBuf b) {
-            return new OpenScreen(
-                b.readBlockPos(), b.readBoolean(), b.readUtf(32), b.readUtf(64), b.readVarInt(),
-                readList(b, 128, 32), readList(b, 128, 64)
-            );
+            BlockPos p = b.readBlockPos(); boolean lev = b.readBoolean();
+            String d = b.readUtf(32), a = b.readUtf(64); int c = b.readVarInt();
+            BlockPos il = b.readBoolean() ? b.readBlockPos() : null;
+            int mc = Math.min(32, b.readVarInt()); var ms = new ArrayList<BlockPos>(mc);
+            for (int i = 0; i < mc; i++) ms.add(b.readBlockPos());
+            return new OpenScreen(p, lev, d, a, c, il, List.copyOf(ms), readList(b, 128, 32), readList(b, 128, 64));
         }
         void put(FriendlyByteBuf b) {
             b.writeBlockPos(pos); b.writeBoolean(isLever); b.writeUtf(device, 32); b.writeUtf(action, 64); b.writeVarInt(colorIdx);
+            b.writeBoolean(interlockPos != null); if (interlockPos != null) b.writeBlockPos(interlockPos);
+            int mc = Math.min(32, masters.size()); b.writeVarInt(mc);
+            for (int i = 0; i < mc; i++) b.writeBlockPos(masters.get(i));
             writeList(b, devices, 128, 32); writeList(b, actions, 128, 64);
         }
         private static List<String> readList(FriendlyByteBuf b, int max, int strMax) {
@@ -77,9 +82,14 @@ final class DeskControlBlock extends Block implements EntityBlock {
         void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeUtf(device, 32); }
     }
 
-    record SaveControl(BlockPos pos, String device, String action, int colorIdx) {
-        SaveControl(FriendlyByteBuf b) { this(b.readBlockPos(), b.readUtf(32), b.readUtf(64), b.readVarInt()); }
-        void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeUtf(device, 32); b.writeUtf(action, 64); b.writeVarInt(colorIdx); }
+    record SaveControl(BlockPos pos, String device, String action, int colorIdx, BlockPos interlockPos) {
+        SaveControl(FriendlyByteBuf b) {
+            this(b.readBlockPos(), b.readUtf(32), b.readUtf(64), b.readVarInt(), b.readBoolean() ? b.readBlockPos() : null);
+        }
+        void put(FriendlyByteBuf b) {
+            b.writeBlockPos(pos); b.writeUtf(device, 32); b.writeUtf(action, 64); b.writeVarInt(colorIdx);
+            b.writeBoolean(interlockPos != null); if (interlockPos != null) b.writeBlockPos(interlockPos);
+        }
     }
 
     static void init() {
@@ -96,8 +106,8 @@ final class DeskControlBlock extends Block implements EntityBlock {
     }
 
     static void queryDevice(BlockPos pos, String device) { NET.sendToServer(new QueryDevice(pos, device)); }
-    static void submitSave(BlockPos pos, String device, String action, int colorIdx) {
-        NET.sendToServer(new SaveControl(pos, device, action, colorIdx));
+    static void submitSave(BlockPos pos, String device, String action, int colorIdx, BlockPos interlockPos) {
+        NET.sendToServer(new SaveControl(pos, device, action, colorIdx, interlockPos));
     }
 
     private static void onQuery(QueryDevice msg, Supplier<NetworkEvent.Context> supplier) {
@@ -127,6 +137,7 @@ final class DeskControlBlock extends Block implements EntityBlock {
             tile.device = dev;
             tile.action = msg.action().trim();
             tile.colorIdx = Math.max(0, Math.min(PanelLayout.ACCENTS.length - 1, msg.colorIdx()));
+            tile.interlockPos = msg.interlockPos();
             tile.sync();
             sp.displayClientMessage(Component.translatable("ied.mp.saved"), true);
         });
@@ -137,13 +148,14 @@ final class DeskControlBlock extends Block implements EntityBlock {
         UUID who = tile.owner != null ? tile.owner : sp.getUUID();
         var state = UniversalLinkChannels.get(sp.serverLevel());
         var devs = state.ownedDevices(who);
+        var masters = StartupSequencer.findNearbyMasters(sp.serverLevel(), tile.getBlockPos(), 32);
         String dev = overrideDevice != null ? overrideDevice.trim() : tile.device;
         List<String> actions = List.of();
         if (!dev.isEmpty() && UniversalLinkChannels.validName(dev)) {
             actions = IcsRorControl.presetActions(state.inspectDevice(sp.serverLevel(), who, dev).commands());
         }
         NET.send(PacketDistributor.PLAYER.with(() -> sp),
-            new OpenScreen(tile.getBlockPos(), tile.isLever(), dev, tile.action, tile.colorIdx, devs, actions));
+            new OpenScreen(tile.getBlockPos(), tile.isLever(), dev, tile.action, tile.colorIdx, tile.interlockPos, masters, devs, actions));
     }
 
     final boolean isLever;
@@ -219,6 +231,15 @@ final class DeskControlBlock extends Block implements EntityBlock {
             return InteractionResult.CONSUME;
         }
 
+        if (tile.interlockPos != null) {
+            var il = StartupSequencer.checkInterlock(sp.serverLevel(), tile.interlockPos);
+            if (!il.released()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()), true);
+                return InteractionResult.CONSUME;
+            }
+        }
+
         // Actuate!
         boolean signalOn;
         if (isLever) {
@@ -250,6 +271,7 @@ final class DeskControlBlock extends Block implements EntityBlock {
         int colorIdx = 3;
         boolean active;
         long pressedUntil;
+        BlockPos interlockPos;
 
         Tile(BlockPos p, BlockState s) {
             super(TYPE.get(), p, s);
@@ -285,6 +307,7 @@ final class DeskControlBlock extends Block implements EntityBlock {
             tag.putInt("ColorIdx", colorIdx);
             tag.putBoolean("Active", active);
             tag.putLong("PressedUntil", pressedUntil);
+            if (interlockPos != null) tag.putLong("InterlockPos", interlockPos.asLong());
         }
 
         @Override public CompoundTag getUpdateTag() {
@@ -310,6 +333,7 @@ final class DeskControlBlock extends Block implements EntityBlock {
             colorIdx = Math.max(0, Math.min(PanelLayout.ACCENTS.length - 1, tag.getInt("ColorIdx")));
             active = tag.getBoolean("Active");
             pressedUntil = tag.getLong("PressedUntil");
+            interlockPos = tag.contains("InterlockPos") ? BlockPos.of(tag.getLong("InterlockPos")) : null;
         }
     }
 }

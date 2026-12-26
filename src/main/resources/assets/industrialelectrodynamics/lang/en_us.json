@@ -3536,6 +3536,8 @@
   "ied.relay.output": "Trip Output (Device & Command):",
   "block.industrialelectrodynamics.industrial_siren": "3D Industrial Alarm Siren",
   "ied.siren.test": "Test Sound",
+  "block.industrialelectrodynamics.sequencer_master_console": "Startup Sequencer Master Console",
+  "block.industrialelectrodynamics.sequencer_stage_module": "Startup Sequencer Stage Module",
   "ied.rormulti.title": "RoR channel panel",
   "ied.rormulti.bind": "Bind",
   "ied.rormulti.clear": "Clear",

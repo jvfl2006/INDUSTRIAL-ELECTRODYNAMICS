@@ -12,6 +12,8 @@ final class DeskControlScreen extends Screen {
     final BlockPos pos;
     private final boolean isLever;
     private List<String> devices, actions;
+    private List<BlockPos> masters;
+    private BlockPos interlockPos;
     private EditBox deviceBox, actionBox;
     private int colorIdx, actOffset;
     private String initialDevice = "", initialAction = "";
@@ -28,14 +30,22 @@ final class DeskControlScreen extends Screen {
         this.initialAction = msg.action();
         this.devices = msg.devices();
         this.actions = msg.actions();
+        this.masters = msg.masters();
+        this.interlockPos = msg.interlockPos();
         this.colorIdx = msg.colorIdx();
     }
 
     void updateInfo(DeskControlBlock.OpenScreen msg) {
         this.devices = msg.devices();
         this.actions = msg.actions();
+        this.masters = msg.masters();
         this.actOffset = 0;
         refreshActions();
+    }
+
+    private String interlockLabel() {
+        if (interlockPos == null) return "Lock: OFF";
+        return "Lock: " + interlockPos.getX() + "," + interlockPos.getY() + "," + interlockPos.getZ();
     }
 
     @Override protected void init() {
@@ -77,18 +87,30 @@ final class DeskControlScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("▲"), b -> {
             actOffset = Math.max(0, actOffset - 1);
             refreshActions();
-        }).bounds(x + 12, y + 180, 40, 20).build());
+        }).bounds(x + 12, y + 180, 28, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("▼"), b -> {
             int max = Math.max(0, actions.size() - 4);
             actOffset = Math.min(max, actOffset + 1);
             refreshActions();
-        }).bounds(x + 56, y + 180, 40, 20).build());
+        }).bounds(x + 44, y + 180, 28, 20).build());
+
+        addRenderableWidget(Button.builder(Component.literal(interlockLabel()), b -> {
+            if (masters.isEmpty()) {
+                interlockPos = null;
+            } else if (interlockPos == null) {
+                interlockPos = masters.get(0);
+            } else {
+                int idx = masters.indexOf(interlockPos);
+                interlockPos = (idx < 0 || idx + 1 >= masters.size()) ? null : masters.get(idx + 1);
+            }
+            b.setMessage(Component.literal(interlockLabel()));
+        }).bounds(x + 76, y + 180, 108, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("ied.mp.save"), b -> {
-            DeskControlBlock.submitSave(pos, deviceBox.getValue().trim(), actionBox.getValue().trim(), colorIdx);
+            DeskControlBlock.submitSave(pos, deviceBox.getValue().trim(), actionBox.getValue().trim(), colorIdx, interlockPos);
             onClose();
-        }).bounds(x + 168, y + 180, 80, 20).build());
+        }).bounds(x + 188, y + 180, 60, 20).build());
 
         refreshActions();
     }

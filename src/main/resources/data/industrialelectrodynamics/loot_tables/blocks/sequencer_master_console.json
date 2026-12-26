@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        { "condition": "minecraft:survives_explosion" }
+      ],
+      "entries": [
+        { "type": "minecraft:item", "name": "industrialelectrodynamics:sequencer_master_console" }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "industrialelectrodynamics:blocks/sequencer_master_console"
+}

@@ -405,6 +405,7 @@ public final class UniversalLinkChannels extends SavedData {
         try{IcsHbmRbmkTelemetry.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
         try{io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
+        try{io.github.jvfl2006.industrialelectrodynamics.StartupSequencer.observe(level,pos);}catch(RuntimeException|LinkageError ignored){}
     }
 
     public static List<String> metrics(ServerLevel level,BlockPos pos){

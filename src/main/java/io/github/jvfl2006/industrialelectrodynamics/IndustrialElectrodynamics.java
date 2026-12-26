@@ -21,6 +21,7 @@ public final class IndustrialElectrodynamics {
         DeskControlBlock.init();
         ProtectionRelay.init();
         IndustrialSiren.init();
+        StartupSequencer.init();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);
