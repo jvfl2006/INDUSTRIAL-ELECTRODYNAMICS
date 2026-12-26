@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = IndustrialElectrodynamics.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ThermalMonitorClient {
-    private record Key(UUID owner, String device) {}
+    private record Key(UUID owner, String device, int mode, int maxScale) {}
     private record CachedFrame(long tick, byte[] grid) {}
 
     private static final Map<Key, CachedFrame> FRAMES = new LinkedHashMap<>(64, 0.75f, true) {
@@ -31,7 +31,12 @@ public final class ThermalMonitorClient {
 
     static void frame(ThermalMonitor.ThermalFrame packet) {
         if (packet.grid().length != ThermalWall.CELLS) return;
-        FRAMES.put(new Key(packet.owner(), packet.device()), new CachedFrame(packet.tick(), packet.grid()));
+        FRAMES.put(new Key(packet.owner(), packet.device(), packet.mode(), packet.maxScale()),
+            new CachedFrame(packet.tick(), packet.grid()));
+    }
+
+    static void openConfig(ThermalMonitor.OpenConfig packet) {
+        Minecraft.getInstance().setScreen(new ThermalMonitorScreen(packet));
     }
 
     private static final class Renderer implements BlockEntityRenderer<ThermalMonitor.Tile> {
@@ -49,8 +54,11 @@ public final class ThermalMonitorClient {
                 t.layoutTick = now;
             }
             var layout = t.cachedLayout;
+            var cfg = t.config;
 
-            CachedFrame cached = (t.owner != null && !t.device.isEmpty()) ? FRAMES.get(new Key(t.owner, t.device)) : null;
+            CachedFrame cached = (t.owner != null && !t.device.isEmpty())
+                ? FRAMES.get(new Key(t.owner, t.device, cfg.mode().ordinal(), cfg.maxScale()))
+                : null;
             boolean fresh = cached != null && now - cached.tick() <= 80;
 
             pose.pushPose();
@@ -68,22 +76,21 @@ public final class ThermalMonitorClient {
                 pose.scale(1f, -1f, 1f);
 
                 var buf = buffers.getBuffer(MAT);
-                // Dark OLED screen base
                 quad(buf, pose, 0f, 0f, 1f, 1f, 0.002f, 0x060a0d, LightTexture.FULL_BRIGHT);
 
-                // Outer metallic bezel only on exposed wall edges
                 float b = ThermalWall.BEZEL;
                 if (!layout.left())  quad(buf, pose, 0f, 0f, b, 1f, 0.015f, 0x2a363d, light);
                 if (!layout.right()) quad(buf, pose, 1f - b, 0f, 1f, 1f, 0.015f, 0x2a363d, light);
                 if (!layout.up())    quad(buf, pose, 0f, 0f, 1f, b, 0.015f, 0x2a363d, light);
                 if (!layout.down())  quad(buf, pose, 0f, 1f - b, 1f, 1f, 0.015f, 0x2a363d, light);
 
-                // Subtle cyan inner trim on outer edges
+                int trimColor = cfg.palette() == ThermalWall.Palette.CHERENKOV ? 0x33f6ff
+                    : cfg.palette() == ThermalWall.Palette.FLIR ? 0xd91e85 : 0x00d4ff;
                 float tW = 0.012f;
-                if (!layout.left())  quad(buf, pose, b - tW, layout.up() ? 0f : b - tW, b, layout.down() ? 1f : 1f - b + tW, 0.018f, 0x00d4ff, LightTexture.FULL_BRIGHT);
-                if (!layout.right()) quad(buf, pose, 1f - b, layout.up() ? 0f : b - tW, 1f - b + tW, layout.down() ? 1f : 1f - b + tW, 0.018f, 0x00d4ff, LightTexture.FULL_BRIGHT);
-                if (!layout.up())    quad(buf, pose, layout.left() ? 0f : b - tW, b - tW, layout.right() ? 1f : 1f - b + tW, b, 0.018f, 0x00d4ff, LightTexture.FULL_BRIGHT);
-                if (!layout.down())  quad(buf, pose, layout.left() ? 0f : b - tW, 1f - b, layout.right() ? 1f : 1f - b + tW, 1f - b + tW, 0.018f, 0x00d4ff, LightTexture.FULL_BRIGHT);
+                if (!layout.left())  quad(buf, pose, b - tW, layout.up() ? 0f : b - tW, b, layout.down() ? 1f : 1f - b + tW, 0.018f, trimColor, LightTexture.FULL_BRIGHT);
+                if (!layout.right()) quad(buf, pose, 1f - b, layout.up() ? 0f : b - tW, 1f - b + tW, layout.down() ? 1f : 1f - b + tW, 0.018f, trimColor, LightTexture.FULL_BRIGHT);
+                if (!layout.up())    quad(buf, pose, layout.left() ? 0f : b - tW, b - tW, layout.right() ? 1f : 1f - b + tW, b, 0.018f, trimColor, LightTexture.FULL_BRIGHT);
+                if (!layout.down())  quad(buf, pose, layout.left() ? 0f : b - tW, 1f - b, layout.right() ? 1f : 1f - b + tW, 1f - b + tW, 0.018f, trimColor, LightTexture.FULL_BRIGHT);
 
                 float availW = layout.width() - 2f * b;
                 float availH = layout.height() - 2f * b;
@@ -106,14 +113,45 @@ public final class ThermalMonitorClient {
                         float cx0 = Math.max(u0, x0), cx1 = Math.min(u1, x1);
                         if (cx1 <= cx0) continue;
 
-                        int rgb = fresh
-                            ? ThermalWall.colorFor(cached.grid()[row * ThermalWall.GRID + col], now)
-                            : 0x0e161b;
+                        int pct = fresh ? cached.grid()[row * ThermalWall.GRID + col] : -1;
+                        int rgb = fresh ? ThermalWall.colorFor(pct, cfg, now) : 0x0e161b;
                         quad(buf, pose, cx0 - u0, cy0 - v0, cx1 - u0, cy1 - v0, 0.010f, rgb, LightTexture.FULL_BRIGHT);
+
+                        if (fresh && cfg.showNumbers() && pct >= 0) {
+                            int ink = ThermalWall.isBright(rgb) ? 0x080c10 : 0xf4f9ff;
+                            drawMiniNumber(buf, pose, pct, x0, y0, x1 - x0, y1 - y0, u0, v0, u1, v1, ink);
+                        }
                     }
                 }
             } finally {
                 pose.popPose();
+            }
+        }
+
+        private static void drawMiniNumber(VertexConsumer buf, PoseStack pose, int val,
+                                           float cellX, float cellY, float cellW, float cellH,
+                                           float u0, float v0, float u1, float v1, int ink) {
+            String s = Integer.toString(Math.min(999, Math.max(0, val)));
+            int len = s.length();
+            float totalUnitsW = len * 3f + (len - 1);
+            float px = Math.min(cellW * 0.68f / totalUnitsW, cellH * 0.55f / 5f);
+            float startX = cellX + (cellW - totalUnitsW * px) * 0.5f;
+            float startY = cellY + (cellH - 5f * px) * 0.5f;
+            for (int d = 0; d < len; d++) {
+                int mask = ThermalWall.DIGITS_3X5[s.charAt(d) - '0'];
+                float dx = startX + d * 4f * px;
+                for (int r = 0; r < 5; r++) {
+                    for (int c = 0; c < 3; c++) {
+                        if ((mask & (1 << (14 - (r * 3 + c)))) == 0) continue;
+                        float qx0 = Math.max(u0, dx + c * px);
+                        float qx1 = Math.min(u1, dx + (c + 1) * px);
+                        float qy0 = Math.max(v0, startY + r * px);
+                        float qy1 = Math.min(v1, startY + (r + 1) * px);
+                        if (qx1 > qx0 && qy1 > qy0) {
+                            quad(buf, pose, qx0 - u0, qy0 - v0, qx1 - u0, qy1 - v0, 0.016f, ink, LightTexture.FULL_BRIGHT);
+                        }
+                    }
+                }
             }
         }
 

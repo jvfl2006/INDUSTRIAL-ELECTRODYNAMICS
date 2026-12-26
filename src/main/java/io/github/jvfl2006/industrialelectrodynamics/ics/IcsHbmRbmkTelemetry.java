@@ -142,6 +142,14 @@ public final class IcsHbmRbmkTelemetry {
 
     /** Reads the 15x15 (225-cell) thermal percentage grid from an RBMK Console. -1 = empty, 0..120 = % of maxHeat. */
     public static byte[] readThermalGrid(ServerLevel level, BlockPos pos) {
+        return readThermalGrid(level, pos, 0, 0);
+    }
+
+    /**
+     * Reads a 15x15 (225-cell) RBMK Console matrix for the given mode:
+     * mode 0 = HEAT (% of maxHeat), 1 = FLUX (scaled by maxScale or auto-max), 2 = XENON (%), 3 = RODS (%).
+     */
+    public static byte[] readThermalGrid(ServerLevel level, BlockPos pos, int mode, int maxScale) {
         if (level == null || pos == null || !level.getServer().isSameThread() || !ModList.get().isLoaded("hbm_m")) {
             return null;
         }
@@ -153,30 +161,97 @@ public final class IcsHbmRbmkTelemetry {
         ConsoleBinding api = consoleBinding(entity.getClass().getClassLoader());
         if (api == null || !api.console().isInstance(entity)) return null;
         try {
-            if (!(api.reactorOrigin().get(entity) instanceof BlockPos)) return null;
+            if (!(api.reactorOrigin().get(entity) instanceof BlockPos origin)) return null;
             Object raw = api.columns().get(entity);
             if (!(raw instanceof Object[] columns)) return null;
             byte[] grid = new byte[225];
             java.util.Arrays.fill(grid, (byte) -1);
+
+            if (mode == 0) {
+                for (int i = 0; i < Math.min(columns.length, 225); i++) {
+                    Object column = columns[i];
+                    if (column == null) continue;
+                    Object payload = api.data().get(column);
+                    if (payload instanceof CompoundTag data && data.contains("heat", 99)) {
+                        double heat = data.getDouble("heat");
+                        double maxHeat = data.contains("maxHeat", 99) ? data.getDouble("maxHeat") : 1500.0;
+                        if (!Double.isFinite(maxHeat) || maxHeat <= 0) maxHeat = 1500.0;
+                        if (!Double.isFinite(heat) || heat < 0) heat = 0.0;
+                        int pct = (int) Math.round(Math.max(0.0, Math.min(120.0, (heat / maxHeat) * 100.0)));
+                        grid[i] = (byte) pct;
+                    } else {
+                        grid[i] = 0;
+                    }
+                }
+                return grid;
+            }
+
+            double[] rawVals = new double[225];
+            java.util.Arrays.fill(rawVals, Double.NaN);
+            double observedMax = 0.0;
             for (int i = 0; i < Math.min(columns.length, 225); i++) {
                 Object column = columns[i];
                 if (column == null) continue;
                 Object payload = api.data().get(column);
-                if (payload instanceof CompoundTag data && data.contains("heat", 99)) {
-                    double heat = data.getDouble("heat");
-                    double maxHeat = data.contains("maxHeat", 99) ? data.getDouble("maxHeat") : 1500.0;
-                    if (!Double.isFinite(maxHeat) || maxHeat <= 0) maxHeat = 1500.0;
-                    if (!Double.isFinite(heat) || heat < 0) heat = 0.0;
-                    int pct = (int) Math.round(Math.max(0.0, Math.min(120.0, (heat / maxHeat) * 100.0)));
-                    grid[i] = (byte) pct;
-                } else {
-                    grid[i] = 0;
+                CompoundTag data = payload instanceof CompoundTag tag ? tag : null;
+                double v = 0.0;
+                if (mode == 1) {
+                    v = readColumnFlux(level, origin, i, data);
+                } else if (mode == 2) {
+                    v = readColumnXenon(level, origin, i, data);
+                } else if (mode == 3) {
+                    v = (data != null && data.contains("level", 99)) ? data.getDouble("level") * 100.0 : 0.0;
                 }
+                if (!Double.isFinite(v) || v < 0.0) v = 0.0;
+                rawVals[i] = v;
+                if (v > observedMax) observedMax = v;
+            }
+            double denom = mode == 1 ? (maxScale > 0 ? maxScale : Math.max(10.0, observedMax)) : 100.0;
+            for (int i = 0; i < 225; i++) {
+                if (Double.isNaN(rawVals[i])) continue;
+                int pct = (int) Math.round(Math.max(0.0, Math.min(100.0, (rawVals[i] / denom) * 100.0)));
+                grid[i] = (byte) pct;
             }
             return grid;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             return null;
         }
+    }
+
+    private static double readColumnFlux(ServerLevel level, BlockPos origin, int index, CompoundTag data) {
+        if (data != null) {
+            if (data.contains("flux", 99)) return data.getDouble("flux");
+            if (data.contains("fluxFast", 99) || data.contains("fluxSlow", 99)) {
+                return data.getDouble("fluxFast") + data.getDouble("fluxSlow");
+            }
+            if (data.contains("fastflux", 99) || data.contains("slowflux", 99)) {
+                return data.getDouble("fastflux") + data.getDouble("slowflux");
+            }
+        }
+        BlockPos colPos = origin.offset((index % 15) - 7, 0, (index / 15) - 7);
+        IcsHbmRorTelemetry.observe(level, colPos);
+        var bus = IcsServerTelemetry.bus(level);
+        long now = level.getGameTime();
+        var n = bus.current(IcsServerTelemetry.key(level, colPos, "hbm_flux"), now);
+        if (n.quality() == IcsSignalBus.Quality.GOOD && n.value().isPresent()) return n.value().getAsDouble();
+        var fast = bus.current(IcsServerTelemetry.key(level, colPos, "hbm_fastflux"), now);
+        var slow = bus.current(IcsServerTelemetry.key(level, colPos, "hbm_slowflux"), now);
+        boolean hasFast = fast.quality() == IcsSignalBus.Quality.GOOD && fast.value().isPresent();
+        boolean hasSlow = slow.quality() == IcsSignalBus.Quality.GOOD && slow.value().isPresent();
+        if (hasFast || hasSlow) {
+            return (hasFast ? fast.value().getAsDouble() : 0.0) + (hasSlow ? slow.value().getAsDouble() : 0.0);
+        }
+        return 0.0;
+    }
+
+    private static double readColumnXenon(ServerLevel level, BlockPos origin, int index, CompoundTag data) {
+        if (data != null && data.contains("xenon", 99)) {
+            return data.getDouble("xenon");
+        }
+        BlockPos colPos = origin.offset((index % 15) - 7, 0, (index / 15) - 7);
+        IcsHbmRorTelemetry.observe(level, colPos);
+        var n = IcsServerTelemetry.bus(level).current(IcsServerTelemetry.key(level, colPos, "hbm_xenon"), level.getGameTime());
+        return (n.quality() == IcsSignalBus.Quality.GOOD && n.value().isPresent()) ? n.value().getAsDouble() : 0.0;
     }
 
     private static int observeConsole(ServerLevel level, BlockPos pos, BlockEntity entity, ConsoleBinding api) {

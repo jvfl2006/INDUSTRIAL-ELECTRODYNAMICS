@@ -1,8 +1,10 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
+import io.github.jvfl2006.industrialelectrodynamics.ThermalWall.Mode;
+import io.github.jvfl2006.industrialelectrodynamics.ThermalWall.Palette;
+import io.github.jvfl2006.industrialelectrodynamics.ThermalWall.ThermalConfig;
 import io.github.jvfl2006.industrialelectrodynamics.ics.UniversalLinkChannels;
 import java.util.*;
-import java.util.function.Supplier;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -31,7 +33,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Dedicated auto-expanding 15x15 RBMK Thermal Camera wall block. */
+/** Dedicated auto-expanding 15x15 RBMK Thermal & Flux Monitor wall block. */
 final class ThermalMonitor extends Block implements EntityBlock {
     static final String ID = "rbmk_thermal_monitor";
     static final RegistryObject<ThermalMonitor> BLOCK = LabRegistry.BLOCKS.register(ID, ThermalMonitor::new);
@@ -40,15 +42,63 @@ final class ThermalMonitor extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "thermal_monitor"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "thermal_monitor"), () -> "2", "2"::equals, "2"::equals);
 
-    record ThermalFrame(UUID owner, String device, long tick, byte[] grid) {
+    record ThermalFrame(UUID owner, String device, int mode, int maxScale, long tick, byte[] grid) {
         static ThermalFrame read(FriendlyByteBuf b) {
-            return new ThermalFrame(b.readUUID(), b.readUtf(32), b.readLong(), b.readByteArray(ThermalWall.CELLS));
+            return new ThermalFrame(b.readUUID(), b.readUtf(32), b.readVarInt(), b.readVarInt(), b.readLong(), b.readByteArray(ThermalWall.CELLS));
         }
         void put(FriendlyByteBuf b) {
-            b.writeUUID(owner); b.writeUtf(device, 32); b.writeLong(tick); b.writeByteArray(grid);
+            b.writeUUID(owner); b.writeUtf(device, 32); b.writeVarInt(mode); b.writeVarInt(maxScale); b.writeLong(tick); b.writeByteArray(grid);
         }
+    }
+
+    record OpenConfig(BlockPos pos, String device, int width, int height, ThermalConfig config) {
+        static OpenConfig read(FriendlyByteBuf b) {
+            return new OpenConfig(b.readBlockPos(), b.readUtf(32), b.readVarInt(), b.readVarInt(), readConfig(b));
+        }
+        void put(FriendlyByteBuf b) {
+            b.writeBlockPos(pos); b.writeUtf(device, 32); b.writeVarInt(width); b.writeVarInt(height); writeConfig(b, config);
+        }
+    }
+
+    record SaveConfig(BlockPos pos, ThermalConfig config) {
+        static SaveConfig read(FriendlyByteBuf b) {
+            return new SaveConfig(b.readBlockPos(), readConfig(b));
+        }
+        void put(FriendlyByteBuf b) {
+            b.writeBlockPos(pos); writeConfig(b, config);
+        }
+    }
+
+    static void writeConfig(FriendlyByteBuf b, ThermalConfig c) {
+        b.writeEnum(c.mode());
+        b.writeEnum(c.palette());
+        b.writeBoolean(c.showNumbers());
+        b.writeVarInt(c.maxScale());
+        b.writeInt(c.coolColor());
+        b.writeInt(c.normalColor());
+        b.writeInt(c.warmColor());
+        b.writeInt(c.critColor());
+        b.writeVarInt(c.tNormal());
+        b.writeVarInt(c.tWarm());
+        b.writeVarInt(c.tCrit());
+    }
+
+    static ThermalConfig readConfig(FriendlyByteBuf b) {
+        return new ThermalConfig(
+            b.readEnum(Mode.class),
+            b.readEnum(Palette.class),
+            b.readBoolean(),
+            b.readVarInt(),
+            b.readInt(),
+            b.readInt(),
+            b.readInt(),
+            b.readInt(),
+            b.readVarInt(),
+            b.readVarInt(),
+            b.readVarInt()
+        );
     }
 
     static void init() {
@@ -58,6 +108,36 @@ final class ThermalMonitor extends Block implements EntityBlock {
                 ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ThermalMonitorClient.frame(m)));
                 ctx.setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(1, OpenConfig.class, OpenConfig::put, OpenConfig::read,
+            (m, c) -> {
+                var ctx = c.get();
+                ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ThermalMonitorClient.openConfig(m)));
+                ctx.setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(2, SaveConfig.class, SaveConfig::put, SaveConfig::read,
+            ThermalMonitor::onSaveConfig, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    static void submitConfig(BlockPos pos, ThermalConfig config) {
+        NET.sendToServer(new SaveConfig(pos, config));
+    }
+
+    private static void onSaveConfig(SaveConfig msg, java.util.function.Supplier<NetworkEvent.Context> supplier) {
+        var ctx = supplier.get();
+        ctx.enqueueWork(() -> {
+            var sp = ctx.getSender();
+            if (sp == null) return;
+            var level = sp.serverLevel();
+            if (!level.hasChunkAt(msg.pos()) || !(level.getBlockEntity(msg.pos()) instanceof Tile tile) || !tile.allowed(sp)) return;
+            var wall = collectWall(level, msg.pos(), tile.getBlockState().getValue(BlockStateProperties.FACING));
+            for (Tile t : wall.values()) {
+                t.config = msg.config();
+                t.sync();
+            }
+            sampleNow(level, tile, true);
+            sp.displayClientMessage(Component.translatable("ied.thermal.config_saved"), true);
+        });
+        ctx.setPacketHandled(true);
     }
 
     private ThermalMonitor() {
@@ -91,10 +171,12 @@ final class ThermalMonitor extends Block implements EntityBlock {
         Direction right = ModularPanel.right(face), down = ModularPanel.down(face);
         for (BlockPos n : List.of(pos.relative(right), pos.relative(right.getOpposite()), pos.relative(down), pos.relative(down.getOpposite()))) {
             if (level.getBlockEntity(n) instanceof Tile other
-                && other.getBlockState().getValue(BlockStateProperties.FACING) == face
-                && !other.device.isEmpty()) {
-                tile.owner = other.owner;
-                tile.device = other.device;
+                && other.getBlockState().getValue(BlockStateProperties.FACING) == face) {
+                tile.config = other.config;
+                if (!other.device.isEmpty()) {
+                    tile.owner = other.owner;
+                    tile.device = other.device;
+                }
                 break;
             }
         }
@@ -106,20 +188,17 @@ final class ThermalMonitor extends Block implements EntityBlock {
         if (!(player instanceof ServerPlayer sp) || !(l.getBlockEntity(pos) instanceof Tile tile) || !tile.allowed(sp)) {
             return InteractionResult.FAIL;
         }
+        Direction face = s.getValue(BlockStateProperties.FACING);
+        var wall = collectWall(sp.serverLevel(), pos, face);
+        var layout = ThermalWall.compute(wall.keySet(), new ThermalWall.Cell(0, 0));
+
         ItemStack held = player.getItemInHand(hand);
         if (!(held.getItem() instanceof UniversalLinkItem tool) || tool.viewer()) {
-            if (tile.device.isEmpty()) {
-                sp.displayClientMessage(Component.translatable("ied.thermal.not_linked"), true);
-            } else {
-                var wall = collectWall(sp.serverLevel(), pos, s.getValue(BlockStateProperties.FACING));
-                var layout = ThermalWall.compute(wall.keySet(), new ThermalWall.Cell(0, 0));
-                sp.displayClientMessage(Component.translatable("ied.thermal.status", tile.device, layout.width() + "x" + layout.height()), true);
-            }
+            NET.send(PacketDistributor.PLAYER.with(() -> sp),
+                new OpenConfig(pos, tile.device, layout.width(), layout.height(), tile.config));
             return InteractionResult.CONSUME;
         }
 
-        Direction face = s.getValue(BlockStateProperties.FACING);
-        var wall = collectWall(sp.serverLevel(), pos, face);
         if (player.isShiftKeyDown()) {
             for (Tile t : wall.values()) {
                 t.device = "";
@@ -148,7 +227,6 @@ final class ThermalMonitor extends Block implements EntityBlock {
             t.device = selected;
             t.sync();
         }
-        var layout = ThermalWall.compute(wall.keySet(), new ThermalWall.Cell(0, 0));
         sampleNow(sp.serverLevel(), tile, true);
         sp.displayClientMessage(Component.translatable("ied.thermal.linked", selected, layout.width() + "x" + layout.height()), true);
         l.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4f, 1.15f);
@@ -185,7 +263,7 @@ final class ThermalMonitor extends Block implements EntityBlock {
         return out;
     }
 
-    private record DeviceKey(UUID owner, String device) {}
+    private record DeviceKey(UUID owner, String device, int mode, int maxScale) {}
     private static final class LevelCache {
         long tick = -1;
         final Map<DeviceKey, byte[]> grids = new HashMap<>();
@@ -203,15 +281,17 @@ final class ThermalMonitor extends Block implements EntityBlock {
     static void sampleNow(ServerLevel level, Tile tile, boolean force) {
         if (tile.owner == null || tile.device.isEmpty()) return;
         long now = level.getGameTime();
+        int mode = tile.config.mode().ordinal();
+        int maxScale = tile.config.maxScale();
         LevelCache c = CACHE.computeIfAbsent(level, k -> new LevelCache());
         if (c.tick != now) {
             c.tick = now;
             c.grids.clear();
         }
-        var key = new DeviceKey(tile.owner, tile.device);
+        var key = new DeviceKey(tile.owner, tile.device, mode, maxScale);
         byte[] grid = c.grids.get(key);
         if (grid == null && !c.grids.containsKey(key)) {
-            grid = UniversalLinkChannels.get(level).deviceThermalGrid(level, tile.owner, tile.device);
+            grid = UniversalLinkChannels.get(level).deviceThermalGrid(level, tile.owner, tile.device, mode, maxScale);
             c.grids.put(key, grid);
         }
         if (grid == null) return;
@@ -223,13 +303,15 @@ final class ThermalMonitor extends Block implements EntityBlock {
         var pos = tile.getBlockPos();
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk != null) {
-            NET.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), new ThermalFrame(tile.owner, tile.device, now, grid));
+            NET.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk),
+                new ThermalFrame(tile.owner, tile.device, mode, maxScale, now, grid));
         }
     }
 
     static final class Tile extends BlockEntity {
         UUID owner;
         String device = "";
+        ThermalConfig config = ThermalConfig.DEFAULT;
         ThermalWall.Layout cachedLayout;
         long layoutTick = Long.MIN_VALUE;
 
@@ -254,6 +336,17 @@ final class ThermalMonitor extends Block implements EntityBlock {
         private void writeView(CompoundTag tag) {
             if (owner != null) tag.putUUID("Owner", owner);
             if (!device.isEmpty()) tag.putString("Device", device);
+            tag.putInt("Mode", config.mode().ordinal());
+            tag.putInt("Palette", config.palette().ordinal());
+            tag.putBoolean("ShowNumbers", config.showNumbers());
+            tag.putInt("MaxScale", config.maxScale());
+            tag.putInt("CoolColor", config.coolColor());
+            tag.putInt("NormalColor", config.normalColor());
+            tag.putInt("WarmColor", config.warmColor());
+            tag.putInt("CritColor", config.critColor());
+            tag.putInt("TNormal", config.tNormal());
+            tag.putInt("TWarm", config.tWarm());
+            tag.putInt("TCrit", config.tCrit());
         }
 
         @Override public CompoundTag getUpdateTag() {
@@ -275,6 +368,24 @@ final class ThermalMonitor extends Block implements EntityBlock {
             super.load(tag);
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             device = tag.getString("Device");
+            if (tag.contains("Mode")) {
+                Mode[] modes = Mode.values();
+                Palette[] pals = Palette.values();
+                Mode m = modes[Math.max(0, Math.min(modes.length - 1, tag.getInt("Mode")))];
+                Palette p = pals[Math.max(0, Math.min(pals.length - 1, tag.getInt("Palette")))];
+                config = new ThermalConfig(
+                    m, p, tag.getBoolean("ShowNumbers"), tag.getInt("MaxScale"),
+                    tag.contains("CoolColor") ? tag.getInt("CoolColor") : ThermalConfig.DEFAULT.coolColor(),
+                    tag.contains("NormalColor") ? tag.getInt("NormalColor") : ThermalConfig.DEFAULT.normalColor(),
+                    tag.contains("WarmColor") ? tag.getInt("WarmColor") : ThermalConfig.DEFAULT.warmColor(),
+                    tag.contains("CritColor") ? tag.getInt("CritColor") : ThermalConfig.DEFAULT.critColor(),
+                    tag.contains("TNormal") ? tag.getInt("TNormal") : 25,
+                    tag.contains("TWarm") ? tag.getInt("TWarm") : 55,
+                    tag.contains("TCrit") ? tag.getInt("TCrit") : 80
+                );
+            } else {
+                config = ThermalConfig.DEFAULT;
+            }
             cachedLayout = null;
         }
     }
