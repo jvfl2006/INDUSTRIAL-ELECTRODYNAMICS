@@ -168,6 +168,19 @@ tasks.named('processResources') {
     from(leviathanAudioResources)
 }
 
+def sirenAudioResources = layout.buildDirectory.dir('generated/iedSirenAudio')
+tasks.register('generateSirenAudio', Exec) {
+    inputs.file('tools/generate_siren_audio.py')
+    outputs.dir(sirenAudioResources)
+    commandLine(System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3',
+        'tools/generate_siren_audio.py', sirenAudioResources.get().asFile.absolutePath)
+}
+
+tasks.named('processResources') {
+    dependsOn 'generateSirenAudio'
+    from(sirenAudioResources)
+}
+
 def leviathanPartResources = layout.buildDirectory.dir('generated/iedLeviathanParts')
 tasks.register('generateLeviathanPartTextures', Exec) {
     inputs.files('tools/generate_leviathan_part_textures.py','tools/generate_leviathan_runtime.py','tools/generate_leviathan_study.py')

@@ -133,6 +133,8 @@ public final class IcsRorControl {
         }
         var relayCmds = io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.commands(target);
         if (!relayCmds.isEmpty()) return relayCmds;
+        var sirenCmds = io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.commands(target);
+        if (!sirenCmds.isEmpty()) return sirenCmds;
         return List.of();
     }
 
@@ -183,6 +185,9 @@ public final class IcsRorControl {
         }
         if (!io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.commands(target).isEmpty()) {
             return io.github.jvfl2006.industrialelectrodynamics.ProtectionRelay.execute(level, target, normalizedCmd, params);
+        }
+        if (!io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.commands(target).isEmpty()) {
+            return io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.execute(level, target, normalizedCmd);
         }
         return new ExecutionResult(false, "Target does not support remote control");
     }

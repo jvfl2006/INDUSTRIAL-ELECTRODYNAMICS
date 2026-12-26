@@ -3534,6 +3534,8 @@
   "block.industrialelectrodynamics.industrial_lever": "3D Industrial Selector Lever",
   "block.industrialelectrodynamics.reactor_protection_relay": "Reactor Protection Relay (Auto-SCRAM)",
   "ied.relay.output": "Trip Output (Device & Command):",
+  "block.industrialelectrodynamics.industrial_siren": "3D Industrial Alarm Siren",
+  "ied.siren.test": "Test Sound",
   "ied.rormulti.title": "RoR channel panel",
   "ied.rormulti.bind": "Bind",
   "ied.rormulti.clear": "Clear",

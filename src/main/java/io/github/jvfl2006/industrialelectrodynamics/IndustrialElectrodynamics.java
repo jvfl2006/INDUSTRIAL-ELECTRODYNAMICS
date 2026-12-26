@@ -20,6 +20,7 @@ public final class IndustrialElectrodynamics {
         LeviathanMonitor.init();
         DeskControlBlock.init();
         ProtectionRelay.init();
+        IndustrialSiren.init();
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);
         LabRegistry.ENTITIES.register(bus);

@@ -126,4 +126,30 @@ class UniversalLinkChannelsTest {
         assertTrue(UniversalLinkChannels.validDeviceMetric("rbmk_steam_output:sum"));
         assertFalse(UniversalLinkChannels.validDeviceMetric("rbmk_heat:bad"));
     }
+
+    @Test void preservesIndividualChannelsAndDevicesWhenAddingGroups() {
+        UUID owner = new UUID(7, 8);
+        var state = new UniversalLinkChannels();
+        // Existing individual read, control, and single-block device channels
+        assertTrue(state.put(owner, "rod_1", new UniversalLinkChannels.Source(100L, "hbm_m:rbmk_control", "rbmk_heat")));
+        assertTrue(state.putControl(owner, "rod_1_ctrl", new UniversalLinkChannels.ControlTarget(100L, "hbm_m:rbmk_control", "setrods", "50")));
+        assertTrue(state.putDevice(owner, "rod_1_dev", new UniversalLinkChannels.DeviceTarget(100L, "hbm_m:rbmk_control")));
+
+        // Add a multi-block group pointing to the same block + another block
+        assertTrue(state.putDevice(owner, "banco_norte", new UniversalLinkChannels.DeviceTarget(100L, "hbm_m:rbmk_control")));
+        assertTrue(state.addDeviceTarget(owner, "banco_norte", new UniversalLinkChannels.DeviceTarget(200L, "hbm_m:rbmk_control")));
+
+        CompoundTag saved = state.save(new CompoundTag());
+        UniversalLinkChannels reloaded = UniversalLinkChannels.load(saved);
+
+        assertNotNull(reloaded.ownedEntry(owner, "rod_1"));
+        assertNotNull(reloaded.ownedControl(owner, "rod_1_ctrl"));
+        var singleDev = reloaded.ownedDevice(owner, "rod_1_dev");
+        assertNotNull(singleDev);
+        assertEquals(1, singleDev.targets().size());
+
+        var group = reloaded.ownedDevice(owner, "banco_norte");
+        assertNotNull(group);
+        assertEquals(2, group.targets().size());
+    }
 }

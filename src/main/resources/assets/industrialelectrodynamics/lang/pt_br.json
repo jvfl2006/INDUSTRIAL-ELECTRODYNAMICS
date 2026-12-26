@@ -3534,6 +3534,8 @@
   "block.industrialelectrodynamics.industrial_lever": "Alavanca Seletora 3D",
   "block.industrialelectrodynamics.reactor_protection_relay": "Relé de Proteção (Auto-SCRAM)",
   "ied.relay.output": "Saída de Disparo (Dispositivo e Comando):",
+  "block.industrialelectrodynamics.industrial_siren": "Sirene Industrial 3D",
+  "ied.siren.test": "Testar Som",
   "ied.rormulti.title": "Painel de canais RoR",
   "ied.rormulti.bind": "Vincular",
   "ied.rormulti.clear": "Limpar",

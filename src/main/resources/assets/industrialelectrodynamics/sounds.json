@@ -312,5 +312,25 @@
         "attenuation_distance": 80
       }
     ]
-  }
+  },
+  "siren_nuclear_whoop": {"sounds": [{"name": "industrialelectrodynamics:siren_nuclear_whoop", "stream": false, "attenuation_distance": 64}]},
+  "siren_air_raid": {"sounds": [{"name": "industrialelectrodynamics:siren_air_raid", "stream": false, "attenuation_distance": 64}]},
+  "siren_klaxon_horn": {"sounds": [{"name": "industrialelectrodynamics:siren_klaxon_horn", "stream": false, "attenuation_distance": 64}]},
+  "siren_scram_bell": {"sounds": [{"name": "industrialelectrodynamics:siren_scram_bell", "stream": false, "attenuation_distance": 64}]},
+  "siren_warn_beep": {"sounds": [{"name": "industrialelectrodynamics:siren_warn_beep", "stream": false, "attenuation_distance": 64}]},
+  "siren_geiger_burst": {"sounds": [{"name": "industrialelectrodynamics:siren_geiger_burst", "stream": false, "attenuation_distance": 64}]},
+  "siren_steam_whistle": {"sounds": [{"name": "industrialelectrodynamics:siren_steam_whistle", "stream": false, "attenuation_distance": 64}]},
+  "siren_chime_info": {"sounds": [{"name": "industrialelectrodynamics:siren_chime_info", "stream": false, "attenuation_distance": 64}]},
+  "siren_containment_breach": {"sounds": [{"name": "industrialelectrodynamics:siren_containment_breach", "stream": false, "attenuation_distance": 64}]},
+  "siren_reactor_trip": {"sounds": [{"name": "industrialelectrodynamics:siren_reactor_trip", "stream": false, "attenuation_distance": 64}]},
+  "siren_coolant_low": {"sounds": [{"name": "industrialelectrodynamics:siren_coolant_low", "stream": false, "attenuation_distance": 64}]},
+  "siren_overtemp_pulse": {"sounds": [{"name": "industrialelectrodynamics:siren_overtemp_pulse", "stream": false, "attenuation_distance": 64}]},
+  "siren_grid_fault": {"sounds": [{"name": "industrialelectrodynamics:siren_grid_fault", "stream": false, "attenuation_distance": 64}]},
+  "siren_overspeed": {"sounds": [{"name": "industrialelectrodynamics:siren_overspeed", "stream": false, "attenuation_distance": 64}]},
+  "siren_evacuate": {"sounds": [{"name": "industrialelectrodynamics:siren_evacuate", "stream": false, "attenuation_distance": 64}]},
+  "siren_all_clear": {"sounds": [{"name": "industrialelectrodynamics:siren_all_clear", "stream": false, "attenuation_distance": 64}]},
+  "siren_buzzer_relay": {"sounds": [{"name": "industrialelectrodynamics:siren_buzzer_relay", "stream": false, "attenuation_distance": 64}]},
+  "siren_sonar_ping": {"sounds": [{"name": "industrialelectrodynamics:siren_sonar_ping", "stream": false, "attenuation_distance": 64}]},
+  "siren_arc_alarm": {"sounds": [{"name": "industrialelectrodynamics:siren_arc_alarm", "stream": false, "attenuation_distance": 64}]},
+  "siren_master_caution": {"sounds": [{"name": "industrialelectrodynamics:siren_master_caution", "stream": false, "attenuation_distance": 64}]}
 }

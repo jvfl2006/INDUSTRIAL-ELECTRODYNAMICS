@@ -48,7 +48,7 @@ public final class ProtectionRelay extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "protection_relay"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "protection_relay"), () -> "2", "2"::equals, "2"::equals);
 
     record Rule(boolean enabled, String device, String metric, boolean geq, double threshold) {
         static final Rule EMPTY = new Rule(false, "", "", true, 85.0);
@@ -114,6 +114,30 @@ public final class ProtectionRelay extends Block implements EntityBlock {
         }
     }
 
+    record QueryDevice(BlockPos pos, String device) {
+        QueryDevice(FriendlyByteBuf b) { this(b.readBlockPos(), b.readUtf(32)); }
+        void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeUtf(device, 32); }
+    }
+
+    record DeviceCaps(String device, List<String> metrics, List<String> actions) {
+        static DeviceCaps read(FriendlyByteBuf b) {
+            return new DeviceCaps(b.readUtf(32), readList(b, 128, 48), readList(b, 128, 64));
+        }
+        void put(FriendlyByteBuf b) {
+            b.writeUtf(device, 32);
+            writeList(b, metrics, 128, 48); writeList(b, actions, 128, 64);
+        }
+        private static List<String> readList(FriendlyByteBuf b, int max, int strMax) {
+            int n = Math.min(max, b.readVarInt()); var out = new ArrayList<String>(n);
+            for (int i = 0; i < n; i++) out.add(b.readUtf(strMax));
+            return List.copyOf(out);
+        }
+        private static void writeList(FriendlyByteBuf b, List<String> list, int max, int strMax) {
+            int n = Math.min(max, list.size()); b.writeVarInt(n);
+            for (int i = 0; i < n; i++) b.writeUtf(list.get(i), strMax);
+        }
+    }
+
     static void init() {
         NET.registerMessage(0, OpenRelay.class, OpenRelay::put, OpenRelay::read,
             (m, c) -> {
@@ -123,9 +147,41 @@ public final class ProtectionRelay extends Block implements EntityBlock {
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(1, RelayAction.class, RelayAction::put, RelayAction::read,
             ProtectionRelay::onAction, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        NET.registerMessage(2, QueryDevice.class, QueryDevice::put, QueryDevice::new,
+            ProtectionRelay::onQuery, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        NET.registerMessage(3, DeviceCaps.class, DeviceCaps::put, DeviceCaps::read,
+            (m, c) -> {
+                var ctx = c.get();
+                ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ProtectionRelayClient.caps(m)));
+                ctx.setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     static void sendAction(RelayAction action) { NET.sendToServer(action); }
+    static void queryDevice(BlockPos pos, String device) { NET.sendToServer(new QueryDevice(pos, device == null ? "" : device)); }
+
+    private static void onQuery(QueryDevice msg, Supplier<NetworkEvent.Context> supplier) {
+        var ctx = supplier.get();
+        ctx.enqueueWork(() -> {
+            var sp = ctx.getSender();
+            if (sp == null || !sp.serverLevel().hasChunkAt(msg.pos())) return;
+            if (!(sp.serverLevel().getBlockEntity(msg.pos()) instanceof Tile tile) || !tile.allowed(sp)) return;
+            sendCaps(sp, tile, msg.device());
+        });
+        ctx.setPacketHandled(true);
+    }
+
+    private static void sendCaps(ServerPlayer sp, Tile tile, String device) {
+        UUID who = tile.owner != null ? tile.owner : sp.getUUID();
+        String dev = device == null ? "" : device.trim();
+        if (!dev.isEmpty() && UniversalLinkChannels.validName(dev)) {
+            var caps = UniversalLinkChannels.get(sp.serverLevel()).inspectDevice(sp.serverLevel(), who, dev);
+            NET.send(PacketDistributor.PLAYER.with(() -> sp),
+                new DeviceCaps(dev, caps.metrics(), IcsRorControl.presetActions(caps.commands())));
+        } else {
+            NET.send(PacketDistributor.PLAYER.with(() -> sp), new DeviceCaps("", List.of(), List.of()));
+        }
+    }
 
     private static void onAction(RelayAction msg, Supplier<NetworkEvent.Context> supplier) {
         var ctx = supplier.get();
@@ -146,7 +202,7 @@ public final class ProtectionRelay extends Block implements EntityBlock {
                     tile.sync();
                     sp.displayClientMessage(Component.translatable("ied.mp.saved"), true);
                 }
-                case RelayAction.ARM -> { tile.setArmed(true); sendOpen(sp, tile); }
+                case RelayAction.ARM -> { tile.setArmed(!tile.armed); sendOpen(sp, tile); }
                 case RelayAction.BYPASS -> { tile.setBypassed(!tile.bypassed); sendOpen(sp, tile); }
                 case RelayAction.RESET -> { tile.resetTrip(level); sendOpen(sp, tile); }
                 case RelayAction.TEST -> { tile.triggerTrip(level, 0x0f, false); sendOpen(sp, tile); }
@@ -162,6 +218,8 @@ public final class ProtectionRelay extends Block implements EntityBlock {
         NET.send(PacketDistributor.PLAYER.with(() -> sp),
             new OpenRelay(tile.getBlockPos(), tile.armed, tile.bypassed, tile.tripped, tile.trippedMask,
                 tile.outDevice, tile.outCommand, List.of(tile.rules), devs));
+        String initial = !tile.rules[0].device().isEmpty() ? tile.rules[0].device() : tile.outDevice;
+        if (!initial.isEmpty()) sendCaps(sp, tile, initial);
     }
 
     private ProtectionRelay() {

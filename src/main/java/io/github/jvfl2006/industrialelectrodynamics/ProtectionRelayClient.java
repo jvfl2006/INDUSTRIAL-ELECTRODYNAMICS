@@ -23,6 +23,12 @@ public final class ProtectionRelayClient {
         Minecraft.getInstance().setScreen(new ProtectionRelayScreen(msg));
     }
 
+    static void caps(ProtectionRelay.DeviceCaps msg) {
+        if (Minecraft.getInstance().screen instanceof ProtectionRelayScreen scr) {
+            scr.receiveCaps(msg);
+        }
+    }
+
     private static final class Renderer implements BlockEntityRenderer<ProtectionRelay.Tile> {
         static final RenderType MAT = RenderType.entityCutoutNoCull(new ResourceLocation("minecraft", "textures/block/white_concrete.png"));
 
