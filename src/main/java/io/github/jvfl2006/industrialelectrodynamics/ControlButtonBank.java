@@ -46,8 +46,12 @@ public final class ControlButtonBank extends Block implements EntityBlock {
 
     record SlotConfig(String label, String device, String action, int colorIdx) {
         static SlotConfig def(int i) {
-            int[] cols = {0, 1, 2, 3};
-            return new SlotConfig("BTN " + (i + 1), "", "", cols[i % cols.length]);
+            return switch (i) {
+                case 0 -> new SlotConfig("OPEN 100", "", "set_opening!100", 0); // Green
+                case 1 -> new SlotConfig("GOVERNOR", "", "governor_auto", 1);   // Cyan
+                case 2 -> new SlotConfig("RESET",    "", "reset_trip", 2);      // Amber
+                default -> new SlotConfig("TRIP",    "", "trip", 3);            // Red
+            };
         }
         SlotConfig normalized(int idx) {
             return new SlotConfig(

@@ -51,9 +51,10 @@ final class RotarySelectorScreen extends Screen {
             colorIdx = (colorIdx + 1) % PanelLayout.ACCENTS.length
         ).bounds(x + 242, y + 25, 56, 20).build());
 
-        // Quick 0..100% presets for Leviathan or RBMK rods
-        addRenderableWidget(Button.builder(Component.literal("Preset: Leviatã"), b -> applyPreset("set_opening!")).bounds(x + 12, y + 50, 140, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Preset: RBMK Rods"), b -> applyPreset("rbmk_rods_all!")).bounds(x + 158, y + 50, 140, 18).build());
+        // Quick presets for Leviathan (% or RPM) and RBMK rods
+        addRenderableWidget(Button.builder(Component.literal("Lev %"), b -> applyPreset("set_opening!", new int[]{0, 25, 50, 75, 100}, "%")).bounds(x + 12, y + 50, 92, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Lev RPM"), b -> applyPreset("set_target_rpm!", new int[]{0, 600, 1000, 1200, 1500}, "")).bounds(x + 109, y + 50, 92, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("RBMK %"), b -> applyPreset("rbmk_rods_all!", new int[]{0, 25, 50, 75, 100}, "%")).bounds(x + 206, y + 50, 92, 18).build());
 
         for (int i = 0; i < RotarySelectorSwitch.POSITIONS; i++) {
             int ry = y + 74 + i * 24;
@@ -91,10 +92,9 @@ final class RotarySelectorScreen extends Screen {
         }).bounds(x + 218, y + 200, 80, 20).build());
     }
 
-    private void applyPreset(String prefix) {
-        int[] vals = {0, 25, 50, 75, 100};
+    private void applyPreset(String prefix, int[] vals, String suffix) {
         for (int i = 0; i < RotarySelectorSwitch.POSITIONS; i++) {
-            labelBoxes[i].setValue(vals[i] + "%");
+            labelBoxes[i].setValue(vals[i] + suffix);
             actionBoxes[i].setValue(prefix + vals[i]);
         }
     }

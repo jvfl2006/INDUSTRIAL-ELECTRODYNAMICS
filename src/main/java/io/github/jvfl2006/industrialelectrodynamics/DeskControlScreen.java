@@ -84,16 +84,36 @@ final class DeskControlScreen extends Screen {
             }).bounds(x + 12, y + 96 + i * 20, 236, 18).build()));
         }
 
+        addRenderableWidget(Button.builder(Component.literal("Open"), b -> {
+            actionBox.setValue(isLever ? "set_opening!100|0" : "set_opening!100");
+            colorIdx = 0; // Green
+        }).bounds(x + 12, y + 180, 56, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Freio"), b -> {
+            actionBox.setValue(isLever ? "shaft_brake!1|0" : "shaft_brake");
+            colorIdx = 2; // Amber
+        }).bounds(x + 72, y + 180, 56, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
+            actionBox.setValue("reset_trip");
+            colorIdx = 1; // Cyan
+        }).bounds(x + 132, y + 180, 56, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Trip"), b -> {
+            actionBox.setValue("trip");
+            colorIdx = 3; // Red
+        }).bounds(x + 192, y + 180, 56, 18).build());
+
         addRenderableWidget(Button.builder(Component.literal("▲"), b -> {
             actOffset = Math.max(0, actOffset - 1);
             refreshActions();
-        }).bounds(x + 12, y + 180, 28, 20).build());
+        }).bounds(x + 12, y + 204, 28, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("▼"), b -> {
             int max = Math.max(0, actions.size() - 4);
             actOffset = Math.min(max, actOffset + 1);
             refreshActions();
-        }).bounds(x + 44, y + 180, 28, 20).build());
+        }).bounds(x + 44, y + 204, 28, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal(interlockLabel()), b -> {
             if (masters.isEmpty()) {
@@ -105,12 +125,12 @@ final class DeskControlScreen extends Screen {
                 interlockPos = (idx < 0 || idx + 1 >= masters.size()) ? null : masters.get(idx + 1);
             }
             b.setMessage(Component.literal(interlockLabel()));
-        }).bounds(x + 76, y + 180, 108, 20).build());
+        }).bounds(x + 76, y + 204, 108, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("ied.mp.save"), b -> {
             DeskControlBlock.submitSave(pos, deviceBox.getValue().trim(), actionBox.getValue().trim(), colorIdx, interlockPos);
             onClose();
-        }).bounds(x + 188, y + 180, 60, 20).build());
+        }).bounds(x + 188, y + 204, 60, 20).build());
 
         refreshActions();
     }
@@ -135,7 +155,7 @@ final class DeskControlScreen extends Screen {
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         renderBackground(g);
         int x = (width - 260) / 2, y = (height - 210) / 2;
-        g.fill(x, y, x + 260, y + 210, 0xff14212b);
+        g.fill(x, y, x + 260, y + 232, 0xff14212b);
         g.fill(x, y, x + 260, y + 3, 0xff000000 | PanelLayout.ACCENTS[colorIdx]);
         g.drawString(font, title, x + 12, y + 10, 0xffe2eff4, false);
         g.drawString(font, Component.translatable("ied.mp.device"), x + 12, y + 25, 0xff70d9c6, false);

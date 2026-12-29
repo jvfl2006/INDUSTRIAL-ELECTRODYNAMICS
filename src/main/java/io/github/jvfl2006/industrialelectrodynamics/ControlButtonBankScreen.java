@@ -88,12 +88,23 @@ final class ControlButtonBankScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("▲"), b -> {
             actOffset = Math.max(0, actOffset - 1);
             refreshActions();
-        }).bounds(x + 12, y + 208, 30, 20).build());
+        }).bounds(x + 12, y + 184, 28, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal("▼"), b -> {
             actOffset = Math.min(Math.max(0, actions.size() - 4), actOffset + 1);
             refreshActions();
-        }).bounds(x + 46, y + 208, 30, 20).build());
+        }).bounds(x + 44, y + 184, 28, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Op"), b -> applyBankPreset(0)).bounds(x + 76, y + 184, 34, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Vent"), b -> applyBankPreset(1)).bounds(x + 114, y + 184, 42, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Manut"), b -> applyBankPreset(2)).bounds(x + 160, y + 184, 46, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Dev->All"), b -> {
+            String d = deviceBox.getValue().trim();
+            for (int i = 0; i < ControlButtonBank.SLOTS; i++) {
+                SlotConfig cur = slots[i];
+                slots[i] = new SlotConfig(cur.label(), d, cur.action(), cur.colorIdx());
+            }
+        }).bounds(x + 210, y + 184, 68, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal(lockLabel()), b -> {
             var ms = msg.masters();
@@ -104,7 +115,7 @@ final class ControlButtonBankScreen extends Screen {
                 interlockPos = (idx < 0 || idx + 1 >= ms.size()) ? null : ms.get(idx + 1);
             }
             b.setMessage(Component.literal(lockLabel()));
-        }).bounds(x + 80, y + 208, 120, 20).build());
+        }).bounds(x + 12, y + 208, 186, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("ied.mp.save"), b -> {
             commitCurrent();
@@ -112,6 +123,27 @@ final class ControlButtonBankScreen extends Screen {
             onClose();
         }).bounds(x + 204, y + 208, 74, 20).build());
 
+        loadSlot();
+    }
+
+    private void applyBankPreset(int kind) {
+        String d = deviceBox.getValue().trim();
+        if (kind == 0) {
+            slots[0] = new SlotConfig("OPEN 100", d, "set_opening!100", 0);
+            slots[1] = new SlotConfig("GOVERNOR", d, "governor_auto", 1);
+            slots[2] = new SlotConfig("RESET",    d, "reset_trip", 2);
+            slots[3] = new SlotConfig("TRIP",     d, "trip", 3);
+        } else if (kind == 1) {
+            slots[0] = new SlotConfig("VENT IN",  d, "vent_inlet", 1);
+            slots[1] = new SlotConfig("VENT EX",  d, "vent_exhaust", 4);
+            slots[2] = new SlotConfig("BRAKE ON", d, "brake_on", 2);
+            slots[3] = new SlotConfig("BRAKE OF", d, "brake_off", 0);
+        } else {
+            slots[0] = new SlotConfig("MAINT",    d, "toggle_maintenance", 5);
+            slots[1] = new SlotConfig("SERVICE",  d, "service", 0);
+            slots[2] = new SlotConfig("RET INLT", d, "toggle_return_inlet", 1);
+            slots[3] = new SlotConfig("STOP",     d, "stop", 3);
+        }
         loadSlot();
     }
 

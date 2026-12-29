@@ -128,6 +128,24 @@ public final class IcsRorControl {
             }
         }
 
+        if (target instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity) {
+            return List.of(
+                new CommandSpec("trip", "", "FUN:trip"),
+                new CommandSpec("stop", "", "FUN:stop"),
+                new CommandSpec("reset_trip", "", "FUN:reset_trip"),
+                new CommandSpec("governor_auto", "", "FUN:governor_auto"),
+                new CommandSpec("brake_on", "", "FUN:brake_on"),
+                new CommandSpec("brake_off", "", "FUN:brake_off"),
+                new CommandSpec("shaft_brake", "1|0", "FUN:shaft_brake!1|0"),
+                new CommandSpec("set_opening", "percent (0-100)", "FUN:set_opening!percent (0-100)"),
+                new CommandSpec("set_target_rpm", "rpm", "FUN:set_target_rpm!rpm"),
+                new CommandSpec("vent_inlet", "", "FUN:vent_inlet"),
+                new CommandSpec("vent_exhaust", "", "FUN:vent_exhaust"),
+                new CommandSpec("toggle_maintenance", "", "FUN:toggle_maintenance"),
+                new CommandSpec("service", "", "FUN:service"),
+                new CommandSpec("toggle_return_inlet", "", "FUN:toggle_return_inlet")
+            );
+        }
         if (target instanceof IedBaseBlockEntity ied) {
             return parseFunctionInfo(IedRorBridge.functions(ied));
         }
@@ -135,20 +153,6 @@ public final class IcsRorControl {
         if (!relayCmds.isEmpty()) return relayCmds;
         var sirenCmds = io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.commands(target);
         if (!sirenCmds.isEmpty()) return sirenCmds;
-        if (target instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity) {
-            return List.of(
-                new CommandSpec("trip", "", "FUN:trip"),
-                new CommandSpec("stop", "", "FUN:stop"),
-                new CommandSpec("reset_trip", "", "FUN:reset_trip"),
-                new CommandSpec("brake_on", "", "FUN:brake_on"),
-                new CommandSpec("brake_off", "", "FUN:brake_off"),
-                new CommandSpec("shaft_brake", "1|0", "FUN:shaft_brake!1|0"),
-                new CommandSpec("set_opening", "percent (0-100)", "FUN:set_opening!percent (0-100)"),
-                new CommandSpec("set_target_rpm", "rpm", "FUN:set_target_rpm!rpm"),
-                new CommandSpec("vent_inlet", "", "FUN:vent_inlet"),
-                new CommandSpec("vent_exhaust", "", "FUN:vent_exhaust")
-            );
-        }
         var seqCmds = io.github.jvfl2006.industrialelectrodynamics.StartupSequencer.commands(target);
         if (!seqCmds.isEmpty()) return seqCmds;
         return List.of();
@@ -194,6 +198,16 @@ public final class IcsRorControl {
             }
         }
 
+        if (target instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lp) {
+            try {
+                boolean ok = lp.rorCommand(normalizedCmd, params);
+                return new ExecutionResult(ok, ok
+                    ? "Leviathan: " + normalizedCmd + " OK"
+                    : "Leviathan rejected command (check turbine formed/state)");
+            } catch (RuntimeException ex) {
+                return new ExecutionResult(false, "Leviathan error: " + ex.getMessage());
+            }
+        }
         if (target instanceof IedBaseBlockEntity ied) {
             String res = IedRorBridge.command(ied, "FUN:" + normalizedCmd, params);
             boolean ok = res != null && !res.startsWith("Exception:");
@@ -204,16 +218,6 @@ public final class IcsRorControl {
         }
         if (!io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.commands(target).isEmpty()) {
             return io.github.jvfl2006.industrialelectrodynamics.IndustrialSiren.execute(level, target, normalizedCmd);
-        }
-        if (target instanceof io.github.jvfl2006.industrialelectrodynamics.turbine.leviathan.LeviathanPartEntity lp) {
-            try {
-                boolean ok = lp.rorCommand(normalizedCmd, params);
-                return new ExecutionResult(ok, ok
-                    ? "Leviathan: " + normalizedCmd + " OK"
-                    : "Leviathan rejected command (enable Radio Control on supervisor or check state)");
-            } catch (RuntimeException ex) {
-                return new ExecutionResult(false, "Leviathan error: " + ex.getMessage());
-            }
         }
         if (!io.github.jvfl2006.industrialelectrodynamics.StartupSequencer.commands(target).isEmpty()) {
             return io.github.jvfl2006.industrialelectrodynamics.StartupSequencer.execute(level, target, normalizedCmd);

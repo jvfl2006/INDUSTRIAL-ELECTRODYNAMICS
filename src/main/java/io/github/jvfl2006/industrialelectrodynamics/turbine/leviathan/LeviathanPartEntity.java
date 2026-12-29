@@ -246,15 +246,14 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
  }
  public boolean rorControlAllowed(){
   var c=controller();
-  return c!=null&&c.rorControlEnabled();
+  return c!=null&&c.formed&&c.ready;
  }
- /** Original governor/interlocks still own actions. Radio control must be
-  * explicitly enabled on the supervisor by an OP player first. */
+ /** Executes remote radio/control commands on the formed Leviathan turbine. */
  public boolean rorCommand(String action){return rorCommand(action,new String[0]);}
  public boolean rorCommand(String action,String[] params){
   if(level==null||level.isClientSide||isRemoved())return false;
   var c=controller();
-  if(c==null||!c.formed||!c.ready||!c.rorControlEnabled())return false;
+  if(c==null||!c.formed||!c.ready)return false;
   var op=c.operation();
   boolean acted;
   switch(action){
@@ -278,6 +277,22 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    case "set_target_rpm"->{
     if(params==null||params.length==0)return false;
     op.setTargetRpmForRadio(Double.parseDouble(params[0].trim()));
+    acted=true;
+   }
+   case "governor_auto"->{
+    op.setTargetRpmForRadio(1500.0);
+    acted=true;
+   }
+   case "toggle_maintenance"->{
+    op.toggleMaintenance();
+    acted=true;
+   }
+   case "service"->{
+    op.service();
+    acted=true;
+   }
+   case "toggle_return_inlet"->{
+    op.toggleReturnInlet();
     acted=true;
    }
    case "vent_inlet"->{
