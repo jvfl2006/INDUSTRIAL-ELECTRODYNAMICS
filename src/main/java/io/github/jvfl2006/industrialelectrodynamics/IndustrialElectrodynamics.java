@@ -24,6 +24,10 @@ public final class IndustrialElectrodynamics {
         StartupSequencer.init();
         IndustrialKeypad.init();
         ControlRoomDecor.init();
+        ControlButtonBank.init();
+        RotarySelectorSwitch.init();
+        EmergencyScramButton.init();
+        PilotStatusBank.init();
         java.util.Objects.requireNonNull(ReactorMasterKeyItem.ITEM);
         LabRegistry.BLOCKS.register(bus);
         LabRegistry.ITEMS.register(bus);

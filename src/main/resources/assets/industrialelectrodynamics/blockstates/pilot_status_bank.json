@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/pilot_status_bank",
+      "x": 90
+    }
+  }
+}
