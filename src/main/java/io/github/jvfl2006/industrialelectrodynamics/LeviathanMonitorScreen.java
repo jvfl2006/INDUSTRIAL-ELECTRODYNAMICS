@@ -8,25 +8,22 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 final class LeviathanMonitorScreen extends Screen {
     private final OpenEditor msg;
     private final List<Widget> widgets = new ArrayList<>();
-    private BlockPos interlockPos;
     private int selected = 0;
     private boolean dragging = false, resizing = false;
     private double dragOffX, dragOffY;
 
-    private EditBox deviceBox, labelBox, targetBox;
-    private Button typeBtn, lockBtn, targetCycleBtn;
+    private EditBox deviceBox, labelBox, metricBox, minBox, maxBox;
+    private Button typeBtn;
     private int cx, cy, cw = 180, ch = 180;
 
     LeviathanMonitorScreen(OpenEditor msg) {
         super(Component.translatable("block.industrialelectrodynamics.leviathan_monitor"));
         this.msg = msg;
-        this.interlockPos = msg.interlockPos();
         for (Widget w : msg.widgets()) this.widgets.add(w.copy());
         if (this.widgets.isEmpty()) this.widgets.addAll(LeviathanMonitor.defaultWidgets());
     }
@@ -52,18 +49,16 @@ final class LeviathanMonitorScreen extends Screen {
             Widget w = current();
             if (w != null) {
                 w.type = w.type.next();
-                if (w.type == WidgetType.BUTTON || w.type == WidgetType.LEVER) {
-                    if (!msg.actions().isEmpty()) w.target = msg.actions().get(0);
-                } else if (!msg.metrics().isEmpty()) {
-                    w.target = msg.metrics().get(0);
+                if (!msg.metrics().isEmpty() && w.metric.equals("schematic") && w.type != WidgetType.SCHEMATIC) {
+                    w.metric = msg.metrics().get(0);
                 }
                 syncFields();
             }
         }).bounds(rx, y + 50, 96, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("+"), b -> {
-            if (widgets.size() < 20) {
-                widgets.add(new Widget(WidgetType.BUTTON, 0.10f, 0.10f, 0.25f, 0.16f, "NEW", "trip", 0f, 100f, 0));
+            if (widgets.size() < 24) {
+                widgets.add(new Widget(WidgetType.READOUT, 0.10f, 0.10f, 0.24f, 0.13f, "METRIC", "rpm", 0f, 3600f, 0));
                 selected = widgets.size() - 1;
                 syncFields();
             }
@@ -79,31 +74,26 @@ final class LeviathanMonitorScreen extends Screen {
         labelBox.setResponder(s -> { Widget w = current(); if (w != null) w.label = s; });
         addRenderableWidget(labelBox);
 
-        targetBox = new EditBox(font, rx, y + 100, 134, 18, Component.literal("Metric/Cmd"));
-        targetBox.setMaxLength(64);
-        targetBox.setResponder(s -> { Widget w = current(); if (w != null) w.target = s; });
-        addRenderableWidget(targetBox);
+        metricBox = new EditBox(font, rx, y + 100, 134, 18, Component.literal("Metric"));
+        metricBox.setMaxLength(48);
+        metricBox.setResponder(s -> { Widget w = current(); if (w != null) w.metric = s; });
+        addRenderableWidget(metricBox);
 
-        targetCycleBtn = addRenderableWidget(Button.builder(Component.literal("▾"), b -> {
+        addRenderableWidget(Button.builder(Component.literal("▾"), b -> {
             Widget w = current();
-            if (w == null) return;
-            var pool = (w.type == WidgetType.BUTTON || w.type == WidgetType.LEVER) ? msg.actions() : msg.metrics();
-            if (pool.isEmpty()) return;
-            int idx = pool.indexOf(w.target);
-            w.target = pool.get((idx + 1) % pool.size());
-            targetBox.setValue(w.target);
+            if (w == null || msg.metrics().isEmpty()) return;
+            int idx = msg.metrics().indexOf(w.metric);
+            w.metric = msg.metrics().get((idx + 1) % msg.metrics().size());
+            metricBox.setValue(w.metric);
         }).bounds(rx + 138, y + 99, 22, 20).build());
 
-        lockBtn = addRenderableWidget(Button.builder(Component.literal(lockLabel()), b -> {
-            var ms = msg.masters();
-            if (ms.isEmpty()) interlockPos = null;
-            else if (interlockPos == null) interlockPos = ms.get(0);
-            else {
-                int idx = ms.indexOf(interlockPos);
-                interlockPos = (idx < 0 || idx + 1 >= ms.size()) ? null : ms.get(idx + 1);
-            }
-            b.setMessage(Component.literal(lockLabel()));
-        }).bounds(rx, y + 126, 160, 20).build());
+        minBox = new EditBox(font, rx, y + 126, 76, 18, Component.literal("Min"));
+        minBox.setResponder(s -> { Widget w = current(); if (w != null) w.min = parseFloat(s, w.min); });
+        addRenderableWidget(minBox);
+
+        maxBox = new EditBox(font, rx + 84, y + 126, 76, 18, Component.literal("Max"));
+        maxBox.setResponder(s -> { Widget w = current(); if (w != null) w.max = parseFloat(s, w.max); });
+        addRenderableWidget(maxBox);
 
         addRenderableWidget(Button.builder(Component.literal("Remover"), b -> {
             if (widgets.size() > 1 && selected >= 0 && selected < widgets.size()) {
@@ -121,7 +111,7 @@ final class LeviathanMonitorScreen extends Screen {
         }).bounds(rx + 84, y + 152, 76, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable("ied.mp.save"), b -> {
-            LeviathanMonitor.submitSave(msg.pos(), deviceBox.getValue().trim(), interlockPos, widgets);
+            LeviathanMonitor.submitSave(msg.pos(), deviceBox.getValue().trim(), widgets);
             onClose();
         }).bounds(rx, y + 184, 160, 22).build());
 
@@ -132,17 +122,18 @@ final class LeviathanMonitorScreen extends Screen {
         return (selected >= 0 && selected < widgets.size()) ? widgets.get(selected) : null;
     }
 
-    private String lockLabel() {
-        if (interlockPos == null) return "Lock: OFF";
-        return "Lock: " + interlockPos.getX() + "," + interlockPos.getY() + "," + interlockPos.getZ();
-    }
-
     private void syncFields() {
         Widget w = current();
         if (w == null) return;
         typeBtn.setMessage(Component.literal(w.type.display));
         labelBox.setValue(w.label);
-        targetBox.setValue(w.target);
+        metricBox.setValue(w.metric);
+        minBox.setValue(String.valueOf(w.min));
+        maxBox.setValue(String.valueOf(w.max));
+    }
+
+    private static float parseFloat(String s, float fallback) {
+        try { return Float.parseFloat(s.trim()); } catch (NumberFormatException e) { return fallback; }
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
@@ -168,7 +159,7 @@ final class LeviathanMonitorScreen extends Screen {
             float u = (float) ((mx - cx) / cw), v = (float) ((my - cy) / ch);
             if (resizing) {
                 w.w = Math.max(0.10f, Math.min(1f - w.x, u - w.x));
-                w.h = Math.max(0.08f, Math.min(1f - w.y, v - w.y));
+                w.h = Math.max(0.06f, Math.min(1f - w.y, v - w.y));
             } else {
                 w.x = Math.max(0f, Math.min(1f - w.w, (float) (u - dragOffX)));
                 w.y = Math.max(0f, Math.min(1f - w.h, (float) (v - dragOffY)));
@@ -190,7 +181,6 @@ final class LeviathanMonitorScreen extends Screen {
         g.fill(x, y, x + 370, y + 2, 0xff00d4ff);
         g.drawCenteredString(font, title, x + 185, y + 8, 0xe6f2f6);
 
-        // Canvas
         g.fill(cx, cy, cx + cw, cy + ch, 0xff070c10);
         for (int i = 0; i < widgets.size(); i++) {
             Widget w = widgets.get(i);

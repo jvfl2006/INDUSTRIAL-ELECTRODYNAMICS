@@ -3,7 +3,6 @@ package io.github.jvfl2006.industrialelectrodynamics;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import io.github.jvfl2006.industrialelectrodynamics.LeviathanMonitor.Widget;
-import io.github.jvfl2006.industrialelectrodynamics.LeviathanMonitor.WidgetType;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -39,7 +38,7 @@ public final class LeviathanMonitorClient {
         var key = new Key(packet.owner(), packet.device());
         var state = STATES.computeIfAbsent(key, k -> new CachedState());
         state.frame = packet;
-        for (String m : new String[]{"rpm", "power_w", "opening", "steam_flow", "shaft_load"}) {
+        for (String m : new String[]{"rpm", "target_rpm", "power_w", "opening", "steam_flow", "shaft_load", "inlet_mb", "exhaust_mb"}) {
             var q = state.histories.computeIfAbsent(m, k -> new ArrayDeque<>(32));
             if (q.size() >= 30) q.removeFirst();
             q.addLast(packet.metric(m));
@@ -89,7 +88,7 @@ public final class LeviathanMonitorClient {
                 float W = layout.width(), H = layout.height();
                 float b = ThermalWall.BEZEL;
 
-                // Dark OLED backing + exposed outer bezels
+                // Dark OLED backing + exposed outer metallic bezels
                 rect(buf, pose, 0f, 0f, 1f, 1f, 0.002f, 0x070c10, LightTexture.FULL_BRIGHT);
                 if (!layout.left())  rect(buf, pose, 0f, 0f, b, 1f, 0.016f, 0x263238, light);
                 if (!layout.right()) rect(buf, pose, 1f - b, 0f, 1f, 1f, 0.016f, 0x263238, light);
@@ -112,104 +111,62 @@ public final class LeviathanMonitorClient {
                     if (wx1 <= u0 || wx0 >= u1 || wy1 <= v0 || wy0 >= v1) continue;
 
                     int accent = PanelLayout.ACCENTS[Math.max(0, Math.min(PanelLayout.ACCENTS.length - 1, w.colorIdx))];
-                    // Clipped card background in local block space
-                    float cx0 = Math.max(0f, wx0 - u0), cy0 = Math.max(0f, wy0 - v0);
-                    float cx1 = Math.min(1f, wx1 - u0), cy1 = Math.min(1f, wy1 - v0);
-                    rect(buf, pose, cx0, cy0, cx1, cy1, 0.005f, 0x0e161d, LightTexture.FULL_BRIGHT);
-                    rect(buf, pose, cx0, cy0, cx1, Math.min(cy1, cy0 + 0.012f), 0.007f, accent, LightTexture.FULL_BRIGHT);
+                    // Card background + top accent bar (clipped cleanly across multiblock tiles)
+                    clippedRect(buf, pose, u0, v0, wx0, wy0, wx1, wy1, 0.004f, 0x0d151c, LightTexture.FULL_BRIGHT);
+                    clippedRect(buf, pose, u0, v0, wx0, wy0, wx1, Math.min(wy1, wy0 + 0.015f), 0.006f, accent, LightTexture.FULL_BRIGHT);
 
                     switch (w.type) {
-                        case SCHEMATIC -> renderSchematic(buf, pose, u0, v0, wx0, wy0, wx1, wy1, f, now, partial, accent);
+                        case STATUS -> {
+                            float val = f != null ? f.metric(w.metric) : 0f;
+                            boolean on = val >= 0.5f;
+                            int ledCol = on ? accent : 0x1a262f;
+                            float lx0 = wx0 + 0.03f, ly0 = wy0 + 0.035f;
+                            float lx1 = Math.min(wx0 + 0.09f, wx1 - 0.02f), ly1 = wy1 - 0.025f;
+                            clippedRect(buf, pose, u0, v0, lx0, ly0, lx1, ly1, 0.008f, ledCol, LightTexture.FULL_BRIGHT);
+                            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.11f, (wy0 + wy1) * 0.5f - 0.035f,
+                                0.0085f, w.label, on ? 0xffffff : 0x78909c);
+                        }
+                        case SCHEMATIC -> renderSchematic(buf, font, buffers, pose, u0, v0, wx0, wy0, wx1, wy1, f, now, partial, accent);
                         case READOUT -> {
-                            // Label & formatted value inside the tile that owns the widget center
-                            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-                            if (mx >= u0 && mx < u1 && my >= v0 && my < v1) {
-                                float val = f != null ? f.metric(w.target) : 0f;
-                                String txt = formatMetric(w.target, val);
-                                drawText(font, buffers, pose, w.label, wx0 - u0 + 0.02f, wy0 - v0 + 0.02f, 0.011f, 0x90a4ae);
-                                drawText(font, buffers, pose, txt, wx0 - u0 + 0.02f, (wy0 + wy1) * 0.5f - v0 - 0.01f, 0.014f, accent);
-                            }
+                            float val = f != null ? f.metric(w.metric) : 0f;
+                            String txt = formatMetric(w.metric, val);
+                            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.03f, wy0 + 0.03f, 0.0085f, w.label, 0x90a4ae);
+                            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.03f, (wy0 + wy1) * 0.5f - 0.01f, 0.012f, txt, accent);
                         }
                         case GAUGE -> {
-                            float val = f != null ? f.metric(w.target) : 0f;
+                            float val = f != null ? f.metric(w.metric) : 0f;
                             float frac = w.max > w.min ? Math.max(0f, Math.min(1f, (val - w.min) / (w.max - w.min))) : 0f;
-                            float gx0 = cx0 + 0.02f, gx1 = cx1 - 0.02f;
-                            float gy0 = Math.min(cy1 - 0.02f, cy0 + (cy1 - cy0) * 0.58f), gy1 = cy1 - 0.02f;
-                            if (gx1 > gx0 && gy1 > gy0) {
-                                rect(buf, pose, gx0, gy0, gx1, gy1, 0.007f, 0x1a262f, LightTexture.FULL_BRIGHT);
-                                float fx1 = wx0 + (wx1 - wx0) * frac - u0;
-                                float cfx0 = Math.max(gx0, cx0 + 0.02f), cfx1 = Math.min(gx1, fx1);
-                                if (cfx1 > cfx0) rect(buf, pose, cfx0, gy0, cfx1, gy1, 0.009f, accent, LightTexture.FULL_BRIGHT);
+                            float gx0 = wx0 + 0.03f, gx1 = wx1 - 0.03f;
+                            float gy0 = wy0 + (wy1 - wy0) * 0.56f, gy1 = wy1 - 0.03f;
+                            clippedRect(buf, pose, u0, v0, gx0, gy0, gx1, gy1, 0.007f, 0x1a262f, LightTexture.FULL_BRIGHT);
+                            if (frac > 0.005f) {
+                                clippedRect(buf, pose, u0, v0, gx0, gy0, gx0 + (gx1 - gx0) * frac, gy1, 0.009f, accent, LightTexture.FULL_BRIGHT);
                             }
-                            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-                            if (mx >= u0 && mx < u1 && my >= v0 && my < v1) {
-                                drawText(font, buffers, pose, w.label + ": " + formatMetric(w.target, val),
-                                    wx0 - u0 + 0.02f, wy0 - v0 + 0.02f, 0.010f, 0xe0f2f1);
-                            }
+                            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.03f, wy0 + 0.03f,
+                                0.0085f, w.label + ": " + formatMetric(w.metric, val), 0xe0f2f1);
                         }
                         case GRAPH -> {
+                            float gx0 = wx0 + 0.03f, gx1 = wx1 - 0.03f;
+                            float gy0 = wy0 + 0.08f, gy1 = wy1 - 0.03f;
+                            clippedRect(buf, pose, u0, v0, gx0, gy0, gx1, gy1, 0.006f, 0x091015, LightTexture.FULL_BRIGHT);
                             if (cached != null) {
-                                var hist = cached.histories.get(w.target.toLowerCase(Locale.ROOT));
+                                var hist = cached.histories.get(w.metric.toLowerCase(Locale.ROOT));
                                 if (hist != null && hist.size() > 1) {
                                     int n = hist.size(), idx = 0;
-                                    float spanX = wx1 - wx0 - 0.04f, spanY = wy1 - wy0 - 0.06f;
+                                    float spanX = gx1 - gx0, spanY = gy1 - gy0;
                                     for (float v : hist) {
-                                        float frac = w.max > w.min ? Math.max(0.05f, Math.min(1f, (v - w.min) / (w.max - w.min))) : 0.1f;
-                                        float bx0 = wx0 + 0.02f + (idx / (float) n) * spanX - u0;
-                                        float bx1 = bx0 + Math.max(0.012f, spanX / (float) n * 0.75f);
-                                        float by1 = wy1 - 0.02f - v0;
-                                        float by0 = by1 - frac * spanY;
-                                        if (bx1 > 0f && bx0 < 1f && by1 > 0f && by0 < 1f) {
-                                            rect(buf, pose, Math.max(0f, bx0), Math.max(0f, by0), Math.min(1f, bx1), Math.min(1f, by1), 0.008f, accent, LightTexture.FULL_BRIGHT);
-                                        }
+                                        float frac = w.max > w.min ? Math.max(0.04f, Math.min(1f, (v - w.min) / (w.max - w.min))) : 0.08f;
+                                        float bx0 = gx0 + (idx / (float) n) * spanX;
+                                        float bx1 = bx0 + Math.max(0.015f, spanX / (float) n * 0.78f);
+                                        float by0 = gy1 - frac * spanY;
+                                        clippedRect(buf, pose, u0, v0, bx0, by0, bx1, gy1, 0.008f, accent, LightTexture.FULL_BRIGHT);
                                         idx++;
                                     }
                                 }
                             }
-                            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-                            if (mx >= u0 && mx < u1 && my >= v0 && my < v1) {
-                                drawText(font, buffers, pose, w.label, wx0 - u0 + 0.02f, wy0 - v0 + 0.02f, 0.010f, 0x90a4ae);
-                            }
-                        }
-                        case BUTTON -> {
-                            // 3D Raised Relief Push Button with collar, LED ring, and depressing plunger!
-                            boolean depressed = w.pressedUntil > now;
-                            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-                            if (mx >= u0 && mx < u1 && my >= v0 && my < v1) {
-                                float lx = mx - u0, ly = my - v0;
-                                float bw = Math.min(0.28f, (wx1 - wx0) * 0.36f);
-                                float bh = Math.min(0.18f, (wy1 - wy0) * 0.34f);
-                                // Metal bezel collar
-                                box3d(buf, pose, lx - bw, ly - bh, 0.006f, lx + bw, ly + bh, 0.035f, 0x37474f, light);
-                                // LED halo
-                                box3d(buf, pose, lx - bw * 0.85f, ly - bh * 0.85f, 0.035f, lx + bw * 0.85f, ly + bh * 0.85f, 0.048f,
-                                    depressed ? 0xffffff : accent, LightTexture.FULL_BRIGHT);
-                                // Raised 3D plunger
-                                float pz = depressed ? 0.055f : 0.095f;
-                                box3d(buf, pose, lx - bw * 0.68f, ly - bh * 0.68f, 0.048f, lx + bw * 0.68f, ly + bh * 0.68f, pz,
-                                    accent, depressed ? LightTexture.FULL_BRIGHT : light);
-                                drawText(font, buffers, pose, w.label, wx0 - u0 + 0.02f, wy0 - v0 + 0.02f, 0.0095f, 0xe0f2f1);
-                            }
-                        }
-                        case LEVER -> {
-                            // 3D Raised Relief Selector Lever with rotating handle!
-                            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-                            if (mx >= u0 && mx < u1 && my >= v0 && my < v1) {
-                                float lx = mx - u0, ly = my - v0;
-                                box3d(buf, pose, lx - 0.08f, ly - 0.08f, 0.006f, lx + 0.08f, ly + 0.08f, 0.04f, 0x37474f, light);
-                                // ON / OFF LEDs
-                                box3d(buf, pose, lx - 0.07f, ly - 0.07f, 0.04f, lx - 0.02f, ly - 0.03f, 0.05f,
-                                    !w.active ? 0xffaa00 : 0x221808, !w.active ? LightTexture.FULL_BRIGHT : light);
-                                box3d(buf, pose, lx + 0.02f, ly - 0.07f, 0.04f, lx + 0.07f, ly - 0.03f, 0.05f,
-                                    w.active ? 0x00ff66 : 0x0c2414, w.active ? LightTexture.FULL_BRIGHT : light);
-                                pose.pushPose();
-                                pose.translate(lx, ly + 0.02f, 0.04f);
-                                pose.mulPose(Axis.ZP.rotationDegrees(w.active ? -32f : 32f));
-                                box3d(buf, pose, -0.018f, -0.09f, 0f, 0.018f, 0.02f, 0.07f, 0xb0bec5, light);
-                                box3d(buf, pose, -0.038f, -0.13f, 0.01f, 0.038f, -0.07f, 0.09f, accent, w.active ? LightTexture.FULL_BRIGHT : light);
-                                pose.popPose();
-                                drawText(font, buffers, pose, w.label, wx0 - u0 + 0.02f, wy0 - v0 + 0.02f, 0.0095f, 0xe0f2f1);
-                            }
+                            float curVal = f != null ? f.metric(w.metric) : 0f;
+                            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.03f, wy0 + 0.025f,
+                                0.0085f, w.label + " (" + formatMetric(w.metric, curVal) + ")", 0x90a4ae);
                         }
                     }
                 }
@@ -218,55 +175,119 @@ public final class LeviathanMonitorClient {
             }
         }
 
-        private static void renderSchematic(VertexConsumer buf, PoseStack pose, float u0, float v0,
-                                            float wx0, float wy0, float wx1, float wy1,
+        /** Full-span animated Leviathan schematic across all multiblock tiles using global clipped coordinates. */
+        private static void renderSchematic(VertexConsumer buf, Font font, MultiBufferSource buffers, PoseStack pose,
+                                            float u0, float v0, float wx0, float wy0, float wx1, float wy1,
                                             LeviathanMonitor.LeviathanFrame f, long now, float partial, int accent) {
-            float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f;
-            if (mx < u0 || mx >= u1Clip(u0) || my < v0 || my >= u1Clip(v0)) return;
-            float lx = mx - u0, ly = my - v0;
-            float sx = Math.min(0.45f, (wx1 - wx0) * 0.44f);
-            float sy = Math.min(0.20f, (wy1 - wy0) * 0.36f);
-            float rpmFrac = f != null ? Math.min(1f, Math.max(0f, f.rpm() / 3600f)) : 0f;
-            float phase = (now + partial) * (0.08f + rpmFrac * 0.5f);
+            float spanW = wx1 - wx0, spanH = wy1 - wy0;
+            float cy = (wy0 + wy1) * 0.52f;
+            float rpm = f != null ? f.rpm() : 0f;
+            float openPct = f != null ? f.opening() : 0f;
+            float steamPct = f != null ? f.steamFlow() : 0f;
             boolean tripped = f != null && (f.flags() & 1) != 0;
-            int rotorCol = tripped ? 0xff1744 : accent;
+            boolean brake = f != null && (f.flags() & 4) != 0;
+            boolean ventIn = f != null && (f.flags() & 8) != 0;
+            boolean ventEx = f != null && (f.flags() & 16) != 0;
 
-            // Shaft + Coupling
-            rect(buf, pose, lx - sx, ly - sy * 0.14f, lx + sx, ly + sy * 0.14f, 0.008f, 0x546e7a, LightTexture.FULL_BRIGHT);
-            rect(buf, pose, lx - sx * 0.12f, ly - sy * 0.38f, lx + sx * 0.12f, ly + sy * 0.38f, 0.011f, 0xb0bec5, LightTexture.FULL_BRIGHT);
-            // HP Rotor blades (left)
-            for (int i = 0; i < 3; i++) {
-                float bx = lx - sx * (0.72f - i * 0.18f);
-                float h = sy * (0.55f + 0.18f * (float) Math.sin(phase + i));
-                rect(buf, pose, bx - sx * 0.05f, ly - h, bx + sx * 0.05f, ly + h, 0.012f, rotorCol, LightTexture.FULL_BRIGHT);
+            float rpmFrac = Math.min(1f, Math.max(0f, rpm / 3600f));
+            float phase = (now + partial) * (rpm > 1f ? (0.10f + rpmFrac * 0.65f) : 0f);
+            int bladeCol = tripped ? 0xff1744 : rpm > 50f ? accent : 0x546e7a;
+            int steamCol = steamPct > 5f ? 0x00e5ff : 0x1e333b;
+
+            // Main Turbine Shaft spanning full width
+            float shaftX0 = wx0 + spanW * 0.06f, shaftX1 = wx0 + spanW * 0.94f;
+            clippedRect(buf, pose, u0, v0, shaftX0, cy - spanH * 0.05f, shaftX1, cy + spanH * 0.05f, 0.007f, 0x607d8b, LightTexture.FULL_BRIGHT);
+
+            // Bearings (left & right)
+            clippedRect(buf, pose, u0, v0, shaftX0, cy - spanH * 0.16f, shaftX0 + spanW * 0.03f, cy + spanH * 0.16f, 0.009f, 0x90a4ae, LightTexture.FULL_BRIGHT);
+            clippedRect(buf, pose, u0, v0, shaftX1 - spanW * 0.03f, cy - spanH * 0.16f, shaftX1, cy + spanH * 0.16f, 0.009f, 0x90a4ae, LightTexture.FULL_BRIGHT);
+
+            // HP Casing & 4 Animated Rotor Stages (left half: 12%..42%)
+            float hpX0 = wx0 + spanW * 0.12f, hpX1 = wx0 + spanW * 0.42f;
+            float hpY0 = cy - spanH * 0.28f, hpY1 = cy + spanH * 0.28f;
+            clippedRect(buf, pose, u0, v0, hpX0, hpY0, hpX1, hpY1, 0.006f, 0x16242f, LightTexture.FULL_BRIGHT);
+            for (int i = 0; i < 4; i++) {
+                float rx = hpX0 + (hpX1 - hpX0) * (0.14f + i * 0.24f);
+                float halfH = spanH * (0.14f + i * 0.025f) * (0.75f + 0.25f * (float) Math.sin(phase + i * 1.1f));
+                clippedRect(buf, pose, u0, v0, rx - spanW * 0.018f, cy - halfH, rx + spanW * 0.018f, cy + halfH, 0.010f, bladeCol, LightTexture.FULL_BRIGHT);
             }
-            // LP Rotor blades (right)
-            for (int i = 0; i < 3; i++) {
-                float bx = lx + sx * (0.36f + i * 0.18f);
-                float h = sy * (0.70f + 0.20f * (float) Math.cos(phase + i));
-                rect(buf, pose, bx - sx * 0.05f, ly - h, bx + sx * 0.05f, ly + h, 0.012f, rotorCol, LightTexture.FULL_BRIGHT);
+
+            // Inlet Pipe + Animated Steam Flow into HP Stage
+            float inX = hpX0 + spanW * 0.05f;
+            clippedRect(buf, pose, u0, v0, inX - spanW * 0.02f, wy0 + spanH * 0.08f, inX + spanW * 0.02f, hpY0, 0.008f, 0x263238, LightTexture.FULL_BRIGHT);
+            if (openPct > 1f) {
+                float flowOffset = ((now + partial) * 0.08f) % 1f;
+                float fy = wy0 + spanH * 0.08f + (hpY0 - (wy0 + spanH * 0.08f)) * flowOffset;
+                clippedRect(buf, pose, u0, v0, inX - spanW * 0.014f, fy, inX + spanW * 0.014f, Math.min(hpY0, fy + spanH * 0.08f), 0.011f, steamCol, LightTexture.FULL_BRIGHT);
             }
+            if (ventIn) {
+                clippedRect(buf, pose, u0, v0, inX - spanW * 0.03f, wy0 + spanH * 0.04f, inX + spanW * 0.03f, wy0 + spanH * 0.09f, 0.012f, 0x00e5ff, LightTexture.FULL_BRIGHT);
+            }
+
+            // Central Coupling (+ Brake Clamp indicator)
+            float cplX = wx0 + spanW * 0.48f;
+            int cplCol = brake ? 0xffaa00 : 0xb0bec5;
+            clippedRect(buf, pose, u0, v0, cplX - spanW * 0.03f, cy - spanH * 0.14f, cplX + spanW * 0.03f, cy + spanH * 0.14f, 0.010f, cplCol, LightTexture.FULL_BRIGHT);
+
+            // LP Casing & 5 Animated Rotor Stages (right half: 54%..90%)
+            float lpX0 = wx0 + spanW * 0.54f, lpX1 = wx0 + spanW * 0.90f;
+            float lpY0 = cy - spanH * 0.36f, lpY1 = cy + spanH * 0.36f;
+            clippedRect(buf, pose, u0, v0, lpX0, lpY0, lpX1, lpY1, 0.006f, 0x16242f, LightTexture.FULL_BRIGHT);
+            for (int i = 0; i < 5; i++) {
+                float rx = lpX0 + (lpX1 - lpX0) * (0.10f + i * 0.20f);
+                float halfH = spanH * (0.20f + i * 0.03f) * (0.75f + 0.25f * (float) Math.cos(phase + i * 0.9f));
+                clippedRect(buf, pose, u0, v0, rx - spanW * 0.016f, cy - halfH, rx + spanW * 0.016f, cy + halfH, 0.010f, bladeCol, LightTexture.FULL_BRIGHT);
+            }
+
+            // 3 Exhaust Outlets under LP Stage
+            for (int i = 0; i < 3; i++) {
+                float ex = lpX0 + (lpX1 - lpX0) * (0.20f + i * 0.30f);
+                clippedRect(buf, pose, u0, v0, ex - spanW * 0.02f, lpY1, ex + spanW * 0.02f, wy1 - spanH * 0.04f, 0.008f, steamCol, LightTexture.FULL_BRIGHT);
+            }
+            if (ventEx) {
+                clippedRect(buf, pose, u0, v0, lpX0 + spanW * 0.14f, wy0 + spanH * 0.04f, lpX0 + spanW * 0.20f, wy0 + spanH * 0.10f, 0.012f, 0x00e5ff, LightTexture.FULL_BRIGHT);
+            }
+
+            // Labels placed across the schematic
+            drawLabelAt(font, buffers, pose, u0, v0, wx0 + 0.04f, wy0 + 0.03f, 0.0085f,
+                tripped ? "LEVIATHAN [TRIPPED]" : brake ? "LEVIATHAN [BRAKE]" : "LEVIATHAN TURBINE",
+                tripped ? 0xff5252 : brake ? 0xffca28 : 0xe0f2f1);
+            drawLabelAt(font, buffers, pose, u0, v0, hpX0 + 0.03f, hpY0 + 0.02f, 0.0075f, "HP STAGE", 0x90a4ae);
+            drawLabelAt(font, buffers, pose, u0, v0, cplX - 0.06f, cy + spanH * 0.18f, 0.0070f, "CPL", 0xb0bec5);
+            drawLabelAt(font, buffers, pose, u0, v0, lpX0 + 0.03f, lpY0 + 0.02f, 0.0075f, "LP STAGE", 0x90a4ae);
         }
-
-        private static float u1Clip(float u0) { return u0 + 1f; }
 
         private static String formatMetric(String m, float v) {
             String k = m == null ? "" : m.toLowerCase(Locale.ROOT);
-            if (k.contains("power")) return String.format(Locale.ROOT, "%.1f kW", v / 1000f);
+            if (k.contains("power")) {
+                return Math.abs(v) >= 1_000_000f
+                    ? String.format(Locale.ROOT, "%.2f MW", v / 1_000_000f)
+                    : String.format(Locale.ROOT, "%.1f kW", v / 1000f);
+            }
             if (k.contains("rpm")) return String.format(Locale.ROOT, "%.0f RPM", v);
             if (k.contains("opening") || k.contains("load") || k.contains("flow")) return String.format(Locale.ROOT, "%.0f%%", v);
             if (k.contains("_mb")) return String.format(Locale.ROOT, "%.0f mB", v);
-            if (k.equals("tripped") || k.equals("shaft_brake") || k.equals("maintenance")) return v >= 0.5f ? "ON" : "OFF";
+            if (k.equals("tripped") || k.equals("shaft_brake") || k.equals("maintenance") || k.startsWith("vent_")) {
+                return v >= 0.5f ? "ON" : "OFF";
+            }
             return String.format(Locale.ROOT, "%.1f", v);
         }
 
-        private static void drawText(Font font, MultiBufferSource buffers, PoseStack pose, String text,
-                                     float x, float y, float scale, int color) {
+        private static void drawLabelAt(Font font, MultiBufferSource buffers, PoseStack pose,
+                                        float u0, float v0, float gx, float gy, float scale, String text, int color) {
+            if (gx < u0 || gx >= u0 + 1f || gy < v0 || gy >= v0 + 1f) return;
             pose.pushPose();
-            pose.translate(x, y, 0.014f);
+            pose.translate(gx - u0, gy - v0, 0.015f);
             pose.scale(scale, scale, 1f);
             font.drawInBatch(text, 0, 0, color, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             pose.popPose();
+        }
+
+        private static void clippedRect(VertexConsumer v, PoseStack pose, float u0, float v0,
+                                        float gx0, float gy0, float gx1, float gy1, float z, int rgb, int light) {
+            float lx0 = Math.max(0f, gx0 - u0), ly0 = Math.max(0f, gy0 - v0);
+            float lx1 = Math.min(1f, gx1 - u0), ly1 = Math.min(1f, gy1 - v0);
+            rect(v, pose, lx0, ly0, lx1, ly1, z, rgb, light);
         }
 
         private static void rect(VertexConsumer v, PoseStack pose, float x0, float y0, float x1, float y1, float z, int rgb, int light) {
@@ -278,27 +299,6 @@ public final class LeviathanMonitorClient {
             v.vertex(mat, x1, y1, z).color(r, g, b, 255).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
             v.vertex(mat, x1, y0, z).color(r, g, b, 255).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
             v.vertex(mat, x0, y0, z).color(r, g, b, 255).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
-        }
-
-        private static void box3d(VertexConsumer v, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {
-            int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
-            var mat = pose.last().pose();
-            var n = pose.last().normal();
-            quad(v, mat, n, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, r, g, b, light);
-            quad(v, mat, n, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, r, g, b, light);
-            quad(v, mat, n, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, light);
-            quad(v, mat, n, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, r, g, b, light);
-            quad(v, mat, n, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, r, g, b, light);
-        }
-
-        private static void quad(VertexConsumer v, org.joml.Matrix4f mat, org.joml.Matrix3f norm,
-                                 float x0, float y0, float z0, float x1, float y1, float z1,
-                                 float x2, float y2, float z2, float x3, float y3, float z3,
-                                 int r, int g, int b, int light) {
-            v.vertex(mat, x0, y0, z0).color(r, g, b, 255).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
-            v.vertex(mat, x1, y1, z1).color(r, g, b, 255).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
-            v.vertex(mat, x2, y2, z2).color(r, g, b, 255).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
-            v.vertex(mat, x3, y3, z3).color(r, g, b, 255).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0, 0, 1).endVertex();
         }
     }
 }

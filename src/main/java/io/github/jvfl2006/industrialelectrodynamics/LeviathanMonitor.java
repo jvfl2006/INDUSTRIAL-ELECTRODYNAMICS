@@ -1,6 +1,5 @@
 package io.github.jvfl2006.industrialelectrodynamics;
 
-import io.github.jvfl2006.industrialelectrodynamics.ics.IcsRorControl;
 import io.github.jvfl2006.industrialelectrodynamics.ics.IcsSignalBus;
 import io.github.jvfl2006.industrialelectrodynamics.ics.UniversalLinkChannels;
 import java.util.*;
@@ -33,7 +32,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Auto-expanding multiblock modular monitor & 3D relief control desk for the Leviathan Steam Turbine. */
+/** Auto-expanding multiblock read-only SCADA monitor for the Leviathan Steam Turbine. */
 final class LeviathanMonitor extends Block implements EntityBlock {
     static final String ID = "leviathan_monitor";
     static final RegistryObject<LeviathanMonitor> BLOCK = LabRegistry.BLOCKS.register(ID, LeviathanMonitor::new);
@@ -42,15 +41,14 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "leviathan_monitor"), () -> "2", "2"::equals, "2"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "leviathan_monitor"), () -> "3", "3"::equals, "3"::equals);
 
     enum WidgetType {
         SCHEMATIC("Diagrama"),
         READOUT("Leitor"),
         GAUGE("Barra"),
         GRAPH("Gráfico"),
-        BUTTON("Botão 3D"),
-        LEVER("Alavanca 3D");
+        STATUS("Status LED");
 
         final String display;
         WidgetType(String display) { this.display = display; }
@@ -61,26 +59,21 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         WidgetType type;
         float x, y, w, h;
         String label;
-        String target; // metric name or command[:param]
+        String metric;
         float min, max;
         int colorIdx;
-        boolean active;
-        long pressedUntil;
 
-        Widget(WidgetType type, float x, float y, float w, float h, String label, String target, float min, float max, int colorIdx) {
+        Widget(WidgetType type, float x, float y, float w, float h, String label, String metric, float min, float max, int colorIdx) {
             this.type = type;
             this.x = x; this.y = y; this.w = w; this.h = h;
             this.label = label;
-            this.target = target;
+            this.metric = metric;
             this.min = min; this.max = max;
             this.colorIdx = colorIdx;
         }
 
         Widget copy() {
-            var w2 = new Widget(type, x, y, w, h, label, target, min, max, colorIdx);
-            w2.active = active;
-            w2.pressedUntil = pressedUntil;
-            return w2;
+            return new Widget(type, x, y, w, h, label, metric, min, max, colorIdx);
         }
 
         boolean contains(float u, float v) {
@@ -92,54 +85,58 @@ final class LeviathanMonitor extends Block implements EntityBlock {
             t.putString("T", type.name());
             t.putFloat("X", x); t.putFloat("Y", y); t.putFloat("W", w); t.putFloat("H", h);
             t.putString("L", label);
-            t.putString("G", target);
+            t.putString("G", metric);
             t.putFloat("Min", min); t.putFloat("Max", max);
             t.putInt("Col", colorIdx);
-            t.putBoolean("Act", active);
-            t.putLong("Pr", pressedUntil);
             return t;
         }
 
         static Widget fromNbt(CompoundTag t) {
+            String raw = t.getString("T");
+            if ("BUTTON".equals(raw) || "LEVER".equals(raw)) return null;
             WidgetType wt = WidgetType.READOUT;
-            try { wt = WidgetType.valueOf(t.getString("T")); } catch (IllegalArgumentException ignored) {}
-            var w = new Widget(wt, t.getFloat("X"), t.getFloat("Y"),
-                Math.max(0.08f, t.getFloat("W")), Math.max(0.08f, t.getFloat("H")),
+            try { wt = WidgetType.valueOf(raw); } catch (IllegalArgumentException ignored) {}
+            return new Widget(wt, t.getFloat("X"), t.getFloat("Y"),
+                Math.max(0.08f, t.getFloat("W")), Math.max(0.06f, t.getFloat("H")),
                 t.getString("L"), t.getString("G"), t.getFloat("Min"), t.getFloat("Max"), t.getInt("Col"));
-            w.active = t.getBoolean("Act");
-            w.pressedUntil = t.getLong("Pr");
-            return w;
         }
 
         void put(FriendlyByteBuf b) {
             b.writeEnum(type);
             b.writeFloat(x); b.writeFloat(y); b.writeFloat(w); b.writeFloat(h);
-            b.writeUtf(label, 32); b.writeUtf(target, 64);
+            b.writeUtf(label, 32); b.writeUtf(metric, 48);
             b.writeFloat(min); b.writeFloat(max); b.writeVarInt(colorIdx);
-            b.writeBoolean(active); b.writeLong(pressedUntil);
         }
 
         static Widget read(FriendlyByteBuf b) {
-            var w = new Widget(b.readEnum(WidgetType.class), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
-                b.readUtf(32), b.readUtf(64), b.readFloat(), b.readFloat(), b.readVarInt());
-            w.active = b.readBoolean();
-            w.pressedUntil = b.readLong();
-            return w;
+            return new Widget(b.readEnum(WidgetType.class), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
+                b.readUtf(32), b.readUtf(48), b.readFloat(), b.readFloat(), b.readVarInt());
         }
     }
 
     static List<Widget> defaultWidgets() {
         return List.of(
-            new Widget(WidgetType.SCHEMATIC, 0.04f, 0.06f, 0.92f, 0.36f, "LEVIATHAN", "schematic", 0f, 100f, 1),
-            new Widget(WidgetType.READOUT,   0.04f, 0.45f, 0.29f, 0.14f, "RPM", "rpm", 0f, 3600f, 0),
-            new Widget(WidgetType.READOUT,   0.35f, 0.45f, 0.30f, 0.14f, "POWER", "power_w", 0f, 1000000f, 1),
-            new Widget(WidgetType.GAUGE,     0.67f, 0.45f, 0.29f, 0.14f, "OPEN %", "opening", 0f, 100f, 4),
-            new Widget(WidgetType.GRAPH,     0.04f, 0.61f, 0.44f, 0.15f, "STEAM %", "steam_flow", 0f, 100f, 2),
-            new Widget(WidgetType.GAUGE,     0.50f, 0.61f, 0.46f, 0.15f, "LOAD %", "shaft_load", 0f, 100f, 5),
-            new Widget(WidgetType.BUTTON,    0.04f, 0.79f, 0.22f, 0.16f, "OPEN 100%", "set_opening:100", 0f, 1f, 0),
-            new Widget(WidgetType.BUTTON,    0.28f, 0.79f, 0.22f, 0.16f, "RESET", "reset_trip", 0f, 1f, 1),
-            new Widget(WidgetType.BUTTON,    0.52f, 0.79f, 0.21f, 0.16f, "TRIP", "trip", 0f, 1f, 3),
-            new Widget(WidgetType.LEVER,     0.75f, 0.79f, 0.21f, 0.16f, "BRAKE", "shaft_brake", 0f, 1f, 2)
+            // Row 1: 5 Status LEDs
+            new Widget(WidgetType.STATUS,    0.03f, 0.04f, 0.18f, 0.08f, "TRIPPED", "tripped", 0f, 1f, 3),
+            new Widget(WidgetType.STATUS,    0.22f, 0.04f, 0.18f, 0.08f, "MAINT", "maintenance", 0f, 1f, 2),
+            new Widget(WidgetType.STATUS,    0.41f, 0.04f, 0.18f, 0.08f, "BRAKE", "shaft_brake", 0f, 1f, 2),
+            new Widget(WidgetType.STATUS,    0.60f, 0.04f, 0.18f, 0.08f, "VENT IN", "vent_inlet", 0f, 1f, 1),
+            new Widget(WidgetType.STATUS,    0.79f, 0.04f, 0.18f, 0.08f, "VENT EX", "vent_exhaust", 0f, 1f, 1),
+            // Row 2: Full-span Animated Turbine Schematic
+            new Widget(WidgetType.SCHEMATIC, 0.03f, 0.14f, 0.94f, 0.34f, "LEVIATHAN TURBINE", "schematic", 0f, 100f, 1),
+            // Row 3: Primary Readouts & Gauges
+            new Widget(WidgetType.READOUT,   0.03f, 0.50f, 0.23f, 0.13f, "RPM", "rpm", 0f, 3600f, 0),
+            new Widget(WidgetType.READOUT,   0.27f, 0.50f, 0.23f, 0.13f, "TARGET RPM", "target_rpm", 0f, 3600f, 1),
+            new Widget(WidgetType.READOUT,   0.51f, 0.50f, 0.23f, 0.13f, "POWER", "power_w", 0f, 1000000f, 2),
+            new Widget(WidgetType.GAUGE,     0.75f, 0.50f, 0.22f, 0.13f, "OPENING", "opening", 0f, 100f, 4),
+            // Row 4: Flow, Load & Steam Inventories
+            new Widget(WidgetType.GAUGE,     0.03f, 0.65f, 0.23f, 0.13f, "STEAM FLOW", "steam_flow", 0f, 100f, 1),
+            new Widget(WidgetType.GAUGE,     0.27f, 0.65f, 0.23f, 0.13f, "SHAFT LOAD", "shaft_load", 0f, 100f, 5),
+            new Widget(WidgetType.READOUT,   0.51f, 0.65f, 0.23f, 0.13f, "INLET STEAM", "inlet_mb", 0f, 64000f, 1),
+            new Widget(WidgetType.READOUT,   0.75f, 0.65f, 0.22f, 0.13f, "EXHAUST", "exhaust_mb", 0f, 64000f, 4),
+            // Row 5: Live Trend Graphs
+            new Widget(WidgetType.GRAPH,     0.03f, 0.80f, 0.46f, 0.16f, "RPM TREND", "rpm", 0f, 3600f, 0),
+            new Widget(WidgetType.GRAPH,     0.51f, 0.80f, 0.46f, 0.16f, "POWER TREND", "power_w", 0f, 1000000f, 2)
         );
     }
 
@@ -189,29 +186,20 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         }
     }
 
-    record OpenEditor(BlockPos pos, String device, BlockPos interlockPos, List<BlockPos> masters,
-                      List<String> devices, List<String> metrics, List<String> actions, List<Widget> widgets) {
+    record OpenEditor(BlockPos pos, String device, List<String> devices, List<String> metrics, List<Widget> widgets) {
         static OpenEditor read(FriendlyByteBuf b) {
             BlockPos p = b.readBlockPos();
             String dev = b.readUtf(32);
-            BlockPos il = b.readBoolean() ? b.readBlockPos() : null;
-            int mc = Math.min(32, b.readVarInt()); var ms = new ArrayList<BlockPos>(mc);
-            for (int i = 0; i < mc; i++) ms.add(b.readBlockPos());
             var ds = readStrList(b, 128, 32);
             var mets = readStrList(b, 64, 48);
-            var acts = readStrList(b, 64, 64);
             int wc = Math.min(24, b.readVarInt()); var ws = new ArrayList<Widget>(wc);
             for (int i = 0; i < wc; i++) ws.add(Widget.read(b));
-            return new OpenEditor(p, dev, il, List.copyOf(ms), ds, mets, acts, List.copyOf(ws));
+            return new OpenEditor(p, dev, ds, mets, List.copyOf(ws));
         }
         void put(FriendlyByteBuf b) {
             b.writeBlockPos(pos); b.writeUtf(device, 32);
-            b.writeBoolean(interlockPos != null); if (interlockPos != null) b.writeBlockPos(interlockPos);
-            int mc = Math.min(32, masters.size()); b.writeVarInt(mc);
-            for (int i = 0; i < mc; i++) b.writeBlockPos(masters.get(i));
             writeStrList(b, devices, 128, 32);
             writeStrList(b, metrics, 64, 48);
-            writeStrList(b, actions, 64, 64);
             int wc = Math.min(24, widgets.size()); b.writeVarInt(wc);
             for (int i = 0; i < wc; i++) widgets.get(i).put(b);
         }
@@ -226,17 +214,15 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         }
     }
 
-    record SaveEditor(BlockPos pos, String device, BlockPos interlockPos, List<Widget> widgets) {
+    record SaveEditor(BlockPos pos, String device, List<Widget> widgets) {
         static SaveEditor read(FriendlyByteBuf b) {
             BlockPos p = b.readBlockPos(); String dev = b.readUtf(32);
-            BlockPos il = b.readBoolean() ? b.readBlockPos() : null;
             int wc = Math.min(24, b.readVarInt()); var ws = new ArrayList<Widget>(wc);
             for (int i = 0; i < wc; i++) ws.add(Widget.read(b));
-            return new SaveEditor(p, dev, il, List.copyOf(ws));
+            return new SaveEditor(p, dev, List.copyOf(ws));
         }
         void put(FriendlyByteBuf b) {
             b.writeBlockPos(pos); b.writeUtf(device, 32);
-            b.writeBoolean(interlockPos != null); if (interlockPos != null) b.writeBlockPos(interlockPos);
             int wc = Math.min(24, widgets.size()); b.writeVarInt(wc);
             for (int i = 0; i < wc; i++) widgets.get(i).put(b);
         }
@@ -259,8 +245,8 @@ final class LeviathanMonitor extends Block implements EntityBlock {
             LeviathanMonitor::onSaveEditor, Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
-    static void submitSave(BlockPos pos, String device, BlockPos interlockPos, List<Widget> widgets) {
-        NET.sendToServer(new SaveEditor(pos, device, interlockPos, widgets));
+    static void submitSave(BlockPos pos, String device, List<Widget> widgets) {
+        NET.sendToServer(new SaveEditor(pos, device, widgets));
     }
 
     private static void onSaveEditor(SaveEditor msg, Supplier<NetworkEvent.Context> supplier) {
@@ -280,7 +266,6 @@ final class LeviathanMonitor extends Block implements EntityBlock {
             for (Tile t : wall.values()) {
                 t.owner = who;
                 t.device = dev;
-                t.interlockPos = msg.interlockPos();
                 t.widgets.clear();
                 for (Widget w : msg.widgets()) t.widgets.add(w.copy());
                 t.sync();
@@ -295,20 +280,16 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         UUID who = tile.owner != null ? tile.owner : sp.getUUID();
         var state = UniversalLinkChannels.get(sp.serverLevel());
         var devs = state.ownedDevices(who);
-        var masters = StartupSequencer.findNearbyMasters(sp.serverLevel(), tile.getBlockPos(), 32);
         List<String> metrics = List.of("rpm", "target_rpm", "opening", "power_w", "shaft_load", "steam_flow",
-            "inlet_mb", "exhaust_mb", "tripped", "maintenance", "shaft_brake", "vent_inlet", "vent_exhaust");
-        List<String> actions = List.of("trip", "stop", "reset_trip", "shaft_brake", "brake_on", "brake_off",
-            "set_opening:100", "set_opening:50", "set_opening:0", "set_target_rpm:3600", "vent_inlet", "vent_exhaust");
+            "inlet_mb", "inlet_capacity_mb", "exhaust_mb", "exhaust_capacity_mb",
+            "tripped", "maintenance", "shaft_brake", "vent_inlet", "vent_exhaust");
         if (!tile.device.isEmpty() && UniversalLinkChannels.validName(tile.device)) {
             var snap = state.inspectDevice(sp.serverLevel(), who, tile.device);
             if (!snap.metrics().isEmpty()) metrics = new ArrayList<>(snap.metrics());
-            var cmds = IcsRorControl.presetActions(snap.commands());
-            if (!cmds.isEmpty()) actions = cmds;
         }
         var ws = tile.widgets.isEmpty() ? defaultWidgets() : tile.widgets;
         NET.send(PacketDistributor.PLAYER.with(() -> sp),
-            new OpenEditor(tile.getBlockPos(), tile.device, tile.interlockPos, masters, devs, metrics, actions, ws));
+            new OpenEditor(tile.getBlockPos(), tile.device, devs, metrics, ws));
     }
 
     private LeviathanMonitor() {
@@ -346,7 +327,6 @@ final class LeviathanMonitor extends Block implements EntityBlock {
                 && (!other.device.isEmpty() || !other.widgets.isEmpty())) {
                 tile.owner = other.owner;
                 tile.device = other.device;
-                tile.interlockPos = other.interlockPos;
                 tile.widgets.clear();
                 for (Widget w : other.widgets) tile.widgets.add(w.copy());
                 break;
@@ -402,61 +382,6 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         if (player.isShiftKeyDown() || tile.device.isEmpty()) {
             sendEditor(sp, tile);
             return InteractionResult.CONSUME;
-        }
-
-        // Check if player clicked on a 3D BUTTON or LEVER widget on the multiblock face
-        if (hit.getDirection() == face) {
-            Vec3 rel = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
-            float lu = (float) switch (face) {
-                case NORTH -> 1.0 - rel.x;
-                case SOUTH -> rel.x;
-                case EAST -> 1.0 - rel.z;
-                case WEST -> rel.z;
-                default -> rel.x;
-            };
-            float lv = (float) (1.0 - rel.y);
-            float gu = (layout.localU() + Math.max(0f, Math.min(1f, lu))) / Math.max(1, layout.width());
-            float gv = (layout.localV() + Math.max(0f, Math.min(1f, lv))) / Math.max(1, layout.height());
-
-            var ws = tile.widgets.isEmpty() ? defaultWidgets() : tile.widgets;
-            for (int i = 0; i < ws.size(); i++) {
-                Widget w = ws.get(i);
-                if ((w.type == WidgetType.BUTTON || w.type == WidgetType.LEVER) && w.contains(gu, gv)) {
-                    if (tile.interlockPos != null) {
-                        var il = StartupSequencer.checkInterlock(sp.serverLevel(), tile.interlockPos);
-                        if (!il.released()) {
-                            l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
-                            sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()), true);
-                            return InteractionResult.CONSUME;
-                        }
-                    }
-                    long now = l.getGameTime();
-                    boolean on = w.type == WidgetType.LEVER ? !w.active : true;
-                    for (Tile t : wall.values()) {
-                        if (t.widgets.isEmpty()) t.widgets.addAll(defaultWidgets());
-                        if (i < t.widgets.size()) {
-                            Widget tw = t.widgets.get(i);
-                            if (w.type == WidgetType.LEVER) tw.active = on;
-                            else tw.pressedUntil = now + 10;
-                        }
-                        t.sync();
-                    }
-                    l.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5f, on ? 1.15f : 0.85f);
-                    String raw = w.target.trim();
-                    String cmd = raw;
-                    String param = on ? "1" : "0";
-                    int colon = raw.indexOf(':');
-                    if (colon > 0) {
-                        cmd = raw.substring(0, colon);
-                        param = raw.substring(colon + 1);
-                    }
-                    UUID who = tile.owner != null ? tile.owner : sp.getUUID();
-                    var res = UniversalLinkChannels.get(sp.serverLevel()).dispatchDeviceControl(sp.serverLevel(), who, tile.device, cmd, param);
-                    sp.displayClientMessage(Component.literal(w.label + ": " + res.message()), true);
-                    sampleNow(sp.serverLevel(), tile, true);
-                    return InteractionResult.CONSUME;
-                }
-            }
         }
 
         sp.displayClientMessage(Component.translatable("ied.leviathan_mon.status", tile.device, layout.width() + "x" + layout.height()), true);
@@ -563,7 +488,6 @@ final class LeviathanMonitor extends Block implements EntityBlock {
     static final class Tile extends BlockEntity {
         UUID owner;
         String device = "";
-        BlockPos interlockPos;
         final List<Widget> widgets = new ArrayList<>();
         ThermalWall.Layout cachedLayout;
         long layoutTick = Long.MIN_VALUE;
@@ -585,7 +509,6 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         private void writeView(CompoundTag tag) {
             if (owner != null) tag.putUUID("Owner", owner);
             if (!device.isEmpty()) tag.putString("Device", device);
-            if (interlockPos != null) tag.putLong("InterlockPos", interlockPos.asLong());
             var list = new ListTag();
             for (Widget w : widgets) list.add(w.toNbt());
             tag.put("Widgets", list);
@@ -599,11 +522,19 @@ final class LeviathanMonitor extends Block implements EntityBlock {
             super.load(tag);
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             device = tag.getString("Device");
-            interlockPos = tag.contains("InterlockPos") ? BlockPos.of(tag.getLong("InterlockPos")) : null;
             widgets.clear();
+            boolean legacyControlFound = false;
             if (tag.contains("Widgets", Tag.TAG_LIST)) {
                 var list = tag.getList("Widgets", Tag.TAG_COMPOUND);
-                for (int i = 0; i < list.size(); i++) widgets.add(Widget.fromNbt(list.getCompound(i)));
+                for (int i = 0; i < list.size(); i++) {
+                    Widget w = Widget.fromNbt(list.getCompound(i));
+                    if (w == null) legacyControlFound = true;
+                    else widgets.add(w);
+                }
+            }
+            if (legacyControlFound) {
+                widgets.clear();
+                widgets.addAll(defaultWidgets());
             }
             cachedLayout = null;
         }
