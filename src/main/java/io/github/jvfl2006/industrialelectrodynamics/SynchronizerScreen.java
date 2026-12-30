@@ -136,7 +136,7 @@ final class SynchronizerScreen extends Screen {
         g.fill(x, y, x + 420, y + 270, 0xf0161f26);
         g.fill(x, y, x + 420, y + 22, 0xff28353e);
         g.fill(x, y, x + 420, y + 2, data.getBoolean("ready") ? 0xff00e676 : 0xff00e5ff);
-        line(g, title.getString() + "  [3x4x3 HEAVY]", 8, 7, 0xffe6f2f6);
+        line(g, title.getString() + "  [5x4x3 HEAVY]", 8, 7, 0xffe6f2f6);
 
         // Animated Synchroscope Dial (left side)
         int cx = x + 68, cy = y + 88;

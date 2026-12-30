@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.BlockHitResult;
 
-final class IndustrialCabinetSection extends Block {
+final class IndustrialCabinetSection extends Block implements IedTerminalProvider {
     static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
     static final IntegerProperty CELL=IntegerProperty.create("cell",1,71);
     final CabinetLayout layout;
@@ -30,6 +30,14 @@ final class IndustrialCabinetSection extends Block {
         l.scheduleTick(p,this,200);
     }
     private BlockPos master(BlockPos p,BlockState s){return CabinetAssembly.master(p,s.getValue(FACING),layout,s.getValue(CELL));}
+    @Override public BlockPos nativeMaster(BlockPos p,BlockState s){return master(p,s);}
+    @Override public int terminalCount(){return layout==CabinetLayout.SYNC?6:0;}
+    @Override public boolean acceptsNativeCable(BlockState s,NativeCableMaterial material){return layout==CabinetLayout.SYNC;}
+    @Override public IedTerminalBox nativeTerminal(BlockState s,int index){
+        if(layout!=CabinetLayout.SYNC||index<0||index>=6)return null;
+        return s.getValue(CELL)==CabinetGeometry.syncBushingCellIndex(index)
+            ?CabinetGeometry.syncBushingLocalTerminal(index,s.getValue(FACING)):null;
+    }
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
         if(!s.is(next.getBlock())&&!l.isClientSide){
             var q=master(p,s);NativeAuthorityRuntime.routeSectionRemoved(l,q,p,s);if(l.hasChunkAt(q)){

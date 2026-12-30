@@ -75,11 +75,48 @@ final class CabinetGeometry {
             large[j]=new IedTerminalBox(label,xx-1.5,yy-1.8,0,xx+1.5,yy+1.8,3).withColor(new int[]{0xbd6650,0xd7b958,0x6f96c3,0x999a8c}[column]);
         }
         var legacyShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(shape,net.minecraft.core.Direction.NORTH);
-        var largeShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
+        var largeShape=io.github.jvfl2006.industrialelectrodynamics.base.IedVoxelShaper.forHorizontal(
+            kind==ProtectionKind.SYNC?Block.box(0,0,0,16,16,16):Block.box(0,0,3,16,16,16),net.minecraft.core.Direction.NORTH);
         block.setTerminalCollection(IedTerminalCollection.builder(block)
-            .forAllStatesExcept(state->IedTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:terminals,terminal->switch(state.getValue(HORIZONTAL_FACING)){
-                case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();
-            }),EquipmentMotionProperties.MOTION,EquipmentMotionProperties.TRIPPED)
+            .forAllStatesExcept(state->{
+                var facing=state.getValue(HORIZONTAL_FACING);
+                if(kind==ProtectionKind.SYNC&&state.getValue(CabinetAssembly.LARGE)){
+                    var syncBoxes=new IedTerminalBox[6];
+                    for(int j=0;j<6;j++)syncBoxes[j]=syncBushingCanonicalTerminal(j,facing);
+                    return IedTerminalCollection.each(syncBoxes,t->t);
+                }
+                return IedTerminalCollection.each(state.getValue(CabinetAssembly.LARGE)?large:terminals,terminal->switch(facing){
+                    case NORTH->terminal;case EAST->terminal.rotateAroundY(90);case SOUTH->terminal.rotateAroundY(180);case WEST->terminal.rotateAroundY(-90);default->throw new IllegalStateException();
+                });
+            },EquipmentMotionProperties.MOTION,EquipmentMotionProperties.TRIPPED)
             .withShapeMapper(state->(state.getValue(CabinetAssembly.LARGE)?largeShape:legacyShape).get(state.getValue(HORIZONTAL_FACING))).build());
+    }
+
+    static int syncBushingCellIndex(int index){
+        int col=(index%3)*2; // 0=A (x=0), 1=B (x=2), 2=C (x=4) across 5-wide structure
+        int z=index<3?2:0; // 0..2 GEN (back z=2), 3..5 BUS (front z=0)
+        return 3*(CabinetLayout.SYNC.width*CabinetLayout.SYNC.depth)+z*CabinetLayout.SYNC.width+col;
+    }
+
+    static IedTerminalBox syncBushingLocalTerminal(int index,net.minecraft.core.Direction facing){
+        int col=index%3;
+        boolean gen=index<3;
+        String label=(gen?"GEN ":"BUS ")+(char)('A'+col);
+        int color=new int[]{0xbd6650,0xd7b958,0x6f96c3}[col];
+        double zMin=gen?2.5:8.5,zMax=gen?7.5:13.5;
+        var base=new IedTerminalBox(Component.literal(label),5.5,11.5,zMin,10.5,16.0,zMax).withColor(color);
+        return switch(facing){
+            case NORTH->base;
+            case EAST->base.rotateAroundY(90);
+            case SOUTH->base.rotateAroundY(180);
+            case WEST->base.rotateAroundY(-90);
+            default->base;
+        };
+    }
+
+    static IedTerminalBox syncBushingCanonicalTerminal(int index,net.minecraft.core.Direction facing){
+        var local=syncBushingLocalTerminal(index,facing);
+        var cell=CabinetAssembly.cell(net.minecraft.core.BlockPos.ZERO,facing,CabinetLayout.SYNC,syncBushingCellIndex(index));
+        return local.offset(cell.getX(),cell.getY(),cell.getZ());
     }
 }

@@ -28,6 +28,12 @@ final class NativeProtectionBlock extends IedHorizontalDeviceBlock implements Ie
     @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,net.minecraft.world.entity.LivingEntity placer,ItemStack stack){super.setPlacedBy(l,p,s,placer,stack);CabinetAssembly.place(l,p,s);}
     @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){CabinetAssembly.remove(l,p,s,next);super.onRemove(s,l,p,next,moving);}
     @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState s){return s.getValue(CabinetAssembly.LARGE)?net.minecraft.world.level.material.PushReaction.BLOCK:super.getPistonPushReaction(s);}
+    @Override public BlockPos nativeTerminalCell(BlockPos p,BlockState s,int index){
+        if(kind==ProtectionKind.SYNC&&s.getValue(CabinetAssembly.LARGE)&&index>=0&&index<6){
+            return CabinetAssembly.cell(p,s.getValue(HORIZONTAL_FACING),CabinetLayout.SYNC,CabinetGeometry.syncBushingCellIndex(index));
+        }
+        return super.nativeTerminalCell(p,s,index);
+    }
     @Override public Class<IedDeviceBlockEntity> getBlockEntityClass(){return IedDeviceBlockEntity.class;}
     @Override public BlockEntityType<? extends IedDeviceBlockEntity> getBlockEntityType(){return LabRegistry.PROTECTION_ENTITY.get();}
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player pl,InteractionHand h,BlockHitResult hit){

@@ -5,7 +5,7 @@ enum CabinetLayout {
     LINE("three_phase_line",2,2,1),
     BREAKER("three_phase_breaker",3,3,2),
     RCD4("residual_current_breaker_4p",1,2,1),
-    SYNC("sync_check_breaker_mv",3,4,3),
+    SYNC("sync_check_breaker_mv",5,4,3),
     THERMAL("thermal_overload_relay",2,2,1),
     PHASE("phase_monitor_relay",1,2,1),
     RECTIFIER("rectifier_three_phase",3,3,2),
