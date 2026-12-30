@@ -3553,5 +3553,6 @@
   "ied.rormulti.range_on": "Range ON",
   "ied.rormulti.range_off": "Range OFF",
   "ied.rormulti.save": "Save",
-  "ied.rormulti.input_changed": "Input %s: %s"
+  "ied.rormulti.input_changed": "Input %s: %s",
+  "block.industrialelectrodynamics.signal_lamp": "3D Configurable Signal Lamp"
 }

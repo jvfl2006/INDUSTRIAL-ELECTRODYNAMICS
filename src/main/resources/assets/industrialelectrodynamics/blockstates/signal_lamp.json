@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/signal_lamp"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/signal_lamp",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/signal_lamp",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/signal_lamp",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "industrialelectrodynamics:block/signal_lamp",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "industrialelectrodynamics:block/signal_lamp",
+      "x": 90
+    }
+  }
+}

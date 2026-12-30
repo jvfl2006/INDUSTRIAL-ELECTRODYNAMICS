@@ -3553,5 +3553,6 @@
   "ied.rormulti.range_on": "Faixa ON",
   "ied.rormulti.range_off": "Faixa OFF",
   "ied.rormulti.save": "Salvar",
-  "ied.rormulti.input_changed": "Entrada %s: %s"
+  "ied.rormulti.input_changed": "Entrada %s: %s",
+  "block.industrialelectrodynamics.signal_lamp": "Lâmpada Piloto 3D Configurável"
 }
