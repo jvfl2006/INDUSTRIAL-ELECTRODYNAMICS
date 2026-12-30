@@ -42,11 +42,11 @@ class StartupSequencerLogicTest {
         assertTrue(out3.masterPermissive());
         assertFalse(out3.revokedMaster());
 
-        // Upstream water drops! Stage 1 fails, Stage 2 locks, masterReleased is revoked!
+        // Upstream water drops! Stage 1 fails, Stage 2 locks, but masterReleased stays latched during operation
         metrics.put("water_pct", 40.0);
         var out4 = StartupSequencerLogic.evaluate(configs, runtimes, true, true, reader);
-        assertFalse(out4.masterPermissive());
-        assertTrue(out4.revokedMaster());
+        assertTrue(out4.masterPermissive());
+        assertFalse(out4.revokedMaster());
         assertEquals(StageState.CONDITION_FAILED, runtimes.get(0).state);
         assertEquals(StageState.LOCKED_PREVIOUS, runtimes.get(1).state);
     }

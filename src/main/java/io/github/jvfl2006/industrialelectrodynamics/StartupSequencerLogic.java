@@ -187,13 +187,14 @@ public final class StartupSequencerLogic {
         }
 
         boolean allEnabledConfirmed = !lotoLockout && selfTestDone && enabledCount > 0 && allPreviousConfirmed;
-        boolean revoked = currentlyMasterReleased && !allEnabledConfirmed;
-        if (allEnabledConfirmed && !currentlyMasterReleased && firstBlocker.isEmpty()) {
+        boolean permissive = currentlyMasterReleased ? (!lotoLockout && selfTestDone && enabledCount > 0) : allEnabledConfirmed;
+        boolean revoked = currentlyMasterReleased && !permissive;
+        if (permissive && !currentlyMasterReleased && firstBlocker.isEmpty()) {
             firstBlocker = "Aguardando chave MASTER RELEASE";
         } else if (enabledCount == 0 && firstBlocker.isEmpty()) {
             firstBlocker = "Nenhuma etapa configurada";
         }
-        return new StepOutcome(allEnabledConfirmed, revoked, firstBlocker);
+        return new StepOutcome(permissive, revoked, firstBlocker);
     }
 
     public record DeviceProbe(String deviceName, List<String> metrics) {}
