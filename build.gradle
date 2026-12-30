@@ -168,18 +168,7 @@ tasks.named('processResources') {
     from(leviathanAudioResources)
 }
 
-def sirenAudioResources = layout.buildDirectory.dir('generated/iedSirenAudio')
-tasks.register('generateSirenAudio', Exec) {
-    inputs.file('tools/generate_siren_audio.py')
-    outputs.dir(sirenAudioResources)
-    commandLine(System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3',
-        'tools/generate_siren_audio.py', sirenAudioResources.get().asFile.absolutePath)
-}
-
-tasks.named('processResources') {
-    dependsOn 'generateSirenAudio'
-    from(sirenAudioResources)
-}
+// Procedural siren audio replaced by official HBM siren .ogg files in src/main/resources/assets/industrialelectrodynamics/sounds/siren/
 
 def leviathanPartResources = layout.buildDirectory.dir('generated/iedLeviathanParts')
 tasks.register('generateLeviathanPartTextures', Exec) {

@@ -32,15 +32,17 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
-/** 3D Industrial Siren & Beacon with 20 procedural sounds, Redstone/Rule triggers, Test Sound, and ACK mute. */
+/** 3D Industrial Siren & Beacon with all 25 HBM alarm/siren sounds, Redstone/Rule triggers, Test Sound, and ACK mute. */
 public final class IndustrialSiren extends Block implements EntityBlock {
     static final String ID = "industrial_siren";
     static final String[] SOUND_NAMES = {
-        "Nuclear Whoop", "Air Raid", "Klaxon Horn", "SCRAM Bell",
-        "Warn Beep", "Geiger Burst", "Steam Whistle", "Chime Info",
-        "Containment", "Reactor Trip", "Coolant Low", "Overtemp Pulse",
-        "Grid Fault", "Overspeed", "Evacuate", "All Clear",
-        "Relay Buzzer", "Sonar Ping", "Arc Alarm", "Master Caution"
+        "HBM Regular Siren", "HBM Classic Siren", "HBM AMS Siren", "HBM Beep Siren",
+        "HBM Sweep Siren", "HBM Strider Siren", "HBM Nostromo", "HBM Air Raid",
+        "HBM Klaxon", "HBM FO Klaxon A", "HBM FO Klaxon B", "HBM EAS Alarm",
+        "HBM Hatch Alarm", "HBM Autopilot", "HBM Blast Door", "HBM APC Loop",
+        "HBM APC Pass", "HBM Bank Alarm", "HBM Container", "HBM Razortrain",
+        "HBM Chime", "HBM Siren Choir", "HBM Soyuz Alarm", "HBM Gambit",
+        "HBM Train Horn"
     };
 
     static final RegistryObject<IndustrialSiren> BLOCK = LabRegistry.BLOCKS.register(ID, IndustrialSiren::new);

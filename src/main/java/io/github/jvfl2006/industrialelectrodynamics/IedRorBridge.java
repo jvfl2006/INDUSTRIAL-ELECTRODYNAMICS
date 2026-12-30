@@ -134,6 +134,22 @@ public final class IedRorBridge {
                     FUNCTION+"shaft_brake!on|off",FUNCTION+"vent_inlet",FUNCTION+"vent_exhaust",
                     FUNCTION+"set_opening!percent (0-100)",FUNCTION+"set_target_rpm!rpm (0-1600)",
                     FUNCTION+"brake_on",FUNCTION+"brake_off"));
+            }else if(device instanceof GeneratorElectricalEntity gen){
+                String type=gen.nativeDeviceType();
+                if(EmbeddedGeneratorDevices.acOutput(type)){
+                    list.add(FUNCTION+"enable");
+                    list.add(FUNCTION+"disable");
+                    list.add(FUNCTION+"reset_trip");
+                }else if(EmbeddedGeneratorDevices.RHEOSTAT.equals(type)){
+                    list.add(FUNCTION+"step_rheostat");
+                }else if(EmbeddedGeneratorDevices.CARBON.equals(type)){
+                    list.add(FUNCTION+"step_trim");
+                }
+            }else if(device instanceof NativeCabinetEntity cab&&"protection:SYNC".equals(cab.nativeDeviceType())){
+                list.add(FUNCTION+"arm");
+                list.add(FUNCTION+"close");
+                list.add(FUNCTION+"open");
+                list.add(FUNCTION+"reset");
             }else if(device instanceof IedSourceControl){
                 list.add(FUNCTION+"enable");
                 list.add(FUNCTION+"disable");
@@ -172,6 +188,27 @@ public final class IedRorBridge {
             boolean handled;
             if(device instanceof LeviathanPartEntity turbine){
                 handled=turbine.rorCommand(action,params);
+            }else if(device instanceof GeneratorElectricalEntity gen){
+                String type=gen.nativeDeviceType();
+                if(EmbeddedGeneratorDevices.acOutput(type)){
+                    handled=switch(action){
+                        case "enable","disable"->configureAcCollector(server,gen,"enable".equals(action),false);
+                        case "reset_trip"->configureAcCollector(server,gen,false,true);
+                        default->false;
+                    };
+                }else if(EmbeddedGeneratorDevices.RHEOSTAT.equals(type)&&"step_rheostat".equals(action)){
+                    gen.adjustRheostat(server);
+                    handled=true;
+                }else if(EmbeddedGeneratorDevices.CARBON.equals(type)&&"step_trim".equals(action)){
+                    gen.adjustTrim(server);
+                    handled=true;
+                }else handled=false;
+            }else if(device instanceof NativeCabinetEntity cab&&"protection:SYNC".equals(cab.nativeDeviceType())){
+                if(NativeAuthorityRuntime.suppressed(server)&&(action.equals("arm")||action.equals("close")||action.equals("open")||action.equals("reset"))){
+                    CompoundTag cfg=new CompoundTag();
+                    cfg.putBoolean(action,true);
+                    handled=NativeAuthorityRuntime.configureFamily(server,cab,cfg);
+                }else handled=false;
             }else if(device instanceof IedSourceControl source){
                 handled=switch(action){
                     case "enable"->{source.setEnabled(true);yield true;}
@@ -193,5 +230,22 @@ public final class IedRorBridge {
         }catch(RuntimeException|LinkageError error){
             return "Exception: IED machine rejected "+action;
         }
+    }
+
+    private static boolean configureAcCollector(ServerLevel server,GeneratorElectricalEntity gen,boolean enable,boolean reset){
+        if(!NativeAuthorityRuntime.suppressed(server))return false;
+        CompoundTag panel=NativeAuthorityRuntime.livePanel(server,gen);
+        if(panel==null||panel.getBoolean("numericalSuspended"))return false;
+        CompoundTag cfg=new CompoundTag();
+        if(reset){
+            cfg.putBoolean("reset",true);
+        }else{
+            cfg.putInt("poles",panel.contains("poles",99)?panel.getInt("poles"):4);
+            cfg.putDouble("voltageLimit",panel.contains("voltageLimit",99)?panel.getDouble("voltageLimit"):25000);
+            cfg.putDouble("currentLimit",panel.contains("currentLimit",99)?panel.getDouble("currentLimit"):2000);
+            if(panel.contains("temperatureLimit",99))cfg.putDouble("temperatureLimit",panel.getDouble("temperatureLimit"));
+            cfg.putBoolean("enabled",enable);
+        }
+        return NativeAuthorityRuntime.configureFamily(server,gen,cfg);
     }
 }

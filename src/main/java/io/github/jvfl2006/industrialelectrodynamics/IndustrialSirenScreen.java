@@ -154,7 +154,7 @@ final class IndustrialSirenScreen extends Screen {
     }
 
     private Component soundLabel() {
-        return Component.literal((soundIdx + 1) + "/20 " + IndustrialSiren.SOUND_NAMES[soundIdx]);
+        return Component.literal((soundIdx + 1) + "/" + IndustrialSiren.SOUND_NAMES.length + " " + IndustrialSiren.SOUND_NAMES[soundIdx]);
     }
     private Component rsLabel() { return Component.literal("Redstone: " + (redstoneOn ? "ON" : "OFF")); }
     private Component ruleLabel() { return Component.literal("Rule: " + (ruleOn ? "ON" : "OFF")); }

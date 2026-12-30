@@ -84,7 +84,7 @@ final class ModularPanel extends Block implements EntityBlock {
         if(!player.isShiftKeyDown()&&i>=0&&tile.layout.widgets().get(i).control()){
             if(tile.interlockPos!=null){
                 var il=StartupSequencer.checkInterlock(sp.serverLevel(),tile.interlockPos);
-                if(!il.released()){
+                if(!il.released()&&!KeypadSecurity.isUnsafeTestActive(sp.serverLevel(),pos,tile.interlockPos)){
                     l.playSound(null,pos,net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),net.minecraft.sounds.SoundSource.BLOCKS,.7f,.6f);
                     sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: "+il.blocker()),true);
                     return InteractionResult.CONSUME;
@@ -110,7 +110,15 @@ final class ModularPanel extends Block implements EntityBlock {
             }
             PanelWire.sampleNow(sp.serverLevel(),tile);
             l.playSound(null,pos,net.minecraft.sounds.SoundEvents.LEVER_CLICK,net.minecraft.sounds.SoundSource.BLOCKS,.35f,.95f);
-        }else PanelWire.open(sp,tile);
+        }else{
+            var ed=KeypadSecurity.canEdit(sp.serverLevel(),pos);
+            if(!ed.allowed()){
+                l.playSound(null,pos,net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),net.minecraft.sounds.SoundSource.BLOCKS,.7f,.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()),true);
+                return InteractionResult.CONSUME;
+            }
+            PanelWire.open(sp,tile);
+        }
         return InteractionResult.CONSUME;
     }
     static final class Tile extends BlockEntity {

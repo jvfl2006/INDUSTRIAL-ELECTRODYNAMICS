@@ -210,6 +210,12 @@ public final class PilotStatusBank extends Block implements EntityBlock {
         if (!(pl instanceof ServerPlayer sp) || !(l.getBlockEntity(pos) instanceof Tile tile) || !tile.allowed(sp)) {
             return InteractionResult.FAIL;
         }
+        var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+        if (!ed.allowed()) {
+            l.playSound(null, pos, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 0.6f);
+            sp.displayClientMessage(Component.literal(ed.reason()), true);
+            return InteractionResult.CONSUME;
+        }
         UUID who = tile.owner != null ? tile.owner : sp.getUUID();
         var devs = UniversalLinkChannels.get(sp.serverLevel()).ownedDevices(who);
         NET.send(PacketDistributor.PLAYER.with(() -> sp), new OpenScreen(pos, Arrays.asList(tile.lamps), devs));

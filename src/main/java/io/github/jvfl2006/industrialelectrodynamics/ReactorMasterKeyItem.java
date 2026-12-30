@@ -51,12 +51,30 @@ public final class ReactorMasterKeyItem extends Item {
         return tag != null ? tag.getString("KeySerial") : "";
     }
 
+    public static net.minecraft.core.BlockPos selectedKeypad(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof ReactorMasterKeyItem) || !stack.hasTag()) return null;
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.contains("SelectedKeypad") ? net.minecraft.core.BlockPos.of(tag.getLong("SelectedKeypad")) : null;
+    }
+
+    public static void setSelectedKeypad(ItemStack stack, net.minecraft.core.BlockPos pos) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof ReactorMasterKeyItem)) return;
+        CompoundTag tag = stack.getOrCreateTag();
+        if (pos == null) tag.remove("SelectedKeypad");
+        else tag.putLong("SelectedKeypad", pos.asLong());
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide) {
-            String serial = ensureBoundSerial(stack, player);
-            player.displayClientMessage(Component.literal("Chave Mestre: " + serial).withStyle(ChatFormatting.GOLD), true);
+            if (player.isShiftKeyDown() && selectedKeypad(stack) != null) {
+                setSelectedKeypad(stack, null);
+                player.displayClientMessage(Component.literal("Seleção de teclado limpa (Modo Chave Mestra normal)").withStyle(ChatFormatting.YELLOW), true);
+            } else {
+                String serial = ensureBoundSerial(stack, player);
+                player.displayClientMessage(Component.literal("Chave Mestre: " + serial).withStyle(ChatFormatting.GOLD), true);
+            }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -72,6 +90,11 @@ public final class ReactorMasterKeyItem extends Item {
             if (!owner.isEmpty()) {
                 tooltip.add(Component.literal("Operador: " + owner).withStyle(ChatFormatting.AQUA));
             }
+        }
+        var kp = selectedKeypad(stack);
+        if (kp != null) {
+            tooltip.add(Component.literal("Selecionando blocos p/ Keypad: " + kp.toShortString()).withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.literal("Shift+Clique no ar para limpar").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

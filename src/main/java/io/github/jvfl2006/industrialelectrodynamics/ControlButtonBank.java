@@ -230,6 +230,12 @@ public final class ControlButtonBank extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (pl.isShiftKeyDown() || pl.getItemInHand(hand).getItem() instanceof UniversalLinkItem) {
+            var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+            if (!ed.allowed()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile);
             return InteractionResult.CONSUME;
         }
@@ -248,12 +254,18 @@ public final class ControlButtonBank extends Block implements EntityBlock {
         int idx = row * 2 + col;
         SlotConfig sc = tile.slots[idx];
         if (sc.device().isEmpty() || sc.action().isEmpty()) {
+            var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+            if (!ed.allowed()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile);
             return InteractionResult.CONSUME;
         }
         if (tile.interlockPos != null) {
             var il = StartupSequencer.checkInterlock(sp.serverLevel(), tile.interlockPos);
-            if (!il.released()) {
+            if (!il.released() && !KeypadSecurity.isUnsafeTestActive(sp.serverLevel(), pos, tile.interlockPos)) {
                 l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
                 sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()), true);
                 return InteractionResult.CONSUME;

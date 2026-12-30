@@ -264,6 +264,12 @@ public final class ProtectionRelay extends Block implements EntityBlock {
         if (!(player instanceof ServerPlayer sp) || !(l.getBlockEntity(pos) instanceof Tile tile) || !tile.allowed(sp)) {
             return InteractionResult.FAIL;
         }
+        var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+        if (!ed.allowed()) {
+            l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+            sp.displayClientMessage(Component.literal(ed.reason()), true);
+            return InteractionResult.CONSUME;
+        }
         sendOpen(sp, tile);
         return InteractionResult.CONSUME;
     }

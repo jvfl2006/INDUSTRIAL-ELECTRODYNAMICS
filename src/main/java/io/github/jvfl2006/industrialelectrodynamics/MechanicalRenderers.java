@@ -106,7 +106,10 @@ public final class MechanicalRenderers{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack ps,MultiBufferSource b,int light,int overlay){
       var s=e.getBlockState();var k=ProtectionKind.valueOf(e.nativeDeviceType().substring(11));boolean trip=s.getValue(EquipmentMotionProperties.TRIPPED);float f=e.visualMotion(partial);
       ps.pushPose();orient(ps,s);
-      if(s.getValue(CabinetAssembly.LARGE)){cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",13.2,8,0,14.5,9.1,.45);ps.pushPose();ps.translate(0,1.2*f/16,0);cube(ps,b,light,overlay,"silver",6.5,7.2,0,9.5,8.4,.65);ps.popPose();ps.popPose();return;}
+      if(s.getValue(CabinetAssembly.LARGE)){
+         if(k==ProtectionKind.SYNC){HeavySynchronizerRenderer.render(e,partial,ps,b,light,overlay);ps.popPose();return;}
+         cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",13.2,8,0,14.5,9.1,.45);ps.pushPose();ps.translate(0,1.2*f/16,0);cube(ps,b,light,overlay,"silver",6.5,7.2,0,9.5,8.4,.65);ps.popPose();ps.popPose();return;
+      }
       if(!k.surge()){
          // Ganged handle moves as one piece; red flag denotes a latched trip.
          ps.pushPose();ps.translate(0,2.1*f/16,0);cube(ps,b,light,overlay,"black",2,5,0,14,6.4,.55);
@@ -116,6 +119,10 @@ public final class MechanicalRenderers{
       cube(ps,b,trip?0xF000F0:light,overlay,trip?"red":"led",12,9,0,13.7,10.2,.55);
       ps.popPose();
    }
+   @Override public boolean shouldRenderOffScreen(IedDeviceBlockEntity e){
+      var s=e.getBlockState();return s.hasProperty(CabinetAssembly.LARGE)&&s.getValue(CabinetAssembly.LARGE)&&"protection:SYNC".equals(e.nativeDeviceType());
+   }
+   @Override public int getViewDistance(){return 128;}
  }
  private static final class HvdcRenderer implements BlockEntityRenderer<IedDeviceBlockEntity>{
    @Override public void render(IedDeviceBlockEntity e,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){

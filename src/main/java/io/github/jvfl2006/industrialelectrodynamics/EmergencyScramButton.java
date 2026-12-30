@@ -160,6 +160,12 @@ public final class EmergencyScramButton extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (pl.isShiftKeyDown() || pl.getItemInHand(hand).getItem() instanceof UniversalLinkItem) {
+            var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+            if (!ed.allowed()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile);
             return InteractionResult.CONSUME;
         }

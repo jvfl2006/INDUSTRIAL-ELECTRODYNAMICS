@@ -216,6 +216,12 @@ final class DeskControlBlock extends Block implements EntityBlock {
             String sel = UniversalLinkItem.selected(held);
             String kind = UniversalLinkItem.selectedKind(held);
             if (UniversalLinkItem.KIND_DEVICE.equals(kind) && !sel.isEmpty()) {
+                var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+                if (!ed.allowed()) {
+                    l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                    sp.displayClientMessage(Component.literal(ed.reason()), true);
+                    return InteractionResult.CONSUME;
+                }
                 UUID who = tile.owner != null ? tile.owner : sp.getUUID();
                 if (UniversalLinkChannels.get(sp.serverLevel()).ownedDevice(who, sel) != null) {
                     tile.owner = who;
@@ -227,13 +233,19 @@ final class DeskControlBlock extends Block implements EntityBlock {
             }
         }
         if (player.isShiftKeyDown() || tile.device.isEmpty() || tile.action.isEmpty()) {
+            var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+            if (!ed.allowed()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile, null);
             return InteractionResult.CONSUME;
         }
 
         if (tile.interlockPos != null) {
             var il = StartupSequencer.checkInterlock(sp.serverLevel(), tile.interlockPos);
-            if (!il.released()) {
+            if (!il.released() && !KeypadSecurity.isUnsafeTestActive(sp.serverLevel(), pos, tile.interlockPos)) {
                 l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
                 sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()), true);
                 return InteractionResult.CONSUME;

@@ -201,17 +201,19 @@ public final class RotarySelectorSwitch extends Block implements EntityBlock {
         if (!(pl instanceof ServerPlayer sp) || !(l.getBlockEntity(pos) instanceof Tile tile) || !tile.allowed(sp)) {
             return InteractionResult.FAIL;
         }
-        if (pl.isShiftKeyDown() || pl.getItemInHand(hand).getItem() instanceof UniversalLinkItem) {
-            sendOpen(sp, tile, null);
-            return InteractionResult.CONSUME;
-        }
-        if (tile.device.isEmpty()) {
+        if (pl.isShiftKeyDown() || pl.getItemInHand(hand).getItem() instanceof UniversalLinkItem || tile.device.isEmpty()) {
+            var ed = KeypadSecurity.canEdit(sp.serverLevel(), pos);
+            if (!ed.allowed()) {
+                l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal(ed.reason()), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile, null);
             return InteractionResult.CONSUME;
         }
         if (tile.interlockPos != null) {
             var il = StartupSequencer.checkInterlock(sp.serverLevel(), tile.interlockPos);
-            if (!il.released()) {
+            if (!il.released() && !KeypadSecurity.isUnsafeTestActive(sp.serverLevel(), pos, tile.interlockPos)) {
                 l.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
                 sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()), true);
                 return InteractionResult.CONSUME;
