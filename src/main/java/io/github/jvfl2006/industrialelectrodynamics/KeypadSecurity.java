@@ -18,9 +18,14 @@ public final class KeypadSecurity extends SavedData {
 
     private static final String DATA_NAME = "ied_keypad_security_v1";
 
+    public static final int MODE_SUBSTITUTE = 0;
+    public static final int MODE_COMPLEMENT_2FA = 1;
+
     public static final class Entry {
         public int role = ROLE_SEQUENCER;
         public boolean unlocked = false;
+        public boolean isCardReader = false;
+        public int mode = MODE_SUBSTITUTE;
         public BlockPos partnerPos;
         public BlockPos masterPos;
         public final LinkedHashSet<BlockPos> targets = new LinkedHashSet<>();
@@ -43,6 +48,8 @@ public final class KeypadSecurity extends SavedData {
             Entry e = new Entry();
             e.role = eTag.getInt("Role");
             e.unlocked = eTag.getBoolean("Unlocked");
+            e.isCardReader = eTag.getBoolean("CardReader");
+            e.mode = eTag.getInt("Mode");
             if (eTag.contains("Partner")) e.partnerPos = BlockPos.of(eTag.getLong("Partner"));
             if (eTag.contains("Master")) e.masterPos = BlockPos.of(eTag.getLong("Master"));
             long[] arr = eTag.getLongArray("Targets");
@@ -61,6 +68,8 @@ public final class KeypadSecurity extends SavedData {
             Entry e = kv.getValue();
             eTag.putInt("Role", e.role);
             eTag.putBoolean("Unlocked", e.unlocked);
+            eTag.putBoolean("CardReader", e.isCardReader);
+            eTag.putInt("Mode", e.mode);
             if (e.partnerPos != null) eTag.putLong("Partner", e.partnerPos.asLong());
             if (e.masterPos != null) eTag.putLong("Master", e.masterPos.asLong());
             long[] arr = new long[e.targets.size()];
@@ -175,12 +184,45 @@ public final class KeypadSecurity extends SavedData {
         setDirty();
     }
 
+    public void setCardState(BlockPos pos, boolean inserted, int role, int mode) {
+        Entry e = getOrCreate(pos);
+        e.isCardReader = true;
+        e.unlocked = inserted;
+        e.role = Math.max(0, Math.min(2, role));
+        e.mode = mode == MODE_COMPLEMENT_2FA ? MODE_COMPLEMENT_2FA : MODE_SUBSTITUTE;
+        setDirty();
+    }
+
+    public boolean isEntrySatisfied(Entry e) {
+        if (e == null || !e.unlocked) return false;
+        if (e.isCardReader) {
+            if (e.mode == MODE_COMPLEMENT_2FA) {
+                Entry partner = e.partnerPos == null ? null : keypads.get(e.partnerPos);
+                return partner != null && partner.unlocked;
+            }
+            return true;
+        }
+        if (e.partnerPos != null) {
+            Entry partner = keypads.get(e.partnerPos);
+            if (partner != null && partner.isCardReader && partner.mode == MODE_COMPLEMENT_2FA) {
+                return partner.unlocked;
+            }
+        }
+        return true;
+    }
+
     public static EditCheck canEdit(ServerLevel level, BlockPos targetPos) {
         if (level == null || targetPos == null) return new EditCheck(true, "");
         KeypadSecurity sec = get(level);
         for (var kv : sec.keypads.entrySet()) {
             Entry e = kv.getValue();
-            if (e.role == ROLE_EDIT_LOCK && e.targets.contains(targetPos) && !e.unlocked) {
+            if (e.role == ROLE_EDIT_LOCK && e.targets.contains(targetPos) && !sec.isEntrySatisfied(e)) {
+                if (e.isCardReader) {
+                    String msg = e.mode == MODE_COMPLEMENT_2FA
+                        ? "2FA BLOQUEADO: Insira o Cartão + PIN no Keypad (" + kv.getKey().toShortString() + ")"
+                        : "EDIÇÃO BLOQUEADA: Insira o Cartão de Segurança (" + kv.getKey().toShortString() + ")";
+                    return new EditCheck(false, msg);
+                }
                 return new EditCheck(false, "EDIÇÃO BLOQUEADA: Digite o PIN no Keypad (" + kv.getKey().toShortString() + ")");
             }
         }
@@ -192,7 +234,7 @@ public final class KeypadSecurity extends SavedData {
         KeypadSecurity sec = get(level);
         for (var kv : sec.keypads.entrySet()) {
             Entry e = kv.getValue();
-            if (e.role != ROLE_UNSAFE_TEST || !e.unlocked) continue;
+            if (e.role != ROLE_UNSAFE_TEST || !sec.isEntrySatisfied(e)) continue;
             if (targetPos != null && e.targets.contains(targetPos)) return true;
             if (masterPos != null && masterPos.equals(e.masterPos)) return true;
             if (targetPos != null && e.partnerPos != null) {
@@ -224,23 +266,24 @@ public final class KeypadSecurity extends SavedData {
             if (keypadPos == null) return;
             BlockPos targetPos = e.getPos();
             var state = e.getLevel().getBlockState(targetPos);
-            if (state.is(IndustrialKeypad.BLOCK.get())) return; // Handled by IndustrialKeypad.use
+            if (state.is(IndustrialKeypad.BLOCK.get()) || state.is(SecurityCardReaderBlock.BLOCK.get())) return;
             ServerLevel sl = sp.serverLevel();
-            if (!sl.hasChunkAt(keypadPos) || !(sl.getBlockEntity(keypadPos) instanceof IndustrialKeypad.Tile)) {
+            if (!sl.hasChunkAt(keypadPos) || (!(sl.getBlockEntity(keypadPos) instanceof IndustrialKeypad.Tile)
+                    && !(sl.getBlockEntity(keypadPos) instanceof SecurityCardReaderBlock.Tile))) {
                 ReactorMasterKeyItem.setSelectedKeypad(stack, null);
-                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Keypad selecionado não existe mais; seleção limpa."), true);
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Dispositivo de segurança selecionado não existe mais; seleção limpa."), true);
                 return;
             }
             KeypadSecurity sec = get(sl);
             if (sp.isShiftKeyDown() && state.is(StartupSequencer.MASTER_BLOCK.get())) {
                 sec.setMaster(keypadPos, targetPos);
-                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Keypad vinculado ao Console Mestre: " + targetPos.toShortString()), true);
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Dispositivo vinculado ao Console Mestre: " + targetPos.toShortString()), true);
             } else {
                 boolean added = sec.toggleTarget(keypadPos, targetPos);
                 int count = sec.getOrCreate(keypadPos).targets.size();
                 String name = state.getBlock().getName().getString();
                 sp.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    (added ? "+ ADICIONADO ao Keypad (" : "- REMOVIDO do Keypad (") + count + "): " + name + " @ " + targetPos.toShortString()), true);
+                    (added ? "+ ADICIONADO (" : "- REMOVIDO (") + count + "): " + name + " @ " + targetPos.toShortString()), true);
             }
             sl.playSound(null, targetPos, net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.45f, 1.3f);

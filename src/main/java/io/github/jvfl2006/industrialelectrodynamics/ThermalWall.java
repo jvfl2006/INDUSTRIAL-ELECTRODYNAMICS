@@ -6,6 +6,17 @@ import java.util.*;
 final class ThermalWall {
     static final int GRID = 15, CELLS = GRID * GRID, MAX_SPAN = 16;
     static final float BEZEL = 0.06f;
+    static final byte COL_EMPTY = 0, COL_ROD = 1, COL_FUEL = 2, COL_BOILER = 3, COL_OTHER = 4;
+
+    static byte classifyColumnType(String typeName) {
+        if (typeName == null || typeName.isEmpty()) return COL_EMPTY;
+        String u = typeName.trim().toUpperCase(Locale.ROOT);
+        if ("BLANK".equals(u) || "NONE".equals(u) || "EMPTY".equals(u)) return COL_EMPTY;
+        if (u.contains("CONTROL")) return COL_ROD;
+        if (u.contains("FUEL") || u.contains("BREEDER")) return COL_FUEL;
+        if (u.contains("BOILER")) return COL_BOILER;
+        return COL_OTHER;
+    }
 
     enum Mode { HEAT, FLUX, XENON, RODS }
     enum Palette { THERMAL, CHERENKOV, FLIR, CUSTOM }

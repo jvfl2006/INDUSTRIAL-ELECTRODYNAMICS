@@ -422,7 +422,7 @@ final class LeviathanMonitor extends Block implements EntityBlock {
     private static final class LevelCache {
         long tick = -1;
         final Map<DeviceKey, LeviathanFrame> frames = new HashMap<>();
-        final Map<DeviceKey, Long> lastSentTick = new HashMap<>();
+        final Map<BlockPos, Long> lastSentPosTick = new HashMap<>();
     }
     private static final Map<ServerLevel, LevelCache> CACHE = new WeakHashMap<>();
 
@@ -434,7 +434,7 @@ final class LeviathanMonitor extends Block implements EntityBlock {
 
     private static float readVal(UniversalLinkChannels ledger, ServerLevel level, UUID owner, String device, String metric, long now, float fallback) {
         IcsSignalBus.Reading r = ledger.deviceReading(level, owner, device, metric, now);
-        if (r != null && r.quality() == IcsSignalBus.Quality.GOOD && r.value().isPresent()) {
+        if (r != null && r.value().isPresent()) {
             return (float) r.value().getAsDouble();
         }
         return fallback;
@@ -453,7 +453,9 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         if (frame == null && !c.frames.containsKey(key)) {
             var ledger = UniversalLinkChannels.get(level);
             float rpm = readVal(ledger, level, tile.owner, tile.device, "rpm", now, Float.NaN);
-            if (Float.isFinite(rpm)) {
+            float trippedVal = readVal(ledger, level, tile.owner, tile.device, "tripped", now, Float.NaN);
+            if (Float.isFinite(rpm) || Float.isFinite(trippedVal)) {
+                if (!Float.isFinite(rpm)) rpm = 0f;
                 float targetRpm = readVal(ledger, level, tile.owner, tile.device, "target_rpm", now, 0f);
                 float opening = readVal(ledger, level, tile.owner, tile.device, "opening", now, 0f);
                 float powerW = readVal(ledger, level, tile.owner, tile.device, "power_w", now, 0f);
@@ -464,7 +466,7 @@ final class LeviathanMonitor extends Block implements EntityBlock {
                 float exhaustMb = readVal(ledger, level, tile.owner, tile.device, "exhaust_mb", now, 0f);
                 float exhaustCap = Math.max(1f, readVal(ledger, level, tile.owner, tile.device, "exhaust_capacity_mb", now, 1000f));
                 int flags = 0;
-                if (readVal(ledger, level, tile.owner, tile.device, "tripped", now, 0f) >= 0.5f) flags |= 1;
+                if ((Float.isFinite(trippedVal) ? trippedVal : 0f) >= 0.5f) flags |= 1;
                 if (readVal(ledger, level, tile.owner, tile.device, "maintenance", now, 0f) >= 0.5f) flags |= 2;
                 if (readVal(ledger, level, tile.owner, tile.device, "shaft_brake", now, 0f) >= 0.5f) flags |= 4;
                 if (readVal(ledger, level, tile.owner, tile.device, "vent_inlet", now, 0f) >= 0.5f) flags |= 8;
@@ -475,10 +477,10 @@ final class LeviathanMonitor extends Block implements EntityBlock {
             c.frames.put(key, frame);
         }
         if (frame == null) return;
-        long prevTick = c.lastSentTick.getOrDefault(key, Long.MIN_VALUE);
-        if (!force && now - prevTick < 4) return;
-        c.lastSentTick.put(key, now);
         var pos = tile.getBlockPos();
+        long prevTick = c.lastSentPosTick.getOrDefault(pos, Long.MIN_VALUE);
+        if (!force && now - prevTick < 4) return;
+        c.lastSentPosTick.put(pos, now);
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         if (chunk != null) {
             NET.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), frame);

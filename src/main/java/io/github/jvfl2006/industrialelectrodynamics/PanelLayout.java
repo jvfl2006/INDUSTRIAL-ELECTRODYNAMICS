@@ -28,15 +28,18 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
             throw new IllegalArgumentException("label");
         return s;
     }
-    record Widget(UUID id,Kind kind,int x,int y,int w,int h,int color,String label,Source source,String channel,double low,double high,int turn){
+    record Widget(UUID id,Kind kind,int x,int y,int w,int h,int color,String label,Source source,String channel,double low,double high,int turn,int variant){
         Widget(UUID id,Kind kind,int x,int y,int w,int h,int color,String label,Source source,String channel,double low,double high){
-            this(id,kind,x,y,w,h,color,label,source,channel,low,high,0);
+            this(id,kind,x,y,w,h,color,label,source,channel,low,high,0,0);
+        }
+        Widget(UUID id,Kind kind,int x,int y,int w,int h,int color,String label,Source source,String channel,double low,double high,int turn){
+            this(id,kind,x,y,w,h,color,label,source,channel,low,high,turn,0);
         }
         Widget {
             Objects.requireNonNull(id);Objects.requireNonNull(kind);Objects.requireNonNull(source);
             clean(label);
             if(x<0||y<4||w<4||h<3||w>SIZE||h>SIZE||x>SIZE-w||y>SIZE-h||
-               turn<0||turn>3||color<0||color>=ACCENTS.length||!Double.isFinite(low)||!Double.isFinite(high)||
+               turn<0||turn>3||variant<0||variant>2||color<0||color>=ACCENTS.length||!Double.isFinite(low)||!Double.isFinite(high)||
                high<=low||!Double.isFinite(high-low))throw new IllegalArgumentException("bounds");
             boolean okChannel=switch(source){
                 case LOCAL -> channel.isEmpty();
@@ -50,17 +53,20 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
         }
         boolean contains(double u,double v){return u>=x&&v>=y&&u<x+w&&v<y+h;}
         boolean intersects(Widget b){return x<b.x+b.w&&b.x<x+w&&y<b.y+b.h&&b.y<y+h;}
-        Widget box(int a,int b,int c,int d){return new Widget(id,kind,a,b,c,d,color,label,source,channel,low,high,turn);}
+        Widget box(int a,int b,int c,int d){return new Widget(id,kind,a,b,c,d,color,label,source,channel,low,high,turn,variant);}
         Widget style(int tint,String caption,Source input,String name,double min,double max){
-            return new Widget(id,kind,x,y,w,h,tint,caption,input,name,min,max,turn);
+            return new Widget(id,kind,x,y,w,h,tint,caption,input,name,min,max,turn,variant);
+        }
+        Widget variant(int nextVariant){
+            return new Widget(id,kind,x,y,w,h,color,label,source,channel,low,high,turn,nextVariant);
         }
         Widget copy(int a,int b){
             return source==Source.DEVICE
-                ? new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.DEVICE,channel,low,high,turn)
-                : new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.LOCAL,"",low,high,turn);
+                ? new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.DEVICE,channel,low,high,turn,variant)
+                : new Widget(UUID.randomUUID(),kind,a,b,w,h,color,label,Source.LOCAL,"",low,high,turn,variant);
         }
         Widget rotate(){
-            return new Widget(id,kind,x,y,h,w,color,label,source,channel,low,high,(turn+1)&3);
+            return new Widget(id,kind,x,y,h,w,color,label,source,channel,low,high,(turn+1)&3,variant);
         }
         boolean control(){return kind==Kind.BUTTON||kind==Kind.LEVER;}
     }
@@ -113,12 +119,12 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
     byte[] encode(){
         try{
             var bytes=new ByteArrayOutputStream();var out=new DataOutputStream(bytes);
-            out.writeByte(3);out.writeUTF(title);out.writeByte(background);out.writeUTF(device);out.writeByte(widgets.size());
+            out.writeByte(4);out.writeUTF(title);out.writeByte(background);out.writeUTF(device);out.writeByte(widgets.size());
             for(Widget w:widgets){
                 out.writeLong(w.id.getMostSignificantBits());out.writeLong(w.id.getLeastSignificantBits());
                 out.writeUTF(w.kind.name());out.writeByte(w.x);out.writeByte(w.y);out.writeByte(w.w);out.writeByte(w.h);
                 out.writeByte(w.color);out.writeUTF(w.label);out.writeUTF(w.source.name());out.writeUTF(w.channel);
-                out.writeDouble(w.low);out.writeDouble(w.high);out.writeByte(w.turn);
+                out.writeDouble(w.low);out.writeDouble(w.high);out.writeByte(w.turn);out.writeByte(w.variant);
             }
             if(bytes.size()>BYTES)throw new IllegalArgumentException("payload");
             return bytes.toByteArray();
@@ -128,7 +134,7 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
         if(data.length>BYTES)throw new IllegalArgumentException("payload");
         try{
             var in=new DataInputStream(new ByteArrayInputStream(data));
-            int schema=in.readUnsignedByte();if(schema<1||schema>3)throw new IllegalArgumentException("schema");
+            int schema=in.readUnsignedByte();if(schema<1||schema>4)throw new IllegalArgumentException("schema");
             String title=in.readUTF();int bg=in.readUnsignedByte();
             String dev=schema>=3?in.readUTF():"";
             int n=in.readUnsignedByte();
@@ -136,7 +142,8 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
             var list=new ArrayList<Widget>();
             for(int i=0;i<n;i++)list.add(new Widget(new UUID(in.readLong(),in.readLong()),Kind.valueOf(in.readUTF()),
                 in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),
-                in.readUTF(),Source.valueOf(in.readUTF()),in.readUTF(),in.readDouble(),in.readDouble(),schema>=2?in.readUnsignedByte():0));
+                in.readUTF(),Source.valueOf(in.readUTF()),in.readUTF(),in.readDouble(),in.readDouble(),
+                schema>=2?in.readUnsignedByte():0,schema>=4?in.readUnsignedByte():0));
             if(in.available()!=0)throw new IllegalArgumentException("trailing");
             return new PanelLayout(title,bg,dev,list);
         }catch(IOException ex){throw new IllegalArgumentException("layout",ex);}

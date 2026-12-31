@@ -60,11 +60,12 @@ abstract class PanelArt {
         float w=(item.turn()&1)==0?item.w():item.h(),h=(item.turn()&1)==0?item.h():item.w();
         instrumentAt(item,value,motion,history,formatted,cx-w/2,cy-h/2,w,h);
     }
+    protected boolean lodSkipMicro(){return false;}
     private void instrumentAt(Widget item,double value,double motion,Deque<Double> history,String formatted,float x,float y,float w,float h){
-        int c=ACCENTS[item.color()];boolean ok=Double.isFinite(value);
+        int c=ACCENTS[item.color()],v=item.variant();boolean ok=Double.isFinite(value),micro=!lodSkipMicro();
         float f=ok?(float)Math.max(0,Math.min(1,(motion-item.low())/(item.high()-item.low()))):0;
-        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,0x20292d);
-        rect(x+.2f,y+.2f,w-.4f,.12f,.19f,EDGE);
+        plate(x+.1f,y+.1f,w-.2f,h-.2f,.18f,v==2?0x11181c:0x20292d);
+        rect(x+.2f,y+.2f,w-.4f,.12f,.19f,v==2?0xb0bec5:EDGE);
         x+=.4f;y+=.4f;w-=.8f;h-=.8f;
         float cx=x+w/2,cy=y+h/2;
         if(item.kind()==Kind.SYMBOL){
@@ -83,66 +84,82 @@ abstract class PanelArt {
         if(item.kind()==Kind.LABEL){text(item.label(),x,y,w,h,.3f,c);return;}
         if(item.kind()==Kind.LAMP){
             float r=Math.min(w,h)*.36f;
-            dot(x+r+.2f,cy,r+.12f,.22f,EDGE);
+            dot(x+r+.2f,cy,r+.12f,.22f,v==2?0xffffff:EDGE);
             boolean lit=ok&&value>=item.low()&&value<=item.high();
             dot(x+r+.2f,cy,r,lit?.30f:.24f,!ok?0x5e6368:lit?c:INK);
-            text(ok?item.label():"? "+item.label(),x+2*r+.55f,y+.18f,w-2*r-.6f,h-.36f,.29f,PAPER);return;
+            text(ok?item.label():"? "+item.label(),x+2*r+.55f,y+.18f,w-2*r-.6f,h-.36f,.29f,v==2?0xffffff:PAPER);return;
         }
         if(!item.label().isEmpty()){
             float label=Math.min(1.35f,h*.25f);
-            text(item.label(),x,y+h-label,w,label,.27f,PAPER);
+            text(item.label(),x,y+h-label,w,label,.27f,v==2?0xffffff:PAPER);
             h-=label+.12f;cy=y+h/2;
         }
         switch(item.kind()){
             case NUMBER -> {
-                rect(x,y,w,h,.22f,INK);
-                digits(formatted,x+.15f,y+.15f,w-.3f,h-.3f,ok?c:EDGE);
+                int bg=v==1?INK:(v==2?0x040608:0x0b1116);
+                rect(x,y,w,h,.22f,bg);
+                if(v==0)rect(x,y,w,.10f,.24f,0x2a3b44);
+                digits(formatted,x+.15f,y+.15f,w-.3f,h-.3f,ok?(v==2?0xffffff:c):(v==2?0x546e7a:EDGE));
             }
             case DIAL -> {
                 float r=Math.min(w*.45f,h*.65f);cy=y+h*.72f;
-                rect(x,y,w,h,.21f,PAPER);
-                for(int j=0;j<=16;j++){
+                int bg=v==1?PAPER:(v==2?0x05080a:0x0d1318);
+                rect(x,y,w,h,.21f,bg);
+                if(v==0){
+                    rect(x,y,w,.10f,.23f,0x263238);
+                    rect(x,y+h-.10f,w,.10f,.23f,0x263238);
+                }
+                int step=micro?1:4;
+                for(int j=0;j<=16;j+=step){
                     double angle=Math.toRadians(-155+j*130.0/16);
                     float a=(float)Math.cos(angle),b=(float)Math.sin(angle);
-                    float start=j%4==0?.77f:.89f;
-                    line(cx+start*r*a,cy+start*r*b,cx+r*a,cy+r*b,.13f,.24f,j>13?0xa04934:INK);
+                    float start=j%4==0?.75f:.88f;
+                    int tickCol=j>13?(v==1?0xa04934:0xff1744):(v==1?INK:(v==2?(j%4==0?0xffffff:0x90a4ae):(j%4==0?0x90a4ae:0x455a64)));
+                    line(cx+start*r*a,cy+start*r*b,cx+r*a,cy+r*b,j%4==0?.16f:.12f,.24f,tickCol);
                 }
-                if(w>=8&&h>=6){
-                    text(number(item.low()),x+.12f,y+h*.82f,w*.3f,h*.15f,.26f,INK);
-                    text(number(item.high()),x+w*.68f,y+h*.82f,w*.3f,h*.15f,.26f,INK);
+                if(micro&&w>=8&&h>=6){
+                    int lblCol=v==1?INK:(v==2?0xffffff:0x90a4ae);
+                    text(number(item.low()),x+.12f,y+h*.82f,w*.3f,h*.15f,.26f,lblCol);
+                    text(number(item.high()),x+w*.68f,y+h*.82f,w*.3f,h*.15f,.26f,lblCol);
                 }
                 if(ok){
                     double angle=Math.toRadians(-155+130*f);
-                    line(cx,cy,cx+.91f*r*(float)Math.cos(angle),cy+.91f*r*(float)Math.sin(angle),.19f,.32f,0xa13422);
-                    dot(cx,cy,r*.115f,.36f,DARK);
-                    dot(cx,cy,r*.045f,.38f,EDGE);
-                }else text("--",x,cy-r*.5f,w,r*.52f,.33f,INK);
+                    float needleW=v==1?.22f:(v==2?.36f:.34f);
+                    int needleCol=v==1?0xa13422:c;
+                    line(cx,cy,cx+.91f*r*(float)Math.cos(angle),cy+.91f*r*(float)Math.sin(angle),needleW,.32f,needleCol);
+                    dot(cx,cy,r*.14f,.36f,v==1?DARK:(v==2?0xffea00:0x1c262b));
+                    dot(cx,cy,r*.06f,.38f,v==1?EDGE:0xeceff1);
+                }else text("--",x,cy-r*.5f,w,r*.52f,.33f,v==1?INK:0x90a4ae);
             }
             case GRAPH -> {
-                rect(x,y,w,h,.21f,INK);
-                for(int i=1;i<4;i++)rect(x,y+h*i/4,w,.065f,.24f,0x385151);
+                int bg=v==1?INK:(v==2?0x040608:0x0b1116);
+                rect(x,y,w,h,.21f,bg);
+                if(micro){
+                    int gridCol=v==1?0x385151:(v==2?0x37474f:0x22383e);
+                    for(int i=1;i<4;i++)rect(x,y+h*i/4,w,.065f,.24f,gridCol);
+                }
                 if(history!=null&&ok){
                     float last=Float.NaN,dx=(w-.4f)/29,px=x+w-.2f-dx*(history.size()-1);
-                    for(double v:history){
-                        float py=y+.2f+(h-.4f)*(1-(float)Math.max(0,Math.min(1,(v-item.low())/(item.high()-item.low()))));
-                        if(Float.isFinite(last)&&Float.isFinite(py))line(px-dx,last,px,py,.15f,.29f,c);
+                    for(double val:history){
+                        float py=y+.2f+(h-.4f)*(1-(float)Math.max(0,Math.min(1,(val-item.low())/(item.high()-item.low()))));
+                        if(Float.isFinite(last)&&Float.isFinite(py))line(px-dx,last,px,py,v==2?.18f:.15f,.29f,c);
                         px+=dx;last=py;
                     }
                 }else text("--",x,y,w,h,.3f,EDGE);
             }
             case BUTTON -> {
                 float r=Math.min(w,h)*.39f;
-                dot(cx,cy,r*1.15f,.24f,EDGE);
+                dot(cx,cy,r*1.15f,.24f,v==1?EDGE:(v==2?0xffffff:0x162026));
                 float z=ok&&value>0?.32f:.65f;
                 plate(cx-r*.8f,cy-r*.8f,r*1.6f,r*1.6f,z,c);
-                rect(cx-r*.65f,cy-r*.7f,r*1.3f,r*.16f,z+.02f,PAPER);
+                rect(cx-r*.65f,cy-r*.7f,r*1.3f,r*.16f,z+.02f,v==1?PAPER:0xeceff1);
             }
             case LEVER -> {
-                rect(cx-w*.26f,y,w*.52f,h,.23f,INK);
+                rect(cx-w*.26f,y,w*.52f,h,.23f,v==1?INK:(v==2?0x040608:0x0d1318));
                 float py=cy+(ok&&value>0?-1:1)*h*.25f;
-                plate(cx-w*.12f,Math.min(cy,py),w*.24f,h*.25f,.52f,EDGE);
+                plate(cx-w*.12f,Math.min(cy,py),w*.24f,h*.25f,.52f,v==1?EDGE:(v==2?0xffffff:0xb0bec5));
                 plate(cx-w*.36f,py-h*.13f,w*.72f,h*.26f,.87f,c);
-                rect(cx-w*.30f,py-h*.08f,w*.6f,h*.045f,.9f,PAPER);
+                rect(cx-w*.30f,py-h*.08f,w*.6f,h*.045f,.9f,v==1?PAPER:0xeceff1);
             }
             default -> {}
         }

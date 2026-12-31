@@ -23,7 +23,7 @@ final class PanelEditor extends Screen {
     private int left,top,scale,side,pickerX,pickerY,index=-1,dx,dy,pickOffset;
     private boolean drag,resize,bad,showPicker,pickActions;
     private EditBox titleBox,deviceBox,label,channel,low,high;
-    private Button sourceButton,devCycleButton,tabReadBtn,tabActBtn,pickUpBtn,pickDownBtn;
+    private Button sourceButton,styleButton,devCycleButton,tabReadBtn,tabActBtn,pickUpBtn,pickDownBtn;
     private final List<Button> pickButtons=new ArrayList<>();
     private Source source=Source.LOCAL;
     private Kind addKind=Kind.DIAL;
@@ -120,9 +120,13 @@ final class PanelEditor extends Screen {
         });
         channel=box(side,y+110,134,64,"channel");
         low=box(side,y+138,65,24,"min");high=box(side+68,y+138,66,24,"max");
-        button(side,y+155,65,tr("tint"),()->{
+        button(side,y+155,31,tr("tint"),()->{
             if(index<0||!apply())return;
             Widget w=current();set(draft.replace(index,w.style((w.color()+1)%ACCENTS.length,w.label(),w.source(),w.channel(),w.low(),w.high())));
+        });
+        styleButton=button(side+33,y+155,32,Component.literal("NEON"),()->{
+            if(index<0||!apply())return;
+            Widget w=current();set(draft.replace(index,w.variant((w.variant()+1)%3)));fill();
         });
         button(side+67,y+155,68,tr("apply"),this::apply);
         button(side,y+173,65,tr("copy"),()->{if(apply()){clipboard=draft.template();if(!PanelTemplates.save(clipboard))error="template_unsaved";}});
@@ -296,6 +300,11 @@ final class PanelEditor extends Screen {
         label.setValue(w==null?"":w.label());source=w==null?Source.LOCAL:w.source();
         channel.setValue(w==null?"":w.channel());sourceButton.setMessage(Component.literal(source.name()));
         low.setValue(w==null?"0":Double.toString(w.low()));high.setValue(w==null?"100":Double.toString(w.high()));
+        if(styleButton!=null){
+            int v=w==null?0:w.variant();
+            styleButton.setMessage(Component.literal(v==1?"CLAS":(v==2?"CONT":"NEON")));
+            styleButton.active=w!=null;
+        }
         if(w!=null&&!isStatic(w)){pickActions=w.control();pickOffset=0;}
         error="";
         refreshPicker();

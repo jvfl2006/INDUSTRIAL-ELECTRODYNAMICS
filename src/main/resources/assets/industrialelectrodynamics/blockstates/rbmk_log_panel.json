@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/rbmk_log_panel"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/rbmk_log_panel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/rbmk_log_panel",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/rbmk_log_panel",
+      "y": 90
+    }
+  }
+}

@@ -3554,5 +3554,9 @@
   "ied.rormulti.range_off": "Range OFF",
   "ied.rormulti.save": "Save",
   "ied.rormulti.input_changed": "Input %s: %s",
-  "block.industrialelectrodynamics.signal_lamp": "3D Configurable Signal Lamp"
+  "block.industrialelectrodynamics.signal_lamp": "3D Configurable Signal Lamp",
+  "item.industrialelectrodynamics.security_keycard": "Security Keycard",
+  "block.industrialelectrodynamics.security_card_reader": "Security Card Reader (2FA)",
+  "block.industrialelectrodynamics.rbmk_rod_console": "RBMK Rod Control Console",
+  "block.industrialelectrodynamics.rbmk_log_panel": "RBMK Event Log Panel"
 }

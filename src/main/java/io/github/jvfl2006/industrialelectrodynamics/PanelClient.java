@@ -51,8 +51,14 @@ public final class PanelClient {
         private final Map<Double,String> formats=new LinkedHashMap<>(256,.75f,true){
             @Override protected boolean removeEldestEntry(Map.Entry<Double,String> e){return size()>512;}
         };
+        private final WorldArt art=new WorldArt();
+        @Override public int getViewDistance(){return 48;}
         @Override public void render(ModularPanel.Tile t,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
             if(t.getLevel()==null)return;
+            var cam=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            var pos=t.getBlockPos();
+            double dx=cam.x-(pos.getX()+.5),dy=cam.y-(pos.getY()+.5),dz=cam.z-(pos.getZ()+.5);
+            boolean skipMicro=(dx*dx+dy*dy+dz*dz)>484.0;
             var face=t.getBlockState().getValue(BlockStateProperties.FACING);
             pose.pushPose();
             try{
@@ -66,7 +72,7 @@ public final class PanelClient {
                     default -> {}
                 }
                 pose.translate(-.5,.5,.501);pose.scale(1f/32,-1f/32,1f/32);
-                WorldArt art=new WorldArt(pose,buffers,light);
+                art.begin(pose,buffers,light,skipMicro);
                 art.base(t.layout);
                 long now=t.getLevel().getGameTime();
                 boolean fresh=t.lastFrame!=Long.MIN_VALUE&&now-t.lastFrame<=44;
@@ -84,12 +90,26 @@ public final class PanelClient {
                         art.instrument(w,v,move,t.traces.get(i),w.kind()==Kind.NUMBER?formats.computeIfAbsent(v,PanelArt::number):"");
                     }finally{pose.popPose();}
                 }
+                art.flushText();
             }finally{pose.popPose();}
         }
     }
+    private record TextCmd(String s,int color,org.joml.Matrix4f mat){}
     private static final class WorldArt extends PanelArt {
-        final PoseStack pose;final MultiBufferSource buffers;final int light;
-        WorldArt(PoseStack p,MultiBufferSource b,int l){pose=p;buffers=b;light=l;}
+        PoseStack pose;MultiBufferSource buffers;int light;boolean skipMicro;
+        final List<TextCmd> texts=new ArrayList<>(24);
+        void begin(PoseStack p,MultiBufferSource b,int l,boolean skip){pose=p;buffers=b;light=l;skipMicro=skip;texts.clear();}
+        @Override protected boolean lodSkipMicro(){return skipMicro;}
+        void flushText(){
+            if(texts.isEmpty())return;
+            var font=Minecraft.getInstance().font;
+            for(int i=0;i<texts.size();i++){
+                var t=texts.get(i);
+                font.drawInBatch(t.s,0,0,t.color,false,t.mat,buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.NORMAL,0,LightTexture.FULL_BRIGHT);
+            }
+            texts.clear();
+        }
         void vertex(VertexConsumer v,float x,float y,float z,float u,float t,int c,int l){
             v.vertex(pose.last().pose(),x,y,z).color(c>>16&255,c>>8&255,c&255,255).uv(u,t)
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(l).normal(pose.last().normal(),0,0,1).endVertex();
@@ -124,8 +144,7 @@ public final class PanelClient {
             try{
                 pose.translate(x+(w-width*scale)/2,y+(h-font.lineHeight*scale)/2,z);
                 pose.scale(scale,scale,scale);
-                font.drawInBatch(s,0,0,0xff000000|c,false,pose.last().pose(),buffers,
-                    net.minecraft.client.gui.Font.DisplayMode.NORMAL,0,LightTexture.FULL_BRIGHT);
+                texts.add(new TextCmd(s,0xff000000|c,new org.joml.Matrix4f(pose.last().pose())));
             }finally{pose.popPose();}
         }
     }

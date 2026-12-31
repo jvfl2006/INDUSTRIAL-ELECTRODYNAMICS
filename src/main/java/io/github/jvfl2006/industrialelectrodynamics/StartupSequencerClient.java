@@ -49,6 +49,7 @@ public final class StartupSequencerClient {
     }
 
     private static final class MasterRenderer implements BlockEntityRenderer<StartupSequencer.MasterTile> {
+        @Override public int getViewDistance() { return 48; }
         @Override public void render(StartupSequencer.MasterTile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             var level = t.getLevel();
             if (level == null) return;
@@ -61,59 +62,76 @@ public final class StartupSequencerClient {
                 applyFacing(pose, face);
                 var buf = buffers.getBuffer(MAT);
 
-                // Heavy industrial steel faceplate + 4 corner bolts
-                box(buf, pose, 0.03f, 0.03f, 0.001f, 0.97f, 0.97f, 0.045f, 0x1e272c, light);
-                for (float bx : new float[]{0.07f, 0.89f}) {
-                    for (float by : new float[]{0.07f, 0.89f}) {
-                        box(buf, pose, bx, by, 0.045f, bx + 0.04f, by + 0.04f, 0.065f, 0x78909c, light);
+                // Chamfered industrial steel chassis + recessed brushed faceplate
+                box(buf, pose, 0.02f, 0.02f, 0.001f, 0.98f, 0.98f, 0.032f, 0x161d22, light);
+                box(buf, pose, 0.05f, 0.05f, 0.032f, 0.95f, 0.95f, 0.048f, 0x222c33, light);
+                box(buf, pose, 0.05f, 0.935f, 0.048f, 0.95f, 0.95f, 0.054f, 0x455a64, light);
+                box(buf, pose, 0.05f, 0.05f, 0.048f, 0.95f, 0.065f, 0.054f, 0x10161a, light);
+
+                // 4 corner hex bolts with dark screw slots
+                for (float bx : new float[]{0.075f, 0.885f}) {
+                    for (float by : new float[]{0.075f, 0.885f}) {
+                        box(buf, pose, bx, by, 0.048f, bx + 0.04f, by + 0.04f, 0.062f, 0x78909c, light);
+                        box(buf, pose, bx + 0.008f, by + 0.017f, 0.062f, bx + 0.032f, by + 0.023f, 0.065f, 0x1a2228, light);
                     }
                 }
 
-                // Top MASTER PERMISSIVE Beacon (FULL_BRIGHT)
-                int beaconCol;
-                if (lampTest) {
-                    beaconCol = ((now / 4) % 3 == 0) ? 0x00ff66 : ((now / 4) % 3 == 1) ? 0xffaa00 : 0xff1744;
-                } else if (t.lotoLockout) {
-                    beaconCol = (now & 8) != 0 ? 0xaa00ff : 0xffab00;
-                } else if (t.masterPermissive && t.masterReleased) {
-                    beaconCol = 0x00ff66;
-                } else if (t.masterPermissive) {
-                    beaconCol = (now & 8) != 0 ? 0xffaa00 : 0x664400;
-                } else {
-                    beaconCol = 0xff1744;
-                }
-                box(buf, pose, 0.22f, 0.76f, 0.045f, 0.78f, 0.92f, 0.095f, 0x37474f, light);
-                box(buf, pose, 0.26f, 0.79f, 0.095f, 0.74f, 0.89f, 0.14f, beaconCol, LightTexture.FULL_BRIGHT);
+                // Top Annunciator Bank: 3 small chrome-ringed pilot LEDs (LOTO | PERMISSIVE | RELEASED)
+                box(buf, pose, 0.18f, 0.78f, 0.048f, 0.82f, 0.90f, 0.064f, 0x13191e, light);
+                box(buf, pose, 0.19f, 0.74f, 0.048f, 0.81f, 0.765f, 0.056f, 0x37474f, light);
+                int testStep = (int) ((now / 4) % 3);
+                int lotoCol = lampTest ? (testStep == 0 ? 0xffab00 : 0x263238) : (t.lotoLockout && (now & 8) != 0 ? 0xaa00ff : 0x261a33);
+                int permCol = lampTest ? (testStep == 1 ? 0x00ff66 : 0x263238) : (t.masterPermissive ? 0x00e676 : 0xff1744);
+                int relCol = lampTest ? (testStep == 2 ? 0x00e5ff : 0x263238) : (t.masterPermissive && t.masterReleased ? 0x00e5ff : (t.masterPermissive && (now & 8) != 0 ? 0xffaa00 : 0x1a2428));
+                pilotLed(buf, pose, 0.27f, 0.84f, 0.064f, lotoCol, lampTest || t.lotoLockout, light);
+                pilotLed(buf, pose, 0.50f, 0.84f, 0.064f, permCol, true, light);
+                pilotLed(buf, pose, 0.73f, 0.84f, 0.064f, relCol, lampTest || t.masterPermissive, light);
 
-                // Left Upper: LAMP TEST 3D Button
-                box(buf, pose, 0.10f, 0.48f, 0.045f, 0.38f, 0.68f, 0.08f, 0x37474f, light);
-                box(buf, pose, 0.14f, 0.51f, 0.08f, 0.34f, 0.65f, lampTest ? 0.10f : 0.14f,
-                    lampTest ? 0x00e5ff : 0x00838f, lampTest ? LightTexture.FULL_BRIGHT : light);
+                // Left Upper: Recessed LAMP TEST tactile pushbutton
+                box(buf, pose, 0.12f, 0.48f, 0.048f, 0.36f, 0.66f, 0.066f, 0x455a64, light);
+                box(buf, pose, 0.14f, 0.50f, 0.066f, 0.34f, 0.64f, 0.072f, 0x12181c, light);
+                float testZ = lampTest ? 0.088f : 0.106f;
+                box(buf, pose, 0.16f, 0.52f, 0.072f, 0.32f, 0.62f, testZ, lampTest ? 0x00e5ff : 0x007c8c, lampTest ? LightTexture.FULL_BRIGHT : light);
+                box(buf, pose, 0.17f, 0.60f, testZ, 0.31f, 0.615f, testZ + 0.004f, 0xb2ebf2, light);
 
-                // Left Lower: RESET / SCRAM LOCK 3D Button (yellow safety collar + red plunger)
-                box(buf, pose, 0.10f, 0.14f, 0.045f, 0.38f, 0.38f, 0.08f, 0xffca28, light);
-                box(buf, pose, 0.14f, 0.18f, 0.08f, 0.34f, 0.34f, 0.14f, 0xd50000, LightTexture.FULL_BRIGHT);
+                // Left Lower: Shrouded Emergency SCRAM / RESET Button with hazard collar
+                box(buf, pose, 0.10f, 0.13f, 0.048f, 0.38f, 0.39f, 0.064f, 0x1a1d20, light);
+                box(buf, pose, 0.10f, 0.355f, 0.064f, 0.24f, 0.39f, 0.072f, 0xffca28, light);
+                box(buf, pose, 0.24f, 0.13f, 0.064f, 0.38f, 0.165f, 0.072f, 0xffca28, light);
+                box(buf, pose, 0.13f, 0.16f, 0.064f, 0.35f, 0.36f, 0.078f, 0x263238, light);
+                box(buf, pose, 0.16f, 0.19f, 0.078f, 0.32f, 0.33f, 0.125f, 0xc62828, LightTexture.FULL_BRIGHT);
+                box(buf, pose, 0.175f, 0.205f, 0.125f, 0.305f, 0.315f, 0.132f, 0xff5252, LightTexture.FULL_BRIGHT);
 
-                // Right Side: MASTER RELEASE Key Switch + Hinged Protective Cover
-                box(buf, pose, 0.50f, 0.16f, 0.045f, 0.90f, 0.64f, 0.085f, 0x263238, light);
+                // Right Side: Machined Key Switch Escutcheon + Fine-Stemmed Rotating Key
+                box(buf, pose, 0.50f, 0.15f, 0.048f, 0.88f, 0.64f, 0.064f, 0x161d22, light);
+                box(buf, pose, 0.53f, 0.18f, 0.064f, 0.85f, 0.61f, 0.072f, 0x2a363d, light);
+                // Key cylinder hub + position tick marks
+                box(buf, pose, 0.63f, 0.33f, 0.072f, 0.75f, 0.45f, 0.088f, 0x607d8b, light);
+                box(buf, pose, 0.60f, 0.47f, 0.072f, 0.62f, 0.50f, 0.076f, 0xffab00, LightTexture.FULL_BRIGHT);
+                box(buf, pose, 0.76f, 0.47f, 0.072f, 0.78f, 0.50f, 0.076f, 0x00e676, LightTexture.FULL_BRIGHT);
 
-                // Rotating key cylinder
+                // Fine-stemmed rotating metal key
                 pose.pushPose();
-                pose.translate(0.70, 0.40, 0.09);
-                float keyAngle = (t.masterPermissive && t.masterReleased) ? -35f : 35f;
+                pose.translate(0.69, 0.39, 0.09);
+                float keyAngle = (t.masterPermissive && t.masterReleased) ? -38f : 38f;
                 pose.mulPose(Axis.ZP.rotationDegrees(keyAngle));
-                box(buf, pose, -0.04f, -0.10f, 0.0f, 0.04f, 0.12f, 0.08f, 0xcfd8dc, light);
-                box(buf, pose, -0.08f, 0.06f, 0.01f, 0.08f, 0.16f, 0.07f,
+                box(buf, pose, -0.014f, -0.055f, 0.0f, 0.014f, 0.065f, 0.055f, 0xcfd8dc, light);
+                box(buf, pose, -0.048f, 0.055f, 0.006f, 0.048f, 0.115f, 0.048f, 0x90a4ae, light);
+                box(buf, pose, -0.020f, 0.075f, 0.048f, 0.020f, 0.098f, 0.054f,
                     (t.masterPermissive && t.masterReleased) ? 0x00ff66 : 0xffaa00, LightTexture.FULL_BRIGHT);
                 pose.popPose();
 
-                // Hinged safety cover (opens upward 75 deg when permissive is ready or released)
+                // Open-frame hinged safety guard (does NOT obscure key behind a solid yellow slab)
                 pose.pushPose();
-                pose.translate(0.50, 0.64, 0.09);
+                pose.translate(0.50, 0.63, 0.08);
                 boolean coverOpen = t.masterPermissive || t.masterReleased;
-                pose.mulPose(Axis.XP.rotationDegrees(coverOpen ? -75f : 0f));
-                box(buf, pose, 0.02f, -0.46f, 0.08f, 0.38f, 0.0f, 0.11f,
-                    coverOpen ? 0x4caf50 : 0xffa000, light);
+                pose.mulPose(Axis.XP.rotationDegrees(coverOpen ? -80f : 0f));
+                int frameCol = coverOpen ? 0x455a64 : 0x37474f;
+                int stripeCol = coverOpen ? 0x00e676 : 0xffca28;
+                box(buf, pose, 0.02f, -0.45f, 0.065f, 0.05f, 0.0f, 0.085f, frameCol, light);
+                box(buf, pose, 0.33f, -0.45f, 0.065f, 0.36f, 0.0f, 0.085f, frameCol, light);
+                box(buf, pose, 0.02f, -0.04f, 0.065f, 0.36f, 0.0f, 0.085f, stripeCol, light);
+                box(buf, pose, 0.02f, -0.45f, 0.065f, 0.36f, -0.41f, 0.085f, stripeCol, light);
                 pose.popPose();
             } finally {
                 pose.popPose();
@@ -122,6 +140,7 @@ public final class StartupSequencerClient {
     }
 
     private static final class StageRenderer implements BlockEntityRenderer<StartupSequencer.StageTile> {
+        @Override public int getViewDistance() { return 48; }
         @Override public void render(StartupSequencer.StageTile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             var level = t.getLevel();
             if (level == null) return;
@@ -135,41 +154,55 @@ public final class StartupSequencerClient {
                 applyFacing(pose, face);
                 var buf = buffers.getBuffer(MAT);
 
-                // Modular faceplate + side bus connectors
-                box(buf, pose, 0.04f, 0.04f, 0.001f, 0.96f, 0.96f, 0.045f, 0x222d33, light);
-                box(buf, pose, 0.00f, 0.42f, 0.01f, 0.04f, 0.58f, 0.04f, 0x546e7a, light);
-                box(buf, pose, 0.96f, 0.42f, 0.01f, 1.00f, 0.58f, 0.04f, 0x546e7a, light);
+                // Machined modular chassis + side bus connectors with copper pins
+                box(buf, pose, 0.03f, 0.03f, 0.001f, 0.97f, 0.97f, 0.032f, 0x161d22, light);
+                box(buf, pose, 0.06f, 0.06f, 0.032f, 0.94f, 0.94f, 0.048f, 0x222c33, light);
+                box(buf, pose, 0.00f, 0.42f, 0.01f, 0.03f, 0.58f, 0.038f, 0x455a64, light);
+                box(buf, pose, 0.97f, 0.42f, 0.01f, 1.00f, 0.58f, 0.038f, 0x455a64, light);
+                box(buf, pose, 0.00f, 0.47f, 0.018f, 0.03f, 0.53f, 0.030f, 0xd4a04a, light);
+                box(buf, pose, 0.97f, 0.47f, 0.018f, 1.00f, 0.53f, 0.030f, 0xd4a04a, light);
 
-                // Top 5-state FULL_BRIGHT Status LED Bar
-                int ledCol;
-                int ledLight = LightTexture.FULL_BRIGHT;
-                if (lampTest) {
-                    int idx = (int) ((now / 4 + t.stageIdx) % 3);
-                    ledCol = idx == 0 ? 0xff1744 : idx == 1 ? 0xffaa00 : 0x00ff66;
-                } else {
-                    switch (t.cachedState) {
-                        case CONFIRMED -> ledCol = 0x00ff66;
-                        case READY_FOR_CONFIRM -> ledCol = (now & 4) != 0 ? 0x00e5ff : 0x004d60;
-                        case STABILIZING -> ledCol = (now & 8) != 0 ? 0xffaa00 : 0x664400;
-                        case CONDITION_FAILED -> ledCol = 0xff1744;
-                        default -> { ledCol = 0x263238; ledLight = light; }
+                // 4 corner bolts
+                for (float bx : new float[]{0.08f, 0.88f}) {
+                    for (float by : new float[]{0.08f, 0.88f}) {
+                        box(buf, pose, bx, by, 0.048f, bx + 0.035f, by + 0.035f, 0.060f, 0x78909c, light);
                     }
                 }
-                box(buf, pose, 0.14f, 0.72f, 0.045f, 0.86f, 0.88f, 0.08f, 0x37474f, light);
-                box(buf, pose, 0.18f, 0.75f, 0.08f, 0.82f, 0.85f, 0.12f, ledCol, ledLight);
 
-                // Central 3D Physical CONFIRM STEP Push Button
+                // Top 3-LED Pilot Annunciator Bank (FAULT | STAB | READY/OK)
+                box(buf, pose, 0.18f, 0.72f, 0.048f, 0.82f, 0.86f, 0.064f, 0x12181c, light);
+                int idx = (int) ((now / 4 + t.stageIdx) % 3);
+                boolean faultLit = lampTest ? idx == 0 : t.cachedState == StageState.CONDITION_FAILED;
+                boolean stabLit = lampTest ? idx == 1 : t.cachedState == StageState.STABILIZING && (now & 8) != 0;
+                boolean okLit = lampTest ? idx == 2 : (t.cachedState == StageState.CONFIRMED || (t.cachedState == StageState.READY_FOR_CONFIRM && (now & 4) != 0));
+                int okCol = t.cachedState == StageState.READY_FOR_CONFIRM && !lampTest ? 0x00e5ff : 0x00e676;
+                pilotLed(buf, pose, 0.28f, 0.79f, 0.064f, faultLit ? 0xff1744 : 0x331116, faultLit, light);
+                pilotLed(buf, pose, 0.50f, 0.79f, 0.064f, stabLit ? 0xffaa00 : 0x33260d, stabLit, light);
+                pilotLed(buf, pose, 0.72f, 0.79f, 0.064f, okLit ? okCol : 0x102820, okLit, light);
+
+                // Central Recessed CONFIRM Pushbutton with brushed steel shroud
                 boolean ready = t.cachedState == StageState.READY_FOR_CONFIRM;
                 boolean ok = t.cachedState == StageState.CONFIRMED;
-                int btnCol = ok ? 0x2e7d32 : ready ? 0x00e5ff : 0x455a64;
+                int btnCol = ok ? 0x2e7d32 : ready ? 0x00acc1 : 0x37474f;
                 int btnLight = (ok || ready) ? LightTexture.FULL_BRIGHT : light;
-                box(buf, pose, 0.24f, 0.16f, 0.045f, 0.76f, 0.60f, 0.085f, 0x37474f, light);
-                float depth = depressed ? 0.11f : 0.18f;
-                box(buf, pose, 0.30f, 0.22f, 0.085f, 0.70f, 0.54f, depth, btnCol, btnLight);
+                box(buf, pose, 0.26f, 0.20f, 0.048f, 0.74f, 0.58f, 0.072f, 0x455a64, light);
+                box(buf, pose, 0.29f, 0.23f, 0.072f, 0.71f, 0.55f, 0.080f, 0x12181c, light);
+                float depth = depressed ? 0.098f : 0.138f;
+                box(buf, pose, 0.33f, 0.27f, 0.080f, 0.67f, 0.51f, depth, btnCol, btnLight);
+                box(buf, pose, 0.35f, 0.48f, depth, 0.65f, 0.50f, depth + 0.005f, ok ? 0x69f0ae : (ready ? 0x84ffff : 0x78909c), light);
+
+                // Bottom interlock bus trace
+                int busCol = ok ? 0x00e676 : (ready ? 0x00e5ff : 0x263238);
+                box(buf, pose, 0.22f, 0.10f, 0.048f, 0.78f, 0.14f, 0.056f, busCol, (ok || ready) ? LightTexture.FULL_BRIGHT : light);
             } finally {
                 pose.popPose();
             }
         }
+    }
+
+    private static void pilotLed(VertexConsumer buf, PoseStack pose, float cx, float cy, float z, int rgb, boolean lit, int light) {
+        box(buf, pose, cx - 0.042f, cy - 0.042f, z, cx + 0.042f, cy + 0.042f, z + 0.010f, 0x90a4ae, light);
+        box(buf, pose, cx - 0.028f, cy - 0.028f, z + 0.010f, cx + 0.028f, cy + 0.028f, z + 0.022f, rgb, lit ? LightTexture.FULL_BRIGHT : light);
     }
 
     private static void box(VertexConsumer v, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int rgb, int light) {

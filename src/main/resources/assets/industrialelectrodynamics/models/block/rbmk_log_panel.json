@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "industrialelectrodynamics:block/industrial_panel_back"
+  }
+}

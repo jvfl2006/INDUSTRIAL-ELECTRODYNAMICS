@@ -3554,5 +3554,9 @@
   "ied.rormulti.range_off": "Faixa OFF",
   "ied.rormulti.save": "Salvar",
   "ied.rormulti.input_changed": "Entrada %s: %s",
-  "block.industrialelectrodynamics.signal_lamp": "Lâmpada Piloto 3D Configurável"
+  "block.industrialelectrodynamics.signal_lamp": "Lâmpada Piloto 3D Configurável",
+  "item.industrialelectrodynamics.security_keycard": "Cartão de Segurança",
+  "block.industrialelectrodynamics.security_card_reader": "Leitor de Cartão de Segurança (2FA)",
+  "block.industrialelectrodynamics.rbmk_rod_console": "Console Modular de Barras RBMK",
+  "block.industrialelectrodynamics.rbmk_log_panel": "Painel de Log de Eventos RBMK"
 }
