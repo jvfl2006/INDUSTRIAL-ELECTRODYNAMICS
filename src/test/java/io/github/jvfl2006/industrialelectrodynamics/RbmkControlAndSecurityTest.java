@@ -69,4 +69,52 @@ final class RbmkControlAndSecurityTest {
         assertEquals("reator1", PanelLayout.resolveDevice("reator1", "hbm_console_max_heat"));
         assertEquals("hbm_console_max_heat", PanelLayout.resolveMetric("hbm_console_max_heat"));
     }
+
+    @Test
+    void fullSecurityMatrixAndNbtRoundTrip() {
+        var sec = new KeypadSecurity();
+        var editKeypad = new BlockPos(0, 64, 0);
+        var cardReader = new BlockPos(1, 64, 0);
+        var unsafeKeypad = new BlockPos(2, 64, 0);
+        var masterSeq = new BlockPos(3, 64, 0);
+        var rodConsole = new BlockPos(10, 64, 10);
+        var rodRotor = new BlockPos(11, 64, 10);
+        var modPanel = new BlockPos(12, 64, 10);
+
+        sec.setRole(editKeypad, KeypadSecurity.ROLE_EDIT_LOCK);
+        sec.setRole(unsafeKeypad, KeypadSecurity.ROLE_UNSAFE_TEST);
+        sec.setMaster(unsafeKeypad, masterSeq);
+        sec.linkPartners(editKeypad, cardReader);
+        sec.setCardState(cardReader, false, KeypadSecurity.ROLE_EDIT_LOCK, KeypadSecurity.MODE_COMPLEMENT_2FA);
+        sec.toggleTarget(editKeypad, rodConsole);
+        sec.toggleTarget(cardReader, rodRotor);
+        sec.toggleTarget(editKeypad, modPanel);
+
+        // Neither unlocked
+        assertFalse(sec.isEntrySatisfied(sec.entry(editKeypad)));
+        assertFalse(sec.isEntrySatisfied(sec.entry(cardReader)));
+
+        // PIN unlocked alone -> still blocked by 2FA card reader
+        sec.toggleUnlocked(editKeypad);
+        assertFalse(sec.isEntrySatisfied(sec.entry(editKeypad)));
+        assertFalse(sec.isEntrySatisfied(sec.entry(cardReader)));
+
+        // Card inserted too -> both satisfied
+        sec.setCardState(cardReader, true, KeypadSecurity.ROLE_EDIT_LOCK, KeypadSecurity.MODE_COMPLEMENT_2FA);
+        assertTrue(sec.isEntrySatisfied(sec.entry(editKeypad)));
+        assertTrue(sec.isEntrySatisfied(sec.entry(cardReader)));
+
+        // Ejecting card -> immediately revokes satisfaction on both
+        sec.setCardState(cardReader, false, KeypadSecurity.ROLE_EDIT_LOCK, KeypadSecurity.MODE_COMPLEMENT_2FA);
+        assertFalse(sec.isEntrySatisfied(sec.entry(editKeypad)));
+        assertFalse(sec.isEntrySatisfied(sec.entry(cardReader)));
+
+        // NBT save/load roundtrip preserves 2FA state, targets, and masterPos
+        var saved = sec.save(new net.minecraft.nbt.CompoundTag());
+        var loaded = KeypadSecurity.load(saved);
+        assertEquals(3, loaded.entry(editKeypad).targets.size() + loaded.entry(cardReader).targets.size());
+        assertEquals(KeypadSecurity.MODE_COMPLEMENT_2FA, loaded.entry(cardReader).mode);
+        assertTrue(loaded.entry(cardReader).isCardReader);
+        assertEquals(masterSeq, loaded.entry(unsafeKeypad).masterPos);
+    }
 }

@@ -97,28 +97,33 @@ public final class RbmkRodConsoleClient {
                         if (type == RbmkRodConsoleBlock.COL_ROD) {
                             boolean sel = t.selected[idx] != 0;
                             int gCol = HBM_ROD_COLORS[Math.max(0, Math.min(4, t.rodColors[idx]))];
-                            int frameCol = sel ? 0xffea00 : 0x37474f;
-                            quad(buf, pose, cx0, cy0, 0.010f, cx1, cy1, frameCol, sel ? LightTexture.FULL_BRIGHT : light);
-                            float inset = Math.min(cw, ch) * (sel ? 0.11f : 0.08f);
-                            quad(buf, pose, cx0 + inset, cy0 + inset, 0.013f, cx1 - inset, cy1 - inset, 0x0a0f14, light);
+                            int frameCol = sel ? 0xffea00 : 0x263844;
+                            quad(buf, pose, cx0, cy0, 0.010f, cx1, cy1, frameCol, LightTexture.FULL_BRIGHT);
+                            float inset = Math.min(cw, ch) * (sel ? 0.13f : 0.08f);
+                            quad(buf, pose, cx0 + inset, cy0 + inset, 0.013f, cx1 - inset, cy1 - inset, sel ? 0x2a2000 : 0x0a0f14, LightTexture.FULL_BRIGHT);
                             float lvl = (t.colLevels[idx] & 0xFF) / 100f;
                             if (lvl > 0.005f) {
                                 float fillY = (cy0 + inset) + ((cy1 - inset) - (cy0 + inset)) * lvl;
-                                quad(buf, pose, cx0 + inset, cy0 + inset, 0.016f, cx1 - inset, fillY, sel ? 0x00e676 : gCol, LightTexture.FULL_BRIGHT);
+                                quad(buf, pose, cx0 + inset, cy0 + inset, 0.016f, cx1 - inset, fillY, sel ? 0xffd600 : gCol, LightTexture.FULL_BRIGHT);
+                            }
+                            if (sel) {
+                                float pip = Math.min(cw, ch) * 0.16f;
+                                quad(buf, pose, cx0, cy1 - pip, 0.018f, cx0 + pip, cy1, 0xfff59d, LightTexture.FULL_BRIGHT);
+                                quad(buf, pose, cx1 - pip, cy1 - pip, 0.018f, cx1, cy1, 0xfff59d, LightTexture.FULL_BRIGHT);
                             }
                             if (W >= 2f) {
-                                texts.add(new TextCmd(String.valueOf(t.colLevels[idx] & 0xFF), cx0, cy0, cx1 - cx0, cy1 - cy0, 0.020f, 0xffffff));
+                                texts.add(new TextCmd(String.valueOf(t.colLevels[idx] & 0xFF), cx0, cy0, cx1 - cx0, cy1 - cy0, 0.020f, sel ? 0xfff59d : 0xffffff));
                             }
                         } else {
-                            // Minimized non-rod reference marker centered in cell
-                            float mx0 = cx0 + (cx1 - cx0) * 0.28f, mx1 = cx1 - (cx1 - cx0) * 0.28f;
-                            float my0 = cy0 + (cy1 - cy0) * 0.28f, my1 = cy1 - (cy1 - cy0) * 0.28f;
+                            // Subtle minimized non-rod reference marker centered in cell
+                            float mx0 = cx0 + (cx1 - cx0) * 0.30f, mx1 = cx1 - (cx1 - cx0) * 0.30f;
+                            float my0 = cy0 + (cy1 - cy0) * 0.30f, my1 = cy1 - (cy1 - cy0) * 0.30f;
                             int refCol = switch (type) {
-                                case RbmkRodConsoleBlock.COL_FUEL -> (t.colHeats[idx] & 0xFF) > 65 ? 0xd50000 : ((t.colHeats[idx] & 0xFF) > 35 ? 0xef6c00 : 0x2e7d32);
-                                case RbmkRodConsoleBlock.COL_BOILER -> 0x0277bd;
-                                default -> 0x263238;
+                                case RbmkRodConsoleBlock.COL_FUEL -> (t.colHeats[idx] & 0xFF) > 65 ? 0xb71c1c : ((t.colHeats[idx] & 0xFF) > 35 ? 0x7a3800 : 0x1b4d20);
+                                case RbmkRodConsoleBlock.COL_BOILER -> 0x01436b;
+                                default -> 0x1c2730;
                             };
-                            quad(buf, pose, mx0, my0, 0.010f, mx1, my1, refCol, light);
+                            quad(buf, pose, mx0, my0, 0.010f, mx1, my1, refCol, LightTexture.FULL_BRIGHT);
                         }
                     }
                 }

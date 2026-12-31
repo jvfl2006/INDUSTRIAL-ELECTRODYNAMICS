@@ -20,6 +20,10 @@ public final class RbmkRodRotorClient {
         e.registerBlockEntityRenderer(RbmkRodRotorBlock.TYPE.get(), ctx -> new Renderer());
     }
 
+    static void openGrab(RbmkRodRotorBlock.OpenGrab msg) {
+        Minecraft.getInstance().setScreen(new RbmkRodRotorGrabScreen(msg));
+    }
+
     private static final RenderType MAT = RenderType.entityCutoutNoCull(new ResourceLocation("minecraft", "textures/block/white_concrete.png"));
 
     private static final class Renderer implements BlockEntityRenderer<RbmkRodRotorBlock.Tile> {
@@ -31,7 +35,7 @@ public final class RbmkRodRotorClient {
             if (level == null) return;
 
             float targetAngle = 135f - (t.targetPct / 100f) * 270f;
-            t.clientAngle += (targetAngle - t.clientAngle) * Math.min(1f, 0.25f + partial * 0.1f);
+            t.clientAngle += (targetAngle - t.clientAngle) * Math.min(1f, 0.35f + partial * 0.15f);
             if (Math.abs(targetAngle - t.clientAngle) < 0.2f) t.clientAngle = targetAngle;
 
             var face = t.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -48,11 +52,11 @@ public final class RbmkRodRotorClient {
                 var buf = buffers.getBuffer(MAT);
 
                 // Machined chamfered steel housing + 4 corner bolts
-                box(buf, pose, 0.04f, 0.04f, 0.001f, 0.96f, 0.96f, 0.036f, 0x161d22, light);
-                box(buf, pose, 0.08f, 0.08f, 0.036f, 0.92f, 0.92f, 0.056f, 0x222c33, light);
+                box(buf, pose, 0.04f, 0.04f, 0.001f, 0.96f, 0.96f, 0.036f, 0x1e2830, light);
+                box(buf, pose, 0.08f, 0.08f, 0.036f, 0.92f, 0.92f, 0.056f, 0x2c3942, light);
                 for (float bx : new float[]{0.10f, 0.86f}) {
                     for (float by : new float[]{0.10f, 0.86f}) {
-                        box(buf, pose, bx, by, 0.056f, bx + 0.04f, by + 0.04f, 0.070f, 0x78909c, light);
+                        box(buf, pose, bx, by, 0.056f, bx + 0.04f, by + 0.04f, 0.070f, 0x90a4ae, light);
                     }
                 }
 
@@ -70,7 +74,7 @@ public final class RbmkRodRotorClient {
                     double rad = Math.toRadians(225 - i * 27.0);
                     float cx = 0.50f + 0.23f * (float) Math.cos(rad);
                     float cy = 0.53f + 0.23f * (float) Math.sin(rad);
-                    int tickCol = (i == 0 || i >= 9) ? 0xff1744 : 0x90a4ae;
+                    int tickCol = (i == 0 || i >= 9) ? 0xff1744 : 0xcfd8dc;
                     box(buf, pose, cx - 0.015f, cy - 0.015f, 0.072f, cx + 0.015f, cy + 0.015f, 0.080f, tickCol, LightTexture.FULL_BRIGHT);
                 }
 
@@ -78,10 +82,9 @@ public final class RbmkRodRotorClient {
                 pose.pushPose();
                 pose.translate(0.50, 0.53, 0.085);
                 pose.mulPose(Axis.ZP.rotationDegrees(t.clientAngle));
-                box(buf, pose, -0.13f, -0.13f, 0.0f, 0.13f, 0.13f, 0.065f, 0x37474f, light);
-                box(buf, pose, -0.05f, -0.05f, 0.065f, 0.05f, 0.05f, 0.105f, 0x78909c, light);
-                // Pointer bar + glowing cyan tip
-                box(buf, pose, -0.022f, 0.02f, 0.065f, 0.022f, 0.18f, 0.095f, 0xcfd8dc, light);
+                box(buf, pose, -0.13f, -0.13f, 0.0f, 0.13f, 0.13f, 0.065f, 0x455a64, LightTexture.FULL_BRIGHT);
+                box(buf, pose, -0.05f, -0.05f, 0.065f, 0.05f, 0.05f, 0.105f, 0x90a4ae, LightTexture.FULL_BRIGHT);
+                box(buf, pose, -0.022f, 0.02f, 0.065f, 0.022f, 0.18f, 0.095f, 0xeceff1, LightTexture.FULL_BRIGHT);
                 box(buf, pose, -0.018f, 0.11f, 0.095f, 0.018f, 0.185f, 0.110f, 0x00e5ff, LightTexture.FULL_BRIGHT);
                 pose.popPose();
 

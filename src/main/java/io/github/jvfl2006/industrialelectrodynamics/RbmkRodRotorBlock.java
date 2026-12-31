@@ -4,8 +4,10 @@ import java.util.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -20,13 +22,15 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.*;
+import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
  * 3D Analog Rotary Aperture Controller for RbmkRodConsoleBlock.
- * Adjusts the opening percentage (0..100%) ONLY of the rods currently selected
- * on the linked RbmkRodConsoleBlock.
+ * 1-click grabs the rotor so moving the mouse left/right (or scrolling) rotates the dial smoothly.
  */
 public final class RbmkRodRotorBlock extends Block implements EntityBlock {
     public static final String ID = "rbmk_rod_rotor";
@@ -36,6 +40,71 @@ public final class RbmkRodRotorBlock extends Block implements EntityBlock {
     static final RegistryObject<Item> ITEM = LabRegistry.ITEMS.register(ID, () -> new BlockItem(BLOCK.get(), new Item.Properties()));
     static final RegistryObject<BlockEntityType<Tile>> TYPE = LabRegistry.ENTITIES.register(ID,
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
+
+    private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "rbmk_rod_rotor"), () -> "1", "1"::equals, "1"::equals);
+
+    record OpenGrab(BlockPos pos, int targetPct, int selectedCount) {
+        OpenGrab(FriendlyByteBuf b) { this(b.readBlockPos(), b.readVarInt(), b.readVarInt()); }
+        void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeVarInt(targetPct); b.writeVarInt(selectedCount); }
+    }
+
+    record SetRotorPct(BlockPos pos, int pct) {
+        SetRotorPct(FriendlyByteBuf b) { this(b.readBlockPos(), b.readVarInt()); }
+        void put(FriendlyByteBuf b) { b.writeBlockPos(pos); b.writeVarInt(pct); }
+    }
+
+    static {
+        NET.registerMessage(0, OpenGrab.class, OpenGrab::put, OpenGrab::new, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> RbmkRodRotorClient.openGrab(msg)));
+            ctx.get().setPacketHandled(true);
+        });
+        NET.registerMessage(1, SetRotorPct.class, SetRotorPct::put, SetRotorPct::new, (msg, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer sp = ctx.get().getSender();
+                if (sp == null) return;
+                ServerLevel sl = sp.serverLevel();
+                if (!sl.hasChunkAt(msg.pos) || !(sl.getBlockEntity(msg.pos) instanceof Tile t)) return;
+                applyPctFromPlayer(sl, sp, t, msg.pct);
+            });
+            ctx.get().setPacketHandled(true);
+        });
+    }
+
+    static void sendSetPct(BlockPos pos, int pct) {
+        NET.sendToServer(new SetRotorPct(pos, pct));
+    }
+
+    private static void applyPctFromPlayer(ServerLevel sl, ServerPlayer sp, Tile t, int rawPct) {
+        BlockPos pos = t.getBlockPos();
+        KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, pos);
+        if (!chk.allowed()) {
+            sp.displayClientMessage(Component.literal(chk.reason()).withStyle(ChatFormatting.RED), true);
+            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+            t.sync();
+            return;
+        }
+        int nextPct = Math.max(0, Math.min(100, rawPct));
+        if (t.interlockPos != null && nextPct > 0) {
+            var il = StartupSequencer.checkInterlock(sl, t.interlockPos);
+            if (!il.released() && !KeypadSecurity.isUnsafeTestActive(sl, pos, t.interlockPos)) {
+                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()).withStyle(ChatFormatting.RED), true);
+                t.sync();
+                return;
+            }
+        }
+        if (t.consoleMasterPos == null) return;
+        boolean changed = t.targetPct != nextPct;
+        t.targetPct = nextPct;
+        int applied = RbmkRodConsoleBlock.applyRotorToSelected(sl, t.consoleMasterPos, t.targetPct);
+        t.refreshStatus(sl);
+        t.setChanged();
+        t.sync();
+        if (changed && applied > 0) {
+            sl.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.25f, 0.85f + (t.targetPct / 100f) * 0.6f);
+        }
+    }
 
     public RbmkRodRotorBlock() {
         super(Properties.of().strength(3.0f).sound(SoundType.METAL).noOcclusion());
@@ -129,46 +198,10 @@ public final class RbmkRodRotorBlock extends Block implements EntityBlock {
             return InteractionResult.CONSUME;
         }
 
-        // 4. Compute rotation delta from front face hit:
-        // Right half = +, Left half = - | Upper half = +-1% (fine), Lower half = +-5% (coarse)
-        Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-        Vec3 rel = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
-        double localX = switch (facing) {
-            case NORTH -> 1.0 - rel.x;
-            case SOUTH -> rel.x;
-            case EAST -> 1.0 - rel.z;
-            case WEST -> rel.z;
-            default -> rel.x;
-        };
-        int step = rel.y >= 0.5 ? 1 : 5;
-        int delta = localX >= 0.5 ? step : -step;
-        int nextPct = Math.max(0, Math.min(100, t.targetPct + delta));
-
-        // 5. Check StartupSequencer interlock before opening > 0%
-        if (t.interlockPos != null && nextPct > 0) {
-            var il = StartupSequencer.checkInterlock(sl, t.interlockPos);
-            if (!il.released() && !KeypadSecurity.isUnsafeTestActive(sl, pos, t.interlockPos)) {
-                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
-                sp.displayClientMessage(Component.literal("INTERLOCK BLOQUEADO: " + il.blocker()).withStyle(ChatFormatting.RED), true);
-                return InteractionResult.CONSUME;
-            }
-        }
-
-        t.targetPct = nextPct;
-        int applied = RbmkRodConsoleBlock.applyRotorToSelected(sl, t.consoleMasterPos, t.targetPct);
+        // 4. 1-click grabs the rotor (mouse lock & smooth turn)
         t.refreshStatus(sl);
-        t.setChanged();
         t.sync();
-
-        if (applied > 0) {
-            sl.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.45f, 0.85f + (t.targetPct / 100f) * 0.6f);
-            sp.displayClientMessage(Component.literal("Rotor: " + t.targetPct + "% aplicado em " + applied + " barra(s)").withStyle(ChatFormatting.AQUA), true);
-        } else if (applied == 0) {
-            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.4f, 0.8f);
-            sp.displayClientMessage(Component.literal("Rotor em " + t.targetPct + "% (nenhuma barra selecionada no Seletor)").withStyle(ChatFormatting.YELLOW), true);
-        } else {
-            sp.displayClientMessage(Component.literal("Seletor de Barras ou Console RBMK offline.").withStyle(ChatFormatting.RED), true);
-        }
+        NET.send(PacketDistributor.PLAYER.with(() -> sp), new OpenGrab(pos, t.targetPct, t.selectedCount));
         return InteractionResult.CONSUME;
     }
 
@@ -202,7 +235,7 @@ public final class RbmkRodRotorBlock extends Block implements EntityBlock {
         int targetPct = 0;
         int selectedCount = 0;
         boolean lockedBySecurity = false;
-        float clientAngle = -135f;
+        float clientAngle = 135f;
 
         public Tile(BlockPos pos, BlockState state) {
             super(TYPE.get(), pos, state);
@@ -254,6 +287,9 @@ public final class RbmkRodRotorBlock extends Block implements EntityBlock {
         @Override
         public CompoundTag getUpdateTag() {
             CompoundTag tag = super.getUpdateTag();
+            if (consoleMasterPos != null) tag.putLong("ConsoleMaster", consoleMasterPos.asLong());
+            if (interlockPos != null) tag.putLong("Interlock", interlockPos.asLong());
+            tag.putInt("TargetPct", targetPct);
             tag.putInt("SelectedCount", selectedCount);
             tag.putBoolean("Locked", lockedBySecurity);
             return tag;

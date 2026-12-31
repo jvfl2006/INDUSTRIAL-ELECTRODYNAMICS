@@ -190,13 +190,53 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             return InteractionResult.CONSUME;
         }
 
-        // Any click on the panel opens the HBM-style Rod Selection GUI
-        master.sampleConsole(sl, true);
-        boolean locked = !KeypadSecurity.canEdit(sl, master.getBlockPos()).allowed();
-        NET.send(PacketDistributor.PLAYER.with(() -> sp),
-            new OpenScreen(master.getBlockPos(), master.device,
-                master.colTypes, master.colLevels, master.colHeats,
-                master.rodColors, master.selected, locked));
+        // Shift + Right-Click opens the HBM-style Rod Selection GUI
+        if (player.isShiftKeyDown()) {
+            master.sampleConsole(sl, true);
+            boolean locked = !KeypadSecurity.canEdit(sl, master.getBlockPos()).allowed();
+            NET.send(PacketDistributor.PLAYER.with(() -> sp),
+                new OpenScreen(master.getBlockPos(), master.device,
+                    master.colTypes, master.colLevels, master.colHeats,
+                    master.rodColors, master.selected, locked));
+            return InteractionResult.CONSUME;
+        }
+
+        // Normal 1-click on the 3D wall: toggle clicked ROD directly
+        if (hit.getDirection() == face) {
+            net.minecraft.world.phys.Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
+            Direction right = ModularPanel.right(face);
+            double uLocal = 0.5 + (local.x - 0.5) * right.getStepX() + (local.z - 0.5) * right.getStepZ();
+            double vLocal = local.y;
+            double wallU = (layout.localU() + Math.max(0, Math.min(1, uLocal))) / layout.width();
+            double wallV = ((layout.height() - 1 - layout.localV()) + Math.max(0, Math.min(1, vLocal))) / layout.height();
+
+            if (wallV >= 0.04 && wallV <= 0.88) {
+                double aspect = (double) layout.width() / Math.max(1, layout.height());
+                double gridH = 0.84;
+                double gridW = Math.min(0.92, gridH / Math.max(0.25, aspect));
+                double leftU = 0.5 - gridW / 2.0;
+                if (wallU >= leftU && wallU <= leftU + gridW) {
+                    int col = Math.max(0, Math.min(14, (int) (((wallU - leftU) / gridW) * 15.0)));
+                    int row = Math.max(0, Math.min(14, (int) (((0.88 - wallV) / gridH) * 15.0)));
+                    int idx = row * 15 + col;
+                    if (master.colTypes[idx] == COL_ROD) {
+                        KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, master.getBlockPos());
+                        if (!chk.allowed()) {
+                            sp.displayClientMessage(Component.literal(chk.reason()).withStyle(ChatFormatting.RED), true);
+                            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.6f, 0.6f);
+                            return InteractionResult.CONSUME;
+                        }
+                        master.selected[idx] = (byte) (master.selected[idx] == 0 ? 1 : 0);
+                        master.setChanged();
+                        master.sync();
+                        sl.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.4f,
+                            master.selected[idx] != 0 ? 1.45f : 1.0f);
+                        return InteractionResult.CONSUME;
+                    }
+                }
+            }
+        }
+        sp.displayClientMessage(Component.literal("Clique em uma ROD para selecionar (Shift+Clique para abrir tela HBM).").withStyle(ChatFormatting.GRAY), true);
         return InteractionResult.CONSUME;
     }
 
@@ -392,6 +432,7 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         public CompoundTag getUpdateTag() {
             CompoundTag tag = super.getUpdateTag();
             tag.putBoolean("Locked", lockedBySecurity);
+            tag.putByteArray("Selected", selected);
             tag.putByteArray("ColTypes", colTypes);
             tag.putByteArray("ColLevels", colLevels);
             tag.putByteArray("ColHeats", colHeats);
