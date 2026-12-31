@@ -21,6 +21,8 @@ public final class LeviathanMonitorClient {
     private record Key(UUID owner, String device) {}
     private static final class CachedState {
         LeviathanMonitor.LeviathanFrame frame;
+        long clientTick = Long.MIN_VALUE;
+        long lastHistoryTick = Long.MIN_VALUE;
         final Map<String, ArrayDeque<Float>> histories = new HashMap<>();
     }
 
@@ -38,10 +40,15 @@ public final class LeviathanMonitorClient {
         var key = new Key(packet.owner(), packet.device());
         var state = STATES.computeIfAbsent(key, k -> new CachedState());
         state.frame = packet;
-        for (String m : new String[]{"rpm", "target_rpm", "power_w", "opening", "steam_flow", "shaft_load", "inlet_mb", "exhaust_mb"}) {
-            var q = state.histories.computeIfAbsent(m, k -> new ArrayDeque<>(32));
-            if (q.size() >= 30) q.removeFirst();
-            q.addLast(packet.metric(m));
+        var level = Minecraft.getInstance().level;
+        state.clientTick = level != null ? level.getGameTime() : 0L;
+        if (packet.tick() != state.lastHistoryTick) {
+            state.lastHistoryTick = packet.tick();
+            for (String m : new String[]{"rpm", "target_rpm", "power_w", "opening", "steam_flow", "shaft_load", "inlet_mb", "exhaust_mb"}) {
+                var q = state.histories.computeIfAbsent(m, k -> new ArrayDeque<>(32));
+                if (q.size() >= 30) q.removeFirst();
+                q.addLast(packet.metric(m));
+            }
         }
     }
 
@@ -51,6 +58,7 @@ public final class LeviathanMonitorClient {
 
     private static final class Renderer implements BlockEntityRenderer<LeviathanMonitor.Tile> {
         static final RenderType MAT = RenderType.entityCutoutNoCull(new ResourceLocation("minecraft", "textures/block/white_concrete.png"));
+        @Override public int getViewDistance() { return 48; }
 
         @Override public void render(LeviathanMonitor.Tile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             var level = t.getLevel();
@@ -65,7 +73,7 @@ public final class LeviathanMonitorClient {
             }
             var layout = t.cachedLayout;
             CachedState cached = (t.owner != null && !t.device.isEmpty()) ? STATES.get(new Key(t.owner, t.device)) : null;
-            var f = (cached != null && cached.frame != null && now - cached.frame.tick() <= 80) ? cached.frame : null;
+            var f = (cached != null && cached.frame != null && (now - cached.clientTick <= 200 || now < cached.clientTick)) ? cached.frame : null;
             var ws = t.widgets.isEmpty() ? LeviathanMonitor.defaultWidgets() : t.widgets;
 
             pose.pushPose();

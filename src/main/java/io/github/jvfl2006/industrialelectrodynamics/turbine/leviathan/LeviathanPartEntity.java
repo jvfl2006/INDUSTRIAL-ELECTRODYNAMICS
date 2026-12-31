@@ -309,7 +309,14 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
    }
    default->{return false;}
   }
-  if(acted)c.notifyUpdate();
+  if(acted){
+   c.notifyUpdate();
+   if(level instanceof net.minecraft.server.level.ServerLevel sl){
+    io.github.jvfl2006.industrialelectrodynamics.ics.IcsLeviathanTelemetry.observe(sl,worldPosition);
+    if(!c.getBlockPos().equals(worldPosition))
+     io.github.jvfl2006.industrialelectrodynamics.ics.IcsLeviathanTelemetry.observe(sl,c.getBlockPos());
+   }
+  }
   return acted;
  }
  public CompoundTag panel(){

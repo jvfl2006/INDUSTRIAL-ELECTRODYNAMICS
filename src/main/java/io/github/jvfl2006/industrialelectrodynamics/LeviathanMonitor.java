@@ -452,6 +452,12 @@ final class LeviathanMonitor extends Block implements EntityBlock {
         LeviathanFrame frame = c.frames.get(key);
         if (frame == null && !c.frames.containsKey(key)) {
             var ledger = UniversalLinkChannels.get(level);
+            var devEntry = ledger.ownedDevice(tile.owner, tile.device);
+            if (devEntry != null) {
+                for (var target : devEntry.targets()) {
+                    UniversalLinkChannels.observe(level, BlockPos.of(target.pos()));
+                }
+            }
             float rpm = readVal(ledger, level, tile.owner, tile.device, "rpm", now, Float.NaN);
             float trippedVal = readVal(ledger, level, tile.owner, tile.device, "tripped", now, Float.NaN);
             if (Float.isFinite(rpm) || Float.isFinite(trippedVal)) {
