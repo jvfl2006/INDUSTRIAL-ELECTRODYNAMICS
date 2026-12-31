@@ -224,7 +224,7 @@ public final class LeviathanPartEntity extends IedBaseBlockEntity implements Mec
   var result=new CompoundTag();
   if(level==null||level.isClientSide||isRemoved())return result;
   var c=controller();
-  if(c==null||!c.formed||!c.ready)return result;
+  if(c==null||!c.formed)return result;
   var op=c.operation();
   var fluid=op.inlet().diagnosticSnapshot();
   result.putDouble("rpm",op.rpm());

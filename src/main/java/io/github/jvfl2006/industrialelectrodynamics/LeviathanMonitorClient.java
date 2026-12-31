@@ -73,7 +73,7 @@ public final class LeviathanMonitorClient {
             }
             var layout = t.cachedLayout;
             CachedState cached = (t.owner != null && !t.device.isEmpty()) ? STATES.get(new Key(t.owner, t.device)) : null;
-            var f = (cached != null && cached.frame != null && (now - cached.clientTick <= 200 || now < cached.clientTick)) ? cached.frame : null;
+            var f = cached != null ? cached.frame : null;
             var ws = t.widgets.isEmpty() ? LeviathanMonitor.defaultWidgets() : t.widgets;
 
             pose.pushPose();

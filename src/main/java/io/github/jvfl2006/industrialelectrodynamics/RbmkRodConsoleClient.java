@@ -33,6 +33,7 @@ public final class RbmkRodConsoleClient {
     private static final class Renderer implements BlockEntityRenderer<RbmkRodConsoleBlock.Tile> {
         private final List<TextCmd> texts = new ArrayList<>(64);
         @Override public int getViewDistance() { return 48; }
+        @Override public boolean shouldRenderOffScreen(RbmkRodConsoleBlock.Tile t) { return true; }
 
         @Override
         public void render(RbmkRodConsoleBlock.Tile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {

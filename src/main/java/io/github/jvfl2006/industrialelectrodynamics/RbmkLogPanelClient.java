@@ -28,6 +28,7 @@ public final class RbmkLogPanelClient {
     private static final class Renderer implements BlockEntityRenderer<RbmkLogPanelBlock.Tile> {
         private final List<TextCmd> texts = new ArrayList<>(48);
         @Override public int getViewDistance() { return 48; }
+        @Override public boolean shouldRenderOffScreen(RbmkLogPanelBlock.Tile t) { return true; }
 
         @Override
         public void render(RbmkLogPanelBlock.Tile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
