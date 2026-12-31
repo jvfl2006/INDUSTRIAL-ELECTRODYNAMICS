@@ -117,4 +117,12 @@ final class RbmkControlAndSecurityTest {
         assertTrue(loaded.entry(cardReader).isCardReader);
         assertEquals(masterSeq, loaded.entry(unsafeKeypad).masterPos);
     }
+
+    @Test
+    void rbmkCustomColorGroupOverridesHbmColor() {
+        assertEquals((byte) 2, RbmkRodConsoleBlock.Tile.resolveEffectiveColor((byte) -1, (byte) 2));
+        assertEquals((byte) 4, RbmkRodConsoleBlock.Tile.resolveEffectiveColor((byte) 4, (byte) 0));
+        assertEquals((byte) 0, RbmkRodConsoleBlock.Tile.resolveEffectiveColor((byte) -1, (byte) -3));
+        assertEquals((byte) 4, RbmkRodConsoleBlock.Tile.resolveEffectiveColor((byte) -1, (byte) 9));
+    }
 }

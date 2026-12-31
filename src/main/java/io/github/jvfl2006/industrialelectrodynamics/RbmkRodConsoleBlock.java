@@ -53,28 +53,28 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "rbmk_rod_console"), () -> "2", "2"::equals, "2"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "rbmk_rod_console"), () -> "3", "3"::equals, "3"::equals);
 
     record OpenScreen(BlockPos masterPos, String device, byte[] colTypes, byte[] colLevels,
-                      byte[] colHeats, byte[] rodColors, byte[] selected, boolean locked) {
+                      byte[] colHeats, byte[] rodColors, byte[] customColors, byte[] selected, boolean locked) {
         static OpenScreen read(FriendlyByteBuf b) {
             return new OpenScreen(b.readBlockPos(), b.readUtf(32),
                 b.readByteArray(225), b.readByteArray(225), b.readByteArray(225),
-                b.readByteArray(225), b.readByteArray(225), b.readBoolean());
+                b.readByteArray(225), b.readByteArray(225), b.readByteArray(225), b.readBoolean());
         }
         void put(FriendlyByteBuf b) {
             b.writeBlockPos(masterPos); b.writeUtf(device, 32);
             b.writeByteArray(colTypes); b.writeByteArray(colLevels); b.writeByteArray(colHeats);
-            b.writeByteArray(rodColors); b.writeByteArray(selected); b.writeBoolean(locked);
+            b.writeByteArray(rodColors); b.writeByteArray(customColors); b.writeByteArray(selected); b.writeBoolean(locked);
         }
     }
 
-    record SaveSelection(BlockPos masterPos, byte[] selected) {
+    record SaveSelection(BlockPos masterPos, byte[] selected, byte[] customColors) {
         static SaveSelection read(FriendlyByteBuf b) {
-            return new SaveSelection(b.readBlockPos(), b.readByteArray(225));
+            return new SaveSelection(b.readBlockPos(), b.readByteArray(225), b.readByteArray(225));
         }
         void put(FriendlyByteBuf b) {
-            b.writeBlockPos(masterPos); b.writeByteArray(selected);
+            b.writeBlockPos(masterPos); b.writeByteArray(selected); b.writeByteArray(customColors);
         }
     }
 
@@ -98,20 +98,26 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
                 if (msg.selected != null && msg.selected.length == 225) {
                     for (int i = 0; i < 225; i++) {
                         t.selected[i] = (t.colTypes[i] == COL_ROD && msg.selected[i] != 0) ? (byte) 1 : 0;
+                        if (msg.customColors != null && msg.customColors.length == 225) {
+                            byte cc = msg.customColors[i];
+                            t.customColors[i] = (t.colTypes[i] == COL_ROD && cc >= 0 && cc <= 4) ? cc : (byte) -1;
+                            if (t.customColors[i] >= 0) t.rodColors[i] = t.customColors[i];
+                        }
                     }
+                    t.sampleConsole(sl, true);
                     t.setChanged();
                     t.sync();
                     sl.playSound(null, msg.masterPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.45f, 1.3f);
                     int cnt = countSelected(t.selected);
-                    sp.displayClientMessage(Component.literal("Seleção atualizada: " + cnt + " barra(s) pronta(s) para o Rotor.").withStyle(ChatFormatting.AQUA), true);
+                    sp.displayClientMessage(Component.literal("Seleção e grupos salvos: " + cnt + " barra(s) pronta(s) para o Rotor.").withStyle(ChatFormatting.AQUA), true);
                 }
             });
             ctx.get().setPacketHandled(true);
         });
     }
 
-    static void sendSaveSelection(BlockPos masterPos, byte[] selected) {
-        NET.sendToServer(new SaveSelection(masterPos, selected));
+    static void sendSaveSelection(BlockPos masterPos, byte[] selected, byte[] customColors) {
+        NET.sendToServer(new SaveSelection(masterPos, selected, customColors));
     }
 
     public static byte classifyColumnType(String typeName) {
@@ -197,7 +203,7 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             NET.send(PacketDistributor.PLAYER.with(() -> sp),
                 new OpenScreen(master.getBlockPos(), master.device,
                     master.colTypes, master.colLevels, master.colHeats,
-                    master.rodColors, master.selected, locked));
+                    master.rodColors, master.customColors, master.selected, locked));
             return InteractionResult.CONSUME;
         }
 
@@ -342,10 +348,12 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         final byte[] colLevels = new byte[225];
         final byte[] colHeats = new byte[225];
         final byte[] rodColors = new byte[225];
+        final byte[] customColors = new byte[225];
         final byte[] selected = new byte[225];
 
         public Tile(BlockPos pos, BlockState state) {
             super(TYPE.get(), pos, state);
+            Arrays.fill(customColors, (byte) -1);
         }
 
         @Override
@@ -375,7 +383,8 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
                                 if (api.colData.get(cols[i]) instanceof CompoundTag tag) {
                                     if (nt == COL_ROD) {
                                         nl = (byte) Math.max(0, Math.min(100, Math.round(tag.getDouble("level") * 100.0)));
-                                        nc = (byte) Math.max(0, Math.min(4, tag.getInt("color")));
+                                        byte hbmColor = (byte) Math.max(0, Math.min(4, tag.getInt("color")));
+                                        nc = resolveEffectiveColor(customColors[i], hbmColor);
                                     }
                                     double heat = tag.getDouble("heat");
                                     nh = (byte) Math.max(0, Math.min(100, Math.round(heat / 15.0)));
@@ -395,6 +404,10 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             if (changed) sync();
         }
 
+        static byte resolveEffectiveColor(byte custom, byte hbmColor) {
+            return (custom >= 0 && custom <= 4) ? custom : (byte) Math.max(0, Math.min(4, hbmColor));
+        }
+
         void sync() {
             if (level != null && !level.isClientSide) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -408,6 +421,7 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             if (!device.isEmpty()) tag.putString("Device", device);
             if (consolePos != null) tag.putLong("ConsolePos", consolePos.asLong());
             tag.putByteArray("Selected", selected);
+            tag.putByteArray("CustomColors", customColors);
         }
 
         @Override
@@ -418,6 +432,11 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             consolePos = tag.contains("ConsolePos") ? BlockPos.of(tag.getLong("ConsolePos")) : null;
             lockedBySecurity = tag.getBoolean("Locked");
             copyArr(tag.getByteArray("Selected"), selected);
+            if (tag.contains("CustomColors")) {
+                copyArr(tag.getByteArray("CustomColors"), customColors);
+            } else {
+                Arrays.fill(customColors, (byte) -1);
+            }
             copyArr(tag.getByteArray("ColTypes"), colTypes);
             copyArr(tag.getByteArray("ColLevels"), colLevels);
             copyArr(tag.getByteArray("ColHeats"), colHeats);

@@ -97,15 +97,15 @@ public final class RbmkRodConsoleClient {
                         if (type == RbmkRodConsoleBlock.COL_ROD) {
                             boolean sel = t.selected[idx] != 0;
                             int gCol = HBM_ROD_COLORS[Math.max(0, Math.min(4, t.rodColors[idx]))];
-                            int frameCol = sel ? 0xffea00 : 0x263844;
+                            int frameCol = sel ? 0xffea00 : dimRgb(gCol, 0.55f);
                             quad(buf, pose, cx0, cy0, 0.010f, cx1, cy1, frameCol, LightTexture.FULL_BRIGHT);
                             float inset = Math.min(cw, ch) * (sel ? 0.13f : 0.08f);
-                            quad(buf, pose, cx0 + inset, cy0 + inset, 0.013f, cx1 - inset, cy1 - inset, sel ? 0x2a2000 : 0x0a0f14, LightTexture.FULL_BRIGHT);
+                            float iy0 = cy0 + inset, iy1 = cy1 - inset;
+                            quad(buf, pose, cx0 + inset, iy0, 0.013f, cx1 - inset, iy1, sel ? 0x221b00 : 0x0a0f14, LightTexture.FULL_BRIGHT);
                             float lvl = (t.colLevels[idx] & 0xFF) / 100f;
-                            if (lvl > 0.005f) {
-                                float fillY = (cy0 + inset) + ((cy1 - inset) - (cy0 + inset)) * lvl;
-                                quad(buf, pose, cx0 + inset, cy0 + inset, 0.016f, cx1 - inset, fillY, sel ? 0xffd600 : gCol, LightTexture.FULL_BRIGHT);
-                            }
+                            float minStrip = (iy1 - iy0) * 0.16f;
+                            float fillY = iy0 + Math.max(minStrip, (iy1 - iy0) * lvl);
+                            quad(buf, pose, cx0 + inset, iy0, 0.016f, cx1 - inset, fillY, gCol, LightTexture.FULL_BRIGHT);
                             if (sel) {
                                 float pip = Math.min(cw, ch) * 0.16f;
                                 quad(buf, pose, cx0, cy1 - pip, 0.018f, cx0 + pip, cy1, 0xfff59d, LightTexture.FULL_BRIGHT);
@@ -146,6 +146,13 @@ public final class RbmkRodConsoleClient {
                 pose.popPose();
             }
         }
+    }
+
+    private static int dimRgb(int rgb, float factor) {
+        int r = Math.round(((rgb >> 16) & 255) * factor);
+        int g = Math.round(((rgb >> 8) & 255) * factor);
+        int b = Math.round((rgb & 255) * factor);
+        return (r << 16) | (g << 8) | b;
     }
 
     private static void quad(VertexConsumer v, PoseStack pose, float x0, float y0, float z, float x1, float y1, int rgb, int light) {

@@ -18,6 +18,8 @@ public final class RbmkRodConsoleScreen extends Screen {
 
     private final RbmkRodConsoleBlock.OpenScreen init;
     private final byte[] selected = new byte[225];
+    private final byte[] rodColors = new byte[225];
+    private final byte[] customColors = new byte[225];
     private int gx, gy;
     private final int cellSize = 14;
     private boolean dragging = false;
@@ -27,45 +29,70 @@ public final class RbmkRodConsoleScreen extends Screen {
         super(Component.literal("Seletor de Barras RBMK"));
         this.init = init;
         System.arraycopy(init.selected(), 0, selected, 0, 225);
+        System.arraycopy(init.rodColors(), 0, rodColors, 0, 225);
+        System.arraycopy(init.customColors(), 0, customColors, 0, 225);
     }
 
     @Override
     protected void init() {
         int cx = width / 2, cy = height / 2;
-        gx = cx - (15 * cellSize) / 2 - 44;
+        gx = cx - (15 * cellSize) / 2 - 48;
         gy = cy - (15 * cellSize) / 2;
         int sx = gx + 15 * cellSize + 10;
 
         boolean editable = !init.locked();
         addRenderableWidget(Button.builder(Component.literal("Todas"), b -> {
             for (int i = 0; i < 225; i++) if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD) selected[i] = 1;
-        }).bounds(sx, gy, 78, 18).build()).active = editable;
+        }).bounds(sx, gy, 84, 17).build()).active = editable;
 
         addRenderableWidget(Button.builder(Component.literal("Nenhuma"), b -> Arrays.fill(selected, (byte) 0))
-            .bounds(sx, gy + 20, 78, 18).build()).active = editable;
+            .bounds(sx, gy + 18, 84, 17).build()).active = editable;
 
         addRenderableWidget(Button.builder(Component.literal("Inverter"), b -> {
             for (int i = 0; i < 225; i++) {
                 if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD) selected[i] = (byte) (selected[i] == 0 ? 1 : 0);
             }
-        }).bounds(sx, gy + 40, 78, 18).build()).active = editable;
+        }).bounds(sx, gy + 36, 84, 17).build()).active = editable;
 
-        // HBM Color Group Selectors
+        // HBM Color Group Selectors (toggle selection by group)
         for (int c = 0; c < 5; c++) {
             int colorIdx = c;
-            addRenderableWidget(Button.builder(Component.literal("Grp " + COLOR_NAMES[c]), b -> {
+            addRenderableWidget(Button.builder(Component.literal("  Grp " + COLOR_NAMES[c]), b -> {
                 for (int i = 0; i < 225; i++) {
-                    if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD && init.rodColors()[i] == colorIdx) {
+                    if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD && rodColors[i] == colorIdx) {
                         selected[i] = (byte) (selected[i] == 0 ? 1 : 0);
                     }
                 }
-            }).bounds(sx, gy + 66 + c * 20, 78, 18).build()).active = editable;
+            }).bounds(sx, gy + 58 + c * 18, 84, 17).build()).active = editable;
         }
 
-        Button saveBtn = addRenderableWidget(Button.builder(Component.literal("Salvar Seleção"), b -> {
-            RbmkRodConsoleBlock.sendSaveSelection(init.masterPos(), selected);
+        // Assign color group to currently selected rods
+        for (int c = 0; c < 5; c++) {
+            int colorIdx = c;
+            String shortName = COLOR_NAMES[c].substring(0, 1);
+            addRenderableWidget(Button.builder(Component.literal(shortName), b -> {
+                for (int i = 0; i < 225; i++) {
+                    if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD && selected[i] != 0) {
+                        customColors[i] = (byte) colorIdx;
+                        rodColors[i] = (byte) colorIdx;
+                    }
+                }
+            }).bounds(sx + c * 17, gy + 162, 16, 16).build()).active = editable;
+        }
+
+        addRenderableWidget(Button.builder(Component.literal("Reset HBM"), b -> {
+            for (int i = 0; i < 225; i++) {
+                if (init.colTypes()[i] == RbmkRodConsoleBlock.COL_ROD && selected[i] != 0) {
+                    customColors[i] = -1;
+                    rodColors[i] = init.rodColors()[i];
+                }
+            }
+        }).bounds(sx, gy + 180, 84, 16).build()).active = editable;
+
+        Button saveBtn = addRenderableWidget(Button.builder(Component.literal("Salvar"), b -> {
+            RbmkRodConsoleBlock.sendSaveSelection(init.masterPos(), selected, customColors);
             onClose();
-        }).bounds(sx, gy + 186, 78, 22).build());
+        }).bounds(sx, gy + 199, 84, 20).build());
         saveBtn.active = editable;
     }
 
@@ -111,11 +138,14 @@ public final class RbmkRodConsoleScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         renderBackground(g);
-        g.fill(gx - 10, gy - 24, gx + 15 * cellSize + 98, gy + 15 * cellSize + 14, 0xee0c1217);
-        g.renderOutline(gx - 10, gy - 24, 15 * cellSize + 108, 15 * cellSize + 38, 0xff37474f);
+        g.fill(gx - 10, gy - 24, gx + 15 * cellSize + 104, gy + 15 * cellSize + 16, 0xee0c1217);
+        g.renderOutline(gx - 10, gy - 24, 15 * cellSize + 114, 15 * cellSize + 40, 0xff37474f);
         int selCnt = RbmkRodConsoleBlock.countSelected(selected);
         String hdr = title.getString() + " [SEL: " + selCnt + "]" + (init.locked() ? " [BLOQUEADO]" : "");
         g.drawString(font, hdr, gx, gy - 15, init.locked() ? 0xffff5252 : 0xff00e5ff, false);
+
+        int sx = gx + 15 * cellSize + 10;
+        g.drawString(font, "Pintar Sel.:", sx, gy + 151, 0xffb0bec5, false);
 
         for (int r = 0; r < 15; r++) {
             for (int c = 0; c < 15; c++) {
@@ -128,14 +158,12 @@ public final class RbmkRodConsoleScreen extends Screen {
                 }
                 if (t == RbmkRodConsoleBlock.COL_ROD) {
                     boolean sel = selected[idx] != 0;
-                    int rCol = COLOR_HEX[Math.max(0, Math.min(4, init.rodColors()[idx]))];
-                    g.fill(x0 + 1, y0 + 1, x0 + cellSize - 1, y0 + cellSize - 1, sel ? 0xffffea00 : 0xff37474f);
-                    g.fill(x0 + 2, y0 + 2, x0 + cellSize - 2, y0 + cellSize - 2, 0xff0a1015);
+                    int rCol = COLOR_HEX[Math.max(0, Math.min(4, rodColors[idx]))];
+                    g.fill(x0 + 1, y0 + 1, x0 + cellSize - 1, y0 + cellSize - 1, sel ? 0xffffea00 : rCol);
+                    g.fill(x0 + 2, y0 + 2, x0 + cellSize - 2, y0 + cellSize - 2, sel ? 0xff1f1900 : 0xff0a1015);
                     int lvl = init.colLevels()[idx] & 0xFF;
-                    int barH = Math.round((cellSize - 4) * (lvl / 100f));
-                    if (barH > 0) {
-                        g.fill(x0 + 2, y0 + cellSize - 2 - barH, x0 + cellSize - 2, y0 + cellSize - 2, sel ? 0xff00e676 : rCol);
-                    }
+                    int barH = Math.max(2, Math.round((cellSize - 4) * (lvl / 100f)));
+                    g.fill(x0 + 2, y0 + cellSize - 2 - barH, x0 + cellSize - 2, y0 + cellSize - 2, rCol);
                 } else {
                     // Minimized non-rod reference marker
                     int refCol = switch (t) {
@@ -148,6 +176,12 @@ public final class RbmkRodConsoleScreen extends Screen {
             }
         }
         super.render(g, mouseX, mouseY, partial);
+
+        // Draw crisp color swatches on group buttons and paint swatches
+        for (int c = 0; c < 5; c++) {
+            g.fill(sx + 4, gy + 58 + c * 18 + 4, sx + 12, gy + 58 + c * 18 + 13, COLOR_HEX[c]);
+            g.fill(sx + c * 17 + 2, gy + 162 + 12, sx + c * 17 + 14, gy + 162 + 15, COLOR_HEX[c]);
+        }
 
         int hover = cellAt(mouseX, mouseY);
         if (hover >= 0 && init.colTypes()[hover] != RbmkRodConsoleBlock.COL_EMPTY) {
@@ -163,7 +197,7 @@ public final class RbmkRodConsoleScreen extends Screen {
             tip.add(Component.literal(typeName + " [" + cx + ", " + cz + "]"));
             if (t == RbmkRodConsoleBlock.COL_ROD) {
                 int lvl = init.colLevels()[hover] & 0xFF;
-                String grp = COLOR_NAMES[Math.max(0, Math.min(4, init.rodColors()[hover]))];
+                String grp = COLOR_NAMES[Math.max(0, Math.min(4, rodColors[hover]))];
                 tip.add(Component.literal("Abertura: " + lvl + "% | Grupo: " + grp));
                 tip.add(Component.literal(selected[hover] != 0 ? "Selecionada (clique/arraste para desmarcar)" : "Clique/arraste para selecionar"));
             }
