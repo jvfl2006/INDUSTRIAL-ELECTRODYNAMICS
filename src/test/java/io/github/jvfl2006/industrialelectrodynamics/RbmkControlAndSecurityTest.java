@@ -57,4 +57,16 @@ final class RbmkControlAndSecurityTest {
         assertEquals(ThermalWall.COL_OTHER, ThermalWall.classifyColumnType("MODERATOR"));
         assertEquals(ThermalWall.COL_OTHER, ThermalWall.classifyColumnType("COOLER"));
     }
+
+    @Test
+    void perWidgetDeviceAndMetricResolution() {
+        var w = new PanelLayout.Widget(
+            UUID.randomUUID(), PanelLayout.Kind.DIAL, 1, 5, 14, 13, 0, "R2",
+            PanelLayout.Source.DEVICE, "reator2/hbm_console_max_fuel_pct", 0, 100
+        );
+        assertEquals("reator2", PanelLayout.resolveDevice("reator1", w.channel()));
+        assertEquals("hbm_console_max_fuel_pct", PanelLayout.resolveMetric(w.channel()));
+        assertEquals("reator1", PanelLayout.resolveDevice("reator1", "hbm_console_max_heat"));
+        assertEquals("hbm_console_max_heat", PanelLayout.resolveMetric("hbm_console_max_heat"));
+    }
 }

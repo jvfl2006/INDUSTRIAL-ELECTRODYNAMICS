@@ -174,7 +174,10 @@ final class PanelEditor extends Screen {
             int idx=pickOffset+i;
             if(idx<list.size()){
                 String item=list.get(idx);
-                String prefix=source==Source.DEVICE&&item.equals(curChan)?"> ":"";
+                String activeDev=PanelLayout.resolveDevice(deviceBox==null?"":deviceBox.getValue().trim(),curChan);
+                String activeMetric=PanelLayout.resolveMetric(curChan);
+                boolean sameDev=queriedDevice.isEmpty()||queriedDevice.equals(activeDev);
+                String prefix=source==Source.DEVICE&&sameDev&&item.equals(activeMetric)?"> ":"";
                 b.visible=true;
                 b.active=canBind;
                 b.setMessage(Component.literal(font.plainSubstrByWidth(prefix+shortPickName(item),PICK_W-8)));
@@ -197,10 +200,11 @@ final class PanelEditor extends Screen {
         if(idx<0||idx>=list.size())return;
         if(index<0||isStatic(current())){error="select_widget";return;}
         String picked=list.get(idx);
-        if(deviceBox.getValue().trim().isEmpty()&&!infoDevice.isEmpty())deviceBox.setValue(infoDevice);
+        String activeDev=!queriedDevice.isEmpty()?queriedDevice:(!deviceBox.getValue().trim().isEmpty()?deviceBox.getValue().trim():infoDevice);
+        if(deviceBox.getValue().trim().isEmpty()&&!activeDev.isEmpty())deviceBox.setValue(activeDev);
         source=Source.DEVICE;
         sourceButton.setMessage(Component.literal("DEVICE"));
-        channel.setValue(picked);
+        channel.setValue(activeDev.isEmpty()?picked:(activeDev+"/"+picked));
         applySmartDefaults(picked,pickActions);
         apply();
         refreshPicker();
@@ -263,8 +267,8 @@ final class PanelEditor extends Screen {
     }
     private void saveAndClose(){
         if(!apply())return;
-        boolean usesDevice=draft.widgets().stream().anyMatch(w->w.source()==Source.DEVICE);
-        if(usesDevice&&draft.device().isEmpty()){error="need_device";return;}
+        boolean missingDevice=draft.widgets().stream().anyMatch(w->w.source()==Source.DEVICE&&PanelLayout.resolveDevice(draft.device(),w.channel()).isEmpty());
+        if(missingDevice){error="need_device";return;}
         PanelWire.submit(address,draft);
         onClose();
     }
@@ -307,7 +311,16 @@ final class PanelEditor extends Screen {
             styleButton.setMessage(Component.literal(v==1?"CLAS":(v==2?"CONT":"NEON")));
             styleButton.active=w!=null;
         }
-        if(w!=null&&!isStatic(w)){pickActions=w.control();pickOffset=0;}
+        if(w!=null&&!isStatic(w)){
+            pickActions=w.control();pickOffset=0;
+            if(w.source()==Source.DEVICE){
+                String wDev=PanelLayout.resolveDevice(draft.device(),w.channel());
+                if(!wDev.isEmpty()&&!wDev.equals(queriedDevice)){
+                    queriedDevice=wDev;
+                    PanelWire.queryDevice(wDev);
+                }
+            }
+        }
         error="";
         refreshPicker();
     }

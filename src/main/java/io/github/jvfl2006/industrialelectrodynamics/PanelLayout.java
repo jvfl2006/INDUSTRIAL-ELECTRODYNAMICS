@@ -22,7 +22,15 @@ record PanelLayout(String title, int background, String device, List<Widget> wid
     enum Source { LOCAL, IED, HBM, DEVICE }
     static final Pattern HBM=Pattern.compile("[A-Za-z0-9_./:-]{1,48}");
     static final Pattern IED=Pattern.compile("[A-Za-z0-9_.-]{1,32}");
-    static final Pattern DEV_CHANNEL=Pattern.compile("[A-Za-z0-9_<>#!|:.-]{1,64}");
+    static final Pattern DEV_CHANNEL=Pattern.compile("[A-Za-z0-9_/<>#!|:.-]{1,80}");
+    static String resolveDevice(String panelDevice,String widgetChannel){
+        int slash=widgetChannel==null?-1:widgetChannel.indexOf('/');
+        return slash>0?widgetChannel.substring(0,slash):(panelDevice==null?"":panelDevice);
+    }
+    static String resolveMetric(String widgetChannel){
+        int slash=widgetChannel==null?-1:widgetChannel.indexOf('/');
+        return slash>=0?widgetChannel.substring(slash+1):(widgetChannel==null?"":widgetChannel);
+    }
     static String clean(String s){
         if(s.length()>24 || s.chars().anyMatch(c->Character.isISOControl(c)||c==167||Character.isSurrogate((char)c)))
             throw new IllegalArgumentException("label");

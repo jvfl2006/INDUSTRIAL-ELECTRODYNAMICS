@@ -248,9 +248,10 @@ final class PanelWire {
             var w=widgets.get(i);double v=Double.NaN;
             if(w.control())v=(tile.levers.contains(w.id())||tile.until.getOrDefault(w.id(),-1L)>now)?1:0;
             else if(w.source()!=Source.LOCAL&&tile.owner!=null){
-                String dev=w.source()==Source.DEVICE?tile.layout.device():"";
-                if(w.source()!=Source.DEVICE||!dev.isEmpty()){
-                    Key k=new Key(w.source()==Source.HBM?null:tile.owner,w.source(),dev,w.channel());
+                String dev=w.source()==Source.DEVICE?PanelLayout.resolveDevice(tile.layout.device(),w.channel()):"";
+                String name=w.source()==Source.DEVICE?PanelLayout.resolveMetric(w.channel()):w.channel();
+                if(w.source()!=Source.DEVICE||(!dev.isEmpty()&&!name.isEmpty())){
+                    Key k=new Key(w.source()==Source.HBM?null:tile.owner,w.source(),dev,name);
                     v=c.samples.computeIfAbsent(k,key->read(level,key));
                 }
             }
