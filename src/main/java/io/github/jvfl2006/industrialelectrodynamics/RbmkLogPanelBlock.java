@@ -202,6 +202,11 @@ public final class RbmkLogPanelBlock extends Block implements EntityBlock {
             super(TYPE.get(), pos, state);
         }
 
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+            return new net.minecraft.world.phys.AABB(worldPosition).inflate(16);
+        }
+
         void addLog(byte level, String text) {
             if (paused) return;
             if (logs.size() >= MAX_LOGS) logs.remove(0);

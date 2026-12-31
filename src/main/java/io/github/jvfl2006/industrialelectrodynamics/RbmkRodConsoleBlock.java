@@ -308,6 +308,11 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             super(TYPE.get(), pos, state);
         }
 
+        @Override
+        public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+            return new net.minecraft.world.phys.AABB(worldPosition).inflate(16);
+        }
+
         void tickServer(ServerLevel sl) {
             if (((sl.getGameTime() + worldPosition.hashCode()) & 7) == 0) {
                 sampleConsole(sl, false);
