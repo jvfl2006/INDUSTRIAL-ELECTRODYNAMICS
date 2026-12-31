@@ -236,8 +236,10 @@ final class PanelEditor extends Screen {
             String base=bang>=0?picked.substring(0,bang):picked;
             return base.length()>8?base.substring(0,8).toUpperCase(Locale.ROOT):base.toUpperCase(Locale.ROOT);
         }
+        if(s.contains("meltdown_pct")||s.contains("max_fuel_pct"))return "MELT%";
         if(s.contains("heat_pct"))return "HEAT%";
-        if(s.contains("rodheat")||s.contains("skin_heat")||s.contains("core_heat")||s.endsWith("heat"))return "TEMP";
+        if(s.contains("rodheat")||s.contains("skin_heat")||s.contains("core_heat")||s.contains("hull_heat")||s.endsWith("heat"))return "TEMP";
+        if(s.contains("melting_point"))return "MELT C";
         if(s.contains("depletion"))return "DEPL";
         if(s.contains("enrichment"))return "ENRICH";
         if(s.contains("flux"))return "FLUX";
@@ -252,7 +254,7 @@ final class PanelEditor extends Screen {
     static double suggestMax(String metric){
         String s=metric.toLowerCase(Locale.ROOT);
         if(s.contains("pct")||s.contains("depletion")||s.contains("enrichment")||s.contains("progress")||s.contains("level")||s.contains("xenon"))return 100.0;
-        if(s.contains("heat"))return 1500.0;
+        if(s.contains("heat")||s.contains("melting_point"))return 1500.0;
         if(s.contains("flux"))return 1000.0;
         if(s.contains("steam"))return 1000.0;
         if(s.contains("water"))return 10000.0;

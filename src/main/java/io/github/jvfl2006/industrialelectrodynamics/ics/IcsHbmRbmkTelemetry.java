@@ -31,7 +31,9 @@ public final class IcsHbmRbmkTelemetry {
         Class<?> outgasserCol, Field progress, Field duration, Field lastUsedFlux,
         Class<?> autoloaderCol, Field cycle, Method hasFuel, Method hasSpace,
         Class<?> craneCol, Field setUpCrane, Field craneProgress, Field loadedHeat, Field loadedEnrichment, Method hasItemLoaded,
-        Class<?> panelCol, Field displayValue, Field panelChannel
+        Class<?> panelCol, Field displayValue, Field panelChannel,
+        Class<?> rodCol, Field fuelSlot, Class<?> rodItem, Field meltingPoint,
+        Method getCoreHeat, Method getHullHeat, Method getEnrichment, Method getPoisonLevel
     ) {}
 
     private static volatile ConsoleBinding consoleBinding;
@@ -76,9 +78,9 @@ public final class IcsHbmRbmkTelemetry {
         catch (ReflectiveOperationException | LinkageError ignored) { return null; }
     }
 
-    private static Method tryMethod(Class<?> cls, String name) {
+    private static Method tryMethod(Class<?> cls, String name, Class<?>... params) {
         if (cls == null) return null;
-        try { return cls.getMethod(name); }
+        try { return cls.getMethod(name, params); }
         catch (ReflectiveOperationException | LinkageError ignored) { return null; }
     }
 
@@ -95,6 +97,9 @@ public final class IcsHbmRbmkTelemetry {
                     Class<?> autoloaderCol = tryClass(RBMK_PKG + "RBMKAutoloaderBlockEntity", loader);
                     Class<?> craneCol = tryClass(RBMK_PKG + "RBMKCraneConsoleBlockEntity", loader);
                     Class<?> panelCol = tryClass(RBMK_PKG + "RBMKPanelBlockEntity", loader);
+                    Class<?> rodCol = tryClass(RBMK_PKG + "RBMKRodBlockEntity", loader);
+                    Class<?> rodItem = tryClass("com.hbm_m.item.rbmk.RBMKRodItem", loader);
+                    Class<?> itemStack = net.minecraft.world.item.ItemStack.class;
 
                     columnBinding = new ColumnBinding(
                         baseCol, tryField(baseCol, "heat"), tryField(baseCol, "reasimWater"), tryField(baseCol, "reasimSteam"),
@@ -106,7 +111,10 @@ public final class IcsHbmRbmkTelemetry {
                         autoloaderCol, tryField(autoloaderCol, "cycle"), tryMethod(autoloaderCol, "hasFuel"), tryMethod(autoloaderCol, "hasSpace"),
                         craneCol, tryField(craneCol, "setUpCrane"), tryField(craneCol, "progress"), tryField(craneCol, "loadedHeat"),
                         tryField(craneCol, "loadedEnrichment"), tryMethod(craneCol, "hasItemLoaded"),
-                        panelCol, tryField(panelCol, "displayValue"), tryField(panelCol, "channel")
+                        panelCol, tryField(panelCol, "displayValue"), tryField(panelCol, "channel"),
+                        rodCol, tryField(rodCol, "fuelSlot"), rodItem, tryField(rodItem, "meltingPoint"),
+                        tryMethod(rodItem, "getCoreHeat", itemStack), tryMethod(rodItem, "getHullHeat", itemStack),
+                        tryMethod(rodItem, "getEnrichment", itemStack), tryMethod(rodItem, "getPoisonLevel", itemStack)
                     );
                 }
                 columnAttempted = true;
@@ -256,30 +264,50 @@ public final class IcsHbmRbmkTelemetry {
 
     private static int observeConsole(ServerLevel level, BlockPos pos, BlockEntity entity, ConsoleBinding api) {
         try {
-            if (!(api.reactorOrigin().get(entity) instanceof BlockPos)) return 0;
+            if (!(api.reactorOrigin().get(entity) instanceof BlockPos origin)) return 0;
             Object raw = api.columns().get(entity);
             if (!(raw instanceof Object[] columns)) return 0;
-            double maximum = Double.NEGATIVE_INFINITY, mean = 0;
+            ColumnBinding colApi = columnBinding(entity.getClass().getClassLoader());
+            double maximum = Double.NEGATIVE_INFINITY, mean = 0, maxFuelPct = Double.NEGATIVE_INFINITY;
             int scanned = 0, heatCount = 0, rods = 0, overheat = 0;
             for (int i = 0; i < Math.min(columns.length, 225); i++) {
                 Object column = columns[i];
                 if (column == null) continue;
                 scanned++;
                 Object payload = api.data().get(column);
-                if (!(payload instanceof CompoundTag data)) continue;
-                if (data.contains("heat", 99)) {
-                    double value = data.getDouble("heat");
-                    if (Double.isFinite(value)) {
-                        maximum = Math.max(maximum, value);
-                        mean += value;
-                        heatCount++;
-                        if (data.contains("maxHeat", 99)) {
-                            double maxH = data.getDouble("maxHeat");
-                            if (Double.isFinite(maxH) && maxH > 0 && value >= 0.8 * maxH) overheat++;
+                if (payload instanceof CompoundTag data) {
+                    if (data.contains("heat", 99)) {
+                        double value = data.getDouble("heat");
+                        if (Double.isFinite(value)) {
+                            maximum = Math.max(maximum, value);
+                            mean += value;
+                            heatCount++;
+                            if (data.contains("maxHeat", 99)) {
+                                double maxH = data.getDouble("maxHeat");
+                                if (Double.isFinite(maxH) && maxH > 0 && value >= 0.8 * maxH) overheat++;
+                            }
+                        }
+                    }
+                    if (data.contains("level", 99)) rods++;
+                }
+                if (colApi != null && colApi.rodCol() != null && colApi.fuelSlot() != null
+                        && colApi.rodItem() != null && colApi.meltingPoint() != null && colApi.getHullHeat() != null) {
+                    BlockPos colPos = origin.offset((i % 15) - 7, 0, (i / 15) - 7);
+                    var chunk = level.getChunkSource().getChunkNow(colPos.getX() >> 4, colPos.getZ() >> 4);
+                    if (chunk != null) {
+                        BlockEntity colBe = chunk.getBlockEntity(colPos);
+                        if (colBe != null && colApi.rodCol().isInstance(colBe)) {
+                            Object rawStack = colApi.fuelSlot().get(colBe);
+                            if (rawStack instanceof net.minecraft.world.item.ItemStack fuel && !fuel.isEmpty() && colApi.rodItem().isInstance(fuel.getItem())) {
+                                double hull = ((Number) colApi.getHullHeat().invoke(null, fuel)).doubleValue();
+                                double melt = colApi.meltingPoint().getDouble(fuel.getItem());
+                                if (Double.isFinite(hull) && Double.isFinite(melt) && melt > 0) {
+                                    maxFuelPct = Math.max(maxFuelPct, (hull / melt) * 100.0);
+                                }
+                            }
                         }
                     }
                 }
-                if (data.contains("level", 99)) rods++;
             }
             IcsSignalBus bus = IcsServerTelemetry.bus(level);
             long tick = level.getGameTime();
@@ -290,6 +318,9 @@ public final class IcsHbmRbmkTelemetry {
             if (heatCount > 0) {
                 if (publish(bus, level, pos, tick, "hbm_console_max_heat", maximum, "C")) written++;
                 if (publish(bus, level, pos, tick, "hbm_console_mean_heat", mean / heatCount, "C")) written++;
+            }
+            if (Double.isFinite(maxFuelPct)) {
+                if (publish(bus, level, pos, tick, "hbm_console_max_fuel_pct", maxFuelPct, "%")) written++;
             }
             if (api.fluxBuffer().get(entity) instanceof int[] flux && flux.length > 0) {
                 if (publish(bus, level, pos, tick, "hbm_console_flux", flux[flux.length - 1], "")) written++;
@@ -383,6 +414,29 @@ public final class IcsHbmRbmkTelemetry {
             if (api.panelCol() != null && api.panelCol().isInstance(entity)) {
                 if (api.displayValue() != null && publish(bus, level, pos, tick, "rbmk_display_value", api.displayValue().getDouble(entity), "")) written++;
                 if (api.panelChannel() != null && publish(bus, level, pos, tick, "rbmk_channel", api.panelChannel().getInt(entity), "")) written++;
+            }
+
+            if (api.rodCol() != null && api.rodCol().isInstance(entity) && api.fuelSlot() != null && api.rodItem() != null) {
+                Object rawStack = api.fuelSlot().get(entity);
+                if (rawStack instanceof net.minecraft.world.item.ItemStack fuel && !fuel.isEmpty() && api.rodItem().isInstance(fuel.getItem())) {
+                    double core = api.getCoreHeat() != null ? ((Number) api.getCoreHeat().invoke(null, fuel)).doubleValue() : Double.NaN;
+                    double hull = api.getHullHeat() != null ? ((Number) api.getHullHeat().invoke(null, fuel)).doubleValue() : Double.NaN;
+                    double melt = api.meltingPoint() != null ? api.meltingPoint().getDouble(fuel.getItem()) : Double.NaN;
+                    if (publish(bus, level, pos, tick, "rbmk_fuel_core_heat", core, "C")) written++;
+                    if (publish(bus, level, pos, tick, "rbmk_fuel_hull_heat", hull, "C")) written++;
+                    if (Double.isFinite(melt) && melt > 0) {
+                        if (publish(bus, level, pos, tick, "rbmk_fuel_melting_point", melt, "C")) written++;
+                        if (Double.isFinite(hull) && publish(bus, level, pos, tick, "rbmk_fuel_meltdown_pct", (hull / melt) * 100.0, "%")) written++;
+                    }
+                    if (api.getEnrichment() != null) {
+                        double enrich = ((Number) api.getEnrichment().invoke(null, fuel)).doubleValue() * 100.0;
+                        if (publish(bus, level, pos, tick, "rbmk_fuel_enrichment", enrich, "%")) written++;
+                    }
+                    if (api.getPoisonLevel() != null) {
+                        double poison = ((Number) api.getPoisonLevel().invoke(null, fuel)).doubleValue() * 100.0;
+                        if (publish(bus, level, pos, tick, "rbmk_fuel_xenon_pct", poison, "%")) written++;
+                    }
+                }
             }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {}
         return written;
