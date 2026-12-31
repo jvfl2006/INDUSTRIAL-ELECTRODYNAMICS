@@ -3558,5 +3558,6 @@
   "item.industrialelectrodynamics.security_keycard": "Cartão de Segurança",
   "block.industrialelectrodynamics.security_card_reader": "Leitor de Cartão de Segurança (2FA)",
   "block.industrialelectrodynamics.rbmk_rod_console": "Console Modular de Barras RBMK",
-  "block.industrialelectrodynamics.rbmk_log_panel": "Painel de Log de Eventos RBMK"
+  "block.industrialelectrodynamics.rbmk_log_panel": "Painel de Log de Eventos RBMK",
+  "block.industrialelectrodynamics.rbmk_rod_rotor": "Seletor Rotativo de Barras RBMK"
 }

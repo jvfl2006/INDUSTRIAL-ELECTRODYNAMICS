@@ -3558,5 +3558,6 @@
   "item.industrialelectrodynamics.security_keycard": "Security Keycard",
   "block.industrialelectrodynamics.security_card_reader": "Security Card Reader (2FA)",
   "block.industrialelectrodynamics.rbmk_rod_console": "RBMK Rod Control Console",
-  "block.industrialelectrodynamics.rbmk_log_panel": "RBMK Event Log Panel"
+  "block.industrialelectrodynamics.rbmk_log_panel": "RBMK Event Log Panel",
+  "block.industrialelectrodynamics.rbmk_rod_rotor": "RBMK Rod Aperture Rotor"
 }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "industrialelectrodynamics:block/rbmk_rod_rotor"
+    },
+    "facing=south": {
+      "model": "industrialelectrodynamics:block/rbmk_rod_rotor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "industrialelectrodynamics:block/rbmk_rod_rotor",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "industrialelectrodynamics:block/rbmk_rod_rotor",
+      "y": 90
+    }
+  }
+}

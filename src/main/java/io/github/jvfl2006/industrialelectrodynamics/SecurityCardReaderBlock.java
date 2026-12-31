@@ -83,6 +83,7 @@ public final class SecurityCardReaderBlock extends Block implements EntityBlock 
                 t.role = Math.max(0, Math.min(2, msg.role));
                 t.mode = msg.mode == KeypadSecurity.MODE_COMPLEMENT_2FA ? KeypadSecurity.MODE_COMPLEMENT_2FA : KeypadSecurity.MODE_SUBSTITUTE;
                 t.requireOwner = msg.requireOwner;
+                t.configured = true;
                 KeypadSecurity.get(sl).setCardState(msg.pos, !t.insertedCard.isEmpty(), t.role, t.mode);
                 t.setChanged();
                 t.sync();
@@ -203,10 +204,17 @@ public final class SecurityCardReaderBlock extends Block implements EntityBlock 
             return InteractionResult.CONSUME;
         }
 
-        // 3. Shift + empty hand: open config screen
+        // 3. Shift + empty hand: open config screen (blocked once configured unless authorized)
         if (player.isShiftKeyDown()) {
             KeypadSecurity.Entry e = sec.getOrCreate(pos);
             sec.setCardState(pos, !t.insertedCard.isEmpty(), t.role, t.mode);
+            if (t.configured && !sec.isEntrySatisfied(e)) {
+                t.rejectUntil = level.getGameTime() + 30;
+                t.sync();
+                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal("CONFIGURAÇÃO BLOQUEADA: Autorize com Cartão/2FA antes de editar o Leitor!").withStyle(ChatFormatting.RED), true);
+                return InteractionResult.CONSUME;
+            }
             String owner = t.insertedCard.isEmpty() ? "" : SecurityKeycardItem.ownerName(t.insertedCard);
             String ser = t.insertedCard.isEmpty() ? "" : SecurityKeycardItem.serial(t.insertedCard);
             NET.send(PacketDistributor.PLAYER.with(() -> sp),
@@ -237,6 +245,7 @@ public final class SecurityCardReaderBlock extends Block implements EntityBlock 
         ItemStack insertedCard = ItemStack.EMPTY;
         UUID authorizedOwner = null;
         boolean requireOwner = true;
+        boolean configured = false;
         int role = KeypadSecurity.ROLE_EDIT_LOCK;
         int mode = KeypadSecurity.MODE_SUBSTITUTE;
         long rejectUntil = 0;
@@ -262,6 +271,7 @@ public final class SecurityCardReaderBlock extends Block implements EntityBlock 
             if (!insertedCard.isEmpty()) tag.put("Card", insertedCard.save(new CompoundTag()));
             if (authorizedOwner != null) tag.putUUID("AuthOwner", authorizedOwner);
             tag.putBoolean("RequireOwner", requireOwner);
+            tag.putBoolean("Configured", configured);
             tag.putInt("Role", role);
             tag.putInt("Mode", mode);
         }
@@ -272,6 +282,7 @@ public final class SecurityCardReaderBlock extends Block implements EntityBlock 
             insertedCard = tag.contains("Card") ? ItemStack.of(tag.getCompound("Card")) : ItemStack.EMPTY;
             authorizedOwner = tag.hasUUID("AuthOwner") ? tag.getUUID("AuthOwner") : null;
             requireOwner = !tag.contains("RequireOwner") || tag.getBoolean("RequireOwner");
+            configured = tag.getBoolean("Configured");
             role = tag.getInt("Role");
             mode = tag.getInt("Mode");
             clientHasCard = tag.getBoolean("ClientHasCard") || !insertedCard.isEmpty();

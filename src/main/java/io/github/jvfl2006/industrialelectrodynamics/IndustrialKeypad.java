@@ -176,6 +176,7 @@ public final class IndustrialKeypad extends Block implements EntityBlock {
             tile.action = msg.action().trim();
             int nextRole = Math.max(0, Math.min(2, msg.role()));
             tile.role = nextRole;
+            tile.configured = true;
             KeypadSecurity.get(sp.serverLevel()).setRole(msg.pos(), nextRole);
             tile.unlocked = KeypadSecurity.get(sp.serverLevel()).getOrCreate(msg.pos()).unlocked;
             tile.syncCluster(sp.serverLevel());
@@ -272,6 +273,15 @@ public final class IndustrialKeypad extends Block implements EntityBlock {
             return InteractionResult.CONSUME;
         }
         if (pl.isShiftKeyDown() || held.getItem() instanceof UniversalLinkItem) {
+            KeypadSecurity sec = KeypadSecurity.get(sp.serverLevel());
+            if (tile.configured && tile.pinRequired && !sec.isEntrySatisfied(sec.getOrCreate(p))) {
+                tile.statusMode = 2;
+                tile.statusUntil = l.getGameTime() + 25;
+                tile.sync();
+                l.playSound(null, p, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7f, 0.6f);
+                sp.displayClientMessage(Component.literal("CONFIGURAÇÃO BLOQUEADA: Digite o PIN no teclado antes de editar!").withStyle(net.minecraft.ChatFormatting.RED), true);
+                return InteractionResult.CONSUME;
+            }
             sendOpen(sp, tile, null);
             return InteractionResult.CONSUME;
         }
@@ -300,6 +310,7 @@ public final class IndustrialKeypad extends Block implements EntityBlock {
         String buffer = "";
         int role = KeypadSecurity.ROLE_SEQUENCER;
         boolean unlocked = false;
+        boolean configured = false;
         int statusMode = 0; // 0 = idle, 1 = ok, 2 = err
         long statusUntil = 0;
         int lastKey = -1;
@@ -419,6 +430,7 @@ public final class IndustrialKeypad extends Block implements EntityBlock {
             if (!action.isEmpty()) tag.putString("Action", action);
             tag.putInt("Role", role);
             tag.putBoolean("Unlocked", unlocked);
+            tag.putBoolean("Configured", configured);
             tag.putString("Buffer", buffer);
             tag.putInt("StatusMode", statusMode);
             tag.putLong("StatusUntil", statusUntil);
@@ -440,6 +452,7 @@ public final class IndustrialKeypad extends Block implements EntityBlock {
             action = tag.getString("Action");
             role = tag.getInt("Role");
             unlocked = tag.getBoolean("Unlocked");
+            configured = tag.getBoolean("Configured");
             buffer = tag.getString("Buffer");
             statusMode = tag.getInt("StatusMode");
             statusUntil = tag.getLong("StatusUntil");

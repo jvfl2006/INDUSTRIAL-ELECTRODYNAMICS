@@ -74,7 +74,8 @@ final class UniversalLinkItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if(target instanceof ThermalMonitor.Tile || target instanceof LeviathanMonitor.Tile
-                || target instanceof RbmkRodConsoleBlock.Tile || target instanceof RbmkLogPanelBlock.Tile){
+                || target instanceof RbmkRodConsoleBlock.Tile || target instanceof RbmkRodRotorBlock.Tile
+                || target instanceof RbmkLogPanelBlock.Tile){
             return InteractionResult.PASS;
         }
 

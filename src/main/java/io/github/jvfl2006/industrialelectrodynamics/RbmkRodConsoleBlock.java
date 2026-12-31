@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.*;
@@ -34,19 +33,19 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Modular auto-expanding RBMK Control Rod Console (ThermalWall multiblock).
- * Auto-detects HBM MachineRbmkConsoleBlockEntity 15x15 matrix and separates
- * CONTROL rods, FUEL channels, BOILERs, and other structural columns.
+ * Modular auto-expanding RBMK Control Rod Selector Console (ThermalWall multiblock).
+ * Visualizes the 15x15 reactor and stores rod selection for RbmkRodRotorBlock;
+ * never executes direct rod movement on the panel itself.
  */
 public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
     public static final String ID = "rbmk_rod_console";
     static void init() {}
 
-    public static final byte COL_EMPTY = 0;
-    public static final byte COL_ROD = 1;
-    public static final byte COL_FUEL = 2;
-    public static final byte COL_BOILER = 3;
-    public static final byte COL_OTHER = 4;
+    public static final byte COL_EMPTY = ThermalWall.COL_EMPTY;
+    public static final byte COL_ROD = ThermalWall.COL_ROD;
+    public static final byte COL_FUEL = ThermalWall.COL_FUEL;
+    public static final byte COL_BOILER = ThermalWall.COL_BOILER;
+    public static final byte COL_OTHER = ThermalWall.COL_OTHER;
 
     static final RegistryObject<RbmkRodConsoleBlock> BLOCK = LabRegistry.BLOCKS.register(ID, RbmkRodConsoleBlock::new);
     static final RegistryObject<Item> ITEM = LabRegistry.ITEMS.register(ID, () -> new BlockItem(BLOCK.get(), new Item.Properties()));
@@ -54,28 +53,28 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         () -> BlockEntityType.Builder.of(Tile::new, BLOCK.get()).build(null));
 
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "rbmk_rod_console"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(IndustrialElectrodynamics.MOD_ID, "rbmk_rod_console"), () -> "2", "2"::equals, "2"::equals);
 
-    record OpenScreen(BlockPos masterPos, String device, int activeGroup, byte[] colTypes, byte[] colLevels,
-                      byte[] groupMask, byte[] selected, boolean locked) {
+    record OpenScreen(BlockPos masterPos, String device, byte[] colTypes, byte[] colLevels,
+                      byte[] colHeats, byte[] rodColors, byte[] selected, boolean locked) {
         static OpenScreen read(FriendlyByteBuf b) {
-            return new OpenScreen(b.readBlockPos(), b.readUtf(32), b.readVarInt(),
-                b.readByteArray(225), b.readByteArray(225), b.readByteArray(225), b.readByteArray(225), b.readBoolean());
+            return new OpenScreen(b.readBlockPos(), b.readUtf(32),
+                b.readByteArray(225), b.readByteArray(225), b.readByteArray(225),
+                b.readByteArray(225), b.readByteArray(225), b.readBoolean());
         }
         void put(FriendlyByteBuf b) {
-            b.writeBlockPos(masterPos); b.writeUtf(device, 32); b.writeVarInt(activeGroup);
-            b.writeByteArray(colTypes); b.writeByteArray(colLevels); b.writeByteArray(groupMask); b.writeByteArray(selected);
-            b.writeBoolean(locked);
+            b.writeBlockPos(masterPos); b.writeUtf(device, 32);
+            b.writeByteArray(colTypes); b.writeByteArray(colLevels); b.writeByteArray(colHeats);
+            b.writeByteArray(rodColors); b.writeByteArray(selected); b.writeBoolean(locked);
         }
     }
 
-    record RodAction(BlockPos masterPos, int kind, int arg, byte[] maskOrSelected) {
-        // kind: 0=setPct(arg 0..100), 1=deltaPct(arg -100..100), 2=az5, 3=setActiveGroup(arg 0..5), 4=saveGroups(mask)
-        static RodAction read(FriendlyByteBuf b) {
-            return new RodAction(b.readBlockPos(), b.readVarInt(), b.readVarInt(), b.readByteArray(225));
+    record SaveSelection(BlockPos masterPos, byte[] selected) {
+        static SaveSelection read(FriendlyByteBuf b) {
+            return new SaveSelection(b.readBlockPos(), b.readByteArray(225));
         }
         void put(FriendlyByteBuf b) {
-            b.writeBlockPos(masterPos); b.writeVarInt(kind); b.writeVarInt(arg); b.writeByteArray(maskOrSelected);
+            b.writeBlockPos(masterPos); b.writeByteArray(selected);
         }
     }
 
@@ -84,25 +83,45 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> RbmkRodConsoleClient.openScreen(msg)));
             ctx.get().setPacketHandled(true);
         });
-        NET.registerMessage(1, RodAction.class, RodAction::put, RodAction::read, (msg, ctx) -> {
+        NET.registerMessage(1, SaveSelection.class, SaveSelection::put, SaveSelection::read, (msg, ctx) -> {
             ctx.get().enqueueWork(() -> {
                 ServerPlayer sp = ctx.get().getSender();
                 if (sp == null) return;
                 ServerLevel sl = sp.serverLevel();
                 if (!sl.hasChunkAt(msg.masterPos) || !(sl.getBlockEntity(msg.masterPos) instanceof Tile t)) return;
-                handleAction(sl, sp, t, msg.kind, msg.arg, msg.maskOrSelected);
+                KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, msg.masterPos);
+                if (!chk.allowed()) {
+                    sp.displayClientMessage(Component.literal(chk.reason()).withStyle(ChatFormatting.RED), true);
+                    sl.playSound(null, msg.masterPos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.5f, 0.7f);
+                    return;
+                }
+                if (msg.selected != null && msg.selected.length == 225) {
+                    for (int i = 0; i < 225; i++) {
+                        t.selected[i] = (t.colTypes[i] == COL_ROD && msg.selected[i] != 0) ? (byte) 1 : 0;
+                    }
+                    t.setChanged();
+                    t.sync();
+                    sl.playSound(null, msg.masterPos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.45f, 1.3f);
+                    int cnt = countSelected(t.selected);
+                    sp.displayClientMessage(Component.literal("Seleção atualizada: " + cnt + " barra(s) pronta(s) para o Rotor.").withStyle(ChatFormatting.AQUA), true);
+                }
             });
             ctx.get().setPacketHandled(true);
         });
     }
 
-    static void sendAction(BlockPos masterPos, int kind, int arg, byte[] payload) {
-        NET.sendToServer(new RodAction(masterPos, kind, arg, payload == null ? new byte[0] : payload));
+    static void sendSaveSelection(BlockPos masterPos, byte[] selected) {
+        NET.sendToServer(new SaveSelection(masterPos, selected));
     }
 
-    /** Pure classifier for HBM RBMK ColumnType enum names (safe for unit tests). */
     public static byte classifyColumnType(String typeName) {
         return ThermalWall.classifyColumnType(typeName);
+    }
+
+    static int countSelected(byte[] selected) {
+        int c = 0;
+        for (byte b : selected) if (b != 0) c++;
+        return c;
     }
 
     public RbmkRodConsoleBlock() {
@@ -155,7 +174,7 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         if (stack.getItem() instanceof UniversalLinkItem) {
             String selected = UniversalLinkItem.selected(stack);
             if (selected.isEmpty()) {
-                sp.displayClientMessage(Component.literal("Selecione um Console RBMK (ou dispositivo ROR) com a Linking Tool primeiro.").withStyle(ChatFormatting.YELLOW), true);
+                sp.displayClientMessage(Component.literal("Selecione um Console RBMK (Device) com a Linking Tool primeiro.").withStyle(ChatFormatting.YELLOW), true);
                 return InteractionResult.CONSUME;
             }
             UUID owner = master.owner != null ? master.owner : sp.getUUID();
@@ -166,162 +185,37 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             master.sampleConsole(sl, true);
             master.setChanged();
             master.sync();
-            sp.displayClientMessage(Component.literal("Console de Barras vinculado a: " + selected + " (" + layout.width() + "x" + layout.height() + ")").withStyle(ChatFormatting.GREEN), true);
+            sp.displayClientMessage(Component.literal("Seletor de Barras vinculado a: " + selected + " (" + layout.width() + "x" + layout.height() + ")").withStyle(ChatFormatting.GREEN), true);
             sl.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5f, 1.2f);
             return InteractionResult.CONSUME;
         }
 
-        // Shift + empty hand: open configuration & group editor screen
-        if (player.isShiftKeyDown() || hit.getDirection() != face) {
-            master.sampleConsole(sl, true);
-            boolean locked = isEditLocked(sl, master.getBlockPos(), master);
-            NET.send(PacketDistributor.PLAYER.with(() -> sp),
-                new OpenScreen(master.getBlockPos(), master.device, master.activeGroup,
-                    master.colTypes, master.colLevels, master.groupMask, master.selected, locked));
-            return InteractionResult.CONSUME;
-        }
-
-        // Compute normalized (wallU, wallV) across the full multiblock face (0..1 left->right, 0..1 bottom->top)
-        Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
-        Direction right = ModularPanel.right(face);
-        double uLocal = 0.5 + (local.x - 0.5) * right.getStepX() + (local.z - 0.5) * right.getStepZ();
-        double vLocal = local.y; // 0 = bottom, 1 = top
-        double wallU = (layout.localU() + Math.max(0, Math.min(1, uLocal))) / layout.width();
-        double wallV = ((layout.height() - 1 - layout.localV()) + Math.max(0, Math.min(1, vLocal))) / layout.height();
-
-        // Bottom Control Dock: wallV in [0.03, 0.20]
-        if (wallV >= 0.02 && wallV <= 0.21) {
-            handleDockClick(sl, sp, master, wallU);
-            return InteractionResult.CONSUME;
-        }
-
-        // 15x15 Reactor Matrix: wallV in [0.23, 0.89]
-        if (wallV >= 0.23 && wallV <= 0.89) {
-            double aspect = (double) layout.width() / Math.max(1, layout.height());
-            double gridH = 0.66;
-            double gridW = Math.min(0.92, gridH / Math.max(0.25, aspect));
-            double leftU = 0.5 - gridW / 2.0;
-            if (wallU >= leftU && wallU <= leftU + gridW) {
-                int col = Math.max(0, Math.min(14, (int) (((wallU - leftU) / gridW) * 15.0)));
-                int row = Math.max(0, Math.min(14, (int) (((0.89 - wallV) / gridH) * 15.0)));
-                int idx = row * 15 + col;
-                if (master.colTypes[idx] == COL_ROD) {
-                    master.selected[idx] = (byte) (master.selected[idx] == 0 ? 1 : 0);
-                    master.activeGroup = 5; // switch to SEL
-                    master.setChanged();
-                    master.sync();
-                    sl.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.35f, 1.4f);
-                }
-            }
-        }
+        // Any click on the panel opens the HBM-style Rod Selection GUI
+        master.sampleConsole(sl, true);
+        boolean locked = !KeypadSecurity.canEdit(sl, master.getBlockPos()).allowed();
+        NET.send(PacketDistributor.PLAYER.with(() -> sp),
+            new OpenScreen(master.getBlockPos(), master.device,
+                master.colTypes, master.colLevels, master.colHeats,
+                master.rodColors, master.selected, locked));
         return InteractionResult.CONSUME;
     }
 
-    private static void handleDockClick(ServerLevel sl, ServerPlayer sp, Tile master, double wallU) {
-        // 10 button zones across 0.04..0.96
-        if (wallU < 0.12) {
-            handleAction(sl, sp, master, 3, (master.activeGroup + 5) % 6, null);
-        } else if (wallU < 0.22) {
-            handleAction(sl, sp, master, 3, (master.activeGroup + 1) % 6, null);
-        } else if (wallU < 0.31) {
-            handleAction(sl, sp, master, 0, 0, null);
-        } else if (wallU < 0.40) {
-            handleAction(sl, sp, master, 0, 25, null);
-        } else if (wallU < 0.49) {
-            handleAction(sl, sp, master, 0, 50, null);
-        } else if (wallU < 0.58) {
-            handleAction(sl, sp, master, 0, 75, null);
-        } else if (wallU < 0.67) {
-            handleAction(sl, sp, master, 0, 100, null);
-        } else if (wallU < 0.76) {
-            handleAction(sl, sp, master, 1, -5, null);
-        } else if (wallU < 0.85) {
-            handleAction(sl, sp, master, 1, 5, null);
-        } else {
-            handleAction(sl, sp, master, 2, 0, null);
-        }
-    }
-
-    private static boolean isEditLocked(ServerLevel sl, BlockPos masterPos, Tile master) {
-        KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, masterPos);
-        return !chk.allowed();
-    }
-
-    private static void handleAction(ServerLevel sl, ServerPlayer sp, Tile master, int kind, int arg, byte[] payload) {
-        if (kind == 3) {
-            master.activeGroup = Math.max(0, Math.min(5, arg));
-            master.setChanged();
-            master.sync();
-            sl.playSound(null, master.getBlockPos(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.4f, 1.3f);
-            return;
-        }
-        if (kind == 4 && payload != null && payload.length == 225) {
-            KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, master.getBlockPos());
-            if (!chk.allowed()) {
-                sp.displayClientMessage(Component.literal(chk.reason()).withStyle(ChatFormatting.RED), true);
-                return;
-            }
-            System.arraycopy(payload, 0, master.groupMask, 0, 225);
-            master.setChanged();
-            master.sync();
-            return;
-        }
-        if (kind == 2) {
-            // AZ-5 SCRAM is ALWAYS permitted for safety
-            if (executeHbmControl(sl, master, 1, 0.0, new int[0])) {
-                master.scramActive = true;
-                master.sampleConsole(sl, true);
-                sl.playSound(null, master.getBlockPos(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.6f, 0.8f);
-                sp.displayClientMessage(Component.literal("AZ-5 SCRAM ACIONADO! Todas as barras inseridas (0%).").withStyle(ChatFormatting.RED), true);
-            } else {
-                sp.displayClientMessage(Component.literal("Console RBMK não encontrado ou offline.").withStyle(ChatFormatting.YELLOW), true);
-            }
-            return;
-        }
-
-        KeypadSecurity.EditCheck chk = KeypadSecurity.canEdit(sl, master.getBlockPos());
-        if (!chk.allowed()) {
-            sp.displayClientMessage(Component.literal(chk.reason()).withStyle(ChatFormatting.RED), true);
-            sl.playSound(null, master.getBlockPos(), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.5f, 0.7f);
-            return;
-        }
-
+    /** Called by RbmkRodRotorBlock to apply target aperture (%) to selected rods on this console. */
+    static int applyRotorToSelected(ServerLevel sl, BlockPos masterPos, double targetPct) {
+        if (!sl.hasChunkAt(masterPos) || !(sl.getBlockEntity(masterPos) instanceof Tile master)) return -1;
         master.sampleConsole(sl, true);
         List<Integer> targets = new ArrayList<>();
         for (int i = 0; i < 225; i++) {
-            if (master.colTypes[i] != COL_ROD) continue;
-            boolean match = switch (master.activeGroup) {
-                case 0 -> true;
-                case 1, 2, 3, 4 -> (master.groupMask[i] & (1 << (master.activeGroup - 1))) != 0;
-                case 5 -> master.selected[i] != 0;
-                default -> false;
-            };
-            if (match) targets.add(i);
+            if (master.colTypes[i] == COL_ROD && master.selected[i] != 0) {
+                targets.add(i);
+            }
         }
-        if (targets.isEmpty()) {
-            sp.displayClientMessage(Component.literal("Nenhuma barra de controle no grupo/seleção atual.").withStyle(ChatFormatting.YELLOW), true);
-            return;
-        }
-
-        double targetPct;
-        if (kind == 0) {
-            targetPct = Math.max(0, Math.min(100, arg));
-        } else {
-            double avg = 0;
-            for (int idx : targets) avg += master.colLevels[idx] & 0xFF;
-            avg /= targets.size();
-            targetPct = Math.max(0, Math.min(100, Math.round(avg + arg)));
-        }
-
+        if (targets.isEmpty()) return 0;
         int[] arr = targets.stream().mapToInt(Integer::intValue).toArray();
-        if (executeHbmControl(sl, master, 0, targetPct / 100.0, arr)) {
-            master.scramActive = false;
-            master.sampleConsole(sl, true);
-            sl.playSound(null, master.getBlockPos(), SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.45f, 1.25f);
-            sp.displayClientMessage(Component.literal("Barras (" + arr.length + ") ajustadas para " + (int) targetPct + "%").withStyle(ChatFormatting.AQUA), true);
-        } else {
-            sp.displayClientMessage(Component.literal("Console RBMK não encontrado ou offline.").withStyle(ChatFormatting.YELLOW), true);
-        }
+        double clamped = Math.max(0.0, Math.min(100.0, targetPct));
+        if (!executeHbmControl(sl, master, 0, clamped / 100.0, arr)) return -2;
+        master.sampleConsole(sl, true);
+        return arr.length;
     }
 
     static Map<ThermalWall.Cell, Tile> collectWall(Level level, BlockPos origin, Direction face) {
@@ -403,13 +297,11 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
         UUID owner;
         String device = "";
         BlockPos consolePos;
-        int activeGroup = 0; // 0=ALL, 1..4=GRP1..4, 5=SEL
-        boolean scramActive = false;
         boolean lockedBySecurity = false;
         final byte[] colTypes = new byte[225];
         final byte[] colLevels = new byte[225];
         final byte[] colHeats = new byte[225];
-        final byte[] groupMask = new byte[225];
+        final byte[] rodColors = new byte[225];
         final byte[] selected = new byte[225];
 
         public Tile(BlockPos pos, BlockState state) {
@@ -432,21 +324,23 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
                 try {
                     if (api.columns.get(be) instanceof Object[] cols && cols.length == 225) {
                         for (int i = 0; i < 225; i++) {
-                            byte nt = COL_EMPTY, nl = 0, nh = 0;
+                            byte nt = COL_EMPTY, nl = 0, nh = 0, nc = 0;
                             if (cols[i] != null) {
                                 nt = classifyColumnType(String.valueOf(api.colType.get(cols[i])));
                                 if (api.colData.get(cols[i]) instanceof CompoundTag tag) {
                                     if (nt == COL_ROD) {
                                         nl = (byte) Math.max(0, Math.min(100, Math.round(tag.getDouble("level") * 100.0)));
+                                        nc = (byte) Math.max(0, Math.min(4, tag.getInt("color")));
                                     }
                                     double heat = tag.getDouble("heat");
                                     nh = (byte) Math.max(0, Math.min(100, Math.round(heat / 15.0)));
                                 }
                             }
-                            if (colTypes[i] != nt || colLevels[i] != nl || colHeats[i] != nh) {
+                            if (colTypes[i] != nt || colLevels[i] != nl || colHeats[i] != nh || rodColors[i] != nc) {
                                 colTypes[i] = nt;
                                 colLevels[i] = nl;
                                 colHeats[i] = nh;
+                                rodColors[i] = nc;
                                 changed = true;
                             }
                         }
@@ -468,9 +362,6 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             if (owner != null) tag.putUUID("Owner", owner);
             if (!device.isEmpty()) tag.putString("Device", device);
             if (consolePos != null) tag.putLong("ConsolePos", consolePos.asLong());
-            tag.putInt("ActiveGroup", activeGroup);
-            tag.putBoolean("Scram", scramActive);
-            tag.putByteArray("GroupMask", groupMask);
             tag.putByteArray("Selected", selected);
         }
 
@@ -480,14 +371,12 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             device = tag.getString("Device");
             consolePos = tag.contains("ConsolePos") ? BlockPos.of(tag.getLong("ConsolePos")) : null;
-            activeGroup = tag.getInt("ActiveGroup");
-            scramActive = tag.getBoolean("Scram");
             lockedBySecurity = tag.getBoolean("Locked");
-            copyArr(tag.getByteArray("GroupMask"), groupMask);
             copyArr(tag.getByteArray("Selected"), selected);
             copyArr(tag.getByteArray("ColTypes"), colTypes);
             copyArr(tag.getByteArray("ColLevels"), colLevels);
             copyArr(tag.getByteArray("ColHeats"), colHeats);
+            copyArr(tag.getByteArray("RodColors"), rodColors);
         }
 
         private static void copyArr(byte[] src, byte[] dst) {
@@ -501,6 +390,7 @@ public final class RbmkRodConsoleBlock extends Block implements EntityBlock {
             tag.putByteArray("ColTypes", colTypes);
             tag.putByteArray("ColLevels", colLevels);
             tag.putByteArray("ColHeats", colHeats);
+            tag.putByteArray("RodColors", rodColors);
             return tag;
         }
 
