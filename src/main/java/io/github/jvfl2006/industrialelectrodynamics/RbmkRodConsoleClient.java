@@ -37,7 +37,7 @@ public final class RbmkRodConsoleClient {
         public void render(RbmkRodConsoleBlock.Tile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             var level = t.getLevel();
             if (level == null) return;
-            Direction face = t.getBlockState().getValue(BlockStateProperties.FACING);
+            Direction face = t.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
             Map<ThermalWall.Cell, RbmkRodConsoleBlock.Tile> wall = RbmkRodConsoleBlock.collectWall(level, t.getBlockPos(), face);
             ThermalWall.Layout layout = ThermalWall.compute(wall.keySet(), new ThermalWall.Cell(0, 0));
             // Render entire multiblock console cleanly from the top-left master cell

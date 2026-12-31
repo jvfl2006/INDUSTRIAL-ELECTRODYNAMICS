@@ -33,7 +33,7 @@ public final class RbmkLogPanelClient {
         public void render(RbmkLogPanelBlock.Tile t, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             var level = t.getLevel();
             if (level == null) return;
-            Direction face = t.getBlockState().getValue(BlockStateProperties.FACING);
+            Direction face = t.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
             Map<ThermalWall.Cell, RbmkLogPanelBlock.Tile> wall = RbmkLogPanelBlock.collectWall(level, t.getBlockPos(), face);
             ThermalWall.Layout layout = ThermalWall.compute(wall.keySet(), new ThermalWall.Cell(0, 0));
             if (layout.localU() != 0 || layout.localV() != 0) return;

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "industrialelectrodynamics:item/universal_link_tool"
+    "layer0": "minecraft:item/name_tag"
   }
 }

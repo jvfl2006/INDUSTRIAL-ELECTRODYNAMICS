@@ -154,7 +154,7 @@ public final class RbmkLogPanelBlock extends Block implements EntityBlock {
                 BlockPos np = p.relative(right, step[0]).relative(down, step[1]);
                 if (!level.hasChunkAt(np)) continue;
                 if (level.getBlockEntity(np) instanceof Tile nt && !nt.isRemoved()
-                    && nt.getBlockState().getValue(BlockStateProperties.FACING) == face) {
+                    && nt.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING) == face) {
                     out.put(nextCell, nt);
                     queue.add(Map.entry(nextCell, np));
                 }
