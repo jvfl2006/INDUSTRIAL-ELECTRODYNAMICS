@@ -32,4 +32,22 @@ class InverterStartupTest {
         assertFalse(c.failed(dt));
         boolean timeout=c.failed(dt);if(!timeout)timeout=c.failed(dt);assertTrue(timeout);
     }
+
+    @Test void sustainsExcitationLoadWithoutPrechargeLoop(){
+        double dt=1.0/1280;
+        var c=new InverterStartup();
+        double capacity=5000, energy=0;
+        boolean reachedRunning=false;
+        for(int k=0;k<2560;k++){
+            var cmd=c.command(245,energy,capacity,60,true,160,.94,dt);
+            double p=cmd.peak()>0?1600:0;
+            double export=Math.min(p*dt,energy*.94);
+            var step=ConverterEnergy.step(energy,capacity,245*cmd.chargeA()*dt,export,.94);
+            energy=step.storedJ();
+            c.solved(dt,export/dt);
+            if("RUNNING".equals(cmd.status()))reachedRunning=true;
+            if(reachedRunning)assertEquals("RUNNING",cmd.status());
+        }
+        assertTrue(reachedRunning);
+    }
 }

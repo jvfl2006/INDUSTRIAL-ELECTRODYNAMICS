@@ -14,16 +14,18 @@ public final class InverterStartup {
     public void reset(){stableSeconds=failedSeconds=demandA=lastOutputW=softStart=0;running=false;}
     public Command command(double bus,double stored,double capacity,double requestedRms,
                            boolean three,double rating,double efficiency,double dt){
-        double target=capacity*.10, start=capacity*.05;
+        double target=running?capacity*.25:capacity*.10, start=capacity*.05;
         double peak=AveragedInverterPort.peak(bus,requestedRms,three);
         if(bus<5||peak<.01){running=false;softStart=0;demandA=0;return new Command(0,0,"WAITING FOR DC INPUT");}
-        if(stored<start*.5){running=false;softStart=0;}
+        if(stored<start*.15){running=false;softStart=0;}
         if(!running&&stored>=start&&stableSeconds>=SETTLE_SECONDS)running=true;
-        double desiredW=Math.max(0,lastOutputW/efficiency+Math.max(0,target-stored)/.25);
+        double replenishS=running?.05:.25;
+        double desiredW=Math.max(0,lastOutputW/efficiency+Math.max(0,target-stored)/replenishS);
         double cap=running?rating:Math.min(rating,PRECHARGE_AMPS);
         double desired=Math.min(cap,Math.min(Math.max(0,capacity-stored)/dt,desiredW)/bus);
-        // Slow upward ramp, immediate reduction to avoid drawing excess energy.
-        demandA=Math.min(desired,demandA+200*dt);
+        // Slow upward ramp during precharge, fast load-following when running; immediate reduction.
+        double rampRate=running?600:200;
+        demandA=Math.min(desired,demandA+rampRate*dt);
         if(!running)return new Command(0,demandA,stableSeconds<SETTLE_SECONDS?"DC LINK SETTLING":"DC LINK PRECHARGE");
         softStart=Math.min(1,softStart+dt/.10);
         return new Command(peak*softStart,demandA,softStart<1?"AC SOFT START":
