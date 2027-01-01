@@ -48,14 +48,14 @@ final class ElectricalDiagnosticCommand {
             Files.createDirectories(dir);
             var file=Files.createTempFile(dir,"timeline-"+scope.name().toLowerCase(java.util.Locale.ROOT)+"-"+level.getGameTime()+"-",".txt.gz");
             var recorder=new ElectricalTimeline(file,status->{
-                var msg=Component.literal("IED timeline: "+status+" ");
-                msg.append(Component.literal("[COPY FILE PATH]").withStyle(s->s.withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,file.toAbsolutePath().toString()))));
-                source.sendSuccess(()->msg,false);
+                level.getServer().execute(()->{
+                    var msg=Component.literal("IED timeline: "+status+" ");
+                    msg.append(Component.literal("[COPY FILE PATH]").withStyle(s->s.withUnderlined(true)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,file.toAbsolutePath().toString()))));
+                    source.sendSuccess(()->msg,false);
+                });
             },seconds*20);
             boolean gridClock=traceNativeGrid&&gridReady;
-            if(gridClock)grid.startTimeline(recorder);
-            ElectricalDiagnosticObserver.begin(level,recorder,scope,gridClock);
             recorder.line("UTC "+Instant.now()+" dimension="+level.dimension().location()+" game_tick="+level.getGameTime()
                     +" scope="+scope+" seconds="+seconds+" grid_clock="+gridClock);
             recorder.line("FLUID records show Forge capability calls at Leviathan ports; external HBM source withdrawals are not observable here.");
@@ -65,6 +65,8 @@ final class ElectricalDiagnosticCommand {
                 try{recorder.line(grid.diagnosticReport());}catch(RuntimeException e){recorder.line("INITIAL SNAPSHOT ERROR "+e);}
                 recorder.line("INITIAL SNAPSHOT END");
             }else if(traceNativeGrid)recorder.line("NATIVE_GRID_UNAVAILABLE: continuing Leviathan subsystem trace");
+            if(gridClock)grid.startTimeline(recorder);
+            ElectricalDiagnosticObserver.begin(level,recorder,scope,gridClock);
             source.sendSuccess(()->Component.literal("IED recording "+scope.name().toLowerCase(java.util.Locale.ROOT)
                     +" started: "+seconds+" seconds ("+(seconds*20)+" ticks). File: "+file.getFileName()),false);
             return 1;

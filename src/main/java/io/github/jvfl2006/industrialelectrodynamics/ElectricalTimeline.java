@@ -29,24 +29,27 @@ final class ElectricalTimeline {
         line("S tick island attempt substep dt_s valid converged residual iterations device type position | signed SI values");
         line("Relative time within tick = (substep+1)*dt_s; attempt 0 original, attempt 1 retry.");
     }
-    boolean closed(){return closed;}
-    boolean lastTick(){return ticks>=durationTicks-1;}
-    void line(String s){
+    synchronized boolean closed(){return closed;}
+    synchronized boolean lastTick(){return ticks>=durationTicks-1;}
+    synchronized void line(String s){
         if(closed)return;
         try{
             writer.write(s);writer.newLine();
             if(++rows>=MAX_ROWS)finish("PARTIAL: row capacity reached");
         }catch(IOException|RuntimeException ex){finish("PARTIAL: "+ex);}
     }
-    void tickEnd(long tick,String status){
+    synchronized void tickEnd(long tick,String status){
         if(closed)return;
         line("TICK_END "+tick+" "+status);
+        if(!closed&&(ticks%20)==0){
+            try{writer.flush();}catch(IOException ignored){}
+        }
         if(++ticks>=durationTicks)finish("COMPLETE");
     }
-    void finish(String reason){
+    synchronized void finish(String reason){
         if(closed)return;closed=true;
         String status=reason;
-        try{writer.write("END "+reason+" ticks="+ticks+" rows="+rows);writer.newLine();writer.close();}
+        try{writer.write("END "+reason+" ticks="+ticks+" rows="+rows);writer.newLine();writer.flush();writer.close();}
         catch(IOException|RuntimeException ex){status="PARTIAL: "+ex;}
         try{completed.accept(status+" | "+file.toAbsolutePath());}
         catch(RuntimeException ex){com.mojang.logging.LogUtils.getLogger().warn("IED timeline notification failed",ex);}
